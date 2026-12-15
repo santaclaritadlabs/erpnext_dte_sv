@@ -35,7 +35,20 @@
 <tr><td>Correo de envío</td><td>Cuenta desde la que se envía al receptor el DTE (JSON y representación gráfica en PDF).</td></tr>
 </tbody>
 </table>
-<p>Las contraseñas y la llave privada se guardan cifradas en la base de datos del sitio y nunca se muestran en pantalla ni en los registros.</p>
+<p>Las contraseñas y la llave privada se guardan cifradas en la base de datos del sitio y nunca se muestran en pantalla ni en los registros. Este cifrado es obligatorio y usa la llave de cifrado del propio sitio, por lo que funciona en cualquier despliegue.</p>
+
+<h3>Protección adicional de las credenciales (opcional)</h3>
+<p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el administrador elige una de estas opciones (RNF-058).</p>
+<table>
+<thead><tr><th>Opción</th><th>Dónde está la llave</th><th>Cuándo conviene</th></tr></thead>
+<tbody>
+<tr><td>Servicio de gestión de llaves</td><td>En un KMS de AWS o compatible. La llave no sale del servicio; el conector le pide cifrar y descifrar.</td><td>Cuando el emisor ya usa un servicio así o necesita revocar el acceso a la llave sin tocar el servidor.</td></tr>
+<tr><td>Variable de entorno o archivo <code>.env</code></td><td>En el servidor, fuera de la carpeta del sitio, legible solo por el usuario que ejecuta Frappe.</td><td>Servidor propio, servidor virtual o bench privado de un hosting que permita variables de entorno.</td></tr>
+<tr><td>Ninguna</td><td>Solo la llave del sitio.</td><td>Cuando el despliegue no permite las otras opciones o el emisor acepta el riesgo.</td></tr>
+</tbody>
+</table>
+<p>Si se elige <strong>ninguna</strong>, el conector funciona igual, pero su configuración muestra una advertencia permanente de que una copia completa del sitio puede exponer las credenciales, y la bitácora registra quién aceptó ese riesgo y cuándo. En ese caso cobra más peso cifrar las copias y limitar quién puede descargarlas (RNF-056).</p>
+<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al administrador; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
 
 <h2>3. Establecimientos y puntos de venta</h2>
 <p>Cada DTE identifica el establecimiento y el punto de venta que lo emite, con los códigos que el emisor tiene registrados ante el MH. El conector necesita, por cada uno:</p>
