@@ -108,7 +108,7 @@
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
 <tbody>
-<tr><td>RNF-050</td><td>Guardar cifrados en la base de datos la contraseña API, la contraseña de la llave privada, el certificado, el token de autenticación y las credenciales del destino del RNF-042 (campos de tipo contraseña de Frappe o equivalente). No mostrarlos después de guardarlos ni incluirlos en bitácoras, mensajes de error o exportaciones en claro, y enmascarar el encabezado <code>Authorization</code> en cualquier registro de peticiones. Este cifrado depende de una llave del sitio: no protege las credenciales dentro de una copia completa del sitio (ver RNF-056).</td><td>NCT 9.2; MT 6.4; Anexo I 6 (f)</td><td>Conector</td></tr>
+<tr><td>RNF-050</td><td>Guardar cifrados en la base de datos la contraseña API, la contraseña de la llave privada, el certificado, el token de autenticación y las credenciales del destino del RNF-042 (campos de tipo contraseña de Frappe o equivalente). No mostrarlos después de guardarlos ni incluirlos en bitácoras, mensajes de error o exportaciones en claro, y enmascarar el encabezado <code>Authorization</code> en cualquier registro de peticiones. Este cifrado depende de una llave del sitio: no protege las credenciales dentro de una copia completa del sitio (ver RNF-056 y la protección opcional del RNF-058).</td><td>NCT 9.2; MT 6.4; Anexo I 6 (f)</td><td>Conector</td></tr>
 <tr><td>RNF-051</td><td>Limitar con roles de ERPNext quién configura credenciales y certificado, quién emite, quién invalida y quién activa una contingencia.</td><td>NCT Anexo I 6 (b)</td><td>Conector</td></tr>
 <tr><td>RNF-052</td><td>Registrar en una bitácora de solo agregar, sin permisos de edición ni borrado para ningún rol, cada acción sobre un DTE (generación, firma, transmisión, respuesta del MH, invalidación, entrega) con usuario, fecha y hora, y cada cambio de configuración del conector. La bitácora se exporta al archivo del RNF-042 y se conserva el mismo plazo.</td><td>NCT Anexo I 5 (g), 6 (c, e)</td><td>Conector</td></tr>
 <tr><td>RNF-053</td><td>Proteger los datos personales de receptores y proveedores: usarlos solo para fines tributarios, no enviarlos a servicios de terceros distintos del MH y del medio de entrega elegido por el emisor.</td><td>NCT 12.2</td><td>Conector y despliegue</td></tr>
@@ -116,6 +116,7 @@
 <tr><td>RNF-055</td><td>Tener un procedimiento de gestión de incidentes de seguridad: a quién se avisa, cómo se revocan y cambian credenciales y certificado, y cómo se revisa la bitácora.</td><td>NCT Anexo I 6 (h)</td><td>Despliegue</td></tr>
 <tr><td>RNF-056</td><td>Cifrar las copias de respaldo del sitio, limitar quién puede descargarlas y, si una copia se expone, cambiar la contraseña API, la contraseña de la llave y el certificado. Una copia completa incluye la configuración del sitio, con la llave que descifra las credenciales, y datos personales.</td><td>MT 6.4; NCT 12.2; Anexo I 6 (f)</td><td>Despliegue</td></tr>
 <tr><td>RNF-057</td><td>Si la entrega al receptor usa un enlace de descarga, servirlo desde un sitio libre de programas maliciosos y con acceso exclusivo del receptor a sus documentos.</td><td>NCT Anexo I 4</td><td>Conector y despliegue</td></tr>
+<tr><td>RNF-058</td><td>Ofrecer, como configuración opcional, una segunda capa de cifrado de las credenciales del RNF-050 con una llave que no esté guardada en el sitio, para que una copia de respaldo por sí sola no las exponga. El administrador elige una de tres opciones: (a) un servicio de gestión de llaves (KMS de AWS o compatible); (b) una llave en una variable de entorno del servidor o en un archivo <code>.env</code> fuera de la carpeta del sitio; (c) ninguna. Con la opción (c) el conector funciona igual con el cifrado del RNF-050, muestra en su configuración una advertencia visible de que una copia completa del sitio puede exponer las credenciales y registra en la bitácora del RNF-052 que el administrador aceptó ese riesgo. Con (a) o (b), si la llave no está disponible el conector no transmite, no vuelve en silencio al cifrado del RNF-050 y avisa al administrador. Cambiar de opción vuelve a cifrar las credenciales guardadas. Un servicio KMS cuenta como proveedor para el RNF-060 y el RNF-061.</td><td>MT 6.4; NCT Anexo I 6 (f)</td><td>Conector y despliegue</td></tr>
 </tbody>
 </table>
 
@@ -159,6 +160,7 @@
 <li>Quien opera el servidor elige el país y la región del servidor, de la base de datos y de las copias (RNF-060).</li>
 <li>Debe configurar, cifrar y probar las copias de respaldo y la restauración (RNF-033, RNF-056), y sincronizar el reloj del servidor (RNF-016).</li>
 <li>Asigna el número de trabajadores en segundo plano según su volumen (RNF-073).</li>
+<li>Para la opción (b) del RNF-058, la llave se define como variable de entorno del servicio que ejecuta Frappe o en un archivo <code>.env</code> fuera de la carpeta del bench y del sitio, legible solo por ese usuario y excluido de las copias del sitio. La llave se respalda aparte: si se pierde, hay que volver a capturar las credenciales.</li>
 </ul>
 <h3>Frappe Cloud</h3>
 <ul>
@@ -166,6 +168,7 @@
 <li>Las copias externas automáticas se hacen cada 24 horas y se rotan (7 diarias, 4 semanales, 12 mensuales y 10 anuales); solo existen en planes de 25 USD o más y no sustituyen al archivo del RNF-042 (RNF-043).</li>
 <li>Las copias externas se guardan en un almacenamiento del proveedor en la región del sitio o cercana a ella, sin opción para elegirla; algunas regiones respaldan en otra ciudad. Para el RNF-060: ver la región del sitio en el panel, buscarla en la tabla de destinos de copias de la documentación de Frappe Cloud (Sites › Backups) y anotar el país del destino.</li>
 <li>Las copias incluyen la configuración del sitio, y su cifrado se activa aparte: revisarlo junto con el RNF-050 y el RNF-056.</li>
+<li>Las variables de entorno solo pueden definirse en un grupo de bench privado; se ven en claro en el panel y cambiarlas exige volver a desplegar. En un bench compartido no hay variables de entorno: la opción (b) del RNF-058 no está disponible y, con la opción (a), la credencial de acceso al KMS queda guardada en el sitio, por lo que solo sirve para revocar el acceso a la llave si una copia se expone.</li>
 </ul>
 </main>
 </body>
