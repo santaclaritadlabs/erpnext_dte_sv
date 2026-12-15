@@ -10,9 +10,163 @@
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Requisitos</span></header>
 <main>
+<p class="overline">Requisitos</p>
 <h1>Requisitos no funcionales</h1>
-<p class="pending"><strong>Pendiente.</strong> Seguridad del certificado y credenciales, tiempos de respuesta, reintentos, auditoría, restricciones de Frappe Cloud.</p>
+<p class="nota"><strong>Versión de trabajo.</strong> Requisitos levantados de la normativa vigente del Ministerio de Hacienda (MH) para la versión 2.0 del Sistema de Transmisión y de las condiciones de la plataforma donde corre el conector. Se ajustarán a medida que avance el diseño.</p>
 
+<p class="lead">Los <a href="funcionales.html">requisitos funcionales</a> dicen <em>qué</em> hace el conector. Estos dicen <em>cómo</em> debe hacerlo: con qué protocolos habla con el MH, cómo reintenta, dónde y por cuánto tiempo guarda los documentos, cómo protege las credenciales y qué condiciones debe cumplir el servidor donde se instala.</p>
+
+<h2>Alcance</h2>
+<p>Aplican a todo emisor, cualquiera que sea su giro, su volumen de documentos y el lugar donde despliegue ERPNext. Algunos requisitos los cumple el código del conector; otros dependen de cómo el emisor o su implementador despliegan ERPNext. La columna <em>Responsable</em> lo indica:</p>
+<ul>
+<li><strong>Conector:</strong> lo garantiza la app; el implementador no tiene que hacer nada.</li>
+<li><strong>Despliegue:</strong> lo debe asegurar quien instala y opera ERPNext (región del servidor, copias externas, accesos). El conector ayuda con configuración, avisos o verificaciones, pero no puede garantizarlo solo.</li>
+</ul>
+<p>Los requisitos no suponen un proveedor de hosting. Lo propio de cada tipo de despliegue está en <a href="#despliegues">Notas por tipo de despliegue</a>.</p>
+<p>Cuando dos fuentes del MH difieren en un valor, el conector aplica el más exigente y la tabla lo indica.</p>
+
+<dl class="meta">
+<dt>Fuentes</dt><dd>Normativa de Cumplimiento de los DTE v2.0 (25 may 2026), en especial el Anexo I «Especificaciones tecnológicas» y los Anexos IV y V; Manual Tecnológico para la Integración del Sistema de Transmisión v2.0; Manual Funcional del Sistema de Transmisión v2.0; Código Tributario, art. 147; documentación de Frappe Framework y de Frappe Cloud.</dd>
+<dt>Abreviaturas</dt><dd>NCT = Normativa de Cumplimiento; MT = Manual Tecnológico; MF = Manual Funcional; CT = Código Tributario; RF = requisito funcional; RNF = requisito no funcional.</dd>
+</dl>
+
+<h2>Plataforma</h2>
+<p>El conector es una app de Frappe que corre dentro del mismo sitio de ERPNext, sin servicios externos propios. Debe poder instalarse en cualquier despliegue de Frappe que admita apps propias: en un servidor propio o en un servicio de hosting como Frappe Cloud.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-001</td><td>Funcionar como app de Frappe instalable con <code>bench get-app</code> e <code>install-app</code> sobre las versiones de ERPNext que se declaren soportadas, sin modificar el código de ERPNext ni de Frappe (solo campos personalizados, hooks y DocTypes propios). La app declara en su <code>pyproject.toml</code> las versiones de Frappe que soporta, como lo exigen los servicios de hosting para instalarla.</td><td>—</td><td>Conector</td></tr>
+<tr><td>RNF-002</td><td>No depender de procesos externos al sitio: la firma, la generación del JSON y la transmisión se hacen en Python dentro de la app, sin Java, Docker ni servicios auxiliares, para que funcione igual en cualquier hosting de Frappe. Las dependencias deben ser paquetes de Python instalables con pip. La Normativa deja al emisor la administración de su propia infraestructura y software de firma.</td><td>— (decisión de plataforma); ver NCT Anexo I 2.1</td><td>Conector</td></tr>
+<tr><td>RNF-003</td><td>Firmar con JWS y algoritmo RS512, con el certificado del emisor emitido por el MH, y producir una firma que el MH acepte igual que la del firmador oficial.</td><td>NCT Anexo I 2, 6; MT 2</td><td>Conector</td></tr>
+<tr><td>RNF-004</td><td>Ejecutar toda comunicación con el MH en trabajos en segundo plano (colas de Frappe), nunca dentro de la petición del usuario. Cada trabajo debe terminar dentro del límite de tiempo que Frappe asigna por defecto a su cola (300 segundos en <code>short</code> y <code>default</code>, 1500 en <code>long</code>), sin depender de que el despliegue lo amplíe, y poder reanudarse si se interrumpe.</td><td>Frappe Framework</td><td>Conector</td></tr>
+<tr><td>RNF-005</td><td>Desplegar ERPNext en un entorno que permita instalar apps propias de Frappe: con acceso a <code>bench</code> en un servidor propio, o en un plan de hosting que admita apps personalizadas.</td><td>Frappe Framework</td><td>Despliegue</td></tr>
+<tr><td>RNF-006</td><td>Calcular montos con aritmética decimal exacta, sin coma flotante binaria y sin depender de la precisión configurada en ERPNext: hasta 11 enteros y 8 decimales por ítem y 2 decimales en el resumen, para quedar dentro de la holgura de ±0.01 frente al cálculo del MH.</td><td>NCT 7.2, 7.3; Anexo IV</td><td>Conector</td></tr>
+<tr><td>RNF-007</td><td>Asignar el correlativo del número de control de forma atómica: sin duplicados aunque emitan a la vez varios usuarios y trabajadores, y sin dos trabajos activos sobre el mismo documento.</td><td>NCT 7.1.2; Anexo I 1.3</td><td>Conector</td></tr>
+</tbody>
+</table>
+
+<h2>Comunicación con el MH</h2>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-010</td><td>Conectarse a los servicios REST del MH solo por HTTPS con TLS 1.2 o superior, verificando el certificado del servidor.</td><td>MT 6.4</td><td>Conector</td></tr>
+<tr><td>RNF-011</td><td>Usar solo los endpoints publicados por el MH, con la URL exacta y sin barra final. Las URL de pruebas y producción se configuran por ambiente y nunca se mezclan: un documento de pruebas no puede llegar a producción.</td><td>MT 4, 6.2, 6.3</td><td>Conector</td></tr>
+<tr><td>RNF-012</td><td>Codificar toda petición y todo archivo JSON en UTF-8, conforme a ECMA-404, sin caracteres residuales al final de valores ni del documento.</td><td>MT 6.1; NCT Anexo I 6</td><td>Conector</td></tr>
+<tr><td>RNF-013</td><td>Reutilizar el token de autenticación mientras esté vigente y renovarlo solo al vencer o al recibir un error de token, no en cada envío. Tomar el vencimiento del propio token, porque el MH lo puede configurar; si no lo trae, usar 24 horas en producción y 48 en pruebas.</td><td>MT 1.1, 3, 4.1</td><td>Conector</td></tr>
+<tr><td>RNF-014</td><td>Calcular la fecha y hora de emisión en la hora oficial de El Salvador (America/El_Salvador, UTC−6), sin depender de la zona horaria del servidor ni del sitio. Aplicar la holgura más exigente de las fuentes: fecha hasta un día posterior a la transmisión y, el último día del período tributario, 30 minutos hacia adelante. Comparar la hora local con la <code>fhProcesamiento</code> de cada respuesta del MH y avisar si la diferencia se acerca a esos 30 minutos; tratar el error 034 (excede holgura de 30 minutos) y la observación 032 (difiere de la fecha de envío).</td><td>MT 3.1, 4.2; Anexo IV y V (fecha y hora)</td><td>Conector</td></tr>
+<tr><td>RNF-015</td><td>Enviar en todas las peticiones un encabezado <code>User-Agent</code> que identifique al conector y su versión.</td><td>MT 4.1 a 4.5</td><td>Conector</td></tr>
+<tr><td>RNF-016</td><td>Sincronizar el reloj del servidor con una fuente de hora confiable, con un desvío muy inferior a 30 minutos.</td><td>MT 3.1; Anexo IV</td><td>Despliegue</td></tr>
+<tr><td>RNF-017</td><td>Si el MH rechaza la autenticación por credenciales inválidas, expiradas o usuario bloqueado, no volver a intentarla automáticamente: detener los envíos, dejar los documentos pendientes y avisar al administrador. Así los reintentos no provocan el bloqueo del usuario API.</td><td>MT 1.1; MT 4.1 (códigos 100 a 106)</td><td>Conector</td></tr>
+</tbody>
+</table>
+<p class="nota"><strong>Holgura de fecha.</strong> El MT 3.1 acepta fechas hasta un día posterior a la transmisión; el Anexo IV admite hasta cinco días en casos excepcionales. El conector usa el día del MT 3.1, que es el más exigente. Los 30 minutos del último día del período son tolerancia por diferencias de reloj, no un plazo para transmitir.</p>
+
+<h2>Reintentos y tiempos de espera</h2>
+<p>El MT 3.3 fija la política mínima de reintentos. El conector la aplica tal cual; los valores son configurables por si el MH los cambia, pero los predeterminados son los del manual.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-020</td><td>Esperar la respuesta del servicio de recepción un máximo de 8 segundos. El MT lo presenta como valor inicial, por eso es configurable.</td><td>MT 3.3</td><td>Conector</td></tr>
+<tr><td>RNF-021</td><td>Si no hay respuesta, o si el conector no logró procesar la respuesta recibida, consultar el estado del documento por su código de generación antes de reenviarlo. Si el MH no lo recibió, reenviarlo con el mismo código de generación, hasta 2 veces. Nunca reenviar un documento que el MH ya selló. El diagrama del MT 3.3 muestra tres reenvíos sin consulta previa; el texto pide consultar primero y reenviar como máximo 2 veces, y el conector sigue el texto por ser lo más exigente.</td><td>MT 3.3</td><td>Conector</td></tr>
+<tr><td>RNF-022</td><td>Agotados los reintentos sin respuesta, pasar a contingencia (RF-130) y, mientras dure, volver a intentar la conexión al menos cada 15 minutos.</td><td>MT 3.3; NCT 13.2.1</td><td>Conector</td></tr>
+<tr><td>RNF-023</td><td>Que un reintento nunca produzca dos documentos distintos para la misma operación: la generación, el número de control y el código de generación se asignan una sola vez y se conservan en todos los reenvíos.</td><td>NCT 10</td><td>Conector</td></tr>
+<tr><td>RNF-024</td><td>Transmitir por lote los documentos de una contingencia: como máximo 100 DTE por lote, con <code>idEnvio</code> UUID v4 en mayúsculas, y consultar el resultado del lote de forma periódica, porque la respuesta no es inmediata (de 1 a 3 minutos por lote). El servicio de lotes de contingencia está abierto las 24 horas, todo el año.</td><td>MF VIII; MT 3.2, 3.4, 4.2.2; RF-135</td><td>Conector</td></tr>
+<tr><td>RNF-025</td><td>Transmitir por lote la facturación cíclica respetando los límites del MT 3.4: hasta 100 DTE por lote y 400 lotes, en el horario de recepción de cada ambiente (pruebas de 08:00 a 17:00; producción de 22:00 a 05:00).</td><td>MT 3.4</td><td>Conector</td></tr>
+</tbody>
+</table>
+
+<h2>Disponibilidad y continuidad</h2>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-030</td><td>Que una falla del MH, de la red o del propio conector no impida validar documentos en ERPNext: el documento queda registrado y su transmisión pendiente, sin perder datos.</td><td>NCT Anexo I 6 (g)</td><td>Conector</td></tr>
+<tr><td>RNF-031</td><td>Guardar el estado de cada transmisión en la base de datos antes de llamar al MH, de modo que, tras un reinicio del servidor o de los trabajadores, el conector retome los envíos pendientes sin duplicarlos.</td><td>MT 3.3 (regla 2); NCT 10; Anexo I 5 (g), 6 (g)</td><td>Conector</td></tr>
+<tr><td>RNF-032</td><td>Ofrecer un indicador del estado de la conexión con el MH y de la cola de envíos (pendientes, rechazados, en contingencia), visible para el administrador.</td><td>NCT Anexo I 5 (h)</td><td>Conector</td></tr>
+<tr><td>RNF-033</td><td>Contar con un plan de recuperación ante desastres para el sitio de ERPNext (restauración de base de datos y archivos), probado al menos una vez antes de pasar a producción.</td><td>NCT Anexo I 5 (b)</td><td>Despliegue</td></tr>
+<tr><td>RNF-034</td><td>Dejar documentado cómo el despliegue cubre la alta disponibilidad, los balanceadores de carga y el autoescalado que pide el Anexo I, o por qué no aplican al volumen de transacciones del emisor.</td><td>NCT Anexo I 5 (a, c, e)</td><td>Despliegue</td></tr>
+<tr><td>RNF-035</td><td>Ofrecer reportes del sistema por período: documentos emitidos, rechazados, en contingencia e invalidados.</td><td>NCT Anexo I 5 (i)</td><td>Conector</td></tr>
+<tr><td>RNF-036</td><td>Atar la configuración del conector al sitio donde se activó. Si detecta que corre en otro host (por ejemplo, una copia de producción restaurada en un sitio de pruebas), suspender toda transmisión hasta que un administrador la confirme, para no enviar documentos de prueba a producción ni duplicar envíos.</td><td>MT 6.3; NCT Anexo I 3.1</td><td>Conector</td></tr>
+</tbody>
+</table>
+
+<h2>Conservación de documentos</h2>
+<p>El Código Tributario (art. 147) exige conservar los DTE durante <strong>10 años desde su fecha de generación</strong>, garantizando su consulta e integridad, y las representaciones gráficas en el mismo formato y medio en que se expidieron. La Normativa pide hacerlo de forma segura e inalterable, exactamente como se firmaron y transmitieron. El MH no está obligado a almacenar ni reponer los documentos: la conservación es responsabilidad exclusiva del emisor. Los DTE recibidos de proveedores se conservan 10 años desde su recibo.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-040</td><td>Guardar el JSON firmado byte a byte como se transmitió, junto con la respuesta del MH y la representación gráfica en su formato original, sin volver a generarlos después. Registrar un hash de cada archivo para poder demostrar que no cambió.</td><td>NCT 12; CT art. 147 inc. 5 y 6</td><td>Conector</td></tr>
+<tr><td>RNF-041</td><td>Impedir la edición y el borrado de un documento conservado desde la interfaz y la API de ERPNext para todos los roles durante los 10 años, y hacer detectable cualquier alteración hecha por otra vía (consola, base de datos o restauración de copias) mediante el hash del RNF-040 y la copia del RNF-042.</td><td>NCT 12; CT art. 147 inc. 1 y 5</td><td>Conector</td></tr>
+<tr><td>RNF-042</td><td>Mantener una copia de los documentos fuera del servidor del sitio, en un destino que el emisor elija y controle (almacenamiento compatible con S3, un servidor propio u otro destino soportado), con versiones o bloqueo de objetos durante los 10 años. Incluye DTE y eventos con su sello, documentos rechazados, documentos firmados sin transmitir y la bitácora del RNF-052. El Anexo I 6.1 exige una copia de respaldo de los JSON con su sello; que esté fuera del servidor y con versiones es una decisión de diseño del conector. El conector exporta los archivos; el emisor elige y paga el almacenamiento.</td><td>NCT 9.3, 12; Anexo I 6.1</td><td>Conector y despliegue</td></tr>
+<tr><td>RNF-043</td><td>Que la conservación legal no dependa de las copias de respaldo del hosting o del servidor. Esas copias sirven para restaurar el sitio después de una falla, pero suelen rotarse y borrarse, y una copia anual no contiene lo que se borró o alteró durante el año. El archivo que cumple la conservación es el del RNF-042.</td><td>NCT 12; Anexo I 6.1</td><td>Despliegue</td></tr>
+<tr><td>RNF-044</td><td>Permitir consultar y descargar los documentos conservados ordenados por período tributario, en cualquier momento de los 10 años.</td><td>NCT 12.1; Anexo I 6.1</td><td>Conector</td></tr>
+<tr><td>RNF-045</td><td>Verificar periódicamente la integridad del archivo del RNF-042 (recalcular los hash y comparar) y probar su recuperación, avisando al administrador si algo no coincide.</td><td>CT art. 147 inc. 5; Anexo I 6.1</td><td>Conector</td></tr>
+<tr><td>RNF-046</td><td>Prever la capacidad de almacenamiento para los 10 años según el volumen de documentos del emisor.</td><td>CT art. 147</td><td>Despliegue</td></tr>
+</tbody>
+</table>
+
+<h2>Seguridad</h2>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-050</td><td>Guardar cifrados en la base de datos la contraseña API, la contraseña de la llave privada, el certificado, el token de autenticación y las credenciales del destino del RNF-042 (campos de tipo contraseña de Frappe o equivalente). No mostrarlos después de guardarlos ni incluirlos en bitácoras, mensajes de error o exportaciones en claro, y enmascarar el encabezado <code>Authorization</code> en cualquier registro de peticiones. Este cifrado depende de una llave del sitio: no protege las credenciales dentro de una copia completa del sitio (ver RNF-056).</td><td>NCT 9.2; MT 6.4; Anexo I 6 (f)</td><td>Conector</td></tr>
+<tr><td>RNF-051</td><td>Limitar con roles de ERPNext quién configura credenciales y certificado, quién emite, quién invalida y quién activa una contingencia.</td><td>NCT Anexo I 6 (b)</td><td>Conector</td></tr>
+<tr><td>RNF-052</td><td>Registrar en una bitácora de solo agregar, sin permisos de edición ni borrado para ningún rol, cada acción sobre un DTE (generación, firma, transmisión, respuesta del MH, invalidación, entrega) con usuario, fecha y hora, y cada cambio de configuración del conector. La bitácora se exporta al archivo del RNF-042 y se conserva el mismo plazo.</td><td>NCT Anexo I 5 (g), 6 (c, e)</td><td>Conector</td></tr>
+<tr><td>RNF-053</td><td>Proteger los datos personales de receptores y proveedores: usarlos solo para fines tributarios, no enviarlos a servicios de terceros distintos del MH y del medio de entrega elegido por el emisor.</td><td>NCT 12.2</td><td>Conector y despliegue</td></tr>
+<tr><td>RNF-054</td><td>Proteger el sitio contra accesos no autorizados y ataques externos: HTTPS, autenticación de usuarios de ERPNext (con segundo factor para los roles del RNF-051) y actualizaciones de seguridad al día.</td><td>NCT Anexo I 6 (a, b)</td><td>Despliegue</td></tr>
+<tr><td>RNF-055</td><td>Tener un procedimiento de gestión de incidentes de seguridad: a quién se avisa, cómo se revocan y cambian credenciales y certificado, y cómo se revisa la bitácora.</td><td>NCT Anexo I 6 (h)</td><td>Despliegue</td></tr>
+<tr><td>RNF-056</td><td>Cifrar las copias de respaldo del sitio, limitar quién puede descargarlas y, si una copia se expone, cambiar la contraseña API, la contraseña de la llave y el certificado. Una copia completa incluye la configuración del sitio, con la llave que descifra las credenciales, y datos personales.</td><td>MT 6.4; NCT 12.2; Anexo I 6 (f)</td><td>Despliegue</td></tr>
+<tr><td>RNF-057</td><td>Si la entrega al receptor usa un enlace de descarga, servirlo desde un sitio libre de programas maliciosos y con acceso exclusivo del receptor a sus documentos.</td><td>NCT Anexo I 4</td><td>Conector y despliegue</td></tr>
+</tbody>
+</table>
+
+<h2>Ubicación de la infraestructura</h2>
+<p>El MT 6.4 restringe dónde pueden estar los servidores, bases de datos e infraestructura que el emisor usa para facturar: solo en jurisdicciones que mantengan vigentes con El Salvador tratados de extradición y convenios de asistencia legal mutua por delitos informáticos o ciberataques. El conector aplica la misma condición a las copias de respaldo y a los servicios de terceros que reciben datos de los documentos. La condición es la misma para cualquier proveedor y región: el emisor verifica, para el país de cada región que use, que esos tratados estén vigentes.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-060</td><td>Desplegar solo en países que cumplan el MT 6.4 el sitio de ERPNext, su base de datos, sus copias de respaldo, el archivo del RNF-042 y los servicios de terceros que reciban datos de los documentos (proveedor de correo de la entrega, monitoreo o registro de errores). Verificar por separado la región de cada uno, incluidas las copias automáticas del proveedor de hosting, que pueden quedar en una región distinta de la del servidor.</td><td>MT 6.4</td><td>Despliegue</td></tr>
+<tr><td>RNF-061</td><td>Mantener en la configuración del conector un inventario de proveedores con su país y región (servidor, base de datos, copias, archivo, correo y demás servicios), con un aviso que remita al MT 6.4.</td><td>MT 6.4</td><td>Conector</td></tr>
+</tbody>
+</table>
+
+<h2>Rendimiento</h2>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-070</td><td>Generar y firmar en menos de 2 segundos un DTE del tamaño máximo que admite el MH (2000 ítems; 500 en CRE y CLE), medido en el entorno mínimo que se declare soportado, para que el tiempo total hasta el sello lo determine el MH y no el conector.</td><td>Anexo IV (número de ítem)</td><td>Conector</td></tr>
+<tr><td>RNF-071</td><td>Validar una factura en ERPNext sin esperar la respuesta del MH: la transmisión se encola y el usuario ve el estado actualizarse cuando llega el sello.</td><td>—</td><td>Conector</td></tr>
+<tr><td>RNF-072</td><td>Regularizar una contingencia de cualquier tamaño, en eventos de hasta 1000 documentos y lotes de hasta 100, transmitiendo los documentos dentro de las 72 horas siguientes al sello de cada evento, sin intervención manual por documento.</td><td>NCT 9, 13.2.2; MF VIII; Anexo V</td><td>Conector</td></tr>
+<tr><td>RNF-073</td><td>Escalar con el número de trabajadores en segundo plano que asigne el despliegue, sin imponer un límite propio de documentos por día, de modo que el mismo conector sirva a un emisor con pocos documentos al mes y a uno con miles al día.</td><td>—</td><td>Conector y despliegue</td></tr>
+</tbody>
+</table>
+
+<h2>Mantenibilidad</h2>
+<p>El conector lo instalarán y extenderán equipos que no lo escribieron. Debe poder entenderse, probarse y actualizarse sin conocer su historia.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>RNF-080</td><td>Mantener los esquemas JSON y los catálogos del MH como datos versionados dentro de la app, separados del código, para actualizarlos cuando el MH publique una versión nueva o cambie reglas, dentro del plazo que dé para implementarlas, sin reescribir la lógica.</td><td>NCT 10; Anexo I 1.7, 1.8</td><td>Conector</td></tr>
+<tr><td>RNF-081</td><td>Tener pruebas automáticas que validen el JSON generado de cada tipo de DTE y evento contra el esquema oficial y, como el esquema es solo referencial, también los cálculos y las validaciones lógicas del Anexo IV; y pruebas de la firma contra un documento firmado de referencia.</td><td>MT 6.1, 6.3; Anexo IV</td><td>Conector</td></tr>
+<tr><td>RNF-082</td><td>Separar la lógica tributaria (qué exige el MH) del acceso a ERPNext (de dónde salen los datos), para que un implementador pueda adaptar el mapeo a su configuración sin tocar las reglas del MH.</td><td>—</td><td>Conector</td></tr>
+<tr><td>RNF-083</td><td>Mostrar la interfaz y los mensajes en español, y documentar en este sitio la instalación, la configuración y cada requisito, con su trazabilidad.</td><td>—</td><td>Conector</td></tr>
+</tbody>
+</table>
+
+<h2 id="despliegues">Notas por tipo de despliegue</h2>
+<p>Los requisitos anteriores son los mismos para cualquier despliegue. Estas notas indican qué revisar en cada caso para cumplir los que tienen responsable <em>Despliegue</em>. Las condiciones de los proveedores cambian: confírmelas en su documentación vigente.</p>
+<h3>Servidor propio (autoalojado)</h3>
+<ul>
+<li>Quien opera el servidor elige el país y la región del servidor, de la base de datos y de las copias (RNF-060).</li>
+<li>Debe configurar, cifrar y probar las copias de respaldo y la restauración (RNF-033, RNF-056), y sincronizar el reloj del servidor (RNF-016).</li>
+<li>Asigna el número de trabajadores en segundo plano según su volumen (RNF-073).</li>
+</ul>
+<h3>Frappe Cloud</h3>
+<ul>
+<li>Las apps propias solo se instalan en sitios de un grupo de bench privado, que exige un plan de 25 USD al mes o más y un medio de pago registrado (RNF-005).</li>
+<li>Las copias externas automáticas se hacen cada 24 horas y se rotan (7 diarias, 4 semanales, 12 mensuales y 10 anuales); solo existen en planes de 25 USD o más y no sustituyen al archivo del RNF-042 (RNF-043).</li>
+<li>Las copias externas se guardan en un almacenamiento del proveedor en la región del sitio o cercana a ella, sin opción para elegirla; algunas regiones respaldan en otra ciudad. Para el RNF-060: ver la región del sitio en el panel, buscarla en la tabla de destinos de copias de la documentación de Frappe Cloud (Sites › Backups) y anotar el país del destino.</li>
+<li>Las copias incluyen la configuración del sitio, y su cifrado se activa aparte: revisarlo junto con el RNF-050 y el RNF-056.</li>
+</ul>
 </main>
 </body>
 </html>
