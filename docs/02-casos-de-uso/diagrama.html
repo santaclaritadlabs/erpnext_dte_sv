@@ -225,7 +225,7 @@
 <ul>
 <li>1a. La devolución es contra un CCFE o CRE: corresponde una NCE (CU-01).</li>
 <li>2a. Fuera de plazo o por encima del saldo: el conector bloquea e indica la alternativa.</li>
-<li>3a. Hay una contingencia activa: es el único evento que puede emitirse en contingencia (CU-05).</li>
+<li>3a. No se puede transmitir al MH (contingencia activa): el retorno no espera. Se firma, se entrega al receptor sin sello y se transmite después, junto con los demás documentos de la contingencia (CU-05). Entre los eventos, solo el retorno funciona así; la invalidación y el Evento de Operaciones Especiales esperan a que vuelva el servicio.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-024, RF-053, RF-140 a RF-143.</p>
 
