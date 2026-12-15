@@ -40,6 +40,23 @@ const NAV = [
   // Se aplica antes de pintar la página para que no parpadee.
   if (leerColapsado()) document.documentElement.classList.add("menu-colapsado");
 
+  // Tema: "auto" sigue al navegador; "light" o "dark" lo fijan. Se recuerda entre páginas
+  // y se aplica antes de pintar (data-theme en <html>, ver assets/tema-oscuro.css).
+  const CLAVE_TEMA = "docs-tema";
+  const TEMAS = ["auto", "light", "dark"];
+  const ICONOS = {
+    auto: '<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/>',
+    light: '<circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2v2.2M10 15.8V18M2 10h2.2M15.8 10H18M4.3 4.3l1.6 1.6M14.1 14.1l1.6 1.6M4.3 15.7l1.6-1.6M14.1 5.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    dark: '<path d="M16 12.3A6.6 6.6 0 0 1 7.7 4a6.6 6.6 0 1 0 8.3 8.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  };
+  const NOMBRES = { auto: "Tema: automático (según el navegador)", light: "Tema: claro", dark: "Tema: oscuro" };
+  function leerTema() { try { const t = localStorage.getItem(CLAVE_TEMA); return TEMAS.includes(t) ? t : "auto"; } catch (e) { return "auto"; } }
+  function aplicarTema(t) {
+    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", t);
+  }
+  aplicarTema(leerTema());
+
   function lista(items) {
     const ul = document.createElement("ul");
     for (const it of items) {
@@ -75,6 +92,7 @@ const NAV = [
           '<img src="' + logo + '" alt="">' +
           '<span class="wordmark"><span class="w1">Santa Clarita</span><span class="w2">Digital Labs</span></span>' +
         '</a>' +
+        '<button class="tema" type="button"></button>' +
         '<button class="colapsar" type="button" aria-controls="side-links">' +
           '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '</button>' +
@@ -106,8 +124,44 @@ const NAV = [
       const c = document.documentElement.classList.toggle("menu-colapsado");
       guardarColapsado(c);
       pintarColapsar();
+
+    const tema = nav.querySelector(".tema");
+    function pintarTema() {
+      const t = leerTema();
+      const siguiente = TEMAS[(TEMAS.indexOf(t) + 1) % TEMAS.length];
+      tema.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">' + ICONOS[t] + '</svg>';
+      tema.title = NOMBRES[t] + ". Clic para cambiar a " + NOMBRES[siguiente].replace("Tema: ", "") + ".";
+      tema.setAttribute("aria-label", tema.title);
+    }
+    tema.addEventListener("click", function () {
+      const t = TEMAS[(TEMAS.indexOf(leerTema()) + 1) % TEMAS.length];
+      try { localStorage.setItem(CLAVE_TEMA, t); } catch (e) {}
+      aplicarTema(t);
+      pintarTema();
+    });
+    // Otra pestaña cambió el tema.
+    window.addEventListener("storage", function (e) { if (e.key === CLAVE_TEMA) { aplicarTema(leerTema()); pintarTema(); } });
+    pintarTema();
     });
     pintarColapsar();
+
+    const tema = nav.querySelector(".tema");
+    function pintarTema() {
+      const t = leerTema();
+      const siguiente = TEMAS[(TEMAS.indexOf(t) + 1) % TEMAS.length];
+      tema.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">' + ICONOS[t] + '</svg>';
+      tema.title = NOMBRES[t] + ". Clic para cambiar a " + NOMBRES[siguiente].replace("Tema: ", "") + ".";
+      tema.setAttribute("aria-label", tema.title);
+    }
+    tema.addEventListener("click", function () {
+      const t = TEMAS[(TEMAS.indexOf(leerTema()) + 1) % TEMAS.length];
+      try { localStorage.setItem(CLAVE_TEMA, t); } catch (e) {}
+      aplicarTema(t);
+      pintarTema();
+    });
+    // Otra pestaña cambió el tema.
+    window.addEventListener("storage", function (e) { if (e.key === CLAVE_TEMA) { aplicarTema(leerTema()); pintarTema(); } });
+    pintarTema();
 
     if (!document.querySelector('link[rel="icon"]')) {
       const ico = document.createElement("link");
