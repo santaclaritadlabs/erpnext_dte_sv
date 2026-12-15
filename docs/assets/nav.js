@@ -18,7 +18,13 @@ const NAV = [
     { titulo: "Contingencia", href: "04-secuencias/contingencia.html" },
     { titulo: "Invalidación", href: "04-secuencias/invalidacion.html" },
   ]},
-  { titulo: "5. Trazabilidad", items: [
+  { titulo: "5. Configuración de ERPNext", items: [
+    { titulo: "Introducción", href: "05-configuracion-erpnext/index.html" },
+    { titulo: "Instalación y conexión", href: "05-configuracion-erpnext/instalacion.html" },
+    { titulo: "Datos requeridos", href: "05-configuracion-erpnext/datos-requeridos.html" },
+    { titulo: "Uso diario", href: "05-configuracion-erpnext/uso.html" },
+  ]},
+  { titulo: "6. Trazabilidad", items: [
     { titulo: "Matriz de trazabilidad", href: "trazabilidad.html" },
   ]},
 ];

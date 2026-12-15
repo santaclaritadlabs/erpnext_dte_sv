@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uso diario · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Configuración de ERPNext</span></header>
+<main>
+<p class="overline">Configuración de ERPNext</p>
+<h1>Uso diario</h1>
+<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+
+<h2>Emitir un DTE</h2>
+<ol>
+<li>Se crea la factura de venta en ERPNext como siempre, con el tipo de DTE, el cliente y los artículos.</li>
+<li>Al validarla (Submit), el conector arma el documento según el esquema del MH, lo firma y lo transmite.</li>
+<li>Si el MH lo acepta, la factura queda con su <strong>sello de recepción</strong> y el estado <span class="badge ok">Procesado</span>. Si lo rechaza, queda <span class="badge error">Rechazado</span> con el motivo que da el MH, para corregir y volver a emitir.</li>
+<li>El receptor recibe por correo el DTE en JSON y su representación gráfica en PDF, con el código QR para verificarlo en el portal del MH.</li>
+</ol>
+
+<h2>Consultar el estado</h2>
+<p>Desde la factura se puede consultar al MH el estado de un DTE con su código de generación, por ejemplo si la respuesta no llegó a tiempo.</p>
+
+<h2>Invalidar un DTE</h2>
+<p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con el evento de invalidación, dentro de los plazos que fija la normativa. Se hace desde la factura indicando el motivo y, si corresponde, el DTE que la reemplaza. Al confirmarse, la factura se cancela en ERPNext.</p>
+
+<h2>Contingencia</h2>
+<p>Si el MH no responde después de los reintentos configurados, el conector marca el DTE como emitido en contingencia, se lo entrega al receptor y lo transmite en cuanto el servicio vuelve, junto con el evento de contingencia que exige el MH. Las facturas pendientes se ven en una lista para darles seguimiento.</p>
+
+<h2>Reenviar al receptor</h2>
+<p>Desde la factura se puede volver a enviar al cliente el JSON y el PDF, por ejemplo a otro correo.</p>
+
+</main>
+</body>
+</html>

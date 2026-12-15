@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración de ERPNext · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Configuración de ERPNext</span></header>
+<main>
+<p class="overline">Configuración de ERPNext</p>
+<h1>Configuración de ERPNext</h1>
+<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+<p class="nota"><strong>Alcance de esta guía.</strong> Indica <em>qué</em> debe existir en ERPNext y <em>por qué</em>, no en qué menú se configura. La interfaz de ERPNext cambia entre versiones; los datos que exige el Ministerio de Hacienda no.</p>
+
+<p class="lead">Cómo poner a funcionar el conector en una instancia de ERPNext: instalarlo, completar los datos que el Ministerio de Hacienda (MH) exige en cada DTE y usarlo en la operación diaria.</p>
+
+<h2>Requisitos previos</h2>
+<ul>
+<li>Una instancia de ERPNext en una versión soportada por el conector, en Frappe Cloud o autoalojada.</li>
+<li>Contribuyente autorizado como emisor de DTE por el MH, con acceso al ambiente de pruebas y, cuando corresponda, al de producción.</li>
+<li>Las credenciales que entrega el MH: la contraseña de la API de transmisión y el certificado de firma electrónica con la contraseña de su llave privada. Son dos contraseñas distintas.</li>
+<li>Los datos fiscales del emisor: NIT, NRC, actividad económica y establecimientos registrados ante el MH.</li>
+</ul>
+
+<h2>Contenido</h2>
+<table>
+<thead><tr><th>Página</th><th>Qué cubre</th></tr></thead>
+<tbody>
+<tr><td><a href="instalacion.html">Instalación y conexión con el MH</a></td><td>Instalar la app, cargar credenciales y certificado, elegir ambiente y configurar establecimientos, puntos de venta y correlativos.</td></tr>
+<tr><td><a href="datos-requeridos.html">Datos requeridos en ERPNext</a></td><td>Qué información debe existir en la empresa, clientes, direcciones, artículos y facturas para que el DTE sea válido.</td></tr>
+<tr><td><a href="uso.html">Uso diario</a></td><td>Cómo se emite, consulta, invalida y reenvía un DTE desde ERPNext, y qué pasa si el MH no responde.</td></tr>
+</tbody>
+</table>
+
+</main>
+</body>
+</html>
