@@ -197,11 +197,7 @@
 <ul>
 <li>2a. El plazo venció: el conector bloquea la acción e indica la alternativa (nota de crédito o débito, o Evento de Retorno).</li>
 <li>2b. Hay documentos dependientes vigentes: indica cuáles invalidar primero.</li>
-<li>3a. Documentos que se invalidan sin reemplazo previo: para NCE, CLE, Evento de Retorno y Evento de Operaciones Especiales, el evento de invalidación lleva el código del documento de reemplazo en <code>null</code> (Anexo V, campo 48), aunque el motivo sea error u otro.
-<ul>
-<li>NCE y CLE: se invalidan primero y el documento correcto se emite después. Mientras la nota o la liquidación equivocada siga vigente, la correcta no se podría emitir: una segunda NCE sobre las mismas líneas haría que lo acreditado supere lo documentado en el CCFE (RF-052), y un documento ya liquidado no puede informarse en otro CLE salvo que el primero se haya invalidado (MF XVII).</li>
-<li>Evento de Retorno y Evento de Operaciones Especiales: son eventos, no DTE, y no tienen un documento que los sustituya. Si tienen un error, se invalidan y, si corresponde, se registra un evento nuevo con los datos correctos.</li>
-</ul></li>
+<li>3a. NCE, CLE, Evento de Retorno y Evento de Operaciones Especiales se invalidan sin documento de reemplazo previo: el evento de invalidación lleva ese código en <code>null</code>, aunque el motivo sea error u otro (Anexo V, campo 48). Si hace falta, el documento o evento correcto se emite después de la invalidación.</li>
 <li>4a. Hay una contingencia activa: el evento queda en cola hasta que vuelva el servicio.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-016, RF-033, RF-120 a RF-124, RF-136.</p>
