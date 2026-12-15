@@ -11,10 +11,94 @@
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Secuencias</span></header>
 <main>
+<p class="overline">Secuencias</p>
 <h1>Secuencia: reintentos y consulta</h1>
-<p class="pending"><strong>Pendiente.</strong> Política de reintentos, timeouts y consulta de estado de un DTE.</p>
-<!-- Los diagramas van en bloques <pre class="mermaid"> … </pre> -->
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app.</p>
 
+<p class="lead">Qué hace el conector cuando no sabe si el MH recibió un DTE. La regla del Manual Tecnológico (MT 3.3) es consultar antes de reenviar, reenviar como máximo 2 veces y, si aun así no hay respuesta, pasar a contingencia.</p>
+
+<p>El MT 3.3 describe dos situaciones que se tratan igual:</p>
+<ol>
+<li>El servicio de recepción del MH no responde en 8 segundos.</li>
+<li>El MH respondió, pero el conector falló y no procesó la respuesta (por ejemplo, el servidor se reinició a mitad del envío).</li>
+</ol>
+<p>En ambas, el conector no sabe si el documento tiene sello. Reenviarlo sin consultar podría transmitir dos veces la misma operación, por eso el primer paso siempre es la consulta por código de generación (RF-010, RF-019, RNF-021).</p>
+
+<h2>Cómo leer el diagrama</h2>
+<ul>
+<li>El recuadro <em>loop</em> se repite hasta 2 veces.</li>
+<li>Un recuadro <em>break</em> termina la secuencia en ese punto cuando se cumple su condición: el DTE ya tiene respuesta del MH y se continúa como en la <a href="emision.html">emisión</a> (pasos 8 o 9).</li>
+</ul>
+
+<h2>Situación 1: el MH no responde en 8 segundos</h2>
+<pre class="mermaid">
+%%{init: {"sequence": {"useMaxWidth": false, "actorMargin": 40}}}%%
+sequenceDiagram
+  participant Q as Workers de cola
+  participant BD as Base de datos
+  participant MH as Sistema de Transmisión (MH)
+  actor A as Usuario administrador
+
+  Q->>MH: POST /fesv/recepciondte<br>(envío original)
+  Note over Q,MH: Sin respuesta en 8 s
+  loop Hasta 2 reenvíos
+    Q->>MH: POST /fesv/recepcion/consultadte<br>(código de generación)
+    break El MH ya tiene el DTE
+      MH-->>Q: PROCESADO o RECHAZADO
+      Q->>BD: Guarda la respuesta<br>(ver Emisión)
+    end
+    Q->>BD: Registra el reenvío<br>en la bitácora
+    Q->>MH: POST /fesv/recepciondte<br>(mismo JSON y mismo código)
+    break El MH responde en 8 s
+      MH-->>Q: PROCESADO o RECHAZADO
+      Q->>BD: Guarda la respuesta<br>(ver Emisión)
+    end
+  end
+  Q->>MH: POST /fesv/recepcion/consultadte<br>(última verificación)
+  break El MH ya tiene el DTE
+    MH-->>Q: PROCESADO o RECHAZADO
+    Q->>BD: Guarda la respuesta<br>(ver Emisión)
+  end
+  Q->>BD: Pasa a Contingencia
+  Q->>A: Aviso: el MH no responde<br>y se inició una contingencia
+</pre>
+
+<h3>Pasos</h3>
+<ol>
+<li><strong>Envío original.</strong> El worker transmite el DTE y no recibe respuesta en 8 segundos (MT 3.3, RNF-020).</li>
+<li><strong>Consulta.</strong> Antes de reenviar, consulta el estado del documento con el NIT del emisor, el tipo de DTE y el código de generación (MT 4.3.1, RF-019). Si el MH ya lo procesó o lo rechazó, guarda esa respuesta y la secuencia continúa como en la emisión.</li>
+<li><strong>Reenvío.</strong> Si el MH no lo tiene, reenvía el mismo JSON firmado, con el mismo número de control y el mismo código de generación: un reintento nunca crea un documento nuevo (RF-002, RNF-023). Cada reenvío queda en la bitácora (RNF-052).</li>
+<li><strong>Límite.</strong> Consulta y reenvío se repiten como máximo 2 veces (MT 3.3).</li>
+<li><strong>Contingencia.</strong> Si después de la última consulta el MH sigue sin confirmar el documento, el conector entra en contingencia de forma automática y avisa al administrador (RF-130, RNF-022). El usuario de facturación no interviene. Continúa en <a href="contingencia.html">Contingencia</a>.</li>
+</ol>
+
+<h2>Situación 2: el conector no procesó la respuesta</h2>
+<pre class="mermaid">
+%%{init: {"sequence": {"useMaxWidth": false, "actorMargin": 40}}}%%
+sequenceDiagram
+  participant P as Planificador
+  participant BD as Base de datos
+  participant Q as Workers de cola
+  participant MH as Sistema de Transmisión (MH)
+
+  Note over Q,MH: El envío quedó interrumpido<br>(reinicio o error del conector)
+  P->>BD: Busca registros DTE en Transmitiendo<br>sin respuesta guardada
+  P->>Q: Encola la verificación de cada uno
+  Q->>MH: POST /fesv/recepcion/consultadte<br>(código de generación)
+  alt El MH ya tiene el DTE
+    MH-->>Q: PROCESADO o RECHAZADO
+    Q->>BD: Guarda la respuesta<br>(ver Emisión)
+  else El MH no lo tiene
+    Q->>Q: Sigue la situación 1 desde el reenvío
+  end
+</pre>
+
+<h3>Pasos</h3>
+<ol>
+<li><strong>Detección.</strong> Como el estado Transmitiendo se guarda antes de llamar al MH (RNF-031), un envío interrumpido queda visible en la base de datos. Una tarea periódica del planificador lo encuentra.</li>
+<li><strong>Consulta.</strong> El worker consulta el documento por su código de generación (MT 3.3 regla 2, RNF-021).</li>
+<li><strong>Resultado.</strong> Si el MH ya lo tiene, se guarda su respuesta. Si no, se aplica la misma política de reenvíos de la situación 1.</li>
+</ol>
 </main>
 </body>
 </html>
