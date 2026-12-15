@@ -124,3 +124,17 @@ body.con-menu{transition:grid-template-columns var(--sc-duration-base) var(--sc-
 }
 @media print{nav.side{display:none}body.con-menu{display:block}main{padding:0}}
 main>p,main>ul,main>ol,main>.decision,main>.pending,main>.nota{max-width:72ch}
+/* Diagrama UML de casos de uso (SVG en línea): toma los colores del tema */
+figure.diagrama{margin:16px 0;padding:16px;background:var(--sc-bg-surface);border:1px solid var(--sc-border);border-radius:var(--sc-radius-md);overflow-x:auto}
+svg.uml{display:block;width:100%;min-width:760px;height:auto;font:400 13px var(--sc-font-body)}
+svg.uml text{fill:var(--sc-text-primary);text-anchor:middle}
+svg.uml .limite{fill:var(--sc-bg-sunken);stroke:var(--sc-border-strong);stroke-width:1.5}
+svg.uml text.limite-t{text-anchor:start;font-weight:600;fill:var(--sc-text-secondary)}
+svg.uml .cu ellipse{fill:var(--sc-teal-50);stroke:var(--sc-action-primary);stroke-width:1.5}
+svg.uml text.cu-id{font-size:11px;font-weight:600;fill:var(--sc-text-accent)}
+svg.uml .actor circle,svg.uml .actor path{fill:none;stroke:var(--sc-text-primary);stroke-width:1.8;stroke-linecap:round}
+svg.uml .actor text{font-weight:600}
+svg.uml .asoc{stroke:var(--sc-text-muted);stroke-width:1.2}
+svg.uml .dep{stroke:var(--sc-text-muted);stroke-width:1.2;stroke-dasharray:5 4}
+svg.uml .punta{fill:none;stroke:var(--sc-text-muted);stroke-width:1.4}
+svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stroke;stroke:var(--sc-bg-sunken);stroke-width:4px}
