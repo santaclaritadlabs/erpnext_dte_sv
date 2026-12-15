@@ -111,8 +111,8 @@
 <text x="110" y="200">facturación</text>
 </g>
 <g class="actor"><circle cx="110" cy="436" r="9"/><path d="M110 445v26M96 456h28M110 471l-12 16M110 471l12 16"/>
-<text x="110" y="504">Administrador</text>
-<text x="110" y="520">fiscal</text>
+<text x="110" y="504">Usuario</text>
+<text x="110" y="520">administrador</text>
 </g>
 <g class="actor"><circle cx="1160" cy="326" r="9"/><path d="M1160 335v26M1146 346h28M1160 361l-12 16M1160 361l12 16"/>
 <text x="1160" y="394">Sistema de</text>
@@ -130,7 +130,7 @@
 <h3>Cómo leer el diagrama</h3>
 <ul>
 <li>El recuadro es el límite del sistema: lo que está dentro lo hace el conector.</li>
-<li>Los óvalos son casos de uso y las figuras, actores. Los actores principales (usuario de facturación, administrador fiscal y planificador) inician los casos; los secundarios (MH y receptor) participan cuando el conector se comunica con ellos. El planificador se dibuja a la derecha solo para que las líneas no se crucen.</li>
+<li>Los óvalos son casos de uso y las figuras, actores. Los actores principales (usuario de facturación, usuario administrador y planificador) inician los casos; los secundarios (MH y receptor) participan cuando el conector se comunica con ellos. El planificador se dibuja a la derecha solo para que las líneas no se crucen.</li>
 <li>Una línea continua une a un actor con el caso en que participa.</li>
 <li><strong>«include»</strong>: el caso de origen siempre ejecuta el caso incluido. Emitir, invalidar y registrar un retorno terminan entregando el documento al receptor.</li>
 <li><strong>«extend»</strong>: el caso de origen agrega comportamiento al caso extendido solo bajo una condición. La contingencia extiende la emisión cuando se agota la política de reintentos.</li>
@@ -141,7 +141,7 @@
 <thead><tr><th>Actor</th><th>Tipo</th><th>Quién es</th></tr></thead>
 <tbody>
 <tr><td>Usuario de facturación</td><td>Principal</td><td>Quien registra las operaciones en ERPNext y valida los documentos que generan DTE: un vendedor, un cajero, otra aplicación que usa la API de ERPNext o un agente de IA con permisos de ERPNext. Indica el tipo de DTE de cada operación.</td></tr>
-<tr><td>Administrador fiscal</td><td>Principal</td><td>Responsable fiscal o del sistema en el emisor: configura el conector, atiende contingencias y avisos, y audita lo procesado. Puede realizar también los casos del usuario de facturación.</td></tr>
+<tr><td>Usuario administrador</td><td>Principal</td><td>Quien administra el conector en el emisor, por ejemplo el contador, el encargado fiscal o el administrador del sistema de ERPNext: configura el conector, atiende contingencias y avisos, y audita lo procesado. Puede realizar también los casos del usuario de facturación.</td></tr>
 <tr><td>Planificador</td><td>Principal</td><td>Las tareas programadas del sitio de ERPNext. Inician los casos que dependen del tiempo y no de una persona: reintentos, consultas de estado, regularización de contingencias y avisos de plazos.</td></tr>
 <tr><td>Sistema de Transmisión del MH</td><td>Secundario</td><td>Servicios del Ministerio de Hacienda que autentican, reciben, sellan, invalidan y responden consultas.</td></tr>
 <tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía el JSON firmado y la representación gráfica, o le ofrece un enlace de descarga de acceso exclusivo.</td></tr>
@@ -227,7 +227,7 @@
 
 <h3 id="cu-04">CU-04 Informar operaciones especiales</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Administrador fiscal (principal); Sistema de Transmisión del MH.</dd>
+<dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH.</dd>
 <dt>Objetivo</dt><dd>Informar cada mes las operaciones documentadas con factura de venta simplificada o comprobantes de control interno autorizados.</dd>
 <dt>Precondiciones</dt><dd>El emisor tiene la autorización del MH. Las operaciones del mes están registradas.</dd>
 <dt>Disparador</dt><dd>Cierre del mes; el aviso de CU-11 recuerda el plazo (décimo día hábil del mes siguiente).</dd>
@@ -249,7 +249,7 @@
 
 <h3 id="cu-05">CU-05 Operar en contingencia</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Planificador y Administrador fiscal (principales); Sistema de Transmisión del MH.</dd>
+<dt>Actores</dt><dd>Planificador y usuario administrador (principales); Sistema de Transmisión del MH.</dd>
 <dt>Objetivo</dt><dd>Seguir emitiendo cuando no se puede transmitir y regularizar después en los plazos del MH.</dd>
 <dt>Relación</dt><dd>Extiende CU-01 cuando se agota la política de reintentos.</dd>
 <dt>Precondiciones</dt><dd>El emisor tiene configurado el tipo de contingencia por defecto y quién la atiende.</dd>
@@ -315,7 +315,7 @@
 
 <h3 id="cu-08">CU-08 Configurar emisor</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Administrador fiscal (principal).</dd>
+<dt>Actores</dt><dd>Usuario administrador (principal).</dd>
 <dt>Objetivo</dt><dd>Dejar a un emisor (Company de ERPNext) listo para transmitir.</dd>
 <dt>Precondiciones</dt><dd>El emisor tiene credenciales API y certificado de firma emitidos por el MH.</dd>
 </dl>
@@ -336,7 +336,7 @@
 
 <h3 id="cu-09">CU-09 Ejecutar pruebas de habilitación</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Administrador fiscal (principal); Sistema de Transmisión del MH (ambiente de pruebas).</dd>
+<dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH (ambiente de pruebas).</dd>
 <dt>Objetivo</dt><dd>Completar las transmisiones exitosas mínimas que exige el MH antes de autorizar al emisor en producción.</dd>
 <dt>Precondiciones</dt><dd>Emisor configurado en ambiente de pruebas (CU-08).</dd>
 </dl>
@@ -355,7 +355,7 @@
 
 <h3 id="cu-10">CU-10 Auditar los DTE procesados</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Administrador fiscal (principal); usuario de facturación con permiso de consulta.</dd>
+<dt>Actores</dt><dd>Usuario administrador (principal); usuario de facturación con permiso de consulta.</dd>
 <dt>Objetivo</dt><dd>Revisar lo que el conector procesó en un período, encontrar cualquier documento con su respaldo y detectar operaciones de ERPNext que nunca se transmitieron.</dd>
 <dt>Precondiciones</dt><dd>El usuario tiene un rol con acceso al panel.</dd>
 </dl>
@@ -377,7 +377,7 @@
 
 <h3 id="cu-11">CU-11 Recibir avisos de plazos</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Planificador (principal); Administrador fiscal, que recibe los avisos.</dd>
+<dt>Actores</dt><dd>Planificador (principal); usuario administrador, que recibe los avisos.</dd>
 <dt>Objetivo</dt><dd>Enterarse antes de que venza un plazo del MH o una credencial.</dd>
 <dt>Disparador</dt><dd>Revisión periódica del planificador.</dd>
 </dl>
