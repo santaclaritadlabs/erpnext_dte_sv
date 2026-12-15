@@ -13,6 +13,7 @@ const NAV = [
     { titulo: "Vista general", href: "03-arquitectura/vista-general.html" },
   ]},
   { titulo: "4. Secuencias", items: [
+    { titulo: "Estados del DTE", href: "04-secuencias/estados.html" },
     { titulo: "Emisión", href: "04-secuencias/emision.html" },
     { titulo: "Reintentos y consulta", href: "04-secuencias/reintentos-y-consulta.html" },
     { titulo: "Contingencia", href: "04-secuencias/contingencia.html" },
