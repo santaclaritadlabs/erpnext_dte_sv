@@ -47,7 +47,7 @@
 <p>En ERPNext se relacionan con lo que ya existe: por ejemplo, un establecimiento con una dirección de la empresa y un punto de venta con un perfil de punto de venta o una serie de facturación.</p>
 
 <h2>4. Correlativos (número de control)</h2>
-<p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, código de establecimiento y punto de venta, y un correlativo de 15 dígitos. El conector lleva un correlativo por tipo de DTE y por establecimiento y punto de venta. Ese correlativo vuelve a 1 al iniciar cada año fiscal.</p>
+<p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, código de establecimiento y punto de venta, y un correlativo de 15 dígitos. El conector lleva un correlativo por tipo de DTE, centralizado o por establecimiento según configure el emisor (no por punto de venta). Ese correlativo vuelve a 1 al iniciar cada año fiscal.</p>
 <p>Si el emisor ya emitía DTE con otro sistema, debe indicar el último correlativo usado para continuar sin repetir números.</p>
 
 <h2>5. Prueba en el ambiente de pruebas</h2>
