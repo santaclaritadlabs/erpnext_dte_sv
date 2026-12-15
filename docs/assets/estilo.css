@@ -143,3 +143,6 @@ svg.c4 .limite{fill:none;stroke:var(--sc-border-strong);stroke-width:1.5;stroke-
 svg.c4 text.limite-t{text-anchor:start;font-weight:600;fill:var(--sc-text-secondary)}
 svg.c4 .paso circle{fill:var(--sc-action-primary)}
 svg.c4 .paso text{fill:var(--sc-bg-surface);font-size:11px;font-weight:600}
+/* Páginas con diagramas anchos: los diagramas ocupan todo el ancho de la ventana; el texto conserva su medida */
+main.ancho{max-width:none}
+main.ancho>:not(figure.diagrama){max-width:764px}
