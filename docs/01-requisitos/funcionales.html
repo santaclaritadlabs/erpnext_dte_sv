@@ -114,13 +114,14 @@ flowchart LR
 </ul>
 
 <h2>Conceptos que usan los requisitos</h2>
+<p>Cada DTE declara su <strong>modelo de facturación</strong> (CAT-003: 1 previo, 2 diferido) y su <strong>tipo de transmisión</strong> (CAT-004: 1 normal, 2 por contingencia). Las combinaciones válidas son tres (NCT 6):</p>
 <table>
 <thead><tr><th>Concepto</th><th>Significado</th></tr></thead>
 <tbody>
 <tr><td>Sello de recepción</td><td>Código que el MH devuelve cuando el documento cumple las reglas. Solo con sello el documento es un DTE y ampara deducciones; el sello no valida la operación de fondo (NCT 3, 10).</td></tr>
-<tr><td>Modelo previo (normal)</td><td>Regla general: se transmite y se obtiene el sello <em>antes</em> de entregar al receptor (NCT 6.1).</td></tr>
-<tr><td>Diferido por contingencia</td><td>Si una falla impide transmitir, se firma y entrega sin sello y se transmite después, en el orden y plazos del Evento de Contingencia (NCT 6.3, 13.2).</td></tr>
-<tr><td>Diferido normal</td><td>Entregar al cliente sin sello y sin que haya una falla, y transmitir por lote hasta un día después. Solo se usa con autorización expresa del MH mediante resolución. No está en el alcance del conector (NCT 6.2).</td></tr>
+<tr><td>Modelo previo, transmisión normal</td><td>Regla general: se transmite y se obtiene el sello <em>antes</em> de entregar al receptor (NCT 6.1).</td></tr>
+<tr><td>Modelo diferido, transmisión por contingencia</td><td>Si una falla impide transmitir, se firma y entrega sin sello y se transmite después, en el orden y plazos del Evento de Contingencia (NCT 6.3, 13.2).</td></tr>
+<tr><td>Modelo diferido, transmisión normal</td><td>Entregar al cliente sin sello y sin que haya una falla, y transmitir por lote hasta un día después. Solo se usa con autorización expresa del MH mediante resolución. No está en el alcance del conector (NCT 6.2).</td></tr>
 <tr><td>Fecha de generación</td><td>Fecha en que ocurre la operación (hecho generador del IVA o, en donaciones, cuando se realizan). Determina el período en que se declara (NCT 7, 10.2).</td></tr>
 <tr><td>Fecha de transmisión</td><td>Fecha en que se envía al MH. Los plazos de invalidación y retorno se cuentan desde el sello.</td></tr>
 <tr><td>Estados</td><td>Transmitido (con sello; puede quedar ajustado u observado), rechazado, invalidado y transitorio (firmado, dentro de plazo, aún sin sello) (NCT 10.1).</td></tr>
