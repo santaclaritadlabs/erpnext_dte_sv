@@ -6,15 +6,507 @@
 <title>Vista general de la arquitectura · erpnext_dte_sv</title>
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
-<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Diagramas C4 (SVG en línea). Van en la página y no en estilo.css para que se vean aunque el navegador tenga en caché una versión anterior de estilo.css. */
+figure.diagrama{margin:16px 0;padding:16px;background:var(--sc-bg-surface);border:1px solid var(--sc-border);border-radius:var(--sc-radius-md);overflow-x:auto}
+svg.c4{display:block;width:100%;min-width:900px;height:auto;font:400 12px var(--sc-font-body)}
+svg.c4 text{fill:var(--sc-text-primary);text-anchor:middle}
+svg.c4 .c4 rect,svg.c4 .cabeza{fill:var(--sc-bg-surface);stroke:var(--sc-action-primary);stroke-width:1.5}
+svg.c4 .sis rect{fill:var(--sc-teal-50);stroke-width:3}
+svg.c4 .persona rect,svg.c4 .persona .cabeza,svg.c4 .dato rect{fill:var(--sc-teal-50)}
+svg.c4 .ext rect{fill:var(--sc-bg-sunken);stroke:var(--sc-border-strong)}
+svg.c4 .opc rect,svg.c4 .rel.opc{stroke-dasharray:5 4}
+svg.c4 text.nom{font-size:13px;font-weight:600}
+svg.c4 text.tipo{font-size:11px;fill:var(--sc-text-muted)}
+svg.c4 text.desc{fill:var(--sc-text-secondary)}
+svg.c4 .rel{fill:none;stroke:var(--sc-text-muted);stroke-width:1.3}
+svg.c4 .punta{fill:none;stroke:var(--sc-text-muted);stroke-width:1.4}
+svg.c4 text.rel-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stroke;stroke:var(--sc-bg-surface);stroke-width:4px}
+svg.c4 .limite{fill:none;stroke:var(--sc-border-strong);stroke-width:1.5;stroke-dasharray:8 5}
+svg.c4 text.limite-t{text-anchor:start;font-weight:600;fill:var(--sc-text-secondary)}
+svg.c4 .paso circle{fill:var(--sc-action-primary)}
+svg.c4 .paso text{fill:var(--sc-bg-surface);font-size:11px;font-weight:600}
+/* Páginas anchas (diagramas): el contenido ocupa todo el ancho de la ventana */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+</style>
 </head>
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Arquitectura</span></header>
-<main>
+<main class="ancho">
+<p class="overline">Arquitectura</p>
 <h1>Vista general de la arquitectura</h1>
-<p class="pending"><strong>Pendiente.</strong> Componentes de la app, DocTypes, integración con ERPNext y con el Sistema de Transmisión del MH.</p>
-<!-- Los diagramas van en bloques <pre class="mermaid"> … </pre> -->
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de componentes y registros pueden cambiar al construir la app.</p>
 
+<p class="lead">La arquitectura se describe con el modelo C4, en tres niveles de acercamiento: el contexto (con quién se comunica el conector), los contenedores (qué procesos del sitio de ERPNext lo ejecutan) y los componentes (las piezas internas de la app). Entre paréntesis se citan los <a href="../01-requisitos/funcionales.html">requisitos funcionales</a> (RF) y <a href="../01-requisitos/no-funcionales.html">no funcionales</a> (RNF) que cada pieza cumple.</p>
+
+<h3>Cómo leer los diagramas</h3>
+<ul>
+<li>Cada caja muestra su nombre, entre corchetes su tipo o tecnología, y una descripción corta.</li>
+<li>Cajas con fondo verde claro: personas y almacenes de datos. Cajas grises: sistemas externos al conector. Borde punteado: elemento opcional.</li>
+<li>Las flechas indican quién inicia la comunicación y para qué.</li>
+<li>El recuadro punteado agrupa lo que corre dentro de un mismo límite (el sitio de ERPNext o la app).</li>
+</ul>
+
+<h2>Nivel 1: contexto</h2>
+<p>El conector es una app de Frappe instalada en el mismo sitio que ERPNext (RNF-001). Toma de ERPNext los documentos de origen y el tipo de DTE que el usuario indica, y se comunica con el Sistema de Transmisión del MH, con el servidor de correo del emisor y con el archivo de conservación que el emisor elija.</p>
+<figure class="diagrama">
+<svg class="c4" viewBox="0 0 1100 620" role="img" aria-labelledby="ctx-t">
+<title id="ctx-t">Diagrama de contexto del conector DTE</title>
+<defs><marker id="fl-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" class="punta"/></marker></defs>
+<g class="c4 persona">
+<circle class="cabeza" cx="150.0" cy="23" r="13"/>
+<rect x="40" y="40" width="220" height="100" rx="14"/>
+<text class="nom" x="150.0" y="64">Usuario de facturación</text>
+<text class="tipo" x="150.0" y="80">[Persona o integración]</text>
+<text class="desc" x="150.0" y="100">Valida los documentos que</text>
+<text class="desc" x="150.0" y="115">generan DTE y pide</text>
+<text class="desc" x="150.0" y="130">invalidaciones y retornos.</text>
+</g>
+<g class="c4 persona">
+<circle class="cabeza" cx="550.0" cy="23" r="13"/>
+<rect x="440" y="40" width="220" height="100" rx="14"/>
+<text class="nom" x="550.0" y="64">Usuario administrador</text>
+<text class="tipo" x="550.0" y="80">[Persona]</text>
+<text class="desc" x="550.0" y="100">Configura el conector, atiende</text>
+<text class="desc" x="550.0" y="115">avisos y audita lo procesado.</text>
+</g>
+<g class="c4 ext opc">
+<rect x="840" y="40" width="220" height="100" rx="8"/>
+<text class="nom" x="950.0" y="64">Llave externa</text>
+<text class="tipo" x="950.0" y="80">[Sistema externo · opcional]</text>
+<text class="desc" x="950.0" y="100">KMS o variable de entorno</text>
+<text class="desc" x="950.0" y="115">fuera del sitio (RNF-058).</text>
+</g>
+<g class="c4 ext">
+<rect x="40" y="260" width="220" height="110" rx="8"/>
+<text class="nom" x="150.0" y="284">ERPNext</text>
+<text class="tipo" x="150.0" y="300">[Sistema]</text>
+<text class="desc" x="150.0" y="320">Documentos de origen, clientes,</text>
+<text class="desc" x="150.0" y="335">ítems, impuestos y el tipo</text>
+<text class="desc" x="150.0" y="350">de DTE de cada operación.</text>
+</g>
+<g class="c4 sis">
+<rect x="420" y="245" width="260" height="140" rx="8"/>
+<text class="nom" x="550.0" y="269">Conector DTE</text>
+<text class="tipo" x="550.0" y="285">[App de Frappe erpnext_dte_sv]</text>
+<text class="desc" x="550.0" y="305">Genera, firma y transmite los DTE</text>
+<text class="desc" x="550.0" y="320">y eventos; maneja reintentos,</text>
+<text class="desc" x="550.0" y="335">contingencia, conservación,</text>
+<text class="desc" x="550.0" y="350">entrega, avisos y auditoría.</text>
+</g>
+<g class="c4 ext">
+<rect x="840" y="260" width="220" height="110" rx="8"/>
+<text class="nom" x="950.0" y="284">Sistema de Transmisión</text>
+<text class="tipo" x="950.0" y="300">[Sistema externo · MH]</text>
+<text class="desc" x="950.0" y="320">Autentica, recibe y sella,</text>
+<text class="desc" x="950.0" y="335">invalida y responde consultas.</text>
+</g>
+<g class="c4 persona">
+<circle class="cabeza" cx="150.0" cy="473" r="13"/>
+<rect x="40" y="490" width="220" height="100" rx="14"/>
+<text class="nom" x="150.0" y="514">Receptor</text>
+<text class="tipo" x="150.0" y="530">[Persona]</text>
+<text class="desc" x="150.0" y="550">Recibe el JSON firmado y la</text>
+<text class="desc" x="150.0" y="565">representación gráfica.</text>
+</g>
+<g class="c4 ext">
+<rect x="440" y="490" width="220" height="100" rx="8"/>
+<text class="nom" x="550.0" y="514">Servidor de correo</text>
+<text class="tipo" x="550.0" y="530">[Sistema externo]</text>
+<text class="desc" x="550.0" y="550">Envía los correos del conector</text>
+<text class="desc" x="550.0" y="565">con la cuenta de correo saliente</text>
+<text class="desc" x="550.0" y="580">(SMTP) del emisor en ERPNext.</text>
+</g>
+<g class="c4 ext">
+<rect x="840" y="490" width="220" height="100" rx="8"/>
+<text class="nom" x="950.0" y="514">Archivo de conservación</text>
+<text class="tipo" x="950.0" y="530">[Sistema externo]</text>
+<text class="desc" x="950.0" y="550">Copia de los documentos fuera</text>
+<text class="desc" x="950.0" y="565">del sitio por 10 años (RNF-042).</text>
+</g>
+<path class="rel" d="M150 140 L150 260" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="160" y="195" style="text-anchor:start">Valida documentos y pide</text>
+<text class="rel-t" x="160" y="209" style="text-anchor:start">invalidaciones [web o API]</text>
+<path class="rel" d="M260 315 L420 315" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="340" y="295">Documento validado</text>
+<text class="rel-t" x="340" y="309">y tipo de DTE</text>
+<path class="rel" d="M550 140 L550 245" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="560" y="185" style="text-anchor:start">Configura, consulta</text>
+<text class="rel-t" x="560" y="199" style="text-anchor:start">el panel, atiende avisos</text>
+<path class="rel" d="M680 315 L840 315" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="760" y="295">Transmite, consulta,</text>
+<text class="rel-t" x="760" y="309">invalida [HTTPS, JSON]</text>
+<path class="rel opc" d="M680 260 L840 120" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="780" y="175" style="text-anchor:start">Pide la llave</text>
+<path class="rel" d="M550 385 L550 490" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="560" y="430" style="text-anchor:start">DTE para el receptor</text>
+<text class="rel-t" x="560" y="444" style="text-anchor:start">y avisos [SMTP]</text>
+<path class="rel" d="M440 540 L260 540" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="350" y="532">Entrega</text>
+<path class="rel" d="M680 370 L840 510" marker-end="url(#fl-ctx)"/>
+<text class="rel-t" x="785" y="445" style="text-anchor:start">Copia los documentos</text>
+</svg>
+</figure>
+
+<h2>Nivel 2: contenedores</h2>
+<p>El conector no agrega procesos propios: su código corre dentro de los procesos estándar de un sitio de Frappe (RNF-002). La estructura es la misma en cualquier despliegue; lo que cambia es quién opera cada proceso (RNF-005, RNF-073).</p>
+<figure class="diagrama">
+<svg class="c4" viewBox="0 0 1200 720" role="img" aria-labelledby="cont-t">
+<title id="cont-t">Diagrama de contenedores del conector DTE</title>
+<defs><marker id="fl-cont" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" class="punta"/></marker></defs>
+<g class="c4 persona">
+<circle class="cabeza" cx="150.0" cy="13" r="13"/>
+<rect x="40" y="30" width="220" height="90" rx="14"/>
+<text class="nom" x="150.0" y="54">Usuario de facturación</text>
+<text class="tipo" x="150.0" y="70">[Persona o integración]</text>
+<text class="desc" x="150.0" y="90">Valida documentos, pide</text>
+<text class="desc" x="150.0" y="105">invalidaciones y retornos.</text>
+</g>
+<g class="c4 persona">
+<circle class="cabeza" cx="450.0" cy="13" r="13"/>
+<rect x="340" y="30" width="220" height="90" rx="14"/>
+<text class="nom" x="450.0" y="54">Usuario administrador</text>
+<text class="tipo" x="450.0" y="70">[Persona]</text>
+<text class="desc" x="450.0" y="90">Configura, audita, depura.</text>
+</g>
+<rect class="limite" x="20" y="160" width="860" height="540" rx="12"/>
+<text class="limite-t" x="600" y="184">Sitio de ERPNext (cualquier despliegue)</text>
+<g class="c4 int">
+<rect x="40" y="210" width="220" height="120" rx="8"/>
+<text class="nom" x="150.0" y="234">Servidor web</text>
+<text class="tipo" x="150.0" y="250">[Frappe + app]</text>
+<text class="desc" x="150.0" y="270">Formularios, API REST y panel.</text>
+<text class="desc" x="150.0" y="285">Valida los datos del DTE y</text>
+<text class="desc" x="150.0" y="300">encola la transmisión.</text>
+</g>
+<g class="c4 dato">
+<rect x="340" y="210" width="220" height="120" rx="8"/>
+<text class="nom" x="450.0" y="234">Redis</text>
+<text class="tipo" x="450.0" y="250">[Colas y caché]</text>
+<text class="desc" x="450.0" y="270">Colas de trabajos en segundo</text>
+<text class="desc" x="450.0" y="285">plano; caché del token</text>
+<text class="desc" x="450.0" y="300">del MH.</text>
+</g>
+<g class="c4 int">
+<rect x="640" y="210" width="220" height="120" rx="8"/>
+<text class="nom" x="750.0" y="234">Workers de cola</text>
+<text class="tipo" x="750.0" y="250">[Frappe + app]</text>
+<text class="desc" x="750.0" y="270">Construyen, firman y</text>
+<text class="desc" x="750.0" y="285">transmiten; consultan, envían</text>
+<text class="desc" x="750.0" y="300">lotes, entregan y avisan.</text>
+</g>
+<g class="c4 int">
+<rect x="340" y="400" width="220" height="110" rx="8"/>
+<text class="nom" x="450.0" y="424">Planificador</text>
+<text class="tipo" x="450.0" y="440">[Frappe scheduler + app]</text>
+<text class="desc" x="450.0" y="460">Encola reintentos, consultas,</text>
+<text class="desc" x="450.0" y="475">contingencias y avisos.</text>
+</g>
+<g class="c4 dato">
+<rect x="40" y="570" width="220" height="110" rx="8"/>
+<text class="nom" x="150.0" y="594">Base de datos</text>
+<text class="tipo" x="150.0" y="610">[MariaDB]</text>
+<text class="desc" x="150.0" y="630">Documentos, registros DTE,</text>
+<text class="desc" x="150.0" y="645">bitácora, configuración y</text>
+<text class="desc" x="150.0" y="660">credenciales cifradas.</text>
+</g>
+<g class="c4 dato">
+<rect x="640" y="570" width="220" height="110" rx="8"/>
+<text class="nom" x="750.0" y="594">Archivos privados</text>
+<text class="tipo" x="750.0" y="610">[Disco del sitio]</text>
+<text class="desc" x="750.0" y="630">JSON firmados, respuestas</text>
+<text class="desc" x="750.0" y="645">del MH y representaciones</text>
+<text class="desc" x="750.0" y="660">gráficas.</text>
+</g>
+<g class="c4 ext">
+<rect x="950" y="180" width="220" height="100" rx="8"/>
+<text class="nom" x="1060.0" y="204">Sistema de Transmisión</text>
+<text class="tipo" x="1060.0" y="220">[Sistema externo · MH]</text>
+<text class="desc" x="1060.0" y="240">Recepción, consulta, lotes,</text>
+<text class="desc" x="1060.0" y="255">contingencia, invalidación.</text>
+</g>
+<g class="c4 ext opc">
+<rect x="950" y="320" width="220" height="100" rx="8"/>
+<text class="nom" x="1060.0" y="344">Llave externa</text>
+<text class="tipo" x="1060.0" y="360">[Sistema externo · opcional]</text>
+<text class="desc" x="1060.0" y="380">Descifra las credenciales</text>
+<text class="desc" x="1060.0" y="395">(RNF-058).</text>
+</g>
+<g class="c4 ext">
+<rect x="950" y="460" width="220" height="100" rx="8"/>
+<text class="nom" x="1060.0" y="484">Servidor de correo</text>
+<text class="tipo" x="1060.0" y="500">[Sistema externo]</text>
+<text class="desc" x="1060.0" y="520">Entrega al receptor y</text>
+<text class="desc" x="1060.0" y="535">avisos al administrador.</text>
+</g>
+<g class="c4 ext">
+<rect x="950" y="600" width="220" height="100" rx="8"/>
+<text class="nom" x="1060.0" y="624">Archivo de conservación</text>
+<text class="tipo" x="1060.0" y="640">[Sistema externo]</text>
+<text class="desc" x="1060.0" y="660">Copia fuera del sitio</text>
+<text class="desc" x="1060.0" y="675">(RNF-042).</text>
+</g>
+<path class="rel" d="M150 120 L150 210" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="160" y="170" style="text-anchor:start">HTTPS</text>
+<path class="rel" d="M450 120 L230 210" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="360" y="165" style="text-anchor:start">HTTPS</text>
+<path class="rel" d="M260 270 L340 270" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="300" y="262">Encola</text>
+<path class="rel" d="M640 270 L560 270" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="600" y="262">Toma trabajos</text>
+<path class="rel" d="M450 400 L450 330" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="460" y="360" style="text-anchor:start">Encola tareas</text>
+<text class="rel-t" x="460" y="374" style="text-anchor:start">periódicas</text>
+<path class="rel" d="M150 330 L150 570" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="160" y="440" style="text-anchor:start">Guarda el documento</text>
+<text class="rel-t" x="160" y="454" style="text-anchor:start">y el registro DTE</text>
+<text class="rel-t" x="160" y="468" style="text-anchor:start">pendiente</text>
+<path class="rel" d="M680 330 L680 540 L230 540 L230 570" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="450" y="532">Guarda estados, sello y bitácora</text>
+<path class="rel" d="M800 330 L800 570" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="810" y="460" style="text-anchor:start">Guarda archivos</text>
+<path class="rel" d="M860 230 L950 230" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="905" y="222">HTTPS</text>
+<path class="rel opc" d="M860 260 L950 360" marker-end="url(#fl-cont)"/>
+<path class="rel" d="M860 290 L950 500" marker-end="url(#fl-cont)"/>
+<text class="rel-t" x="925" y="470" style="text-anchor:end">SMTP</text>
+<path class="rel" d="M860 315 L950 640" marker-end="url(#fl-cont)"/>
+</svg>
+</figure>
+<h3>Qué ocurre al validar un documento</h3>
+<ul>
+<li><strong>En la petición del usuario</strong> (servidor web): el conector verifica los datos obligatorios del tipo de DTE. Si falta alguno, el documento no se valida y se indica qué corregir. Si están completos, guarda el registro DTE en estado pendiente y encola su transmisión (RNF-031).</li>
+<li><strong>En segundo plano</strong> (workers): la construcción, la firma, la transmisión, los reintentos, la contingencia y la entrega. El usuario de facturación no espera el sello ni necesita atender fallas de transmisión (RNF-004, RNF-030, RNF-071).</li>
+<li><strong>Por tiempo</strong> (planificador): reintentos, consultas de lotes, regularización de contingencias, copias de conservación y avisos de plazos (RNF-022, RNF-024, RNF-045).</li>
+</ul>
+
+<h2>Nivel 3: componentes de la app</h2>
+<p>Las piezas internas de erpnext_dte_sv. La lógica tributaria (qué exige el MH) está separada del acceso a ERPNext (de dónde salen los datos), para que el mapeo se adapte a cada emisor sin tocar las reglas (RNF-082).</p>
+<figure class="diagrama">
+<svg class="c4" viewBox="0 0 1220 770" role="img" aria-labelledby="comp-t">
+<title id="comp-t">Diagrama de componentes de la app erpnext_dte_sv</title>
+<defs><marker id="fl-comp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" class="punta"/></marker></defs>
+<rect class="limite" x="20" y="20" width="980" height="730" rx="12"/>
+<text class="limite-t" x="36" y="44">App erpnext_dte_sv</text>
+<g class="c4 int">
+<rect x="40" y="60" width="190" height="110" rx="8"/>
+<text class="nom" x="135.0" y="84">Enganche de documentos</text>
+<text class="tipo" x="135.0" y="100">[Hooks de Frappe]</text>
+<text class="desc" x="135.0" y="120">Al validar o cancelar el</text>
+<text class="desc" x="135.0" y="135">documento de origen, revisa</text>
+<text class="desc" x="135.0" y="150">los datos y crea el registro.</text>
+</g>
+<g class="c4 int">
+<rect x="290" y="60" width="190" height="110" rx="8"/>
+<text class="nom" x="385.0" y="84">Mapeo desde ERPNext</text>
+<text class="tipo" x="385.0" y="100">[Python]</text>
+<text class="desc" x="385.0" y="120">Traduce el documento de</text>
+<text class="desc" x="385.0" y="135">ERPNext a los datos del DTE</text>
+<text class="desc" x="385.0" y="150">(RNF-082).</text>
+</g>
+<g class="c4 int">
+<rect x="540" y="60" width="190" height="110" rx="8"/>
+<text class="nom" x="635.0" y="84">Constructor del DTE</text>
+<text class="tipo" x="635.0" y="100">[Python]</text>
+<text class="desc" x="635.0" y="120">Arma el JSON por tipo y</text>
+<text class="desc" x="635.0" y="135">versión, calcula montos y lo</text>
+<text class="desc" x="635.0" y="150">valida contra el esquema.</text>
+</g>
+<g class="c4 int">
+<rect x="790" y="60" width="190" height="110" rx="8"/>
+<text class="nom" x="885.0" y="84">Firmador</text>
+<text class="tipo" x="885.0" y="100">[Python · JWS RS512]</text>
+<text class="desc" x="885.0" y="120">Firma el JSON con el</text>
+<text class="desc" x="885.0" y="135">certificado del emisor</text>
+<text class="desc" x="885.0" y="150">(RNF-003).</text>
+</g>
+<g class="c4 int">
+<rect x="40" y="240" width="190" height="110" rx="8"/>
+<text class="nom" x="135.0" y="264">Acciones del usuario</text>
+<text class="tipo" x="135.0" y="280">[Formularios y API]</text>
+<text class="desc" x="135.0" y="300">Invalidar, Evento de Retorno,</text>
+<text class="desc" x="135.0" y="315">operaciones especiales,</text>
+<text class="desc" x="135.0" y="330">contingencia manual.</text>
+</g>
+<g class="c4 int">
+<rect x="290" y="240" width="190" height="110" rx="8"/>
+<text class="nom" x="385.0" y="264">Numeración</text>
+<text class="tipo" x="385.0" y="280">[Python]</text>
+<text class="desc" x="385.0" y="300">Número de control atómico</text>
+<text class="desc" x="385.0" y="315">y código de generación</text>
+<text class="desc" x="385.0" y="330">(RNF-007, RNF-023).</text>
+</g>
+<g class="c4 int">
+<rect x="540" y="240" width="190" height="110" rx="8"/>
+<text class="nom" x="635.0" y="264">Orquestador</text>
+<text class="tipo" x="635.0" y="280">[Trabajos en cola]</text>
+<text class="desc" x="635.0" y="300">Estados, reintentos de 8 s,</text>
+<text class="desc" x="635.0" y="315">consulta, 2 reenvíos,</text>
+<text class="desc" x="635.0" y="330">contingencia y lotes.</text>
+</g>
+<g class="c4 int">
+<rect x="790" y="240" width="190" height="110" rx="8"/>
+<text class="nom" x="885.0" y="264">Cliente MH</text>
+<text class="tipo" x="885.0" y="280">[Python · HTTPS]</text>
+<text class="desc" x="885.0" y="300">Token, recepción, consulta,</text>
+<text class="desc" x="885.0" y="315">lotes, contingencia e</text>
+<text class="desc" x="885.0" y="330">invalidación (RNF-010).</text>
+</g>
+<g class="c4 int">
+<rect x="40" y="420" width="190" height="110" rx="8"/>
+<text class="nom" x="135.0" y="444">Panel de auditoría</text>
+<text class="tipo" x="135.0" y="460">[Página de Frappe]</text>
+<text class="desc" x="135.0" y="480">Filtros por período y estado,</text>
+<text class="desc" x="135.0" y="495">descargas y conciliación</text>
+<text class="desc" x="135.0" y="510">(RF-177, RF-178).</text>
+</g>
+<g class="c4 dato">
+<rect x="290" y="420" width="190" height="110" rx="8"/>
+<text class="nom" x="385.0" y="444">Registro DTE</text>
+<text class="tipo" x="385.0" y="460">[DocTypes]</text>
+<text class="desc" x="385.0" y="480">Un registro por DTE o evento,</text>
+<text class="desc" x="385.0" y="495">con su bitácora de solo</text>
+<text class="desc" x="385.0" y="510">agregar (RNF-052).</text>
+</g>
+<g class="c4 int">
+<rect x="540" y="420" width="190" height="110" rx="8"/>
+<text class="nom" x="635.0" y="444">Observabilidad</text>
+<text class="tipo" x="635.0" y="460">[Python]</text>
+<text class="desc" x="635.0" y="480">Registra fallas y avisa al</text>
+<text class="desc" x="635.0" y="495">administrador cuando un DTE</text>
+<text class="desc" x="635.0" y="510">no obtiene sello.</text>
+</g>
+<g class="c4 int">
+<rect x="790" y="420" width="190" height="110" rx="8"/>
+<text class="nom" x="885.0" y="444">Entrega</text>
+<text class="tipo" x="885.0" y="460">[Python]</text>
+<text class="desc" x="885.0" y="480">Representación gráfica y</text>
+<text class="desc" x="885.0" y="495">envío al receptor o enlace</text>
+<text class="desc" x="885.0" y="510">de descarga.</text>
+</g>
+<g class="c4 dato">
+<rect x="40" y="600" width="190" height="110" rx="8"/>
+<text class="nom" x="135.0" y="624">Esquemas y catálogos</text>
+<text class="tipo" x="135.0" y="640">[Datos versionados]</text>
+<text class="desc" x="135.0" y="660">Esquemas JSON y catálogos</text>
+<text class="desc" x="135.0" y="675">del MH, fuera del código</text>
+<text class="desc" x="135.0" y="690">(RNF-080).</text>
+</g>
+<g class="c4 dato">
+<rect x="290" y="600" width="190" height="110" rx="8"/>
+<text class="nom" x="385.0" y="624">Configuración del emisor</text>
+<text class="tipo" x="385.0" y="640">[DocTypes]</text>
+<text class="desc" x="385.0" y="660">Datos por compañía, ambiente</text>
+<text class="desc" x="385.0" y="675">y sitio autorizado</text>
+<text class="desc" x="385.0" y="690">(RNF-011, RNF-036).</text>
+</g>
+<g class="c4 dato">
+<rect x="540" y="600" width="190" height="110" rx="8"/>
+<text class="nom" x="635.0" y="624">Credenciales</text>
+<text class="tipo" x="635.0" y="640">[Password de Frappe]</text>
+<text class="desc" x="635.0" y="660">Contraseña API, certificado</text>
+<text class="desc" x="635.0" y="675">y llave; capa externa</text>
+<text class="desc" x="635.0" y="690">opcional (RNF-058).</text>
+</g>
+<g class="c4 int">
+<rect x="790" y="600" width="190" height="110" rx="8"/>
+<text class="nom" x="885.0" y="624">Conservación</text>
+<text class="tipo" x="885.0" y="640">[Trabajo periódico]</text>
+<text class="desc" x="885.0" y="660">Copia al archivo externo y</text>
+<text class="desc" x="885.0" y="675">verifica la integridad</text>
+<text class="desc" x="885.0" y="690">(RNF-042, RNF-045).</text>
+</g>
+<g class="c4 ext">
+<rect x="1050" y="240" width="150" height="110" rx="8"/>
+<text class="nom" x="1125.0" y="264">MH</text>
+<text class="tipo" x="1125.0" y="280">[Sistema externo]</text>
+<text class="desc" x="1125.0" y="300">Sistema de</text>
+<text class="desc" x="1125.0" y="315">Transmisión</text>
+</g>
+<g class="c4 ext">
+<rect x="1050" y="420" width="150" height="110" rx="8"/>
+<text class="nom" x="1125.0" y="444">Correo</text>
+<text class="tipo" x="1125.0" y="460">[Sistema externo]</text>
+<text class="desc" x="1125.0" y="480">Servidor de correo</text>
+<text class="desc" x="1125.0" y="495">del emisor</text>
+</g>
+<g class="c4 ext">
+<rect x="1050" y="600" width="150" height="110" rx="8"/>
+<text class="nom" x="1125.0" y="624">Archivo externo</text>
+<text class="tipo" x="1125.0" y="640">[Sistema externo]</text>
+<text class="desc" x="1125.0" y="660">Conservación</text>
+<text class="desc" x="1125.0" y="675">por 10 años</text>
+</g>
+<path class="rel" d="M230 115.0 L290 115.0" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="260.0" cy="115.0" r="10"/><text x="260.0" y="119.0">1</text></g>
+<path class="rel" d="M480 115.0 L540 115.0" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="510.0" cy="115.0" r="10"/><text x="510.0" y="119.0">2</text></g>
+<path class="rel" d="M605.0 170 L470 240" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="537.5" cy="205.0" r="10"/><text x="537.5" y="209.0">3</text></g>
+<path class="rel" d="M730 115.0 L790 115.0" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="760.0" cy="115.0" r="10"/><text x="760.0" y="119.0">4</text></g>
+<path class="rel" d="M865.0 170 L655.0 240" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="760.0" cy="205.0" r="10"/><text x="760.0" y="209.0">5</text></g>
+<path class="rel" d="M730 295.0 L790 295.0" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="760.0" cy="295.0" r="10"/><text x="760.0" y="299.0">6</text></g>
+<path class="rel" d="M980 295.0 L1050 295.0" marker-end="url(#fl-comp)"/>
+<text class="rel-t" x="1015" y="287.0">HTTPS</text>
+<path class="rel" d="M595.0 350 L460 420" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="527.5" cy="385.0" r="10"/><text x="527.5" y="389.0">7</text></g>
+<path class="rel" d="M655.0 350 L655.0 420" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="655.0" cy="385.0" r="10"/><text x="655.0" y="389.0">8</text></g>
+<path class="rel" d="M730 340 L810 420" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="770.0" cy="380.0" r="10"/><text x="770.0" y="384.0">9</text></g>
+<path class="rel" d="M230 270 L310 170" marker-end="url(#fl-comp)"/>
+<g class="paso"><circle cx="270.0" cy="220.0" r="10"/><text x="270.0" y="224.0">A</text></g>
+<path class="rel" d="M230 475.0 L290 475.0" marker-end="url(#fl-comp)"/>
+<text class="rel-t" x="260" y="467.0">Lee</text>
+<path class="rel" d="M980 475.0 L1050 475.0" marker-end="url(#fl-comp)"/>
+<text class="rel-t" x="1015" y="467.0">SMTP</text>
+<path class="rel" d="M675.0 530 L675.0 555 L1100 555 L1100 530" marker-end="url(#fl-comp)"/>
+<text class="rel-t" x="900" y="550">Avisos</text>
+<path class="rel" d="M980 655.0 L1050 655.0" marker-end="url(#fl-comp)"/>
+</svg>
+</figure>
+<h3>Flujo de emisión</h3>
+<p>Los números del diagrama siguen la emisión de un DTE. El detalle está en la <a href="../04-secuencias/emision.html">secuencia de emisión</a>.</p>
+<ol>
+<li>El enganche recibe el documento validado y el tipo de DTE, verifica los datos obligatorios y crea el registro DTE pendiente.</li>
+<li>El mapeo entrega al constructor los datos del emisor, del receptor, de los ítems y de los montos.</li>
+<li>La numeración asigna una sola vez el número de control y el código de generación, que se conservan en todos los reenvíos (RNF-007, RNF-023).</li>
+<li>El constructor valida el JSON contra el esquema del MH y lo pasa al firmador.</li>
+<li>El orquestador recibe el JSON firmado.</li>
+<li>El cliente MH se autentica, reutilizando el token mientras esté vigente, y transmite (RNF-013, RNF-020). Si no hay respuesta, el orquestador consulta el estado y reenvía como máximo 2 veces; agotados los reintentos, pasa a contingencia y transmite por lotes (RNF-021, RNF-022, RNF-024).</li>
+<li>El orquestador guarda en el registro DTE el sello o el rechazo, con la respuesta del MH (RNF-040).</li>
+<li>Si el DTE no obtiene sello, la observabilidad lo registra y avisa al administrador.</li>
+<li>Con el sello, la entrega genera la representación gráfica y la envía al receptor o le ofrece un enlace de descarga (RNF-057).</li>
+</ol>
+<p><strong>A.</strong> Las acciones del usuario (invalidación, Evento de Retorno, operaciones especiales y contingencia manual) siguen el mismo camino desde el paso 2.</p>
+<p>Esquemas y catálogos, configuración del emisor y credenciales los usan varios componentes; sus flechas se omiten para que el diagrama se lea. Las credenciales se guardan cifradas con el mecanismo de Frappe y, si el administrador lo configura, con una segunda capa que depende de una llave externa (RNF-050, RNF-058).</p>
+
+<h2>Observabilidad y avisos</h2>
+<p>Una falla de transmisión es un asunto técnico: la atiende el usuario administrador, no el usuario de facturación.</p>
+<ul>
+<li><strong>Bitácora DTE:</strong> cada acción sobre un DTE (generación, firma, transmisión, respuesta del MH, invalidación, entrega) queda registrada con usuario, fecha y resultado, sin permisos de edición ni borrado (RNF-052).</li>
+<li><strong>Errores técnicos:</strong> las excepciones de los trabajos en segundo plano quedan en el registro de errores de Frappe, enlazadas al registro DTE.</li>
+<li><strong>Avisos:</strong> el conector avisa por correo y con una notificación en ERPNext a los usuarios con el rol de administrador del conector cuando un DTE queda sin sello o es rechazado, cuando el MH rechaza las credenciales (RNF-017), al entrar o salir de contingencia, cuando el sitio cambia de host (RNF-036), cuando falla la verificación del archivo de conservación (RNF-045) y antes de que venza un plazo.</li>
+<li><strong>Indicador:</strong> el administrador ve el estado de la conexión con el MH y de la cola de envíos: pendientes, rechazados y en contingencia (RNF-032).</li>
+<li><strong>Panel de auditoría:</strong> filtra los DTE por período y estado, permite descargar el JSON y la representación gráfica, y muestra los documentos de ERPNext que debían generar un DTE y no lo transmitieron (RF-177, RF-178).</li>
+</ul>
+
+<h2>Registros principales</h2>
+<p>El DTE es un registro propio, vinculado al documento de ERPNext que lo origina. Así un documento de origen puede acumular su DTE y los eventos posteriores (invalidación, retorno), y la auditoría lee de un solo lugar.</p>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Relación</th></tr></thead>
+<tbody>
+<tr><td>DTE</td><td>Un DTE o evento: tipo y versión, código de generación, número de control, estado, JSON firmado, sello y respuesta del MH, hash de los archivos.</td><td>Vinculado al documento de origen (Sales Invoice, POS Invoice, Delivery Note, Purchase Invoice u otro). Un evento se vincula también al DTE que afecta.</td></tr>
+<tr><td>Bitácora DTE</td><td>Una línea por acción, con usuario, fecha, resultado y detalle técnico. Solo se agrega.</td><td>Muchas por cada DTE.</td></tr>
+<tr><td>Contingencia DTE</td><td>El evento de contingencia: motivo, período y sello.</td><td>Agrupa los DTE emitidos durante la contingencia.</td></tr>
+<tr><td>Lote DTE</td><td>Un envío por lote: identificador de envío, hasta 100 DTE y el resultado de la consulta del lote (RNF-024, RNF-025).</td><td>Agrupa DTE de una contingencia o de facturación cíclica.</td></tr>
+<tr><td>Emisor DTE</td><td>Configuración por compañía: ambiente, URLs del MH, establecimiento, credenciales cifradas y sitio autorizado (RNF-011, RNF-036).</td><td>Uno por compañía de ERPNext.</td></tr>
+<tr><td>Campos en el documento de origen</td><td>El tipo de DTE, que indica el usuario, y de solo lectura el estado y el código de generación.</td><td>Enlazan al registro DTE.</td></tr>
+</tbody>
+</table>
 </main>
 </body>
 </html>
