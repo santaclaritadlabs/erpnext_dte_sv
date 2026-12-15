@@ -28,6 +28,7 @@ async function dibujar() {
   actual = o;
   mermaid.initialize({ startOnLoad: false, theme: "base", themeVariables: { fontFamily: "DM Sans, sans-serif", ...(o ? oscuro : claro) } });
   for (const [el, src] of bloques) { el.removeAttribute("data-processed"); el.innerHTML = src; }
+  await document.fonts.ready; // medir el texto con la fuente final, no con la de respaldo
   await mermaid.run({ nodes: bloques.map(([el]) => el) });
 }
 
