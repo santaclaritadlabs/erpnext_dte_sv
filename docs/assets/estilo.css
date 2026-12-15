@@ -20,7 +20,7 @@ h3{font-size:20px;font-weight:500;margin:32px 0 8px}
 p,ul,ol{margin:0 0 16px}
 li{margin:4px 0}
 .overline{font:500 12px/1.2 var(--sc-font-body);letter-spacing:var(--sc-tracking-wide);text-transform:uppercase;color:var(--sc-text-accent);margin:0 0 12px}
-.lead{font-size:18px;color:var(--sc-text-secondary);max-width:44em}
+.hero .lead{max-width:44em;font-size:18px;color:var(--sc-text-secondary)}
 .note{color:var(--sc-text-muted);font-size:14px;margin-top:48px}
 code{font:.88em var(--sc-font-mono);background:var(--sc-bg-sunken);padding:.1em .4em;border-radius:var(--sc-radius-sm)}
 pre{font:14px/1.5 var(--sc-font-mono);background:var(--sc-bg-surface);border:1px solid var(--sc-border);border-radius:var(--sc-radius-md);padding:16px;overflow:auto}
@@ -30,7 +30,7 @@ pre.mermaid{text-align:center;background:var(--sc-bg-surface)}
 .pending,.decision,.nota{border-left:3px solid;border-radius:0 var(--sc-radius-md) var(--sc-radius-md) 0;padding:12px 16px;color:var(--sc-text-primary)}
 .pending{background:var(--sc-warning-bg);border-color:var(--sc-warning)}
 .decision{background:var(--sc-teal-50);border-color:var(--sc-teal-600)}
-.nota{background:var(--sc-info-bg);border-color:var(--sc-info);font-size:15px}
+.nota{background:var(--sc-info-bg);border-color:var(--sc-info)}
 
 /* Badges */
 .badge{display:inline-block;font:500 12px/1.6 var(--sc-font-body);padding:0 10px;border-radius:var(--sc-radius-full);background:var(--sc-neutral-100);color:var(--sc-text-secondary)}
@@ -57,8 +57,7 @@ tbody tr:hover{background:var(--sc-neutral-50)}
 .card{background:var(--sc-bg-surface);border:1px solid var(--sc-border);border-radius:var(--sc-radius-lg);padding:24px;transition:box-shadow var(--sc-duration-fast) var(--sc-easing)}
 .card:hover{box-shadow:var(--sc-shadow-md)}
 .card .num{font:600 32px/1 var(--sc-font-display);letter-spacing:var(--sc-tracking-tight);color:var(--sc-teal-600);margin-bottom:12px}
-.card h2{font-size:21px;font-weight:600;margin:0 0 4px}
-.card p{font-size:14px;color:var(--sc-text-muted);margin:0 0 16px}
+.card h2{font-size:21px;font-weight:600;margin:0 0 16px}
 .card ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--sc-neutral-100)}
 .card li{margin:0;border-bottom:1px solid var(--sc-neutral-100)}
 .card li a{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:500;text-decoration:none}
