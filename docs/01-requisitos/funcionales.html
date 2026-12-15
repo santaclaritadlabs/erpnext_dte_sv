@@ -31,30 +31,31 @@
 <dl class="meta">
 <dt>Fuentes</dt><dd>Normativa de Cumplimiento de los DTE v2.0 (25 may 2026), Manual Funcional del Sistema de Transmisión v2.0, Manual Tecnológico para la Integración del Sistema de Transmisión v2.0, esquemas JSON y catálogos oficiales del MH.</dd>
 <dt>Abreviaturas</dt><dd>NCT = Normativa de Cumplimiento; MF = Manual Funcional; MT = Manual Tecnológico. Ejemplo: «NCT 13.1» es la regla 13.1 de la Normativa.</dd>
-<dt>Prioridad</dt><dd><span class="badge ok">MVP</span> primera versión · <span class="badge info">Posterior</span> versiones siguientes · <span class="badge">Según actividad</span> solo si el emisor realiza ese tipo de operación.</dd>
+<dt>Aplica a</dt><dd><span class="badge ok">Todo emisor</span> cualquier contribuyente que emita DTE · <span class="badge info">Según DTE que emita</span> solo si el emisor usa ese tipo de documento o evento · <span class="badge">Según actividad</span> solo si el emisor tiene esa calidad o autorización del MH (agente de retención o de percepción, comisionista o consignatario, donatario calificado, operaciones especiales).</dd>
 </dl>
 
 <h2>Resumen: documentos y eventos</h2>
 <table>
-<thead><tr><th>Código</th><th>Documento o evento</th><th>Quién lo emite y a quién</th><th>Origen en ERPNext</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>Código</th><th>Documento o evento</th><th>Quién lo emite y a quién</th><th>Origen habitual en ERPNext</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>01</td><td>Factura Electrónica (FE)</td><td>Vendedor a consumidor final o a quien no es contribuyente de IVA</td><td>Factura de venta (Sales Invoice)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>03</td><td>Comprobante de Crédito Fiscal Electrónico (CCFE)</td><td>Vendedor a contribuyente inscrito en IVA</td><td>Factura de venta</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>04</td><td>Nota de Remisión Electrónica (NRE)</td><td>Quien traslada bienes, al destinatario</td><td>Nota de entrega (Delivery Note)</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>05</td><td>Nota de Crédito Electrónica (NCE)</td><td>Vendedor al receptor de un CCFE o CRE</td><td>Devolución o nota de crédito de venta</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>06</td><td>Nota de Débito Electrónica (NDE)</td><td>Vendedor al receptor de un CCFE o CRE</td><td>Nota de débito de venta</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>01</td><td>Factura Electrónica (FE)</td><td>Vendedor a consumidor final o a quien no es contribuyente de IVA</td><td>Factura de venta (Sales Invoice) o de punto de venta (POS Invoice)</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>03</td><td>Comprobante de Crédito Fiscal Electrónico (CCFE)</td><td>Vendedor a contribuyente inscrito en IVA</td><td>Factura de venta o de punto de venta</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>04</td><td>Nota de Remisión Electrónica (NRE)</td><td>Quien traslada bienes, al destinatario</td><td>Nota de entrega (Delivery Note)</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>05</td><td>Nota de Crédito Electrónica (NCE)</td><td>Vendedor al receptor de un CCFE o CRE</td><td>Devolución o nota de crédito de venta</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>06</td><td>Nota de Débito Electrónica (NDE)</td><td>Vendedor al receptor de un CCFE o CRE</td><td>Nota de débito de venta</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 <tr><td>07</td><td>Comprobante de Retención Electrónico (CRE)</td><td>Agente de retención de IVA a su proveedor</td><td>Factura de compra con retención</td><td><span class="badge">Según actividad</span></td></tr>
 <tr><td>08</td><td>Comprobante de Liquidación Electrónico (CLE)</td><td>Comisionista o consignatario a su mandante</td><td>Liquidación de ventas por cuenta de terceros</td><td><span class="badge">Según actividad</span></td></tr>
 <tr><td>09</td><td>Documento Contable de Liquidación Electrónico (DCLE)</td><td>Agente perceptor a su afiliado</td><td>Liquidación de percepciones</td><td><span class="badge">Según actividad</span></td></tr>
-<tr><td>11</td><td>Factura de Exportación Electrónica (FEXE)</td><td>Exportador a cliente del exterior</td><td>Factura de venta</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>14</td><td>Factura de Sujeto Excluido Electrónica (FSEE)</td><td>Comprador a proveedor no inscrito en IVA</td><td>Factura de compra (Purchase Invoice)</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>11</td><td>Factura de Exportación Electrónica (FEXE)</td><td>Exportador a cliente del exterior</td><td>Factura de venta</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>14</td><td>Factura de Sujeto Excluido Electrónica (FSEE)</td><td>Comprador a proveedor no inscrito en IVA</td><td>Factura de compra (Purchase Invoice)</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 <tr><td>15</td><td>Comprobante de Donación Electrónico (CDE)</td><td>Entidad que recibe la donación (donatario) al donante</td><td>Registro de la donación recibida</td><td><span class="badge">Según actividad</span></td></tr>
-<tr><td>—</td><td>Evento de Invalidación</td><td>Emisor del DTE o evento a invalidar</td><td>Cancelación o sustitución del documento</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>—</td><td>Evento de Contingencia</td><td>Emisor, al superar la falla</td><td>Automático (no lo crea el usuario)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>18</td><td>Evento de Retorno</td><td>Emisor de una FE, FEXE o FSEE al receptor</td><td>Devolución contra FE, FEXE o FSEE</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>—</td><td>Evento de Invalidación</td><td>Emisor del DTE o evento a invalidar</td><td>Cancelación o sustitución del documento</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>—</td><td>Evento de Contingencia</td><td>Emisor, al superar la falla</td><td>Automático (no lo crea el usuario)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>18</td><td>Evento de Retorno</td><td>Emisor de una FE, FEXE o FSEE al receptor</td><td>Devolución contra FE, FEXE o FSEE</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 <tr><td>17</td><td>Evento de Operaciones Especiales</td><td>Emisor autorizado a usar factura simplificada o comprobantes de control interno</td><td>Resumen mensual</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
+<p>El documento de origen es configurable por emisor (RF-175): la columna indica el caso habitual.</p>
 
 <h2>Cómo se encadenan los documentos</h2>
 <p>Algunos documentos solo existen porque antes existió otro. El MH valida estas relaciones: un documento que referencia otro sin sello de recepción, invalidado o de un tipo no permitido es rechazado (MF XV; NCT 9.2).</p>
@@ -113,32 +114,34 @@ flowchart LR
 
 <h2>Requisitos comunes a todos los documentos</h2>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-001</td><td>Generar cada DTE y evento con la estructura y versión de esquema vigentes del MH para su tipo, y validarlo localmente contra el esquema y los catálogos antes de firmarlo.</td><td>NCT 5, 10</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-002</td><td>Asignar un código de generación UUID v4 aleatorio, en mayúsculas, a cada documento y evento, y conservarlo en todos los reenvíos del mismo documento.</td><td>NCT 7.1.1, 10</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-003</td><td>Asignar el número de control <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, establecimiento (M, S, B o P + 3 dígitos), punto de venta (P + 3 dígitos) y correlativo de 15 dígitos. El correlativo es centralizado o por establecimiento (no por punto de venta), se reinicia en 1 con el primer DTE de cada ejercicio fiscal y no se repite en el año.</td><td>NCT 7.1.2; MF XI</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-004</td><td>Aplicar las reglas de redondeo (8 decimales en el cuerpo, 2 en el resumen) y calcular el resumen a partir de los valores por línea, dentro de la holgura de ±0.01.</td><td>NCT 7.2, 7.3; MF XXI</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-005</td><td>Firmar cada documento y evento con el certificado de firma del emisor emitido por el MH, en formato JWS.</td><td>NCT 8; MT 2</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-006</td><td>Autenticarse ante el MH con las credenciales API del emisor y reutilizar el token mientras sea válido.</td><td>MT 4.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-007</td><td>Transmitir uno a uno por los servicios publicados del MH (recepción, invalidación, contingencia, consulta) en el ambiente configurado: pruebas o producción.</td><td>MT 4.2–4.5</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-008</td><td>Guardar con el documento de ERPNext la respuesta del MH: estado, sello, fecha de procesamiento, código y descripción del mensaje y observaciones.</td><td>MT 4.2</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-009</td><td>Si el MH rechaza un documento, mostrar el motivo, permitir corregirlo y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes al rechazo. Esto incluye documentos que ya están validados (submitted) en ERPNext: el conector debe ofrecer una forma de corregirlos que conserve el código de generación y deje rastro del cambio, sin romper RF-015, que solo protege documentos sellados.</td><td>NCT 10</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-010</td><td>Ante falta de respuesta, consultar el estado del documento en el MH antes de reenviarlo, y aplicar la política de reintentos; agotada esta, pasar a contingencia (ver RF-130).</td><td>MF II, VIII; MT 4.3</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-011</td><td>Respetar el orden lógico de transmisión: no enviar un documento o evento que referencia a otro hasta que el referenciado tenga sello. Única excepción: una FE o un CCFE pueden relacionar un DCLE aún sin sello; en ese caso el conector debe transmitir ese DCLE dentro de su plazo y avisar si no lo hace.</td><td>NCT 9.2; MF XV (nota 2)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-012</td><td>Generar la representación gráfica (PDF) de cada DTE y de los eventos de invalidación y retorno, con los campos exigidos por la normativa, el sello y un código QR o enlace a la consulta pública del MH. Un documento emitido en contingencia se entrega sin sello y debe mostrar el tipo de transmisión por contingencia. En ambiente de pruebas debe indicar que no tiene valor legal.</td><td>NCT 11.3, 14; MF IV</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-013</td><td>Entregar al receptor el archivo JSON firmado con su sello y la representación gráfica por un medio electrónico con constancia de envío (correo por defecto), sin retenerlos por falta de pago. Si el receptor no da medio, ofrecer un enlace de descarga.</td><td>NCT 11, 11.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-014</td><td>Conservar el JSON firmado, la respuesta del MH y la representación gráfica de forma íntegra e inalterable durante el plazo legal, ordenados por período, incluidos los documentos firmados que no llegaron a transmitirse. Nombrar el JSON y la representación gráfica con el código de generación y la extensión del formato (por ejemplo, <code>287BF64E-0246-4E1F-BC08-7883C598DB93.json</code>).</td><td>NCT 12, 12.1; Anexo I</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-015</td><td>Impedir editar en ERPNext un documento ya sellado; cualquier cambio se hace con nota, evento o invalidación según el tipo.</td><td>NCT 10, 11.3.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-016</td><td>Calcular, a partir de la fecha y hora del sello, la fecha límite de cada plazo que aplica al documento (corrección de rechazo, invalidación, retorno, nota de crédito o débito, contingencia) según su tipo; para los plazos en días hábiles, excluir fines de semana y los días de asueto que publica el MH en su calendario tributario anual, cargados en una lista de feriados de ERPNext. Mostrar esas fechas en el documento, deshabilitar la acción cuando el plazo venció e indicar la alternativa. Ofrecer un reporte de plazos próximos a vencer y de documentos rechazados o pendientes, y enviar avisos al rol que se configure antes de cada vencimiento.</td><td>NCT 9, 13</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-017</td><td>Habilitar por emisor solo los tipos de DTE y eventos para los que el MH lo autorizó.</td><td>NCT 6; MT 4.2 (código 95)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-018</td><td>Proteger credenciales API, certificado y contraseña de la llave privada: no mostrarlos, no registrarlos en bitácoras y limitar quién los configura.</td><td>NCT 9.2, 12.2</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-019</td><td>Consultar en el MH el estado de cualquier documento por su código de generación.</td><td>MT 4.3.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-170</td><td>Generar la fecha y hora de emisión con la hora de El Salvador. Por regla, coincide con la fecha de transmisión; la Normativa admite en casos excepcionales fechas anteriores y hasta cinco días posteriores sin pasar al período siguiente. Antes de firmar, validar la fecha contra esa regla: ERPNext permite fechas de contabilización atrasadas, así que el conector debe advertir y pedir confirmación cuando la fecha no es la del día, y no emitir fuera del rango permitido.</td><td>Anexo IV; MT 4.2 (códigos 17, 18, 32 y 34)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-171</td><td>Expresar todos los montos en dólares (USD): convertir las facturas registradas en otra moneda. Mapear los datos maestros de ERPNext (unidad de medida, departamento y municipio, actividad económica, forma y plazo de pago, tipo de documento de identificación) a los códigos de los catálogos del MH.</td><td>MF XIX; catálogos MH</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-172</td><td>Avisar al administrador antes de que venza la contraseña de las credenciales API (el MH responde «contraseña expirada») y antes de que venza el certificado de firma.</td><td>MT 4.1 (código 102); NCT 8</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-173</td><td>Ofrecer un reporte de los DTE y eventos sellados por período, según su fecha de generación o fecha del evento, para cuadrar los libros de IVA y la declaración con lo registrado por el MH.</td><td>NCT 12.1, 13</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-174</td><td>Conservar ordenados por período los DTE recibidos de proveedores: permitir adjuntar a la factura de compra el JSON recibido y registrar su código de generación y sello.</td><td>NCT 12.1</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-001</td><td>Generar cada DTE y evento con la estructura y versión de esquema vigentes del MH para su tipo, y validarlo localmente contra el esquema y los catálogos antes de firmarlo.</td><td>NCT 5, 10</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-002</td><td>Asignar un código de generación UUID v4 aleatorio, en mayúsculas, a cada documento y evento, y conservarlo en todos los reenvíos del mismo documento.</td><td>NCT 7.1.1, 10</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-003</td><td>Asignar el número de control <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, establecimiento (M, S, B o P + 3 dígitos), punto de venta (P + 3 dígitos) y correlativo de 15 dígitos. El correlativo es centralizado o por establecimiento, según configure cada emisor (no por punto de venta), se reinicia en 1 con el primer DTE de cada ejercicio fiscal y no se repite en el año.</td><td>NCT 7.1.2; MF XI</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-004</td><td>Aplicar las reglas de redondeo (8 decimales en el cuerpo, 2 en el resumen) y calcular el resumen a partir de los valores por línea, dentro de la holgura de ±0.01.</td><td>NCT 7.2, 7.3; MF XXI</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-005</td><td>Firmar cada documento y evento con el certificado de firma del emisor emitido por el MH, en formato JWS.</td><td>NCT 8; MT 2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-006</td><td>Autenticarse ante el MH con las credenciales API del emisor y reutilizar el token mientras sea válido.</td><td>MT 4.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-007</td><td>Transmitir uno a uno por los servicios publicados del MH (recepción, invalidación, contingencia, consulta) en el ambiente configurado: pruebas o producción.</td><td>MT 4.2–4.5</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-008</td><td>Guardar con el documento de ERPNext la respuesta del MH: estado, sello, fecha de procesamiento, código y descripción del mensaje y observaciones.</td><td>MT 4.2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-009</td><td>Si el MH rechaza un documento, mostrar el motivo, permitir corregirlo y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes al rechazo. Esto incluye documentos que ya están validados (submitted) en ERPNext: el conector debe ofrecer una forma de corregirlos que conserve el código de generación y deje rastro del cambio, sin romper RF-015, que solo protege documentos sellados.</td><td>NCT 10</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-010</td><td>Ante falta de respuesta, consultar el estado del documento en el MH antes de reenviarlo, y aplicar la política de reintentos; agotada esta, pasar a contingencia (ver RF-130).</td><td>MF II, VIII; MT 4.3</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-011</td><td>Respetar el orden lógico de transmisión: no enviar un documento o evento que referencia a otro hasta que el referenciado tenga sello. Única excepción: una FE o un CCFE pueden relacionar un DCLE aún sin sello; en ese caso el conector debe transmitir ese DCLE dentro de su plazo y avisar si no lo hace.</td><td>NCT 9.2; MF XV (nota 2)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-012</td><td>Generar la representación gráfica (PDF) de cada DTE y de los eventos de invalidación y retorno, con los campos exigidos por la normativa, el sello y un código QR o enlace a la consulta pública del MH. Un documento emitido en contingencia se entrega sin sello y debe mostrar el tipo de transmisión por contingencia. En ambiente de pruebas debe indicar que no tiene valor legal.</td><td>NCT 11.3, 14; MF IV</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-013</td><td>Entregar al receptor el archivo JSON firmado con su sello y la representación gráfica por un medio electrónico con constancia de envío, el que configure el emisor (correo electrónico por defecto), sin retenerlos por falta de pago. Si el receptor no da medio, ofrecer un enlace de descarga.</td><td>NCT 11, 11.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-014</td><td>Conservar el JSON firmado, la respuesta del MH y la representación gráfica de forma íntegra e inalterable durante el plazo legal, ordenados por período, incluidos los documentos firmados que no llegaron a transmitirse. Nombrar el JSON y la representación gráfica con el código de generación y la extensión del formato (por ejemplo, <code>287BF64E-0246-4E1F-BC08-7883C598DB93.json</code>).</td><td>NCT 12, 12.1; Anexo I</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-015</td><td>Impedir editar en ERPNext un documento ya sellado; cualquier cambio se hace con nota, evento o invalidación según el tipo.</td><td>NCT 10, 11.3.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-016</td><td>Calcular, a partir de la fecha y hora del sello, la fecha límite de cada plazo que aplica al documento (corrección de rechazo, invalidación, retorno, nota de crédito o débito, contingencia) según su tipo; para los plazos en días hábiles, excluir fines de semana y los días de asueto que publica el MH en su calendario tributario anual, cargados en una lista de feriados de ERPNext. Mostrar esas fechas en el documento, deshabilitar la acción cuando el plazo venció e indicar la alternativa. Ofrecer un reporte de plazos próximos a vencer y de documentos rechazados o pendientes, y enviar avisos al rol que se configure antes de cada vencimiento.</td><td>NCT 9, 13</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-017</td><td>Habilitar por emisor solo los tipos de DTE y eventos para los que el MH lo autorizó.</td><td>NCT 6; MT 4.2 (código 95)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-018</td><td>Proteger credenciales API, certificado y contraseña de la llave privada: no mostrarlos, no registrarlos en bitácoras y limitar quién los configura.</td><td>NCT 9.2, 12.2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-019</td><td>Consultar en el MH el estado de cualquier documento por su código de generación.</td><td>MT 4.3.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-170</td><td>Generar la fecha y hora de emisión con la hora de El Salvador. Por regla, coincide con la fecha de transmisión. El conector aplica la tolerancia más estricta, la del MT 3.1: la fecha de emisión puede diferir de la transmisión en hasta un día, y el último día del período tributario solo en 30 minutos; no usa el margen excepcional de hasta cinco días que menciona el Anexo IV. Las fechas anteriores a la transmisión solo se admiten en los casos que prevé la Normativa, como la contingencia. Antes de firmar, validar la fecha contra esa regla: ERPNext permite fechas de contabilización atrasadas, así que el conector debe advertir y pedir confirmación cuando la fecha no es la del día, y no emitir fuera del rango permitido.</td><td>MT 3.1; Anexo IV; MT 4.2 (códigos 17, 18, 32 y 34)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-171</td><td>Expresar todos los montos en dólares (USD): convertir las facturas registradas en otra moneda. Mapear los datos maestros de ERPNext (unidad de medida, departamento y municipio, actividad económica, forma y plazo de pago, tipo de documento de identificación) a los códigos de los catálogos del MH.</td><td>MF XIX; catálogos MH</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-172</td><td>Avisar al administrador antes de que venza la contraseña de las credenciales API (el MH responde «contraseña expirada») y antes de que venza el certificado de firma.</td><td>MT 4.1 (código 102); NCT 8</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-173</td><td>Ofrecer un reporte de los DTE y eventos sellados por período, según su fecha de generación o fecha del evento, para cuadrar los libros de IVA y la declaración con lo registrado por el MH.</td><td>NCT 12.1, 13</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-174</td><td>Conservar ordenados por período los DTE recibidos de proveedores: permitir adjuntar a la factura de compra el JSON recibido y registrar su código de generación y sello.</td><td>NCT 12.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-175</td><td>Emitir cada DTE y evento desde el documento de ERPNext que el emisor configure para ese tipo de operación: factura de venta, factura de punto de venta, nota de entrega, factura de compra u otro DocType. En el punto de venta (POS Invoice), emitir una FE o un CCFE por cada venta y no por la factura consolidada del cierre de caja.</td><td>NCT 4, 6.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-176</td><td>Soportar varios emisores (Company) en un mismo sitio de ERPNext, cada uno con su NIT, credenciales API, certificado, ambiente, establecimientos, puntos de venta, correlativos y tipos de DTE autorizados, sin que un documento de una empresa use la configuración de otra.</td><td>NCT 6; MT 4.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
 </tbody>
 </table>
 
@@ -147,13 +150,13 @@ flowchart LR
 <p><strong>Cuándo.</strong> Se genera cuando se causa el hecho generador del IVA y se transmite antes de entregarla al cliente (NCT 6.1, 7).</p>
 <p><strong>Secuencia.</strong> Puede relacionar notas de remisión o documentos contables de liquidación previos. Después de sellada, una FE no admite nota de crédito ni de débito: un error se corrige invalidándola (antes se emite la factura correcta) y una devolución se documenta con Evento de Retorno.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-020</td><td>Emitir FE al validar (submit) una factura de venta marcada como tipo 01.</td><td>NCT 4, 6.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-021</td><td>Permitir FE sin datos del receptor solo por debajo del monto que fija la ley; por encima, exigir nombre y documento de identificación. Al invalidar una FE emitida sin receptor, enviar esos campos en <code>null</code> e identificar a quien solicita y a quien realiza el evento.</td><td>Código Tributario art. 119-G; NCT Anexo II, 13.1.1.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-022</td><td>Relacionar opcionalmente NRE, CLE o DCLE previos (todos del mismo tipo), en la sección de documentos relacionados. Si relaciona una NRE, la FE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-020</td><td>Emitir FE al validar (submit) una factura de venta marcada como tipo 01 (o el documento configurado, ver RF-175).</td><td>NCT 4, 6.1</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-021</td><td>Permitir FE sin datos del receptor solo por debajo del monto que fija la ley; por encima, exigir nombre y documento de identificación. Al invalidar una FE emitida sin receptor, enviar esos campos en <code>null</code> e identificar a quien solicita y a quien realiza el evento.</td><td>Código Tributario art. 119-G; NCT Anexo II, 13.1.1.1</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-022</td><td>Relacionar opcionalmente NRE, CLE o DCLE previos (todos del mismo tipo), en la sección de documentos relacionados. Si relaciona una NRE, la FE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 <tr><td>RF-023</td><td>Cuando el emisor vende bienes o servicios de otro contribuyente que le encargó venderlos (por ejemplo, a comisión o en consignación), identificar a ese tercero (NIT, nombre y domicilio) en la sección «venta por cuenta de terceros». Cada documento lleva un solo tercero y no puede incluir a la vez ventas propias y ventas de ese tercero.</td><td>MF XVII</td><td><span class="badge">Según actividad</span></td></tr>
-<tr><td>RF-024</td><td>No ofrecer nota de crédito ni de débito sobre una FE; ofrecer Evento de Retorno o invalidación.</td><td>MF XV; NCT 13.3</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-024</td><td>No ofrecer nota de crédito ni de débito sobre una FE; ofrecer Evento de Retorno o invalidación.</td><td>MF XV; NCT 13.3</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -162,12 +165,12 @@ flowchart LR
 <p><strong>Cuándo.</strong> Al causarse el hecho generador; se transmite antes de entregarlo (NCT 6.1).</p>
 <p><strong>Secuencia.</strong> Puede relacionar NRE, DCLE o CLE previos. Una vez sellado, todo cambio que afecte la operación (descuento, devolución parcial, cambio de precio pactado) se hace con NCE o NDE; la invalidación queda para errores de captura o rescisión total (NCT 13.1.1.2). No se puede invalidar mientras tenga NCE o NDE vigentes.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-030</td><td>Emitir CCFE al validar una factura de venta marcada como tipo 03, exigiendo NIT, NRC, actividad económica y dirección del receptor.</td><td>NCT 4; Anexo II</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-031</td><td>Calcular IVA, retención o percepción de IVA según la calidad del emisor y del receptor (por ejemplo, gran contribuyente).</td><td>MF XIV</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-032</td><td>Relacionar opcionalmente NRE, DCLE o CLE previos, todos del mismo tipo. Si relaciona una NRE, el CCFE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-033</td><td>Bloquear la invalidación de un CCFE con NCE o NDE vigentes y explicar que primero deben invalidarse esas notas.</td><td>MF VII</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-030</td><td>Emitir CCFE al validar una factura de venta marcada como tipo 03 (o el documento configurado, ver RF-175), exigiendo NIT, NRC, actividad económica y dirección del receptor.</td><td>NCT 4; Anexo II</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-031</td><td>Calcular IVA, retención o percepción de IVA según la calidad del emisor y del receptor (por ejemplo, gran contribuyente).</td><td>MF XIV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-032</td><td>Relacionar opcionalmente NRE, DCLE o CLE previos, todos del mismo tipo. Si relaciona una NRE, el CCFE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-033</td><td>Bloquear la invalidación de un CCFE con NCE o NDE vigentes y explicar que primero deben invalidarse esas notas.</td><td>MF VII</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -176,11 +179,11 @@ flowchart LR
 <p><strong>Cuándo.</strong> Antes de que salgan los bienes; se transmite antes de entregarla.</p>
 <p><strong>Secuencia.</strong> El CCFE, la FE o la FEXE que documenta después la venta puede relacionar la NRE. También puede emitirse una NRE que relacione una factura ya emitida, para el transporte de lo facturado. Invalidar una NRE no exige invalidar el documento que la relacionó.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-040</td><td>Emitir NRE al validar una nota de entrega que traslada bienes sin factura previa.</td><td>NCT 4; MF V</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-041</td><td>Al facturar una entrega que tiene NRE, relacionarla automáticamente en el CCFE, FE o FEXE.</td><td>MF XV</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-042</td><td>Permitir NRE que relacione una FE, CCFE o FEXE ya sellada.</td><td>MF VII</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-040</td><td>Emitir NRE al validar una nota de entrega que traslada bienes sin factura previa.</td><td>NCT 4; MF V</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-041</td><td>Al facturar una entrega que tiene NRE, relacionarla automáticamente en el CCFE, FE o FEXE.</td><td>MF XV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-042</td><td>Permitir NRE que relacione una FE, CCFE o FEXE ya sellada.</td><td>MF VII</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -189,12 +192,12 @@ flowchart LR
 <p><strong>Cuándo.</strong> Cuando ocurre el ajuste; siempre después del documento que ajusta y a más tardar tres meses después de su fecha de generación, salvo las excepciones legales (Anexo IV).</p>
 <p><strong>Secuencia.</strong> Obligatoriamente relaciona entre 1 y 50 CCFE (o CRE) con sello, todos del mismo tipo, y detalla por línea qué ítem de qué documento ajusta. Si la propia NCE tiene un error, primero se invalida y después se emite la correcta (orden inverso al de los demás documentos).</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-050</td><td>Emitir NCE al validar una devolución o nota de crédito de venta cuyo documento original es un CCFE o un CRE. La NCE debe generarse a más tardar tres meses después de la fecha de generación del documento que ajusta, salvo las excepciones legales.</td><td>NCT 13.1.1.2; MF XV; Anexo IV</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-051</td><td>Relacionar los CCFE ajustados (físicos o electrónicos, mismo tipo, máximo 50) y, en cada línea, el documento al que pertenece.</td><td>MF XV</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-052</td><td>Impedir que lo acreditado supere lo documentado en el CCFE original.</td><td>MT 4.2 (código 20)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-053</td><td>Si la devolución es contra una FE o FEXE, generar Evento de Retorno en lugar de NCE.</td><td>NCT 13.3</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-050</td><td>Emitir NCE al validar una devolución o nota de crédito de venta cuyo documento original es un CCFE o un CRE. La NCE debe generarse a más tardar tres meses después de la fecha de generación del documento que ajusta, salvo las excepciones legales.</td><td>NCT 13.1.1.2; MF XV; Anexo IV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-051</td><td>Relacionar los CCFE ajustados (físicos o electrónicos, mismo tipo, máximo 50) y, en cada línea, el documento al que pertenece.</td><td>MF XV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-052</td><td>Impedir que lo acreditado supere lo documentado en el CCFE original.</td><td>MT 4.2 (código 20)</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-053</td><td>Si la devolución es contra una FE o FEXE, generar Evento de Retorno en lugar de NCE.</td><td>NCT 13.3</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -202,10 +205,10 @@ flowchart LR
 <p><strong>Significado tributario.</strong> Aumenta una operación documentada con CCFE (intereses, cargos o aumentos de precio posteriores) y con ella el débito fiscal. También ajusta un CRE.</p>
 <p><strong>Cuándo y secuencia.</strong> Igual que la nota de crédito: después del CCFE, que debe estar sellado y vigente.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-060</td><td>Emitir NDE al validar una nota de débito de venta cuyo documento original es un CCFE o un CRE, a más tardar tres meses después de la fecha de generación del documento que ajusta, salvo las excepciones legales.</td><td>MF XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-061</td><td>Relacionar los CCFE ajustados con las mismas reglas que la NCE.</td><td>MF XV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-060</td><td>Emitir NDE al validar una nota de débito de venta cuyo documento original es un CCFE o un CRE, a más tardar tres meses después de la fecha de generación del documento que ajusta, salvo las excepciones legales.</td><td>MF XV; Anexo IV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-061</td><td>Relacionar los CCFE ajustados con las mismas reglas que la NCE.</td><td>MF XV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -214,7 +217,7 @@ flowchart LR
 <p><strong>Cuándo.</strong> Al efectuarse la retención sobre la compra.</p>
 <p><strong>Secuencia.</strong> Relaciona en su cuerpo las facturas o CCF recibidos del proveedor (hasta 500, de un solo tipo). Puede ajustarse con NCE o NDE; no se invalida mientras esas notas estén vigentes.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
 <tr><td>RF-070</td><td>Si el emisor es agente de retención, emitir CRE al registrar una compra sujeta a retención, relacionando el documento del proveedor, en el mismo período tributario que ese documento.</td><td>NCT 4; Anexos II y IV</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
@@ -225,7 +228,7 @@ flowchart LR
 <p><strong>Cuándo.</strong> Por período: liquida los documentos generados en el período en que se emite.</p>
 <p><strong>Secuencia.</strong> Solo acepta FE, CCFE, NCE, NDE, FEXE y Eventos de Retorno que informaron al tercero en la sección de venta por cuenta de terceros, con su valor resumen. Cada documento se informa una sola vez (una segunda vez solo si después fue invalidado).</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
 <tr><td>RF-080</td><td>Generar el CLE de un mandante y período a partir de los documentos emitidos por su cuenta y aún no liquidados, en el mismo período tributario que esos documentos.</td><td>MF XVII; Anexo IV</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
@@ -235,7 +238,7 @@ flowchart LR
 <p><strong>Significado tributario.</strong> Lo emite un agente de percepción (por ejemplo, quien procesa pagos con tarjeta) a sus afiliados para liquidar las operaciones y la percepción de IVA realizada.</p>
 <p><strong>Secuencia.</strong> La FE o el CCFE del afiliado puede relacionarlo. Es el único DTE sin sección de resumen y lleva una sección de extensión.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
 <tr><td>RF-090</td><td>Si el emisor es agente de percepción, emitir DCLE por las liquidaciones a sus afiliados.</td><td>NCT 4; MF V</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
@@ -246,10 +249,10 @@ flowchart LR
 <p><strong>Cuándo.</strong> Al causarse el hecho generador; se transmite antes de entregarla.</p>
 <p><strong>Secuencia.</strong> Puede relacionar NRE. No admite notas: un error se corrige con invalidación y una disminución (reimportación, pérdida, merma o daño) con Evento de Retorno.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-100</td><td>Emitir FEXE al validar una factura de venta marcada como tipo 11, con los datos de exportación exigidos.</td><td>NCT 4; Anexo II</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-101</td><td>Permitir informar en «otros documentos asociados» permisos y datos del transporte (hasta 20 líneas). Como documento relacionado, la FEXE solo admite notas de remisión, y debe generarse en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período.</td><td>MF XVI; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-100</td><td>Emitir FEXE al validar una factura de venta marcada como tipo 11 (o el documento configurado, ver RF-175), con los datos de exportación exigidos.</td><td>NCT 4; Anexo II</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-101</td><td>Permitir informar en «otros documentos asociados» permisos y datos del transporte (hasta 20 líneas). Como documento relacionado, la FEXE solo admite notas de remisión, y debe generarse en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período.</td><td>MF XVI; Anexo IV</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 <tr><td>RF-102</td><td>Soportar las secciones de venta y de compra por cuenta de terceros.</td><td>MF V, XVII</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
@@ -259,9 +262,9 @@ flowchart LR
 <p><strong>Cuándo.</strong> Al realizarse la compra; se transmite antes de entregarla al proveedor.</p>
 <p><strong>Secuencia.</strong> Una disminución de la compra se documenta con Evento de Retorno; un error, con invalidación.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-110</td><td>Emitir FSEE al validar una factura de compra de un proveedor marcado como sujeto excluido.</td><td>NCT 4</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-110</td><td>Emitir FSEE al validar una factura de compra de un proveedor marcado como sujeto excluido.</td><td>NCT 4</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -270,7 +273,7 @@ flowchart LR
 <p><strong>Cuándo.</strong> Cuando la donación se realiza efectivamente (NCT 7).</p>
 <p><strong>Secuencia.</strong> Debe informar en «otros documentos asociados» la resolución que califica al donatario.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
 <tr><td>RF-115</td><td>Si el emisor es donatario calificado, emitir CDE al registrar una donación recibida, en dinero, en bienes (con su depreciación cuando aplique) o en servicios.</td><td>NCT 4, 7; MF XVI, XX</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
@@ -287,13 +290,13 @@ flowchart LR
 </tbody>
 </table>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-120</td><td>Generar un evento de invalidación por documento, con tipo (CAT-024), motivo, responsable y solicitante, y el código del documento que lo reemplaza o <code>null</code> según corresponda.</td><td>MF VII; NCT 13.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-121</td><td>Aplicar el orden correcto según tipo de documento y motivo: reemplazo sellado antes de invalidar, salvo NCE, CLE, Evento de Retorno, Evento de Operaciones Especiales y rescisión.</td><td>MF VII; NCT 13.1.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-122</td><td>Calcular y mostrar el plazo de invalidación de cada documento y rechazar localmente las invalidaciones fuera de plazo, indicando la alternativa (nota de crédito o débito, o retorno). <strong>Punto abierto:</strong> la Normativa no es consistente en este plazo. La regla 13.1 y el Manual Funcional dan hasta el décimo día hábil del mes siguiente, pero el Anexo V (campo 47) fija 1 día después del sello para CCFE, CRE, NCE y NDE, 4 días calendario para NRE, CDE, Evento de Retorno y EOE, y 10 días hábiles solo para CLE y DCLE. El plazo que aplique el conector debe ser configurable y se fijará cuando el MH lo confirme y se verifique en el ambiente de pruebas.</td><td>MF VII; NCT 13.1; Anexo V</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-123</td><td>Bloquear la invalidación cuando el documento tiene dependientes vigentes (NCE o NDE sobre CCFE o CRE; Evento de Retorno sobre FE, FEXE o FSEE).</td><td>MF VII</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-124</td><td>Entregar al receptor el evento sellado y su representación gráfica, y marcar el documento como invalidado en ERPNext.</td><td>NCT 6, 11</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-120</td><td>Generar un evento de invalidación por documento, con tipo (CAT-024), motivo, responsable y solicitante, y el código del documento que lo reemplaza o <code>null</code> según corresponda.</td><td>MF VII; NCT 13.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-121</td><td>Aplicar el orden correcto según tipo de documento y motivo: reemplazo sellado antes de invalidar, salvo NCE, CLE, Evento de Retorno, Evento de Operaciones Especiales y rescisión.</td><td>MF VII; NCT 13.1.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-122</td><td>Calcular y mostrar el plazo de invalidación de cada documento y rechazar localmente las invalidaciones fuera de plazo, indicando la alternativa (nota de crédito o débito, o retorno). <strong>Punto abierto:</strong> la Normativa no es consistente en este plazo. La regla 13.1 y el Manual Funcional dan hasta el décimo día hábil del mes siguiente, pero el Anexo V (campo 47) fija 1 día después del sello para CCFE, CRE, NCE y NDE, 4 días calendario para NRE, CDE, Evento de Retorno y EOE, y 10 días hábiles solo para CLE y DCLE. El plazo que aplique el conector debe ser configurable y se fijará cuando el MH lo confirme y se verifique en el ambiente de pruebas.</td><td>MF VII; NCT 13.1; Anexo V</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-123</td><td>Bloquear la invalidación cuando el documento tiene dependientes vigentes (NCE o NDE sobre CCFE o CRE; Evento de Retorno sobre FE, FEXE o FSEE).</td><td>MF VII</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-124</td><td>Entregar al receptor el evento sellado y su representación gráfica, y marcar el documento como invalidado en ERPNext.</td><td>NCT 6, 11</td><td><span class="badge ok">Todo emisor</span></td></tr>
 </tbody>
 </table>
 
@@ -308,17 +311,17 @@ flowchart LR
   E -->|"sello del evento,<br>luego máx. 72 h"| F["Transmitir los documentos<br>informados y entregar<br>el JSON con sello"]
 </pre>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-130</td><td>Entrar en contingencia de forma automática cuando se agota la política de reintentos, sin intervención del usuario: generar los documentos con modelo diferido, tipo de transmisión 2, tipo de contingencia (CAT-005) y motivo, avisar al administrador y marcar el documento como emitido en contingencia. Proponer el tipo según la falla detectada (MH no responde o el emisor no tiene conexión) y permitir que el administrador lo corrija. Permitir además activar la contingencia de forma manual en casos que el conector no puede detectar.</td><td>MF VIII; NCT 13.2.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-131</td><td>Seguir intentando conectar con el MH al menos cada 15 minutos mientras dure la contingencia.</td><td>NCT 13.2.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-132</td><td>Al cesar la falla, transmitir automáticamente el Evento de Contingencia en máximo 24 horas con todos los documentos generados (hasta 1000 por evento) y su responsable. Agrupar por establecimiento y punto de venta, y cuidar que la fecha de cada documento quede dentro del período informado en el evento, porque el MH rechaza los documentos que no encuentra en un evento o que caen fuera de su período. Corregir un evento rechazado en 24 horas.</td><td>MF VIII; MT 4.2 (códigos 12 y 13)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-133</td><td>Con el evento sellado, transmitir automáticamente en máximo 72 horas solo los documentos informados en él, sin cambiar modelo, tipo de transmisión, tipo ni motivo de contingencia; después enviar al receptor el JSON con sello.</td><td>MF VIII; NCT 11.2, 13.2.2</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-134</td><td>Cuando la contingencia supere tres días consecutivos, avisar automáticamente al administrador que debe presentar al MH un Informe Técnico de Contingencia (causas, motivo por el que no se superó, plan de acción y medidas de control) por el medio que el MH disponga. Registrar cada contingencia en ERPNext con su inicio, fin, tipo, motivo, bitácora de intentos fallidos y documentos afectados, imprimible en PDF como base del informe y enviada en el aviso. No transmitir el Evento de Contingencia hasta que el administrador confirme en ese registro que presentó el informe, con fecha y comprobante adjunto.</td><td>NCT 13.2.1.1</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-135</td><td>Transmitir por lote los documentos de una contingencia y consultar el resultado del lote.</td><td>MT 4.2.2, 4.3.2</td><td><span class="badge info">Posterior</span></td></tr>
-<tr><td>RF-136</td><td>Emitir en contingencia solo los tipos que la admiten (FE, CCFE, NRE, NCE, NDE, CRE, FEXE, FSEE y Evento de Retorno). CLE, DCLE, CDE, invalidaciones y Evento de Operaciones Especiales quedan en cola hasta que vuelva el servicio y nunca se entregan sin sello.</td><td>NCT 9 (cuadros 4 y 5)</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-137</td><td>Si un documento emitido en contingencia es rechazado al transmitirlo, no alterarlo: documentar la operación con un documento nuevo que obtenga sello, avisar al receptor y señalar el ajuste contable que corresponda.</td><td>NCT 9.3, 11.2</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-138</td><td>Si vence el plazo de 24 horas para el evento o de 72 horas para los documentos, detener la transmisión, avisar al administrador que debe justificar por escrito ante la DGII y pedir prórroga, y permitir reanudar cuando registre la autorización.</td><td>MF VIII</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-130</td><td>Entrar en contingencia de forma automática cuando se agota la política de reintentos, sin intervención del usuario: generar los documentos con modelo diferido, tipo de transmisión 2, tipo de contingencia (CAT-005) y motivo, avisar al administrador y marcar el documento como emitido en contingencia. Proponer el tipo según la falla detectada (MH no responde o el emisor no tiene conexión) y permitir que el administrador lo corrija. Permitir además activar la contingencia de forma manual en casos que el conector no puede detectar.</td><td>MF VIII; NCT 13.2.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-131</td><td>Seguir intentando conectar con el MH al menos cada 15 minutos mientras dure la contingencia.</td><td>NCT 13.2.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-132</td><td>Al cesar la falla, transmitir automáticamente el Evento de Contingencia en máximo 24 horas con todos los documentos generados (hasta 1000 por evento) y su responsable. Agrupar por establecimiento y punto de venta, y cuidar que la fecha de cada documento quede dentro del período informado en el evento, porque el MH rechaza los documentos que no encuentra en un evento o que caen fuera de su período. Corregir un evento rechazado en 24 horas.</td><td>MF VIII; MT 4.2 (códigos 12 y 13)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-133</td><td>Con el evento sellado, transmitir automáticamente en máximo 72 horas solo los documentos informados en él, sin cambiar modelo, tipo de transmisión, tipo ni motivo de contingencia; después enviar al receptor el JSON con sello.</td><td>MF VIII; NCT 11.2, 13.2.2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-134</td><td>Cuando la contingencia supere tres días consecutivos, avisar automáticamente al administrador que debe presentar al MH un Informe Técnico de Contingencia (causas, motivo por el que no se superó, plan de acción y medidas de control) por el medio que el MH disponga. Registrar cada contingencia en ERPNext con su inicio, fin, tipo, motivo, bitácora de intentos fallidos y documentos afectados, imprimible en PDF como base del informe y enviada en el aviso. No transmitir el Evento de Contingencia hasta que el administrador confirme en ese registro que presentó el informe, con fecha y comprobante adjunto.</td><td>NCT 13.2.1.1</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-135</td><td>Transmitir por lote los documentos de una contingencia y consultar el resultado del lote.</td><td>MT 4.2.2, 4.3.2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-136</td><td>Emitir en contingencia solo los tipos que la admiten (FE, CCFE, NRE, NCE, NDE, CRE, FEXE, FSEE y Evento de Retorno). CLE, DCLE, CDE, invalidaciones y Evento de Operaciones Especiales quedan en cola hasta que vuelva el servicio y nunca se entregan sin sello.</td><td>NCT 9 (cuadros 4 y 5)</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-137</td><td>Si un documento emitido en contingencia es rechazado al transmitirlo, no alterarlo: documentar la operación con un documento nuevo que obtenga sello, avisar al receptor y señalar el ajuste contable que corresponda.</td><td>NCT 9.3, 11.2</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-138</td><td>Si vence el plazo de 24 horas para el evento o de 72 horas para los documentos, detener la transmisión, avisar al administrador que debe justificar por escrito ante la DGII y pedir prórroga, y permitir reanudar cuando registre la autorización.</td><td>MF VIII</td><td><span class="badge ok">Todo emisor</span></td></tr>
 </tbody>
 </table>
 
@@ -327,12 +330,12 @@ flowchart LR
 <p><strong>Cuándo.</strong> Hay dos controles distintos. El evento se transmite dentro de tres meses desde el sello del documento relacionado (NCT 13.3). Además, su fecha del evento debe estar dentro de tres meses desde la fecha de generación del documento y no puede ser anterior a ella (MF X). Para FE y FEXE de emisores con actividad económica 21001, 21008, 46482, 46484, 46491 o 47721 (productos farmacéuticos), el plazo se amplía a dos años: el Manual Funcional lo cuenta desde la fecha de generación y el Anexo V de la Normativa, desde el sello del documento; el conector aplica el más estricto de los dos. Esta ampliación no aplica a FSEE. Es el único evento que puede transmitirse en contingencia.</p>
 <p><strong>Secuencia.</strong> Relaciona de 1 a 50 documentos sellados del mismo tipo, emisor, receptor y tercero. Puede haber varios retornos sobre un documento mientras la suma no supere su valor. El retorno no se ajusta; si tiene error, se invalida.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-140</td><td>Generar Evento de Retorno al validar una devolución contra una FE, FEXE o FSEE sellada, dentro del plazo.</td><td>MF X; NCT 13.3</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-141</td><td>Controlar que la suma de retornos no supere el valor del documento original.</td><td>MF X</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-142</td><td>En FEXE, copiar país, régimen, recinto y tipo de exportación del documento original.</td><td>MF X</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-143</td><td>Entregar al receptor el evento sellado con su representación gráfica.</td><td>NCT 6, 13.3.1</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-140</td><td>Generar Evento de Retorno al validar una devolución contra una FE, FEXE o FSEE sellada, dentro del plazo.</td><td>MF X; NCT 13.3</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-141</td><td>Controlar que la suma de retornos no supere el valor del documento original.</td><td>MF X</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-142</td><td>En FEXE, copiar país, régimen, recinto y tipo de exportación del documento original.</td><td>MF X</td><td><span class="badge info">Según DTE que emita</span></td></tr>
+<tr><td>RF-143</td><td>Entregar al receptor el evento sellado con su representación gráfica.</td><td>NCT 6, 13.3.1</td><td><span class="badge info">Según DTE que emita</span></td></tr>
 </tbody>
 </table>
 
@@ -340,7 +343,7 @@ flowchart LR
 <p><strong>Significado tributario.</strong> Informa operaciones documentadas con facturas de venta simplificada o con comprobantes de control interno autorizados por el MH. Solo aplica a emisores con esa autorización.</p>
 <p><strong>Cuándo.</strong> Mensual: hasta el décimo día hábil del mes siguiente al de las operaciones.</p>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
 <tr><td>RF-150</td><td>Si el emisor tiene la autorización, generar el evento mensual con los documentos por rango o uno a uno (sin mezclar), máximo 2000 líneas, precios sin IVA, y los anulados en un evento aparte.</td><td>MF IX; NCT 13.4</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
@@ -382,9 +385,9 @@ flowchart LR
 </tbody>
 </table>
 <table>
-<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-160</td><td>Llevar la cuenta de transmisiones exitosas en el ambiente de pruebas por tipo de documento y evento, contra el mínimo exigido.</td><td>MF XXIV</td><td><span class="badge ok">MVP</span></td></tr>
+<tr><td>RF-160</td><td>Llevar la cuenta de transmisiones exitosas en el ambiente de pruebas por tipo de documento y evento, contra el mínimo exigido.</td><td>MF XXIV</td><td><span class="badge ok">Todo emisor</span></td></tr>
 </tbody>
 </table>
 
