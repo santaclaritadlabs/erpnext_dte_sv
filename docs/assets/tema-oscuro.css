@@ -1,0 +1,32 @@
+/* Tema oscuro: reasigna los tokens de marca. Se aplica si el sistema está en modo oscuro
+   (salvo data-theme="light") o si la raíz lleva data-theme="dark". */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme=light]){
+color-scheme:dark;
+--sc-teal-50:#11302A;--sc-teal-600:#3FB28C;--sc-teal-700:#93D4C0;
+--sc-neutral-0:#15201D;--sc-neutral-50:#1A2622;--sc-neutral-100:#22302B;--sc-neutral-200:#2C3B36;--sc-neutral-300:#3A4A44;
+--sc-neutral-400:#6F807A;--sc-neutral-500:#8E9D98;
+--sc-success:#86C98F;--sc-success-bg:#17311C;--sc-warning:#F0A863;--sc-warning-bg:#35250F;
+--sc-error:#F2978F;--sc-error-bg:#3A1C1A;--sc-info:#86BCEB;--sc-info-bg:#13293D;
+--sc-bg-page:#0E1614;--sc-bg-surface:#15201D;--sc-bg-sunken:#1A2622;
+--sc-text-primary:#E8EEEC;--sc-text-secondary:#C2CDC9;--sc-text-muted:#98A7A2;
+--sc-text-link:#5CBC9E;--sc-text-accent:#93D4C0;
+--sc-border:#2C3B36;--sc-border-strong:#3A4A44;
+--sc-action-primary:#2FA57C;--sc-action-primary-hover:#5CBC9E;--sc-focus-ring:#5CBC9E;
+--sc-shadow-sm:0 1px 2px #00000040;--sc-shadow-md:0 4px 16px #00000059;--sc-shadow-lg:0 12px 32px #00000066;
+}}
+:root[data-theme=dark]{
+color-scheme:dark;
+--sc-teal-50:#11302A;--sc-teal-600:#3FB28C;--sc-teal-700:#93D4C0;
+--sc-neutral-0:#15201D;--sc-neutral-50:#1A2622;--sc-neutral-100:#22302B;--sc-neutral-200:#2C3B36;--sc-neutral-300:#3A4A44;
+--sc-neutral-400:#6F807A;--sc-neutral-500:#8E9D98;
+--sc-success:#86C98F;--sc-success-bg:#17311C;--sc-warning:#F0A863;--sc-warning-bg:#35250F;
+--sc-error:#F2978F;--sc-error-bg:#3A1C1A;--sc-info:#86BCEB;--sc-info-bg:#13293D;
+--sc-bg-page:#0E1614;--sc-bg-surface:#15201D;--sc-bg-sunken:#1A2622;
+--sc-text-primary:#E8EEEC;--sc-text-secondary:#C2CDC9;--sc-text-muted:#98A7A2;
+--sc-text-link:#5CBC9E;--sc-text-accent:#93D4C0;
+--sc-border:#2C3B36;--sc-border-strong:#3A4A44;
+--sc-action-primary:#2FA57C;--sc-action-primary-hover:#5CBC9E;--sc-focus-ring:#5CBC9E;
+--sc-shadow-sm:0 1px 2px #00000040;--sc-shadow-md:0 4px 16px #00000059;--sc-shadow-lg:0 12px 32px #00000066;
+}
+:root[data-theme=light]{color-scheme:light}
