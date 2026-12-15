@@ -30,6 +30,11 @@ async function dibujar() {
   for (const [el, src] of bloques) { el.removeAttribute("data-processed"); el.innerHTML = src; }
   await document.fonts.ready; // medir el texto con la fuente final, no con la de respaldo
   await mermaid.run({ nodes: bloques.map(([el]) => el) });
+  // Un diagrama dibujado a tamaño natural no se encoge por debajo de ese tamaño: si no cabe, se desplaza.
+  for (const [el] of bloques) {
+    const svg = el.querySelector("svg");
+    if (svg && svg.getAttribute("width")) svg.style.minWidth = svg.getAttribute("width") + "px";
+  }
 }
 
 dibujar();

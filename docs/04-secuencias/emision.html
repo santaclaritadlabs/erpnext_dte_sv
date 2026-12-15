@@ -7,10 +7,16 @@
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
 <script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Páginas anchas (diagramas): el contenido y los diagramas ocupan todo el ancho de la ventana.
+   Va en la página y no en estilo.css para que se vea aunque el navegador tenga en caché una versión anterior. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+main.ancho pre.mermaid svg{width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Secuencias</span></header>
-<main>
+<main class="ancho">
 <p class="overline">Secuencias</p>
 <h1>Secuencia: emisión</h1>
 <p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app.</p>
