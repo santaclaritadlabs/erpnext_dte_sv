@@ -151,7 +151,7 @@ flowchart LR
 <tbody>
 <tr><td>RF-020</td><td>Emitir FE al validar (submit) una factura de venta marcada como tipo 01.</td><td>NCT 4, 6.1</td><td><span class="badge ok">MVP</span></td></tr>
 <tr><td>RF-021</td><td>Permitir FE sin datos del receptor solo por debajo del monto que fija la ley; por encima, exigir nombre y documento de identificación. Al invalidar una FE emitida sin receptor, enviar esos campos en <code>null</code> e identificar a quien solicita y a quien realiza el evento.</td><td>Código Tributario art. 119-G; NCT Anexo II, 13.1.1.1</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-022</td><td>Relacionar opcionalmente NRE, CLE o DCLE previos (todos del mismo tipo), en la sección de documentos relacionados. Si relaciona una NRE, la FE se genera en el mismo período o hasta tres días después; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-022</td><td>Relacionar opcionalmente NRE, CLE o DCLE previos (todos del mismo tipo), en la sección de documentos relacionados. Si relaciona una NRE, la FE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
 <tr><td>RF-023</td><td>Cuando el emisor vende bienes o servicios de otro contribuyente que le encargó venderlos (por ejemplo, a comisión o en consignación), identificar a ese tercero (NIT, nombre y domicilio) en la sección «venta por cuenta de terceros». Cada documento lleva un solo tercero y no puede incluir a la vez ventas propias y ventas de ese tercero.</td><td>MF XVII</td><td><span class="badge">Según actividad</span></td></tr>
 <tr><td>RF-024</td><td>No ofrecer nota de crédito ni de débito sobre una FE; ofrecer Evento de Retorno o invalidación.</td><td>MF XV; NCT 13.3</td><td><span class="badge ok">MVP</span></td></tr>
 </tbody>
@@ -166,7 +166,7 @@ flowchart LR
 <tbody>
 <tr><td>RF-030</td><td>Emitir CCFE al validar una factura de venta marcada como tipo 03, exigiendo NIT, NRC, actividad económica y dirección del receptor.</td><td>NCT 4; Anexo II</td><td><span class="badge ok">MVP</span></td></tr>
 <tr><td>RF-031</td><td>Calcular IVA, retención o percepción de IVA según la calidad del emisor y del receptor (por ejemplo, gran contribuyente).</td><td>MF XIV</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-032</td><td>Relacionar opcionalmente NRE, DCLE o CLE previos, todos del mismo tipo. Si relaciona una NRE, el CCFE se genera en el mismo período o hasta tres días después; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-032</td><td>Relacionar opcionalmente NRE, DCLE o CLE previos, todos del mismo tipo. Si relaciona una NRE, el CCFE se genera en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período; si relaciona un DCLE, en el mismo período.</td><td>MF VII, XV; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
 <tr><td>RF-033</td><td>Bloquear la invalidación de un CCFE con NCE o NDE vigentes y explicar que primero deben invalidarse esas notas.</td><td>MF VII</td><td><span class="badge ok">MVP</span></td></tr>
 </tbody>
 </table>
@@ -249,7 +249,7 @@ flowchart LR
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
 <tbody>
 <tr><td>RF-100</td><td>Emitir FEXE al validar una factura de venta marcada como tipo 11, con los datos de exportación exigidos.</td><td>NCT 4; Anexo II</td><td><span class="badge ok">MVP</span></td></tr>
-<tr><td>RF-101</td><td>Permitir informar en «otros documentos asociados» permisos y datos del transporte (hasta 20 líneas). Como documento relacionado, la FEXE solo admite notas de remisión, generadas en el mismo período o hasta tres días antes.</td><td>MF XVI; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
+<tr><td>RF-101</td><td>Permitir informar en «otros documentos asociados» permisos y datos del transporte (hasta 20 líneas). Como documento relacionado, la FEXE solo admite notas de remisión, y debe generarse en el mismo período tributario de la NRE o, a más tardar, dentro de los tres días siguientes a ese período.</td><td>MF XVI; Anexo IV</td><td><span class="badge info">Posterior</span></td></tr>
 <tr><td>RF-102</td><td>Soportar las secciones de venta y de compra por cuenta de terceros.</td><td>MF V, XVII</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
@@ -324,7 +324,7 @@ flowchart LR
 
 <h2>Evento de Retorno</h2>
 <p><strong>Significado tributario.</strong> Reporta la devolución de bienes, reembolsos o recuperación de envases en operaciones documentadas con FE, FEXE o FSEE. Disminuye la venta y el débito fiscal (FE), la exportación (FEXE) o la compra (FSEE). No es un descuento, no invalida el documento original aunque cubra su total y no genera ajuste de crédito fiscal para el receptor (NCT 13.3).</p>
-<p><strong>Cuándo.</strong> Hay dos controles distintos. El evento se transmite dentro de tres meses desde el sello del documento relacionado (NCT 13.3). Además, su fecha del evento debe estar dentro de tres meses desde la fecha de generación del documento y no puede ser anterior a ella (MF X). Para FE y FEXE de emisores con actividad económica 21001, 21008, 46482, 46484, 46491 o 47721 (productos farmacéuticos), la fecha del evento puede llegar a dos años desde la generación; esta ampliación no aplica a FSEE. Es el único evento que puede transmitirse en contingencia.</p>
+<p><strong>Cuándo.</strong> Hay dos controles distintos. El evento se transmite dentro de tres meses desde el sello del documento relacionado (NCT 13.3). Además, su fecha del evento debe estar dentro de tres meses desde la fecha de generación del documento y no puede ser anterior a ella (MF X). Para FE y FEXE de emisores con actividad económica 21001, 21008, 46482, 46484, 46491 o 47721 (productos farmacéuticos), el plazo se amplía a dos años: el Manual Funcional lo cuenta desde la fecha de generación y el Anexo V de la Normativa, desde el sello del documento; el conector aplica el más estricto de los dos. Esta ampliación no aplica a FSEE. Es el único evento que puede transmitirse en contingencia.</p>
 <p><strong>Secuencia.</strong> Relaciona de 1 a 50 documentos sellados del mismo tipo, emisor, receptor y tercero. Puede haber varios retornos sobre un documento mientras la suma no supere su valor. El retorno no se ajusta; si tiene error, se invalida.</p>
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
