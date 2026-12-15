@@ -1,0 +1,21 @@
+/* Santa Clarita Digital Labs — tokens de marca, tal como los usa el website santaclaritadlabs.com
+   (mismos colores que Branding/Design-System/tokens/tokens.css; tipografía, radios y sombras del website).
+   No editar aquí: si cambia la marca, se vuelve a copiar desde la fuente. */
+:root{
+--sc-teal-50:#E8F5F1;--sc-teal-100:#C5E8DD;--sc-teal-200:#93D4C0;--sc-teal-300:#5CBC9E;--sc-teal-400:#2FA57C;
+--sc-teal-500:#1D9E75;--sc-teal-600:#0F6E56;--sc-teal-700:#0C5A47;--sc-teal-800:#094537;--sc-teal-900:#063127;
+--sc-neutral-0:#FFFFFF;--sc-neutral-50:#F4F7F6;--sc-neutral-100:#E8EEEC;--sc-neutral-200:#D4DDDA;--sc-neutral-300:#B3C0BC;
+--sc-neutral-400:#879691;--sc-neutral-500:#64756F;--sc-neutral-600:#4A5A55;--sc-neutral-700:#364540;--sc-neutral-800:#24332E;--sc-neutral-900:#121C19;
+--sc-success:#2A742E;--sc-success-bg:#E8F3E9;--sc-warning:#A04907;--sc-warning-bg:#FBF0DF;
+--sc-error:#B3261E;--sc-error-bg:#F9E9E8;--sc-info:#0B5FA5;--sc-info-bg:#E7F0F8;
+--sc-bg-page:var(--sc-neutral-50);--sc-bg-surface:var(--sc-neutral-0);--sc-bg-sunken:var(--sc-neutral-100);--sc-bg-inverse:var(--sc-neutral-900);
+--sc-text-primary:var(--sc-neutral-900);--sc-text-secondary:var(--sc-neutral-700);--sc-text-muted:var(--sc-neutral-600);
+--sc-text-inverse:var(--sc-neutral-50);--sc-text-link:var(--sc-teal-600);--sc-text-accent:var(--sc-teal-700);
+--sc-border:var(--sc-neutral-200);--sc-border-strong:var(--sc-neutral-300);
+--sc-action-primary:var(--sc-teal-600);--sc-action-primary-hover:var(--sc-teal-700);--sc-focus-ring:var(--sc-teal-500);
+--sc-font-display:'Outfit',sans-serif;--sc-font-body:'DM Sans',sans-serif;--sc-font-mono:ui-monospace,'SF Mono',Menlo,monospace;--sc-font-logo:'Poppins',sans-serif;
+--sc-leading-display:1.05;--sc-tracking-display:-.025em;--sc-tracking-tight:-.015em;--sc-tracking-wide:.06em;
+--sc-radius-sm:6px;--sc-radius-md:10px;--sc-radius-lg:14px;--sc-radius-xl:20px;--sc-radius-full:9999px;
+--sc-shadow-sm:0 1px 2px #121c190d;--sc-shadow-md:0 4px 16px #121c1912;--sc-shadow-lg:0 12px 32px #121c191a;
+--sc-duration-fast:120ms;--sc-easing:cubic-bezier(0.2,0,0,1);
+}
