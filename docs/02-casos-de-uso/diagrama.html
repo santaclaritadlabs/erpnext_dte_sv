@@ -6,14 +6,408 @@
 <title>Casos de uso · erpnext_dte_sv</title>
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
-<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Diagrama UML (SVG en línea). Va en la página y no en estilo.css para que se vea aunque el navegador tenga en caché una versión anterior de estilo.css. */
+figure.diagrama{margin:16px 0;padding:16px;background:var(--sc-bg-surface);border:1px solid var(--sc-border);border-radius:var(--sc-radius-md);overflow-x:auto}
+svg.uml{display:block;width:100%;min-width:760px;height:auto;font:400 13px var(--sc-font-body)}
+svg.uml text{fill:var(--sc-text-primary);text-anchor:middle}
+svg.uml .limite{fill:var(--sc-bg-sunken);stroke:var(--sc-border-strong);stroke-width:1.5}
+svg.uml text.limite-t{text-anchor:start;font-weight:600;fill:var(--sc-text-secondary)}
+svg.uml .cu ellipse{fill:var(--sc-teal-50);stroke:var(--sc-action-primary);stroke-width:1.5}
+svg.uml text.cu-id{font-size:11px;font-weight:600;fill:var(--sc-text-accent)}
+svg.uml .actor circle,svg.uml .actor path{fill:none;stroke:var(--sc-text-primary);stroke-width:1.8;stroke-linecap:round}
+svg.uml .actor text{font-weight:600}
+svg.uml .asoc{stroke:var(--sc-text-muted);stroke-width:1.2}
+svg.uml .dep{stroke:var(--sc-text-muted);stroke-width:1.2;stroke-dasharray:5 4}
+svg.uml .punta{fill:none;stroke:var(--sc-text-muted);stroke-width:1.4}
+svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stroke;stroke:var(--sc-bg-sunken);stroke-width:4px}
+</style>
 </head>
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Casos de uso</span></header>
 <main>
-<h1>Casos de uso</h1>
-<p class="pending"><strong>Pendiente.</strong> Actores (usuario de ERPNext, MH, receptor) y diagrama de casos de uso.</p>
-<!-- Los diagramas van en bloques <pre class="mermaid"> … </pre> -->
+<p class="overline">Casos de uso</p>
+<h1>Diagrama de casos de uso</h1>
+<p class="nota"><strong>Versión de trabajo.</strong> Se ajustará a medida que avancen la arquitectura y las secuencias.</p>
+
+<p class="lead">Quién usa el conector y para qué. Cada caso de uso es un objetivo completo de un actor; los pasos internos (firmar, obtener el token, asignar el número de control) quedan dentro del caso y se detallan en las <a href="../04-secuencias/emision.html">secuencias</a>.</p>
+
+<h2>Diagrama</h2>
+<figure class="diagrama">
+<svg class="uml" viewBox="0 0 1270 680" role="img" aria-labelledby="uml-titulo">
+<title id="uml-titulo">Diagrama de casos de uso del conector DTE</title>
+<defs><marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" class="punta"/></marker></defs>
+<rect class="limite" x="250" y="10" width="840" height="660" rx="10"/>
+<text class="limite-t" x="266" y="34">Conector DTE · app de Frappe en ERPNext</text>
+<line class="asoc" x1="138" y1="150" x2="546" y2="198"/>
+<line class="asoc" x1="138" y1="150" x2="539" y2="138"/>
+<line class="asoc" x1="138" y1="150" x2="555" y2="77"/>
+<line class="asoc" x1="138" y1="150" x2="330" y2="261"/>
+<line class="asoc" x1="138" y1="470" x2="340" y2="320"/>
+<line class="asoc" x1="138" y1="470" x2="334" y2="596"/>
+<line class="asoc" x1="138" y1="470" x2="577" y2="324"/>
+<line class="asoc" x1="138" y1="470" x2="539" y2="454"/>
+<line class="asoc" x1="138" y1="470" x2="545" y2="514"/>
+<line class="asoc" x1="138" y1="470" x2="566" y2="579"/>
+<line class="asoc" x1="1132" y1="600" x2="697" y2="329"/>
+<line class="asoc" x1="1132" y1="600" x2="708" y2="402"/>
+<line class="asoc" x1="1132" y1="600" x2="762" y2="600"/>
+<line class="asoc" x1="1132" y1="360" x2="726" y2="234"/>
+<line class="asoc" x1="1132" y1="360" x2="708" y2="162"/>
+<line class="asoc" x1="1132" y1="360" x2="697" y2="89"/>
+<line class="asoc" x1="1132" y1="360" x2="722" y2="500"/>
+<line class="asoc" x1="1132" y1="360" x2="753" y2="313"/>
+<line class="asoc" x1="1132" y1="360" x2="761" y2="372"/>
+<line class="asoc" x1="1132" y1="360" x2="744" y2="432"/>
+<line class="asoc" x1="1132" y1="135" x2="1072" y2="135"/>
+<line class="dep" x1="735" y1="189" x2="875" y2="156" marker-end="url(#flecha)"/>
+<text class="dep-t" x="805" y="176">«include»</text>
+<line class="dep" x1="762" y1="135" x2="848" y2="135" marker-end="url(#flecha)"/>
+<text class="dep-t" x="805" y="129">«include»</text>
+<line class="dep" x1="735" y1="81" x2="875" y2="114" marker-end="url(#flecha)"/>
+<text class="dep-t" x="805" y="102">«include»</text>
+<line class="dep" x1="650" y1="268" x2="650" y2="242" marker-end="url(#flecha)"/>
+<text class="dep-t" x="660" y="259" style="text-anchor:start">«extend»</text>
+<g class="cu" id="d-cu-03"><ellipse cx="650" cy="60" rx="112" ry="32"/>
+<text x="650" y="49" class="cu-id">CU-03</text>
+<text x="650" y="64">Registrar Evento</text>
+<text x="650" y="79">de Retorno</text>
+</g>
+<g class="cu" id="d-cu-02"><ellipse cx="650" cy="135" rx="112" ry="32"/>
+<text x="650" y="124" class="cu-id">CU-02</text>
+<text x="650" y="139">Invalidar DTE</text>
+<text x="650" y="154">o evento</text>
+</g>
+<g class="cu" id="d-cu-01"><ellipse cx="650" cy="210" rx="112" ry="32"/>
+<text x="650" y="206" class="cu-id">CU-01</text>
+<text x="650" y="222">Emitir DTE</text>
+</g>
+<g class="cu" id="d-cu-05"><ellipse cx="650" cy="300" rx="112" ry="32"/>
+<text x="650" y="289" class="cu-id">CU-05</text>
+<text x="650" y="304">Operar en</text>
+<text x="650" y="319">contingencia</text>
+</g>
+<g class="cu" id="d-cu-06"><ellipse cx="650" cy="375" rx="112" ry="32"/>
+<text x="650" y="364" class="cu-id">CU-06</text>
+<text x="650" y="379">Reintentar y</text>
+<text x="650" y="394">consultar estado</text>
+</g>
+<g class="cu" id="d-cu-09"><ellipse cx="650" cy="450" rx="112" ry="32"/>
+<text x="650" y="439" class="cu-id">CU-09</text>
+<text x="650" y="454">Ejecutar pruebas</text>
+<text x="650" y="469">de habilitación</text>
+</g>
+<g class="cu" id="d-cu-04"><ellipse cx="650" cy="525" rx="112" ry="32"/>
+<text x="650" y="514" class="cu-id">CU-04</text>
+<text x="650" y="529">Informar operaciones</text>
+<text x="650" y="544">especiales</text>
+</g>
+<g class="cu" id="d-cu-11"><ellipse cx="650" cy="600" rx="112" ry="32"/>
+<text x="650" y="589" class="cu-id">CU-11</text>
+<text x="650" y="604">Recibir avisos</text>
+<text x="650" y="619">de plazos</text>
+</g>
+<g class="cu" id="d-cu-10"><ellipse cx="380" cy="290" rx="112" ry="32"/>
+<text x="380" y="279" class="cu-id">CU-10</text>
+<text x="380" y="294">Auditar los DTE</text>
+<text x="380" y="309">procesados</text>
+</g>
+<g class="cu" id="d-cu-08"><ellipse cx="380" cy="625" rx="112" ry="32"/>
+<text x="380" y="614" class="cu-id">CU-08</text>
+<text x="380" y="629">Configurar</text>
+<text x="380" y="644">emisor</text>
+</g>
+<g class="cu" id="d-cu-07"><ellipse cx="960" cy="135" rx="112" ry="32"/>
+<text x="960" y="124" class="cu-id">CU-07</text>
+<text x="960" y="139">Entregar DTE</text>
+<text x="960" y="154">al receptor</text>
+</g>
+<g class="actor"><circle cx="110" cy="116" r="9"/><path d="M110 125v26M96 136h28M110 151l-12 16M110 151l12 16"/>
+<text x="110" y="184">Usuario de</text>
+<text x="110" y="200">facturación</text>
+</g>
+<g class="actor"><circle cx="110" cy="436" r="9"/><path d="M110 445v26M96 456h28M110 471l-12 16M110 471l12 16"/>
+<text x="110" y="504">Usuario</text>
+<text x="110" y="520">administrador</text>
+</g>
+<g class="actor"><circle cx="1160" cy="326" r="9"/><path d="M1160 335v26M1146 346h28M1160 361l-12 16M1160 361l12 16"/>
+<text x="1160" y="394">Sistema de</text>
+<text x="1160" y="410">Transmisión del MH</text>
+</g>
+<g class="actor"><circle cx="1160" cy="101" r="9"/><path d="M1160 110v26M1146 121h28M1160 136l-12 16M1160 136l12 16"/>
+<text x="1160" y="169">Receptor</text>
+</g>
+<g class="actor"><circle cx="1160" cy="566" r="9"/><path d="M1160 575v26M1146 586h28M1160 601l-12 16M1160 601l12 16"/>
+<text x="1160" y="634">Planificador</text>
+</g>
+</svg>
+</figure>
+
+<h3>Cómo leer el diagrama</h3>
+<ul>
+<li>El recuadro es el límite del sistema: lo que está dentro lo hace el conector.</li>
+<li>Los óvalos son casos de uso y las figuras, actores. Los actores principales (usuario de facturación, usuario administrador y planificador) inician los casos; los secundarios (MH y receptor) participan cuando el conector se comunica con ellos. El planificador se dibuja a la derecha solo para que las líneas no se crucen.</li>
+<li>Una línea continua une a un actor con el caso en que participa.</li>
+<li><strong>«include»</strong>: el caso de origen siempre ejecuta el caso incluido. Emitir, invalidar y registrar un retorno terminan entregando el documento al receptor.</li>
+<li><strong>«extend»</strong>: el caso de origen agrega comportamiento al caso extendido solo bajo una condición. La contingencia extiende la emisión cuando se agota la política de reintentos.</li>
+</ul>
+
+<h2>Actores</h2>
+<table>
+<thead><tr><th>Actor</th><th>Tipo</th><th>Quién es</th></tr></thead>
+<tbody>
+<tr><td>Usuario de facturación</td><td>Principal</td><td>Quien registra las operaciones en ERPNext y valida los documentos que generan DTE: un vendedor, un cajero, otra aplicación que usa la API de ERPNext o un agente de IA con permisos de ERPNext. Indica el tipo de DTE de cada operación.</td></tr>
+<tr><td>Usuario administrador</td><td>Principal</td><td>Quien administra el conector en el emisor, por ejemplo el contador, el encargado fiscal o el administrador del sistema de ERPNext: configura el conector, atiende contingencias y avisos, y audita lo procesado. Puede realizar también los casos del usuario de facturación.</td></tr>
+<tr><td>Planificador</td><td>Principal</td><td>Las tareas programadas del sitio de ERPNext. Inician los casos que dependen del tiempo y no de una persona: reintentos, consultas de estado, regularización de contingencias y avisos de plazos.</td></tr>
+<tr><td>Sistema de Transmisión del MH</td><td>Secundario</td><td>Servicios del Ministerio de Hacienda que autentican, reciben, sellan, invalidan y responden consultas.</td></tr>
+<tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía el JSON firmado y la representación gráfica, o le ofrece un enlace de descarga de acceso exclusivo.</td></tr>
+</tbody>
+</table>
+
+<h2>Fichas de los casos de uso</h2>
+<p>Los requisitos citados están en <a href="../01-requisitos/funcionales.html">requisitos funcionales</a> (RF) y <a href="../01-requisitos/no-funcionales.html">no funcionales</a> (RNF). La relación completa está en la <a href="../trazabilidad.html">matriz de trazabilidad</a>.</p>
+
+<h3 id="cu-01">CU-01 Emitir DTE</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario de facturación (principal); Sistema de Transmisión del MH.</dd>
+<dt>Objetivo</dt><dd>Documentar ante el MH una operación registrada en ERPNext y obtener el sello de recepción.</dd>
+<dt>Alcance</dt><dd>Todos los DTE: FE, CCFE, NRE, NCE, NDE, CRE, CLE, DCLE, FEXE, FSEE y CDE, cada uno con sus reglas.</dd>
+<dt>Precondiciones</dt><dd>El emisor está configurado y autorizado para ese tipo de DTE (CU-08). El documento de origen indica el tipo de DTE.</dd>
+<dt>Disparador</dt><dd>El usuario valida (submit) el documento de origen en ERPNext.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El usuario valida el documento de origen.</li>
+<li>El conector verifica los datos obligatorios del tipo, la fecha de emisión y, si el documento relaciona otros, que estén sellados, vigentes y dentro de plazo.</li>
+<li>Genera el JSON con su código de generación y número de control, lo valida contra el esquema del MH y lo firma.</li>
+<li>Se autentica ante el MH y transmite el documento.</li>
+<li>El MH devuelve el sello; el conector guarda la respuesta con el documento y lo marca como sellado.</li>
+<li>Entrega el documento al receptor (incluye CU-07).</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>2a. Falta un dato o la fecha está fuera de la tolerancia: el conector indica qué corregir y no transmite.</li>
+<li>5a. El MH rechaza el documento: se muestra el motivo; el usuario lo corrige y el conector lo retransmite con el mismo código de generación dentro de las 24 horas.</li>
+<li>5b. El MH no responde: CU-06.</li>
+<li>5c. Se agota la política de reintentos: CU-05 extiende este caso.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-001 a RF-009, RF-011, RF-012, RF-015, RF-017, RF-020 a RF-115, RF-170, RF-171, RF-175, RF-176.</p>
+
+<h3 id="cu-02">CU-02 Invalidar DTE o evento</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario de facturación (principal); Sistema de Transmisión del MH.</dd>
+<dt>Objetivo</dt><dd>Dejar sin efecto un DTE o evento sellado por error en los datos, rescisión de la operación u otro motivo.</dd>
+<dt>Precondiciones</dt><dd>El documento tiene sello, está dentro del plazo de invalidación y no tiene documentos dependientes vigentes.</dd>
+<dt>Disparador</dt><dd>El usuario solicita invalidar el documento desde ERPNext.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El usuario elige el motivo y, si corresponde, el documento que reemplaza al invalidado.</li>
+<li>El conector verifica el plazo y los documentos dependientes.</li>
+<li>Si el motivo es error u otro, verifica que el documento de reemplazo ya tenga sello (CU-01).</li>
+<li>Genera, firma y transmite el evento de invalidación con el responsable y el solicitante.</li>
+<li>Con el sello, marca el documento como invalidado en ERPNext.</li>
+<li>Entrega el evento al receptor (incluye CU-07).</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>2a. El plazo venció: el conector bloquea la acción e indica la alternativa (nota de crédito o débito, o Evento de Retorno).</li>
+<li>2b. Hay documentos dependientes vigentes: indica cuáles invalidar primero.</li>
+<li>3a. NCE, CLE, Evento de Retorno y Evento de Operaciones Especiales se invalidan sin documento de reemplazo previo: el evento de invalidación lleva ese código en <code>null</code>, aunque el motivo sea error u otro (Anexo V, campo 48). Si hace falta, el documento o evento correcto se emite después de la invalidación.</li>
+<li>4a. Hay una contingencia activa: el evento queda en cola hasta que vuelva el servicio.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-016, RF-033, RF-120 a RF-124, RF-136.</p>
+
+<h3 id="cu-03">CU-03 Registrar Evento de Retorno</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario de facturación (principal); Sistema de Transmisión del MH.</dd>
+<dt>Objetivo</dt><dd>Documentar una devolución, un reembolso o la recuperación de envases sobre una FE, FEXE o FSEE sellada.</dd>
+<dt>Precondiciones</dt><dd>El documento relacionado tiene sello y está dentro del plazo de retorno.</dd>
+<dt>Disparador</dt><dd>El usuario valida una devolución contra una FE, FEXE o FSEE.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El usuario valida la devolución.</li>
+<li>El conector verifica el plazo y que la suma de retornos no supere el valor del documento.</li>
+<li>Genera el evento (en FEXE copia los datos de exportación), lo firma y lo transmite.</li>
+<li>Guarda el sello con la devolución.</li>
+<li>Entrega el evento al receptor (incluye CU-07).</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>1a. La devolución es contra un CCFE o CRE: corresponde una NCE (CU-01).</li>
+<li>2a. Fuera de plazo o por encima del saldo: el conector bloquea e indica la alternativa.</li>
+<li>3a. No se puede transmitir al MH (contingencia activa): el retorno no espera. Se firma, se entrega al receptor sin sello y se transmite después, junto con los demás documentos de la contingencia (CU-05). Entre los eventos, solo el retorno funciona así; la invalidación y el Evento de Operaciones Especiales esperan a que vuelva el servicio.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-024, RF-053, RF-140 a RF-143.</p>
+
+<h3 id="cu-04">CU-04 Informar operaciones especiales</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH.</dd>
+<dt>Objetivo</dt><dd>Informar cada mes las operaciones documentadas con factura de venta simplificada o comprobantes de control interno autorizados.</dd>
+<dt>Precondiciones</dt><dd>El emisor tiene la autorización del MH. Las operaciones del mes están registradas.</dd>
+<dt>Disparador</dt><dd>Cierre del mes; el aviso de CU-11 recuerda el plazo (décimo día hábil del mes siguiente).</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El administrador elige el período.</li>
+<li>El conector reúne los documentos por rango o uno a uno, sin mezclar ambas formas.</li>
+<li>El administrador revisa y confirma.</li>
+<li>El conector genera, firma y transmite el evento, con los anulados en un evento aparte.</li>
+<li>Guarda el sello.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>4a. Más de 2000 líneas: se generan varios eventos.</li>
+<li>4b. Hay una contingencia activa: el evento queda en cola.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-136, RF-150.</p>
+
+<h3 id="cu-05">CU-05 Operar en contingencia</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Planificador y usuario administrador (principales); Sistema de Transmisión del MH.</dd>
+<dt>Objetivo</dt><dd>Seguir emitiendo cuando no se puede transmitir y regularizar después en los plazos del MH.</dd>
+<dt>Relación</dt><dd>Extiende CU-01 cuando se agota la política de reintentos.</dd>
+<dt>Precondiciones</dt><dd>El emisor tiene configurado el tipo de contingencia por defecto y quién la atiende.</dd>
+<dt>Disparador</dt><dd>Se agota la política de reintentos, o el administrador activa la contingencia de forma manual.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El conector registra la contingencia (inicio, tipo propuesto y motivo) y avisa al administrador, que puede corregir el tipo.</li>
+<li>Los documentos se emiten con modelo diferido y transmisión por contingencia, y se entregan sin sello (CU-07).</li>
+<li>El planificador intenta conectar con el MH al menos cada 15 minutos.</li>
+<li>Al cesar la falla, transmite el Evento de Contingencia en máximo 24 horas.</li>
+<li>Con el evento sellado, transmite por lote los documentos informados en máximo 72 horas y consulta el resultado.</li>
+<li>Entrega al receptor el JSON con sello y cierra el registro de la contingencia.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>2a. El tipo de documento no admite contingencia (CLE, DCLE, CDE, invalidaciones, Operaciones Especiales): queda en cola y nunca se entrega sin sello.</li>
+<li>3a. La contingencia supera tres días: el conector avisa que debe presentarse el Informe Técnico y retiene el evento hasta que el administrador confirme que lo presentó.</li>
+<li>4a. El MH rechaza el evento: se corrige dentro de las 24 horas.</li>
+<li>5a. El MH rechaza un documento: no se altera; la operación se documenta con un documento nuevo.</li>
+<li>5b. Vence el plazo de 24 o 72 horas: se detiene la transmisión hasta que el administrador registre la prórroga.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-010, RF-130 a RF-138.</p>
+
+<h3 id="cu-06">CU-06 Reintentar y consultar estado</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Planificador (principal); Sistema de Transmisión del MH. El usuario de facturación también puede consultar un documento a demanda.</dd>
+<dt>Objetivo</dt><dd>Saber con certeza si el MH recibió un documento antes de reenviarlo, sin duplicarlo.</dd>
+<dt>Precondiciones</dt><dd>Hay una transmisión sin respuesta.</dd>
+<dt>Disparador</dt><dd>Falta de respuesta del MH en una transmisión.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El planificador consulta en el MH el estado del documento por su código de generación.</li>
+<li>Si el MH ya lo selló, el conector guarda la respuesta y termina.</li>
+<li>Si no, lo reenvía según la política de reintentos.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>3a. Se agota la política de reintentos: CU-05.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-007, RF-008, RF-010, RF-019.</p>
+
+<h3 id="cu-07">CU-07 Entregar DTE al receptor</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Receptor (secundario). Lo incluyen CU-01, CU-02 y CU-03, y lo usa CU-05.</dd>
+<dt>Objetivo</dt><dd>Que el receptor reciba el JSON firmado con su sello y la representación gráfica.</dd>
+<dt>Precondiciones</dt><dd>El documento tiene sello, o se emitió en contingencia.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El conector genera la representación gráfica, con el código QR o enlace a la consulta pública del MH.</li>
+<li>Envía el JSON y la representación gráfica por el medio que configure el emisor (correo electrónico por defecto), con constancia de envío.</li>
+<li>Registra la entrega en la bitácora.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>2a. El receptor no dio un medio electrónico: se ofrece un enlace de descarga de acceso exclusivo.</li>
+<li>2b. Documento en contingencia: se entrega sin sello y, después de la regularización, con sello.</li>
+<li>2c. Falla el envío: se reintenta y se avisa. Nunca se retiene por falta de pago.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-012, RF-013, RF-124, RF-133, RF-143; RNF-057.</p>
+
+<h3 id="cu-08">CU-08 Configurar emisor</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario administrador (principal).</dd>
+<dt>Objetivo</dt><dd>Dejar a un emisor (Company de ERPNext) listo para transmitir.</dd>
+<dt>Precondiciones</dt><dd>El emisor tiene credenciales API y certificado de firma emitidos por el MH.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El administrador registra NIT, NRC, actividad económica, establecimientos, puntos de venta y el alcance del correlativo.</li>
+<li>Carga las credenciales API, el certificado y la contraseña de la llave privada; el conector los guarda cifrados y no los vuelve a mostrar.</li>
+<li>Elige el ambiente (pruebas o producción) y los tipos de DTE autorizados.</li>
+<li>Configura el documento de origen de cada tipo, la correspondencia con los catálogos del MH, el medio de entrega y el rol que recibe los avisos.</li>
+<li>El conector verifica la autenticación ante el MH.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>5a. Credenciales inválidas: se muestra el error y no se reintenta hasta que se corrijan.</li>
+<li>1a. Varios emisores en el mismo sitio: se repite por cada Company, sin compartir configuración.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-006, RF-017, RF-018, RF-171, RF-175, RF-176.</p>
+
+<h3 id="cu-09">CU-09 Ejecutar pruebas de habilitación</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH (ambiente de pruebas).</dd>
+<dt>Objetivo</dt><dd>Completar las transmisiones exitosas mínimas que exige el MH antes de autorizar al emisor en producción.</dd>
+<dt>Precondiciones</dt><dd>Emisor configurado en ambiente de pruebas (CU-08).</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>Se emiten documentos y eventos de prueba con los casos CU-01 a CU-05.</li>
+<li>El conector cuenta las transmisiones exitosas por tipo contra el mínimo exigido.</li>
+<li>El administrador ve el avance y, al completarlo, gestiona la autorización ante el MH.</li>
+<li>Con la autorización, cambia el ambiente a producción.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>1a. En ambiente de pruebas, la representación gráfica indica que no tiene valor legal.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-012, RF-160.</p>
+
+<h3 id="cu-10">CU-10 Auditar los DTE procesados</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario administrador (principal); usuario de facturación con permiso de consulta.</dd>
+<dt>Objetivo</dt><dd>Revisar lo que el conector procesó en un período, encontrar cualquier documento con su respaldo y detectar operaciones de ERPNext que nunca se transmitieron.</dd>
+<dt>Precondiciones</dt><dd>El usuario tiene un rol con acceso al panel.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El usuario abre el panel y filtra por empresa, período o rango de fechas, tipo de documento, establecimiento y estado.</li>
+<li>El conector lista los DTE y eventos con su documento de origen en ERPNext, número de control, código de generación, fechas de generación, transmisión y sello, sello de recepción y estado.</li>
+<li>El usuario abre el documento de origen o descarga el JSON o la representación gráfica conservados.</li>
+<li>El usuario ejecuta la conciliación del período: el conector cruza los documentos de origen validados con los DTE emitidos y lista los que no tienen DTE o no tienen sello.</li>
+<li>El usuario exporta el resultado.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>1a. Consultar los DTE recibidos de proveedores, también ordenados por período.</li>
+<li>3a. Documento de años anteriores: se descarga del archivo de conservación.</li>
+<li>4a. Un documento de origen sin DTE: el usuario lo abre para emitirlo o corregirlo (CU-01).</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-014, RF-173, RF-174, RF-177, RF-178; RNF-032, RNF-035, RNF-044, RNF-052.</p>
+
+<h3 id="cu-11">CU-11 Recibir avisos de plazos</h3>
+<dl class="meta">
+<dt>Actores</dt><dd>Planificador (principal); usuario administrador, que recibe los avisos.</dd>
+<dt>Objetivo</dt><dd>Enterarse antes de que venza un plazo del MH o una credencial.</dd>
+<dt>Disparador</dt><dd>Revisión periódica del planificador.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El planificador revisa los plazos de cada documento (corrección de rechazo, invalidación, retorno, notas, contingencia, DCLE relacionado sin sello, Operaciones Especiales) y el vencimiento de la contraseña API y del certificado.</li>
+<li>Envía un aviso al rol configurado antes de cada vencimiento.</li>
+<li>El administrador consulta el reporte de plazos próximos a vencer.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>1a. Contingencia de más de tres días: aviso del Informe Técnico (CU-05).</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-011, RF-016, RF-134, RF-138, RF-172.</p>
 
 </main>
 </body>
