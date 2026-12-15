@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalación y conexión con el MH · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Configuración de ERPNext</span></header>
+<main>
+<p class="overline">Configuración de ERPNext</p>
+<h1>Instalación y conexión con el MH</h1>
+<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+<p class="nota"><strong>Alcance de esta guía.</strong> Indica <em>qué</em> debe existir en ERPNext y <em>por qué</em>, no en qué menú se configura. La interfaz de ERPNext cambia entre versiones; los datos que exige el Ministerio de Hacienda no.</p>
+
+<h2>1. Instalar la app</h2>
+<p>El conector es una app de Frappe llamada <code>erpnext_dte_sv</code>. Se instala como cualquier otra app sobre ERPNext:</p>
+<ul>
+<li><strong>Frappe Cloud:</strong> se agrega la app al grupo de bench del sitio (desde el repositorio público o el Marketplace, cuando esté publicada), se despliega y se instala en el sitio.</li>
+<li><strong>Autoalojado:</strong> <code>bench get-app</code> con la URL del repositorio y luego <code>bench --site &lt;sitio&gt; install-app erpnext_dte_sv</code>.</li>
+</ul>
+<p>Al instalarse, la app crea sus propios DocTypes de configuración y los campos personalizados que necesita en los DocTypes estándar de ERPNext (ver <a href="datos-requeridos.html">Datos requeridos</a>). No modifica el código de ERPNext.</p>
+
+<h2>2. Configuración DTE por empresa</h2>
+<p>Cada empresa (Company) que emite DTE tiene su propia configuración:</p>
+<table>
+<thead><tr><th>Dato</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td>Ambiente</td><td><code>00</code> pruebas o <code>01</code> producción. Define a qué servicios del MH se envía y se incluye en cada DTE.</td></tr>
+<tr><td>Usuario y contraseña de la API</td><td>Autenticación ante el servicio de transmisión del MH. El usuario es el NIT del emisor.</td></tr>
+<tr><td>Certificado de firma</td><td>Certificado emitido por el MH para el NIT del emisor, con la contraseña de su llave privada. Con él se firma cada DTE (JWS, algoritmo RS512).</td></tr>
+<tr><td>Tiempo de espera y reintentos</td><td>Cuánto esperar la respuesta del MH y cuántas veces reintentar antes de pasar a contingencia.</td></tr>
+<tr><td>Correo de envío</td><td>Cuenta desde la que se envía al receptor el DTE (JSON y representación gráfica en PDF).</td></tr>
+</tbody>
+</table>
+<p>Las contraseñas y la llave privada se guardan cifradas en la base de datos del sitio y nunca se muestran en pantalla ni en los registros.</p>
+
+<h2>3. Establecimientos y puntos de venta</h2>
+<p>Cada DTE identifica el establecimiento y el punto de venta que lo emite, con los códigos que el emisor tiene registrados ante el MH. El conector necesita, por cada uno:</p>
+<ul>
+<li>Tipo de establecimiento según el catálogo del MH (casa matriz, sucursal, bodega, etc.).</li>
+<li>Código de establecimiento y código de punto de venta asignados por el MH, y los códigos internos del emisor si los usa.</li>
+<li>Dirección del establecimiento (departamento, municipio y complemento), teléfono y correo.</li>
+</ul>
+<p>En ERPNext se relacionan con lo que ya existe: por ejemplo, un establecimiento con una dirección de la empresa y un punto de venta con un perfil de punto de venta o una serie de facturación.</p>
+
+<h2>4. Correlativos (número de control)</h2>
+<p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, código de establecimiento y punto de venta, y un correlativo de 15 dígitos. El conector lleva un correlativo por tipo de DTE y por establecimiento y punto de venta. Ese correlativo vuelve a 1 al iniciar cada año fiscal.</p>
+<p>Si el emisor ya emitía DTE con otro sistema, debe indicar el último correlativo usado para continuar sin repetir números.</p>
+
+<h2>5. Prueba en el ambiente de pruebas</h2>
+<p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Luego se cambia el ambiente a producción en la configuración de la empresa.</p>
+
+</main>
+</body>
+</html>

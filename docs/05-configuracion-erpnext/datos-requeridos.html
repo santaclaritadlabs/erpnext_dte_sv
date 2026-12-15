@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datos requeridos en ERPNext · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Configuración de ERPNext</span></header>
+<main>
+<p class="overline">Configuración de ERPNext</p>
+<h1>Datos requeridos en ERPNext</h1>
+<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+<p class="nota"><strong>Alcance de esta guía.</strong> Indica <em>qué</em> debe existir en ERPNext y <em>por qué</em>, no en qué menú se configura. La interfaz de ERPNext cambia entre versiones; los datos que exige el Ministerio de Hacienda no.</p>
+
+<p class="lead">El MH valida cada DTE contra su esquema y sus catálogos. Si falta un dato obligatorio, el MH rechaza el documento. Esta página lista los datos que deben existir en ERPNext, agrupados por el DocType donde normalmente viven.</p>
+<p>Los campos que ERPNext no trae de fábrica los crea la app como campos personalizados. Los valores de catálogo (actividad económica, departamento, municipio, país, unidad de medida, etc.) deben usar los <strong>códigos de los catálogos vigentes del MH</strong>; la app incluye esos catálogos para elegirlos de una lista.</p>
+
+<h2>Empresa (emisor)</h2>
+<table>
+<thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>NIT</td><td>Número de Identificación Tributaria del emisor.</td></tr>
+<tr><td>NRC</td><td>Número de Registro de Contribuyente.</td></tr>
+<tr><td>Nombre o razón social</td><td>Como está inscrito en el MH.</td></tr>
+<tr><td>Nombre comercial</td><td>Opcional.</td></tr>
+<tr><td>Actividad económica</td><td>Código y descripción según el catálogo del MH.</td></tr>
+<tr><td>Dirección</td><td>Departamento, municipio y complemento, con códigos del catálogo del MH.</td></tr>
+<tr><td>Teléfono y correo</td><td>Datos de contacto del emisor.</td></tr>
+</tbody>
+</table>
+
+<h2>Cliente (receptor)</h2>
+<p>Lo que se exige del receptor depende del tipo de DTE:</p>
+<table>
+<thead><tr><th>Dato</th><th>Factura (01)</th><th>Comprobante de crédito fiscal (03)</th><th>Factura de exportación (11)</th></tr></thead>
+<tbody>
+<tr><td>Tipo y número de documento de identificación (NIT, DUI, pasaporte, otro)</td><td>Según monto y caso</td><td>NIT obligatorio</td><td>Obligatorio</td></tr>
+<tr><td>NRC</td><td>Si lo tiene</td><td>Obligatorio</td><td>No aplica</td></tr>
+<tr><td>Nombre o razón social</td><td>Según monto y caso</td><td>Obligatorio</td><td>Obligatorio</td></tr>
+<tr><td>Actividad económica</td><td>Si la tiene</td><td>Obligatorio</td><td>Descripción</td></tr>
+<tr><td>Dirección (departamento, municipio, complemento)</td><td>Si se conoce</td><td>Obligatorio</td><td>País y complemento</td></tr>
+<tr><td>Tipo de persona (natural o jurídica)</td><td>No aplica</td><td>No aplica</td><td>Obligatorio</td></tr>
+<tr><td>Teléfono y correo</td><td colspan="3">Recomendado. El correo es donde el receptor recibe su DTE.</td></tr>
+</tbody>
+</table>
+<p>Para facturas a consumidor final sin datos, la app usa un cliente genérico, dentro de los límites de monto que fija el MH.</p>
+
+<h2>Dirección (Address)</h2>
+<p>Las direcciones de la empresa, de los establecimientos y de los clientes deben llevar <strong>departamento</strong> y <strong>municipio</strong> con códigos del catálogo del MH, además del complemento (calle, número, colonia). En clientes del exterior, el <strong>país</strong> con su código del catálogo del MH.</p>
+
+<h2>Artículo (Item)</h2>
+<table>
+<thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Tipo de ítem</td><td>Bien, servicio, ambos u otros tributos, según el catálogo del MH.</td></tr>
+<tr><td>Código y descripción</td><td>Se toman del código y la descripción del artículo.</td></tr>
+<tr><td>Unidad de medida</td><td>Cada unidad de medida (UOM) usada en ventas debe tener asignado su código del catálogo del MH.</td></tr>
+<tr><td>Tratamiento tributario</td><td>Si la venta es gravada, exenta o no sujeta. Se deriva de los impuestos del artículo o de la factura.</td></tr>
+</tbody>
+</table>
+
+<h2>Impuestos</h2>
+<p>Las plantillas de impuestos de ventas deben identificar qué línea corresponde a cada tributo del MH: IVA 13&nbsp;%, retención o percepción de IVA y retención de renta cuando apliquen. El conector usa esa relación para calcular los totales por tributo que exige el DTE.</p>
+
+<h2>Factura de venta (Sales Invoice)</h2>
+<table>
+<thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Tipo de DTE</td><td>Factura, comprobante de crédito fiscal, factura de exportación u otro tipo soportado. Se puede proponer según el cliente.</td></tr>
+<tr><td>Establecimiento y punto de venta</td><td>De dónde se emite; determina el número de control.</td></tr>
+<tr><td>Condición de la operación</td><td>Contado, crédito u otro, según el catálogo del MH.</td></tr>
+<tr><td>Forma de pago</td><td>Cada modo de pago (Mode of Payment) debe tener asignado su código del catálogo del MH.</td></tr>
+<tr><td>Fecha y hora de emisión</td><td>Se toman al emitir.</td></tr>
+<tr><td>Documento relacionado</td><td>En notas de crédito y débito, el DTE original al que afectan.</td></tr>
+</tbody>
+</table>
+<p>Al emitirse, la factura guarda además los datos que devuelve el MH: código de generación, número de control, sello de recepción, estado y fecha de procesamiento.</p>
+
+</main>
+</body>
+</html>
