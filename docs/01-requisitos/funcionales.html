@@ -333,7 +333,7 @@ flowchart LR
 
 <h2>Evento de Retorno</h2>
 <p><strong>Significado tributario.</strong> Reporta la devolución de bienes, reembolsos o recuperación de envases en operaciones documentadas con FE, FEXE o FSEE. Disminuye la venta y el débito fiscal (FE), la exportación (FEXE) o la compra (FSEE). No es un descuento, no invalida el documento original aunque cubra su total y no genera ajuste de crédito fiscal para el receptor (NCT 13.3).</p>
-<p><strong>Cuándo.</strong> Dentro de tres meses desde el sello del documento (dos años en ciertas actividades farmacéuticas). Puede transmitirse en contingencia.</p>
+<p><strong>Cuándo.</strong> Dentro de tres meses desde el sello del documento (dos años si la actividad económica del emisor es 21001, 21008, 46482, 46484, 46491 o 47721, vinculadas a productos farmacéuticos). Puede transmitirse en contingencia.</p>
 <p><strong>Secuencia.</strong> Relaciona de 1 a 50 documentos sellados del mismo tipo, emisor, receptor y tercero. Puede haber varios retornos sobre un documento mientras la suma no supere su valor. El retorno no se ajusta; si tiene error, se invalida.</p>
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
@@ -351,7 +351,7 @@ flowchart LR
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Prioridad</th></tr></thead>
 <tbody>
-<tr><td>RF-150</td><td>Si el emisor tiene la autorización, generar el evento mensual con los documentos por rango o uno a uno (sin mezclar), máximo 500 líneas, precios sin IVA, y los anulados en un evento aparte.</td><td>MF IX; NCT 13.4</td><td><span class="badge">Según actividad</span></td></tr>
+<tr><td>RF-150</td><td>Si el emisor tiene la autorización, generar el evento mensual con los documentos por rango o uno a uno (sin mezclar), máximo 2000 líneas, precios sin IVA, y los anulados en un evento aparte.</td><td>MF IX; NCT 13.4</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
 
