@@ -8,12 +8,14 @@ const claro = {
   clusterBkg: "#F4F7F6", clusterBorder: "#D4DDDA", titleColor: "#121C19", edgeLabelBackground: "#FFFFFF",
   actorBkg: "#E8F5F1", actorBorder: "#0F6E56", actorTextColor: "#121C19", signalColor: "#4A5A55", signalTextColor: "#121C19",
   noteBkgColor: "#FBF0DF", noteBorderColor: "#A04907", noteTextColor: "#121C19", labelBoxBkgColor: "#E8F5F1", labelTextColor: "#121C19",
+  attributeBackgroundColorOdd: "#FFFFFF", attributeBackgroundColorEven: "#F4F7F6",
 };
 const oscuro = {
   primaryColor: "#11302A", primaryBorderColor: "#3FB28C", primaryTextColor: "#E8EEEC", lineColor: "#98A7A2",
   clusterBkg: "#1A2622", clusterBorder: "#3A4A44", titleColor: "#E8EEEC", edgeLabelBackground: "#15201D",
   actorBkg: "#11302A", actorBorder: "#3FB28C", actorTextColor: "#E8EEEC", signalColor: "#98A7A2", signalTextColor: "#E8EEEC",
   noteBkgColor: "#3A2A12", noteBorderColor: "#E0A458", noteTextColor: "#E8EEEC", labelBoxBkgColor: "#11302A", labelTextColor: "#E8EEEC",
+  attributeBackgroundColorOdd: "#15201D", attributeBackgroundColorEven: "#1A2622",
 };
 
 const raiz = document.documentElement;
