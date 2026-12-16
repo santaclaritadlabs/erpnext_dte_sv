@@ -65,6 +65,7 @@ sequenceDiagram
     MH-->>Q: PROCESADO o RECHAZADO
     Q->>BD: Guarda la respuesta<br>(ver Emisión)
   end
+  Q->>Q: Regenera y firma una vez con los campos<br>de contingencia (mismo número y código)
   Q->>BD: Pasa a Contingencia
   Q->>A: Aviso: el MH no responde<br>y se inició una contingencia
 </pre>
@@ -75,7 +76,7 @@ sequenceDiagram
 <li><strong>Consulta.</strong> Antes de reenviar, consulta el estado del documento con el NIT del emisor, el tipo de DTE y el código de generación (MT 4.3.1, RF-019). Si el MH ya lo procesó o lo rechazó, guarda esa respuesta y la secuencia continúa como en la emisión.</li>
 <li><strong>Reenvío.</strong> Si el MH no lo tiene, reenvía el mismo JSON firmado, con el mismo número de control y el mismo código de generación: un reintento nunca crea un documento nuevo (RF-002, RNF-023). Cada reenvío queda en la bitácora (RNF-052).</li>
 <li><strong>Límite.</strong> Consulta y reenvío se repiten como máximo 2 veces (MT 3.3).</li>
-<li><strong>Contingencia.</strong> Si después de la última consulta el MH sigue sin confirmar el documento, el conector entra en contingencia de forma automática y avisa al administrador (RF-130, RNF-022). El usuario de facturación no interviene. Continúa en <a href="contingencia.html">Contingencia</a>.</li>
+<li><strong>Contingencia.</strong> Si después de la última consulta el MH sigue sin confirmar el documento, el conector entra en contingencia de forma automática y avisa al administrador (MF VIII, RF-130, RNF-022). Como los campos de contingencia van dentro del JSON firmado, el documento se regenera y se firma una sola vez con modelo de facturación diferido, tipo de transmisión 2 y tipo y motivo de contingencia, conservando el número de control y el código de generación; el primer JSON firmado se guarda como documento firmado no transmitido (RF-014, RNF-023). El usuario de facturación no interviene. Continúa en <a href="contingencia.html">Contingencia</a>.</li>
 </ol>
 
 <h2>Situación 2: el conector no procesó la respuesta</h2>
