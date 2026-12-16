@@ -66,7 +66,7 @@ sequenceDiagram
     MH-->>Q: Sello de recepción<br>y observaciones
     Q->>BD: Guarda la respuesta,<br>pasa a Procesado
     Q->>Q: Genera la representación<br>gráfica con el sello
-    Q->>R: JSON firmado y representación<br>gráfica (correo u otro medio)
+    Q->>R: JSON con firma y sello, y representación<br>gráfica (correo u otro medio)
   else Estado RECHAZADO
     MH-->>Q: Código y motivo<br>del rechazo
     Q->>BD: Guarda la respuesta,<br>pasa a Rechazado
@@ -85,8 +85,8 @@ sequenceDiagram
 <li><strong>Construcción y firma.</strong> Se arma el JSON del tipo y versión vigentes, se valida contra el esquema y se firma con el certificado del emisor (RF-001, RF-005, RNF-003). El JSON firmado se guarda tal como se transmitirá (RNF-040).</li>
 <li><strong>Autenticación.</strong> Solo si no hay un token vigente se pide uno nuevo; el token se reutiliza en los envíos siguientes (RF-006, RNF-013). Si el MH rechaza las credenciales, se detienen los envíos y se avisa al administrador (RNF-017).</li>
 <li><strong>Transmisión.</strong> Se envía el DTE al servicio de recepción y se espera la respuesta hasta 8 segundos (MT 3.3, RNF-020).</li>
-<li><strong>Procesado.</strong> Se guardan estado, sello, fecha de procesamiento y observaciones (RF-008), se genera la representación gráfica con el sello (RF-012) y se entrega al receptor el JSON firmado y la representación gráfica (RF-013).</li>
-<li><strong>Rechazado.</strong> Se guarda el motivo y se avisa al administrador, que puede corregir el documento y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes (RF-009). Un rechazo no se reintenta de forma automática.</li>
+<li><strong>Procesado.</strong> Se guardan estado, sello, fecha de procesamiento y observaciones (RF-008), se genera la representación gráfica con el sello (RF-012) y se entrega al receptor el JSON con la firma y el sello como atributos <code>firmaElectronica</code> y <code>selloRecibido</code>, junto con la representación gráfica (MT 6.5, RF-013).</li>
+<li><strong>Rechazado.</strong> Se guarda el motivo y se avisa al administrador, que puede corregir el documento y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes, salvo que el motivo del rechazo sea el propio código (NCT 10, RF-009). Un rechazo no se reintenta de forma automática. Si la corrección se transmite otro día, la fecha y hora de emisión deben cumplir RF-170; está por confirmar en el ambiente de pruebas si el MH acepta conservar la fecha original.</li>
 <li><strong>Sin respuesta.</strong> Se aplica la política descrita en <a href="reintentos-y-consulta.html">Reintentos y consulta</a>.</li>
 </ol>
 <p>Cada paso deja una entrada en la bitácora del DTE, con fecha y hora, que no se puede editar ni borrar (RNF-052).</p>
