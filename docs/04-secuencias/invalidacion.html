@@ -7,14 +7,92 @@
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
 <script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Páginas anchas (diagramas): el contenido y los diagramas ocupan todo el ancho de la ventana.
+   Va en la página y no en estilo.css para que se vea aunque el navegador tenga en caché una versión anterior. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+main.ancho pre.mermaid svg{width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Secuencias</span></header>
-<main>
+<main class="ancho">
+<p class="overline">Secuencias</p>
 <h1>Secuencia: invalidación</h1>
-<p class="pending"><strong>Pendiente.</strong> Anulación de un DTE ya sellado mediante el evento de invalidación.</p>
-<!-- Los diagramas van en bloques <pre class="mermaid"> … </pre> -->
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app.</p>
 
+<p class="lead">Qué ocurre cuando se pide dejar sin efecto un DTE que ya tiene sello. La invalidación es un evento firmado que se transmite al MH. Al igual que la emisión, el conector revisa la solicitud en el momento y transmite el evento en segundo plano.</p>
+
+<h2>Cómo leer el diagrama</h2>
+<ul>
+<li>Cada columna es un participante; el tiempo avanza de arriba hacia abajo. Flecha continua: petición. Flecha punteada: respuesta.</li>
+<li><em>alt</em>: caminos alternativos, solo ocurre uno. <em>opt</em>: un paso que ocurre solo si se cumple su condición.</li>
+<li>Los estados del registro DTE se describen en <a href="estados.html">Estados del DTE</a>.</li>
+</ul>
+
+<h2>Diagrama</h2>
+<pre class="mermaid">
+%%{init: {"sequence": {"useMaxWidth": false, "actorMargin": 40}}}%%
+sequenceDiagram
+  actor U as Usuario de facturación
+  participant W as Servidor web
+  participant BD as Base de datos
+  participant Q as Workers de cola
+  participant MH as Sistema de Transmisión (MH)
+  actor R as Receptor
+  actor A as Usuario administrador
+
+  U->>W: Pide invalidar un DTE<br>(tipo, motivo, reemplazo)
+  W->>W: Revisa estado, plazos, fecha del evento,<br>dependientes y documento de reemplazo
+  alt No se puede invalidar
+    W-->>U: Indica el motivo y la alternativa
+  else Se puede invalidar
+    W->>BD: Guarda el evento de<br>invalidación (Pendiente)
+    W->>Q: Encola la transmisión
+    W-->>U: Solicitud registrada
+  end
+  opt El DTE o su reemplazo aún no tienen sello (contingencia)
+    Q->>BD: El evento espera en cola hasta<br>que tengan sello
+  end
+  Q->>BD: Asigna código de generación al evento
+  Q->>Q: Arma el evento y lo firma (JWS RS512)
+  Q->>BD: Guarda el evento firmado
+  Q->>MH: POST /fesv/anulardte
+  alt Estado PROCESADO
+    MH-->>Q: Sello de recepción del evento
+    Q->>BD: Guarda el sello, el DTE<br>pasa a Invalidado
+    Q->>R: Evento sellado y su<br>representación gráfica
+  else Estado RECHAZADO
+    MH-->>Q: Código y motivo del rechazo
+    Q->>BD: Guarda la respuesta
+    Q->>A: Aviso con el motivo del rechazo
+  else Sin respuesta
+    Q->>BD: El evento queda pendiente<br>y se vuelve a intentar
+    Q->>A: Aviso si el plazo de invalidación<br>está por vencer
+  end
+</pre>
+
+<h2>Pasos</h2>
+<ol>
+<li><strong>Solicitud.</strong> El usuario de facturación pide invalidar un DTE e indica el tipo de invalidación (CAT-024), el motivo, el responsable, el solicitante y, cuando corresponde, el código de generación del documento que lo reemplaza (RF-120).</li>
+<li><strong>Revisión.</strong> En la misma petición, el conector verifica que:
+  <ul>
+  <li>el DTE tenga sello, o esté en contingencia y vaya a obtenerlo: la invalidación solo procede sobre documentos con sello de recepción (NCT 13.1.1);</li>
+  <li>la Fecha del Evento cumpla la regla de su tipo. El MH la compara con la fecha de generación del DTE: para CCFE, NRE, NCE, NDE, CRE, CLE, DCLE y CDE debe ser la misma fecha; para FE, FEXE y FSEE, hasta tres meses después (MF VII; NCT 13.1.1);</li>
+  <li>la transmisión quede dentro del plazo de invalidación, que se cuenta desde la fecha del sello del DTE (NCT 13.1, cuadro 6; MF VII; RF-122);</li>
+  <li>no tenga dependientes vigentes, como una NCE o NDE sobre un CCFE o CRE, o un Evento de Retorno sobre una FE, FEXE o FSEE (RF-123);</li>
+  <li>el documento de reemplazo esté sellado, o vaya a estarlo, cuando el tipo y el motivo lo exigen; el evento se transmite después de ese sello (NCT 13.1.1, RF-121).</li>
+  </ul>
+  Si algo no se cumple, la solicitud no se registra y se indica la alternativa: una nota de crédito o débito, o un retorno (RF-122).</li>
+<li><strong>Registro.</strong> Si la solicitud es válida, se guarda el evento en estado Pendiente y se encola su transmisión. El usuario no espera la respuesta del MH (RNF-004).</li>
+<li><strong>DTE emitido en contingencia.</strong> Un DTE emitido en contingencia no tiene sello hasta que se regulariza, y no se puede invalidar antes (NCT 13.1.1). Tampoco puede dejar de transmitirse: entregarlo sin sello no exime de transmitirlo, y el Evento de Contingencia debe informar todos los documentos generados (NCT 13.2.1, MF VIII). Por eso el conector acepta la solicitud, la deja en cola y transmite el evento de invalidación en cuanto el DTE recibe su sello en el lote, aunque la contingencia haya durado más de 24 horas. El plazo de invalidación se cuenta desde ese sello (NCT 13.1, cuadro 6), y la Fecha del Evento sigue la regla de su tipo frente a la fecha de generación (MF VII).</li>
+<li><strong>Firma y transmisión.</strong> En segundo plano, el evento se arma, se firma con el certificado del emisor y se transmite al servicio de invalidación (MT 4.5, RF-005, RF-007). Va siempre después del documento que invalida y, si lo hay, del que lo reemplaza (NCT 9.2).</li>
+<li><strong>Procesado.</strong> Con el sello del evento, el DTE pasa a Invalidado, se marca como invalidado en ERPNext y se entrega al receptor el evento sellado con su representación gráfica (RF-124). La representación gráfica que el receptor tenía del DTE queda sin valor (NCT 10.1).</li>
+<li><strong>Rechazado.</strong> Se guarda el motivo y se avisa al administrador, que puede corregir el evento y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes (NCT 10).</li>
+<li><strong>Sin respuesta o sin servicio.</strong> Las invalidaciones no se emiten en contingencia: si el MH no responde, el evento queda pendiente y se vuelve a intentar cuando vuelva el servicio (RF-136). Mientras espera, el plazo de invalidación sigue corriendo; el conector avisa al administrador antes de que venza (RF-016).</li>
+</ol>
+<p>Cada paso deja una entrada en la bitácora del DTE y del evento, que no se puede editar ni borrar (RNF-052).</p>
+<p class="pending"><strong>Por confirmar en el ambiente de pruebas del MH.</strong> La política de reintentos del Manual Tecnológico está escrita para DTE, y ninguna fuente dice cómo confirmar que el MH recibió un evento de invalidación que quedó sin respuesta: hay que probar si la consulta del DTE muestra el estado invalidado. Además, en la fila de contingencia de la Normativa (NCT 9, cuadro 5) se menciona el evento de invalidación con un plazo de 24 horas desde el cese de la contingencia, aunque la columna de tipo solo lista el Evento de Retorno. Mientras no se aclare, el conector transmite las invalidaciones en cola lo antes posible después de que el DTE obtiene su sello. Estos puntos pueden cambiar esta secuencia.</p>
 </main>
 </body>
 </html>
