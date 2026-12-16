@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estados del DTE · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Páginas anchas (diagramas): el contenido y los diagramas ocupan todo el ancho de la ventana.
+   Va en la página y no en estilo.css para que se vea aunque el navegador tenga en caché una versión anterior. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+main.ancho pre.mermaid svg{width:100%;height:auto}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Secuencias</span></header>
+<main class="ancho">
+<p class="overline">Secuencias</p>
+<h1>Estados del DTE</h1>
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados pueden cambiar al construir la app.</p>
+
+<p class="lead">Cada DTE se guarda en su propio registro, enlazado al documento de origen de ERPNext. Este diagrama resume en qué estados puede estar ese registro y qué lo hace pasar de uno a otro. Cada flecha corresponde a un tramo de las secuencias de <a href="emision.html">emisión</a>, <a href="reintentos-y-consulta.html">reintentos y consulta</a>, <a href="contingencia.html">contingencia</a> e <a href="invalidacion.html">invalidación</a>.</p>
+
+<h2>Cómo leer el diagrama</h2>
+<ul>
+<li>Cada caja es un estado; cada flecha, un cambio de estado con el hecho que lo provoca.</li>
+<li>El punto negro marca el inicio y el punto con borde, el final.</li>
+<li>La caja Contingencia agrupa las etapas por las que pasa un DTE emitido sin conexión con el MH.</li>
+</ul>
+
+<h2>Diagrama</h2>
+<pre class="mermaid">
+%%{init: {"state": {"useMaxWidth": false}}}%%
+stateDiagram-v2
+  [*] --> Pendiente: Documento validado
+  Pendiente --> Transmitiendo: Firmado y enviado al MH
+  Pendiente --> Contingencia: Contingencia activa y el tipo la admite
+  Transmitiendo --> Transmitiendo: Consulta y reenvío, máximo 2
+  Transmitiendo --> Procesado: Sello de recepción
+  Transmitiendo --> Rechazado: Rechazo del MH
+  Transmitiendo --> Contingencia: Reintentos agotados y el tipo la admite
+  Transmitiendo --> Pendiente: Reintentos agotados y el tipo no la admite
+  Rechazado --> Transmitiendo: Corregido dentro de 24 h
+  Rechazado --> [*]: Plazo vencido o reemplazado por un DTE nuevo
+  state Contingencia {
+    state "Sin informar" as SinInformar
+    state "Informado en evento" as Informado
+    state "Enviado en lote" as EnLote
+    state "Transmisión detenida" as Detenida
+    state "Evento rechazado" as EventoRechazado
+    [*] --> SinInformar
+    SinInformar --> EventoRechazado: Evento rechazado
+    EventoRechazado --> SinInformar: Corregido en 24 h
+    SinInformar --> Informado: Evento sellado
+    Informado --> EnLote: Lote recibido por el MH
+    SinInformar --> Detenida: Plazo de 24 h vencido
+    Informado --> Detenida: Plazo de 72 h vencido
+  }
+  Contingencia --> Procesado: Sello en el lote, o el MH ya tenía el original
+  Contingencia --> Rechazado: Rechazo en el resultado del lote
+  Procesado --> Invalidado: Evento de invalidación sellado
+  Procesado --> [*]
+  Invalidado --> [*]
+</pre>
+
+<h2>Estados</h2>
+<table>
+<thead><tr><th>Estado</th><th>Qué significa</th><th>Qué sigue</th></tr></thead>
+<tbody>
+<tr><td><span class="badge">Pendiente</span></td><td>El documento de origen está validado y el DTE espera su turno en la cola. Aún no tiene número de control ni firma.</td><td>Un worker lo firma y lo transmite, o lo emite en contingencia si hay una activa y el tipo la admite. Si el MH rechazó las credenciales del emisor, los DTE se quedan aquí hasta que el administrador las corrija (RNF-017). Un CLE, DCLE o CDE que agotó los reintentos también vuelve aquí y espera a que vuelva el servicio (RF-136).</td></tr>
+<tr><td><span class="badge info">Transmitiendo</span></td><td>El DTE está firmado y se envió al MH, pero aún no hay respuesta guardada. El estado se guarda antes de llamar al MH (RNF-031).</td><td>Respuesta del MH, o consulta y reenvío según la <a href="reintentos-y-consulta.html">política de reintentos</a>.</td></tr>
+<tr><td><span class="badge ok">Procesado</span></td><td>El MH lo recibió y le dio sello de recepción (RF-008). Desde aquí el DTE tiene el carácter de Documento Tributario Electrónico (NCT 10).</td><td>Se entrega al receptor (RF-013). Puede invalidarse dentro del plazo de su tipo (RF-122).</td></tr>
+<tr><td><span class="badge error">Rechazado</span></td><td>El MH lo rechazó e informó el motivo. No tiene validez tributaria.</td><td>Si se rechazó en una transmisión normal, el administrador lo corrige y se retransmite dentro de 24 horas con el mismo código de generación, salvo que el motivo del rechazo sea el propio código (NCT 10, RF-009). Si vence ese plazo, o si se rechazó en un lote de contingencia, no se altera: la operación se documenta con un DTE nuevo (NCT 9.3, RF-137).</td></tr>
+<tr><td><span class="badge warn">Contingencia</span></td><td>Se emitió sin conexión con el MH, con modelo de facturación diferido y tipo de transmisión 2 (RF-130). Si venía de Transmitiendo, se regeneró una sola vez con esos campos, con el mismo número de control y código de generación (RNF-023).</td><td>Al volver el servicio: evento de contingencia en máximo 24 horas y lote en máximo 72 horas desde el sello del evento (RF-132, RF-133, RF-135). Si el MH rechaza el evento, los DTE siguen sin informar y hay 24 horas para corregirlo (MF VIII). Si vence un plazo, la transmisión se detiene hasta que el MH autorice una prórroga (RF-138). Mientras tanto el DTE está en estado transitorio: tiene firma, se entregó al receptor y se registra en la contabilidad con su fecha de generación (NCT 10.1, NCT 10.2).</td></tr>
+<tr><td><span class="badge">Invalidado</span></td><td>Un evento de invalidación sellado por el MH lo dejó sin efecto (RF-124).</td><td>Fin. El DTE y el evento se conservan durante el plazo legal (RF-014).</td></tr>
+</tbody>
+</table>
+
+<p>Ningún cambio de estado borra información: cada paso queda en la bitácora del DTE, que no se puede editar ni borrar (RNF-052).</p>
+</main>
+</body>
+</html>
