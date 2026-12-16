@@ -28,6 +28,9 @@ const NAV = [
   { titulo: "6. Trazabilidad", items: [
     { titulo: "Matriz de trazabilidad", href: "trazabilidad.html" },
   ]},
+  { titulo: "7. Especificaciones", items: [
+    { titulo: "Pruebas en el ambiente del MH", href: "specs/pruebas-ambiente-mh.html" },
+  ]},
 ];
 
 (function () {

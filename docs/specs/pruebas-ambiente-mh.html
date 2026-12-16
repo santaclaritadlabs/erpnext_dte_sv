@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: pruebas en el ambiente de pruebas del MH · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<style>
+/* Página ancha: las tablas de resultados ocupan todo el ancho de la ventana.
+   Va en la página y no en estilo.css para que se vea aunque el navegador tenga en caché una versión anterior. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+section.prueba{border-top:1px solid var(--sc-border);margin-top:40px;padding-top:8px}
+section.prueba h3{margin-top:16px}
+td.r{white-space:nowrap;font-weight:500}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-001</p>
+<h1>Pruebas en el ambiente de pruebas del MH</h1>
+<p class="nota"><strong>Versión de trabajo 0.1.</strong> Ninguna de estas pruebas se ha ejecutado todavía. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+
+<p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
+
+<dl class="meta">
+<dt>Ambiente</dt><dd>Ambiente de pruebas del Sistema de Transmisión, <code>https://apitest.dtes.mh.gob.sv</code> (MT 1.1). El token de pruebas dura 48 horas (RNF-013).</dd>
+<dt>Fuentes</dt><dd>Manual Tecnológico v2.0 (MT), Manual Funcional v2.0 (MF), Normativa de Cumplimiento v2.0 (NCT) y esquemas JSON del MH. Las páginas citadas son las impresas.</dd>
+<dt>Se aplica a</dt><dd>Todo emisor. Las pruebas usan las credenciales y el certificado de pruebas del emisor que las ejecuta.</dd>
+<dt>Cuándo</dt><dd>Antes de construir la parte del conector que depende de cada prueba. El resumen indica cuál es.</dd>
+</dl>
+
+<h2>Reglas que dependen de estas pruebas</h2>
+<p>Cada prueba confirma o ajusta una o más de estas reglas. Las reglas están escritas hoy con el criterio más estricto que permiten las fuentes; las pruebas dicen si ese criterio basta o si hay que cambiarlo.</p>
+<table>
+<thead><tr><th>Regla</th><th>Qué dice hoy</th><th>Dónde está</th><th>Pruebas</th></tr></thead>
+<tbody>
+<tr><td>R1. Consulta antes de reenviar</td><td>Si el MH no responde, el conector consulta el estado del DTE por su código de generación antes de reenviarlo; reenvía como máximo 2 veces.</td><td>RF-010; <a href="../04-secuencias/reintentos-y-consulta.html">Reintentos y consulta</a></td><td>PMH-01, 02, 03, 18</td></tr>
+<tr><td>R2. Regeneración única</td><td>Si se agotan los reintentos y la consulta confirma que el MH no tiene el documento, el DTE se regenera y se firma una sola vez con los campos de contingencia, conservando el número de control y el código de generación. El primer JSON firmado se conserva como firmado no transmitido.</td><td>RNF-023, RF-014, RF-130; <a href="../04-secuencias/contingencia.html">Contingencia</a></td><td>PMH-01, 02, 04, 05, 06, 18</td></tr>
+<tr><td>R3. Inicio y período de la contingencia</td><td>El Evento de Contingencia informa todos los DTE generados durante la falla, y la fecha y hora de cada uno debe quedar dentro del período del evento.</td><td>RF-130, RF-132, RF-170</td><td>PMH-06, 07</td></tr>
+<tr><td>R4. Transmisión por lote</td><td>Con el evento sellado, los DTE informados se transmiten por lote en máximo 72 horas.</td><td>RF-133, RF-135</td><td>PMH-07, 08, 09</td></tr>
+<tr><td>R5. Invalidación sin respuesta</td><td>Si el MH no responde a un evento de invalidación, el evento queda en cola para reenviarse.</td><td>RF-120, RF-124; <a href="../04-secuencias/invalidacion.html">Invalidación</a></td><td>PMH-10, 11</td></tr>
+<tr><td>R6. Plazos de invalidación</td><td>El plazo de invalidación es configurable hasta que se confirme cuál aplica el MH; la Fecha del Evento debe ser la misma que la de generación para CCFE, NRE, NCE, NDE, CRE, CLE, DCLE y CDE.</td><td>RF-016, RF-122</td><td>PMH-12, 14, 15</td></tr>
+<tr><td>R7. Invalidar un DTE emitido en contingencia</td><td>Un DTE de contingencia solo se invalida después de obtener su sello; la invalidación queda en cola desde que se pide y se transmite en cuanto llega el sello.</td><td>RF-121, RF-136</td><td>PMH-14, 15, 16, 17</td></tr>
+<tr><td>R8. Prueba de conexión</td><td>Durante una contingencia el conector intenta conectar con el MH al menos cada 15 minutos, sin provocar el bloqueo del usuario API.</td><td>RF-131, RNF-013, RNF-017</td><td>PMH-13</td></tr>
+</tbody>
+</table>
+
+<h2>Resumen y orden</h2>
+<p>Las pruebas están en el orden en que conviene hacerlas: las de consulta primero, porque definen cómo se leen las respuestas de las demás. Las marcadas como <span class="badge warn">Imprescindible</span> deben hacerse antes de construir la transmisión, los reintentos y la contingencia.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se prueba</th><th>Reglas</th><th>Bloquea</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td><a href="#pmh-01">PMH-01</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un código que el MH nunca recibió</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-02">PMH-02</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un DTE rechazado</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-03">PMH-03</a></td><td>Consulta de un DTE sellado</td><td>R1</td><td>Reintentos</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-18">PMH-18</a></td><td>Envío cortado antes de recibir la respuesta</td><td>R1, R2</td><td>Reintentos</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-04">PMH-04</a> <span class="badge warn">Imprescindible</span></td><td>Regeneración con el mismo código y número</td><td>R2</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-05">PMH-05</a> <span class="badge warn">Imprescindible</span></td><td>Versión de contingencia de un DTE que el MH ya selló</td><td>R2</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-06">PMH-06</a> <span class="badge warn">Imprescindible</span></td><td>Evento con inicio anterior al momento del envío</td><td>R2, R3</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-07">PMH-07</a></td><td>DTE fuera del período o no informado en el evento</td><td>R3, R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-08">PMH-08</a></td><td>Lote con un defecto general</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-09">PMH-09</a></td><td>DTE de contingencia enviado uno a uno</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-10">PMH-10</a></td><td>Consulta de un DTE invalidado</td><td>R5</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-11">PMH-11</a></td><td>Evento de invalidación enviado dos veces</td><td>R5</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-12">PMH-12</a></td><td>Fecha del Evento y plazo de invalidación</td><td>R6</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-14">PMH-14</a></td><td>Invalidar DTE de contingencia al recibir su sello</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-15">PMH-15</a></td><td>Invalidar más de 24 horas después del fin de la contingencia</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-17">PMH-17</a></td><td>DTE de contingencia omitido en el evento</td><td>R7</td><td>Ninguno (documental)</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-13">PMH-13</a></td><td>Llamada de prueba de conexión cada 15 minutos</td><td>R8</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+</tbody>
+</table>
+
+<h2>Cómo ejecutar y registrar</h2>
+<ul>
+<li><strong>Preparación.</strong> El emisor debe estar habilitado en el ambiente de pruebas, con usuario API, contraseña y certificado de pruebas, y con una forma de firmar el JSON igual a la del conector (JWS, RS512). Los DTE de prueba usan un tipo que el emisor esté autorizado a emitir; donde la prueba no dice otro, una Factura (FE, tipo 01).</li>
+<li><strong>Códigos.</strong> Cada código de generación es un UUID v4 en mayúsculas nuevo, salvo cuando la prueba pide repetir uno.</li>
+<li><strong>Registro.</strong> Por cada ejecución se guarda: fecha y hora (hora de El Salvador), servicio llamado, JSON enviado, respuesta completa (código HTTP, <code>estado</code>, <code>codigoMsg</code>, <code>descripcionMsg</code>, <code>observaciones</code>, sello si lo hay) y el resultado de la tabla que corresponde. El registro queda con el emisor que ejecuta las pruebas: no se publican credenciales, NIT ni datos de clientes.</li>
+<li><strong>Resultado no previsto.</strong> Si la respuesta no encaja en ningún resultado de la tabla, la prueba queda <span class="badge error">Sin resolver</span>, no se construye la parte que bloquea y se documenta el caso antes de decidir.</li>
+<li><strong>Al cerrar una prueba.</strong> Se actualiza su estado en el resumen, se anota el resultado observado debajo de la prueba y se hacen los cambios que indica la columna <em>Qué se actualiza</em> en la misma revisión de la documentación.</li>
+</ul>
+
+<h2>Pruebas de consulta</h2>
+
+<section class="prueba" id="pmh-01">
+<h3>PMH-01 · Consulta de un código que el MH nunca recibió</h3>
+<p><strong>Objetivo.</strong> Saber qué responde <code>POST /fesv/recepcion/consultadte</code> cuando el MH no tiene el documento. El MT 4.3.1 (p. 23 y 24) solo muestra un ejemplo PROCESADO y uno RECHAZADO, y no dice qué pasa si el documento no existe. De esto depende que el conector pueda «confirmar que el MH no tiene el documento», condición de la regla de regeneración única (R2).</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Autenticarse en el ambiente de pruebas.</li>
+<li>Generar un código de generación nuevo que nunca se haya enviado.</li>
+<li>Consultarlo con el NIT del emisor y tipo 01.</li>
+<li>Repetir con tipo 03 y con otro código nuevo.</li>
+</ol>
+<p><strong>Qué observar.</strong> Código HTTP, <code>estado</code>, <code>codigoMsg</code> y <code>descripcionMsg</code>. Se espera algo como el código 014 («no existe un registro con este dato», MT 4.2, p. 22), pero no está documentado para la consulta.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Respuesta propia</td><td>La respuesta para «no existe» se distingue de un rechazo (por estado, por código HTTP o por <code>codigoMsg</code>). La consulta tiene tres salidas: <em>tiene sello</em>, <em>no lo tiene</em> y <em>sin respuesta</em>. Solo <em>no lo tiene</em> habilita la regeneración. <em>Sin respuesta</em> nunca la habilita.</td><td>RF-010 y RNF-023: citar la respuesta observada como la que confirma «no lo tiene». Secuencia de reintentos: dibujar las tres salidas. Diagrama de estados: el paso de Transmitiendo a Contingencia con regeneración exige <em>no lo tiene</em>.</td></tr>
+<tr><td class="r">B. Igual que un rechazo</td><td>Responde RECHAZADO con un código que también puede venir de un DTE rechazado. Se decide con PMH-02: si el <code>codigoMsg</code> de «no existe» es distinto del de un rechazo, se distingue por código y se sigue como en A.</td><td>Lo mismo que en A, indicando que la distinción se hace por <code>codigoMsg</code>.</td></tr>
+<tr><td class="r">C. No se distingue</td><td>La consulta no puede confirmar que el MH no tiene el documento. La regla de regeneración única no se puede cumplir tal como está escrita: el DTE no se regenera automáticamente; queda en un estado de espera de confirmación con aviso al administrador, y se consulta por escrito al MH cómo proceder.</td><td>RNF-023 y RF-130: cambiar la condición de regeneración. Diagrama de estados: estado nuevo de espera de confirmación. Secuencias de reintentos y contingencia. Arquitectura: alerta y tarea para el administrador.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-02">
+<h3>PMH-02 · Consulta de un DTE rechazado</h3>
+<p><strong>Objetivo.</strong> Saber si el MH conserva los DTE que rechazó y si la consulta los devuelve como rechazados o como inexistentes. Completa PMH-01.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Enviar a <code>recepciondte</code> un DTE con un error de validación que el MH rechace (por ejemplo, un total que no cuadra) y guardar la respuesta RECHAZADO.</li>
+<li>Consultar ese código de generación con <code>consultadte</code>.</li>
+<li>Corregir el error y transmitirlo de nuevo con el mismo código de generación (NCT 10, p. 21), y volver a consultarlo.</li>
+</ol>
+<p><strong>Qué observar.</strong> Si la consulta del paso 2 repite el rechazo (mismo <code>codigoMsg</code> y observaciones) o responde igual que en PMH-01. Si el paso 3 se sella.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Repite el rechazo</td><td>El MH conserva los rechazos. Una consulta que devuelve el rechazo lleva el DTE a Rechazado para corregirlo en 24 horas con el mismo código (RF-009). No se regenera por contingencia.</td><td>Secuencia de reintentos: la salida <em>rechazado</em> va a Rechazado. RF-010: mencionar el caso.</td></tr>
+<tr><td class="r">B. Igual que «no existe»</td><td>Un DTE rechazado se ve como no recibido. Para el conector es <em>no lo tiene</em>: se puede regenerar, porque la Normativa ya permite reutilizar el código en un documento rechazado y corregido (NCT 10).</td><td>RNF-023: anotar que <em>no lo tiene</em> incluye documentos rechazados. Secuencia de reintentos.</td></tr>
+<tr><td class="r">C. Respuesta distinta de ambos</td><td>Se registra como una cuarta salida de la consulta y se define su tratamiento antes de construir los reintentos.</td><td>RF-010, secuencia de reintentos y diagrama de estados.</td></tr>
+</tbody>
+</table>
+<p>Si el paso 3 no se sella con el mismo código, RF-009 no se puede cumplir como está escrito y se revisa con el MH.</p>
+</section>
+
+<section class="prueba" id="pmh-03">
+<h3>PMH-03 · Consulta de un DTE sellado</h3>
+<p><strong>Objetivo.</strong> Confirmar que la consulta devuelve el mismo sello de la respuesta original, para que el conector pueda recuperar el sello de un DTE cuya respuesta se perdió.</p>
+<p><strong>Pasos.</strong> Transmitir un DTE válido, guardar el sello y consultarlo con <code>consultadte</code>.</p>
+<p><strong>Qué observar.</strong> <code>estado</code> PROCESADO, <code>selloRecibido</code> y <code>fhProcesamiento</code> iguales a los de la respuesta original.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Mismo sello</td><td>La consulta basta para recuperar el sello: el DTE pasa de Transmitiendo a Procesado con los datos de la consulta, sin reenviar.</td><td>Nada que cambiar; RF-008 queda verificado.</td></tr>
+<tr><td class="r">B. Sello distinto o incompleto</td><td>La consulta solo informa el estado. Si no trae el sello, el conector no puede entregar el DTE al receptor (RF-013) con datos de la consulta y hay que definir cómo obtenerlo.</td><td>RF-008 y RF-013; secuencia de reintentos (qué datos se guardan tras la consulta).</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-18">
+<h3>PMH-18 · Envío cortado antes de recibir la respuesta</h3>
+<p><strong>Objetivo.</strong> Reproducir el caso dudoso real: el DTE salió, pero el conector no recibió la respuesta. Saber si el MH lo procesa y sella de todos modos.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Enviar un DTE válido a <code>recepciondte</code> con una espera de respuesta muy corta (menos de un segundo) para que el cliente corte antes de recibirla.</li>
+<li>Consultarlo con <code>consultadte</code> unos segundos después.</li>
+<li>Repetir al menos 10 veces con códigos distintos.</li>
+</ol>
+<p><strong>Qué observar.</strong> Cuántos quedan sellados, cuántos no existen y si la consulta responde de forma estable.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Algunos o todos sellados</td><td>Confirma que un envío sin respuesta puede estar sellado. La consulta antes de reenviar (R1) y la consulta antes de armar el Evento de Contingencia (ver PMH-05) son obligatorias.</td><td>Nada nuevo en las reglas; queda como evidencia de RF-010 y RNF-023.</td></tr>
+<tr><td class="r">B. Ninguno sellado</td><td>No cambia nada: el corte de red puede ocurrir en otro momento del envío. Las consultas se mantienen.</td><td>Ninguno.</td></tr>
+</tbody>
+</table>
+</section>
+
+<h2>Pruebas de regeneración y contingencia</h2>
+
+<section class="prueba" id="pmh-04">
+<h3>PMH-04 · Regeneración con el mismo código y número</h3>
+<p><strong>Objetivo.</strong> Confirmar la regla de regeneración única (R2, RNF-023). El MF VIII (p. 19 y 20) dice que los campos de contingencia se ingresan en el momento de la generación y deja fuera del lote los documentos que no se generaron así, por lo que un JSON con modelo previo no sirve para el lote. Ninguna fuente dice si el nuevo JSON puede conservar el código de generación y el número de control.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Generar y firmar un DTE con modelo de facturación previo y tipo de transmisión 1. No enviarlo.</li>
+<li>Regenerarlo con modelo diferido, tipo de transmisión 2, tipo y motivo de contingencia, con el mismo código de generación, el mismo número de control y la misma fecha y hora de emisión. Firmarlo.</li>
+<li>Enviar a <code>/fesv/contingencia</code> un Evento de Contingencia que lo informe, con un período que contenga su fecha y hora de emisión.</li>
+<li>Con el evento sellado, enviar el DTE regenerado en un lote a <code>recepcionlote</code> y consultar el lote con <code>consultadtelote</code>.</li>
+</ol>
+<p><strong>Qué observar.</strong> Si el evento y el DTE se sellan; si no, en qué paso falla y con qué código.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Evento y DTE sellados</td><td>La regla de regeneración única queda confirmada tal como está escrita.</td><td>RNF-023: anotar que está verificada en el ambiente de pruebas. Sin cambios en diagramas.</td></tr>
+<tr><td class="r">B. Rechazo por código o número</td><td>El MH no admite reutilizar el código o el número en un JSON distinto. La regeneración usa un código de generación y un número de control nuevos. El primer JSON se conserva como firmado no transmitido y queda un salto en el correlativo que debe quedar explicado en la bitácora.</td><td>RNF-023 y RF-130 (identidad del DTE regenerado), RF-014. Diagrama de estados y secuencias de reintentos y contingencia. Arquitectura: el registro del DTE debe enlazar el código original con el de la versión de contingencia.</td></tr>
+<tr><td class="r">C. Rechazo por fecha y hora</td><td>El problema es el período, no la identidad. Se resuelve con PMH-06.</td><td>Según PMH-06.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-05">
+<h3>PMH-05 · Versión de contingencia de un DTE que el MH ya selló</h3>
+<p><strong>Objetivo.</strong> Saber qué hace el MH si recibe la versión de contingencia de un código que ya selló en su versión original. Es el riesgo de la regeneración: el MH procesó el primer envío pero la respuesta nunca llegó. Si eso pasa, el receptor podría tener la versión de contingencia sin sello, distinta de la sellada, y prevalece la recibida por la Administración (NCT 11.2, p. 25).</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Transmitir un DTE con modelo previo hasta obtener su sello.</li>
+<li>Regenerarlo como en PMH-04 e informarlo en un Evento de Contingencia.</li>
+<li>Si el evento se sella, enviar la versión regenerada en un lote.</li>
+</ol>
+<p><strong>Qué observar.</strong> En qué paso lo rechaza el MH (evento o lote) y con qué código. El Anexo V de la Normativa indica que el evento no admite códigos que ya tienen sello; se espera el código 004 (documento ya registrado, MT 4.2, p. 22) en algún punto.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Rechazo en el evento</td><td>El MH protege contra el duplicado, pero un evento rechazado detiene a todos los DTE que informa. Antes de armar el evento, el conector consulta por código cada DTE que llegó a contingencia desde Transmitiendo. Si el MH ya lo tiene sellado, el DTE pasa a Procesado con el sello original, la versión de contingencia se conserva como firmada no transmitida y no va en el evento, y al receptor se le entrega la versión sellada con un aviso de que esa es la que vale.</td><td>RF-132 y RNF-023 (consulta previa al evento). Secuencia de contingencia, momento 2: consulta antes del evento. Diagrama de estados: Contingencia a Procesado por consulta. RF-013: entrega de la versión sellada.</td></tr>
+<tr><td class="r">B. Evento sellado, rechazo en el lote</td><td>La misma decisión que en A. La consulta previa evita un evento con un DTE que después se rechaza en el lote, porque ese rechazo obligaría a documentar la operación con un DTE nuevo (RF-137) aunque ya tenga sello.</td><td>Lo mismo que en A, más una nota en RF-137 para no emitir un DTE nuevo cuando el rechazo se debe a que el original ya tiene sello.</td></tr>
+<tr><td class="r">C. Se sellan ambos</td><td>El MH acepta dos versiones del mismo código. La consulta previa al evento se vuelve un control crítico, sin el cual el conector produciría un duplicado. Se informa al MH.</td><td>Lo mismo que en A, marcando la consulta previa como obligatoria y bloqueante. RNF-023.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-06">
+<h3>PMH-06 · Evento con inicio anterior al momento del envío</h3>
+<p><strong>Objetivo.</strong> Un DTE regenerado conserva su fecha y hora de emisión, que es la del primer envío fallido y es anterior al momento en que se agotan los reintentos. El evento debe declarar un inicio (<code>fInicio</code>, <code>hInicio</code>) que la contenga, y el MH rechaza los DTE fuera del período (código 013, MT 4.2, p. 22). La Normativa (Anexo V, sección 5, campos 37 a 40, p. 126) solo valida el formato y que el fin sea posterior al inicio. Hay que confirmar que el MH acepta un inicio en el pasado.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Enviar un Evento de Contingencia con inicio varias horas antes del envío; repetir con un día antes.</li>
+<li>En cada caso, enviar en lote un DTE con fecha y hora de emisión dentro del período.</li>
+</ol>
+<p><strong>Qué observar.</strong> Si el evento y el DTE se sellan, y si hay un límite de antigüedad del inicio.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Se sellan</td><td>El inicio de la contingencia es la fecha y hora del primer envío fallido del primer DTE afectado, no el momento en que se agotan los reintentos. El DTE regenerado conserva su fecha y hora de emisión.</td><td>RF-130 y RF-132: definir el inicio. Secuencias de reintentos y contingencia, momento 1: registrar el inicio en el primer envío fallido.</td></tr>
+<tr><td class="r">B. Límite de antigüedad</td><td>El MH acepta el inicio en el pasado solo hasta cierto margen. Si el primer envío fallido supera ese margen, el DTE regenerado toma como fecha y hora de emisión las de la regeneración, y el inicio se fija dentro del margen.</td><td>RNF-023 (qué campos cambian al regenerar), RF-170 (fecha de emisión de un DTE regenerado), RF-132. Secuencias de reintentos y contingencia.</td></tr>
+<tr><td class="r">C. No acepta inicio en el pasado</td><td>El DTE regenerado siempre toma la fecha y hora de la regeneración, y el inicio de la contingencia es ese momento.</td><td>Lo mismo que en B.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-07">
+<h3>PMH-07 · DTE fuera del período o no informado en el evento</h3>
+<p><strong>Objetivo.</strong> Confirmar los códigos con que el MH rechaza en el lote un DTE fuera del período del evento y uno que el evento no informó, y que el lote no se transmite si el evento fue rechazado.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Con un evento sellado, enviar en lote un DTE cuya fecha y hora de emisión queda fuera del período, y otro que el evento no informó.</li>
+<li>Enviar un lote cuyos DTE pertenecen a un evento que el MH rechazó.</li>
+</ol>
+<p><strong>Qué observar.</strong> Los códigos de rechazo. Se esperan 013 (fuera del período) y 012 (sin evento) (MT 4.2, p. 22).</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Códigos 013 y 012</td><td>Confirmado. El conector valida localmente el período y la inclusión en el evento antes de armar el lote, y nunca envía el lote si el evento no tiene sello.</td><td>RF-132: citar los códigos como verificados. Secuencia de contingencia, momento 2: el lote solo sigue a un evento sellado.</td></tr>
+<tr><td class="r">B. Otros códigos</td><td>La misma decisión, con los códigos observados.</td><td>RF-132 y secuencia de contingencia, con los códigos correctos.</td></tr>
+<tr><td class="r">C. El MH acepta alguno</td><td>El conector mantiene la validación local, porque es el criterio de las fuentes (MF VIII, p. 19). Se anota la diferencia.</td><td>RF-132: nota sobre la diferencia observada.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-08">
+<h3>PMH-08 · Lote con un defecto general</h3>
+<p><strong>Objetivo.</strong> El MT solo muestra la respuesta «LOTE RECIBIDO» (MT 4.2.2, p. 21) y no documenta un rechazo del lote completo. Saber si existe y cómo se ve.</p>
+<p><strong>Pasos.</strong> Enviar a <code>recepcionlote</code> un lote con más de 100 DTE, y otro con un <code>idEnvio</code> que no sea un UUID v4 en mayúsculas.</p>
+<p><strong>Qué observar.</strong> Código HTTP y cuerpo de la respuesta; si el lote aparece después en <code>consultadtelote</code>.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Rechazo del lote completo</td><td>El conector trata el rechazo del lote como un error del propio conector: no cambia el estado de los DTE, avisa al administrador y vuelve a armar el lote dentro del plazo de 72 horas.</td><td>RF-135. Secuencia de contingencia, momento 2: rama de lote rechazado.</td></tr>
+<tr><td class="r">B. Recibido y rechazo por DTE</td><td>No hace falta una rama de lote rechazado: cada DTE se trata con el resultado del lote.</td><td>RF-135: anotar el comportamiento.</td></tr>
+<tr><td class="r">C. Sin respuesta clara</td><td>El conector consulta el lote antes de reenviarlo, igual que con un DTE.</td><td>RF-135 y secuencia de contingencia.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-09">
+<h3>PMH-09 · DTE de contingencia enviado uno a uno</h3>
+<p><strong>Objetivo.</strong> El MT 4.4 (p. 27) y la NCT 6.3 (p. 14) permiten transmitir uno a uno o por lote los DTE de contingencia; el MT 3.2.1 y el MF VIII hablan solo de lote. Saber si el MH acepta el envío uno a uno, útil para reenviar un solo DTE.</p>
+<p><strong>Pasos.</strong> Con un evento sellado, enviar uno de los DTE informados a <code>recepciondte</code>.</p>
+<p><strong>Qué observar.</strong> Si lo sella o con qué código lo rechaza.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Lo sella</td><td>El conector sigue usando el lote por defecto (RF-135) y puede enviar uno a uno un DTE que quedó fuera del lote.</td><td>RF-135: permitir el envío uno a uno como alternativa. Secuencia de contingencia: nota.</td></tr>
+<tr><td class="r">B. Lo rechaza</td><td>Solo lote.</td><td>RF-135: anotar que el envío uno a uno no se admite.</td></tr>
+</tbody>
+</table>
+</section>
+
+<h2>Pruebas de invalidación</h2>
+
+<section class="prueba" id="pmh-10">
+<h3>PMH-10 · Consulta de un DTE invalidado</h3>
+<p><strong>Objetivo.</strong> La política de reintentos del MT está escrita para DTE, y la consulta es por tipo y código de DTE (MT 4.3.1, p. 23). Ninguna fuente dice cómo saber si el MH recibió un evento de invalidación cuya respuesta se perdió.</p>
+<p><strong>Pasos.</strong> Invalidar un DTE sellado con <code>/fesv/anulardte</code> y consultarlo después con <code>consultadte</code>.</p>
+<p><strong>Qué observar.</strong> Si la consulta refleja el estado invalidado (estado, código u observación).</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Refleja la invalidación</td><td>Ante un evento de invalidación sin respuesta, el conector consulta el DTE antes de reenviar el evento, con la misma política que para un DTE.</td><td>RF-124. Secuencia de invalidación: rama <em>sin respuesta</em> con consulta.</td></tr>
+<tr><td class="r">B. No la refleja</td><td>No hay forma de verificar. El reenvío del mismo evento firmado depende de PMH-11.</td><td>Secuencia de invalidación, según PMH-11.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-11">
+<h3>PMH-11 · Evento de invalidación enviado dos veces</h3>
+<p><strong>Objetivo.</strong> Saber si reenviar un evento de invalidación ya sellado es seguro.</p>
+<p><strong>Pasos.</strong> Reenviar a <code>/fesv/anulardte</code> el mismo evento firmado de PMH-10.</p>
+<p><strong>Qué observar.</strong> La respuesta al duplicado.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Devuelve el sello o un código de «ya invalidado»</td><td>El reenvío es seguro. Un evento sin respuesta se reenvía sin cambios, y esa respuesta se trata como confirmación.</td><td>RF-120 y RF-124. Secuencia de invalidación: rama <em>sin respuesta</em> con reenvío.</td></tr>
+<tr><td class="r">B. Rechazo genérico</td><td>El reenvío no confirma nada. Si PMH-10 tampoco permite verificar, el evento sin respuesta queda en espera con aviso al administrador para que lo verifique en el portal del MH.</td><td>RF-124, secuencia de invalidación y diagrama de estados (espera de confirmación de la invalidación).</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-12">
+<h3>PMH-12 · Fecha del Evento y plazo de invalidación</h3>
+<p><strong>Objetivo.</strong> El MH valida dos fechas en la invalidación: la Fecha del Evento frente a la fecha de generación (para CCFE, NRE, NCE, NDE, CRE, CLE, DCLE y CDE, la misma fecha según el MF VII, p. 11; la NCT 13.1.1, p. 28, admite hasta el día posterior) y la transmisión frente a la fecha del sello. Las fuentes no coinciden en el plazo (RF-122).</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Invalidar un CCFE con Fecha del Evento igual a la de generación; otro con el día posterior.</li>
+<li>Intentar invalidar documentos con sello de distinta antigüedad para cada grupo de tipos (por ejemplo, CCFE con más de un día, NRE con más de cuatro días, FE dentro de los tres meses).</li>
+</ol>
+<p><strong>Qué observar.</strong> Qué se sella, qué se rechaza y con qué código.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Coincide con el valor más estricto</td><td>Se fijan en el conector los plazos y la regla de la Fecha del Evento más estrictos, y el plazo deja de ser un punto abierto.</td><td>RF-122 (cerrar el punto abierto) y RF-016.</td></tr>
+<tr><td class="r">B. El MH es más flexible</td><td>El conector mantiene el valor más estricto por defecto y lo deja configurable, con la evidencia de la prueba.</td><td>RF-122: anotar los valores observados.</td></tr>
+<tr><td class="r">C. El MH es más estricto que las fuentes</td><td>Se adopta el valor del MH.</td><td>RF-122, RF-016 y secuencia de invalidación.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-14">
+<h3>PMH-14 · Invalidar un DTE de contingencia al recibir su sello</h3>
+<p><strong>Objetivo.</strong> Confirmar que un DTE emitido en contingencia se puede invalidar en cuanto obtiene su sello, aunque hayan pasado más de 24 horas desde su generación. El plazo de invalidación se cuenta desde el sello (NCT Cuadro 6, p. 28; MF VII, p. 10), y la Fecha del Evento es un campo del evento, no la fecha de transmisión (MF VII, p. 12).</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>Emitir en contingencia un CCFE y una FE con fecha de generación de dos o más días atrás.</li>
+<li>Sellarlos con su evento y lote.</li>
+<li>Invalidarlos de inmediato; el CCFE con Fecha del Evento igual a la de generación.</li>
+</ol>
+<p><strong>Qué observar.</strong> Si el MH sella las dos invalidaciones.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Las sella</td><td>Confirma R7: la invalidación pedida durante la contingencia queda en cola y se transmite en cuanto el DTE recibe su sello.</td><td>RF-136 y RF-121. Secuencia de invalidación y diagrama de estados: invalidación en cola de un DTE en contingencia.</td></tr>
+<tr><td class="r">B. Rechaza por plazo o fecha</td><td>Un DTE de contingencia no se puede invalidar en esas condiciones; el conector ofrece la alternativa (nota de crédito o débito, o Evento de Retorno) como en RF-122.</td><td>RF-122 y RF-136. Secuencia de invalidación.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-15">
+<h3>PMH-15 · Invalidar más de 24 horas después del fin de la contingencia</h3>
+<p><strong>Objetivo.</strong> El Cuadro 5 de la Normativa (p. 19), en la fila de contingencia, menciona la invalidación con «hasta 24 horas contadas a partir del cese». Saber si el MH aplica ese límite.</p>
+<p><strong>Pasos.</strong> Repetir PMH-14 dejando pasar más de 24 horas entre el fin de la contingencia declarado en el evento y la invalidación.</p>
+<p><strong>Qué observar.</strong> Si el MH la sella o la rechaza, y con qué código.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. La sella</td><td>El MH no aplica el límite. El conector igual transmite las invalidaciones en cola apenas haya sello, que es lo prudente mientras el MH no aclare el Cuadro 5.</td><td>RF-136: anotar el resultado.</td></tr>
+<tr><td class="r">B. La rechaza</td><td>Las invalidaciones de DTE de contingencia tienen 24 horas desde el cese. El conector las prioriza, calcula ese plazo y avisa antes de que venza.</td><td>RF-016 (plazo nuevo), RF-136 y RF-138. Secuencias de contingencia e invalidación.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-16">
+<h3>PMH-16 · Invalidar un DTE de contingencia sin sello</h3>
+<p><strong>Objetivo.</strong> Confirmar que no hay atajo para invalidar un DTE de contingencia antes del lote. La invalidación solo procede sobre documentos con sello (NCT 13.1.1, p. 29).</p>
+<p><strong>Pasos.</strong> Enviar un evento de invalidación sobre un DTE de contingencia que aún no se transmitió en lote.</p>
+<p><strong>Qué observar.</strong> Se espera un rechazo por documento sin sello.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Lo rechaza</td><td>Confirmado. El conector bloquea localmente la invalidación de un DTE sin sello y la deja en cola (R7).</td><td>RF-121: citar el código observado.</td></tr>
+<tr><td class="r">B. Lo acepta</td><td>El conector no usa ese camino, porque contradice la Normativa. Se informa al MH.</td><td>Ninguno; nota en RF-121.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="prueba" id="pmh-17">
+<h3>PMH-17 · DTE de contingencia omitido en el evento</h3>
+<p><strong>Objetivo.</strong> Dejar documentado que el MH no detecta técnicamente un DTE de contingencia que nunca se informa. No transmitir un DTE firmado no lo anula: se presume que documenta ingresos (NCT 8.1, p. 18; NCT 11, p. 24), y el evento debe informar todos los documentos generados durante la falla (MF VIII, p. 17 y 19). Por eso el conector no ofrece cancelar localmente un DTE de contingencia.</p>
+<p><strong>Pasos.</strong> Emitir dos DTE en contingencia, informar solo uno en el evento y enviar el lote sin el otro.</p>
+<p><strong>Qué observar.</strong> Si el MH acepta el evento y el lote sin advertir la omisión.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. No la detecta</td><td>El control no es técnico sino fiscal. El conector informa en el evento todos los DTE de contingencia, sin excepción, y no permite excluir ninguno.</td><td>RF-132: anotar que la regla la hace cumplir el conector.</td></tr>
+<tr><td class="r">B. La detecta</td><td>La misma regla, con el código observado.</td><td>RF-132: citar el código.</td></tr>
+</tbody>
+</table>
+</section>
+
+<h2>Prueba de operación</h2>
+
+<section class="prueba" id="pmh-13">
+<h3>PMH-13 · Llamada de prueba de conexión cada 15 minutos</h3>
+<p><strong>Objetivo.</strong> Durante una contingencia el conector debe reintentar la conexión al menos cada 15 minutos (NCT 13.2.1, p. 30). Ninguna fuente dice qué llamada sirve de prueba. Si se usa la autenticación, un fallo no debe contar para el bloqueo del usuario API (RNF-017).</p>
+<p><strong>Pasos.</strong> Durante al menos dos horas, cada 15 minutos: autenticarse con credenciales correctas y consultar con <code>consultadte</code> un DTE sellado conocido.</p>
+<p><strong>Qué observar.</strong> Que no haya bloqueo, límite de frecuencia ni cambio en la vigencia del token.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Ambas sin límite</td><td>La prueba de conexión es una consulta de un DTE sellado conocido, con el token vigente; la autenticación solo se usa al vencer el token (RNF-013).</td><td>RF-131. Secuencia de contingencia: llamada de prueba.</td></tr>
+<tr><td class="r">B. Solo la consulta sin límite</td><td>La misma decisión que en A.</td><td>RF-131 y RNF-017: no usar la autenticación como prueba.</td></tr>
+<tr><td class="r">C. Hay límite de frecuencia</td><td>Se espacia la prueba al mínimo que permita el MH sin bajar de lo que pide la Normativa; si no es posible, se consulta al MH.</td><td>RF-131 y arquitectura (frecuencia de la tarea programada).</td></tr>
+</tbody>
+</table>
+</section>
+
+<h2>Lo que no se resuelve en el ambiente de pruebas</h2>
+<ul>
+<li><strong>Caída real del MH.</strong> En el ambiente de pruebas no se puede provocar una caída del servicio. Se prueba del lado del conector, cortando la conexión en las pruebas automáticas de la app.</li>
+<li><strong>Invalidaciones y contingencia en el Cuadro 5 de la Normativa.</strong> La frase «hasta 24 horas contadas a partir del cese» es ambigua. PMH-15 dice qué aplica el sistema, pero la interpretación normativa requiere una consulta por escrito al MH.</li>
+<li><strong>Cancelar localmente un DTE de contingencia no transmitido.</strong> El MH no ve lo que no se le envía, así que no hay respuesta que probar (PMH-17 solo documenta que no lo detecta). Cualquier excepción a la obligación de transmitir requiere una consulta por escrito al MH.</li>
+</ul>
+
+</main>
+</body>
+</html>
