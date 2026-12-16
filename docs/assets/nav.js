@@ -11,6 +11,7 @@ const NAV = [
   ]},
   { titulo: "3. Arquitectura", items: [
     { titulo: "Vista general", href: "03-arquitectura/vista-general.html" },
+    { titulo: "Modelo de datos", href: "03-arquitectura/modelo-de-datos.html" },
   ]},
   { titulo: "4. Secuencias", items: [
     { titulo: "Estados del DTE", href: "04-secuencias/estados.html" },
