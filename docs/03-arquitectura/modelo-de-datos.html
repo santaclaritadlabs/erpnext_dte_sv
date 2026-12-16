@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo de datos · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha (diagramas). Va en la página y no en estilo.css por la caché del navegador. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+main.ancho pre.mermaid svg{width:100%;height:auto}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Arquitectura</span></header>
+<main class="ancho">
+<p class="overline">Arquitectura</p>
+<h1>Modelo de datos</h1>
+<p class="nota"><strong>Versión de trabajo.</strong> Este es el modelo general: qué registros crea la app, cómo se relacionan y con qué criterio se diseña cada campo. El detalle de campos, índices y permisos de cada registro se define en la especificación de la parte de la app que lo construye.</p>
+
+<p class="lead">La app guarda sus datos en registros de Frappe (DocTypes) dentro del mismo sitio de ERPNext (RNF-001). Se agrupan en cuatro conjuntos: los <strong>catálogos del MH</strong>, la <strong>configuración del emisor</strong>, el <strong>DTE y su historia</strong>, y los <strong>campos que la app agrega a ERPNext</strong>. Los registros principales se presentan en la <a href="vista-general.html">vista general de la arquitectura</a>; los estados del DTE, en <a href="../04-secuencias/estados.html">estados del DTE</a>.</p>
+
+<h2>Diagrama entidad-relación</h2>
+<p>Cada caja es un registro; cada línea, una relación con su cardinalidad. Solo se muestran los campos que identifican el registro o lo relacionan con otro.</p>
+<ul>
+<li><code>||</code> exactamente uno, <code>o|</code> cero o uno, <code>|{</code> uno o varios, <code>o{</code> cero o varios.</li>
+<li>En gris, los registros que ya trae ERPNext.</li>
+</ul>
+
+<h3>Configuración y operación</h3>
+<pre class="mermaid">
+%%{init: {"er": {"useMaxWidth": false}}}%%
+erDiagram
+  "Company (ERPNext)" ||--|| "Emisor DTE" : "se configura en"
+  "Emisor DTE" ||--|{ "Tipo de DTE del emisor" : "emite"
+  "Emisor DTE" ||--|{ "Establecimiento DTE" : "tiene"
+  "Establecimiento DTE" ||--|{ "Punto de venta DTE" : "tiene"
+  "Emisor DTE" ||--o{ "Correlativo DTE" : "numera con"
+  "Establecimiento DTE" |o--o{ "Correlativo DTE" : "lleva, si es por establecimiento"
+  "Documento de origen (ERPNext)" ||--o{ "DTE" : "origina"
+  "Emisor DTE" ||--o{ "DTE" : "emite"
+  "Punto de venta DTE" ||--o{ "DTE" : "se emite desde"
+  "DTE" |o--o{ "DTE" : "es afectado por (evento, nota)"
+  "DTE" ||--|{ "Bitácora DTE" : "registra cada acción en"
+  "DTE" ||--o{ "Observación MH" : "recibe"
+  "Contingencia DTE" |o--o{ "DTE" : "agrupa"
+  "Lote DTE" |o--o{ "DTE" : "transporta"
+  "Contingencia DTE" |o--o{ "Lote DTE" : "se regulariza en"
+  "Emisor DTE" ||--o{ "Contingencia DTE" : "declara"
+
+  "Emisor DTE" {
+    link company UK "Company"
+    select ambiente "Pruebas o Producción"
+    data nit
+    data nrc
+  }
+  "Tipo de DTE del emisor" {
+    link tipo_dte "Catálogo: Tipo de documento"
+    link documento_origen "DocType que lo origina"
+  }
+  "Establecimiento DTE" {
+    data codigo_mh "4 caracteres, asignado por el MH"
+    link tipo_establecimiento "Catálogo"
+    link direccion "Address"
+  }
+  "Punto de venta DTE" {
+    data codigo_mh "4 caracteres"
+    link perfil_pos "POS Profile, opcional"
+  }
+  "Correlativo DTE" {
+    link tipo_dte
+    link establecimiento "vacío si es centralizado"
+    int ejercicio "año fiscal"
+    int ultimo_numero "1 a 999999999999999"
+  }
+  "DTE" {
+    data codigo_generacion PK "UUID, se asigna al crear"
+    data numero_control UK "se asigna al firmar"
+    link tipo_dte
+    dynamic documento_origen
+    link dte_afectado "solo eventos y notas"
+    select estado
+    data sello_recepcion
+  }
+  "Bitácora DTE" {
+    link dte
+    select accion
+    datetime fecha
+    link usuario
+    select resultado
+  }
+  "Contingencia DTE" {
+    link tipo_contingencia "Catálogo"
+    datetime inicio
+    datetime fin
+    select estado
+    data sello_evento
+  }
+  "Lote DTE" {
+    data codigo_lote "del MH"
+    select estado
+    int cantidad "hasta 100 DTE"
+  }
+</pre>
+
+<h3>Catálogos del MH y datos maestros de ERPNext</h3>
+<pre class="mermaid">
+%%{init: {"er": {"useMaxWidth": false}}}%%
+erDiagram
+  "Departamento MH" ||--|{ "Municipio MH" : "contiene"
+  "Municipio MH" ||--|{ "Distrito MH" : "contiene"
+  "Address (ERPNext)" }o--o| "Distrito MH" : "se ubica en"
+  "Address (ERPNext)" }o--|| "Country (ERPNext)" : "está en"
+  "Country (ERPNext)" }o--o| "País MH" : "equivale a"
+  "Customer (ERPNext)" }o--o| "Tipo de documento de identificación MH" : "se identifica con"
+  "Customer (ERPNext)" }o--o| "Actividad económica MH" : "se dedica a"
+  "UOM (ERPNext)" }o--o| "Unidad de medida MH" : "equivale a"
+  "Mode of Payment (ERPNext)" }o--o| "Forma de pago MH" : "equivale a"
+  "Item (ERPNext)" }o--o| "Tipo de ítem MH" : "es"
+  "Account de impuesto (ERPNext)" }o--o| "Tributo MH" : "corresponde a"
+  "Cada catálogo MH" {
+    data codigo PK "código del MH"
+    data nombre "texto legible"
+    check vigente
+    data version_catalogo
+  }
+</pre>
+
+<h2>Registros de la app</h2>
+
+<h3 id="catalogos">Catálogos del MH</h3>
+<p>Cada catálogo del MH que una persona elige en un formulario es un registro propio, con el código del MH como identificador y el nombre legible al lado. En las listas se muestra <strong>«01 · Factura»</strong> y se busca por el código o por el nombre (RNF-091). La app trae los catálogos cargados y los actualiza con cada versión que publique el MH (RNF-080): nadie los teclea, y no se editan a mano. Un código que el MH retira se marca como no vigente en lugar de borrarse, para que los DTE antiguos lo sigan mostrando.</p>
+<table>
+<thead><tr><th>Registro</th><th>Catálogo</th><th>Dónde lo usa una persona</th></tr></thead>
+<tbody>
+<tr><td>Tipo de documento MH</td><td>CAT-002</td><td>Factura de venta: qué DTE se emite. Configuración: qué tipos emite el emisor.</td></tr>
+<tr><td>Tipo de establecimiento MH</td><td>CAT-009</td><td>Establecimiento DTE.</td></tr>
+<tr><td>Tipo de ítem MH</td><td>CAT-011</td><td>Artículo: bien, servicio, ambos u otros tributos.</td></tr>
+<tr><td>Departamento MH, Municipio MH, Distrito MH</td><td>CAT-012, CAT-013, CAT-008</td><td>Dirección. Cada lista se filtra por la anterior: solo se ofrecen los municipios del departamento elegido y los distritos de ese municipio.</td></tr>
+<tr><td>Unidad de medida MH</td><td>CAT-014</td><td>Unidad de medida de ERPNext (una sola vez, en la configuración).</td></tr>
+<tr><td>Tributo MH</td><td>CAT-015</td><td>Cuenta de impuesto (una sola vez por cuenta).</td></tr>
+<tr><td>Condición de la operación MH</td><td>CAT-016</td><td>Factura de venta; por defecto se deduce de las condiciones de pago.</td></tr>
+<tr><td>Forma de pago MH</td><td>CAT-017</td><td>Modo de pago de ERPNext (una sola vez).</td></tr>
+<tr><td>Plazo MH</td><td>CAT-018</td><td>Nadie lo elige: se deduce de las condiciones de pago (días o meses).</td></tr>
+<tr><td>Actividad económica MH</td><td>CAT-019</td><td>Empresa y cliente.</td></tr>
+<tr><td>País MH</td><td>CAT-020</td><td>Dirección de clientes del exterior; se relaciona con el país de ERPNext.</td></tr>
+<tr><td>Tipo de documento de identificación MH</td><td>CAT-022</td><td>Cliente: NIT, DUI, pasaporte u otro.</td></tr>
+<tr><td>Motivo de invalidación MH</td><td>CAT-024</td><td>Acción de invalidar un DTE.</td></tr>
+<tr><td>Tipo de contingencia MH</td><td>CAT-005</td><td>Activación manual de contingencia.</td></tr>
+</tbody>
+</table>
+<p>Los catálogos que nadie elige porque el conector los fija (ambiente, modelo de facturación, tipo de transmisión, tipo de generación) se guardan con el resto de catálogos para validar y mostrar el texto, pero no aparecen como campos editables.</p>
+
+<h3>Configuración del emisor</h3>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>Uno por compañía de ERPNext (RF-176): ambiente, credenciales API y contraseña del certificado cifradas (RNF-050), certificado de firma como archivo privado, sitio autorizado (RNF-036), alcance del correlativo (centralizado o por establecimiento, RF-003), archivo de conservación y avisos. NIT, NRC y nombre se toman de la compañía.</td><td>El administrador, al instalar y cuando cambia algo. Las URLs del MH no se escriben: dependen del ambiente.</td></tr>
+<tr><td>Tipo de DTE del emisor</td><td>Tabla dentro del Emisor DTE: qué tipos de DTE emite y desde qué documento de ERPNext se emite cada uno (RF-175).</td><td>El administrador, al instalar.</td></tr>
+<tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código de cuatro caracteres asignado por el MH, tipo de establecimiento y dirección.</td><td>El administrador, con los códigos que le comunicó el MH.</td></tr>
+<tr><td>Punto de venta DTE</td><td>Tabla dentro del establecimiento: código de cuatro caracteres y, si existe, el perfil de punto de venta de ERPNext que le corresponde.</td><td>El administrador.</td></tr>
+<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Hay uno por tipo de DTE y ejercicio fiscal: uno para todo el emisor si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por punto de venta. Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Nadie: lo crea y lo avanza el conector. Solo lectura.</td></tr>
+</tbody>
+</table>
+
+<h3>El DTE y su historia</h3>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
+<tbody>
+<tr><td>DTE</td><td>Un DTE o un evento (invalidación, retorno, operaciones especiales). Su identificador es el código de generación, que se asigna al crearlo y no cambia en los reenvíos (RNF-023). Guarda el tipo y la versión, el número de control, el documento de origen, el DTE afectado si es un evento o una nota, el estado, el JSON firmado y la representación gráfica como archivos privados con su hash, el sello de recepción, la fecha de procesamiento, la contingencia y el lote si los hubo, y los datos de entrega al receptor. En las listas se muestra por su título: tipo, número de control y receptor.</td><td>El conector, al validar el documento de origen. Una persona no lo edita: lo consulta, y desde él invalida o reintenta según su rol.</td></tr>
+<tr><td>Observación MH</td><td>Tabla dentro del DTE: cada observación o motivo de rechazo del MH, con el código y el texto originales y una explicación en lenguaje claro de qué corregir (RNF-094).</td><td>El conector, con cada respuesta del MH.</td></tr>
+<tr><td>Bitácora DTE</td><td>Una línea por acción: generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado (RNF-052).</td><td>El conector, en cada paso.</td></tr>
+<tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH: tipo y motivo, inicio y fin, plazos del evento (24 horas) y del lote (72 horas), estado, sello del evento y la confirmación de que se presentó el informe técnico cuando aplica.</td><td>El conector la abre al agotar los reintentos; el administrador puede abrirla a mano y debe confirmar el informe técnico.</td></tr>
+<tr><td>Lote DTE</td><td>Un envío por lote: código de lote del MH, hasta 100 DTE, estado y resultado de la consulta (RNF-024, RNF-025).</td><td>El conector.</td></tr>
+</tbody>
+</table>
+
+<h2 id="donde-vive-cada-dato">Dónde se registra cada dato</h2>
+<p>El DTE no se llena en un formulario propio: se arma con lo que ya existe en ERPNext. La regla es <strong>un dato, un lugar</strong>. Cada dato se registra en el registro de ERPNext al que pertenece, una sola vez, y la factura solo guarda lo que es propio de esa operación (RNF-092).</p>
+<ul>
+<li>Lo que describe al <strong>cliente</strong> (identificación, NRC, actividad) va en el cliente. La factura no lo repite: solo dice qué cliente es.</li>
+<li>Lo que describe un <strong>lugar</strong> (departamento, municipio, distrito, complemento) va en la dirección. El cliente puede tener varias; la factura solo elige cuál.</li>
+<li>Lo que describe un <strong>artículo</strong> o una <strong>unidad</strong> va en el artículo o en la unidad de medida, no en cada línea.</li>
+<li>Las <strong>equivalencias con los catálogos del MH</strong> (unidad, forma de pago, país, tributo) se configuran una vez en el maestro de ERPNext correspondiente.</li>
+<li>Se usan los campos que ERPNext ya trae siempre que sirven (por ejemplo, el NIT en el campo de identificación fiscal de la compañía, o el tipo de cliente para distinguir persona natural de jurídica). La app solo agrega los que faltan.</li>
+</ul>
+<p>Al emitir, el conector lee esos registros y guarda en el registro DTE una copia fiel de lo enviado, el JSON firmado. Si después cambia la dirección del cliente, el DTE ya emitido no cambia; la siguiente factura usa la dirección nueva.</p>
+
+<pre class="mermaid">
+%%{init: {"flowchart": {"useMaxWidth": false}}}%%
+flowchart TB
+  F["Factura de venta<br/>tipo de DTE, establecimiento,<br/>punto de venta, condición"]
+  E["Compañía<br/>NIT, NRC, actividad"]
+  C["Cliente<br/>identificación, NRC, actividad"]
+  D["Dirección del cliente<br/>departamento, municipio,<br/>distrito, complemento"]
+  P["País<br/>código del MH"]
+  L["Línea de la factura<br/>cantidad, precio, descuento"]
+  I["Artículo<br/>tipo de ítem"]
+  U["Unidad de medida<br/>código del MH"]
+  T["Cuenta de impuesto<br/>tributo del MH"]
+  M["Modo de pago<br/>forma de pago del MH"]
+  R["Registro DTE<br/>JSON firmado, sello, estado"]
+  F -->|empresa| E
+  F -->|cliente| C
+  C -->|tiene una o varias| D
+  F -->|dirección elegida| D
+  D -->|en el exterior| P
+  F -->|líneas| L
+  L -->|artículo| I
+  L -->|unidad| U
+  F -->|impuestos| T
+  F -->|pagos| M
+  F -->|al emitir| R
+</pre>
+<p class="nota">La factura de venta se usa como ejemplo. Con otro documento de origen configurado (RF-175), la regla es la misma.</p>
+
+<h3>Dato por dato</h3>
+<p>En la columna «Campo», <span class="badge ok">ERPNext</span> es un campo que ERPNext ya trae; <span class="badge info">Agregado</span>, uno que crea la app; <span class="badge">Conector</span>, un dato que calcula o asigna el conector y nadie escribe.</p>
+<table>
+<thead><tr><th>Dato del DTE</th><th>Dónde se registra</th><th>Campo</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><th colspan="4">Identificación</th></tr>
+<tr><td>Tipo de DTE</td><td>Factura. El valor propuesto sale del «tipo de DTE habitual» del cliente.</td><td><span class="badge info">Agregado</span></td><td>En cada factura</td></tr>
+<tr><td>Número de control, código de generación, fecha y hora de generación, ambiente, modelo y tipo de transmisión</td><td>Registro DTE</td><td><span class="badge">Conector</span></td><td>Al emitir</td></tr>
+<tr><td>Moneda</td><td>Moneda y tipo de cambio de la factura; el conector expresa todo en dólares (RF-171)</td><td><span class="badge ok">ERPNext</span></td><td>En cada factura</td></tr>
+<tr><th colspan="4">Emisor</th></tr>
+<tr><td>NIT, nombre o razón social, teléfono y correo</td><td>Compañía</td><td><span class="badge ok">ERPNext</span></td><td>Una vez</td></tr>
+<tr><td>NRC, actividad económica, nombre comercial</td><td>Compañía</td><td><span class="badge info">Agregado</span></td><td>Una vez</td></tr>
+<tr><td>Código y tipo de establecimiento, código de punto de venta</td><td>Establecimiento DTE y punto de venta DTE. La factura solo indica cuál, propuesto desde el perfil de punto de venta o el usuario.</td><td><span class="badge info">Agregado</span></td><td>Una vez; en la factura, automático</td></tr>
+<tr><td>Dirección del emisor</td><td>Dirección del establecimiento</td><td>Como la del receptor</td><td>Una vez</td></tr>
+<tr><th colspan="4">Receptor</th></tr>
+<tr><td>Nombre o razón social</td><td>Cliente</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el cliente</td></tr>
+<tr><td>Número de documento de identificación</td><td>Cliente, en su campo de identificación fiscal</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el cliente</td></tr>
+<tr><td>Tipo de documento de identificación (NIT, DUI, pasaporte, otro), NRC, actividad económica</td><td>Cliente</td><td><span class="badge info">Agregado</span></td><td>Al crear el cliente</td></tr>
+<tr><td>Tipo de persona (natural o jurídica)</td><td>Tipo de cliente: individuo o compañía</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el cliente</td></tr>
+<tr><td>Departamento, municipio y distrito</td><td>Dirección del cliente</td><td><span class="badge info">Agregado</span></td><td>Al crear la dirección</td></tr>
+<tr><td>Complemento de la dirección</td><td>Dirección del cliente: líneas de dirección y ciudad</td><td><span class="badge ok">ERPNext</span></td><td>Al crear la dirección</td></tr>
+<tr><td>Cuál dirección usar</td><td>Factura: dirección del cliente</td><td><span class="badge ok">ERPNext</span></td><td>En cada factura, propuesta</td></tr>
+<tr><td>País (receptor del exterior)</td><td>País de la dirección; su código del MH se configura en el país</td><td><span class="badge ok">ERPNext</span> + <span class="badge info">Agregado</span> en el país</td><td>Una vez por país</td></tr>
+<tr><td>Correo y teléfono</td><td>Contacto del cliente; la factura toma el correo del contacto</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el contacto</td></tr>
+<tr><th colspan="4">Cuerpo del documento</th></tr>
+<tr><td>Código y descripción</td><td>Artículo y descripción de la línea</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el artículo</td></tr>
+<tr><td>Cantidad, precio unitario, descuento</td><td>Línea de la factura</td><td><span class="badge ok">ERPNext</span></td><td>En cada factura</td></tr>
+<tr><td>Unidad de medida</td><td>Unidad de la línea; su código del MH se configura en la unidad de medida</td><td><span class="badge ok">ERPNext</span> + <span class="badge info">Agregado</span> en la unidad</td><td>Una vez por unidad</td></tr>
+<tr><td>Tipo de ítem (bien, servicio, ambos)</td><td>Artículo; propuesto según si maneja inventario</td><td><span class="badge info">Agregado</span></td><td>Al crear el artículo</td></tr>
+<tr><td>Venta gravada, exenta o no sujeta</td><td>Plantilla de impuestos del artículo o de la línea</td><td><span class="badge ok">ERPNext</span></td><td>Al configurar impuestos</td></tr>
+<tr><th colspan="4">Resumen y pago</th></tr>
+<tr><td>Totales por tributo</td><td>Filas de impuestos de la factura; el tributo del MH se configura en la cuenta de impuesto que usa cada fila</td><td><span class="badge ok">ERPNext</span> + <span class="badge info">Agregado</span> en la cuenta</td><td>Una vez por cuenta</td></tr>
+<tr><td>Totales, descuentos, monto en letras</td><td>Calculados de la factura</td><td><span class="badge">Conector</span></td><td>Al emitir</td></tr>
+<tr><td>Forma de pago</td><td>Pagos de la factura (modo de pago); su código del MH se configura en el modo de pago</td><td><span class="badge ok">ERPNext</span> + <span class="badge info">Agregado</span> en el modo de pago</td><td>Una vez por modo de pago</td></tr>
+<tr><td>Plazo y período del crédito</td><td>Condiciones de pago de la factura: días o meses después de la fecha</td><td><span class="badge ok">ERPNext</span></td><td>En cada factura, propuestas</td></tr>
+<tr><td>Condición de la operación (contado, crédito, otro)</td><td>Factura; se deduce de las condiciones de pago y se puede cambiar</td><td><span class="badge info">Agregado</span></td><td>En cada factura, automática</td></tr>
+<tr><th colspan="4">Documentos relacionados</th></tr>
+<tr><td>DTE que ajusta una nota de crédito o débito</td><td>Factura original indicada en la nota (devolución contra o nota de débito contra)</td><td><span class="badge ok">ERPNext</span></td><td>Al crear la nota</td></tr>
+<tr><th colspan="4">Respuesta del MH</th></tr>
+<tr><td>Sello de recepción, estado, observaciones</td><td>Registro DTE; la factura los muestra de solo lectura</td><td><span class="badge">Conector</span></td><td>Al recibir la respuesta</td></tr>
+</tbody>
+</table>
+
+<h3>Resumen de campos agregados</h3>
+<table>
+<thead><tr><th>DocType de ERPNext</th><th>Campos que agrega la app</th></tr></thead>
+<tbody>
+<tr><td>Company</td><td>NRC, actividad económica, nombre comercial</td></tr>
+<tr><td>Customer</td><td>Tipo de documento de identificación, NRC, actividad económica, tipo de DTE habitual</td></tr>
+<tr><td>Address</td><td>Departamento, municipio y distrito (listas dependientes)</td></tr>
+<tr><td>Item</td><td>Tipo de ítem</td></tr>
+<tr><td>UOM, Mode of Payment, Country, Account (de impuesto)</td><td>Su código en el catálogo del MH, uno por registro</td></tr>
+<tr><td>Documento de origen (Sales Invoice, POS Invoice u otro)</td><td>Tipo de DTE, establecimiento, punto de venta, condición de la operación. De solo lectura: DTE vinculado, estado, número de control, código de generación.</td></tr>
+</tbody>
+</table>
+<p>Los campos agregados van en una sección «Facturación electrónica (MH)» de cada formulario. Los campos propios de otros tipos de DTE (exportación, sujeto excluido, retención y otros) se agregan cuando se construye ese tipo, con la misma regla.</p>
+
+<h2 id="como-se-decide">Cómo se decide cada campo</h2>
+<p>Antes de definir un campo, quien lo diseña responde cinco preguntas. Las respuestas, no la estructura del JSON del MH, deciden cómo se configura el campo en Frappe (RNF-090). Quedan anotadas en la especificación de cada parte de la app.</p>
+<table>
+<thead><tr><th>Pregunta</th><th>Si la respuesta es…</th><th>Entonces el campo…</th></tr></thead>
+<tbody>
+<tr><td>¿Una persona tiene que llenarlo?</td><td>No: lo sabe ERPNext, lo calcula el conector o lo devuelve el MH.</td><td>Se llena solo, es de solo lectura y va en una sección técnica, oculta para quien no la necesita (RNF-092, RNF-095).</td></tr>
+<tr><td>¿Cuándo lo llena?</td><td>Una vez, al configurar.</td><td>Va en la configuración o en el dato maestro, no en cada factura (RNF-092).</td></tr>
+<tr><td></td><td>En cada documento.</td><td>Tiene un valor propuesto razonable y se cambia solo cuando hace falta.</td></tr>
+<tr><td>¿Conoce el término?</td><td>No, es lenguaje del MH o del JSON.</td><td>La etiqueta usa las palabras de quien factura, y la ayuda explica el término del MH con un ejemplo (RNF-093).</td></tr>
+<tr><td>¿Qué tan fácil es llenarlo?</td><td>Hay un conjunto cerrado de valores.</td><td>Es una lista con código y nombre, nunca un texto libre donde se escribe un código (RNF-091).</td></tr>
+<tr><td></td><td>Tiene un formato fijo (NIT, DUI, correo).</td><td>Se valida al guardar y el mensaje muestra el formato esperado (RNF-094).</td></tr>
+<tr><td>¿Puede confundirse?</td><td>Sí: valores parecidos o que dependen de otro dato.</td><td>La lista se filtra según el dato del que depende y se valida la combinación antes de transmitir (RNF-091, RNF-094).</td></tr>
+</tbody>
+</table>
+
+<h3>Ejemplos</h3>
+<table>
+<thead><tr><th>Campo</th><th>Respuestas</th><th>Configuración</th></tr></thead>
+<tbody>
+<tr><td>Tipo de DTE (factura de venta)</td><td>Lo elige quien factura, en cada factura. Conoce «factura» y «crédito fiscal», no los códigos 01 y 03. Puede confundirse con clientes que a veces piden crédito fiscal.</td><td>Lista «01 · Factura», «03 · Comprobante de crédito fiscal», solo con los tipos que el emisor emite. Valor propuesto: el habitual del cliente. Si elige crédito fiscal y al cliente le falta NRC, el mensaje lo dice al validar.</td></tr>
+<tr><td>Municipio (dirección)</td><td>Lo llena quien crea la dirección, una vez. Conoce el nombre, no el código.</td><td>Lista filtrada por el departamento elegido, que muestra «San Salvador Centro» y guarda el código.</td></tr>
+<tr><td>Unidad de medida del MH</td><td>Lo llena el administrador, una vez por unidad. Quien factura nunca lo ve.</td><td>Campo en la unidad de medida de ERPNext. Al facturar, el conector traduce.</td></tr>
+<tr><td>Número de control</td><td>Nadie lo llena: lo asigna el conector al firmar.</td><td>Solo lectura, en la sección técnica del documento de origen.</td></tr>
+<tr><td>Código de generación</td><td>Nadie lo llena. Lo pide un auditor o el receptor al consultar.</td><td>Solo lectura y copiable, visible en el DTE y en el documento de origen.</td></tr>
+<tr><td>Motivo de invalidación</td><td>Lo elige quien invalida, pocas veces al año. No recuerda los tipos del MH.</td><td>Lista del catálogo con una ayuda que explica cuándo usar cada tipo; los campos que exige el tipo elegido aparecen solo cuando aplican.</td></tr>
+</tbody>
+</table>
+
+<h2 id="estados">Estados</h2>
+<p>Los estados del DTE, de la contingencia y del lote son listas fijas de la app, con nombres en español y un indicador de color que siempre va acompañado del texto (RNF-095). El significado de cada estado del DTE está en <a href="../04-secuencias/estados.html">estados del DTE</a>.</p>
+<table>
+<thead><tr><th>Registro</th><th>Estados</th></tr></thead>
+<tbody>
+<tr><td>DTE</td><td><span class="badge">Pendiente</span> <span class="badge info">Transmitiendo</span> <span class="badge ok">Procesado</span> <span class="badge error">Rechazado</span> <span class="badge warn">Contingencia</span> <span class="badge">Invalidado</span>; dentro de contingencia: sin informar, informado en evento, enviado en lote, transmisión detenida, evento rechazado.</td></tr>
+<tr><td>Contingencia DTE</td><td>Activa, evento sellado, regularizada, detenida por plazo vencido.</td></tr>
+<tr><td>Lote DTE</td><td>Enviado, recibido por el MH, consultado.</td></tr>
+</tbody>
+</table>
+
+<h2>Lo que este modelo deja para cada parte de la app</h2>
+<ul>
+<li>La lista completa de campos de cada registro, con su tipo, si es obligatorio, sus índices y quién puede verlo o cambiarlo.</li>
+<li>Los campos propios de cada tipo de DTE (exportación, sujeto excluido, retención, donación y otros), que se agregan cuando se construye ese tipo.</li>
+<li>Las respuestas a las cinco preguntas de cada campo visible. Se anotan en la especificación de esa parte, en este sitio; en ERPNext queda su resultado: el tipo de campo, la lista, el valor propuesto, si se ve o es de solo lectura y el texto de ayuda que lee la persona.</li>
+</ul>
+</main>
+</body>
+</html>
