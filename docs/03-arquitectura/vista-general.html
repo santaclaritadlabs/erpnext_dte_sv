@@ -47,7 +47,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li>El recuadro punteado agrupa lo que corre dentro de un mismo límite (el sitio de ERPNext o la app).</li>
 </ul>
 
-<h2>Nivel 1: contexto</h2>
+<h2 id="contexto">Nivel 1: contexto</h2>
 <p>El conector es una app de Frappe instalada en el mismo sitio que ERPNext (RNF-001). Toma de ERPNext los documentos de origen y el tipo de DTE que el usuario indica, y se comunica con el Sistema de Transmisión del MH, con el servidor de correo del emisor y con el archivo de conservación que el emisor elija.</p>
 <figure class="diagrama">
 <svg class="c4" viewBox="0 0 1100 620" role="img" aria-labelledby="ctx-t">
@@ -148,7 +148,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 </svg>
 </figure>
 
-<h2>Nivel 2: contenedores</h2>
+<h2 id="contenedores">Nivel 2: contenedores</h2>
 <p>El conector no agrega procesos propios: su código corre dentro de los procesos estándar de un sitio de Frappe (RNF-002). La estructura es la misma en cualquier despliegue; lo que cambia es quién opera cada proceso (RNF-005, RNF-073).</p>
 <figure class="diagrama">
 <svg class="c4" viewBox="0 0 1200 720" role="img" aria-labelledby="cont-t">
@@ -280,7 +280,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li><strong>Por tiempo</strong> (planificador): reintentos, consultas de lotes, regularización de contingencias, copias de conservación y avisos de plazos (RNF-022, RNF-024, RNF-045).</li>
 </ul>
 
-<h2>Nivel 3: componentes de la app</h2>
+<h2 id="componentes">Nivel 3: componentes de la app</h2>
 <p>Las piezas internas de erpnext_dte_sv. La lógica tributaria (qué exige el MH) está separada del acceso a ERPNext (de dónde salen los datos), para que el mapeo se adapte a cada emisor sin tocar las reglas (RNF-082).</p>
 <figure class="diagrama">
 <svg class="c4" viewBox="0 0 1220 770" role="img" aria-labelledby="comp-t">
@@ -484,7 +484,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <p><strong>A.</strong> Las acciones del usuario (invalidación, Evento de Retorno, operaciones especiales y contingencia manual) siguen el mismo camino desde el paso 2.</p>
 <p>Esquemas y catálogos, configuración del emisor y credenciales los usan varios componentes; sus flechas se omiten para que el diagrama se lea. Las credenciales se guardan cifradas con el mecanismo de Frappe y, si el administrador lo configura, con una segunda capa que depende de una llave externa (RNF-050, RNF-058).</p>
 
-<h2>Observabilidad y avisos</h2>
+<h2 id="observabilidad">Observabilidad y avisos</h2>
 <p>Una falla de transmisión es un asunto técnico: la atiende el usuario administrador, no el usuario de facturación.</p>
 <ul>
 <li><strong>Bitácora DTE:</strong> cada acción sobre un DTE (generación, firma, transmisión, respuesta del MH, invalidación, entrega) queda registrada con usuario, fecha y resultado, sin permisos de edición ni borrado (RNF-052).</li>
@@ -494,7 +494,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li><strong>Panel de auditoría:</strong> filtra los DTE por período y estado, permite descargar el JSON y la representación gráfica, y muestra los documentos de ERPNext que debían generar un DTE y no lo transmitieron (RF-177, RF-178).</li>
 </ul>
 
-<h2>Registros principales</h2>
+<h2 id="registros">Registros principales</h2>
 <p>El DTE es un registro propio, vinculado al documento de ERPNext que lo origina. Así un documento de origen puede acumular su DTE y los eventos posteriores (invalidación, retorno), y la auditoría lee de un solo lugar.</p>
 <table>
 <thead><tr><th>Registro</th><th>Qué guarda</th><th>Relación</th></tr></thead>
