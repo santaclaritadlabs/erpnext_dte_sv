@@ -36,21 +36,29 @@ main.ancho pre.mermaid svg{width:100%;height:auto}
 stateDiagram-v2
   [*] --> Pendiente: Documento validado
   Pendiente --> Transmitiendo: Firmado y enviado al MH
-  Pendiente --> Contingencia: Hay una contingencia activa
+  Pendiente --> Contingencia: Contingencia activa y el tipo la admite
   Transmitiendo --> Transmitiendo: Consulta y reenvío, máximo 2
   Transmitiendo --> Procesado: Sello de recepción
   Transmitiendo --> Rechazado: Rechazo del MH
+  Transmitiendo --> Contingencia: Reintentos agotados y el tipo la admite
+  Transmitiendo --> Pendiente: Reintentos agotados y el tipo no la admite
   Rechazado --> Transmitiendo: Corregido dentro de 24 h
-  Transmitiendo --> Contingencia: Reintentos agotados
+  Rechazado --> [*]: Plazo vencido o reemplazado por un DTE nuevo
   state Contingencia {
     state "Sin informar" as SinInformar
     state "Informado en evento" as Informado
     state "Enviado en lote" as EnLote
+    state "Transmisión detenida" as Detenida
+    state "Evento rechazado" as EventoRechazado
     [*] --> SinInformar
-    SinInformar --> Informado: Evento de contingencia sellado
+    SinInformar --> EventoRechazado: Evento rechazado
+    EventoRechazado --> SinInformar: Corregido en 24 h
+    SinInformar --> Informado: Evento sellado
     Informado --> EnLote: Lote recibido por el MH
+    SinInformar --> Detenida: Plazo de 24 h vencido
+    Informado --> Detenida: Plazo de 72 h vencido
   }
-  Contingencia --> Procesado: Sello en el resultado del lote
+  Contingencia --> Procesado: Sello en el lote, o el MH ya tenía el original
   Contingencia --> Rechazado: Rechazo en el resultado del lote
   Procesado --> Invalidado: Evento de invalidación sellado
   Procesado --> [*]
@@ -61,11 +69,11 @@ stateDiagram-v2
 <table>
 <thead><tr><th>Estado</th><th>Qué significa</th><th>Qué sigue</th></tr></thead>
 <tbody>
-<tr><td><span class="badge">Pendiente</span></td><td>El documento de origen está validado y el DTE espera su turno en la cola. Aún no tiene número de control ni firma.</td><td>Un worker lo firma y lo transmite. Si el MH rechazó las credenciales del emisor, los DTE se quedan aquí hasta que el administrador las corrija (RNF-017).</td></tr>
+<tr><td><span class="badge">Pendiente</span></td><td>El documento de origen está validado y el DTE espera su turno en la cola. Aún no tiene número de control ni firma.</td><td>Un worker lo firma y lo transmite, o lo emite en contingencia si hay una activa y el tipo la admite. Si el MH rechazó las credenciales del emisor, los DTE se quedan aquí hasta que el administrador las corrija (RNF-017). Un CLE, DCLE o CDE que agotó los reintentos también vuelve aquí y espera a que vuelva el servicio (RF-136).</td></tr>
 <tr><td><span class="badge info">Transmitiendo</span></td><td>El DTE está firmado y se envió al MH, pero aún no hay respuesta guardada. El estado se guarda antes de llamar al MH (RNF-031).</td><td>Respuesta del MH, o consulta y reenvío según la <a href="reintentos-y-consulta.html">política de reintentos</a>.</td></tr>
-<tr><td><span class="badge ok">Procesado</span></td><td>El MH lo recibió y le dio sello de recepción (RF-008). Es el único estado con validez tributaria.</td><td>Se entrega al receptor (RF-013). Puede invalidarse dentro del plazo de su tipo (RF-122).</td></tr>
-<tr><td><span class="badge error">Rechazado</span></td><td>El MH lo rechazó e informó el motivo. No tiene validez tributaria.</td><td>Si se rechazó en una transmisión normal, el administrador lo corrige y se retransmite con el mismo código de generación dentro de 24 horas (RF-009). Si se rechazó en un lote de contingencia, no se altera: la operación se documenta con un DTE nuevo (RF-137).</td></tr>
-<tr><td><span class="badge warn">Contingencia</span></td><td>Se emitió sin conexión con el MH, con modelo de facturación diferido y tipo de transmisión 2 (RF-130). Si venía de Transmitiendo, se regeneró una sola vez con esos campos, con el mismo número de control y código de generación (RNF-023).</td><td>Al volver el servicio: evento de contingencia en máximo 24 horas y lote en máximo 72 horas desde el sello del evento (RF-132, RF-133, RF-135).</td></tr>
+<tr><td><span class="badge ok">Procesado</span></td><td>El MH lo recibió y le dio sello de recepción (RF-008). Desde aquí el DTE tiene el carácter de Documento Tributario Electrónico (NCT 10).</td><td>Se entrega al receptor (RF-013). Puede invalidarse dentro del plazo de su tipo (RF-122).</td></tr>
+<tr><td><span class="badge error">Rechazado</span></td><td>El MH lo rechazó e informó el motivo. No tiene validez tributaria.</td><td>Si se rechazó en una transmisión normal, el administrador lo corrige y se retransmite dentro de 24 horas con el mismo código de generación, salvo que el motivo del rechazo sea el propio código (NCT 10, RF-009). Si vence ese plazo, o si se rechazó en un lote de contingencia, no se altera: la operación se documenta con un DTE nuevo (NCT 9.3, RF-137).</td></tr>
+<tr><td><span class="badge warn">Contingencia</span></td><td>Se emitió sin conexión con el MH, con modelo de facturación diferido y tipo de transmisión 2 (RF-130). Si venía de Transmitiendo, se regeneró una sola vez con esos campos, con el mismo número de control y código de generación (RNF-023).</td><td>Al volver el servicio: evento de contingencia en máximo 24 horas y lote en máximo 72 horas desde el sello del evento (RF-132, RF-133, RF-135). Si el MH rechaza el evento, los DTE siguen sin informar y hay 24 horas para corregirlo (MF VIII). Si vence un plazo, la transmisión se detiene hasta que el MH autorice una prórroga (RF-138). Mientras tanto el DTE está en estado transitorio: tiene firma, se entregó al receptor y se registra en la contabilidad con su fecha de generación (NCT 10.1, NCT 10.2).</td></tr>
 <tr><td><span class="badge">Invalidado</span></td><td>Un evento de invalidación sellado por el MH lo dejó sin efecto (RF-124).</td><td>Fin. El DTE y el evento se conservan durante el plazo legal (RF-014).</td></tr>
 </tbody>
 </table>
