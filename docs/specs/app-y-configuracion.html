@@ -182,7 +182,14 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td>Varias personas en oficina, cada una con su punto de venta</td><td>Factura de venta</td><td>Uno por persona o canal</td><td>Nada si su usuario tiene un punto de venta por defecto; si no, lo elige de la lista.</td></tr>
 </tbody>
 </table>
-<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. Es una sola configuración para todo el sitio, no por empresa ni por caja, y por defecto es factura de venta. El conector sirve para las dos: con la factura de venta, basta configurarla en «Se emite desde» y el punto de venta se toma del perfil de la caja; además no hay factura consolidada al cerrar caja. Para que ninguna venta de caja se quede sin DTE, el Emisor DTE muestra un aviso si el sitio usa factura de punto de venta y ningún tipo de DTE del emisor se emite desde ella: «Las ventas de caja de este sitio se guardan como factura de punto de venta, pero esta empresa no emite DTE desde ese documento.»</p>
+<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. Es una sola configuración para todo el sitio, no por empresa ni por caja, y por defecto es factura de venta. El conector sirve para las dos: con la factura de venta, basta configurarla en «Se emite desde» y el punto de venta se toma del perfil de la caja; además no hay factura consolidada al cerrar caja. </p>
+<p><strong>Ninguna venta de caja sin DTE.</strong> Si una empresa emisora con cajas (al menos un perfil de punto de venta) no emitiera la factura (01) desde el documento que el sitio usa para las ventas de caja, esas ventas quedarían sin DTE sin que nadie lo notara. Se impide en tres puntos, y ninguno es un aviso que se pueda pasar por alto:</p>
+<ol>
+<li><strong>Al guardar el Emisor DTE:</strong> «Las ventas de caja de este sitio se guardan como factura de punto de venta. Agrega en Tipos de DTE la factura (01) desde factura de punto de venta, o cambia POS Settings.»</li>
+<li><strong>Al guardar POS Settings:</strong> no se acepta un cambio que deje sin cobertura a un emisor activo con cajas: «La empresa X no emite DTE desde factura de venta. Configúralo en su Emisor DTE antes de cambiar esta opción.»</li>
+<li><strong>Al validar una venta de caja</strong> (factura de punto de venta, o factura de venta con perfil de punto de venta) de una empresa con Emisor DTE activo, desde un documento que el emisor no tiene configurado: la venta no se valida. «Esta venta no tendría DTE: la empresa X no emite desde factura de punto de venta. Avisa al administrador.» Es la última barrera, por si alguien cambió la configuración por fuera de los formularios.</li>
+</ol>
+<p>Única excepción prevista: una empresa con un sistema especial autorizado por el MH que informa sus ventas con el Evento de Operaciones Especiales (RF-150). Será una opción explícita del emisor cuando se construya ese evento, no una desalineación permitida.</p>
 <p>Validación: un establecimiento sin puntos de venta activos no aparece en las facturas, y el Emisor DTE avisa «El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él.»</p>
 <p>Para que un usuario tenga su punto de venta propuesto en cada factura se usa el permiso de usuario de Frappe con la opción «Por defecto» sobre el punto de venta. No hace falta un campo nuevo.</p>
 
@@ -312,6 +319,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Formatos</td><td>NIT de 14 y de 9 dígitos, DUI, NRC con y sin guion: aceptados; formatos incorrectos rechazados con su mensaje.</td></tr>
 <tr><td class="c">Valores propuestos</td><td>Tipo de ítem según inventario; tipo de DTE según el cliente; punto de venta según perfil, usuario o único; condición según vencimiento.</td></tr>
 <tr><td class="c">Credenciales</td><td>Las contraseñas y el certificado no se leen en claro desde la API ni aparecen en el historial de cambios; el archivo subido del certificado se borra.</td></tr>
+<tr><td class="c">Ventas de caja sin DTE</td><td>Con cajas y POS Settings en cada uno de sus dos valores: no se guarda un emisor desalineado, no se guarda un cambio de POS Settings que desalinee a un emisor y, forzando la desalineación por consola, una venta de caja no se valida.</td></tr>
 <tr><td class="c">Multiempresa</td><td>Con dos empresas, una factura no ofrece ni acepta establecimientos, puntos de venta ni tipos de la otra (RF-176).</td></tr>
 <tr><td class="c">API</td><td>Crear un cliente y una dirección por la API con códigos del MH aplica las mismas validaciones y mensajes que el formulario (RNF-096).</td></tr>
 </tbody>
