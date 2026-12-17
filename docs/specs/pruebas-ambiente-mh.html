@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.1.</strong> Ninguna de estas pruebas se ha ejecutado todavía. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.2.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. Las demás siguen pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -52,13 +52,13 @@ td.r{white-space:nowrap;font-weight:500}
 <table>
 <thead><tr><th>Prueba</th><th>Qué se prueba</th><th>Reglas</th><th>Bloquea</th><th>Estado</th></tr></thead>
 <tbody>
-<tr><td><a href="#pmh-01">PMH-01</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un código que el MH nunca recibió</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-02">PMH-02</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un DTE rechazado</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-01">PMH-01</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un código que el MH nunca recibió</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-02">PMH-02</a> <span class="badge warn">Imprescindible</span></td><td>Consulta de un DTE rechazado</td><td>R1, R2</td><td>Reintentos, contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-03">PMH-03</a></td><td>Consulta de un DTE sellado</td><td>R1</td><td>Reintentos</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-18">PMH-18</a></td><td>Envío cortado antes de recibir la respuesta</td><td>R1, R2</td><td>Reintentos</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-04">PMH-04</a> <span class="badge warn">Imprescindible</span></td><td>Regeneración con el mismo código y número</td><td>R2</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-05">PMH-05</a> <span class="badge warn">Imprescindible</span></td><td>Versión de contingencia de un DTE que el MH ya selló</td><td>R2</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-06">PMH-06</a> <span class="badge warn">Imprescindible</span></td><td>Evento con inicio anterior al momento del envío</td><td>R2, R3</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-04">PMH-04</a> <span class="badge warn">Imprescindible</span></td><td>Regeneración con el mismo código y número</td><td>R2</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-05">PMH-05</a> <span class="badge warn">Imprescindible</span></td><td>Versión de contingencia de un DTE que el MH ya selló</td><td>R2</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-06">PMH-06</a> <span class="badge warn">Imprescindible</span></td><td>Evento con inicio anterior al momento del envío</td><td>R2, R3</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-07">PMH-07</a></td><td>DTE fuera del período o no informado en el evento</td><td>R3, R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-08">PMH-08</a></td><td>Lote con un defecto general</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-09">PMH-09</a></td><td>DTE de contingencia enviado uno a uno</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
@@ -70,6 +70,22 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-17">PMH-17</a></td><td>DTE de contingencia omitido en el evento</td><td>R7</td><td>Ninguno (documental)</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-13">PMH-13</a></td><td>Llamada de prueba de conexión cada 15 minutos</td><td>R8</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+</tbody>
+</table>
+
+<h2 id="como-responde">Cómo responde el MH</h2>
+<p>Lo observado en las pruebas ejecutadas. El código HTTP no basta para saber el resultado: el conector clasifica cada respuesta por el campo <code>estado</code> y por la presencia de <code>selloRecibido</code>.</p>
+<table>
+<thead><tr><th>Servicio</th><th>Caso</th><th>HTTP</th><th>Cuerpo</th><th>Prueba</th></tr></thead>
+<tbody>
+<tr><td><code>recepciondte</code></td><td>Aceptado</td><td>200</td><td><code>estado</code> PROCESADO, <code>codigoMsg</code> 001, con sello.</td><td>PMH-02</td></tr>
+<tr><td><code>recepciondte</code></td><td>Rechazado</td><td>400</td><td><code>estado</code> RECHAZADO, <code>codigoMsg</code> del error (por ejemplo, 020 «[resumen.totalPagar] CALCULO INCORRECTO»), sin sello.</td><td>PMH-02</td></tr>
+<tr><td><code>consultadte</code></td><td>El MH tiene el DTE</td><td>202</td><td>El mismo <code>estado</code>, <code>codigoMsg</code>, sello y <code>fhProcesamiento</code> de la respuesta de recepción, sea PROCESADO o RECHAZADO.</td><td>PMH-02, 04</td></tr>
+<tr><td><code>consultadte</code></td><td>El MH no lo tiene</td><td>400</td><td><code>estado</code> null, <code>codigoMsg</code> 999 «No se encontro ningun registro que coincida», sin sello.</td><td>PMH-01</td></tr>
+<tr><td><code>contingencia</code></td><td>Evento aceptado</td><td>200</td><td><code>estado</code> RECIBIDO, <code>mensaje</code> «Evento recibido», con sello. Usa <code>mensaje</code> y <code>fechaHora</code> en lugar de <code>descripcionMsg</code> y <code>fhProcesamiento</code>.</td><td>PMH-04, 06</td></tr>
+<tr><td><code>contingencia</code></td><td>Evento rechazado</td><td><strong>200</strong></td><td><code>estado</code> RECHAZADO, <code>mensaje</code> «Validaciones no superadas», sin sello y sin <code>codigoMsg</code>. La causa solo aparece como texto en <code>observaciones</code>.</td><td>PMH-05</td></tr>
+<tr><td><code>recepcionlote</code></td><td>Lote recibido</td><td>200</td><td><code>estado</code> RECIBIDO, <code>codigoMsg</code> 001 «LOTE RECIBIDO» y <code>codigoLote</code>.</td><td>PMH-04, 06</td></tr>
+<tr><td><code>consultadtelote</code></td><td>Lote procesado</td><td>202</td><td>Listas <code>procesados</code> y <code>rechazados</code>; cada elemento tiene la forma de la respuesta de recepción e <code>index</code>, su posición en el lote. En las pruebas, el resultado ya estaba disponible a los 5 segundos.</td><td>PMH-04, 06</td></tr>
 </tbody>
 </table>
 
@@ -103,6 +119,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. No se distingue</td><td>La consulta no puede confirmar que el MH no tiene el documento. La regla de regeneración única no se puede cumplir tal como está escrita: el DTE no se regenera automáticamente; queda en un estado de espera de confirmación con aviso al administrador, y se consulta por escrito al MH cómo proceder.</td><td>RNF-023 y RF-130: cambiar la condición de regeneración. Diagrama de estados: estado nuevo de espera de confirmación. Secuencias de reintentos y contingencia. Arquitectura: alerta y tarea para el administrador.</td></tr>
 </tbody>
 </table>
+<p><strong>Resultado observado (16 dic 2026): A.</strong> Con tipo 01 y con tipo 03 el MH respondió HTTP 400, <code>estado</code> null y <code>codigoMsg</code> 999 «No se encontro ningun registro que coincida». Un rechazo trae <code>estado</code> RECHAZADO y otro <code>codigoMsg</code> (PMH-02), así que <em>no lo tiene</em> se reconoce por <code>estado</code> null con <code>codigoMsg</code> 999.</p>
 </section>
 
 <section class="prueba" id="pmh-02">
@@ -124,6 +141,7 @@ td.r{white-space:nowrap;font-weight:500}
 </tbody>
 </table>
 <p>Si el paso 3 no se sella con el mismo código, RF-009 no se puede cumplir como está escrito y se revisa con el MH.</p>
+<p><strong>Resultado observado (16 dic 2026): A.</strong> El paso 1 respondió HTTP 400, RECHAZADO, <code>codigoMsg</code> 020 «[resumen.totalPagar] CALCULO INCORRECTO». La consulta del paso 2 repitió el mismo estado, código y mensaje con HTTP 202. En el paso 3, el DTE corregido con el mismo código de generación y número de control se selló, y la consulta posterior devolvió el mismo sello y <code>fhProcesamiento</code> (evidencia también para PMH-03, que sigue pendiente como prueba propia).</p>
 </section>
 
 <section class="prueba" id="pmh-03">
@@ -180,6 +198,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. Rechazo por fecha y hora</td><td>El problema es el período, no la identidad. Se resuelve con PMH-06.</td><td>Según PMH-06.</td></tr>
 </tbody>
 </table>
+<p><strong>Resultado observado (16 dic 2026): A.</strong> El evento se selló (HTTP 200, RECIBIDO). El lote respondió «LOTE RECIBIDO», <code>consultadtelote</code> devolvió el DTE regenerado en <code>procesados</code> con sello, y <code>consultadte</code> lo devolvió PROCESADO. El DTE conservó el código de generación, el número de control y la fecha y hora de emisión del JSON previo, que nunca se transmitió.</p>
 </section>
 
 <section class="prueba" id="pmh-05">
@@ -200,6 +219,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. Se sellan ambos</td><td>El MH acepta dos versiones del mismo código. La consulta previa al evento se vuelve un control crítico, sin el cual el conector produciría un duplicado. Se informa al MH.</td><td>Lo mismo que en A, marcando la consulta previa como obligatoria y bloqueante. RNF-023.</td></tr>
 </tbody>
 </table>
+<p><strong>Resultado observado (16 dic 2026): A.</strong> El MH rechazó el evento: HTTP 200, <code>estado</code> RECHAZADO, <code>mensaje</code> «Validaciones no superadas», sin sello ni <code>codigoMsg</code>, y en <code>observaciones</code> «El codigo generacion: …, ya existe» y «Error de validacion». No llegó al código 004 esperado. El DTE original siguió PROCESADO con su sello. Como el rechazo llega con HTTP 200 y sin código, el conector lo reconoce por <code>estado</code> y no puede basar decisiones en el texto de las observaciones: la consulta previa al evento es la que evita el rechazo.</p>
 </section>
 
 <section class="prueba" id="pmh-06">
@@ -219,6 +239,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. No acepta inicio en el pasado</td><td>El DTE regenerado siempre toma la fecha y hora de la regeneración, y el inicio de la contingencia es ese momento.</td><td>Lo mismo que en B.</td></tr>
 </tbody>
 </table>
+<p><strong>Resultado observado (16 dic 2026): A.</strong> Con inicio 6 horas antes y 24 horas antes del envío, el evento se selló y el DTE, emitido 10 minutos después del inicio, quedó sellado en el lote. No se probaron inicios de más de 24 horas, así que no se sabe si hay un límite de antigüedad mayor.</p>
 </section>
 
 <section class="prueba" id="pmh-07">
