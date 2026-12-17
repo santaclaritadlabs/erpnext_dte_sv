@@ -117,7 +117,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <p>Cada campo visible se diseñó con las cinco preguntas del <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a> (RNF-090). En las tablas, <em>Quién y cuándo</em> responde si una persona lo llena y cuándo; <em>Término y ayuda</em>, si conoce el término y qué texto de ayuda lo explica; <em>Confusión y validación</em>, qué tan fácil es llenarlo, en qué se puede equivocar y qué se valida.</p>
 
 <h3>Emisor DTE</h3>
-<p>Un registro por compañía de ERPNext que emite DTE (RF-176). Se identifica con el nombre de la compañía, así la factura encuentra su emisor sin otro dato. Secciones: <em>Empresa</em>, <em>Ambiente y credenciales</em>, <em>Tipos de DTE</em>, <em>Correlativo</em>.</p>
+<p>Un registro por compañía de ERPNext que emite DTE (RF-176). Se identifica con el nombre de la compañía, así la factura encuentra su emisor sin otro dato. Si la empresa cambia su razón social y la compañía se renombra en ERPNext, el emisor y su correlativo se renombran con ella y la numeración sigue; lo que identifica a la empresa ante el MH es su NIT, que no cambia. Fusionar una compañía con emisor en otra no se permite. Secciones: <em>Empresa</em>, <em>Ambiente y credenciales</em>, <em>Tipos de DTE</em>, <em>Correlativo</em>.</p>
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
 <tbody>
@@ -304,7 +304,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <p>El <em>documento de origen</em> es el documento de ERPNext que, al validarse, genera el DTE: normalmente la factura de venta. No se configura aquí, sino en el Emisor DTE, tabla «Tipos de DTE», columna «Se emite desde». Cada fila dice «este tipo de DTE sale de este documento».</p>
 <ol>
 <li><strong>Configuración, una vez.</strong> El administrador DTE pone en su emisor la fila «01 · Factura, se emite desde Factura de venta».</li>
-<li><strong>Lo que hace la app al guardar.</strong> Agrega al formulario de la factura de venta una sección «Facturación electrónica (MH)» con los cuatro campos de esta tabla. Si después se agrega una fila con la factura de punto de venta, esa recibe la misma sección.</li>
+<li><strong>Dónde aparece la sección.</strong> La app agrega a la factura de venta y a la factura de punto de venta una sección «Facturación electrónica (MH)» con los cuatro campos de esta tabla, al instalarse y en cada migración. La sección se muestra solo si el emisor activo de la empresa emite algún tipo de DTE desde ese documento.</li>
 <li><strong>Al facturar.</strong> Quien factura abre una factura de venta como siempre; la sección ya viene llena con los valores propuestos (tipo de DTE, establecimiento, punto de venta y condición) y casi nunca la toca. La sección solo aparece si la empresa de la factura tiene un Emisor DTE activo, y viene plegada cuando los cuatro campos se llenaron solos: muestra en una línea lo elegido («Factura · M001 Casa matriz · P001 Caja 1 · Contado») y se abre con un clic. Se abre sola si falta un valor o hay un error.</li>
 <li><strong>Al validar.</strong> Se comprueba que los cuatro campos estén completos y sean coherentes. La emisión y transmisión del DTE las agrega la parte que emite la factura de punta a punta.</li>
 </ol>
