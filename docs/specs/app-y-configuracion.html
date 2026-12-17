@@ -52,7 +52,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Actualizar</td><td>Con cada <code>bench migrate</code> se vuelven a sincronizar los catálogos y los campos agregados. Es idempotente: correrlo dos veces deja lo mismo.</td></tr>
 <tr><td class="c">Desinstalar</td><td>Antes de desinstalar, la app borra los campos que agregó a ERPNext; Frappe borra sus propios registros. La consola avisa que los datos de esos campos se pierden. Una vez emitidos DTE, desinstalar se trata en la parte de conservación.</td></tr>
 <tr><td class="c">Dependencias</td><td>Ninguna fuera de Frappe y ERPNext en esta parte.</td></tr>
-<tr><td class="c">Historial de cambios</td><td>Los registros de configuración guardan su historial de cambios con el mecanismo de versiones de Frappe: quién cambió qué y cuándo (RNF-052, parte de configuración). Las contraseñas nunca aparecen en ese historial.</td></tr>
+<tr><td class="c">Historial de cambios</td><td>Dos niveles (RNF-052, parte de configuración). <strong>Consulta diaria:</strong> el historial de versiones de Frappe muestra quién cambió qué y cuándo en cada formulario; se activa desde esta entrega. Como un System Manager puede borrarlo, no es la fuente para auditoría. <strong>Auditoría:</strong> cada cambio de configuración se copia también a la bitácora de solo agregar del conector, la misma del registro DTE: ningún rol puede editarla ni borrarla, ni desde los formularios ni desde la API; cada entrada se encadena con la anterior por un hash, el conector verifica la cadena y avisa si se rompe, y la bitácora se copia al archivo externo de 10 años (RNF-042). Esa bitácora se construye junto con el registro DTE, y la copia externa con el archivo; hasta entonces la configuración solo tiene el historial de Frappe. Las contraseñas nunca aparecen en ninguno de los dos.</td></tr>
 </tbody>
 </table>
 
@@ -382,9 +382,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 </ol>
 
 <h2 id="abiertos">Puntos abiertos</h2>
-<ol>
-<li><strong>Bitácora de cambios de configuración.</strong> Esta parte usa el historial de versiones de Frappe, que un System Manager puede borrar. La bitácora de solo agregar del RNF-052 llega con el registro DTE; ahí se decide si los cambios de configuración se copian también a ella.</li>
-</ol>
+<p>No quedan puntos abiertos.</p>
 
 </main>
 </body>
