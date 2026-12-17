@@ -178,28 +178,28 @@ td small,th small{color:var(--sc-muted,inherit)}
 <thead><tr><th>Caso</th><th>Se emite desde</th><th>Puntos de venta</th><th>Qué hace quien factura</th></tr></thead>
 <tbody>
 <tr><td>Sin cajas: todo se factura desde la oficina</td><td>Factura de venta, para cada tipo de DTE</td><td>Uno por establecimiento, con el código que dio el MH y sin perfil de punto de venta</td><td>Nada: la factura lo propone sola porque es el único.</td></tr>
-<tr><td>Con cajas registradoras</td><td>Factura de punto de venta para las ventas en caja, y factura de venta para lo demás (por ejemplo, el crédito fiscal desde la oficina)</td><td>Uno por caja, cada uno ligado a su perfil de punto de venta de ERPNext, más los que use la oficina</td><td>Nada: cada caja usa su punto de venta por su perfil.</td></tr>
+<tr><td>Con cajas registradoras</td><td>Para las ventas en caja, el documento que use el sitio según POS Settings (factura de venta, que es la opción por defecto, o factura de punto de venta); para lo demás, factura de venta</td><td>Uno por caja, cada uno ligado a su perfil de punto de venta de ERPNext, más los que use la oficina</td><td>Nada: cada caja usa su punto de venta por su perfil.</td></tr>
 <tr><td>Varias personas en oficina, cada una con su punto de venta</td><td>Factura de venta</td><td>Uno por persona o canal</td><td>Nada si su usuario tiene un punto de venta por defecto; si no, lo elige de la lista.</td></tr>
 </tbody>
 </table>
-<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. El conector sirve para las dos: con la segunda, basta configurar la factura de venta y el punto de venta se toma del perfil de la caja.</p>
+<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. Es una sola configuración para todo el sitio, no por empresa ni por caja, y por defecto es factura de venta. El conector sirve para las dos: con la factura de venta, basta configurarla en «Se emite desde» y el punto de venta se toma del perfil de la caja; además no hay factura consolidada al cerrar caja. Para que ninguna venta de caja se quede sin DTE, el Emisor DTE muestra un aviso si el sitio usa factura de punto de venta y ningún tipo de DTE del emisor se emite desde ella: «Las ventas de caja de este sitio se guardan como factura de punto de venta, pero esta empresa no emite DTE desde ese documento.»</p>
 <p>Validación: un establecimiento sin puntos de venta activos no aparece en las facturas, y el Emisor DTE avisa «El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él.»</p>
 <p>Para que un usuario tenga su punto de venta propuesto en cada factura se usa el permiso de usuario de Frappe con la opción «Por defecto» sobre el punto de venta. No hace falta un campo nuevo.</p>
 
 <h3 id="correlativo">Correlativo DTE</h3>
-<p>Guarda el último número usado para el número de control DTE-01-M001P001-000000000000001 (RF-003). Hay uno por empresa, tipo de DTE, ejercicio fiscal y, si la numeración es por establecimiento, establecimiento. Nunca uno por punto de venta. El ejercicio fiscal es el año calendario.</p>
+<p>Guarda el último número usado para el número de control DTE-01-M001P001-000000000000001 (RF-003). Hay uno por empresa y ejercicio fiscal o, si la numeración es por establecimiento, uno por establecimiento y ejercicio. La misma serie la usan todos los tipos de DTE: la factura, el crédito fiscal y los demás toman el siguiente número de la misma serie. Nunca hay una serie por tipo de documento ni por punto de venta, porque la NCT 7.1.2 (p. 16) lo prohíbe sin autorización del MH. El ejercicio fiscal es el año calendario.</p>
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th></tr></thead>
 <tbody>
-<tr><td class="c">Empresa, tipo de documento, establecimiento, ejercicio</td><td>Lo que identifica al correlativo. Establecimiento vacío si la numeración es para toda la empresa. La combinación es única.</td></tr>
+<tr><td class="c">Empresa, establecimiento, ejercicio</td><td>Lo que identifica al correlativo. Establecimiento vacío si la numeración es para toda la empresa. La combinación es única.</td></tr>
 <tr><td class="c">Último número usado</td><td>Entero largo (el correlativo llega a 15 dígitos, más de lo que cabe en un entero común). Solo lectura.</td></tr>
 </tbody>
 </table>
 <ul>
-<li><strong>Siguiente número.</strong> Una función recibe empresa, tipo, establecimiento y fecha de emisión; calcula el ejercicio con la hora de El Salvador; crea el correlativo si no existe; lo bloquea dentro de la misma transacción en que se guarda el DTE, suma uno y devuelve el número. Si dos procesos lo piden a la vez, el segundo espera al primero: nunca reciben el mismo número (RNF-007). Si la transacción del DTE se deshace, el número no se consume.</li>
-<li><strong>Año nuevo.</strong> El primer DTE de cada tipo en un año crea un correlativo nuevo que empieza en 1.</li>
+<li><strong>Siguiente número.</strong> Una función recibe empresa, establecimiento y fecha de emisión; calcula el ejercicio con la hora de El Salvador; crea el correlativo si no existe; lo bloquea dentro de la misma transacción en que se guarda el DTE, suma uno y devuelve el número. Si dos procesos lo piden a la vez, el segundo espera al primero: nunca reciben el mismo número (RNF-007). Si la transacción del DTE se deshace, el número no se consume.</li>
+<li><strong>Año nuevo.</strong> El primer DTE del año, sea del tipo que sea, crea un correlativo nuevo que empieza en 1.</li>
 <li><strong>Límite.</strong> Al llegar a 999 999 999 999 999 la función se niega a dar otro número y avisa al administrador.</li>
-<li><strong>Punto de partida.</strong> Si la empresa ya emitía DTE con otro sistema este año, el Administrador DTE crea el correlativo del año a mano con el último número que usó. Solo se permite mientras el conector no haya usado ese correlativo. Ayuda: «Indica el último número de control que emitiste este año con tu sistema anterior para este tipo de documento, para no repetirlo.»</li>
+<li><strong>Punto de partida.</strong> Si la empresa ya emitía DTE con otro sistema este año, el Administrador DTE crea el correlativo del año a mano con el último número que usó. Solo se permite mientras el conector no haya usado ese correlativo. Ayuda: «Indica el último número de control que emitiste este año con tu sistema anterior, para no repetirlo.»</li>
 </ul>
 <p>En esta parte la función se construye y se prueba sola; la usa la parte que emite la factura.</p>
 
@@ -274,13 +274,14 @@ td small,th small{color:var(--sc-muted,inherit)}
 <p>Al validar (submit) un documento de una empresa con Emisor DTE activo, los cuatro campos son obligatorios. Si falta uno: «Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH).» Lo demás que exige el DTE se valida con la parte que lo emite.</p>
 
 <h2 id="cambios-modelo">Cambios respecto al modelo de datos</h2>
-<p>Al detallar los campos aparecieron cuatro ajustes al <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>. Si se aprueban, la página del modelo se corrige en el mismo cambio que esta especificación.</p>
+<p>Al detallar los campos aparecieron cinco ajustes al <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>. Si se aprueban, la página del modelo se corrige en el mismo cambio que esta especificación.</p>
 <table>
 <thead><tr><th>Modelo actual</th><th>Cambio</th><th>Por qué</th></tr></thead>
 <tbody>
 <tr><td>El punto de venta es una tabla dentro del establecimiento.</td><td>Es un registro propio, vinculado a su establecimiento.</td><td>La factura tiene que elegir un punto de venta de una lista filtrada, y en Frappe un campo de vínculo apunta a registros propios con sus permisos; una fila de tabla no se puede elegir así.</td></tr>
 <tr><td>El certificado de firma se guarda como archivo privado.</td><td>Se guarda cifrado, como las contraseñas, y el archivo subido se borra.</td><td>El RNF-050 pide guardar cifrado el certificado. Un archivo privado de Frappe no está cifrado y queda en las copias de los archivos del sitio.</td></tr>
 <tr><td>El país de ERPNext lleva un campo con su código del MH.</td><td>No se agrega campo: se usa el código ISO que ya trae el país de ERPNext.</td><td>El catálogo de países del MH usa los códigos ISO de dos letras («SV»), los mismos que ERPNext guarda en cada país. Los 249 códigos del catálogo existen en la lista de países de ERPNext v16; ERPNext solo tiene uno más, Kosovo, que el MH no incluye. Si un país no tiene un código del catálogo, el conector lo dice al emitir y nombra el país.</td></tr>
+<tr><td>Hay un correlativo por tipo de DTE.</td><td>Una sola serie para todos los tipos, por empresa o por establecimiento según elija el emisor.</td><td>La NCT 7.1.2 (p. 16) prohíbe numerar por tipo de documento sin autorización del MH. El RF-003 se precisa en el mismo cambio.</td></tr>
 <tr><td>El establecimiento y el punto de venta llevan un código.</td><td>Llevan dos: el asignado por el MH, obligatorio, y uno interno, opcional.</td><td>El número de control y los eventos usan el código que asigna el MH (Anexo IV, campo 5, p. 102; Anexo V, campos 24 y 26, p. 125). El DTE lleva además, como dato informativo y opcional, el código interno del contribuyente (campos <code>codEstable</code> y <code>codPuntoVenta</code>).</td></tr>
 </tbody>
 </table>
@@ -292,6 +293,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>: instalación de la app, Emisor DTE, códigos del MH y códigos internos de establecimientos y puntos de venta, alcance de la numeración y punto de partida del correlativo.</li>
 <li><a href="../01-requisitos/no-funcionales.html">Requisitos no funcionales</a>, sección Mantenibilidad: requisito nuevo <strong>RNF-084</strong>. «Antes de declarar soportada una versión de ERPNext o Frappe, incluidas las actualizaciones menores, ejecutar contra ella las pruebas de compatibilidad del conector. Si una falla, la versión no se declara soportada. La documentación de instalación indica que un sitio que emite DTE no se actualiza a una versión no declarada.»</li>
 <li>RNF-081 se amplía: «La calidad de las pruebas de la lógica de reglas se mide con pruebas de mutación; cada mutante sobreviviente se elimina con una prueba o se justifica.»</li>
+<li>RF-003 se precisa: «El correlativo es centralizado o por establecimiento, según configure cada emisor, y lo comparten todos los tipos de DTE: no se lleva por tipo de documento ni por punto de venta.» La página de instalación, que hoy dice «un correlativo por tipo de DTE», se corrige igual.</li>
 <li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>, apartado nuevo «Antes de actualizar ERPNext»: qué versiones están declaradas y por qué no conviene actualizar a otra.</li>
 </ul>
 
@@ -304,7 +306,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Sincronización de catálogos</td><td>Con un archivo de datos de prueba: un valor nuevo se agrega, un nombre cambiado se actualiza, un valor retirado queda no vigente y no se borra.</td></tr>
 <tr><td class="c">Jerarquía geográfica</td><td>Todo distrito tiene municipio y todo municipio tiene departamento; elegir un distrito completa sus padres; una combinación incorrecta se rechaza con el mensaje especificado.</td></tr>
 <tr><td class="c">Correlativo concurrente</td><td>Dos procesos que piden número a la vez reciben números distintos y consecutivos.</td></tr>
-<tr><td class="c">Correlativo por alcance y año</td><td>Centralizado: dos establecimientos comparten la serie. Por establecimiento: series separadas. Un documento del 1 de enero (hora de El Salvador) empieza en 1. El límite de 15 dígitos se respeta. Una transacción deshecha no consume número.</td></tr>
+<tr><td class="c">Correlativo por alcance y año</td><td>Centralizado: dos establecimientos comparten la serie. Por establecimiento: series separadas. Una factura y un crédito fiscal seguidos reciben números consecutivos de la misma serie. Un documento del 1 de enero (hora de El Salvador) empieza en 1. El límite de 15 dígitos se respeta. Una transacción deshecha no consume número.</td></tr>
 <tr><td class="c">Punto de partida y cambio de alcance</td><td>El correlativo manual solo se acepta antes del primer uso; el alcance no cambia con números usados en el año.</td></tr>
 <tr><td class="c">Validaciones de configuración</td><td>Código del MH con formato incorrecto, códigos repetidos, punto de venta de otro establecimiento, tipo de DTE no soportado, compañía con dos emisores: cada caso con su mensaje.</td></tr>
 <tr><td class="c">Formatos</td><td>NIT de 14 y de 9 dígitos, DUI, NRC con y sin guion: aceptados; formatos incorrectos rechazados con su mensaje.</td></tr>
@@ -320,7 +322,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <table>
 <thead><tr><th>Prueba</th><th>Qué comprueba</th><th>Si falla</th></tr></thead>
 <tbody>
-<tr><td class="c">CMP-01 <span class="badge warn">Crítica</span></td><td>Cierre de caja real: ventas en caja, cierre y consolidación hechos por ERPNext. Cada venta tiene su DTE; la factura de venta y la nota de crédito consolidadas no muestran la sección del MH ni generan DTE; cada una de las dos señales (marca y vínculo con el registro de consolidación) basta por sí sola.</td><td>Riesgo de transmitir al MH ventas duplicadas. No se actualiza.</td></tr>
+<tr><td class="c">CMP-01 <span class="badge warn">Crítica</span></td><td>Cierre de caja real, con el sitio configurado para guardar las ventas de caja como factura de punto de venta (el único modo en que ERPNext consolida): ventas en caja, cierre y consolidación hechos por ERPNext. Cada venta tiene su DTE; la factura de venta y la nota de crédito consolidadas no muestran la sección del MH ni generan DTE; cada una de las dos señales (marca y vínculo con el registro de consolidación) basta por sí sola.</td><td>Riesgo de transmitir al MH ventas duplicadas. No se actualiza.</td></tr>
 <tr><td class="c">CMP-02</td><td>Los campos de ERPNext que el conector usa siguen existiendo con el mismo nombre y tipo (identificación fiscal, tipo de cliente, código del país, marca de consolidación, perfil de punto de venta, entre otros), y los campos que agrega la app se instalan sin error.</td><td>Datos que faltarían en el DTE o fallos al instalar. No se actualiza.</td></tr>
 <tr><td class="c">CMP-03</td><td>Cada código del catálogo de países del MH existe como código de un país de ERPNext.</td><td>Un receptor del exterior no se podría emitir. Se agrega la equivalencia antes de actualizar.</td></tr>
 </tbody>
@@ -351,7 +353,6 @@ td small,th small{color:var(--sc-muted,inherit)}
 <h2 id="abiertos">Puntos abiertos</h2>
 <ol>
 <li><strong>Cómo obtiene el emisor los códigos del MH.</strong> La Normativa dice que el MH asigna los códigos de establecimiento y de punto de venta, pero no dice dónde los consulta el emisor. Afecta solo al texto de ayuda de esos campos.</li>
-<li><strong>Numeración por tipo de documento.</strong> La NCT 7.1.2 (p. 16) dice que la numeración no puede asignarse «por Punto de Ventas o por tipo de documento» sin autorización del MH. Esta especificación lleva un correlativo por tipo de DTE, como el RF-003 y el modelo de datos. Una sola serie para todos los tipos cumple con cualquier lectura de esa regla; una serie por tipo solo cumple si el MH la interpreta de otra forma.</li>
 <li><strong>DTE de diciembre transmitido en enero.</strong> La función calcula el ejercicio con la fecha de emisión. Hay una orientación no oficial, atribuida al soporte del MH, de que un DTE de diciembre transmitido en enero use la serie del año nuevo. Se confirma en el ambiente de pruebas o con el MH antes de construir la emisión.</li>
 <li><strong>Bitácora de cambios de configuración.</strong> Esta parte usa el historial de versiones de Frappe, que un System Manager puede borrar. La bitácora de solo agregar del RNF-052 llega con el registro DTE; ahí se decide si los cambios de configuración se copian también a ella.</li>
 </ol>
