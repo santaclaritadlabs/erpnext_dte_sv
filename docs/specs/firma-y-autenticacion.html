@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: firma y autenticación · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<style>
+/* Página ancha: las tablas de campos ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-006</p>
+<h1>Firma y autenticación</h1>
+<p class="nota"><strong>Versión de trabajo 0.1, en revisión.</strong> Es la segunda parte del conector que se construye y se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005). Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio.</p>
+
+<p class="lead">Esta parte le da al conector lo que necesita para hablar con el MH en nombre de cada emisor: lee y valida el certificado de firma, firma documentos en formato JWS con el algoritmo RS512, obtiene el token de autenticación y lo reutiliza mientras está vigente. También protege las credenciales con la segunda capa de cifrado opcional, ata la configuración al sitio donde se autorizó y avisa al administrador cuando el MH rechaza las credenciales o el certificado está por vencer. Todavía no transmite ningún DTE: la factura de punta a punta usa lo que entrega esta parte.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-005, RF-006, RF-018, RF-172 (se precisa), RNF-002, RNF-003, RNF-004, RNF-010, RNF-011, RNF-013 (se precisa), RNF-015, RNF-017, RNF-036, RNF-050, RNF-051, RNF-058, RNF-070, RNF-081 (pruebas de la firma), RNF-096. Cubre en parte el RNF-052: los cambios de esta parte quedan en el historial de versiones de Frappe hasta que exista la bitácora de solo agregar.</dd>
+<dt>Se basa en</dt><dd><a href="app-y-configuracion.html">ESP-005</a> (Emisor DTE, credenciales cifradas, rol Administrador DTE), <a href="../04-secuencias/emision.html">secuencia de emisión</a> (pasos de firma y autenticación) e <a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a> (protección adicional de las credenciales).</dd>
+<dt>Fuentes del MH</dt><dd>Manual Tecnológico v2.0 (MT): 1.1 Autenticación para API, 2 Solución de firma electrónica, 4.1 Servicio de autenticación (p. 16 a 18) y 6.4 seguridad de la comunicación. Normativa de Cumplimiento v2.0 (NCT) 8 y Anexo I 2 y 6.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Formato del certificado, firma y token, con el certificado y las credenciales de pruebas de un emisor (ver <a href="#verificado">Lo que se comprobó</a>).</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16, como ESP-005.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: la firma del conector es idéntica, byte a byte, a una firma que el MH ya aceptó y selló, y el conector obtiene un token del ambiente de pruebas. Además pasan las <a href="#pruebas">pruebas automáticas</a>.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte</th></tr></thead>
+<tbody>
+<tr><td>Lectura y validación del certificado del MH al cargarlo y antes de cada firma: NIT, contraseña de la llave privada, vigencia y llave legible.</td><td>Construir el JSON de cada tipo de DTE y validarlo contra el esquema (parte de la factura de punta a punta y siguientes).</td></tr>
+<tr><td>Función que firma un documento JSON y devuelve el JWS compacto.</td><td>Guardar el JSON firmado, su hash y la respuesta del MH (parte de la factura de punta a punta).</td></tr>
+<tr><td>Autenticación con el MH, token guardado cifrado y reutilizado, renovación al vencer o ante un error de token.</td><td>Transmitir, consultar y reenviar DTE; tiempos de espera y política de reintentos del MT 3.3 (partes de la factura y de reintentos y contingencia).</td></tr>
+<tr><td>Bloqueo de envíos cuando el MH rechaza las credenciales (RNF-017) y aviso al administrador.</td><td>Dejar los DTE en Pendiente mientras dura el bloqueo: lo hace la parte que los transmite, usando el bloqueo de esta parte.</td></tr>
+<tr><td>Segunda capa de cifrado con llave fuera del sitio, opciones «variable de entorno» y «ninguna» (RNF-058).</td><td>Opción «servicio de gestión de llaves (KMS)» del RNF-058: se construye en una entrega propia, cuando un emisor la necesite. Hasta entonces la lista no la ofrece.</td></tr>
+<tr><td>Sitio autorizado (RNF-036): el conector no se autentica ni entrega el token desde una copia del sitio.</td><td>Avisos por correo: se suman cuando exista el envío de correo del conector. Aquí los avisos son notificaciones dentro de ERPNext y registros de error.</td></tr>
+<tr><td>Botón «Probar conexión» y estado de la conexión en el Emisor DTE.</td><td>Bitácora de solo agregar con cadena de hash (RNF-052): llega con el registro DTE. Hasta entonces, los cambios quedan en el historial de versiones de Frappe.</td></tr>
+<tr><td>Aviso antes de que venza el certificado (RF-172).</td><td>Indicador de conexión en el panel de auditoría (RF-177).</td></tr>
+</tbody>
+</table>
+
+<h2 id="verificado">Lo que se comprobó antes de especificar</h2>
+<p>Los manuales del MH describen el firmador oficial en Java y el servicio de autenticación, pero no el formato del archivo de certificado ni la duración real del token de pruebas. Esto se comprobó con el certificado y las credenciales de pruebas de un emisor, sin mostrar ni copiar ningún secreto:</p>
+<table>
+<thead><tr><th>Qué</th><th>Resultado</th><th>Qué decide en esta especificación</th></tr></thead>
+<tbody>
+<tr><td class="c">Formato del certificado</td><td>El archivo <code>.crt</code> que entrega el MH no es un certificado X.509 sino un XML con raíz <code>CertificadoMH</code>, de unos 6 KB y sin declaración XML. Trae el NIT del emisor (<code>nit</code>), la llave pública (<code>publicKey</code>), la llave privada (<code>privateKey</code>), las marcas <code>activo</code> y <code>verificado</code>, una fecha de baja (<code>fechaDebaja</code>, vacía) y, en <code>certificado/basicEstructure/validity</code>, el inicio y el fin de la vigencia (5 años en el certificado revisado).</td><td>Cómo se lee y qué se valida al cargarlo. La vigencia permite avisar antes del vencimiento (RF-172).</td></tr>
+<tr><td class="c">Llave privada</td><td><code>privateKey/encodied</code> es una llave RSA de 2048 bits en formato PKCS#8, codificada en Base64 y <strong>sin cifrar</strong>. Corresponde a la llave pública del mismo archivo.</td><td>La contraseña de la llave no descifra nada: el archivo solo basta para firmar. Por eso el certificado se trata como un secreto igual que las contraseñas (RNF-050) y la guía de instalación pide borrar las copias locales después de cargarlo.</td></tr>
+<tr><td class="c">Contraseña de la llave</td><td><code>privateKey/clave</code> es el SHA-512, en hexadecimal, de la contraseña de la llave privada. Es la comprobación que hace el firmador oficial cuando recibe <code>passwordPri</code> (MT 2, p. 11).</td><td>El conector comprueba la contraseña de la misma forma: al cargarla, con un mensaje inmediato si no corresponde, y antes de cada firma.</td></tr>
+<tr><td class="c">Firma aceptada por el MH</td><td>En las pruebas de <a href="pruebas-ambiente-mh.html">ESP-001</a> el MH selló DTE y eventos firmados en Python con: encabezado <code>{"alg":"RS512"}</code>, contenido JSON en UTF-8 y firma RSA PKCS#1 v1.5 con SHA-512, en formato JWS compacto.</td><td>El algoritmo de firma. Como esa firma es determinista, el mismo contenido con la misma llave produce el mismo JWS byte a byte: así se define la firma de referencia.</td></tr>
+<tr><td class="c">Respuesta de autenticación</td><td>HTTP 200 sobre TLS 1.3. <code>status</code> «OK»; <code>body.token</code> ya empieza con «Bearer » (con espacio); <code>body.tokenType</code> «Bearer». El token es un JWT cuyo contenido trae <code>iat</code> y <code>exp</code>.</td><td>El token se envía tal cual en el encabezado Authorization. Su vencimiento se toma de <code>exp</code>.</td></tr>
+<tr><td class="c">Duración del token de pruebas</td><td><strong>24 horas</strong> (<code>exp</code> − <code>iat</code>). El MT 3 dice 48 horas en pruebas y 24 en producción.</td><td>El RNF-013 se precisa: el vencimiento siempre sale del token, y si no lo trae se usan 24 horas en ambos ambientes.</td></tr>
+<tr><td class="c">Respuesta a credenciales incorrectas</td><td>No se probó: un intento fallido con el usuario real cuenta para su bloqueo (MT 1.1). El MT 4.1 documenta un error controlado con HTTP 200 (<code>status</code> «ERROR» y un mensaje) y un ejemplo con «Unauthorized».</td><td>La clasificación de la respuesta no depende del código HTTP sino de que haya token (ver <a href="#respuestas">Respuestas de la autenticación</a>). Se confirma en la prueba de aceptación con un usuario inexistente.</td></tr>
+</tbody>
+</table>
+
+<h2 id="certificado">Certificado de firma</h2>
+<p>ESP-005 ya guarda el contenido del certificado cifrado y borra el archivo subido. Esta parte agrega la lectura y las validaciones. Se validan al guardar el Emisor DTE cuando cambia el certificado o la contraseña de la llave privada, y otra vez antes de cada firma, porque la empresa puede cambiar su NIT o el certificado puede vencer.</p>
+<p>Cada validación tiene un código estable y un único texto, el mismo en el formulario, en la API y en las pruebas (RNF-096). El certificado no se guarda si falla alguna.</p>
+<table>
+<thead><tr><th>Código</th><th>Qué se comprueba</th><th>Texto exacto si falla</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CERT-01</td><td>El archivo pesa hasta 32 KB, es un XML sin declaración de tipo de documento (<code>DOCTYPE</code>) y su raíz es <code>CertificadoMH</code> con <code>nit</code>, <code>privateKey/encodied</code>, <code>privateKey/clave</code> y la vigencia.</td><td>«[DTE-CERT-01] Este archivo no parece un certificado del MH. Descarga el archivo .crt del portal del MH para este NIT y vuelve a cargarlo.»</td></tr>
+<tr><td class="c">DTE-CERT-02</td><td>El NIT del certificado es el NIT de la empresa, sin guiones.</td><td>«[DTE-CERT-02] Este certificado es del NIT &lt;NIT del certificado&gt; y la empresa &lt;empresa&gt; tiene el NIT &lt;NIT de la empresa&gt;. Carga el certificado de esta empresa.»</td></tr>
+<tr><td class="c">DTE-CERT-03</td><td>La llave privada se lee como RSA PKCS#8 sin cifrar, de al menos 2048 bits, y corresponde a la llave pública del archivo.</td><td>«[DTE-CERT-03] La llave privada de este certificado no se puede leer o no corresponde a su llave pública. Descarga el certificado de nuevo del portal del MH.»</td></tr>
+<tr><td class="c">DTE-CERT-04</td><td>El SHA-512 de la contraseña de la llave privada coincide con <code>privateKey/clave</code>. Se comprueba aunque solo cambie la contraseña.</td><td>«[DTE-CERT-04] La contraseña de la llave privada no corresponde a este certificado. Es la que pusiste al generar el certificado en el portal del MH, distinta de la contraseña de la API.»</td></tr>
+<tr><td class="c">DTE-CERT-05</td><td>Hoy (hora de El Salvador) está dentro de la vigencia del certificado, <code>activo</code> no es falso y <code>fechaDebaja</code> está vacía.</td><td>Vencido: «[DTE-CERT-05] Este certificado venció el &lt;fecha&gt;. Genera uno nuevo en el portal del MH y cárgalo aquí.» Dado de baja: «[DTE-CERT-05] El MH dio de baja este certificado. Genera uno nuevo en el portal del MH y cárgalo aquí.»</td></tr>
+</tbody>
+</table>
+<p>Si todo está bien, el campo de solo lectura del certificado pasa a decir, por ejemplo: «Certificado cargado el 17/12/2026 (06141234567890.crt) · NIT 0614-123456-789-0 · vence el 27/06/2031».</p>
+<p>Del archivo solo se usan los elementos de la tabla. El conector no interpreta el resto (<code>verificado</code>, <code>fechaVerificacion</code>, extensiones), porque no cambian la firma y el MH no documenta su significado.</p>
+
+<h3 id="vencimiento">Aviso antes del vencimiento (RF-172)</h3>
+<p>Un trabajo diario revisa la vigencia del certificado de cada Emisor DTE activo y avisa a los administradores DTE cuando faltan 30, 15, 7 y 1 días, una vez en cada umbral. Desde los 30 días, el formulario del Emisor DTE muestra arriba: «El certificado de firma vence el &lt;fecha&gt; (en &lt;n&gt; días). Genera uno nuevo en el portal del MH y cárgalo aquí antes de esa fecha.» Vencido, el conector no firma (DTE-CERT-05) y avisa una vez.</p>
+<p>La contraseña de la API no tiene fecha de vencimiento conocida: el MT 1.1 dice que no vence y solo cambia cuando el emisor la cambia. Si aun así el MH responde «contraseña expirada» (código 103 del MT 4.1), se trata como cualquier rechazo de credenciales, con un texto propio. El RF-172 se precisa en ese sentido.</p>
+
+<h2 id="firma">Firma</h2>
+<p>La firma la usan las partes que construyen documentos. Esta parte entrega una sola función: recibe el Emisor DTE y el contenido JSON exacto, en bytes, y devuelve el JWS compacto como texto.</p>
+<table>
+<thead><tr><th>Aspecto</th><th>Especificación</th></tr></thead>
+<tbody>
+<tr><td class="c">Entrada</td><td>Los bytes del JSON tal como se van a guardar (RNF-040): UTF-8, sin espacios ni saltos de línea sobrantes (RNF-012). La función firma esos bytes sin volver a serializarlos, para que lo guardado y lo firmado sean idénticos. Quien construye el JSON lo serializa con <code>json.dumps(…, ensure_ascii=False, separators=(",", ":"))</code> codificado en UTF-8.</td></tr>
+<tr><td class="c">Encabezado</td><td>Exactamente <code>{"alg":"RS512"}</code>, sin otros campos, igual que el firmador oficial (MT 2, p. 11 y 12).</td></tr>
+<tr><td class="c">Algoritmo</td><td>JWS compacto: <code>base64url(encabezado) + "." + base64url(contenido) + "." + base64url(firma)</code>, sin relleno <code>=</code>. Firma RSA PKCS#1 v1.5 con SHA-512 sobre los dos primeros tramos (RNF-003).</td></tr>
+<tr><td class="c">Antes de firmar</td><td>Comprueba, en este orden: la llave externa si el emisor la configuró (ver <a href="#llave-externa">Protección adicional</a>), DTE-CERT-02, DTE-CERT-04 y DTE-CERT-05. Si una falla, no firma y lanza un error con el mismo código y texto. La parte que llama decide qué estado toma el DTE.</td></tr>
+<tr><td class="c">Llave en memoria</td><td>Se descifra para cada firma y no se guarda en ninguna caché ni variable global. Descifrar y firmar toma milisegundos, así que no afecta el RNF-070.</td></tr>
+<tr><td class="c">Bibliotecas</td><td><code>cryptography</code>, que Frappe ya instala. Ninguna dependencia nueva, ni Java ni servicios externos (RNF-002).</td></tr>
+<tr><td class="c">Ambiente</td><td>La firma es la misma en pruebas y en producción: lo que cambia es el certificado cargado (ver <a href="#ambiente">Cambio de ambiente</a>).</td></tr>
+</tbody>
+</table>
+
+<h2 id="autenticacion">Autenticación y token</h2>
+<p>Las partes que transmiten piden el token a esta parte y nunca llaman al servicio de autenticación por su cuenta. Así hay un solo lugar donde se aplican el sitio autorizado, la llave externa y el bloqueo por credenciales rechazadas.</p>
+<table>
+<thead><tr><th>Aspecto</th><th>Especificación</th></tr></thead>
+<tbody>
+<tr><td class="c">Petición</td><td><code>POST /seguridad/auth</code> a la URL del ambiente del emisor (MT 4.1, p. 16): pruebas <code>https://apitest.dtes.mh.gob.sv</code>, producción <code>https://api.dtes.mh.gob.sv</code>. Cuerpo <code>application/x-www-form-urlencoded</code> con <code>user</code> = usuario de la API (el NIT sin guiones) y <code>pwd</code> = contraseña de la API.</td></tr>
+<tr><td class="c">Cuándo se pide</td><td>Solo cuando no hay token guardado o le quedan menos de 10 minutos, para que no venza a mitad de un envío (RNF-013). También cuando el administrador pulsa «Probar conexión».</td></tr>
+<tr><td class="c">Dónde se guarda</td><td>Cifrado como las contraseñas (RNF-050) y, si el emisor la configuró, con la llave externa. Junto a él, su vencimiento. Guardar el token no crea una versión en el historial del Emisor DTE ni cambia su fecha de modificación, porque no es un cambio de configuración.</td></tr>
+<tr><td class="c">Vencimiento</td><td>El <code>exp</code> del token, leído sin verificar la firma del JWT (el conector no tiene la llave del MH y no la necesita: solo lee la fecha). Si no trae <code>exp</code>, 24 horas desde que se obtuvo.</td></tr>
+<tr><td class="c">Varios trabajadores a la vez</td><td>Un candado por emisor en la base de datos hace que solo un trabajador se autentique a la vez. Los demás esperan y usan el token nuevo, así el MH recibe una sola autenticación aunque venzan a la vez muchos envíos (RNF-073).</td></tr>
+<tr><td class="c">Error de token en otro servicio</td><td>Si un servicio del MH responde que el token es inválido o falta (códigos 107 y 108 del MT 4.1) o con HTTP 401, quien llama descarta el token guardado y pide uno nuevo una sola vez. Si el segundo intento también falla por el token, no insiste: lo trata la parte que transmite.</td></tr>
+<tr><td class="c">Cambio de ambiente o de contraseña</td><td>Borra el token guardado.</td></tr>
+</tbody>
+</table>
+
+<h3 id="respuestas">Respuestas de la autenticación</h3>
+<p>El conector clasifica cada respuesta en una de tres salidas. Lo que decide es si el MH contestó y si entregó un token, no el código HTTP, porque el MH devuelve errores controlados con HTTP 200 (MT 4.1, p. 18).</p>
+<table>
+<thead><tr><th>Salida</th><th>Cuándo</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td class="c">Token</td><td>JSON con <code>status</code> «OK» (sin distinguir mayúsculas) y <code>body.token</code> no vacío.</td><td>Guarda el token y su vencimiento. Si el emisor estaba bloqueado, lo desbloquea.</td></tr>
+<tr><td class="c">Sin respuesta</td><td>Sin conexión, tiempo de espera agotado (30 segundos), error de TLS, HTTP 5xx, una respuesta que no es JSON, o el código 109 («error en generación de token»), que es una falla del MH y no de las credenciales.</td><td>No guarda nada y avisa a quien pidió el token con un error «sin respuesta del MH». No reintenta: los reintentos y la contingencia los decide la parte que transmite. No bloquea al emisor.</td></tr>
+<tr><td class="c">Credenciales rechazadas</td><td>Cualquier otra respuesta del MH sin token: <code>status</code> «ERROR», HTTP 401 o 403, o los códigos 100 a 106 y 110 a 111.</td><td>Bloquea al emisor (RNF-017): no vuelve a intentar la autenticación por su cuenta, guarda la fecha y el mensaje del MH, avisa a los administradores DTE y lo anota en el registro de errores de Frappe. Mientras dure el bloqueo, pedir un token falla con DTE-MH-01 sin llamar al MH.</td></tr>
+</tbody>
+</table>
+<p>El bloqueo se levanta de dos formas, las dos hechas por una persona: guardar una contraseña de la API nueva, que deja la conexión «Sin probar» y permite un intento en el siguiente envío, o pulsar «Probar conexión» y obtener un token. Cada acción del administrador da a lo sumo un intento, así que los reintentos nunca acumulan errores contra el usuario de la API.</p>
+<p>Los rechazos que no se arreglan cambiando la contraseña (usuario bloqueado, «contactar con soporte técnico») se resuelven con el MH; después, el administrador pulsa «Probar conexión».</p>
+
+<h3 id="comunicacion">Comunicación con el MH</h3>
+<ul>
+<li><strong>Solo HTTPS con TLS 1.2 o superior</strong>, verificando el certificado del servidor contra los certificados de confianza del sistema (RNF-010). Nunca se desactiva la verificación, ni siquiera en pruebas.</li>
+<li><strong>URL fijas por ambiente</strong>, escritas en el código y no en la configuración, sin barra final (RNF-011). Nadie las escribe.</li>
+<li><strong>User-Agent</strong> <code>erpnext_dte_sv/&lt;versión de la app&gt;</code> en todas las peticiones (RNF-015).</li>
+<li><strong>Nada secreto en los registros.</strong> Ni la contraseña de la API, ni el token, ni el encabezado Authorization aparecen en mensajes de error, en el registro de errores de Frappe ni en los avisos (RNF-050). De la respuesta del MH solo se guardan <code>status</code>, el código y el mensaje.</li>
+<li><strong>En segundo plano.</strong> Toda llamada al MH, incluida «Probar conexión», corre en un trabajo en segundo plano y nunca dentro de la petición del usuario (RNF-004).</li>
+</ul>
+
+<h2 id="llave-externa">Protección adicional de las credenciales (RNF-058)</h2>
+<p>ESP-005 ya guarda cifradas la contraseña de la API, la contraseña de la llave y el certificado, con la llave de cifrado del sitio. Esa llave viaja en las copias de respaldo del sitio, así que una copia completa basta para descifrarlas. La protección adicional cifra esos valores, y el token, una segunda vez con una llave que no está en el sitio, antes de que Frappe aplique su propio cifrado. Una copia del sitio sin esa llave no expone las credenciales.</p>
+<table>
+<thead><tr><th>Opción</th><th>Cómo funciona</th><th>Si algo falla</th></tr></thead>
+<tbody>
+<tr><td class="c">Ninguna</td><td>Solo el cifrado del sitio. El formulario muestra siempre: «Una copia completa de este sitio permite descifrar las credenciales del MH. Cifra las copias de respaldo y limita quién puede descargarlas.» Elegirla exige marcar «Acepto este riesgo» en el mismo guardado, y quedan el usuario y la fecha de la aceptación.</td><td>—</td></tr>
+<tr><td class="c">Variable de entorno</td><td>La llave está en la variable de entorno <code>ERPNEXT_DTE_SV_LLAVE</code> de los procesos que ejecutan Frappe (web y trabajadores en segundo plano). Es una llave de 32 bytes en Base64 URL, la que genera <code>Fernet.generate_key()</code> de <code>cryptography</code>; el cifrado es Fernet (AES con HMAC). Se puede cargar desde un archivo <code>.env</code> fuera de la carpeta del bench con la configuración del servicio (systemd, supervisor o el contenedor). El conector guarda una huella de la llave (HMAC-SHA256 de un texto fijo, primeros 16 caracteres), que no permite reconstruirla y sirve para reconocer una llave distinta.</td><td>Falta la variable o la huella no coincide: el conector no firma ni pide token, no vuelve en silencio al cifrado del sitio (DTE-LLAVE-01) y avisa a los administradores DTE.</td></tr>
+<tr><td class="c">Servicio de gestión de llaves (KMS)</td><td colspan="2">Se construye en una entrega propia cuando un emisor la necesite. Hasta entonces la lista no la ofrece y la guía de instalación lo dice.</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Por emisor.</strong> La opción es un campo del Emisor DTE. En un sitio con varias empresas, todas las que elijan la variable de entorno usan la misma variable.</li>
+<li><strong>Cambiar de opción</strong> vuelve a cifrar en el mismo guardado las tres credenciales guardadas y borra el token. Para pasar a «Variable de entorno», la variable debe existir en el proceso web; si no: «[DTE-LLAVE-01] La variable ERPNEXT_DTE_SV_LLAVE no está definida en este servidor. Defínela en los procesos web y en los trabajadores, reinícialos y vuelve a intentarlo.» Que también exista en los trabajadores se comprueba con «Probar conexión».</li>
+<li><strong>Cambiar la llave</strong>: elegir «Ninguna», cambiar la variable y reiniciar los procesos, y volver a elegir «Variable de entorno». La guía de instalación tiene el procedimiento. Si la llave se perdió, se vuelven a cargar la contraseña de la API, el certificado y la contraseña de la llave.</li>
+<li><strong>Disponibilidad por hosting.</strong> En un servidor propio o un bench privado de Frappe Cloud se puede definir la variable; en un bench compartido no, y solo queda «Ninguna». Lo detalla la sección de notas por tipo de despliegue de los requisitos no funcionales.</li>
+</ul>
+
+<h2 id="sitio">Sitio autorizado (RNF-036)</h2>
+<p>Una copia del sitio restaurada en otro lugar, por ejemplo una copia de producción para hacer pruebas, trae la configuración del Emisor DTE y hasta el token guardado. Sin este control, esa copia podría transmitir a producción documentos de prueba o duplicar envíos.</p>
+<ul>
+<li><strong>Identidad del sitio</strong>: el nombre del sitio de Frappe más el nombre de su base de datos. Restaurar una copia en un sitio nuevo cambia al menos uno de los dos, porque Frappe crea una base de datos con nombre propio para cada sitio. Mover el sitio de servidor sin cambiarle el nombre ni la base de datos no lo cambia, y no hace falta volver a autorizar.</li>
+<li><strong>Cuándo se fija</strong>: al guardar por primera vez el Emisor DTE se guarda la identidad del sitio actual como sitio autorizado.</li>
+<li><strong>Cuándo se comprueba</strong>: cada vez que se pide un token, aunque haya uno guardado y vigente, porque la copia trae el token. Si no coincide, pedir el token falla con DTE-SITIO-01, el conector no llama al MH y avisa a los administradores DTE una vez.</li>
+<li><strong>Cómo se autoriza</strong>: el formulario muestra «Este sitio no es donde se autorizó la conexión con el MH (&lt;sitio autorizado&gt;). Si es una copia para pruebas, no lo autorices.» y el botón «Autorizar este sitio», que pide confirmar: «Desde este sitio se enviarán documentos al ambiente &lt;Pruebas o Producción&gt; del MH con las credenciales de &lt;empresa&gt;. Si el sitio original sigue funcionando, los dos enviarían documentos. ¿Autorizar este sitio?». Autorizar borra el token guardado.</li>
+</ul>
+<p>La identidad del sitio no es un secreto: protege contra un error de operación, no contra alguien que quiera engañar al conector con acceso a la base de datos.</p>
+
+<h2 id="emisor">Cambios al Emisor DTE</h2>
+<p>Cada campo visible se diseñó con las cinco preguntas del modelo de datos (RNF-090), con las mismas columnas que ESP-005. Los campos nuevos van en la sección «Ambiente y credenciales», salvo los ocultos.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Certificado de firma</td><td>Ya existe (ESP-005). El texto de solo lectura agrega el NIT y la fecha de vencimiento.</td><td>El administrador DTE, al instalar, al renovar el certificado y al pasar a producción.</td><td>Ayuda de ESP-005, más: «El archivo basta para firmar en nombre de la empresa: después de cargarlo, borra las copias que tengas en tu computadora o en correos.»</td><td>DTE-CERT-01 a 05.</td></tr>
+<tr><td class="c">Contraseña de la llave privada</td><td>Ya existe (ESP-005).</td><td>El administrador DTE, junto con el certificado.</td><td>Como en ESP-005.</td><td>DTE-CERT-04, comprobada al guardar.</td></tr>
+<tr><td class="c">Estado de la conexión</td><td>Solo lectura, nuevo. Valores: «Sin probar», «Conectado: token vigente hasta &lt;fecha y hora&gt;», «Credenciales rechazadas el &lt;fecha&gt;: &lt;mensaje del MH&gt;», «Llave externa no disponible», «Sitio no autorizado». Con indicador de color: verde, gris, rojo.</td><td>Nadie lo llena: lo escribe el conector.</td><td>Ayuda: «Lo que pasó la última vez que el conector se conectó con el MH. Si está en rojo, no se envían documentos hasta corregirlo.»</td><td>Junto a un estado rojo, el formulario dice qué hacer en una frase (ver <a href="#simulacion">Simulación</a>).</td></tr>
+<tr><td class="c">Probar conexión</td><td>Botón, nuevo. Solo para el administrador DTE y solo con el formulario guardado.</td><td>El administrador DTE: al terminar de configurar, al cambiar credenciales y después de un rechazo.</td><td>«Probar conexión con el MH». Muestra «Probando…» y luego el resultado de cada paso.</td><td>Corre en segundo plano. Comprueba en orden: sitio autorizado, llave externa, certificado (DTE-CERT-02 a 05), firma de un documento de prueba verificada con la llave pública del certificado, y autenticación con el MH pidiendo un token nuevo. Para en el primer paso que falla y muestra su texto. No transmite ningún documento.</td></tr>
+<tr><td class="c">Protección adicional de las credenciales</td><td>Lista, nueva: «Ninguna» y «Variable de entorno». Por defecto, Ninguna.</td><td>El administrador DTE, al instalar, con quien administra el servidor si elige la variable.</td><td>Ayuda: «Cifra las credenciales una segunda vez con una llave que no está en el sitio, para que una copia de respaldo sola no las exponga. Requiere definir la variable ERPNEXT_DTE_SV_LLAVE en el servidor.» Enlace a la guía de instalación.</td><td>Cambiar de opción vuelve a cifrar las credenciales. DTE-LLAVE-01 si falta la variable.</td></tr>
+<tr><td class="c">Acepto este riesgo</td><td>Casilla, nueva. Visible y obligatoria solo con «Ninguna». Junto a ella, de solo lectura: «Aceptado por &lt;usuario&gt; el &lt;fecha&gt;».</td><td>El administrador DTE, una vez.</td><td>El texto de advertencia de la opción «Ninguna».</td><td>Sin marcarla, el emisor no se guarda: «[DTE-LLAVE-02] Marca «Acepto este riesgo» o elige otra protección.» Al cambiar de opción y volver a «Ninguna», se acepta de nuevo.</td></tr>
+<tr><td class="c">Sitio autorizado</td><td>Solo lectura, nuevo: nombre del sitio y de la base de datos. Botón «Autorizar este sitio» solo cuando no coincide.</td><td>Nadie lo llena: se fija al crear el emisor. Lo cambia el administrador DTE con el botón.</td><td>Ayuda: «El sitio desde el que este emisor puede conectarse con el MH. Una copia restaurada en otro sitio no envía nada hasta que la autoricen.»</td><td>Confirmación al autorizar (ver <a href="#sitio">Sitio autorizado</a>).</td></tr>
+<tr><td class="c">Token, vencimiento del token, huella de la llave</td><td>Ocultos y nuevos. El token es un campo de contraseña de Frappe.</td><td>Nadie: los escribe el conector.</td><td>—</td><td>No se muestran en el formulario ni en la API.</td></tr>
+</tbody>
+</table>
+
+<h3 id="ambiente">Cambio de ambiente</h3>
+<p>El MH da credenciales de la API y certificados distintos en su ambiente de pruebas y en el de producción. Si el emisor pasa a Producción con las credenciales de pruebas, la primera autenticación falla y cuenta como un intento fallido contra el usuario de producción. Por eso, al cambiar el ambiente en cualquier sentido, el mismo guardado debe traer una contraseña de la API, un certificado y una contraseña de la llave nuevos; si no: «[DTE-EMISOR-03] Al cambiar de ambiente, carga en el mismo guardado la contraseña de la API, el certificado y la contraseña de la llave del ambiente &lt;Producción o Pruebas&gt;. Son distintos en cada ambiente del MH.» El cambio sigue pidiendo la confirmación de ESP-005 (DTE-EMISOR-01) y borra el token.</p>
+
+<h2 id="avisos">Avisos</h2>
+<p>Cada aviso llega como notificación dentro de ERPNext a todos los usuarios activos con el rol Administrador DTE, con un enlace al Emisor DTE, y queda en el registro de errores de Frappe. Se avisa una vez por cada cambio de estado, no una vez por documento. El correo se suma cuando exista el envío de correo del conector.</p>
+<table>
+<thead><tr><th>Cuándo</th><th>Texto de la notificación</th></tr></thead>
+<tbody>
+<tr><td class="c">Credenciales rechazadas</td><td>«El MH rechazó las credenciales de &lt;empresa&gt;: «&lt;mensaje del MH&gt;». Los documentos quedan pendientes y no se volverá a intentar hasta que cambies la contraseña de la API o pulses Probar conexión.» Con el código 103: «El MH dice que la contraseña de la API de &lt;empresa&gt; expiró. Cámbiala en el portal del MH y guárdala aquí.»</td></tr>
+<tr><td class="c">Llave externa no disponible</td><td>«No se encuentra la llave de cifrado externa de &lt;empresa&gt; (variable ERPNEXT_DTE_SV_LLAVE) o no es la que cifró las credenciales. No se firma ni se envía nada hasta corregirlo.»</td></tr>
+<tr><td class="c">Sitio no autorizado</td><td>«Este sitio (&lt;sitio&gt;) no es donde se autorizó la conexión de &lt;empresa&gt; con el MH. No se envía nada desde aquí. Si es el sitio correcto, autorízalo en el Emisor DTE.»</td></tr>
+<tr><td class="c">Certificado por vencer o vencido</td><td>«El certificado de firma de &lt;empresa&gt; vence el &lt;fecha&gt; (en &lt;n&gt; días).» y, vencido, «El certificado de firma de &lt;empresa&gt; venció el &lt;fecha&gt;. No se firman documentos hasta cargar uno nuevo.»</td></tr>
+</tbody>
+</table>
+
+<h2 id="codigos">Códigos de bloqueo</h2>
+<p>Los errores de esta parte tienen un código estable, como los de ESP-005, para que una integración o un agente de IA los reconozca y no reintente (RNF-096). La guía de instalación los lista con su solución.</p>
+<table>
+<thead><tr><th>Código</th><th>Cuándo aparece</th><th>Quién lo resuelve y cómo</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CERT-01 a 05</td><td>Al cargar el certificado o su contraseña, y antes de firmar.</td><td>Administrador DTE: carga el certificado correcto o su contraseña (ver <a href="#certificado">Certificado de firma</a>).</td></tr>
+<tr><td class="c">DTE-MH-01</td><td>Al pedir un token mientras el emisor está bloqueado por credenciales rechazadas. Texto: «[DTE-MH-01] El MH rechazó las credenciales de &lt;empresa&gt; el &lt;fecha&gt;. Un administrador DTE debe cambiar la contraseña de la API o pulsar Probar conexión.»</td><td>Administrador DTE.</td></tr>
+<tr><td class="c">DTE-MH-02</td><td>Sin respuesta del MH al autenticarse. Texto: «[DTE-MH-02] El MH no respondió a la autenticación de &lt;empresa&gt;. Se intentará de nuevo según la política de reintentos.»</td><td>Nadie: es temporal. Lo trata la parte que transmite.</td></tr>
+<tr><td class="c">DTE-LLAVE-01, 02</td><td>Llave externa ausente o distinta; riesgo no aceptado.</td><td>Quien administra el servidor define la variable; el administrador DTE elige la opción.</td></tr>
+<tr><td class="c">DTE-SITIO-01</td><td>Al pedir un token desde un sitio que no es el autorizado. Texto: «[DTE-SITIO-01] Este sitio no está autorizado para conectarse con el MH en nombre de &lt;empresa&gt;.»</td><td>Administrador DTE, con «Autorizar este sitio», solo si es el sitio correcto.</td></tr>
+<tr><td class="c">DTE-EMISOR-03</td><td>Cambio de ambiente sin credenciales nuevas.</td><td>Administrador DTE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="simulacion">Simulación</h2>
+<p>Cada caso dice quién se encuentra el problema, qué ve, quién lo resuelve y qué podría confundirlo. Los roles son los de ESP-005: administrador DTE, administrador del sitio (System Manager, puede ser el implementador), quien administra el servidor e integraciones o agentes de IA.</p>
+<table>
+<thead><tr><th>Caso</th><th>Quién y qué ve</th><th>Cómo se resuelve</th><th>Qué podría confundir y cómo se previene</th></tr></thead>
+<tbody>
+<tr><td>1. Configuración inicial. El administrador DTE carga el certificado y escribe la contraseña de la API en lugar de la de la llave.</td><td>Administrador DTE, al guardar: DTE-CERT-04. El emisor no se guarda.</td><td>Él mismo: escribe la contraseña correcta.</td><td>Las dos contraseñas se confunden. Prevención: el error se detecta al guardar, sin esperar al primer envío, y el texto dice cuál es cuál.</td></tr>
+<tr><td>2. Certificado de otra empresa. En un sitio con dos empresas, carga el certificado de la empresa B en el emisor de la empresa A.</td><td>Administrador DTE, al guardar: DTE-CERT-02 con los dos NIT.</td><td>Él mismo.</td><td>Sin esta validación, la empresa A firmaría con el NIT de B y el MH rechazaría todo (RF-176).</td></tr>
+<tr><td>3. Contraseña de la API cambiada en el portal del MH. Alguien la cambia en el portal y no la actualiza en ERPNext.</td><td>Al primer envío, el MH rechaza la autenticación. Los administradores DTE reciben el aviso «credenciales rechazadas»; el estado de la conexión queda en rojo; los documentos quedan pendientes.</td><td>Administrador DTE: guarda la contraseña nueva. El siguiente envío se autentica.</td><td>Quien factura no ve nada distinto y sigue facturando: los documentos esperan. Prevención: el aviso inmediato y un solo intento, para no bloquear al usuario de la API.</td></tr>
+<tr><td>4. Usuario de la API bloqueado por el MH.</td><td>Igual que el caso 3, con el mensaje del MH.</td><td>Administrador DTE, con el MH; después pulsa «Probar conexión».</td><td>Cambiar la contraseña no lo arregla. Prevención: el aviso muestra el mensaje del MH tal cual.</td></tr>
+<tr><td>5. Servidor reiniciado sin la variable de la llave. Quien administra el servidor reinstala el servicio y olvida la variable en los trabajadores.</td><td>Los administradores DTE reciben el aviso «llave externa no disponible»; no se firma ni se envía nada.</td><td>Quien administra el servidor define la variable y reinicia. El administrador DTE pulsa «Probar conexión».</td><td>El formulario puede guardarse sin error, porque el proceso web sí tiene la variable. Prevención: «Probar conexión» corre en un trabajador y detecta la diferencia.</td></tr>
+<tr><td>6. Copia de producción restaurada para hacer pruebas.</td><td>Al primer envío desde la copia: DTE-SITIO-01; los administradores DTE reciben el aviso «sitio no autorizado». Nada sale de la copia.</td><td>Nadie, si es una copia: la copia se usa sin conexión con el MH, o se cambia a ambiente Pruebas con credenciales de pruebas y se autoriza. Si es una migración real, el administrador DTE autoriza el sitio.</td><td>Autorizar por costumbre. Prevención: la confirmación dice que los dos sitios enviarían documentos.</td></tr>
+<tr><td>7. Paso a producción.</td><td>Administrador DTE, al cambiar el ambiente: DTE-EMISOR-03 si no carga las credenciales de producción; con ellas, la confirmación de ESP-005.</td><td>Él mismo, con las credenciales y el certificado de producción. Luego «Probar conexión».</td><td>Creer que las credenciales de pruebas sirven en producción. Prevención: DTE-EMISOR-03.</td></tr>
+<tr><td>8. Certificado a 30 días de vencer.</td><td>Los administradores DTE reciben el aviso; el formulario muestra la fecha.</td><td>Administrador DTE: genera un certificado nuevo en el portal del MH y lo carga.</td><td>Ignorar el aviso. Prevención: se repite a los 15, 7 y 1 días.</td></tr>
+<tr><td>9. Integración o agente de IA que emite documentos por la API durante un bloqueo.</td><td>El documento de origen se valida; su DTE queda pendiente. La razón la ve quien consulta el estado del DTE, con el código.</td><td>Quien opera la integración avisa al administrador DTE.</td><td>Un agente puede reintentar sin entender. Prevención: el código estable y su explicación en la guía.</td></tr>
+</tbody>
+</table>
+
+<h2 id="roles">Roles y permisos</h2>
+<p>Esta parte no crea roles. Todo lo que cambia credenciales, protección o sitio autorizado, y el botón «Probar conexión», es solo del rol Administrador DTE, como el resto del Emisor DTE en ESP-005 (RNF-051). El System Manager lo lee y ve el estado de la conexión, pero no cambia nada. Nadie, ni el System Manager, puede leer las contraseñas, el certificado ni el token desde el formulario o la API (RF-018).</p>
+
+<h2 id="cambios">Cambios respecto a ESP-005 y al modelo de datos</h2>
+<table>
+<thead><tr><th>Decía</th><th>Cambio</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td>ESP-005: el ambiente se cambia con la confirmación DTE-EMISOR-01.</td><td>Además, el mismo guardado debe traer credenciales y certificado nuevos (DTE-EMISOR-03), y se borra el token.</td><td>Las credenciales de pruebas fallan en producción y cada fallo cuenta contra el usuario de la API.</td></tr>
+<tr><td>Modelo de datos: el Emisor DTE guarda ambiente, credenciales y sitio autorizado.</td><td>Agrega estado de la conexión, protección adicional con su aceptación de riesgo, token con su vencimiento y huella de la llave.</td><td>Son los campos de esta especificación.</td></tr>
+<tr><td>RF-172: avisar antes de que venza la contraseña de la API y el certificado.</td><td>Avisar antes de que venza el certificado, con su vigencia; la contraseña de la API no tiene vencimiento conocido y «contraseña expirada» se trata como un rechazo con texto propio.</td><td>MT 1.1: la contraseña de la API no vence. La vigencia del certificado sí viene en el archivo.</td></tr>
+<tr><td>RNF-013: si el token no trae su vencimiento, 24 horas en producción y 48 en pruebas.</td><td>24 horas en ambos.</td><td>El token del ambiente de pruebas dura 24 horas, no 48. Usar la duración más corta nunca deja usar un token vencido.</td></tr>
+<tr><td>ESP-001: «El token de pruebas dura 48 horas».</td><td>Dura 24 horas.</td><td>Lo mismo.</td></tr>
+</tbody>
+</table>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>Junto con esta especificación se actualizan estas páginas; si el código cambia algún detalle, se corrigen en el mismo cambio que el código:</p>
+<ul>
+<li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>: qué se valida del certificado y que el archivo basta para firmar; «Probar conexión» y estado de la conexión; qué hacer si el MH rechaza las credenciales; cambio de ambiente; protección adicional con la variable <code>ERPNEXT_DTE_SV_LLAVE</code> (cómo generar la llave, dónde definirla, cómo cambiarla) y KMS como opción futura; sitio autorizado; los códigos nuevos en la tabla de códigos.</li>
+<li><a href="../03-arquitectura/modelo-de-datos.html">Modelo de datos</a>: campos nuevos del Emisor DTE.</li>
+<li><a href="../01-requisitos/funcionales.html">Requisitos funcionales</a>: RF-172 precisado.</li>
+<li><a href="../01-requisitos/no-funcionales.html">Requisitos no funcionales</a>: RNF-013 precisado.</li>
+<li><a href="pruebas-ambiente-mh.html">ESP-001</a>: duración observada del token de pruebas.</li>
+</ul>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<p>Las reglas puras (lectura del certificado y sus validaciones, firma JWS, vencimiento del token, clasificación de las respuestas, cifrado con la llave externa e identidad del sitio) van en la carpeta de reglas y se prueban con pytest y con pruebas de mutación, como define ESP-005. Lo que usa la base de datos se prueba con <code>bench run-tests</code>. Ninguna prueba automática llama al MH: las respuestas del MH se simulan con las formas documentadas y observadas.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Firma de referencia</td><td>Con un certificado sintético guardado en las pruebas (NIT ficticio, llave generada solo para esto) y un JSON fijo, la firma produce exactamente el JWS guardado como referencia. El JWS se verifica con la llave pública del certificado; el encabezado es <code>{"alg":"RS512"}</code>; el contenido decodificado es idéntico a los bytes de entrada (RNF-081).</td></tr>
+<tr><td class="c">Caracteres no ASCII</td><td>Un JSON con tildes y «ñ» se firma como UTF-8 sin escapes <code>\u</code>, y la firma verifica.</td></tr>
+<tr><td class="c">Certificado</td><td>Cada validación DTE-CERT-01 a 05 con un certificado sintético alterado para fallar en ella, con su texto; un archivo con <code>DOCTYPE</code> se rechaza; el certificado válido muestra NIT y vencimiento.</td></tr>
+<tr><td class="c">Antes de firmar</td><td>Con el NIT de la empresa cambiado, el certificado vencido o la llave externa ausente, la firma falla con su código y no produce JWS.</td></tr>
+<tr><td class="c">Rendimiento</td><td>Firmar un JSON de 2000 ítems toma menos de 2 segundos (RNF-070).</td></tr>
+<tr><td class="c">Token</td><td>Se reutiliza mientras le queden más de 10 minutos; se renueva con menos; el vencimiento sale de <code>exp</code> y, sin <code>exp</code>, es de 24 horas; un error de token en otro servicio provoca una sola renovación; cambiar de ambiente, de contraseña o autorizar el sitio borra el token.</td></tr>
+<tr><td class="c">Respuestas de la autenticación</td><td>Cada fila de <a href="#respuestas">Respuestas de la autenticación</a>: «OK» con token; «Ok» en otra capitalización; HTTP 200 con «ERROR»; HTTP 401; códigos 100 a 106, 109 y 110 a 111; tiempo agotado; HTTP 500; respuesta que no es JSON. Cada una lleva a su salida.</td></tr>
+<tr><td class="c">Bloqueo por credenciales</td><td>Tras un rechazo, pedir el token falla con DTE-MH-01 sin llamar al MH (el simulador cuenta cero llamadas); se crea un solo aviso aunque se pida el token muchas veces; guardar una contraseña nueva permite exactamente un intento; «Probar conexión» con éxito desbloquea.</td></tr>
+<tr><td class="c">Concurrencia</td><td>Dos trabajadores que piden token a la vez con el token vencido producen una sola llamada al MH y reciben el mismo token.</td></tr>
+<tr><td class="c">Llave externa</td><td>Con la variable: lo guardado no se descifra con la sola llave del sitio. Sin la variable o con otra llave: DTE-LLAVE-01 y aviso, sin volver al cifrado del sitio. Cambiar de opción en los dos sentidos deja las credenciales legibles. «Ninguna» sin aceptar el riesgo: DTE-LLAVE-02.</td></tr>
+<tr><td class="c">Sitio autorizado</td><td>Con otro nombre de sitio o de base de datos, pedir el token falla con DTE-SITIO-01 aunque haya uno vigente; autorizar el sitio lo permite y borra el token.</td></tr>
+<tr><td class="c">Cambio de ambiente</td><td>Sin credenciales nuevas: DTE-EMISOR-03; con ellas y la confirmación: se guarda y se borra el token.</td></tr>
+<tr><td class="c">Nada secreto en registros</td><td>Tras un rechazo, un error de red y una firma, ni la contraseña de la API, ni la de la llave, ni el token, ni el encabezado Authorization aparecen en el registro de errores, en las notificaciones, en el historial de versiones ni en la respuesta de la API del Emisor DTE.</td></tr>
+<tr><td class="c">Aviso de vencimiento</td><td>Con fechas simuladas, el trabajo diario avisa a los 30, 15, 7 y 1 días, una vez en cada umbral, y al vencer.</td></tr>
+<tr><td class="c">Permisos</td><td>Un System Manager sin el rol Administrador DTE no puede pulsar «Probar conexión», cambiar la protección ni autorizar el sitio, por el formulario ni por la API.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En la instancia de desarrollo, con el emisor de pruebas de ESP-005 en ambiente Pruebas y el certificado y las credenciales de pruebas del MH:</p>
+<ol>
+<li>Cargar el certificado con una contraseña de la llave equivocada: aparece DTE-CERT-04. Con la correcta, el campo muestra el NIT y la fecha de vencimiento del certificado.</li>
+<li>Con la protección «Ninguna»: el emisor no se guarda sin marcar «Acepto este riesgo»; marcado, se guarda y muestra quién lo aceptó.</li>
+<li>Pulsar «Probar conexión»: todos los pasos en verde y el estado dice «Conectado: token vigente hasta …», unas 24 horas después.</li>
+<li><strong>Firma idéntica a una firma sellada.</strong> Tomar un JSON firmado que el MH ya selló en las pruebas de ESP-001, extraer su contenido (el tramo central del JWS, decodificado) y firmarlo con el conector desde la consola de bench. El JWS resultante es idéntico, carácter por carácter, al que el MH selló.</li>
+<li>Definir <code>ERPNEXT_DTE_SV_LLAVE</code> en los procesos web y en los trabajadores, reiniciarlos y elegir «Variable de entorno»: «Probar conexión» en verde. Quitar la variable solo de los trabajadores y reiniciar: «Probar conexión» falla en el paso de la llave, el estado dice «Llave externa no disponible» y llega el aviso. Restaurar la variable.</li>
+<li>Restaurar una copia del sitio en un sitio nuevo y pulsar «Probar conexión» en la copia: falla con DTE-SITIO-01 sin llamar al MH y llega el aviso.</li>
+<li>Autenticación con un usuario inexistente (NIT <code>00000000000000</code> y una contraseña inventada), desde la consola de bench, nunca con el usuario real: la salida es «credenciales rechazadas». Se anotan el código HTTP y el cuerpo de la respuesta en esta especificación y en el simulador de las pruebas, si difieren de lo documentado.</li>
+</ol>
+
+<h2 id="abiertos">Puntos abiertos</h2>
+<ul>
+<li><strong>Opción KMS.</strong> Propuesta: construirla en una entrega propia cuando un emisor la necesite. Pendiente del visto bueno.</li>
+<li><strong>Respuesta real a credenciales incorrectas</strong>: se confirma en el paso 7 de la prueba de aceptación. Si el MH responde algo que la clasificación no prevé, se ajusta esta especificación antes del código.</li>
+</ul>
+
+</main>
+</body>
+</html>
