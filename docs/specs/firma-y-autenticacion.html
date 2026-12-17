@@ -14,6 +14,9 @@ td.c{white-space:nowrap;font-weight:500}
 td small,th small{color:var(--sc-muted,inherit)}
 pre.mermaid.diagrama-chico{max-width:420px;margin-inline:auto}
 pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-mapa{max-width:640px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 </style>
 </head>
 <body>
@@ -48,6 +51,32 @@ pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
 <tr><td>Aviso antes de que venza el certificado (RF-172).</td><td>Indicador de conexión en el panel de auditoría (RF-177).</td></tr>
 </tbody>
 </table>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>Cómo se relacionan las piezas de esta entrega. Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart LR
+  E["Emisor DTE<br/>credenciales<br/>por ambiente"] --> P["Protección<br/>adicional"]
+  P --> CE["Certificado<br/>y validaciones"]
+  CE --> F["Firma JWS"]
+  P --> T["Autenticación<br/>y token"]
+  S["Sitio<br/>autorizado"] --> T
+  T --> MH(["MH"])
+  C["Factura y demás DTE<br/>(entregas siguientes)"] -- "pide firma" --> F
+  C -- "pide token" --> T
+  CE -. "por vencer" .-> AV["Avisos<br/>y códigos"]
+  T -. "rechazo" .-> AV
+  click C "#alcance"
+  click E "#emisor"
+  click P "#llave-externa"
+  click CE "#certificado"
+  click F "#firma"
+  click S "#sitio"
+  click T "#autenticacion"
+  click MH "#comunicacion"
+  click AV "#avisos"
+</pre>
+<p>«Probar conexión», en el Emisor DTE, recorre en orden sitio autorizado, protección adicional, certificado, firma y autenticación, y para en el primer paso que falla.</p>
 
 <h2 id="verificado">Lo que se comprobó antes de especificar</h2>
 <p>Los manuales del MH describen el firmador oficial en Java y el servicio de autenticación, pero no el formato del archivo de certificado ni la duración real del token de pruebas. Esto se comprobó con el certificado y las credenciales de pruebas de un emisor, sin mostrar ni copiar ningún secreto:</p>
