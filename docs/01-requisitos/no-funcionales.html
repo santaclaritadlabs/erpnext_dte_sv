@@ -147,9 +147,10 @@
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Responsable</th></tr></thead>
 <tbody>
 <tr><td>RNF-080</td><td>Mantener los esquemas JSON y los catálogos del MH como datos versionados dentro de la app, separados del código, para actualizarlos cuando el MH publique una versión nueva o cambie reglas, dentro del plazo que dé para implementarlas, sin reescribir la lógica.</td><td>NCT 10; Anexo I 1.7, 1.8</td><td>Conector</td></tr>
-<tr><td>RNF-081</td><td>Tener pruebas automáticas que validen el JSON generado de cada tipo de DTE y evento contra el esquema oficial y, como el esquema es solo referencial, también los cálculos y las validaciones lógicas del Anexo IV; y pruebas de la firma contra un documento firmado de referencia.</td><td>MT 6.1, 6.3; Anexo IV</td><td>Conector</td></tr>
+<tr><td>RNF-081</td><td>Tener pruebas automáticas que validen el JSON generado de cada tipo de DTE y evento contra el esquema oficial y, como el esquema es solo referencial, también los cálculos y las validaciones lógicas del Anexo IV; y pruebas de la firma contra un documento firmado de referencia. La calidad de las pruebas de la lógica de reglas se mide con pruebas de mutación; cada mutante sobreviviente se elimina con una prueba o se justifica.</td><td>MT 6.1, 6.3; Anexo IV</td><td>Conector</td></tr>
 <tr><td>RNF-082</td><td>Separar la lógica tributaria (qué exige el MH) del acceso a ERPNext (de dónde salen los datos), para que un implementador pueda adaptar el mapeo a su configuración sin tocar las reglas del MH.</td><td>—</td><td>Conector</td></tr>
 <tr><td>RNF-083</td><td>Mostrar la interfaz y los mensajes en español, y documentar en este sitio la instalación, la configuración y cada requisito, con su trazabilidad.</td><td>—</td><td>Conector</td></tr>
+<tr><td>RNF-084</td><td>Antes de declarar soportada una versión de ERPNext o Frappe, incluidas las actualizaciones menores, ejecutar contra ella las pruebas de compatibilidad del conector. Si una falla, la versión no se declara soportada. La documentación de instalación indica que un sitio que emite DTE no se actualiza a una versión no declarada.</td><td>—</td><td>Conector</td></tr>
 </tbody>
 </table>
 

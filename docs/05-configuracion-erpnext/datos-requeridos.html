@@ -22,13 +22,13 @@
 <table>
 <thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
 <tbody>
-<tr><td>NIT</td><td>Número de Identificación Tributaria del emisor.</td></tr>
-<tr><td>NRC</td><td>Número de Registro de Contribuyente.</td></tr>
-<tr><td>Nombre o razón social</td><td>Como está inscrito en el MH.</td></tr>
-<tr><td>Nombre comercial</td><td>Opcional.</td></tr>
-<tr><td>Actividad económica</td><td>Código y descripción según el catálogo del MH.</td></tr>
-<tr><td>Dirección</td><td>Departamento, municipio y complemento, con códigos del catálogo del MH.</td></tr>
-<tr><td>Teléfono y correo</td><td>Datos de contacto del emisor.</td></tr>
+<tr><td>NIT</td><td>Número de Identificación Tributaria del emisor. Se registra en el campo «Tax ID» que ya trae la compañía.</td></tr>
+<tr><td>NRC</td><td>Número de Registro de Contribuyente. Campo que agrega la app a la compañía.</td></tr>
+<tr><td>Nombre o razón social</td><td>Como está inscrito en el MH. Es el nombre de la compañía en ERPNext.</td></tr>
+<tr><td>Nombre comercial</td><td>Opcional. Campo que agrega la app a la compañía.</td></tr>
+<tr><td>Actividad económica</td><td>Se elige de la lista del catálogo del MH, que muestra código y nombre. Campo que agrega la app a la compañía.</td></tr>
+<tr><td>Dirección</td><td>La de cada establecimiento: departamento, municipio, distrito y complemento (ver Dirección).</td></tr>
+<tr><td>Teléfono y correo</td><td>Datos de contacto del emisor; se usan los campos que ya trae la compañía.</td></tr>
 </tbody>
 </table>
 
@@ -46,16 +46,17 @@
 <tr><td>Teléfono y correo</td><td colspan="3">Recomendado. El correo es donde el receptor recibe su DTE.</td></tr>
 </tbody>
 </table>
+<p>La app agrega al cliente el tipo de documento de identificación (propuesto: NIT si es compañía, DUI si es persona), el NRC, la actividad económica y el tipo de DTE habitual. El número de documento va en el campo «Tax ID» y el tipo de persona sale del tipo de cliente que ya trae ERPNext.</p>
 <p>Para facturas a consumidor final sin datos, la app usa un cliente genérico, dentro de los límites de monto que fija el MH.</p>
 
 <h2>Dirección (Address)</h2>
-<p>Las direcciones de la empresa, de los establecimientos y de los clientes deben llevar <strong>departamento</strong> y <strong>municipio</strong> con códigos del catálogo del MH, además del complemento (calle, número, colonia). En clientes del exterior, el <strong>país</strong> con su código del catálogo del MH.</p>
+<p>Las direcciones de los establecimientos y de los clientes en El Salvador llevan <strong>departamento</strong>, <strong>municipio</strong> y <strong>distrito</strong>, tres campos que agrega la app y que solo aparecen cuando el país es El Salvador. Se eligen de listas del catálogo del MH; al elegir el distrito se llenan solos el municipio y el departamento. El complemento (calle, número, colonia) sale de las líneas de dirección y la ciudad que ya trae ERPNext. En clientes del exterior basta el <strong>país</strong>: el MH usa el mismo código ISO de dos letras que ERPNext ya guarda en cada país, así que no se configura nada.</p>
 
 <h2>Artículo (Item)</h2>
 <table>
 <thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
 <tbody>
-<tr><td>Tipo de ítem</td><td>Bien, servicio, ambos u otros tributos, según el catálogo del MH.</td></tr>
+<tr><td>Tipo de ítem</td><td>Bien, servicio, ambos u otros tributos, según el catálogo del MH. Campo que agrega la app; se propone «bien» si el artículo maneja inventario y «servicio» si no.</td></tr>
 <tr><td>Código y descripción</td><td>Se toman del código y la descripción del artículo.</td></tr>
 <tr><td>Unidad de medida</td><td>Cada unidad de medida (UOM) usada en ventas debe tener asignado su código del catálogo del MH.</td></tr>
 <tr><td>Tratamiento tributario</td><td>Si la venta es gravada, exenta o no sujeta. Se deriva de los impuestos del artículo o de la factura.</td></tr>
@@ -63,14 +64,15 @@
 </table>
 
 <h2>Impuestos</h2>
-<p>Las plantillas de impuestos de ventas deben identificar qué línea corresponde a cada tributo del MH: IVA 13&nbsp;%, retención o percepción de IVA y retención de renta cuando apliquen. El conector usa esa relación para calcular los totales por tributo que exige el DTE.</p>
+<p>Cada cuenta de impuesto usada en ventas (IVA 13&nbsp;%, retención o percepción de IVA y retención de renta cuando apliquen) lleva su tributo del catálogo del MH, en un campo que agrega la app a la cuenta. Se configura una vez por cuenta, no en cada plantilla. El conector usa esa relación para calcular los totales por tributo que exige el DTE. Qué cuentas usa cada empresa depende de su catálogo contable: el conector no lo crea ni lo cambia.</p>
 
-<h2>Factura de venta (Sales Invoice)</h2>
+<h2>Factura de venta (Sales Invoice) o de punto de venta (POS Invoice)</h2>
+<p>La app agrega a la factura una sección «Facturación electrónica (MH)» con cuatro datos. Casi siempre se llenan solos: el tipo de DTE con el habitual del cliente, el establecimiento y el punto de venta con el perfil de punto de venta o los valores por defecto del usuario, y la condición con la fecha de vencimiento. Si todo se propuso, la sección aparece cerrada con un resumen de una línea. Son obligatorios al validar la factura.</p>
 <table>
 <thead><tr><th>Dato del DTE</th><th>Descripción</th></tr></thead>
 <tbody>
 <tr><td>Tipo de DTE</td><td>Factura, comprobante de crédito fiscal, factura de exportación u otro tipo soportado. Se puede proponer según el cliente.</td></tr>
-<tr><td>Establecimiento y punto de venta</td><td>De dónde se emite; determina el número de control.</td></tr>
+<tr><td>Establecimiento y punto de venta</td><td>De dónde se emite; determina el número de control. Si la factura tiene un perfil de punto de venta ligado a un punto de venta DTE, ambos quedan fijos.</td></tr>
 <tr><td>Condición de la operación</td><td>Contado, crédito u otro, según el catálogo del MH.</td></tr>
 <tr><td>Forma de pago</td><td>Cada modo de pago (Mode of Payment) debe tener asignado su código del catálogo del MH.</td></tr>
 <tr><td>Fecha y hora de emisión</td><td>Se toman al emitir.</td></tr>
