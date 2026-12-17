@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: app y configuración del emisor · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<style>
+/* Página ancha: las tablas de campos ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-005</p>
+<h1>App y configuración del emisor</h1>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Primera parte que se construye del conector. Un cambio a esta especificación se hace en un cambio propio, antes de cambiar el código.</p>
+
+<p class="lead">Esta parte deja la app instalada en ERPNext y lista para configurar: los catálogos del MH cargados, la configuración de cada emisor (ambiente, credenciales, tipos de DTE, establecimientos y puntos de venta), el correlativo del número de control y los campos que la app agrega a ERPNext. Todavía no firma ni transmite nada. Al terminarla, un administrador configura un emisor completo desde los formularios sin escribir un solo código del MH.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-003, RF-017, RF-018, RF-171, RF-175, RF-176, RNF-001, RNF-007, RNF-050, RNF-051, RNF-080, RNF-081, RNF-082, RNF-084 (nuevo), RNF-090 a RNF-096. En parte: RNF-052 (historial de la configuración) y RNF-042 (su copia externa llega con el archivo).</dd>
+<dt>Se basa en</dt><dd><a href="../03-arquitectura/modelo-de-datos.html">Modelo de datos</a> (registros y criterio de cada campo) y <a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>.</dd>
+<dt>Fuentes del MH</dt><dd>Catálogos del Sistema de Transmisión v1.1 (MH-ST-003), esquemas JSON vigentes, Normativa de Cumplimiento v2.0 (NCT) 7.1.2. La jerarquía de distritos sale del catálogo de municipios y distritos publicado por la Superintendencia del Sistema Financiero, porque el catálogo del MH no indica a qué municipio pertenece cada distrito.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16. Otras versiones se agregan cuando se prueben.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a> y pasan las <a href="#pruebas">pruebas automáticas</a>.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte</th></tr></thead>
+<tbody>
+<tr><td>App instalable, roles y permisos de configuración.</td><td>Firma, autenticación con el MH y validación del certificado (parte de firma y autenticación).</td></tr>
+<tr><td>Catálogos del MH que usan los formularios de esta parte y de la factura (01).</td><td>Catálogos de invalidación, contingencia y de otros tipos de DTE: se cargan con la parte que los usa.</td></tr>
+<tr><td>Emisor DTE con ambiente, credenciales guardadas cifradas (RNF-050) y numeración de los DTE.</td><td>Segunda capa de cifrado con llave externa (RNF-058): parte de firma y autenticación, que es la que lee las credenciales.</td></tr>
+<tr><td>Tipos de DTE del emisor, establecimientos, puntos de venta.</td><td>Sitio autorizado (RNF-036), archivo de conservación, correo de envío, tiempos de espera y reintentos: con la parte que los usa.</td></tr>
+<tr><td>Correlativo y función que asigna el siguiente número sin duplicados.</td><td>Formar y asignar el número de control a un DTE (parte de la factura de punta a punta).</td></tr>
+<tr><td>Campos agregados a Company, Customer, Address, Item, UOM, Mode of Payment, Account y a los documentos de origen, con sus valores propuestos y validaciones.</td><td>Campos de solo lectura del DTE en el documento de origen (número de control, sello, estado): llegan con el registro DTE. Campos propios de otros tipos de DTE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="app">La app</h2>
+<table>
+<thead><tr><th>Aspecto</th><th>Especificación</th></tr></thead>
+<tbody>
+<tr><td class="c">Nombre y módulo</td><td>App <code>erpnext_dte_sv</code>, módulo «DTE SV». Depende de ERPNext (<code>required_apps</code>). El <code>pyproject.toml</code> declara las versiones de Frappe soportadas (RNF-001).</td></tr>
+<tr><td class="c">Instalar</td><td><code>bench get-app</code> y <code>bench --site &lt;sitio&gt; install-app erpnext_dte_sv</code>. Al instalar: crea el rol «Administrador DTE», carga los catálogos y agrega los campos a ERPNext. No modifica el código de ERPNext ni de Frappe.</td></tr>
+<tr><td class="c">Actualizar</td><td>Con cada <code>bench migrate</code> se vuelven a sincronizar los catálogos y los campos agregados. Es idempotente: correrlo dos veces deja lo mismo.</td></tr>
+<tr><td class="c">Desinstalar</td><td>Antes de desinstalar, la app borra los campos que agregó a ERPNext; Frappe borra sus propios registros. La consola avisa que los datos de esos campos se pierden. Una vez emitidos DTE, desinstalar se trata en la parte de conservación.</td></tr>
+<tr><td class="c">Dependencias</td><td>Ninguna fuera de Frappe y ERPNext en esta parte.</td></tr>
+<tr><td class="c">Historial de cambios</td><td>Dos niveles (RNF-052, parte de configuración). <strong>Consulta diaria:</strong> el historial de versiones de Frappe muestra quién cambió qué y cuándo en cada formulario; se activa desde esta entrega. Como un System Manager puede borrarlo, no es la fuente para auditoría. <strong>Auditoría:</strong> cada cambio de configuración se copia también a la bitácora de solo agregar del conector, la misma del registro DTE: ningún rol puede editarla ni borrarla, ni desde los formularios ni desde la API; cada entrada se encadena con la anterior por un hash, el conector verifica la cadena y avisa si se rompe, y la bitácora se copia al archivo externo de 10 años (RNF-042). Esa bitácora se construye junto con el registro DTE, y la copia externa con el archivo; hasta entonces la configuración solo tiene el historial de Frappe. Las contraseñas nunca aparecen en ninguno de los dos.</td></tr>
+</tbody>
+</table>
+
+<h3 id="roles">Roles y permisos</h3>
+<p>Esta parte crea un solo rol. Los roles de quien emite, invalida o activa una contingencia (RNF-051) se crean con la parte que agrega esas acciones.</p>
+<table>
+<thead><tr><th>Registro</th><th>Administrador DTE</th><th>System Manager</th><th>Quien factura <small>(Accounts User, Sales User)</small></th><th>Resto de usuarios del escritorio</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>Crear, leer, modificar</td><td>Leer</td><td>—</td><td>—</td></tr>
+<tr><td>Establecimiento DTE, Punto de venta DTE</td><td>Crear, leer, modificar</td><td>Leer</td><td>Leer</td><td>—</td></tr>
+<tr><td>Correlativo DTE</td><td>Leer; crear solo para fijar el punto de partida (ver <a href="#correlativo">Correlativo</a>)</td><td>Leer</td><td>—</td><td>—</td></tr>
+<tr><td>Catálogos del MH</td><td>Leer</td><td>Leer</td><td>Leer</td><td>Leer</td></tr>
+</tbody>
+</table>
+<p>Nadie borra un Emisor DTE, un establecimiento ni un punto de venta: se desactivan. Así un DTE emitido siempre conserva la configuración con la que se emitió. Nadie crea, modifica ni borra un catálogo desde la interfaz o la API: solo la app los actualiza.</p>
+
+<h2 id="catalogos">Catálogos del MH</h2>
+<p>Cada catálogo es un registro propio, como define el <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>. Esta parte carga los que eligen las personas en los formularios de configuración y de la factura.</p>
+<table>
+<thead><tr><th>Registro</th><th>Catálogo</th><th>Valores</th><th>Identificador</th><th>Se usa en</th></tr></thead>
+<tbody>
+<tr><td>Tipo de documento MH</td><td>CAT-002</td><td>13</td><td>Código</td><td>Tipos de DTE del emisor, cliente, documento de origen</td></tr>
+<tr><td>Tipo de establecimiento MH</td><td>CAT-009</td><td>4</td><td>Código</td><td>Establecimiento DTE</td></tr>
+<tr><td>Tipo de ítem MH</td><td>CAT-011</td><td>4</td><td>Código</td><td>Artículo</td></tr>
+<tr><td>Departamento MH</td><td>CAT-012</td><td>15</td><td>Código</td><td>Dirección</td></tr>
+<tr><td>Municipio MH</td><td>CAT-013</td><td>45</td><td>Departamento + código <small>(«06-23»)</small></td><td>Dirección</td></tr>
+<tr><td>Distrito MH</td><td>CAT-008</td><td>263</td><td>Departamento + municipio + código</td><td>Dirección</td></tr>
+<tr><td>Unidad de medida MH</td><td>CAT-014</td><td>40</td><td>Código</td><td>Unidad de medida</td></tr>
+<tr><td>Tributo MH</td><td>CAT-015</td><td>47 <small>(dos códigos se repiten en dos grupos del catálogo; se cargan una vez)</small></td><td>Código</td><td>Cuenta de impuesto</td></tr>
+<tr><td>Condición de la operación MH</td><td>CAT-016</td><td>3</td><td>Código</td><td>Documento de origen</td></tr>
+<tr><td>Forma de pago MH</td><td>CAT-017</td><td>12</td><td>Código</td><td>Modo de pago</td></tr>
+<tr><td>Actividad económica MH</td><td>CAT-019</td><td>774</td><td>Código</td><td>Empresa, cliente</td></tr>
+<tr><td>País MH</td><td>CAT-020</td><td>249</td><td>Código</td><td>Validación del país de la dirección (ver <a href="#cambios-modelo">cambios al modelo</a>)</td></tr>
+<tr><td>Tipo de documento de identificación MH</td><td>CAT-022</td><td>5</td><td>Código</td><td>Cliente</td></tr>
+</tbody>
+</table>
+<p>El código de municipio y el de distrito se repiten entre departamentos (hay un municipio «23» en varios departamentos), por eso su identificador incluye el de sus padres. En los formularios nadie ve ese identificador: ve el nombre.</p>
+
+<h3>Campos de cada catálogo</h3>
+<table>
+<thead><tr><th>Campo</th><th>Contenido</th></tr></thead>
+<tbody>
+<tr><td class="c">Código</td><td>Código del MH, como texto, tal cual («01», «SV», «01111»).</td></tr>
+<tr><td class="c">Nombre</td><td>Texto del catálogo, con la ortografía del MH. Los municipios y distritos vienen en mayúsculas («APANECA») y se muestran así.</td></tr>
+<tr><td class="c">Título</td><td>«Código · Nombre», por ejemplo «01 · Factura». Es lo que muestran las listas (RNF-091). En municipios y distritos el título es solo el nombre, porque el código no le dice nada a quien llena una dirección.</td></tr>
+<tr><td class="c">Grupo</td><td>El grupo del catálogo cuando lo tiene (sector de la actividad económica, grupo del tributo). Se muestra como descripción en la lista y también se busca por él.</td></tr>
+<tr><td class="c">Padre</td><td>Solo en municipio (departamento) y distrito (municipio).</td></tr>
+<tr><td class="c">Vigente</td><td>Las listas solo ofrecen los vigentes.</td></tr>
+<tr><td class="c">Versión del catálogo</td><td>Versión de la publicación del MH de la que salió el valor.</td></tr>
+</tbody>
+</table>
+<p>Las listas buscan por código, nombre y grupo: escribir «restaurante» o «56101» encuentra la misma actividad económica.</p>
+
+<h3>Carga y actualización (RNF-080)</h3>
+<ul>
+<li>Los catálogos viajan dentro de la app como un archivo de datos por versión, separado del código, con la versión de la publicación del MH y la huella SHA-256 del archivo oficial del que se generó.</li>
+<li>Al instalar y en cada actualización, la app compara ese archivo con lo cargado: agrega los valores nuevos, actualiza los nombres que cambiaron y marca como no vigentes los que ya no están. Nunca borra un valor, para que los documentos antiguos lo sigan mostrando.</li>
+<li>Cuando el MH publica una versión nueva, se agrega un archivo de datos y se publica una versión de la app. No se cambia código.</li>
+</ul>
+
+<h2 id="emisor">Configuración del emisor</h2>
+<p>Cada campo visible se diseñó con las cinco preguntas del <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a> (RNF-090). En las tablas, <em>Quién y cuándo</em> responde si una persona lo llena y cuándo; <em>Término y ayuda</em>, si conoce el término y qué texto de ayuda lo explica; <em>Confusión y validación</em>, qué tan fácil es llenarlo, en qué se puede equivocar y qué se valida.</p>
+
+<h3>Emisor DTE</h3>
+<p>Un registro por compañía de ERPNext que emite DTE (RF-176). Se identifica con el nombre de la compañía, así la factura encuentra su emisor sin otro dato. Secciones: <em>Empresa</em>, <em>Ambiente y credenciales</em>, <em>Tipos de DTE</em>, <em>Correlativo</em>.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Empresa</td><td>Vínculo a Company, obligatorio, único. No se cambia después de guardar.</td><td>El administrador, una vez.</td><td>Conocido.</td><td>Una compañía solo puede tener un emisor: «La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra.»</td></tr>
+<tr><td class="c">NIT, NRC, nombre, actividad económica</td><td>Solo lectura, tomados de la compañía.</td><td>Nadie aquí: se llenan en la compañía (un dato, un lugar).</td><td>Ayuda: «Se toman de la empresa. Para cambiarlos, edita la empresa.»</td><td>Si falta alguno, un aviso con enlace a la empresa. No impide guardar.</td></tr>
+<tr><td class="c">Activo</td><td>Casilla, marcada por defecto.</td><td>El administrador, al dejar de emitir con esta empresa.</td><td>Ayuda: «Desmárcalo si esta empresa deja de emitir DTE. La configuración y los DTE emitidos se conservan.»</td><td>Desmarcarlo exige confirmarlo en el mismo guardado (ver <a href="#confirmaciones">Cambios que piden confirmación</a>).</td></tr>
+<tr><td class="c">Ambiente</td><td>Lista: «Pruebas» y «Producción». Por defecto, Pruebas. Guarda el código del MH (00 o 01) sin mostrarlo.</td><td>El administrador: al instalar y una vez al pasar a producción.</td><td>Ayuda: «En Pruebas, los documentos van al ambiente de pruebas del MH y no tienen validez tributaria. Cambia a Producción cuando el MH te autorice.»</td><td>Pasar a Producción exige confirmarlo en el mismo guardado (ver <a href="#confirmaciones">Cambios que piden confirmación</a>) y queda en el historial. Las URL del MH no se escriben: dependen del ambiente.</td></tr>
+<tr><td class="c">Usuario de la API</td><td>Solo lectura: el NIT de la empresa sin guiones.</td><td>Nadie: el MH usa el NIT como usuario.</td><td>Ayuda: «Es el NIT de la empresa. La contraseña es la que generaste en el portal del MH para la API.»</td><td>—</td></tr>
+<tr><td class="c">Contraseña de la API</td><td>Campo de contraseña de Frappe: se guarda cifrado y no se vuelve a mostrar (RNF-050).</td><td>El administrador: al instalar y cuando la cambia en el MH.</td><td>«Contraseña de la API del MH». Ayuda: «No es la contraseña con la que entras al portal del MH, sino la del usuario API.»</td><td>Se confunde con la contraseña del portal; lo aclara la ayuda. Si se equivoca, lo detecta la parte de autenticación.</td></tr>
+<tr><td class="c">Certificado de firma</td><td>Carga de archivo. Al guardar, la app guarda su contenido cifrado con el mismo mecanismo de las contraseñas y borra el archivo subido. Después muestra solo «Certificado cargado el &lt;fecha&gt; (&lt;nombre del archivo&gt;)» y un botón «Reemplazar».</td><td>El administrador: al instalar y al renovar el certificado.</td><td>Ayuda: «El archivo de certificado que te entregó el MH para este NIT (extensión .crt).»</td><td>Archivo de más de 32 KB o vacío: «Este archivo no parece un certificado del MH.» Que corresponda al NIT y no esté vencido lo valida la parte de firma.</td></tr>
+<tr><td class="c">Contraseña de la llave privada</td><td>Campo de contraseña de Frappe, cifrado.</td><td>El administrador, junto con el certificado.</td><td>Ayuda: «La contraseña que pusiste al generar el certificado en el portal del MH. Es distinta de la contraseña de la API.»</td><td>Se confunde con la de la API; lo aclara la ayuda.</td></tr>
+<tr><td class="c">Numeración de los DTE</td><td>Lista: «Uno para toda la empresa» (centralizado) y «Uno por establecimiento». Por defecto, uno para toda la empresa.</td><td>El administrador, una vez.</td><td>Ayuda: «Cómo se numeran los DTE. Todos los tipos comparten la misma serie: una para toda la empresa o una por establecimiento. Uno por establecimiento solo tiene sentido si la empresa tiene varios. En ambos casos la numeración vuelve a 1 cada año.» Es una decisión de cada emisor según su operación (NCT 7.1.2).</td><td>Solo se puede cambiar mientras no haya números usados en el año, es decir, entre el 1 de enero y el primer DTE del año: «Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre el 1 de enero y el primer DTE del año siguiente.»</td></tr>
+</tbody>
+</table>
+
+<h3>Tipos de DTE del emisor</h3>
+<p>Tabla dentro del Emisor DTE (RF-175): qué tipos emite y desde qué documento de ERPNext. Un mismo tipo puede salir de varios documentos, por ejemplo la factura desde la factura de venta y desde la factura de punto de venta.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Tipo de documento</td><td>Lista del catálogo de tipos de documento, «01 · Factura».</td><td>El administrador, al instalar y cuando el MH le autoriza un tipo nuevo.</td><td>Conocido por su nombre.</td><td>Se acepta la factura (01) desde esta parte, aunque su emisión llegue con la parte que emite la factura de punta a punta: así se configura y se prueba todo lo demás. Los demás tipos solo se aceptan cuando la versión instalada del conector ya los sabe emitir; la lista crece con cada entrega, y el comprobante de crédito fiscal (03) es el siguiente. Un tipo que todavía no se emite: «Esta versión del conector todavía no emite comprobantes de crédito fiscal.»</td></tr>
+<tr><td class="c">Se emite desde</td><td>Lista de documentos de ERPNext permitidos para ese tipo. Para la factura y el crédito fiscal: factura de venta (Sales Invoice) y factura de punto de venta (POS Invoice). Valor propuesto: factura de venta. Un tipo puede tener las dos filas («ambos»).</td><td>El administrador, al instalar.</td><td>Ayuda: «El documento de ERPNext que, al validarse, genera este DTE.»</td><td>La misma pareja tipo y documento no se repite. Al guardar, la app agrega a ese documento la sección «Facturación electrónica (MH)» (ver <a href="#origen">Documento de origen</a>). Una factura de venta consolidada por el cierre de caja nunca genera un DTE (ver <a href="#consolidada">Factura consolidada</a>). Cada venta de caja genera su propio DTE al validarse, el que el cliente recibe en lugar del ticket, y la consolidada solo resume esas ventas para la contabilidad (RF-175).</td></tr>
+</tbody>
+</table>
+
+<h3>Establecimiento DTE</h3>
+<p>Casa matriz, sucursal, bodega o patio desde donde se emite. Se identifica como «&lt;abreviatura de la empresa&gt;-&lt;código&gt;» y se muestra como «M001 · Casa matriz Centro».</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Empresa</td><td>Vínculo al Emisor DTE, obligatorio. Solo ofrece emisores activos.</td><td>El administrador, al crear el establecimiento.</td><td>Conocido.</td><td>No se cambia después de guardar.</td></tr>
+<tr><td class="c">Nombre</td><td>Texto, obligatorio.</td><td>El administrador.</td><td>Ayuda: «Cómo lo llaman en la empresa, por ejemplo Casa matriz o Sucursal Santa Ana.»</td><td>—</td></tr>
+<tr><td class="c">Tipo de establecimiento</td><td>Lista del catálogo, «02 · Casa matriz».</td><td>El administrador.</td><td>Conocido.</td><td>—</td></tr>
+<tr><td class="c">Código asignado por el MH</td><td>Texto de 4 caracteres, obligatorio. Sin valor propuesto: lo asigna el MH.</td><td>El administrador, con el código que le dio el MH.</td><td>Ayuda: «El código que el MH asignó a este establecimiento, por ejemplo M001. Aparece en el número de control de cada DTE y en los eventos. Si no lo conoce, consúltelo con el MH.»</td><td>Se valida el formato que exige el esquema del MH: M, S, B o P seguida de tres números. «El código del MH es una letra (M, S, B o P) y tres números, por ejemplo M001.» No se exige que la letra coincida con el tipo. No se repite en la empresa. No se cambia después de usarse en un DTE (regla que se construye con el registro DTE).</td></tr>
+<tr><td class="c">Código interno</td><td>Texto de 4 caracteres, opcional.</td><td>El administrador, solo si la empresa usa sus propios códigos.</td><td>Ayuda: «Solo si tu empresa usa un código propio para este establecimiento. Va en el DTE como dato informativo; si lo dejas vacío, se envía vacío.»</td><td>Se confunde con el del MH; lo aclaran la etiqueta y la ayuda.</td></tr>
+<tr><td class="c">Dirección</td><td>Vínculo a una dirección de la empresa, obligatorio.</td><td>El administrador.</td><td>Ayuda: «La dirección del establecimiento, con departamento, municipio y distrito.»</td><td>La dirección debe tener departamento, municipio y distrito: «A la dirección X le falta el distrito. Complétala para usarla en un establecimiento.»</td></tr>
+<tr><td class="c">Activo</td><td>Casilla, marcada por defecto.</td><td>El administrador, al cerrar el establecimiento.</td><td>—</td><td>Uno inactivo no se ofrece en las facturas.</td></tr>
+</tbody>
+</table>
+<p>El formulario del establecimiento muestra sus puntos de venta y un botón para agregar uno.</p>
+
+<h3>Punto de venta DTE</h3>
+<p>Se identifica como «&lt;establecimiento&gt;-&lt;código&gt;» y se muestra como «P001 · Caja 1».</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Establecimiento</td><td>Vínculo, obligatorio. Solo ofrece establecimientos activos.</td><td>El administrador.</td><td>Conocido.</td><td>No se cambia después de guardar.</td></tr>
+<tr><td class="c">Nombre</td><td>Texto, obligatorio.</td><td>El administrador.</td><td>Ayuda: «Por ejemplo Caja 1 o Ventas en línea.»</td><td>—</td></tr>
+<tr><td class="c">Código asignado por el MH</td><td>Texto de 4 caracteres, obligatorio. Sin valor propuesto.</td><td>El administrador, con el código que le dio el MH.</td><td>Ayuda: «El código que el MH asignó a este punto de venta, por ejemplo P001. Aparece en el número de control y en los eventos. Si no lo conoce, consúltelo con el MH.»</td><td>Formato del esquema del MH, P y tres números: «El código del MH para el punto de venta es P y tres números, por ejemplo P001.» No se repite en el establecimiento. No se cambia después de usarse en un DTE (regla que se construye con el registro DTE).</td></tr>
+<tr><td class="c">Código interno</td><td>Texto de hasta 15 caracteres, opcional.</td><td>El administrador, solo si la empresa usa sus propios códigos.</td><td>Ayuda: «Solo si tu empresa usa un código propio para esta caja o canal. Va en el DTE como dato informativo.»</td><td>Como en el establecimiento.</td></tr>
+<tr><td class="c">Perfil de punto de venta</td><td>Vínculo a POS Profile de la empresa, opcional.</td><td>El administrador, si usa el punto de venta de ERPNext.</td><td>Ayuda: «Si eliges un perfil, las ventas hechas con él usan este punto de venta automáticamente.»</td><td>Un perfil solo puede estar en un punto de venta.</td></tr>
+<tr><td class="c">Usuarios que facturan aquí por defecto</td><td>Tabla de usuarios, opcional.</td><td>El administrador DTE, al crear el punto de venta y cuando cambia el personal.</td><td>Ayuda: «Las personas que normalmente facturan desde aquí. Sus facturas proponen este punto de venta.»</td><td>Un usuario en un solo punto de venta activo por empresa (ver más abajo).</td></tr>
+<tr><td class="c">Activo</td><td>Casilla, marcada por defecto.</td><td>El administrador.</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+<h4>Con cajas o sin ellas</h4>
+<p>Todo número de control lleva un código de punto de venta del MH, aunque la empresa no tenga cajas: para la Normativa, el punto de venta es el lugar físico o virtual desde donde se emite. Por eso cada establecimiento que emite tiene al menos un punto de venta. Lo que cambia entre empresas es solo la configuración:</p>
+<table>
+<thead><tr><th>Caso</th><th>Se emite desde</th><th>Puntos de venta</th><th>Qué hace quien factura</th></tr></thead>
+<tbody>
+<tr><td>Sin cajas: todo se factura desde la oficina</td><td>Factura de venta, para cada tipo de DTE</td><td>Uno por establecimiento, con el código que dio el MH y sin perfil de punto de venta</td><td>Nada, si el establecimiento tiene un solo punto de venta activo: la factura lo propone porque es el único. Con varios establecimientos, cada usuario necesita su punto de venta predeterminado (ver más abajo); si no, lo elige de la lista.</td></tr>
+<tr><td>Con cajas registradoras</td><td>Para las ventas en caja, el documento que use el sitio según POS Settings (factura de venta, que es la opción por defecto, o factura de punto de venta); para lo demás, factura de venta</td><td>Uno por caja, cada uno ligado a su perfil de punto de venta de ERPNext, más los que use la oficina</td><td>Nada: cada caja usa su punto de venta por su perfil.</td></tr>
+<tr><td>Varias personas en oficina, cada una con su punto de venta</td><td>Factura de venta</td><td>Uno por persona o canal</td><td>Nada si su usuario tiene un punto de venta por defecto; si no, lo elige de la lista.</td></tr>
+</tbody>
+</table>
+<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. Es una sola configuración para todo el sitio, no por empresa ni por caja, y por defecto es factura de venta. El conector sirve para las dos: con la factura de venta, basta configurarla en «Se emite desde» y el punto de venta se toma del perfil de la caja; además no hay factura consolidada al cerrar caja.</p>
+<p><strong>Ninguna venta de caja sin DTE.</strong> Si una empresa emisora con cajas (al menos un perfil de punto de venta) no emitiera la factura (01) desde el documento que el sitio usa para las ventas de caja, esas ventas quedarían sin DTE sin que nadie lo notara. Se impide en cuatro puntos, y ninguno es un aviso que se pueda pasar por alto. Cada uno tiene un código estable y un único texto, el mismo en los formularios, en la API y en las pruebas:</p>
+<table>
+<thead><tr><th>Código</th><th>Qué no se guarda o no se valida</th><th>Texto exacto</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CAJA-01</td><td>El Emisor DTE de una empresa con cajas que no emite la factura (01) desde el documento de las ventas de caja.</td><td>«[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como &lt;documento&gt;. Agrega en Tipos de DTE la fila «01 · Factura desde &lt;documento&gt;».»</td></tr>
+<tr><td class="c">DTE-CAJA-02</td><td>Un perfil de punto de venta de una empresa cuyo emisor activo no emite desde ese documento.</td><td>«[DTE-CAJA-02] La empresa &lt;X&gt; emite DTE pero no desde &lt;documento&gt;, que es como este sitio guarda las ventas de caja. Pide a un administrador DTE (&lt;usuarios&gt;) que agregue esa fila en el Emisor DTE de &lt;X&gt; antes de crear cajas.»</td></tr>
+<tr><td class="c">DTE-CAJA-03</td><td>Un cambio de POS Settings que deje sin DTE las ventas de caja de alguna empresa con emisor activo.</td><td>«[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: &lt;empresas&gt;. Pide a un administrador DTE (&lt;usuarios&gt;) que agregue «01 · Factura desde &lt;documento&gt;» en sus Emisor DTE y vuelve a intentarlo.»</td></tr>
+<tr><td class="c">DTE-CAJA-04</td><td>La validación de una venta de caja (factura de punto de venta, o factura de venta con perfil de punto de venta) desde un documento que el emisor activo no tiene configurado. Es la última barrera, por si alguien cambió la configuración por fuera de los formularios. No aplica a la factura consolidada ni a las devoluciones.</td><td>«[DTE-CAJA-04] No se puede completar esta venta porque la factura electrónica de esta caja no está configurada. Llama a tu encargado.» Debajo, para el encargado: «Detalle: la empresa &lt;X&gt; no emite DTE desde &lt;documento&gt;. Un administrador DTE debe revisar el Emisor DTE.»</td></tr>
+</tbody>
+</table>
+<p>Las dos únicas salidas previstas son explícitas: desactivar el emisor, que es la decisión consciente de dejar de emitir y exige confirmación (caso 6), y una empresa con un sistema especial autorizado por el MH que informa sus ventas con el Evento de Operaciones Especiales (RF-150), que será una opción del emisor cuando se construya ese evento.</p>
+<h4 id="simulacion">Simulación de los bloqueos</h4>
+<p>Cada caso dice quién se encuentra el bloqueo, qué ve, quién lo resuelve y qué podría confundirlo. Los roles son los de una empresa típica: <em>cajero</em> (vende en caja), <em>encargado</em> (supervisa la tienda), <em>administrador DTE</em> (configura la facturación electrónica), <em>administrador del sitio</em> (System Manager de ERPNext, puede ser otra persona o el implementador) y <em>integraciones o agentes de IA</em> que usan la API.</p>
+<table>
+<thead><tr><th>Caso</th><th>Quién y qué ve</th><th>Cómo se resuelve</th><th>Qué podría confundir y cómo se previene</th></tr></thead>
+<tbody>
+<tr><td><strong>1. Configuración inicial.</strong> El sitio guarda las ventas de caja como factura de punto de venta; el administrador DTE crea el emisor de una empresa con cajas y solo pone la factura desde la factura de venta.</td><td>Administrador DTE, al guardar el emisor: DTE-CAJA-01, con &lt;documento&gt; = factura de punto de venta. El emisor no se guarda.</td><td>Él mismo: agrega la fila y guarda.</td><td>No sabe qué es POS Settings ni que es del sitio. <strong>Prevención:</strong> al crear un emisor, la tabla de tipos de DTE ya viene con la factura desde la factura de venta y, si el sitio usa la de punto de venta, también desde esa. Lo normal es no ver nunca este bloqueo.</td></tr>
+<tr><td><strong>2. Cajas creadas después.</strong> El emisor se configuró sin cajas; meses después alguien crea el primer perfil de punto de venta de la empresa y el sitio usa la factura de punto de venta.</td><td>Quien crea el perfil, al guardarlo: DTE-CAJA-02. El perfil no se guarda.</td><td>Administrador DTE agrega la fila; luego se crea el perfil.</td><td>Sin esta validación, el problema aparecería recién en la primera venta, frente al cliente. <strong>Prevención:</strong> la regla también se comprueba al guardar un perfil de punto de venta (resultado de esta simulación).</td></tr>
+<tr><td><strong>3. Cambio de POS Settings.</strong> El administrador del sitio cambia las ventas de caja a factura de punto de venta, por rendimiento.</td><td>Administrador del sitio, al guardar POS Settings: DTE-CAJA-03, con la lista de empresas afectadas. No se guarda.</td><td>Administrador DTE agrega la fila en cada emisor; luego el administrador del sitio guarda el cambio. Tener las dos filas a la vez está permitido, así que el cambio no necesita ninguna ventana sin servicio.</td><td>Puede no tener el rol de administrador DTE ni saber quién lo tiene. <strong>Prevención:</strong> el mensaje lista las empresas afectadas y los usuarios con ese rol. La guía de instalación tiene el procedimiento «Cambiar el documento de las ventas de caja» en tres pasos.</td></tr>
+<tr><td><strong>4. Venta en caja bloqueada.</strong> Solo puede pasar si la configuración se cambió por fuera de los formularios (consola, base de datos, restauración de una copia) o por un error del conector.</td><td>Cajero, al cobrar: DTE-CAJA-04, con su detalle para el encargado. La venta no se registra.</td><td>Administrador DTE corrige el emisor; la venta se vuelve a cobrar.</td><td>El cajero no puede hacer nada y hay un cliente esperando. <strong>Prevención:</strong> el mensaje del cajero no usa términos técnicos; en el mismo instante el conector avisa a todos los administradores DTE con una notificación dentro de ERPNext y lo anota en el registro de errores de Frappe, así la corrección empieza antes de que alguien llame. El aviso por correo y la anotación en la bitácora se suman cuando existan, con las partes que los construyen. Vender sin DTE tampoco es una salida: desde 2025 un emisor no puede entregar tiquetes (NCT 15).</td></tr>
+<tr><td><strong>5. Integración o agente de IA</strong> que crea ventas de caja por la API, o que cambia POS Settings.</td><td>La API responde con el mismo error que vería una persona, con su código («[DTE-CAJA-03]», etc.) (RNF-096).</td><td>Quien opera la integración, como en los casos 1 a 3.</td><td>Un agente puede reintentar sin entender. <strong>Prevención:</strong> cada bloqueo tiene un código estable y su explicación está en la guía de instalación, para que una integración o un agente lo reconozca y no reintente.</td></tr>
+<tr><td><strong>6. Desactivar un emisor con cajas.</strong></td><td>Administrador DTE, al desmarcar «Activo»: pide confirmación: «Si desactivas la facturación electrónica de X, sus ventas de caja dejarán de generar DTE. Hazlo solo si la empresa ya no está obligada a emitir.» Por la API, sin la confirmación: DTE-EMISOR-02.</td><td>Confirma o cancela. Queda en el historial.</td><td>Desactivar «para probar algo» deja las cajas vendiendo sin DTE. <strong>Prevención:</strong> esta confirmación, exigida también por la API. Desactivar es la salida consciente del emisor, no una desalineación.</td></tr>
+<tr><td><strong>7. Empresa del sitio sin Emisor DTE.</strong></td><td>Nadie ve nada: los bloqueos solo aplican a empresas con Emisor DTE activo.</td><td>—</td><td>— (sin mensaje ni código: la prueba comprueba que no aparece ninguno).</td></tr>
+</tbody>
+</table>
+<p>Resultado de la simulación: se agregan la validación al guardar un perfil de punto de venta (caso 2), las filas propuestas al crear el emisor (caso 1), el aviso inmediato a los administradores DTE (caso 4), los códigos estables de los mensajes (caso 5) y la confirmación al desactivar (caso 6). Cada caso es también una prueba automática.</p>
+<p><strong>Ventas fuera de caja.</strong> Al guardar un emisor activo sin ninguna fila desde la factura de venta, el formulario avisa, sin impedir guardar: «La empresa X no emite DTE desde la factura de venta. Sus facturas de oficina no generarán DTE.» No es un bloqueo porque una empresa puede vender solo en caja con factura de punto de venta.</p>
+
+<h4 id="confirmaciones">Cambios que piden confirmación</h4>
+<p>Pasar el ambiente a Producción y desactivar un emisor son los dos cambios del emisor con más consecuencias. La regla no vive solo en la pantalla (RNF-096): el Emisor DTE tiene una casilla de confirmación que no se guarda marcada. El formulario la marca cuando la persona acepta el cuadro de confirmación; una integración o un agente debe enviarla marcada en el mismo guardado. Sin ella, el cambio no se guarda:</p>
+<table>
+<thead><tr><th>Código</th><th>Cambio</th><th>Texto exacto</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-EMISOR-01</td><td>Ambiente de Pruebas a Producción.</td><td>«[DTE-EMISOR-01] Pasar a Producción hace que los DTE tengan validez tributaria. Confirma el cambio para guardarlo.»</td></tr>
+<tr><td class="c">DTE-EMISOR-02</td><td>Desmarcar «Activo».</td><td>«[DTE-EMISOR-02] Si desactivas la facturación electrónica de &lt;X&gt;, sus ventas dejarán de generar DTE. Confirma el cambio para guardarlo.»</td></tr>
+</tbody>
+</table>
+
+<p>Validación: un establecimiento sin puntos de venta activos no aparece en las facturas, y el Emisor DTE avisa «El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él.»</p>
+<p><strong>Punto de venta predeterminado de cada usuario.</strong> Cada Punto de venta DTE tiene una tabla «Usuarios que facturan aquí por defecto», que llena el administrador DTE. Un usuario aparece en un solo punto de venta activo por empresa: «Ana ya factura por defecto en P001 · Caja 1 de esta empresa.» No se usa el permiso de usuario de Frappe porque, además de proponer, restringe: esa persona dejaría de ver los documentos de otros puntos de venta.</p>
+
+<h3 id="correlativo">Correlativo DTE</h3>
+<p>Guarda el último número usado para el número de control DTE-01-M001P001-000000000000001 (RF-003). Hay uno por empresa y ejercicio fiscal o, si la numeración es por establecimiento, uno por establecimiento y ejercicio. La misma serie la usan todos los tipos de DTE: la factura, el crédito fiscal y los demás toman el siguiente número de la misma serie. Nunca hay una serie por tipo de documento ni por punto de venta, porque la NCT 7.1.2 (p. 16) lo prohíbe sin autorización del MH; el conector no ofrece esa numeración aunque el MH la autorice a un emisor. El ejercicio fiscal es el año calendario.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th></tr></thead>
+<tbody>
+<tr><td class="c">Empresa, establecimiento, ejercicio</td><td>Lo que identifica al correlativo. Establecimiento vacío si la numeración es para toda la empresa. La combinación es única.</td></tr>
+<tr><td class="c">Último número usado</td><td>Entero largo (el correlativo llega a 15 dígitos, más de lo que cabe en un entero común). Solo lectura, salvo al fijar el punto de partida.</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Siguiente número.</strong> Una función recibe empresa, establecimiento y fecha de emisión; calcula el ejercicio con la hora de El Salvador; crea el correlativo si no existe; lo bloquea dentro de la transacción del trabajo que asigna el número al registro DTE, suma uno y devuelve el número. Si dos procesos lo piden a la vez, el segundo espera al primero: nunca reciben el mismo número (RNF-007). Si la transacción del DTE se deshace, el número no se consume.</li>
+<li><strong>Cambio de año.</strong> El ejercicio sale de la fecha de emisión, no de la de transmisión. Un DTE generado en diciembre y transmitido en enero (por contingencia o falla del servicio) conserva su número de la serie de diciembre: el número va dentro del documento firmado que ya tiene el receptor, y renumerarlo cambiaría el periodo fiscal o dejaría la serie incoherente. El primer DTE con fecha de emisión en enero empieza en 1. El conector no tiene un tratamiento especial para este caso: no renumera, no refirma ni cambia fechas. Si el MH rechazara uno de estos DTE, el emisor lo resuelve con sus procedimientos habituales (por ejemplo, invalidarlo y emitir otro) o con una regla propia, como evitar la facturación en contingencia los últimos días del año. Se confirma con la prueba PMH-19 del <a href="pruebas-ambiente-mh.html#pmh-19">ambiente de pruebas del MH</a>.</li>
+<li><strong>Año nuevo.</strong> El primer DTE del año, sea del tipo que sea, crea un correlativo nuevo que empieza en 1.</li>
+<li><strong>Límite.</strong> Al llegar a 999 999 999 999 999 la función se niega a dar otro número y avisa al administrador.</li>
+<li><strong>Punto de partida.</strong> Si la empresa ya emitía DTE con otro sistema este año, el Administrador DTE crea el correlativo del año a mano con el número más alto que usó. Solo se permite mientras el conector no haya usado ese correlativo. Ayuda: «Indica el número de control más alto que emitiste este año con tu sistema anterior, entre todos los tipos de DTE (por establecimiento, si numeras por establecimiento), para no repetirlo. Si tu sistema anterior numeraba cada tipo por separado, usa el mayor de todos.»</li>
+</ul>
+<p>En esta parte la función se construye y se prueba sola; la usa la parte que emite la factura.</p>
+
+<h2 id="campos-erpnext">Campos agregados a ERPNext</h2>
+<p>Van en una sección «Facturación electrónica (MH)» al final de cada formulario, salvo donde se indica. Ninguno es obligatorio al guardar el registro de ERPNext, para no estorbar a quien no emite DTE: lo que exige cada tipo de DTE se valida antes de emitir, con un mensaje que dice qué falta y dónde. Los formatos sí se validan al guardar (RNF-094). La API de Frappe aplica las mismas validaciones y acepta los códigos del MH (RNF-096).</p>
+
+<h3>Empresa (Company)</h3>
+<p>El NIT es el campo de identificación fiscal que ya trae ERPNext; el teléfono y el correo, los suyos. La app agrega:</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">NRC</td><td>Texto.</td><td>El administrador, una vez.</td><td>«NRC (registro de IVA)». Ayuda: «El número de registro de contribuyente de tu tarjeta de IVA, por ejemplo 123456-7.»</td><td>Se acepta con o sin guion; se valida que sean de 2 a 8 dígitos: «El NRC lleva solo números y un guion opcional, por ejemplo 123456-7.»</td></tr>
+<tr><td class="c">Actividad económica</td><td>Lista del catálogo, buscable por nombre, código o sector.</td><td>El administrador, una vez.</td><td>Ayuda: «La actividad principal con la que estás inscrito en el MH. Escribe una palabra, por ejemplo software.»</td><td>Son 774 opciones; la búsqueda por palabra y el sector como descripción ayudan a no elegir una parecida.</td></tr>
+<tr><td class="c">Nombre comercial</td><td>Texto, opcional.</td><td>El administrador, una vez.</td><td>Ayuda: «El nombre con que te conocen tus clientes, si es distinto de la razón social.»</td><td>Hasta 150 caracteres.</td></tr>
+</tbody>
+</table>
+<p>Validación adicional en la compañía con Emisor DTE: el NIT debe tener 14 dígitos, o 9 si es el DUI de una persona natural, con o sin guiones: «El NIT lleva 14 números (o los 9 de tu DUI), por ejemplo 0614-010190-101-1.»</p>
+
+<h3>Cliente (Customer)</h3>
+<p>El número de documento es el campo de identificación fiscal de ERPNext; el tipo de persona, el tipo de cliente (individuo o compañía). La app agrega:</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Tipo de documento de identificación</td><td>Lista del catálogo: NIT, DUI, pasaporte, carné de residente, otro. Valor propuesto: NIT si el cliente es compañía, DUI si es individuo.</td><td>Quien crea el cliente.</td><td>Conocido.</td><td>El número del campo de identificación fiscal se valida según el tipo: NIT 14 o 9 dígitos, DUI 9 dígitos («El DUI lleva 9 números, por ejemplo 01234567-8»). Los demás, texto de hasta 20 caracteres.</td></tr>
+<tr><td class="c">NRC</td><td>Texto.</td><td>Quien crea el cliente, si es contribuyente de IVA.</td><td>Como en la empresa.</td><td>Como en la empresa.</td></tr>
+<tr><td class="c">Actividad económica</td><td>Lista del catálogo, como en la empresa.</td><td>Quien crea el cliente, si es contribuyente.</td><td>Ayuda: «La que aparece en la tarjeta de IVA del cliente.»</td><td>Como en la empresa.</td></tr>
+<tr><td class="c">Tipo de DTE habitual</td><td>Lista del catálogo, limitada a los tipos que tenga configurados algún emisor del sitio. Vacío equivale a factura.</td><td>Quien crea el cliente, solo si el cliente pide otro documento.</td><td>Ayuda: «El documento que se propone al facturarle. Déjalo vacío para factura; elige crédito fiscal si este cliente siempre lo pide.»</td><td>Solo propone: en cada factura se puede cambiar.</td></tr>
+</tbody>
+</table>
+
+<h3>Dirección (Address)</h3>
+<p>Los tres campos se muestran solo cuando el país de la dirección es El Salvador. El complemento son las líneas de dirección y la ciudad que ERPNext ya trae.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Departamento</td><td>Lista del catálogo, solo el nombre.</td><td>Quien crea la dirección, una vez.</td><td>Conocido.</td><td>Al cambiarlo se vacían municipio y distrito si ya no corresponden.</td></tr>
+<tr><td class="c">Municipio</td><td>Lista filtrada por el departamento elegido.</td><td>Quien crea la dirección.</td><td>Ayuda: «Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro.» El catálogo tiene 45 valores porque incluye «00 · Otro (para extranjeros)», igual que el de departamentos (15 valores para 14 departamentos); ese valor no se ofrece en direcciones de El Salvador.</td><td>Es el término que más confunde desde la reforma de 2024: muchas personas llaman municipio a lo que hoy es distrito. Por eso el distrito completa el municipio.</td></tr>
+<tr><td class="c">Distrito</td><td>Lista filtrada por el municipio, si está elegido; si no, busca en todos y muestra «Apaneca, Ahuachapán Centro». Al elegirlo se completan el municipio y el departamento.</td><td>Quien crea la dirección.</td><td>Ayuda: «El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca.»</td><td>La combinación se valida al guardar: «El distrito Apaneca pertenece al municipio Ahuachapán Centro. Cambia el municipio o el distrito.»</td></tr>
+</tbody>
+</table>
+
+<h3>Artículo (Item)</h3>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Tipo de ítem</td><td>Lista del catálogo. Si queda vacío, al guardar se llena con «1 · Bienes» si el artículo maneja inventario y «2 · Servicios» si no.</td><td>Casi nunca una persona: se propone solo. Quien crea el artículo lo cambia si es «ambos».</td><td>Ayuda: «Bien, servicio o ambos, como lo pide el MH. Se propone según si el artículo maneja inventario.»</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h3>Equivalencias con catálogos del MH</h3>
+<p>Una vez por registro, en el dato maestro (RNF-092). Quien factura nunca las ve.</p>
+<table>
+<thead><tr><th>DocType</th><th>Campo</th><th>Configuración</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td>Unidad de medida (UOM)</td><td class="c">Unidad de medida del MH</td><td>Lista del catálogo, «59 · Unidad».</td><td>Ayuda: «La unidad del MH que equivale a esta. Se usa al emitir el DTE.»</td><td>Si una factura usa una unidad sin equivalencia, el mensaje al emitir nombra la unidad y enlaza a ella.</td></tr>
+<tr><td>Modo de pago (Mode of Payment)</td><td class="c">Forma de pago del MH</td><td>Lista del catálogo, «01 · Billetes y monedas».</td><td>Ayuda: «La forma de pago del MH que equivale a este modo de pago.»</td><td>Igual que la unidad.</td></tr>
+<tr><td>Cuenta (Account)</td><td class="c">Tributo del MH</td><td>Lista del catálogo, «20 · Impuesto al Valor Agregado 13%». Visible solo si la cuenta es de tipo impuesto.</td><td>Ayuda: «El tributo del MH que se registra en esta cuenta. Por ejemplo, la cuenta de IVA débito fiscal corresponde a 20.»</td><td>Igual que la unidad. Las retenciones y percepciones se tratan con el tipo de DTE que las usa.</td></tr>
+</tbody>
+</table>
+
+<h3 id="origen">Documento de origen</h3>
+<p>El <em>documento de origen</em> es el documento de ERPNext que, al validarse, genera el DTE: normalmente la factura de venta. No se configura aquí, sino en el Emisor DTE, tabla «Tipos de DTE», columna «Se emite desde». Cada fila dice «este tipo de DTE sale de este documento».</p>
+<ol>
+<li><strong>Configuración, una vez.</strong> El administrador DTE pone en su emisor la fila «01 · Factura, se emite desde Factura de venta».</li>
+<li><strong>Lo que hace la app al guardar.</strong> Agrega al formulario de la factura de venta una sección «Facturación electrónica (MH)» con los cuatro campos de esta tabla. Si después se agrega una fila con la factura de punto de venta, esa recibe la misma sección.</li>
+<li><strong>Al facturar.</strong> Quien factura abre una factura de venta como siempre; la sección ya viene llena con los valores propuestos (tipo de DTE, establecimiento, punto de venta y condición) y casi nunca la toca. La sección solo aparece si la empresa de la factura tiene un Emisor DTE activo, y viene plegada cuando los cuatro campos se llenaron solos: muestra en una línea lo elegido («Factura · M001 Casa matriz · P001 Caja 1 · Contado») y se abre con un clic. Se abre sola si falta un valor o hay un error.</li>
+<li><strong>Al validar.</strong> Se comprueba que los cuatro campos estén completos y sean coherentes. La emisión y transmisión del DTE las agrega la parte que emite la factura de punta a punta.</li>
+</ol>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Tipo de DTE</td><td>Lista limitada a los tipos que el emisor emite desde este DocType. Valor propuesto: el habitual del cliente; si no tiene, factura.</td><td>Quien factura, en cada documento; casi siempre lo deja como viene.</td><td>Conocido por su nombre: «01 · Factura».</td><td>Si el tipo habitual del cliente no está habilitado para la empresa o el documento, el campo queda vacío y la sección se abre. Tipo no habilitado elegido a mano: «La empresa X no emite comprobantes de crédito fiscal desde la factura de venta.»</td></tr>
+<tr><td class="c">Establecimiento</td><td>Lista de establecimientos activos de la empresa del documento. Valor propuesto: el del punto de venta propuesto.</td><td>Casi nunca una persona: se propone.</td><td>Ayuda: «Desde dónde se emite. Aparece en el número de control.»</td><td>Debe ser de la misma empresa.</td></tr>
+<tr><td class="c">Punto de venta</td><td>Lista filtrada por el establecimiento. Valor propuesto, en este orden: el del perfil de punto de venta del documento; el predeterminado del usuario en esa empresa; el único activo, si la empresa tiene uno solo.</td><td>Casi nunca una persona: se propone.</td><td>Ayuda: «La caja o canal que emite.»</td><td>Debe pertenecer al establecimiento: «El punto de venta P002 no pertenece al establecimiento M001.» Si el perfil de punto de venta del documento está ligado a un punto de venta, ese queda fijo y de solo lectura, igual que su establecimiento: una caja siempre emite con su código. La validación también se hace al guardar, para la API: «Este documento es de la caja «Caja 1», que emite con el punto de venta P001.» Sin perfil ligado, la persona puede cambiar el propuesto por otro del establecimiento.</td></tr>
+<tr><td class="c">Condición de la operación</td><td>Lista del catálogo. Valor propuesto: «2 · A crédito» si la fecha de vencimiento es posterior a la del documento, «1 · Contado» si no.</td><td>Quien factura; solo la cambia para «Otro».</td><td>Ayuda: «Contado si se paga al emitir; a crédito si se paga después.»</td><td>Se vuelve a proponer si cambian las condiciones de pago, salvo que la persona la haya elegido a mano.</td></tr>
+</tbody>
+</table>
+<p>Al validar (submit) un documento de una empresa con Emisor DTE activo, los cuatro campos son obligatorios. Si falta uno: «Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH).» Lo demás que exige el DTE se valida con la parte que lo emite.</p>
+<p><strong>Devoluciones.</strong> En ERPNext una devolución es una factura de venta o de punto de venta marcada como devolución. En esta parte no muestran la sección, no se les exigen los cuatro campos y no pasan por DTE-CAJA-04. Su tratamiento (nota de crédito o Evento de Retorno) llega con la parte que construye esos documentos.</p>
+
+<h4 id="consolidada">Factura consolidada</h4>
+<p>Al cerrar la caja, cuando el sitio guarda las ventas de caja como factura de punto de venta, ERPNext las junta en una factura de venta consolidada y, si hubo devoluciones, en una nota de crédito consolidada. Esas dos nunca generan DTE, porque cada venta ya tiene el suyo. Se reconocen por dos señales, cada una en el momento en que existe:</p>
+<ul>
+<li><strong>Al validar el documento:</strong> la marca <code>is_consolidated</code>, que pone el propio ERPNext antes de guardarlo y nadie edita. Con ella el documento no muestra la sección del MH, no se le exigen los cuatro campos, no pasa por DTE-CAJA-04 y no se crea registro DTE.</li>
+<li><strong>Antes de asignar el número de control</strong>, en el trabajo en segundo plano: el vínculo con el registro de consolidación de ERPNext (POS Invoice Merge Log), que ERPNext escribe después de validar la consolidada. Si existe, el registro DTE se descarta sin número. Esta segunda revisión la construye la parte que asigna el número.</li>
+</ul>
+
+<h2 id="cambios-modelo">Cambios respecto al modelo de datos</h2>
+<p>Al detallar los campos aparecieron estos ajustes al <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>. La página del modelo ya se corrigió junto con esta especificación.</p>
+<table>
+<thead><tr><th>El modelo decía</th><th>Cambio</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td>El punto de venta es una tabla dentro del establecimiento.</td><td>Es un registro propio, vinculado a su establecimiento.</td><td>La factura tiene que elegir un punto de venta de una lista filtrada, y en Frappe un campo de vínculo apunta a registros propios con sus permisos; una fila de tabla no se puede elegir así.</td></tr>
+<tr><td>El certificado de firma se guarda como archivo privado.</td><td>Se guarda cifrado, como las contraseñas, y el archivo subido se borra.</td><td>El RNF-050 pide guardar cifrado el certificado. Un archivo privado de Frappe no está cifrado y queda en las copias de los archivos del sitio.</td></tr>
+<tr><td>El país de ERPNext lleva un campo con su código del MH.</td><td>No se agrega campo: se usa el código ISO que ya trae el país de ERPNext.</td><td>El catálogo de países del MH usa los códigos ISO de dos letras («SV»), los mismos que ERPNext guarda en cada país. Los 249 códigos del catálogo existen en la lista de países de ERPNext v16; ERPNext solo tiene uno más, Kosovo, que el MH no incluye. Si un país no tiene un código del catálogo, el conector lo dice al emitir y nombra el país.</td></tr>
+<tr><td>Hay un correlativo por tipo de DTE.</td><td>Una sola serie para todos los tipos, por empresa o por establecimiento según elija el emisor.</td><td>La NCT 7.1.2 (p. 16) prohíbe numerar por tipo de documento sin autorización del MH. El RF-003 se precisó en el mismo cambio.</td></tr>
+<tr><td>El correlativo no lo crea nadie: solo el conector.</td><td>El administrador DTE puede crearlo a mano para fijar el punto de partida, antes del primer uso.</td><td>Una empresa que ya emitía con otro sistema continúa su numeración del año sin repetir números.</td></tr>
+<tr><td>Cada línea de la bitácora pertenece a un DTE.</td><td>La bitácora también guarda cambios de configuración, sin DTE, y cada entrada se encadena con la anterior por un hash.</td><td>Es el registro de auditoría de la configuración (RNF-052).</td></tr>
+<tr><td>El establecimiento y el punto de venta llevan un código.</td><td>Llevan dos: el asignado por el MH, obligatorio, y uno interno, opcional.</td><td>El número de control y los eventos usan el código que asigna el MH (Anexo IV, campo 5, p. 102; Anexo V, campos 24 y 26, p. 125). El DTE lleva además, como dato informativo y opcional, el código interno del contribuyente (campos <code>codEstable</code> y <code>codPuntoVenta</code>).</td></tr>
+</tbody>
+</table>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>Junto con esta especificación se actualizaron estas páginas; si el código cambia algún detalle, se corrigen en el mismo cambio que el código:</p>
+<ul>
+<li><a href="../05-configuracion-erpnext/datos-requeridos.html">Datos requeridos</a>: qué dato se registra en qué formulario de ERPNext, cuáles son campos que ya trae ERPNext (por ejemplo, el NIT en «Tax ID» de la compañía) y cuáles agrega la app (NRC, actividad económica, nombre comercial y los demás de esta especificación).</li>
+<li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>: instalación de la app, Emisor DTE, códigos del MH y códigos internos de establecimientos y puntos de venta, numeración y punto de partida del correlativo, ventas de caja con los códigos de bloqueo y el apartado «Antes de actualizar ERPNext» con las versiones declaradas.</li>
+<li><a href="../03-arquitectura/modelo-de-datos.html">Modelo de datos</a> y <a href="../03-arquitectura/vista-general.html">vista general de la arquitectura</a>: los cambios de la sección anterior.</li>
+<li><a href="../trazabilidad.html">Trazabilidad</a>: fila del RNF-084.</li>
+<li><a href="../01-requisitos/no-funcionales.html">Requisitos no funcionales</a>, sección Mantenibilidad: requisito nuevo <strong>RNF-084</strong>, pruebas de compatibilidad antes de declarar soportada una versión de ERPNext o Frappe, a cargo del conector y de quien opera el sitio.</li>
+<li>RNF-081 se amplió: «La calidad de las pruebas de la lógica de reglas se mide con pruebas de mutación; cada mutante sobreviviente se elimina con una prueba o se justifica.»</li>
+<li>RF-003 se precisó: todos los tipos de DTE comparten una sola serie, centralizada o por establecimiento, nunca por tipo de documento ni por punto de venta. La página de instalación, que decía «un correlativo por tipo de DTE», se corrigió igual.</li>
+<li>RNF-052: la bitácora encadena sus entradas por un hash. RNF-091: las listas geográficas muestran solo el nombre.</li>
+</ul>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<p>Se ejecutan con <code>bench run-tests --app erpnext_dte_sv</code> en un sitio de pruebas.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Instalación</td><td>Instalar crea el rol, los catálogos con su número de valores y los campos agregados; migrar dos veces no duplica nada; desinstalar quita los campos agregados.</td></tr>
+<tr><td class="c">Sincronización de catálogos</td><td>Con un archivo de datos de prueba: un valor nuevo se agrega, un nombre cambiado se actualiza, un valor retirado queda no vigente y no se borra.</td></tr>
+<tr><td class="c">Jerarquía geográfica</td><td>Todo distrito tiene municipio y todo municipio tiene departamento; elegir un distrito completa sus padres; una combinación incorrecta se rechaza con el mensaje especificado.</td></tr>
+<tr><td class="c">Correlativo concurrente</td><td>Dos procesos que piden número a la vez reciben números distintos y consecutivos.</td></tr>
+<tr><td class="c">Correlativo por alcance y año</td><td>Centralizado: dos establecimientos comparten la serie. Por establecimiento: series separadas. Una factura y un crédito fiscal seguidos reciben números consecutivos de la misma serie. Un documento del 1 de enero (hora de El Salvador) empieza en 1. El límite de 15 dígitos se respeta. Una transacción deshecha no consume número.</td></tr>
+<tr><td class="c">Punto de partida y cambio de alcance</td><td>El correlativo manual solo se acepta antes del primer uso; el alcance no cambia con números usados en el año.</td></tr>
+<tr><td class="c">Validaciones de configuración</td><td>Código del MH con formato incorrecto, códigos repetidos, punto de venta de otro establecimiento, tipo de DTE no soportado (la factura 01 sí se acepta), compañía con dos emisores, certificado vacío o de más de 32 KB, usuario predeterminado en dos puntos de venta de la misma empresa, aviso del establecimiento sin puntos de venta, aviso del emisor sin factura de venta: cada caso con su mensaje.</td></tr>
+<tr><td class="c">Confirmaciones</td><td>Pasar a Producción y desactivar un emisor sin la casilla de confirmación, por el formulario y por la API: no se guardan y devuelven DTE-EMISOR-01 y DTE-EMISOR-02; con la casilla se guardan y la casilla no queda marcada.</td></tr>
+<tr><td class="c">Formatos</td><td>NIT de 14 y de 9 dígitos, DUI, NRC con y sin guion: aceptados; formatos incorrectos rechazados con su mensaje.</td></tr>
+<tr><td class="c">Valores propuestos</td><td>Tipo de ítem según inventario; tipo de DTE según el cliente, y vacío con la sección abierta si el habitual no está habilitado; punto de venta según perfil, usuario predeterminado o único; condición según vencimiento. Una devolución no muestra la sección ni exige los campos.</td></tr>
+<tr><td class="c">Credenciales</td><td>Las contraseñas y el certificado no se leen en claro desde la API ni aparecen en el historial de cambios; el archivo subido del certificado se borra.</td></tr>
+<tr><td class="c">Ventas de caja sin DTE</td><td>Los siete casos de la simulación, cada uno con su mensaje y su código cuando lo tiene (el caso 7 comprueba que no aparece ninguno). Con cajas y POS Settings en cada uno de sus dos valores: no se guarda un emisor desalineado, no se guarda un cambio de POS Settings que desalinee a un emisor y, forzando la desalineación por consola, una venta de caja no se valida.</td></tr>
+<tr><td class="c">Multiempresa</td><td>Con dos empresas, una factura no ofrece ni acepta establecimientos, puntos de venta ni tipos de la otra (RF-176).</td></tr>
+<tr><td class="c">API</td><td>Crear un cliente y una dirección por la API con códigos del MH aplica las mismas validaciones y mensajes que el formulario (RNF-096).</td></tr>
+</tbody>
+</table>
+
+<h3 id="compatibilidad">Pruebas de compatibilidad con ERPNext</h3>
+<p>Algunas reglas del conector dependen de cómo funciona ERPNext por dentro, y una actualización de ERPNext podría cambiar ese funcionamiento sin aviso. Estas pruebas se ejecutan en cada cambio del conector y, sobre todo, contra cada versión nueva de ERPNext o Frappe, incluidas las menores, antes de actualizar un sitio que emite DTE. Si una falla, esa versión no se declara soportada y no se actualiza el sitio (RNF-084).</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th><th>Si falla</th></tr></thead>
+<tbody>
+<tr><td class="c">CMP-01 <span class="badge warn">Crítica</span></td><td>Cierre de caja real, con el sitio configurado para guardar las ventas de caja como factura de punto de venta (el único modo en que ERPNext consolida): ventas en caja, una devolución, cierre y consolidación hechos por ERPNext, con dos emisores: uno que emite desde la factura de venta y la de punto de venta, y otro que emite solo desde la de punto de venta. En ambos el cierre termina sin error; la factura y la nota de crédito consolidadas no muestran la sección del MH, no se les exigen los campos y no pasan por DTE-CAJA-04; la marca <code>is_consolidated</code> existe al validarlas, y el vínculo con el registro de consolidación existe cuando termina el cierre. Cuando exista la asignación del número, la prueba también comprueba que el vínculo, solo, descarta el registro DTE.</td><td>Riesgo de transmitir al MH ventas duplicadas. No se actualiza.</td></tr>
+<tr><td class="c">CMP-02</td><td>Los campos de ERPNext que el conector usa siguen existiendo con el mismo nombre y tipo (identificación fiscal, tipo de cliente, código del país, marca de consolidación, perfil de punto de venta, entre otros), y los campos que agrega la app se instalan sin error.</td><td>Datos que faltarían en el DTE o fallos al instalar. No se actualiza.</td></tr>
+<tr><td class="c">CMP-03</td><td>Cada código del catálogo de países del MH existe como código de un país de ERPNext.</td><td>Un receptor del exterior no se podría emitir. Se agrega la equivalencia antes de actualizar.</td></tr>
+</tbody>
+</table>
+
+<h3 id="mutacion">Calidad de las pruebas: pruebas de mutación</h3>
+<p>Las pruebas se miden con <a href="https://mutmut.readthedocs.io/">mutmut</a>, que introduce pequeños errores en el código (cambia un <code>&lt;</code> por <code>&lt;=</code>, borra una línea, cambia un valor) y comprueba que alguna prueba falle con cada uno. Un error que ninguna prueba detecta es una regla que las pruebas no cubren de verdad.</p>
+<ul>
+<li><strong>Qué se muta.</strong> La lógica de reglas, que vive en una carpeta propia de la app (<code>erpnext_dte_sv/reglas/</code>) y no usa la base de datos: formatos de NIT, DUI, NRC y códigos del MH; cálculo del ejercicio y formato del número de control; comparación de catálogos para la sincronización; reconocimiento de la factura consolidada; valores propuestos. Separarla del acceso a ERPNext es además lo que pide el RNF-082.</li>
+<li><strong>Con qué pruebas.</strong> Pruebas unitarias con pytest, que no necesitan un sitio de Frappe y corren en segundos. mutmut 3 trabaja con pytest; las pruebas que necesitan base de datos (instalación, correlativo concurrente, compatibilidad) siguen en <code>bench run-tests</code> y no se usan para mutar, porque cada mutante las repetiría completas.</li>
+<li><strong>Regla de revisión.</strong> El código que lee o guarda en la base de datos (controladores de DocType, hooks) solo trae los datos, llama a las reglas y guarda el resultado: no toma decisiones. Toda condición, cálculo o validación va en la carpeta de reglas, donde la miden las pruebas de mutación. La revisión de cada PR lo comprueba. Esa capa delgada se cubre con las pruebas de integración de esta especificación (instalación, correlativo concurrente, compatibilidad) y no se muta.</li>
+<li><strong>Configuración.</strong> mutmut como dependencia de desarrollo y su sección <code>[tool.mutmut]</code> en el <code>pyproject.toml</code> de la app, con la carpeta de reglas como única ruta a mutar.</li>
+<li><strong>Criterio.</strong> No se fija un porcentaje, porque un porcentaje se alcanza con pruebas que no prueban nada. Cada PR que toca las reglas corre mutmut sobre lo que cambió, y cada mutante sobreviviente se elimina con una prueba nueva o se justifica en el PR (por ejemplo, un cambio que no altera el resultado).</li>
+<li><strong>Dónde corre.</strong> En la instancia de desarrollo antes de abrir cada PR, y en la integración continua del repositorio cuando se configure.</li>
+</ul>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En una instancia de desarrollo con ERPNext v16 y una empresa de prueba con datos ficticios:</p>
+<ol>
+<li>Instalar la app en un sitio nuevo y comprobar que los catálogos aparecen como listas «código · nombre» (las geográficas, solo con el nombre).</li>
+<li>Completar NRC y actividad económica de la empresa, y crear su Emisor DTE en ambiente de pruebas con la factura emitida desde la factura de venta.</li>
+<li>Crear una casa matriz con su dirección eligiendo solo el distrito, y dos puntos de venta: uno ligado a un perfil de punto de venta y otro con el usuario de la prueba como predeterminado.</li>
+<li>Configurar la equivalencia de una unidad de medida, un modo de pago y la cuenta de IVA.</li>
+<li>Crear un cliente con DUI y una factura de venta: la sección «Facturación electrónica (MH)» aparece con los cuatro valores propuestos.</li>
+<li>En ningún paso se escribió un código de catálogo del MH: todos se eligieron de listas. La única excepción son los códigos que el MH asignó al establecimiento y a los puntos de venta (por ejemplo M001 y P001), que se escriben tal como el MH los comunicó.</li>
+</ol>
+
+<h2 id="abiertos">Puntos abiertos</h2>
+<p>No quedan puntos abiertos en esta especificación. Queda una confirmación con el MH: la prueba PMH-19 (DTE de diciembre transmitido en enero), que solo se puede ejecutar en el cambio de año.</p>
+
+</main>
+</body>
+</html>

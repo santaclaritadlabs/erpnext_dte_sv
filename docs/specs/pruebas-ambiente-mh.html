@@ -70,6 +70,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-17">PMH-17</a></td><td>DTE de contingencia omitido en el evento</td><td>R7</td><td>Ninguno (documental)</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-13">PMH-13</a></td><td>Llamada de prueba de conexión cada 15 minutos</td><td>R8</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
 </tbody>
 </table>
 
@@ -413,6 +414,29 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">A. Ambas sin límite</td><td>La prueba de conexión es una consulta de un DTE sellado conocido, con el token vigente; la autenticación solo se usa al vencer el token (RNF-013).</td><td>RF-131. Secuencia de contingencia: llamada de prueba.</td></tr>
 <tr><td class="r">B. Solo la consulta sin límite</td><td>La misma decisión que en A.</td><td>RF-131 y RNF-017: no usar la autenticación como prueba.</td></tr>
 <tr><td class="r">C. Hay límite de frecuencia</td><td>Se espacia la prueba al mínimo que permita el MH sin bajar de lo que pide la Normativa; si no es posible, se consulta al MH.</td><td>RF-131 y arquitectura (frecuencia de la tarea programada).</td></tr>
+</tbody>
+</table>
+</section>
+
+<h2>Prueba de cambio de año</h2>
+
+<section class="prueba" id="pmh-19">
+<h3>PMH-19 · DTE de diciembre transmitido en enero</h3>
+<p><strong>Objetivo.</strong> Confirmar la regla del correlativo al cambiar de año (RF-003): la serie la decide la fecha de emisión, no la de transmisión. Un DTE generado el 31 de diciembre y transmitido en enero conserva su número de la serie de diciembre, y el primer DTE con fecha de emisión en enero empieza en 1. Ninguna fuente del MH trata este caso. El conector no tiene un tratamiento especial para él: no renumera, no refirma ni cambia fechas.</p>
+<p><strong>Cuándo.</strong> Solo se puede ejecutar entre el 31 de diciembre y los primeros días de enero, dentro de los plazos de la contingencia. Si se pasa la fecha, hay que esperar al siguiente cambio de año.</p>
+<p><strong>Pasos.</strong></p>
+<ol>
+<li>El 31 de diciembre (hora de El Salvador), generar y firmar en contingencia un DTE con fecha de emisión de ese día y el siguiente número de la serie de ese año. No enviarlo.</li>
+<li>Ya en enero, generar y transmitir de forma normal un DTE con fecha de emisión de enero y el número 1 de la serie nueva.</li>
+<li>En enero, enviar el Evento de Contingencia que informa el DTE de diciembre y, con el evento sellado, enviar ese DTE en un lote. Consultar el lote y ambos DTE con <code>consultadte</code>.</li>
+</ol>
+<p><strong>Qué observar.</strong> Si el MH sella los dos DTE y qué observaciones devuelve sobre la fecha o el número de control.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Ambos sellados</td><td>La regla se confirma.</td><td>RF-003 y la especificación de la app y configuración: citar esta prueba como evidencia.</td></tr>
+<tr><td class="r">B. El de diciembre rechazado</td><td>El conector no cambia: el emisor resuelve estos casos con sus procedimientos o con una regla propia, como no facturar en contingencia los últimos días del año. La guía de instalación lo advierte con el código de rechazo observado.</td><td>Guía de instalación (correlativos) y RF-003: anotar la restricción del MH.</td></tr>
+<tr><td class="r">C. El de enero rechazado</td><td>Se consulta al MH antes de construir la emisión, porque contradice el reinicio anual de la NCT 7.1.2.</td><td>RF-003, tras la respuesta del MH.</td></tr>
 </tbody>
 </table>
 </section>
