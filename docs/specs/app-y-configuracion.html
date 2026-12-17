@@ -284,7 +284,13 @@ td small,th small{color:var(--sc-muted,inherit)}
 </table>
 
 <h3 id="origen">Documento de origen</h3>
-<p>Cada DocType configurado en «Se emite desde» (hoy, factura de venta y factura de punto de venta) recibe estos campos al guardar el Emisor DTE. La sección solo se muestra cuando la empresa del documento tiene un Emisor DTE activo.</p>
+<p>El <em>documento de origen</em> es el documento de ERPNext que, al validarse, genera el DTE: normalmente la factura de venta. No se configura aquí, sino en el Emisor DTE, tabla «Tipos de DTE», columna «Se emite desde». Cada fila dice «este tipo de DTE sale de este documento».</p>
+<ol>
+<li><strong>Configuración, una vez.</strong> El administrador DTE pone en su emisor la fila «01 · Factura, se emite desde Factura de venta».</li>
+<li><strong>Lo que hace la app al guardar.</strong> Agrega al formulario de la factura de venta una sección «Facturación electrónica (MH)» con los cuatro campos de esta tabla. Si después se agrega una fila con la factura de punto de venta, esa recibe la misma sección.</li>
+<li><strong>Al facturar.</strong> Quien factura abre una factura de venta como siempre; la sección ya viene llena con los valores propuestos (tipo de DTE, establecimiento, punto de venta y condición) y casi nunca la toca. La sección solo aparece si la empresa de la factura tiene un Emisor DTE activo.</li>
+<li><strong>Al validar.</strong> Se comprueba que los cuatro campos estén completos y sean coherentes. La emisión y transmisión del DTE las agrega la parte que emite la factura de punta a punta.</li>
+</ol>
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
 <tbody>
