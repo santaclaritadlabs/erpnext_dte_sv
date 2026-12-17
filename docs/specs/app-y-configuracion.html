@@ -138,8 +138,8 @@ td small,th small{color:var(--sc-muted,inherit)}
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
 <tbody>
-<tr><td class="c">Tipo de documento</td><td>Lista del catálogo de tipos de documento, «01 · Factura».</td><td>El administrador, al instalar y cuando el MH le autoriza un tipo nuevo.</td><td>Conocido por su nombre.</td><td>Solo se aceptan los tipos que esta versión del conector sabe emitir; hoy, la factura (01). Otro tipo: «El conector todavía no emite comprobantes de crédito fiscal. Se habilitará en una próxima versión.»</td></tr>
-<tr><td class="c">Se emite desde</td><td>Lista de documentos de ERPNext permitidos para ese tipo. Para la factura: factura de venta (Sales Invoice) y factura de punto de venta (POS Invoice). Valor propuesto: factura de venta.</td><td>El administrador, al instalar.</td><td>Ayuda: «El documento de ERPNext que, al validarse, genera este DTE.»</td><td>La misma pareja tipo y documento no se repite. Al guardar, la app agrega a ese documento la sección «Facturación electrónica (MH)» (ver <a href="#origen">Documento de origen</a>).</td></tr>
+<tr><td class="c">Tipo de documento</td><td>Lista del catálogo de tipos de documento, «01 · Factura».</td><td>El administrador, al instalar y cuando el MH le autoriza un tipo nuevo.</td><td>Conocido por su nombre.</td><td>Solo se aceptan los tipos que la versión instalada del conector ya sabe emitir. La lista crece con cada entrega: la factura (01) llega con la parte que emite la factura de punta a punta y el comprobante de crédito fiscal (03) es el siguiente. Un tipo que todavía no se emite: «Esta versión del conector todavía no emite comprobantes de crédito fiscal.»</td></tr>
+<tr><td class="c">Se emite desde</td><td>Lista de documentos de ERPNext permitidos para ese tipo. Para la factura y el crédito fiscal: factura de venta (Sales Invoice) y factura de punto de venta (POS Invoice). Valor propuesto: factura de venta. Un tipo puede tener las dos filas («ambos»).</td><td>El administrador, al instalar.</td><td>Ayuda: «El documento de ERPNext que, al validarse, genera este DTE.»</td><td>La misma pareja tipo y documento no se repite. Al guardar, la app agrega a ese documento la sección «Facturación electrónica (MH)» (ver <a href="#origen">Documento de origen</a>). Una factura de venta consolidada por el cierre de caja (<code>is_consolidated</code>) nunca genera un DTE, aunque la factura de venta esté configurada: cada venta de caja ya tuvo el suyo (RF-175).</td></tr>
 </tbody>
 </table>
 
@@ -182,6 +182,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td>Varias personas en oficina, cada una con su punto de venta</td><td>Factura de venta</td><td>Uno por persona o canal</td><td>Nada si su usuario tiene un punto de venta por defecto; si no, lo elige de la lista.</td></tr>
 </tbody>
 </table>
+<p>En ERPNext v16 la configuración del punto de venta (POS Settings) elige si cada venta de caja se guarda como factura de punto de venta o como factura de venta. El conector sirve para las dos: con la segunda, basta configurar la factura de venta y el punto de venta se toma del perfil de la caja.</p>
 <p>Validación: un establecimiento sin puntos de venta activos no aparece en las facturas, y el Emisor DTE avisa «El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él.»</p>
 <p>Para que un usuario tenga su punto de venta propuesto en cada factura se usa el permiso de usuario de Frappe con la opción «Por defecto» sobre el punto de venta. No hace falta un campo nuevo.</p>
 
@@ -307,6 +308,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Formatos</td><td>NIT de 14 y de 9 dígitos, DUI, NRC con y sin guion: aceptados; formatos incorrectos rechazados con su mensaje.</td></tr>
 <tr><td class="c">Valores propuestos</td><td>Tipo de ítem según inventario; tipo de DTE según el cliente; punto de venta según perfil, usuario o único; condición según vencimiento.</td></tr>
 <tr><td class="c">Credenciales</td><td>Las contraseñas y el certificado no se leen en claro desde la API ni aparecen en el historial de cambios; el archivo subido del certificado se borra.</td></tr>
+<tr><td class="c">Cierre de caja</td><td>Con la factura de venta y la de punto de venta configuradas para el mismo tipo, la factura de venta consolidada del cierre de caja no recibe la sección ni genera DTE.</td></tr>
 <tr><td class="c">Multiempresa</td><td>Con dos empresas, una factura no ofrece ni acepta establecimientos, puntos de venta ni tipos de la otra (RF-176).</td></tr>
 <tr><td class="c">API</td><td>Crear un cliente y una dirección por la API con códigos del MH aplica las mismas validaciones y mensajes que el formulario (RNF-096).</td></tr>
 </tbody>
@@ -328,7 +330,6 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><strong>Cómo obtiene el emisor los códigos del MH.</strong> La Normativa dice que el MH asigna los códigos de establecimiento y de punto de venta, pero no dice dónde los consulta el emisor. Afecta solo al texto de ayuda de esos campos.</li>
 <li><strong>Numeración por tipo de documento.</strong> La NCT 7.1.2 (p. 16) dice que la numeración no puede asignarse «por Punto de Ventas o por tipo de documento» sin autorización del MH. Esta especificación lleva un correlativo por tipo de DTE, como el RF-003 y el modelo de datos. Una sola serie para todos los tipos cumple con cualquier lectura de esa regla; una serie por tipo solo cumple si el MH la interpreta de otra forma.</li>
 <li><strong>DTE de diciembre transmitido en enero.</strong> La función calcula el ejercicio con la fecha de emisión. Hay una orientación no oficial, atribuida al soporte del MH, de que un DTE de diciembre transmitido en enero use la serie del año nuevo. Se confirma en el ambiente de pruebas o con el MH antes de construir la emisión.</li>
-<li><strong>Factura de punto de venta en v16.</strong> Confirmar en la instancia de desarrollo si ERPNext v16 sigue usando POS Invoice o emite desde Sales Invoice con el punto de venta activado. Si es lo segundo, la lista de «Se emite desde» de la factura se reduce a la factura de venta.</li>
 <li><strong>Bitácora de cambios de configuración.</strong> Esta parte usa el historial de versiones de Frappe, que un System Manager puede borrar. La bitácora de solo agregar del RNF-052 llega con el registro DTE; ahí se decide si los cambios de configuración se copian también a ella.</li>
 </ol>
 
