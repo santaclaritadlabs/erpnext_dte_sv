@@ -1,0 +1,135 @@
+import datetime
+import time
+
+from erpnext_dte_sv.reglas import correlativo as co
+from erpnext_dte_sv.reglas import factura as fa
+from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO, POR_ESTABLECIMIENTO
+
+UTC = datetime.UTC
+
+
+def test_ejercicio_en_hora_de_el_salvador(monkeypatch):
+	# el servidor puede estar en otra zona: el resultado no debe depender de ella
+	monkeypatch.setenv("TZ", "Asia/Tokyo")
+	time.tzset()
+	assert co.ejercicio(datetime.date(2026, 12, 31)) == 2026
+	# 1 ene 2027 05:59 UTC es todavía 31 dic 2026 en El Salvador (UTC-6)
+	assert co.ejercicio(datetime.datetime(2027, 1, 1, 5, 59, tzinfo=UTC)) == 2026
+	assert co.ejercicio(datetime.datetime(2027, 1, 1, 6, 0, tzinfo=UTC)) == 2027
+	# sin zona se toma como hora local de El Salvador
+	assert co.ejercicio(datetime.datetime(2027, 1, 1, 0, 0)) == 2027
+
+
+def test_alcance():
+	assert co.establecimiento_de_la_serie(CENTRALIZADO, "SC-M001") == ""
+	assert co.establecimiento_de_la_serie(POR_ESTABLECIMIENTO, "SC-M001") == "SC-M001"
+	assert co.error_alcance(CENTRALIZADO, "") is None
+	assert co.error_alcance(CENTRALIZADO, "SC-M001").startswith("La empresa numera sus DTE con una sola serie")
+	assert co.error_alcance(POR_ESTABLECIMIENTO, "SC-M001") is None
+	assert co.error_alcance(POR_ESTABLECIMIENTO, "").startswith("La empresa numera sus DTE por establecimiento")
+
+
+def test_limite_y_punto_de_partida():
+	assert co.dentro_del_limite(1)
+	assert co.dentro_del_limite(co.LIMITE)
+	assert not co.dentro_del_limite(co.LIMITE + 1)
+	assert co.LIMITE == 999_999_999_999_999
+	assert co.error_punto_de_partida(0) is None
+	assert co.error_punto_de_partida(co.LIMITE - 1) is None
+	assert co.error_punto_de_partida(co.LIMITE) == "El último número usado debe estar entre 0 y 999 999 999 999 998."
+	assert co.error_punto_de_partida(-1) is not None
+
+
+def test_correlativo_existente():
+	assert co.error_correlativo_existente("SC-2026", None) is None
+	assert co.error_correlativo_existente("SC-2026", True) == (
+		"El correlativo SC-2026 ya existe. El punto de partida solo se fija antes de que el conector lo use."
+	)
+
+
+def test_numero_de_control():
+	assert co.numero_de_control("01", "M001", "P001", 1) == "DTE-01-M001P001-000000000000001"
+	assert co.numero_de_control("03", "S002", "P010", co.LIMITE) == "DTE-03-S002P010-999999999999999"
+
+
+def test_sujeta_y_aplica():
+	assert fa.sujeta(1, 0, 0) is True
+	assert not fa.sujeta(0, 0, 0)
+	assert not fa.sujeta(1, 1, 0)
+	assert not fa.sujeta(1, 0, 1)
+	assert fa.aplica(True, ["01"]) is True
+	# un emisor que solo emite desde la factura de punto de venta no toca la factura de venta
+	assert fa.aplica(True, []) is False
+	assert fa.aplica(False, ["01"]) is False
+
+
+def test_inactivo():
+	assert fa.error_inactivo("El punto de venta", "P001", 0) == "El punto de venta P001 está inactivo. Elige otro."
+	assert fa.error_inactivo("El establecimiento", "M001", 1) is None
+	assert fa.error_inactivo("El establecimiento", None, 0) is None
+
+
+def test_nombre_tras_renombrar():
+	assert co.nombre_tras_renombrar("ACME-2026", "ACME", "ACME Nueva") == "ACME Nueva-2026"
+	assert co.nombre_tras_renombrar("AC-M001-2026", "ACME", "ACME Nueva") == "AC-M001-2026"
+
+
+def test_correccion_del_punto_de_partida():
+	assert co.error_correccion(0) is None
+	assert co.error_correccion(1) == "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+
+
+def test_tipo_propuesto():
+	assert fa.tipo_propuesto(None, ["01"]) == "01"
+	assert fa.tipo_propuesto("03", ["01", "03"]) == "03"
+	assert fa.tipo_propuesto("03", ["01"]) == ""
+	assert fa.tipo_propuesto(None, ["03"]) == ""
+
+
+def test_punto_de_venta_propuesto():
+	assert fa.punto_de_venta_propuesto("A", "B", ["C"]) == "A"
+	assert fa.punto_de_venta_propuesto(None, "B", ["C"]) == "B"
+	assert fa.punto_de_venta_propuesto(None, None, ["C"]) == "C"
+	assert fa.punto_de_venta_propuesto(None, None, ["C", "D"]) == ""
+	assert fa.punto_de_venta_propuesto(None, None, []) == ""
+
+
+def test_condicion_propuesta():
+	hoy = datetime.date(2026, 12, 17)
+	assert fa.condicion_propuesta(hoy, hoy + datetime.timedelta(days=1)) == "2"
+	assert fa.condicion_propuesta(hoy, hoy) == "1"
+	assert fa.condicion_propuesta(hoy, None) == "1"
+
+
+def test_falta_campo():
+	completos = {"dte_tipo_dte": "01", "dte_establecimiento": "E", "dte_punto_venta": "P", "dte_condicion_operacion": "1"}
+	assert fa.error_falta_campo(completos) is None
+	assert fa.error_falta_campo({**completos, "dte_punto_venta": ""}) == (
+		"Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH)."
+	)
+	assert fa.error_falta_campo({**completos, "dte_condicion_operacion": None}) == (
+		"Falta la condición de la operación. Elige una en la sección Facturación electrónica (MH)."
+	)
+	assert fa.error_falta_campo({}).startswith("Falta el tipo de DTE.")
+
+
+def test_coherencia():
+	assert fa.error_tipo_no_habilitado("X", "03", "Sales Invoice", ["01"]) == (
+		"La empresa X no emite comprobantes de crédito fiscal desde la factura de venta."
+	)
+	assert fa.error_tipo_no_habilitado("X", "01", "Sales Invoice", ["01"]) is None
+	assert fa.error_tipo_no_habilitado("X", "", "Sales Invoice", ["01"]) is None
+	assert fa.error_establecimiento_de_otra_empresa("M001", "A", "A") is None
+	assert fa.error_establecimiento_de_otra_empresa("M001", "B", "A") == "El establecimiento M001 no es de la empresa A."
+	assert fa.error_establecimiento_de_otra_empresa(None, None, "A") is None
+	assert fa.error_punto_de_venta_de_otro_establecimiento("p", "e2", "e1", "P002", "M001") == (
+		"El punto de venta P002 no pertenece al establecimiento M001."
+	)
+	assert fa.error_punto_de_venta_de_otro_establecimiento("p", "e1", "e1", "P002", "M001") is None
+	assert fa.error_punto_de_venta_de_otro_establecimiento("", "e2", "e1", "", "M001") is None
+	assert fa.error_punto_de_venta_de_otro_establecimiento("p", "e2", None, "P002", None) is None
+	assert fa.error_punto_de_venta_de_la_caja("p2", "p1", "Caja 1", "P001") == (
+		"Este documento es de la caja «Caja 1», que emite con el punto de venta P001."
+	)
+	assert fa.error_punto_de_venta_de_la_caja("p1", "p1", "Caja 1", "P001") is None
+	assert fa.error_punto_de_venta_de_la_caja("p2", None, "Caja 1", None) is None
