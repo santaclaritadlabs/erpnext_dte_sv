@@ -71,7 +71,7 @@ sequenceDiagram
   alt El tipo de DTE admite contingencia
     Q->>BD: Inicia la contingencia desde<br>la hora del primer envío fallido
     Q->>Q: Regenera y firma una vez con los campos<br>de contingencia (mismo número y código)
-    Q->>BD: Pasa a Contingencia. Si la consulta no respondió,<br>lo marca para verificar antes del evento
+    Q->>BD: Pasa a Contingencia y lo marca<br>para consultarlo antes del evento
     Q->>R: JSON firmado y representación<br>gráfica, sin sello
     Q->>A: Aviso: el MH no responde<br>y se inició una contingencia
   else No admite contingencia (CLE, DCLE, CDE)
@@ -85,23 +85,23 @@ sequenceDiagram
 <li><strong>Envío original.</strong> El worker transmite el DTE y no recibe respuesta en 8 segundos (MT 3.3, RNF-020). Guarda la hora de ese primer envío fallido.</li>
 <li><strong>Consulta.</strong> Antes de reenviar, consulta el estado del documento con el NIT del emisor, el tipo de DTE y el código de generación (MT 4.3.1, RF-019). La consulta tiene tres resultados posibles:
   <ul>
-  <li><strong>El MH tiene el DTE:</strong> devuelve su sello o el rechazo del documento. Se guarda esa respuesta y la secuencia continúa como en la <a href="emision.html">emisión</a>.</li>
-  <li><strong>El MH no lo tiene.</strong></li>
+  <li><strong>El MH tiene el DTE:</strong> devuelve su sello o el mismo rechazo que dio al recibirlo (HTTP 202 en ambos casos). Se guarda esa respuesta y la secuencia continúa como en la <a href="emision.html">emisión</a>: un rechazo lleva el DTE a Rechazado para corregirlo con el mismo código (RF-009), nunca a contingencia.</li>
+  <li><strong>El MH no lo tiene:</strong> HTTP 400, <code>estado</code> null y <code>codigoMsg</code> 999.</li>
   <li><strong>La consulta no responde.</strong></li>
   </ul>
-  En los dos últimos casos el conector no tiene sello y sigue con el reenvío.</li>
+  En los dos últimos casos el conector no tiene sello y sigue con el reenvío. El resultado se decide por <code>estado</code> y sello, no por el código HTTP: un 400 puede ser un rechazo o un documento que no existe (<a href="../specs/pruebas-ambiente-mh.html#como-responde">Cómo responde el MH</a>).</li>
 <li><strong>Reenvío.</strong> Reenvía el mismo JSON firmado, con el mismo número de control y el mismo código de generación: un reintento nunca crea un documento nuevo (RF-002, RNF-023). Cada reenvío queda en la bitácora (RNF-052).</li>
 <li><strong>Límite.</strong> Consulta y reenvío se repiten como máximo 2 veces, y al final se consulta una última vez (MT 3.3).</li>
 <li><strong>Contingencia.</strong> Si el MH sigue sin dar respuesta, el conector entra en contingencia de forma automática y avisa al administrador (MT 3.3, MF VIII, RF-130, RNF-022). El usuario de facturación no interviene.
   <ul>
   <li><strong>Inicio.</strong> La contingencia se registra desde la hora del primer envío fallido, para que la fecha de emisión del DTE quede dentro del período que se informará en el evento (MT 4.2, código 013; RF-132).</li>
   <li><strong>Regeneración.</strong> Como los campos de contingencia van dentro del JSON firmado (MF VIII), el documento se regenera y se firma una sola vez con modelo de facturación diferido, tipo de transmisión 2 y tipo y motivo de contingencia, y conserva su número de control, su código de generación y su fecha y hora de emisión. El primer JSON firmado se guarda como documento firmado no transmitido (RF-014, RNF-023).</li>
-  <li><strong>Sin confirmación.</strong> Si la última consulta no respondió, nada confirma que el MH no recibió el primer envío. El DTE se marca para volver a consultarlo antes de informarlo en el Evento de Contingencia (ver <a href="contingencia.html">Contingencia</a>, momento 2).</li>
+  <li><strong>Consulta antes del evento.</strong> Aunque la última consulta haya dicho que el MH no lo tiene, el primer envío pudo llegar después. El DTE se marca para volver a consultarlo antes de informarlo en el Evento de Contingencia, porque el MH rechaza el evento completo si informa un código que ya selló (ver <a href="contingencia.html">Contingencia</a>, momento 2).</li>
   <li><strong>Entrega.</strong> El DTE regenerado se entrega al receptor sin sello, como cualquier documento emitido en contingencia (NCT 6.3, NCT 11.2).</li>
   <li><strong>Tipos sin contingencia.</strong> Si el documento es de un tipo que no admite contingencia (CLE, DCLE o CDE), no se regenera: queda en cola hasta que vuelva el servicio (NCT 13.2, cuadro 7; RF-136).</li>
   </ul></li>
 </ol>
-<p class="pending"><strong>Por confirmar en el ambiente de pruebas del MH.</strong> El Manual Tecnológico no documenta qué devuelve la consulta cuando el MH no tiene el documento, ni si conserva los documentos que rechazó. Tampoco hay una fuente que confirme que el MH acepte la versión regenerada con el mismo código de generación y número de control, ni un período de contingencia que empiece antes del momento en que se agotaron los reintentos. Estos puntos pueden cambiar esta secuencia.</p>
+<p class="nota"><strong>Verificado en el ambiente de pruebas del MH.</strong> La respuesta de la consulta cuando el MH no tiene el documento (<a href="../specs/pruebas-ambiente-mh.html#pmh-01">PMH-01</a>), que el MH conserva los rechazos y sella el DTE corregido con el mismo código (<a href="../specs/pruebas-ambiente-mh.html#pmh-02">PMH-02</a>), que acepta la versión regenerada con el mismo código, número y fecha y hora (<a href="../specs/pruebas-ambiente-mh.html#pmh-04">PMH-04</a>) y que acepta un período de contingencia que empieza antes del envío del evento (<a href="../specs/pruebas-ambiente-mh.html#pmh-06">PMH-06</a>). Sigue pendiente qué pasa con un envío cortado antes de la respuesta (PMH-18).</p>
 
 <h2>Situación 2: el conector no procesó la respuesta</h2>
 <pre class="mermaid">
