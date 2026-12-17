@@ -172,7 +172,22 @@ flowchart TD
 
 <h2 id="llave-externa">Protección adicional de las credenciales (RNF-058)</h2>
 <p>Desde la entrega de configuración (ESP-005), la contraseña de la API, la contraseña de la llave y el certificado se guardan en la base de datos cifrados con la llave de cifrado del sitio. Esa llave está en el archivo de configuración del sitio, y ese archivo viaja dentro de las copias de respaldo: quien obtenga una copia completa tiene a la vez las credenciales cifradas y la llave para descifrarlas. La protección adicional cifra esos valores, y el token, una segunda vez con una llave que no está en el sitio, antes de que Frappe aplique su propio cifrado. Una copia del sitio sin esa llave no expone las credenciales.</p>
-<p>En las dos opciones con llave externa el cifrado es el mismo: Fernet (AES con HMAC, de la biblioteca <code>cryptography</code>) con una <strong>llave de datos</strong> de 32 bytes. Lo único que cambia entre opciones es dónde vive esa llave de datos: en una variable de entorno del servidor, o guardada en el sitio pero cifrada por un servicio de gestión de llaves que solo la descifra a pedido. Por eso agregar otro proveedor no toca la firma, el token ni las credenciales.</p>
+<p>En las dos opciones con llave externa el cifrado es el mismo: Fernet (AES con HMAC, de la biblioteca <code>cryptography</code>) con una <strong>llave de datos</strong> de 32 bytes. Lo que cambia entre opciones es solo dónde vive esa llave de datos, como muestra el diagrama.</p>
+<pre class="mermaid diagrama-chico">
+flowchart TD
+  C["Contraseña, certificado o token"] --> L["Cifrado con la llave de datos<br/>(si hay protección adicional)"]
+  L --> F["Cifrado de Frappe<br/>con la llave del sitio"]
+  F --> B[("Base de datos del sitio")]
+  V["Variable de entorno<br/>del servidor"] -. "la llave de datos está aquí" .-> L
+  K["AWS KMS"] -. "descifra la llave de datos,<br/>guardada cifrada en el sitio" .-> L
+  classDef nuevo fill:#FBF0DF,stroke:#A04907,color:#121C19
+  classDef ya fill:#E8F5F1,stroke:#0F6E56,color:#121C19
+  classDef neutro fill:#FFFFFF,stroke:#8A9A95,color:#121C19
+  class L,V,K nuevo
+  class F,B ya
+  class C neutro
+</pre>
+<p>Una copia del sitio trae la base de datos y la llave del sitio, pero no la variable de entorno ni el acceso a KMS: sin ellos no puede quitar la primera capa.</p>
 <table>
 <thead><tr><th>Opción</th><th>Cómo funciona</th><th>Si algo falla</th></tr></thead>
 <tbody>
@@ -181,17 +196,33 @@ flowchart TD
 <tr><td class="c">Servicio de gestión de llaves de AWS (KMS)</td><td>El emisor crea en AWS KMS una llave simétrica en la región que elija (RNF-060) y le da al conector permiso solo para <code>kms:GenerateDataKey</code> y <code>kms:Decrypt</code> sobre esa llave. Al elegir la opción, el conector pide a KMS una llave de datos y guarda en el Emisor DTE solo su versión cifrada por KMS; la llave de KMS nunca sale de AWS. Para descifrar las credenciales, el trabajador pide a KMS que descifre la llave de datos y la conserva en su memoria hasta 24 horas, nunca en la base de datos ni en Redis. Las credenciales de AWS se toman, en este orden, de las del servidor (variables de entorno estándar de AWS o rol de la máquina) o de los campos «ID de la llave de acceso de AWS» y «Clave secreta de acceso de AWS» del Emisor DTE.</td><td>KMS no responde, niega el permiso o la llave está deshabilitada, y el trabajador no tiene la llave de datos en memoria: el conector no firma ni pide token, no vuelve en silencio al cifrado del sitio (DTE-LLAVE-03) y avisa a los administradores DTE con el error de AWS (por ejemplo, «AccessDeniedException»).</td></tr>
 </tbody>
 </table>
+
+<h3 id="elegir">Cómo elegir la opción</h3>
+<p>La elige el administrador DTE en el Emisor DTE, una vez por empresa, según dónde corre el sitio. Si varias empresas del mismo sitio eligen la variable de entorno, todas usan la misma variable.</p>
+<table>
+<thead><tr><th>Dónde corre el sitio</th><th>Opciones posibles</th><th>Cuál conviene</th></tr></thead>
+<tbody>
+<tr><td>Servidor propio, VPS o bench privado de Frappe Cloud</td><td>Las tres</td><td>Variable de entorno: no cuesta nada y no depende de internet. KMS si la empresa necesita revocar el acceso desde fuera del servidor o un registro de cada uso de la llave, que AWS lleva por su cuenta.</td></tr>
+<tr><td>Bench compartido de Frappe Cloud (no admite variables de entorno)</td><td>KMS, con las credenciales de AWS escritas en el Emisor DTE, o Ninguna</td><td>KMS. Sus credenciales de AWS quedan dentro del sitio, pero se pueden revocar en AWS si una copia se expone (ver más abajo).</td></tr>
+<tr><td>Cualquiera</td><td>Ninguna</td><td>Solo si se acepta el riesgo y las copias de respaldo están cifradas y con acceso limitado (RNF-056).</td></tr>
+</tbody>
+</table>
+
+<h3 id="cambiar-opcion">Cambiar de opción o de llave</h3>
+<ol>
+<li><strong>Cambiar de opción.</strong> Al guardar el Emisor DTE con otra opción, el conector vuelve a cifrar en ese mismo guardado la contraseña de la API, el certificado y la contraseña de la llave de los dos ambientes, y borra los tokens. Si la opción nueva es la variable de entorno y el servidor web no la tiene, no se guarda: «[DTE-LLAVE-01] La variable ERPNEXT_DTE_SV_LLAVE no está definida en este servidor. Defínela en los procesos web y en los trabajadores, reinícialos y vuelve a intentarlo.» Que los trabajadores también la tengan se comprueba después con «Probar conexión».</li>
+<li><strong>Cambiar la llave</strong> (por ejemplo, porque alguien pudo verla): elegir «Ninguna» y guardar; cambiar la variable o la llave de KMS y reiniciar los procesos; volver a elegir la opción y guardar. La guía de instalación tiene el procedimiento paso a paso. La rotación automática que ofrece AWS KMS no requiere nada de esto.</li>
+<li><strong>Si la llave se pierde</strong>, las credenciales guardadas ya no se pueden descifrar: se elige una opción con una llave nueva y se vuelven a cargar la contraseña de la API, el certificado y la contraseña de la llave. Por eso la llave se respalda aparte de las copias del sitio.</li>
+</ol>
+
+<h3 id="kms-efectos">Dos efectos de KMS que hay que conocer</h3>
 <ul>
-<li><strong>Por qué 24 horas en memoria con KMS.</strong> Si cada firma esperara a KMS, una caída de internet en el local del emisor impediría también firmar los DTE de contingencia, que existen justamente para cuando no hay conexión. Con la llave de datos en la memoria del trabajador, se sigue firmando hasta 24 horas sin KMS. El costo: si el emisor revoca el permiso en AWS, un trabajador que ya tenía la llave la sigue usando hasta 24 horas o hasta que se reinicie; la guía de instalación dice que, para cortar el acceso de inmediato, se revoca el permiso y se reinician los trabajadores.</li>
-<li><strong>Credenciales de AWS dentro del sitio.</strong> Si se usan los campos del Emisor DTE (por ejemplo en un bench compartido, sin variables de entorno), quedan cifradas solo con la llave del sitio, y una copia completa del sitio las incluye. Aun así la opción sirve: revocar ese acceso en AWS deja inútil la copia. El formulario lo advierte junto a esos campos.</li>
-<li><strong>Por emisor.</strong> La opción es un campo del Emisor DTE. En un sitio con varias empresas, todas las que elijan la variable de entorno usan la misma variable.</li>
-<li><strong>Cambiar de opción</strong> vuelve a cifrar en el mismo guardado las tres credenciales guardadas y borra el token. Para pasar a «Variable de entorno», la variable debe existir en el proceso web; si no: «[DTE-LLAVE-01] La variable ERPNEXT_DTE_SV_LLAVE no está definida en este servidor. Defínela en los procesos web y en los trabajadores, reinícialos y vuelve a intentarlo.» Que también exista en los trabajadores se comprueba con «Probar conexión».</li>
-<li><strong>Cambiar la llave</strong>: elegir «Ninguna», cambiar la variable (o la llave de KMS) y reiniciar los procesos, y volver a elegir la opción. Con KMS, la rotación automática de la llave que ofrece AWS no requiere nada del conector. La guía de instalación tiene el procedimiento. Si la llave se perdió, se vuelven a cargar la contraseña de la API, el certificado y la contraseña de la llave.</li>
-<li><strong>Disponibilidad por hosting.</strong> En un servidor propio o un bench privado de Frappe Cloud se puede definir la variable; en un bench compartido no, y quedan KMS, con las credenciales de AWS en el Emisor DTE, o «Ninguna». Lo detalla la sección de notas por tipo de despliegue de los requisitos no funcionales.</li>
+<li><strong>Sigue firmando hasta 24 horas sin KMS.</strong> El trabajador guarda en su memoria, nunca en la base de datos ni en Redis, la llave de datos que KMS le descifró, y la usa hasta 24 horas. Así una caída de internet en el local no impide firmar los DTE de contingencia, que existen justamente para cuando no hay conexión. A cambio, si el emisor revoca el permiso en AWS, un trabajador que ya tenía la llave la sigue usando hasta 24 horas: para cortar el acceso de inmediato hay que revocar el permiso y además reiniciar los trabajadores.</li>
+<li><strong>Las credenciales de AWS escritas en el Emisor DTE quedan dentro del sitio.</strong> Solo se usan si el servidor no tiene credenciales de AWS propias, como en un bench compartido. Quedan cifradas con la llave del sitio, así que una copia completa las incluye. La protección sigue sirviendo porque, si una copia se expone, revocar ese acceso en AWS la deja sin forma de descifrar. El formulario lo advierte junto a esos campos.</li>
 </ul>
 
 <h3 id="otros-proveedores">Otros proveedores</h3>
-<p>Esta entrega construye solo AWS KMS, porque es el que nombra el RNF-058 y el más usado. Otros servicios, como Google Cloud KMS, Oracle Cloud Vault u OpenBao (la versión libre de HashiCorp Vault, autoalojable), tienen cada uno su propia API, así que no se pueden usar con el cliente de AWS. Como todas las opciones comparten la llave de datos, agregar uno es agregar un valor a la lista «Protección adicional», sus campos de conexión y dos operaciones: pedir una llave de datos y descifrarla. No cambia nada más ni hay que volver a cargar las credenciales de los emisores que ya usan otra opción.</p>
+<p>Esta parte es referencia para quien desarrolla; no pide ninguna decisión. Esta entrega construye solo AWS KMS, porque es el que nombra el RNF-058 y el más usado. Otros servicios, como Google Cloud KMS, Oracle Cloud Vault u OpenBao (la versión libre de HashiCorp Vault, autoalojable), tienen cada uno su propia API, así que no se pueden usar con el cliente de AWS. Como todas las opciones comparten la llave de datos, agregar uno es agregar un valor a la lista «Protección adicional», sus campos de conexión y dos operaciones: pedir una llave de datos y descifrarla. No cambia nada más ni hay que volver a cargar las credenciales de los emisores que ya usan otra opción.</p>
 <p><strong>Dependencia nueva.</strong> La opción KMS usa <code>boto3</code>, el cliente oficial de AWS para Python, instalable con pip (RNF-002). Frappe v16 no lo trae. Se declara en el <code>pyproject.toml</code> de la app; la importación ocurre solo cuando un emisor usa KMS.</p>
 
 <h2 id="sitio">Sitio autorizado (RNF-036)</h2>
