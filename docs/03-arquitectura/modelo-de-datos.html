@@ -43,7 +43,8 @@ erDiagram
   "Emisor DTE" ||--o{ "DTE" : "emite"
   "Punto de venta DTE" ||--o{ "DTE" : "se emite desde"
   "DTE" |o--o{ "DTE" : "es afectado por (evento, nota)"
-  "DTE" ||--|{ "Bitácora DTE" : "registra cada acción en"
+  "DTE" |o--o{ "Bitácora DTE" : "registra cada acción en"
+  "Emisor DTE" ||--o{ "Bitácora DTE" : "registra cada cambio de configuración en"
   "DTE" ||--o{ "Observación MH" : "recibe"
   "Contingencia DTE" |o--o{ "DTE" : "agrupa"
   "Lote DTE" |o--o{ "DTE" : "transporta"
@@ -87,7 +88,7 @@ erDiagram
     data sello_recepcion
   }
   "Bitácora DTE" {
-    link dte
+    link dte "vacío en cambios de configuración"
     select accion
     datetime fecha
     link usuario
@@ -133,7 +134,7 @@ erDiagram
 <h2>Registros de la app</h2>
 
 <h3 id="catalogos">Catálogos del MH</h3>
-<p>Cada catálogo del MH que una persona elige en un formulario es un registro propio, con el código del MH como identificador y el nombre legible al lado. En las listas se muestra <strong>«01 · Factura»</strong> y se busca por el código o por el nombre (RNF-091). La app trae los catálogos cargados y los actualiza con cada versión que publique el MH (RNF-080): nadie los teclea, y no se editan a mano. Un código que el MH retira se marca como no vigente en lugar de borrarse, para que los DTE antiguos lo sigan mostrando.</p>
+<p>Cada catálogo del MH que una persona elige en un formulario es un registro propio, con el código del MH como identificador (en municipio y distrito, junto con el de sus padres, porque esos códigos se repiten) y el nombre legible al lado. En las listas se muestra <strong>«01 · Factura»</strong> y se busca por el código o por el nombre (RNF-091). La app trae los catálogos cargados y los actualiza con cada versión que publique el MH (RNF-080): nadie los teclea, y no se editan a mano. Un código que el MH retira se marca como no vigente en lugar de borrarse, para que los DTE antiguos lo sigan mostrando.</p>
 <table>
 <thead><tr><th>Registro</th><th>Catálogo</th><th>Dónde lo usa una persona</th></tr></thead>
 <tbody>
@@ -162,8 +163,8 @@ erDiagram
 <tr><td>Emisor DTE</td><td>Uno por compañía de ERPNext (RF-176): ambiente, credenciales API y contraseña del certificado cifradas (RNF-050), certificado de firma guardado cifrado (el archivo subido se borra), sitio autorizado (RNF-036), alcance del correlativo (centralizado o por establecimiento, RF-003), archivo de conservación y avisos. NIT, NRC y nombre se toman de la compañía.</td><td>El administrador, al instalar y cuando cambia algo. Las URLs del MH no se escriben: dependen del ambiente.</td></tr>
 <tr><td>Tipo de DTE del emisor</td><td>Tabla dentro del Emisor DTE: qué tipos de DTE emite y desde qué documento de ERPNext se emite cada uno (RF-175).</td><td>El administrador, al instalar.</td></tr>
 <tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento y dirección.</td><td>El administrador, con los códigos que le comunicó el MH.</td></tr>
-<tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional y, si existe, el perfil de punto de venta de ERPNext que le corresponde.</td><td>El administrador.</td></tr>
-<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Nadie: lo crea y lo avanza el conector. Solo lectura.</td></tr>
+<tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional, si existe el perfil de punto de venta de ERPNext que le corresponde, y los usuarios que facturan ahí por defecto.</td><td>El administrador.</td></tr>
+<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Lo crea y lo avanza el conector. Excepción: el administrador lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
 </tbody>
 </table>
 
@@ -173,7 +174,7 @@ erDiagram
 <tbody>
 <tr><td>DTE</td><td>Un DTE o un evento (invalidación, retorno, operaciones especiales). Su identificador es el código de generación, que se asigna al crearlo y no cambia en los reenvíos (RNF-023). Guarda el tipo y la versión, el número de control, el documento de origen, el DTE afectado si es un evento o una nota, el estado, el JSON firmado y la representación gráfica como archivos privados con su hash, el sello de recepción, la fecha de procesamiento, la contingencia y el lote si los hubo, y los datos de entrega al receptor. En las listas se muestra por su título: tipo, número de control y receptor.</td><td>El conector, al validar el documento de origen. Una persona no lo edita: lo consulta, y desde él invalida o reintenta según su rol.</td></tr>
 <tr><td>Observación MH</td><td>Tabla dentro del DTE: cada observación o motivo de rechazo del MH, con el código y el texto originales y una explicación en lenguaje claro de qué corregir (RNF-094).</td><td>El conector, con cada respuesta del MH.</td></tr>
-<tr><td>Bitácora DTE</td><td>Una línea por acción: generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado (RNF-052).</td><td>El conector, en cada paso.</td></tr>
+<tr><td>Bitácora DTE</td><td>Una línea por acción sobre un DTE (generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega) o por cambio de configuración del conector, que no tiene DTE. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado, y cada línea se encadena con la anterior por un hash (RNF-052).</td><td>El conector, en cada paso.</td></tr>
 <tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH: tipo y motivo, inicio y fin, plazos del evento (24 horas) y del lote (72 horas), estado, sello del evento y la confirmación de que se presentó el informe técnico cuando aplica.</td><td>El conector la abre al agotar los reintentos; el administrador puede abrirla a mano y debe confirmar el informe técnico.</td></tr>
 <tr><td>Lote DTE</td><td>Un envío por lote: código de lote del MH, hasta 100 DTE, estado y resultado de la consulta (RNF-024, RNF-025).</td><td>El conector.</td></tr>
 </tbody>

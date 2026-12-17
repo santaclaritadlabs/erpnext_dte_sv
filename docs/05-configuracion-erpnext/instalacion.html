@@ -59,12 +59,12 @@
 <li><strong>Punto de venta DTE:</strong> su establecimiento, <strong>código asignado por el MH</strong> (P y tres números, por ejemplo P001), código interno opcional de hasta 15 caracteres y, si es una caja, el perfil de punto de venta de ERPNext que le corresponde. Cada establecimiento necesita al menos un punto de venta, aunque no tenga cajas.</li>
 </ul>
 <p>El código asignado por el MH es el que va en el número de control y en los eventos. Cada empresa obtiene sus códigos del MH; si no los conoce, debe consultarlo con el MH. El código interno, si se usa, viaja en el DTE solo como dato informativo.</p>
-<p>Cuando un punto de venta está ligado a un perfil de punto de venta, las facturas de ese perfil quedan con ese punto de venta y su establecimiento, sin que nadie los elija. Para quien factura sin perfil, el establecimiento y el punto de venta por defecto se asignan como permisos de usuario de ERPNext con «Es predeterminado».</p>
+<p>Cuando un punto de venta está ligado a un perfil de punto de venta, las facturas de ese perfil quedan con ese punto de venta y su establecimiento, sin que nadie los elija. Para quien factura sin perfil, cada punto de venta tiene una tabla «Usuarios que facturan aquí por defecto»; un usuario puede estar en un solo punto de venta por empresa, y la factura propone ese punto de venta y su establecimiento.</p>
 
 <h2>4. Correlativos (número de control)</h2>
-<p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, códigos de establecimiento y punto de venta asignados por el MH, y un correlativo de 15 dígitos. Todos los tipos de DTE comparten la misma serie de correlativos: si una factura lleva el 10, el crédito fiscal siguiente lleva el 11. La serie es una para toda la empresa o una por establecimiento, según elija el emisor en su configuración; nunca hay una por tipo de documento ni por punto de venta (NCT 7.1.2). La elección no se puede cambiar una vez usados números en el año.</p>
+<p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, códigos de establecimiento y punto de venta asignados por el MH, y un correlativo de 15 dígitos. Todos los tipos de DTE comparten la misma serie de correlativos: si una factura lleva el 10, el crédito fiscal siguiente lleva el 11. La serie es una para toda la empresa o una por establecimiento, según elija el emisor en su configuración; nunca hay una por tipo de documento ni por punto de venta (NCT 7.1.2). La elección solo se puede cambiar entre el 1 de enero y el primer DTE del año.</p>
 <p>La serie vuelve a 1 con el primer DTE de cada año fiscal. El año lo da la fecha de emisión: un DTE generado en diciembre y transmitido en enero conserva su número de diciembre.</p>
-<p>Si el emisor ya emitía DTE con otro sistema, indica el último correlativo usado antes de emitir el primero con el conector, para continuar sin repetir números.</p>
+<p>Si el emisor ya emitía DTE con otro sistema, indica el número de control más alto que usó en el año, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento), antes de emitir el primero con el conector. Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado.</p>
 
 <h2>5. Ventas de caja</h2>
 <p>ERPNext guarda las ventas de caja como factura de venta (por defecto) o como factura de punto de venta, según la opción «Invoice Type» de POS Settings. Esa opción es <strong>del sitio</strong>: vale para todas las empresas. Cada Emisor DTE indica en «Tipos de DTE» desde qué documento emite cada tipo, y puede tener las dos filas a la vez.</p>
@@ -75,7 +75,7 @@
 <li>El administrador del sitio cambia «Invoice Type» en POS Settings.</li>
 <li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el administrador DTE puede quitar la fila que ya no se usa.</li>
 </ol>
-<h3>Códigos de los bloqueos</h3>
+<h3>Códigos de los bloqueos y confirmaciones</h3>
 <p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan:</p>
 <table>
 <thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
@@ -83,21 +83,23 @@
 <tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE de una empresa con cajas que no emite desde el documento en que el sitio guarda las ventas de caja.</td><td>Agregar en «Tipos de DTE» la fila de ese documento.</td></tr>
 <tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>Un administrador DTE agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
 <tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los administradores DTE.</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
-<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los administradores DTE reciben un aviso en ese momento.</td><td>Un administrador DTE corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los administradores DTE reciben una notificación en ERPNext en ese momento. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>Un administrador DTE corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
+<tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
 </tbody>
 </table>
 
 <h2>6. Prueba en el ambiente de pruebas</h2>
 <p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Luego se cambia el ambiente a producción en la configuración de la empresa.</p>
 
-<h2>7. Antes de actualizar ERPNext</h2>
-<p>El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
+<h2 id="antes-de-actualizar">7. Antes de actualizar ERPNext</h2>
+<p>Versiones declaradas hoy: <strong>ERPNext y Frappe v16</strong>. Esta lista se actualiza con cada versión del conector. El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
 <ul>
 <li>Un cierre de caja real con ventas en factura de punto de venta: la factura consolidada y su nota de crédito no generan un segundo DTE. Es la prueba crítica, porque un cambio de ERPNext en el cierre de caja podría duplicar documentos ante el MH.</li>
 <li>Los campos de ERPNext que usa el conector siguen existiendo.</li>
 <li>Los códigos de país del catálogo del MH existen en ERPNext.</li>
 </ul>
-<p>Un sitio que emite DTE no se actualiza a una versión de ERPNext o Frappe que el conector no haya declarado soportada.</p>
+<p>Un sitio que emite DTE no se actualiza a una versión de ERPNext o Frappe que el conector no haya declarado soportada. Esto le toca a quien opera el sitio: si el hosting aplica actualizaciones automáticas, se desactivan o se revisan antes de cada una (ver las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>).</p>
 
 </main>
 </body>
