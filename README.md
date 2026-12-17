@@ -20,6 +20,16 @@ bench --site <sitio> install-app erpnext_dte_sv
 
 La configuración paso a paso está en [Instalación y conexión](docs/05-configuracion-erpnext/instalacion.html).
 
+## Catálogos del MH
+
+Los catálogos viven como datos en `erpnext_dte_sv/catalogos/`, uno por versión publicada por el MH. Cuando el MH publique otra versión, el archivo nuevo se genera desde su Excel oficial:
+
+```bash
+../../env/bin/python scripts/generar_catalogos.py <MH-ST-003.xlsx> erpnext_dte_sv/catalogos/mh-st-003-v1.1.json erpnext_dte_sv/catalogos/mh-st-003-v<versión>.json <versión>
+```
+
+La jerarquía de municipios y distritos se toma del archivo anterior. Si el MH agrega un municipio o un distrito, el script se detiene y lo nombra.
+
 ## Pruebas
 
 Las reglas del MH viven en `erpnext_dte_sv/reglas/` y no usan la base de datos. Se prueban con pytest y se mide la calidad de esas pruebas con mutmut, desde la carpeta de la app y con el Python del bench:
@@ -39,4 +49,4 @@ bench --site <sitio-de-pruebas> run-tests --app erpnext_dte_sv
 
 ## Licencia
 
-Por definir.
+GNU General Public License, versión 3 (GPL-3.0). El texto completo está en [LICENSE](LICENSE).
