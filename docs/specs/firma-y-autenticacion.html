@@ -62,7 +62,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 </table>
 
 <h2 id="certificado">Certificado de firma</h2>
-<p>ESP-005 ya guarda el contenido del certificado cifrado y borra el archivo subido. Esta parte agrega la lectura y las validaciones. Se validan al guardar el Emisor DTE cuando cambia el certificado o la contraseña de la llave privada, y otra vez antes de cada firma, porque la empresa puede cambiar su NIT o el certificado puede vencer.</p>
+<p>Lo que ya hace la app desde la entrega de configuración (ESP-005): cuando el administrador DTE sube el archivo .crt en el Emisor DTE, la app lee su contenido, lo guarda en la base de datos cifrado con la llave de cifrado del sitio (la misma que Frappe usa para las contraseñas, guardada en la configuración del sitio) y borra el archivo subido, para que no quede una copia legible entre los archivos del sitio. Esa entrega solo comprueba que el archivo no esté vacío y no pase de 32 KB; no mira lo que contiene. Lo que agrega esta parte: abrir el contenido del certificado y comprobar que es del NIT de la empresa, que la contraseña de la llave corresponde, que no venció y que la llave se puede usar para firmar. Se validan al guardar el Emisor DTE cuando cambia el certificado o la contraseña de la llave privada, y otra vez antes de cada firma, porque la empresa puede cambiar su NIT o el certificado puede vencer.</p>
 <p>Cada validación tiene un código estable y un único texto, el mismo en el formulario, en la API y en las pruebas (RNF-096). El certificado no se guarda si falla alguna.</p>
 <table>
 <thead><tr><th>Código</th><th>Qué se comprueba</th><th>Texto exacto si falla</th></tr></thead>
@@ -146,7 +146,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 </ul>
 
 <h2 id="llave-externa">Protección adicional de las credenciales (RNF-058)</h2>
-<p>ESP-005 ya guarda cifradas la contraseña de la API, la contraseña de la llave y el certificado, con la llave de cifrado del sitio. Esa llave viaja en las copias de respaldo del sitio, así que una copia completa basta para descifrarlas. La protección adicional cifra esos valores, y el token, una segunda vez con una llave que no está en el sitio, antes de que Frappe aplique su propio cifrado. Una copia del sitio sin esa llave no expone las credenciales.</p>
+<p>Desde la entrega de configuración (ESP-005), la contraseña de la API, la contraseña de la llave y el certificado se guardan en la base de datos cifrados con la llave de cifrado del sitio. Esa llave está en el archivo de configuración del sitio, y ese archivo viaja dentro de las copias de respaldo: quien obtenga una copia completa tiene a la vez las credenciales cifradas y la llave para descifrarlas. La protección adicional cifra esos valores, y el token, una segunda vez con una llave que no está en el sitio, antes de que Frappe aplique su propio cifrado. Una copia del sitio sin esa llave no expone las credenciales.</p>
 <p>En las dos opciones con llave externa el cifrado es el mismo: Fernet (AES con HMAC, de la biblioteca <code>cryptography</code>) con una <strong>llave de datos</strong> de 32 bytes. Lo único que cambia entre opciones es dónde vive esa llave de datos: en una variable de entorno del servidor, o guardada en el sitio pero cifrada por un servicio de gestión de llaves que solo la descifra a pedido. Por eso agregar otro proveedor no toca la firma, el token ni las credenciales.</p>
 <table>
 <thead><tr><th>Opción</th><th>Cómo funciona</th><th>Si algo falla</th></tr></thead>
