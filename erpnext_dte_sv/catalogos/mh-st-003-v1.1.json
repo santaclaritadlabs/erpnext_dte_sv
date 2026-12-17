@@ -2,7 +2,7 @@
  "version": "1.1",
  "fuente": "MH-ST-003 Catálogos del Sistema de Transmisión v1.1",
  "sha256_fuente": "e86d7edc503d876564cd2bf9b251fb100f838199330c0c513048f4075669b2c6",
- "jerarquia_geografica": "Conformación de municipios y distritos del Decreto Legislativo 762 (2023) y sus reformas",
+ "jerarquia_geografica": "Catálogo de municipios y distritos de la Superintendencia del Sistema Financiero, conforme al Decreto Legislativo 762 (2023)",
  "catalogos": {
   "Tipo de documento MH": [
    {
@@ -195,7 +195,7 @@
    },
    {
     "codigo": "22",
-    "nombre": "Galón 1,"
+    "nombre": "Galón"
    },
    {
     "codigo": "23",
