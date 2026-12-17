@@ -38,6 +38,11 @@
 </tbody>
 </table>
 <p>Las contraseñas y el certificado con su llave privada se guardan cifrados en la base de datos del sitio (el archivo del certificado que se sube se borra después de leerlo) y nunca se muestran en pantalla ni en los registros. Este cifrado es obligatorio y usa la llave de cifrado del propio sitio, por lo que funciona en cualquier despliegue.</p>
+<p>El certificado se sube como archivo privado; uno público se rechaza. Si se adjunta el archivo y se cierra el formulario sin guardar, el archivo queda en el sitio sin cifrar: hay que borrarlo desde la lista de archivos (File).</p>
+
+<h3>Quién configura</h3>
+<p>La configuración la hace un usuario con el rol <strong>Administrador DTE</strong>, que la app crea al instalarse. Para elegir el perfil de punto de venta de una caja, esa persona necesita además un rol de ERPNext que pueda leer los perfiles de punto de venta, por ejemplo Accounts Manager.</p>
+<p>El rol <strong>System Manager</strong> solo puede leer el Emisor DTE en los formularios, pero Frappe le permite leer por la API cualquier contraseña guardada en el sitio. Tener ese rol equivale a tener acceso a las contraseñas y al certificado, así que debe darse a pocas personas. La segunda llave, guardada fuera del sitio (ver abajo), cierra ese acceso.</p>
 
 <h3>Protección adicional de las credenciales (opcional)</h3>
 <p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el administrador elige una de estas opciones (RNF-058).</p>
@@ -59,12 +64,13 @@
 <li><strong>Punto de venta DTE:</strong> su establecimiento, <strong>código asignado por el MH</strong> (P y tres números, por ejemplo P001), código interno opcional de hasta 15 caracteres y, si es una caja, el perfil de punto de venta de ERPNext que le corresponde. Cada establecimiento necesita al menos un punto de venta, aunque no tenga cajas.</li>
 </ul>
 <p>El código asignado por el MH es el que va en el número de control y en los eventos. Cada empresa obtiene sus códigos del MH; si no los conoce, debe consultarlo con el MH. El código interno, si se usa, viaja en el DTE solo como dato informativo.</p>
+<p>Un establecimiento o un punto de venta se puede borrar solo mientras nada lo usa: ninguna factura, ni siquiera una cancelada, ningún punto de venta, ningún correlativo ni ningún DTE. Así se corrige un código del MH mal escrito. Si ya se usó, se desactiva; uno inactivo no se ofrece en las facturas y el servidor lo rechaza también por la API. El Emisor DTE nunca se borra: se desactiva.</p>
 <p>Cuando un punto de venta está ligado a un perfil de punto de venta, las facturas de ese perfil quedan con ese punto de venta y su establecimiento, sin que nadie los elija. Para quien factura sin perfil, cada punto de venta tiene una tabla «Usuarios que facturan aquí por defecto»; un usuario puede estar en un solo punto de venta por empresa, y la factura propone ese punto de venta y su establecimiento.</p>
 
 <h2>4. Correlativos (número de control)</h2>
 <p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, códigos de establecimiento y punto de venta asignados por el MH, y un correlativo de 15 dígitos. Todos los tipos de DTE comparten la misma serie de correlativos: si una factura lleva el 10, el crédito fiscal siguiente lleva el 11. La serie es una para toda la empresa o una por establecimiento, según elija el emisor en su configuración; nunca hay una por tipo de documento ni por punto de venta (NCT 7.1.2). La elección solo se puede cambiar entre el 1 de enero y el primer DTE del año.</p>
-<p>La serie vuelve a 1 con el primer DTE de cada año fiscal. El año lo da la fecha de emisión: un DTE generado en diciembre y transmitido en enero conserva su número de diciembre.</p>
-<p>Si el emisor ya emitía DTE con otro sistema, indica el número de control más alto que usó en el año, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento), antes de emitir el primero con el conector. Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado.</p>
+<p>La serie vuelve a 1 con el primer DTE de cada año fiscal. El año lo da la fecha de emisión: un DTE generado en diciembre y transmitido en enero conserva su número de diciembre. La fecha se lee en la zona horaria del sitio, que debe ser America/El_Salvador (el asistente de ERPNext la pone según el país). Si es otra, el Emisor DTE lo avisa al guardarse.</p>
+<p>Si el emisor ya emitía DTE con otro sistema, indica el número de control más alto que usó en el año, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento), antes de emitir el primero con el conector. Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado. Ese punto de partida se puede corregir mientras el conector no haya asignado ningún número de la serie.</p>
 
 <h2>5. Ventas de caja</h2>
 <p>ERPNext guarda las ventas de caja como factura de venta (por defecto) o como factura de punto de venta, según la opción «Invoice Type» de POS Settings. Esa opción es <strong>del sitio</strong>: vale para todas las empresas. Cada Emisor DTE indica en «Tipos de DTE» desde qué documento emite cada tipo, y puede tener las dos filas a la vez.</p>

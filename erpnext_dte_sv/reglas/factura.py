@@ -1,0 +1,82 @@
+"""Sección «Facturación electrónica (MH)» del documento de origen: cuándo aplica, valores
+propuestos y validaciones."""
+
+from erpnext_dte_sv.reglas.configuracion import FACTURA, documento, plural
+
+CONTADO = "1"
+A_CREDITO = "2"
+CAMPOS = (
+	("dte_tipo_dte", "el tipo de DTE"),
+	("dte_establecimiento", "el establecimiento"),
+	("dte_punto_venta", "el punto de venta"),
+	("dte_condicion_operacion", "la condición de la operación"),
+)
+
+
+def sujeta(emisor_activo, es_devolucion, es_consolidada):
+	"""Venta que el conector revisa. Las devoluciones y la factura consolidada del cierre de caja no."""
+	return bool(emisor_activo) and not es_devolucion and not es_consolidada
+
+
+def aplica(sujeta, habilitados):
+	"""La sección y sus cuatro campos: solo si el emisor emite algún tipo desde este documento."""
+	return bool(sujeta) and bool(habilitados)
+
+
+def tipo_propuesto(habitual, habilitados):
+	"""El habitual del cliente; si no tiene, factura. Vacío si el propuesto no está habilitado."""
+	propuesto = habitual or FACTURA
+	return propuesto if propuesto in habilitados else ""
+
+
+def punto_de_venta_propuesto(del_perfil, del_usuario, activos):
+	"""En orden: el del perfil de punto de venta, el predeterminado del usuario, el único activo."""
+	if del_perfil:
+		return del_perfil
+	if del_usuario:
+		return del_usuario
+	return activos[0] if len(activos) == 1 else ""
+
+
+def condicion_propuesta(fecha, vencimiento):
+	return A_CREDITO if vencimiento and vencimiento > fecha else CONTADO
+
+
+def error_falta_campo(valores):
+	"""valores: {campo: valor}. Devuelve el mensaje del primer campo vacío."""
+	for campo, nombre in CAMPOS:
+		if not valores.get(campo):
+			return f"Falta {nombre}. Elige {'uno' if nombre.startswith('el ') else 'una'} en la sección Facturación electrónica (MH)."
+	return None
+
+
+def error_tipo_no_habilitado(empresa, tipo, doctype, habilitados):
+	if not tipo or tipo in habilitados:
+		return None
+	return f"La empresa {empresa} no emite {plural(tipo)} desde la {documento(doctype)}."
+
+
+def error_establecimiento_de_otra_empresa(codigo, empresa_del_establecimiento, empresa):
+	if not codigo or empresa_del_establecimiento == empresa:
+		return None
+	return f"El establecimiento {codigo} no es de la empresa {empresa}."
+
+
+def error_punto_de_venta_de_otro_establecimiento(pdv, estab_del_pdv, estab, codigo_pdv, codigo_estab):
+	if not pdv or not estab or estab_del_pdv == estab:
+		return None
+	return f"El punto de venta {codigo_pdv} no pertenece al establecimiento {codigo_estab}."
+
+
+def error_punto_de_venta_de_la_caja(pdv, pdv_de_la_caja, caja, codigo_pdv_de_la_caja):
+	if not pdv_de_la_caja or pdv == pdv_de_la_caja:
+		return None
+	return f"Este documento es de la caja «{caja}», que emite con el punto de venta {codigo_pdv_de_la_caja}."
+
+
+
+def error_inactivo(que, codigo, activo):
+	"""que: «El establecimiento» o «El punto de venta»."""
+	if not codigo or activo:
+		return None
+	return f"{que} {codigo} está inactivo. Elige otro."
