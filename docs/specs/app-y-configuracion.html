@@ -172,6 +172,17 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Activo</td><td>Casilla, marcada por defecto.</td><td>El administrador.</td><td>—</td><td>—</td></tr>
 </tbody>
 </table>
+<h4>Con cajas o sin ellas</h4>
+<p>Todo número de control lleva un código de punto de venta del MH, aunque la empresa no tenga cajas: para la Normativa, el punto de venta es el lugar físico o virtual desde donde se emite. Por eso cada establecimiento que emite tiene al menos un punto de venta. Lo que cambia entre empresas es solo la configuración:</p>
+<table>
+<thead><tr><th>Caso</th><th>Se emite desde</th><th>Puntos de venta</th><th>Qué hace quien factura</th></tr></thead>
+<tbody>
+<tr><td>Sin cajas: todo se factura desde la oficina</td><td>Factura de venta, para cada tipo de DTE</td><td>Uno por establecimiento, con el código que dio el MH y sin perfil de punto de venta</td><td>Nada: la factura lo propone sola porque es el único.</td></tr>
+<tr><td>Con cajas registradoras</td><td>Factura de punto de venta para las ventas en caja, y factura de venta para lo demás (por ejemplo, el crédito fiscal desde la oficina)</td><td>Uno por caja, cada uno ligado a su perfil de punto de venta de ERPNext, más los que use la oficina</td><td>Nada: cada caja usa su punto de venta por su perfil.</td></tr>
+<tr><td>Varias personas en oficina, cada una con su punto de venta</td><td>Factura de venta</td><td>Uno por persona o canal</td><td>Nada si su usuario tiene un punto de venta por defecto; si no, lo elige de la lista.</td></tr>
+</tbody>
+</table>
+<p>Validación: un establecimiento sin puntos de venta activos no aparece en las facturas, y el Emisor DTE avisa «El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él.»</p>
 <p>Para que un usuario tenga su punto de venta propuesto en cada factura se usa el permiso de usuario de Frappe con la opción «Por defecto» sobre el punto de venta. No hace falta un campo nuevo.</p>
 
 <h3 id="correlativo">Correlativo DTE</h3>
