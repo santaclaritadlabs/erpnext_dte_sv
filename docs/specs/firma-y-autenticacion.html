@@ -267,25 +267,44 @@ flowchart TD
 <p><strong>Dependencia nueva.</strong> La opción KMS usa <code>boto3</code>, el cliente oficial de AWS para Python, instalable con pip (RNF-002). Frappe v16 no lo trae. Se declara en el <code>pyproject.toml</code> de la app; la importación ocurre solo cuando un emisor usa KMS.</p>
 
 <h2 id="sitio">Sitio autorizado (RNF-036)</h2>
-<p>Una copia del sitio restaurada en otro lugar, por ejemplo una copia de producción para hacer pruebas, trae la configuración del Emisor DTE y hasta el token guardado. Sin este control, esa copia podría transmitir a producción documentos de prueba o duplicar envíos.</p>
+<h3 id="sitio-problema">El problema</h3>
+<p>Un ejemplo. La empresa factura en su sitio de producción, <code>erp.empresa.com</code>, y va en el número de control 150 del año. Ese día, el implementador restaura la copia de respaldo de la noche anterior en su laptop, en un sitio llamado <code>pruebas.local</code>, para probar un cambio. La copia trae todo lo que había en la base de datos: el Emisor DTE con las credenciales de producción, el token vigente y el correlativo en 150. Si el implementador valida una factura de prueba en la laptop:</p>
 <ul>
-<li><strong>Identidad del sitio</strong>: el nombre del sitio de Frappe más el nombre de su base de datos. Restaurar una copia en un sitio nuevo cambia al menos uno de los dos, porque Frappe crea una base de datos con nombre propio para cada sitio. Mover el sitio de servidor sin cambiarle el nombre ni la base de datos no lo cambia, y no hace falta volver a autorizar.</li>
-<li><strong>Cuándo se fija</strong>: al guardar por primera vez el Emisor DTE se guarda la identidad del sitio actual como sitio autorizado.</li>
-<li><strong>Cuándo se comprueba</strong>: cada vez que se pide un token, aunque haya uno guardado y vigente, porque la copia trae el token. Si no coincide, pedir el token falla con DTE-SITIO-01, el conector no llama al MH y avisa a los administradores DTE una vez.</li>
-<li><strong>Cómo se autoriza</strong>: el formulario muestra «Este sitio no es donde se autorizó la conexión con el MH (&lt;sitio autorizado&gt;). Si es una copia para pruebas, no lo autorices.» y el botón «Autorizar este sitio», que pide confirmar: «Desde este sitio se enviarán documentos al ambiente &lt;Pruebas o Producción&gt; del MH con las credenciales de &lt;empresa&gt;. Si el sitio original sigue funcionando, los dos enviarían documentos. ¿Autorizar este sitio?». Autorizar borra el token guardado.</li>
+<li>La factura de prueba sale con el número 151, el mismo que producción le pone a la siguiente factura real. Dos DTE distintos con el mismo número de control, algo que la Normativa prohíbe (NCT 7.1.2) y que solo se arregla invalidando documentos.</li>
+<li>El MH la recibe como un DTE real de la empresa, con su IVA, porque su código de generación es nuevo y no parece un duplicado. El cliente de la prueba la recibe por correo.</li>
+<li>La copia también trae los DTE que en producción estaban pendientes de enviar, y los enviaría por segunda vez.</li>
 </ul>
-<p>La identidad del sitio no es un secreto: protege contra un error de operación, no contra alguien que quiera engañar al conector con acceso a la base de datos.</p>
 
-<h3 id="varias-copias">Por qué una sola copia del emisor puede hablar con el MH</h3>
-<p>Una empresa puede tener varias copias de su sitio: producción, una copia en una laptop para probar, una copia para capacitar. Cada copia tiene su propia base de datos y, con ella, su propio correlativo, su propia cola de DTE y el mismo token. Si dos copias del mismo emisor pudieran enviar al MH:</p>
-<ul>
-<li><strong>Números de control repetidos.</strong> Si producción va en el número 150 del año y se restaura una copia ese día, las dos siguen desde 150: la factura real y una factura de prueba salen ambas con el 151, para documentos distintos. La Normativa exige una sola serie sin repeticiones (NCT 7.1.2), y nadie podría arreglarlo después sin invalidar documentos.</li>
-<li><strong>Documentos de prueba con valor fiscal.</strong> El código de generación de cada DTE es aleatorio, así que el MH no ve un duplicado: recibe la factura de prueba como un DTE real de la empresa, con su IVA, y el cliente ficticio o real lo recibe por correo.</li>
-<li><strong>Envíos dobles de la cola.</strong> La copia trae los DTE que en producción estaban pendientes o en contingencia, y los enviaría también. Lo mismo con una invalidación de prueba, que anularía un DTE real.</li>
-</ul>
-<p>El sitio autorizado evita todo esto con una regla: solo el sitio cuya identidad está guardada como autorizada obtiene el token, y sin token nada llega al MH. La copia lleva guardada la identidad del sitio original pero, al correr con otro nombre o con otra base de datos, no coincide, y se queda sin conexión aunque tenga las credenciales y un token vigente. Para probar con una copia, se la pasa al ambiente Pruebas (que usa las credenciales de pruebas) y se autoriza; así solo puede llegar al ambiente de pruebas del MH.</p>
-<p>No es lo mismo que la idempotencia de los reintentos (RNF-023). La idempotencia hace que reenviar el mismo DTE desde el mismo sitio no cree un segundo documento: el reintento lleva el mismo código de generación. Aquí el riesgo son dos sitios que crean documentos distintos con la misma configuración, y la protección es que solo uno puede enviar.</p>
-<p><strong>Límite.</strong> Si una copia se restaura en otro servidor con el mismo nombre de sitio y el mismo nombre de base de datos, el conector no la distingue. La guía de instalación pide que toda copia de prueba use un nombre de sitio distinto, y que al migrar de servidor se apague el sitio anterior antes de autorizar el nuevo.</p>
+<h3 id="sitio-regla">La regla</h3>
+<p>Solo un sitio por emisor puede hablar con el MH: el sitio autorizado. El conector lo hace cumplir en un solo punto: antes de entregar un token, compara el sitio donde está corriendo con el sitio autorizado. Si no es el mismo, no entrega el token, y sin token nada llega al MH: ni DTE, ni eventos, ni invalidaciones.</p>
+<pre class="mermaid diagrama-chico">
+flowchart TD
+  A["Una parte del conector<br/>pide un token"] --> B{"¿Este sitio es<br/>el autorizado?"}
+  B -- "sí" --> C["Entrega el token<br/>(o pide uno al MH)"]
+  B -- "no" --> D["No entrega el token<br/>ni llama al MH"]
+  D --> E["Avisa a los<br/>administradores DTE"]
+  classDef neutro fill:#FFFFFF,stroke:#8A9A95,color:#121C19
+  classDef alto fill:#FBF0DF,stroke:#A04907,color:#121C19
+  class D,E alto
+</pre>
+<p>Se comprueba aunque haya un token guardado y vigente, porque la copia también trae el token.</p>
+
+<h3 id="sitio-identidad">Cómo sabe el conector en qué sitio está</h3>
+<p>Al guardar por primera vez el Emisor DTE, el conector anota la identidad del sitio: su nombre en Frappe y el nombre de su base de datos, por ejemplo <code>erp.empresa.com</code> y <code>_a1b2c3d4</code>. En el ejemplo, la copia de la laptop trae anotado <code>erp.empresa.com</code>, pero corre como <code>pruebas.local</code> y con otra base de datos, porque Frappe crea una base de datos con nombre propio para cada sitio nuevo. No coincide, y la copia se queda sin conexión con el MH. Mover el sitio de producción a otro servidor sin cambiarle el nombre ni la base de datos no cambia su identidad, así que no hay que volver a autorizarlo.</p>
+<p>La identidad no es un secreto. Protege contra un error de operación, como el del ejemplo, no contra alguien con acceso a la base de datos que quiera engañar al conector.</p>
+
+<h3 id="sitio-que-ve">Qué ve cada persona y qué hace</h3>
+<table>
+<thead><tr><th>Situación</th><th>Qué ve</th><th>Qué hace y quién</th></tr></thead>
+<tbody>
+<tr><td>Copia para pruebas, que no debe enviar nada (el ejemplo)</td><td>La primera vez que la copia intenta enviar, los administradores DTE reciben el aviso «Este sitio (pruebas.local) no es donde se autorizó la conexión de &lt;empresa&gt; con el MH. No se envía nada desde aquí.» El Emisor DTE de la copia muestra el estado «Sitio no autorizado».</td><td>Nada. La copia sigue sirviendo para probar todo lo que no habla con el MH.</td></tr>
+<tr><td>Copia para pruebas que sí debe hablar con el ambiente de pruebas del MH</td><td>Lo mismo.</td><td>El administrador DTE de la copia cambia el Ambiente a Pruebas (usa las credenciales de pruebas) y pulsa «Autorizar este sitio». Desde entonces la copia solo llega al ambiente de pruebas del MH, donde nada tiene valor fiscal.</td></tr>
+<tr><td>Migración real a un sitio nuevo (otro nombre)</td><td>Lo mismo, en el sitio nuevo.</td><td>Quien administra el servidor apaga el sitio anterior. Después, el administrador DTE pulsa «Autorizar este sitio» en el sitio nuevo y confirma.</td></tr>
+</tbody>
+</table>
+<p>El botón «Autorizar este sitio» solo aparece en el Emisor DTE cuando el sitio no coincide, y solo para el rol Administrador DTE. Antes de autorizar pide confirmar: «Desde este sitio se enviarán documentos al ambiente &lt;Pruebas o Producción&gt; del MH con las credenciales de &lt;empresa&gt;. Si el sitio original sigue funcionando, los dos enviarían documentos. ¿Autorizar este sitio?». Autorizar anota la identidad del sitio actual y borra los tokens guardados. Por la API, pedir el token desde un sitio no autorizado falla con DTE-SITIO-01.</p>
+<p><strong>Límite.</strong> Una copia restaurada con el mismo nombre de sitio y el mismo nombre de base de datos que producción, por ejemplo en otro servidor configurado igual, no se distingue del original. La guía de instalación pide que toda copia use un nombre de sitio distinto.</p>
+<p>Esto no es lo mismo que la idempotencia de los reintentos (RNF-023), que evita que reenviar un DTE desde el mismo sitio cree un segundo documento. Aquí el riesgo son dos sitios que crean documentos distintos con la misma configuración.</p>
 
 <h2 id="emisor">Cambios al Emisor DTE</h2>
 <p>Cada campo visible se diseñó con las cinco preguntas del modelo de datos (RNF-090), con las mismas columnas que ESP-005. Los campos nuevos van en la sección «Ambiente y credenciales», salvo los ocultos.</p>
