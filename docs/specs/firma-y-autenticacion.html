@@ -148,7 +148,8 @@ flowchart TD
 <p>La contraseña de la API no tiene fecha de vencimiento conocida: el MT 1.1 dice que no vence y solo cambia cuando el emisor la cambia. Si aun así el MH responde «contraseña expirada» (código 103 del MT 4.1), se trata como cualquier rechazo de credenciales, con un texto propio. El RF-172 se precisa en ese sentido.</p>
 
 <h2 id="firma">Firma</h2>
-<p>La firma la usan las partes que construyen documentos. Esta parte entrega una sola función: recibe el Emisor DTE y el contenido JSON exacto, en bytes, y devuelve el JWS compacto como texto.</p>
+<p>Firmar es lo que prueba ante el MH que el documento lo emitió la empresa dueña del certificado y que nadie lo cambió después. Nadie pulsa un botón para firmar: cuando la factura de punta a punta construya un DTE, lo pasará a esta parte y recibirá el documento firmado, listo para transmitir. La tabla es para quien desarrolla; lo que importa a la empresa es la fila «Antes de firmar»: si el certificado venció o no es de la empresa, no se firma nada y el administrador DTE ve el motivo.</p>
+<p>Esta parte entrega una sola función: recibe el Emisor DTE y el contenido JSON exacto, en bytes, y devuelve el JWS compacto como texto.</p>
 <table>
 <thead><tr><th>Aspecto</th><th>Especificación</th></tr></thead>
 <tbody>
@@ -203,6 +204,7 @@ flowchart TD
 <p>Quien factura no necesita hacer nada: su factura se registra y el detalle de su DTE dice «En espera: problema con las credenciales del MH. Ya se avisó a los administradores DTE (&lt;usuarios&gt;).» La parte de la factura de punta a punta muestra ese texto.</p>
 
 <h3 id="comunicacion">Comunicación con el MH</h3>
+<p>Reglas fijas en el código: nadie las configura. Sirven para que nadie pueda hacerse pasar por el MH, para que el MH sepa qué programa le habla y para que ningún secreto quede escrito donde otros lo lean.</p>
 <ul>
 <li><strong>Solo HTTPS con TLS 1.2 o superior</strong>, verificando el certificado del servidor contra los certificados de confianza del sistema (RNF-010). Nunca se desactiva la verificación, ni siquiera en pruebas.</li>
 <li><strong>URL fijas por ambiente</strong>, escritas en el código y no en la configuración, sin barra final (RNF-011). Nadie las escribe.</li>
@@ -412,6 +414,7 @@ flowchart TD
 </ul>
 
 <h2 id="pruebas">Pruebas automáticas</h2>
+<p>Son las pruebas que corre el código por sí solo en cada cambio, sin conectarse al MH, para que un error en la firma o en el manejo de credenciales se detecte antes de llegar a una empresa. La prueba con el MH real es la prueba de aceptación, en la sección siguiente.</p>
 <p>Las reglas puras (lectura del certificado y sus validaciones, firma JWS, vencimiento del token, clasificación de las respuestas, cifrado con la llave de datos e identidad del sitio) van en la carpeta de reglas y se prueban con pytest y con pruebas de mutación, como define ESP-005. Lo que usa la base de datos se prueba con <code>bench run-tests</code>. Ninguna prueba automática llama al MH: las respuestas del MH se simulan con las formas documentadas y observadas.</p>
 <table>
 <thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
