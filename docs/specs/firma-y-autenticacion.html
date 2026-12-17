@@ -241,13 +241,14 @@ flowchart TD
 <h3 id="elegir">Cómo elegir la opción</h3>
 <p>La elige el administrador DTE en el Emisor DTE, una vez por empresa, según dónde corre el sitio. Hay una sola variable de entorno, <code>ERPNEXT_DTE_SV_LLAVE</code>, para los dos ambientes y para todas las empresas del sitio que elijan esa opción: guarda la llave que cifra las credenciales, no las credenciales. Las credenciales de cada ambiente siguen en el Emisor DTE. Una variable por ambiente no protegería más, porque las dos estarían en el mismo servidor y una copia del sitio no tendría ninguna de las dos.</p>
 <table>
-<thead><tr><th>Dónde corre el sitio</th><th>Opciones posibles</th><th>Cuál conviene</th></tr></thead>
+<thead><tr><th>Dónde corre el sitio</th><th>Opciones con llave externa</th><th>Cuál conviene</th></tr></thead>
 <tbody>
-<tr><td>Servidor propio, VPS o bench privado de Frappe Cloud</td><td>Las tres</td><td>Variable de entorno: no cuesta nada y no depende de internet. KMS si la empresa necesita revocar el acceso desde fuera del servidor o un registro de cada uso de la llave, que AWS lleva por su cuenta.</td></tr>
-<tr><td>Bench compartido de Frappe Cloud (no admite variables de entorno)</td><td>KMS, con las credenciales de AWS escritas en el Emisor DTE, o Ninguna</td><td>KMS. Sus credenciales de AWS quedan dentro del sitio, pero se pueden revocar en AWS si una copia se expone (ver más abajo).</td></tr>
-<tr><td>Cualquiera</td><td>Ninguna</td><td>Solo si se acepta el riesgo y las copias de respaldo están cifradas y con acceso limitado (RNF-056).</td></tr>
+<tr><td>Servidor propio, VPS o bench privado de Frappe Cloud</td><td>Variable de entorno o KMS</td><td>Variable de entorno: no cuesta nada y no depende de internet. KMS si la empresa necesita revocar el acceso desde fuera del servidor o un registro de cada uso de la llave, que AWS lleva por su cuenta.</td></tr>
+<tr><td>Bench compartido de Frappe Cloud (no admite variables de entorno)</td><td>Solo KMS, con las credenciales de AWS escritas en el Emisor DTE</td><td>KMS. Sus credenciales de AWS quedan dentro del sitio, pero se pueden revocar en AWS si una copia se expone (ver más abajo).</td></tr>
 </tbody>
 </table>
+
+<p><strong>«Ninguna»</strong> se puede elegir en cualquier hosting. Deja las credenciales protegidas solo con la llave del sitio, así que una copia completa del sitio basta para descifrarlas. Por eso el formulario muestra la advertencia de forma permanente y anota quién aceptó el riesgo y cuándo. Solo conviene si las copias de respaldo están cifradas y pocas personas pueden descargarlas (RNF-056).</p>
 
 <h3 id="cambiar-opcion">Cambiar de opción o de llave</h3>
 <ol>
