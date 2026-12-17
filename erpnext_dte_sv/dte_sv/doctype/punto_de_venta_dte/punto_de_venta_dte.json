@@ -1,0 +1,137 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "establecimiento",
+  "empresa",
+  "nombre",
+  "columna_codigos",
+  "codigo_mh",
+  "codigo_interno",
+  "pos_profile",
+  "activo",
+  "seccion_usuarios",
+  "usuarios",
+  "titulo"
+ ],
+ "fields": [
+  {
+   "fieldname": "establecimiento",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Establecimiento",
+   "link_filters": "[[\"Establecimiento DTE\", \"activo\", \"=\", 1]]",
+   "options": "Establecimiento DTE",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fetch_from": "establecimiento.emisor",
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Empresa",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "description": "Por ejemplo Caja 1 o Ventas en línea.",
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nombre",
+   "reqd": 1
+  },
+  {
+   "fieldname": "columna_codigos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "El código que el MH asignó a este punto de venta, por ejemplo P001. Aparece en el número de control y en los eventos. Si no lo conoce, consúltelo con el MH.",
+   "fieldname": "codigo_mh",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Código asignado por el MH",
+   "length": 4,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Solo si tu empresa usa un código propio para esta caja o canal. Va en el DTE como dato informativo.",
+   "fieldname": "codigo_interno",
+   "fieldtype": "Data",
+   "label": "Código interno",
+   "length": 15
+  },
+  {
+   "description": "Si eliges un perfil, las ventas hechas con él usan este punto de venta automáticamente.",
+   "fieldname": "pos_profile",
+   "fieldtype": "Link",
+   "label": "Perfil de punto de venta",
+   "options": "POS Profile"
+  },
+  {
+   "default": "1",
+   "fieldname": "activo",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Activo"
+  },
+  {
+   "fieldname": "seccion_usuarios",
+   "fieldtype": "Section Break",
+   "label": "Usuarios que facturan aquí por defecto"
+  },
+  {
+   "description": "Las personas que normalmente facturan desde aquí. Sus facturas proponen este punto de venta.",
+   "fieldname": "usuarios",
+   "fieldtype": "Table",
+   "label": "Usuarios",
+   "options": "Usuario Punto de Venta DTE"
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Título",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Punto de Venta DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrador DTE",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Accounts User"
+  },
+  {
+   "read": 1,
+   "role": "Sales User"
+  }
+ ],
+ "search_fields": "nombre,establecimiento",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "titulo",
+ "track_changes": 1
+}

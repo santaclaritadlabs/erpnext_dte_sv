@@ -1,0 +1,72 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "empresa",
+  "establecimiento",
+  "ejercicio",
+  "ultimo_numero"
+ ],
+ "fields": [
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Vacío si la empresa numera sus DTE con una sola serie.",
+   "fieldname": "establecimiento",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Establecimiento",
+   "options": "Establecimiento DTE",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "ejercicio",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ejercicio",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Indica el número de control más alto que emitiste este año con tu sistema anterior, entre todos los tipos de DTE (por establecimiento, si numeras por establecimiento), para no repetirlo. Si tu sistema anterior numeraba cada tipo por separado, usa el mayor de todos.",
+   "fieldname": "ultimo_numero",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Último número usado",
+   "length": 20,
+   "set_only_once": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Correlativo DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

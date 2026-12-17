@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "emisor",
+  "nombre",
+  "tipo_establecimiento",
+  "columna_codigos",
+  "codigo_mh",
+  "codigo_interno",
+  "direccion",
+  "activo",
+  "titulo"
+ ],
+ "fields": [
+  {
+   "fieldname": "emisor",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Empresa",
+   "link_filters": "[[\"Emisor DTE\", \"activo\", \"=\", 1]]",
+   "options": "Emisor DTE",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Cómo lo llaman en la empresa, por ejemplo Casa matriz o Sucursal Santa Ana.",
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nombre",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tipo_establecimiento",
+   "fieldtype": "Link",
+   "label": "Tipo de establecimiento",
+   "link_filters": "[[\"Tipo de establecimiento MH\", \"vigente\", \"=\", 1]]",
+   "options": "Tipo de establecimiento MH",
+   "reqd": 1
+  },
+  {
+   "fieldname": "columna_codigos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "El código que el MH asignó a este establecimiento, por ejemplo M001. Aparece en el número de control de cada DTE y en los eventos. Si no lo conoce, consúltelo con el MH.",
+   "fieldname": "codigo_mh",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Código asignado por el MH",
+   "length": 4,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Solo si tu empresa usa un código propio para este establecimiento. Va en el DTE como dato informativo; si lo dejas vacío, se envía vacío.",
+   "fieldname": "codigo_interno",
+   "fieldtype": "Data",
+   "label": "Código interno",
+   "length": 4
+  },
+  {
+   "description": "La dirección del establecimiento, con departamento, municipio y distrito.",
+   "fieldname": "direccion",
+   "fieldtype": "Link",
+   "label": "Dirección",
+   "options": "Address",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "activo",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Activo"
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Título",
+   "read_only": 1
+  }
+ ],
+ "links": [
+  {
+   "group": "Puntos de venta",
+   "link_doctype": "Punto de Venta DTE",
+   "link_fieldname": "establecimiento"
+  }
+ ],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Establecimiento DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrador DTE",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Accounts User"
+  },
+  {
+   "read": 1,
+   "role": "Sales User"
+  }
+ ],
+ "search_fields": "nombre",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "titulo",
+ "track_changes": 1
+}

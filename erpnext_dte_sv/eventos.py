@@ -1,0 +1,157 @@
+"""Hooks en documentos de ERPNext: traen los datos, llaman a las reglas y guardan el resultado."""
+
+import frappe
+from frappe.utils import getdate
+
+from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas import formatos
+
+# --- Registros maestros ---
+
+
+def validar_empresa(doc, method=None):
+	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
+	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
+
+
+def validar_cliente(doc, method=None):
+	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
+	datos.error(formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id))
+
+
+def validar_direccion(doc, method=None):
+	"""Al elegir el distrito se completan municipio y departamento; una combinación incorrecta se rechaza."""
+	if doc.get("dte_distrito"):
+		distrito = frappe.get_cached_doc("Distrito MH", doc.dte_distrito)
+		doc.dte_municipio = doc.dte_municipio or distrito.padre
+		datos.error(conf.error_jerarquia(
+			distrito.nombre, distrito.padre, frappe.db.get_value("Municipio MH", distrito.padre, "nombre"), doc.dte_municipio
+		))
+	if doc.get("dte_municipio"):
+		municipio = frappe.get_cached_doc("Municipio MH", doc.dte_municipio)
+		doc.dte_departamento = doc.dte_departamento or municipio.padre
+		datos.error(conf.error_municipio_de_otro_departamento(municipio.nombre, municipio.padre, doc.dte_departamento))
+
+
+def proponer_tipo_de_item(doc, method=None):
+	doc.dte_tipo_item = conf.tipo_de_item_propuesto(doc.get("dte_tipo_item"), doc.is_stock_item)
+
+
+@frappe.whitelist()
+def tipos_configurados():
+	"""Tipos de DTE que emite algún emisor del sitio: los que se ofrecen como tipo habitual del cliente."""
+	return frappe.get_all("Tipo DTE Emisor", filters={"parenttype": "Emisor DTE"}, pluck="tipo_documento", distinct=True)
+
+
+# --- Ventas de caja sin DTE ---
+
+
+def validar_perfil_de_caja(doc, method=None):
+	"""DTE-CAJA-02: no se crea una caja de una empresa que no emite desde el documento de las ventas de caja."""
+	datos.error(conf.error_caja_02(
+		doc.company, datos.emisor_activo(doc.company), datos.doc_ventas_caja(), datos.filas(doc.company),
+		datos.administradores(),
+	))
+
+
+def validar_pos_settings(doc, method=None):
+	"""DTE-CAJA-03: el cambio no se guarda si deja sin DTE las ventas de caja de alguna empresa."""
+	empresas = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
+	emisores = [(e, datos.filas(e)) for e in empresas if datos.tiene_cajas(e)]
+	datos.error(conf.error_caja_03(doc.invoice_type or "Sales Invoice", emisores, datos.administradores()))
+
+
+# --- Documento de origen ---
+
+
+def _aplica(doc):
+	return factura.aplica(datos.emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
+
+
+def _habilitados(empresa, doctype):
+	return [tipo for tipo, origen in datos.filas(empresa) if origen == doctype]
+
+
+@frappe.whitelist()
+def valores_propuestos(doctype, company, customer=None, pos_profile=None, posting_date=None, due_date=None,
+	is_return=0, is_consolidated=0):
+	"""Para el formulario: si la sección aplica al documento y sus valores propuestos."""
+	frappe.has_permission(doctype, "create", throw=True)
+	if not factura.aplica(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0)):
+		return {"aplica": False}
+	return {
+		"aplica": True,
+		"habilitados": _habilitados(company, doctype),
+		**_propuestos(doctype, company, customer, pos_profile, posting_date, due_date),
+	}
+
+
+def _propuestos(doctype, company, customer, pos_profile, posting_date, due_date):
+	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
+	del_perfil = datos.punto_de_venta_del_perfil(pos_profile)
+	pdv = factura.punto_de_venta_propuesto(
+		del_perfil, datos.punto_de_venta_del_usuario(company, frappe.session.user), datos.puntos_de_venta_activos(company)
+	)
+	return {
+		"dte_tipo_dte": factura.tipo_propuesto(habitual, _habilitados(company, doctype)),
+		"dte_punto_venta": pdv,
+		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
+		"dte_condicion_operacion": factura.condicion_propuesta(getdate(posting_date), due_date and getdate(due_date)),
+		"punto_de_venta_fijo": bool(del_perfil),
+	}
+
+
+def validar_documento(doc, method=None):
+	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
+	if not _aplica(doc):
+		return
+	propuestos = _propuestos(doc.doctype, doc.company, doc.customer, doc.pos_profile, doc.posting_date, doc.due_date)
+	for campo, _ in factura.CAMPOS:
+		doc.set(campo, doc.get(campo) or propuestos[campo])
+
+	datos.error(factura.error_tipo_no_habilitado(
+		doc.company, doc.dte_tipo_dte, doc.doctype, _habilitados(doc.company, doc.doctype)
+	))
+	est = frappe.db.get_value("Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh"], as_dict=True) or {}
+	datos.error(factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company))
+	pdv = frappe.db.get_value("Punto de Venta DTE", doc.dte_punto_venta, ["establecimiento", "codigo_mh"], as_dict=True) or {}
+	datos.error(factura.error_punto_de_venta_de_otro_establecimiento(
+		doc.dte_punto_venta, pdv.get("establecimiento"), doc.dte_establecimiento, pdv.get("codigo_mh"), est.get("codigo_mh")
+	))
+	del_perfil = datos.punto_de_venta_del_perfil(doc.pos_profile)
+	datos.error(factura.error_punto_de_venta_de_la_caja(
+		doc.dte_punto_venta, del_perfil, doc.pos_profile,
+		del_perfil and frappe.db.get_value("Punto de Venta DTE", del_perfil, "codigo_mh"),
+	))
+
+
+def antes_de_validar_documento(doc, method=None):
+	"""Al validar (submit): la última barrera de las ventas de caja y los cuatro campos obligatorios."""
+	if not _aplica(doc):
+		return
+	bloqueo = conf.error_caja_04(doc.company, doc.doctype, doc.pos_profile, datos.filas(doc.company))
+	if bloqueo:
+		_avisar_bloqueo_de_caja(doc, bloqueo[1])
+		frappe.throw(f"{bloqueo[0]}<br><br>{bloqueo[1]}", title="Venta no completada")
+	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
+
+
+def _avisar_bloqueo_de_caja(doc, detalle):
+	"""DTE-CAJA-04: avisa a los administradores DTE y lo anota en el registro de errores de Frappe,
+	después de que la venta se deshace."""
+	empresa, cajero, perfil = doc.company, frappe.session.user, doc.pos_profile
+
+	def avisar():
+		asunto = f"[DTE-CAJA-04] Venta de caja bloqueada en {perfil or 'una caja'} de {empresa}"
+		for usuario in datos.administradores():
+			frappe.get_doc({
+				"doctype": "Notification Log", "for_user": usuario, "type": "Alert",
+				"subject": asunto, "email_content": f"{detalle} Usuario en caja: {cajero}.",
+				"document_type": "Emisor DTE", "document_name": empresa,
+			}).insert(ignore_permissions=True)
+		frappe.log_error(asunto, f"{detalle} Usuario en caja: {cajero}.", "Emisor DTE", empresa)
+		frappe.db.commit()
+
+	frappe.db.after_rollback.add(avisar)

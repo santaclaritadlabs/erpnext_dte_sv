@@ -1,0 +1,176 @@
+from erpnext_dte_sv.reglas import configuracion as c
+
+SI, PI = "Sales Invoice", "POS Invoice"
+
+
+def test_ambiente_y_textos():
+	assert c.codigo_ambiente("Pruebas") == "00"
+	assert c.codigo_ambiente("Producción") == "01"
+	assert c.plural("03") == "comprobantes de crédito fiscal"
+	assert c.plural("99") == "documentos de tipo 99"
+	assert c.documento(PI) == "factura de punto de venta"
+	assert c.documento("Delivery Note") == "Delivery Note"
+	assert c.error_empresa_con_emisor("X", True) == "La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra."
+	assert c.error_empresa_con_emisor("X", False) is None
+
+
+def test_datos_de_empresa():
+	assert c.aviso_datos_de_empresa("X", "1", "2", "3", "4") is None
+	assert c.aviso_datos_de_empresa("X", "", "2", None, "4") == "A la empresa X le falta: NIT, nombre. Complétalo en la empresa."
+	assert c.aviso_datos_de_empresa("X", "1", None, "3", "") == (
+		"A la empresa X le falta: NRC, actividad económica. Complétalo en la empresa."
+	)
+
+
+def test_confirmaciones():
+	e1 = c.error_confirmacion("X", "Pruebas", "Producción", 1, 1, 0)
+	assert e1 == (
+		"[DTE-EMISOR-01] Pasar a Producción hace que los DTE tengan validez tributaria. "
+		"Confirma el cambio para guardarlo."
+	)
+	assert c.error_confirmacion("X", "Pruebas", "Producción", 1, 1, 1) is None
+	assert c.error_confirmacion("X", None, "Producción", 1, 1, 0) == e1  # nuevo directo en Producción
+	assert c.error_confirmacion("X", "Producción", "Producción", 1, 1, 0) is None
+	assert c.error_confirmacion("X", "Producción", "Pruebas", 1, 1, 0) is None
+	e2 = c.error_confirmacion("X", "Pruebas", "Pruebas", 1, 0, 0)
+	assert e2 == (
+		"[DTE-EMISOR-02] Si desactivas la facturación electrónica de X, sus ventas dejarán de "
+		"generar DTE. Confirma el cambio para guardarlo."
+	)
+	assert c.error_confirmacion("X", "Pruebas", "Pruebas", 1, 0, 1) is None
+	assert c.error_confirmacion("X", "Pruebas", "Pruebas", 0, 0, 0) is None
+	assert c.error_confirmacion("X", "Pruebas", "Pruebas", 0, 1, 0) is None
+
+
+def test_tipos_y_filas():
+	assert c.error_tipo_no_soportado("01") is None
+	assert c.error_tipo_no_soportado("03") == "Esta versión del conector todavía no emite comprobantes de crédito fiscal."
+	assert c.error_filas_repetidas([("01", SI), ("01", PI)]) is None
+	assert c.error_filas_repetidas([("01", SI), ("01", PI), ("01", SI)]) == (
+		"La fila «01 desde factura de venta» está repetida en Tipos de DTE."
+	)
+	assert c.filas_propuestas(SI) == [("01", SI)]
+	assert c.filas_propuestas(PI) == [("01", SI), ("01", PI)]
+	assert c.emite_desde([("01", PI)], PI)
+	assert not c.emite_desde([("03", PI)], PI)
+	assert c.aviso_sin_factura_de_venta("X", 1, [("01", SI)]) is None
+	assert c.aviso_sin_factura_de_venta("X", 0, [("01", PI)]) is None
+	assert c.aviso_sin_factura_de_venta("X", 1, [("01", PI)]) == (
+		"La empresa X no emite DTE desde la factura de venta. Sus facturas de oficina no generarán DTE."
+	)
+
+
+def test_cambio_de_numeracion():
+	msg = c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, True)
+	assert msg == (
+		"Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre "
+		"el 1 de enero y el primer DTE del año siguiente."
+	)
+	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, False) is None
+	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.CENTRALIZADO, True) is None
+	assert c.error_cambio_numeracion(None, c.POR_ESTABLECIMIENTO, True) is None
+
+
+def test_certificado():
+	msg = "Este archivo no parece un certificado del MH."
+	assert c.error_certificado(0) == msg
+	assert c.error_certificado(1) is None
+	assert c.error_certificado(32 * 1024) is None
+	assert c.error_certificado(32 * 1024 + 1) == msg
+
+
+def test_avisos_y_mensajes():
+	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", True) is None
+	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", False) == (
+		"El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él."
+	)
+	assert c.error_codigo_repetido("M001", "la empresa X", True) == "El código M001 ya está en uso en la empresa X."
+	assert c.error_codigo_repetido("M001", "la empresa X", None) is None
+	assert c.error_perfil_en_otro_punto_de_venta("Caja", "P001") == "El perfil Caja ya está ligado al punto de venta P001."
+	assert c.error_perfil_en_otro_punto_de_venta("Caja", None) is None
+	assert c.error_perfil_de_otra_empresa("Caja", "Y", "X") == "El perfil Caja no es de la empresa X."
+	assert c.error_perfil_de_otra_empresa("Caja", "X", "X") is None
+	assert c.error_perfil_de_otra_empresa(None, None, "X") is None
+	assert c.error_usuario_en_otro_punto_de_venta("Ana", "P001 · Caja 1") == (
+		"Ana ya factura por defecto en P001 · Caja 1 de esta empresa."
+	)
+	assert c.error_usuario_en_otro_punto_de_venta("Ana", None) is None
+	assert c.error_usuario_repetido(["a", "b"]) is None
+	assert c.error_usuario_repetido(["a", "b", "a"]) == "a está repetido en la tabla de usuarios."
+
+
+def test_caja_01():
+	assert c.error_caja_01(1, 1, PI, [("01", SI)]) == (
+		"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de punto de venta. "
+		"Agrega en Tipos de DTE la fila «01 · Factura desde factura de punto de venta»."
+	)
+	assert c.error_caja_01(1, 1, PI, [("01", SI), ("01", PI)]) is None
+	assert c.error_caja_01(0, 1, PI, [("01", SI)]) is None
+	assert c.error_caja_01(1, 0, PI, [("01", SI)]) is None
+	assert c.error_caja_01(1, 1, SI, [("01", PI)]).startswith("[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de venta.")
+
+
+def test_caja_02():
+	assert c.error_caja_02("X", 1, PI, [("01", SI)], ["ana@x.com"]) == (
+		"[DTE-CAJA-02] La empresa X emite DTE pero no desde factura de punto de venta, que es como "
+		"este sitio guarda las ventas de caja. Pide a un administrador DTE (ana@x.com) que agregue "
+		"esa fila en el Emisor DTE de X antes de crear cajas."
+	)
+	assert c.error_caja_02("X", 1, PI, [("01", PI)], []) is None
+	assert c.error_caja_02("X", 0, PI, [("01", SI)], []) is None
+	assert "(ninguno asignado)" in c.error_caja_02("X", 1, PI, [], [])
+
+
+def test_caja_03():
+	emisores = [("A", [("01", SI)]), ("B", [("01", SI), ("01", PI)]), ("C", [])]
+	assert c.error_caja_03(PI, emisores, ["ana", "beto"]) == (
+		"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: A, C. Pide a un administrador "
+		"DTE (ana, beto) que agregue «01 · Factura desde factura de punto de venta» en sus Emisor DTE "
+		"y vuelve a intentarlo."
+	)
+	assert c.error_caja_03(SI, emisores[:2], []) is None
+	assert c.error_caja_03(PI, [], []) is None
+
+
+def test_caja_04():
+	assert c.es_venta_de_caja(PI, None)
+	assert c.es_venta_de_caja(SI, "Caja 1")
+	assert not c.es_venta_de_caja(SI, None)
+	assert c.error_caja_04("X", PI, None, [("01", PI)]) is None
+	assert c.error_caja_04("X", SI, None, []) is None  # factura de oficina: no es venta de caja
+	assert c.error_caja_04("X", SI, "Caja 1", [("01", SI)]) is None
+	assert c.error_caja_04("X", SI, "Caja 1", [("01", PI)])[0].startswith("[DTE-CAJA-04]")
+	cajero, detalle = c.error_caja_04("X", PI, None, [("01", SI)])
+	assert cajero == (
+		"[DTE-CAJA-04] No se puede completar esta venta porque la factura electrónica de esta caja "
+		"no está configurada. Llama a tu encargado."
+	)
+	assert detalle == (
+		"Detalle: la empresa X no emite DTE desde factura de punto de venta. "
+		"Un administrador DTE debe revisar el Emisor DTE."
+	)
+
+
+def test_tipo_de_item_propuesto():
+	assert c.tipo_de_item_propuesto(None, 1) == "1"
+	assert c.tipo_de_item_propuesto("", 0) == "2"
+	assert c.tipo_de_item_propuesto("3", 1) == "3"
+
+
+def test_direccion():
+	assert c.error_direccion_incompleta("Casa", "01", "01-14", "01-14-02") is None
+	assert c.error_direccion_incompleta("Casa", "01", "01-14", "") == (
+		"A la dirección Casa le falta el distrito. Complétala para usarla en un establecimiento."
+	)
+	assert "le falta el municipio" in c.error_direccion_incompleta("Casa", "01", None, None)
+	assert "le falta el departamento" in c.error_direccion_incompleta("Casa", None, None, None)
+	assert c.error_jerarquia("APANECA", "01-14", "AHUACHAPAN CENTRO", "01-13") == (
+		"El distrito APANECA pertenece al municipio AHUACHAPAN CENTRO. Cambia el municipio o el distrito."
+	)
+	assert c.error_jerarquia("APANECA", "01-14", "AHUACHAPAN CENTRO", "01-14") is None
+	assert c.error_jerarquia("APANECA", "01-14", "AHUACHAPAN CENTRO", None) is None
+	assert c.error_municipio_de_otro_departamento("AHUACHAPAN CENTRO", "01", "02") == (
+		"El municipio AHUACHAPAN CENTRO no pertenece al departamento elegido. Cambia el departamento o el municipio."
+	)
+	assert c.error_municipio_de_otro_departamento("M", "01", "01") is None
+	assert c.error_municipio_de_otro_departamento("M", "01", None) is None
