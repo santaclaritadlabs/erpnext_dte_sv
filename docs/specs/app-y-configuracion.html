@@ -288,7 +288,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <ol>
 <li><strong>Configuración, una vez.</strong> El administrador DTE pone en su emisor la fila «01 · Factura, se emite desde Factura de venta».</li>
 <li><strong>Lo que hace la app al guardar.</strong> Agrega al formulario de la factura de venta una sección «Facturación electrónica (MH)» con los cuatro campos de esta tabla. Si después se agrega una fila con la factura de punto de venta, esa recibe la misma sección.</li>
-<li><strong>Al facturar.</strong> Quien factura abre una factura de venta como siempre; la sección ya viene llena con los valores propuestos (tipo de DTE, establecimiento, punto de venta y condición) y casi nunca la toca. La sección solo aparece si la empresa de la factura tiene un Emisor DTE activo.</li>
+<li><strong>Al facturar.</strong> Quien factura abre una factura de venta como siempre; la sección ya viene llena con los valores propuestos (tipo de DTE, establecimiento, punto de venta y condición) y casi nunca la toca. La sección solo aparece si la empresa de la factura tiene un Emisor DTE activo, y viene plegada cuando los cuatro campos se llenaron solos: muestra en una línea lo elegido («Factura · M001 Casa matriz · P001 Caja 1 · Contado») y se abre con un clic. Se abre sola si falta un valor o hay un error.</li>
 <li><strong>Al validar.</strong> Se comprueba que los cuatro campos estén completos y sean coherentes. La emisión y transmisión del DTE las agrega la parte que emite la factura de punta a punta.</li>
 </ol>
 <table>
