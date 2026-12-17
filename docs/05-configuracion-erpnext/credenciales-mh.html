@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credenciales del MH · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Configuración de ERPNext</span></header>
+<main>
+<p class="overline">Configuración de ERPNext</p>
+<h1>Credenciales del MH: qué son y cómo obtenerlas</h1>
+<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Los pasos en el portal del MH describen el proceso vigente; las pantallas del conector se describirán cuando exista la primera versión.</p>
+
+<p class="lead">Para firmar y transmitir DTE, el conector necesita credenciales que solo el Ministerio de Hacienda (MH) entrega. Esta página explica qué es cada una, dónde se obtiene en el portal del MH y qué hacer cuando cambia. Está pensada para la persona con el rol <strong>Administrador DTE</strong>, que es quien las carga en el Emisor DTE de cada empresa.</p>
+
+<h2 id="resumen">1. Qué pide el conector</h2>
+<p>Por cada empresa y por cada ambiente (pruebas y producción), el conector pide cuatro datos. Los de pruebas no sirven en producción: el MH entrega un juego distinto en cada ambiente.</p>
+<table>
+<thead><tr><th>Dato en el conector</th><th>Qué es</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td>Usuario de la API</td><td>El NIT de la empresa, sin guiones. Con él se identifica ante el servicio de transmisión del MH.</td><td>No se escribe: el conector lo toma del NIT de la empresa en ERPNext.</td></tr>
+<tr><td>Contraseña de la API</td><td>La contraseña con la que el conector inicia sesión en el servicio de transmisión. El MH responde con un permiso temporal (token) que el conector usa para enviar los DTE.</td><td>La crea el Administrador DTE en el paso 3 del acreditamiento, en el recuadro «Sistema integrado · Credenciales de acceso API» (ver <a href="#obtener">sección 3</a>).</td></tr>
+<tr><td>Certificado de firma (archivo <code>.crt</code>)</td><td>El archivo que el MH genera para el NIT de la empresa. Contiene la llave privada con la que el conector firma cada DTE; el MH comprueba esa firma al recibirlo.</td><td>Se descarga al final del acreditamiento con «Descargar Certificados». Se llama <code>Certificado_&lt;NIT&gt;.crt</code>.</td></tr>
+<tr><td>Contraseña de la llave privada</td><td>La contraseña que protege la llave privada del certificado. El MH la llama «Clave privada certificado firma simple».</td><td>La crea el Administrador DTE en el paso 2 del acreditamiento, al generar el certificado.</td></tr>
+</tbody>
+</table>
+
+<h3>Lo que el conector no pide</h3>
+<p>El proceso del MH usa más contraseñas y archivos que el conector. Estos se guardan, pero no se cargan en ERPNext:</p>
+<ul>
+<li><strong>Contraseña de Servicios en Línea de la DGII.</strong> Es la que se usa para entrar al portal del MH (Sitio de Emisores DTE) y presentar declaraciones. Nunca se escribe en el conector: quien la tenga puede actuar en nombre de la empresa en todo el portal.</li>
+<li><strong>Clave pública del certificado</strong> («Clave pública certificado firma simple»). El portal la pide para volver a descargar el certificado; el conector no la usa.</li>
+<li><strong>Archivos de llaves</strong> que se descargan junto al certificado (por ejemplo <code>PrivateKey_&lt;NIT&gt;.key</code>). El conector solo necesita el archivo <code>.crt</code>.</li>
+</ul>
+
+<h3 id="terminos">Clave, contraseña y llave</h3>
+<p>El MH usa estas palabras de forma distinta a la habitual, y es la causa más común de errores:</p>
+<ul>
+<li>En el portal del MH, <strong>clave</strong> significa contraseña. «Clave privada certificado firma simple» es una contraseña que la empresa inventa.</li>
+<li>La <strong>llave privada</strong> es otra cosa: un dato criptográfico que el MH genera y guarda dentro del archivo <code>.crt</code>. Nadie la escribe.</li>
+<li>Por eso, en el conector, el campo se llama «Contraseña de la llave privada»: ahí va la «clave privada» del portal.</li>
+</ul>
+<p>Ejemplo: si al generar el certificado se escribió <code>Pr1vada!Empresa</code> como «Clave privada certificado firma simple», ese mismo texto va en el campo «Contraseña de la llave privada» del conector. Si en el paso 3 se escribió otra contraseña para la API, esa otra va en «Contraseña de la API». Son dos contraseñas distintas y no se intercambian.</p>
+
+<h2 id="antes">2. Antes de empezar</h2>
+<ul>
+<li><strong>Usuario de Servicios en Línea de la DGII</strong> (NIT y contraseña) de la empresa. Si no existe, se crea en el portal de servicios de la DGII.</li>
+<li><strong>Acceso al ambiente de pruebas aprobado.</strong> Se pide en <a href="https://factura.gob.sv/">factura.gob.sv</a> con «Ingresar» → «Solicitud de Ingreso», eligiendo la plataforma «Sistema de Transmisión DTE». El MH responde con la fecha en que vence ese acceso: hay dos meses para completar las pruebas mínimas.</li>
+<li><strong>El conector instalado</strong> y la empresa configurada (ver <a href="instalacion.html">Instalación y conexión con el MH</a>). Conviene tenerlo listo antes de pedir el acceso, porque el plazo de pruebas corre desde que se aprueba.</li>
+<li>Un <strong>gestor de contraseñas</strong> u otro lugar seguro donde anotar las tres contraseñas que se crean en el proceso: clave pública, clave privada y contraseña de la API.</li>
+</ul>
+
+<h2 id="obtener">3. Obtener las credenciales de pruebas</h2>
+<p>Las credenciales se crean en el <strong>acreditamiento</strong>, un asistente de cuatro pantallas que el portal muestra la primera vez que la empresa entra a cada ambiente. Las capturas de esta sección vienen de los manuales oficiales del MH y muestran datos ficticios de prueba.</p>
+
+<h3>Paso 1. Entrar al Sitio de Emisores DTE</h3>
+<p>En <a href="https://factura.gob.sv/">factura.gob.sv</a>, elegir «Ingresar» y luego «Iniciar sesión» en «Emisores DTE». Escribir el NIT y la contraseña de Servicios en Línea de la DGII, elegir <strong>«Ambiente para Pruebas»</strong> y hacer clic en «Iniciar sesión».</p>
+<figure class="chica"><img src="img/mh-login.png" alt="Pantalla de ingreso del Sitio de Emisores DTE con los campos NIT/DUI, Contraseña (Servicios DGII), la lista de ambiente y el botón Iniciar sesión." width="577" height="330"><figcaption>Ingreso al Sitio de Emisores DTE. Fuente: MH, Manual de Acreditamiento y Obtención de Certificado de Firma Electrónica v1.1.</figcaption></figure>
+<p>La primera pantalla del asistente (Verificación de Información) muestra el NIT, el NRC y el nombre según el registro del MH. Si son correctos, se hace clic en «Siguiente».</p>
+
+<h3>Paso 2. Generar el certificado y crear sus dos claves</h3>
+<p>En «Generación de Certificado» se completa el correo electrónico y, en personas jurídicas, la unidad responsable y el representante legal o apoderado. Luego se crean dos contraseñas, cada una escrita dos veces:</p>
+<ul>
+<li><strong>Clave pública certificado firma simple:</strong> sirve para volver a descargar el certificado desde el portal.</li>
+<li><strong>Clave privada certificado firma simple:</strong> protege la llave privada. <strong>Es la que pide el conector</strong> como «Contraseña de la llave privada».</li>
+</ul>
+<figure><img src="img/mh-generar-certificado.png" alt="Formulario Generación de Certificado para persona jurídica: NIT, NRC, razón social, nombre y unidad responsable, correo, y los campos clave pública y clave privada del certificado de firma simple con su confirmación." width="1229" height="544"><figcaption>Paso 2 del acreditamiento, persona jurídica. Fuente: MH, Manual de Acreditamiento v1.1.</figcaption></figure>
+<p>Las dos claves deben cumplir las reglas del MH: de 8 a 30 caracteres, al menos una mayúscula y un carácter especial, sin espacios, y sin tres letras, tres números ni tres teclas seguidas (por ejemplo <code>abc</code>, <code>123</code> o <code>qwe</code>). Al hacer clic en «Siguiente», el portal confirma que esas claves quedarán asignadas al certificado.</p>
+
+<h3>Paso 3. Elegir los DTE y crear la contraseña de la API</h3>
+<p>La pantalla lista los tipos de DTE y eventos autorizados para pruebas y los términos y condiciones, que hay que aceptar. Abajo, en el recuadro <strong>«Sistema integrado · Credenciales de acceso API»</strong>, se crea la contraseña de la API en «Contraseña» y «Confirmar». <strong>Es la que pide el conector</strong> como «Contraseña de la API». Luego se hace clic en «Acreditar Contribuyente».</p>
+<figure><img src="img/mh-contrasena-api.png" alt="Paso 3 del acreditamiento: lista de documentos tributarios electrónicos autorizados, términos y condiciones, y el recuadro Sistema integrado con los campos Contraseña y Confirmar de las credenciales de acceso API." width="1229" height="619"><figcaption>Paso 3 del acreditamiento: la contraseña de la API va en el recuadro «Sistema integrado». Fuente: MH, Manual de Acreditamiento v1.1.</figcaption></figure>
+<p>Los manuales del MH no coinciden en las reglas de esta contraseña: el Manual de Acreditamiento aplica las mismas del paso 2 (8 a 30 caracteres) y el Manual Técnico pide de 13 a 25 caracteres con letras, números y un carácter especial. Una contraseña de 13 a 25 caracteres, con mayúscula, número y carácter especial, sin espacios ni secuencias, cumple las dos.</p>
+
+<h3>Paso 4. Descargar el certificado</h3>
+<p>La pantalla «Resumen» muestra los DTE autorizados y dos íconos:</p>
+<ul>
+<li><strong>Descargar Información:</strong> genera un PDF con el resumen del acreditamiento. Se guarda como constancia.</li>
+<li><strong>Descargar Certificados:</strong> pide la clave pública y luego la clave privada (esta, dos veces) y descarga el certificado <code>Certificado_&lt;NIT&gt;.crt</code> y los archivos de llaves. <strong>El <code>.crt</code> es el archivo que se carga en el conector.</strong></li>
+</ul>
+<figure><img src="img/mh-resumen.png" alt="Pantalla Resumen del acreditamiento con NIT, nombre, NRC, los íconos Descargar Información y Descargar Certificados, y la lista de documentos autorizados en ambiente de prueba." width="1229" height="543"><figcaption>Resumen del acreditamiento con los íconos de descarga. Fuente: MH, Manual de Acreditamiento v1.1.</figcaption></figure>
+<figure><img src="img/mh-descarga-claves.png" alt="Dos cuadros del portal: Por favor, ingrese su contraseña para la Clave Pública, y Por favor, ingrese su contraseña para la Clave Privada." width="1075" height="312"><figcaption>Al descargar, el portal pide primero la clave pública y luego la clave privada. Fuente: MH, Manual de Acreditamiento v1.1.</figcaption></figure>
+<p>Con «Finalizar» termina el acreditamiento de pruebas.</p>
+
+<h3>Paso 5. Cargar las credenciales en el conector</h3>
+<p>En el Emisor DTE de la empresa, con el ambiente de pruebas:</p>
+<ol>
+<li>En «Contraseña de la API», la contraseña del paso 3.</li>
+<li>En «Certificado de firma», el archivo <code>Certificado_&lt;NIT&gt;.crt</code> del paso 4.</li>
+<li>En «Contraseña de la llave privada», la clave privada del paso 2.</li>
+<li>Guardar y usar «Probar conexión»: el conector inicia sesión en el MH y comprueba que el certificado corresponda al NIT de la empresa y que esté vigente.</li>
+</ol>
+<p>Al guardar, el conector cifra las contraseñas y el contenido del certificado, y borra el archivo subido (ver <a href="instalacion.html">Instalación y conexión con el MH</a>).</p>
+
+<h2 id="produccion">4. Obtener las credenciales de producción</h2>
+<p>Cuando la empresa completa las pruebas mínimas, pide la autorización como emisor desde el Sitio de Emisores DTE, en el ambiente de pruebas, con la opción «Solicitar Autorización». Con la autorización aprobada:</p>
+<ol>
+<li>Entrar al Sitio de Emisores DTE eligiendo <strong>«Ambiente productivo»</strong>.</li>
+<li>Repetir el acreditamiento completo (pasos 1 a 4 de la sección anterior). Se crean un certificado nuevo, sus dos claves y una contraseña de API nueva, propias de producción.</li>
+<li>Cargarlos en el Emisor DTE para el ambiente de producción y probar la conexión.</li>
+<li>Cambiar el ambiente del Emisor DTE a «Producción». Desde ese momento, cada DTE tiene validez tributaria.</li>
+</ol>
+
+<h2 id="cambios">5. Cuando una credencial cambia</h2>
+<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, el Administrador DTE actualiza el dato en el Emisor DTE; mientras no lo haga, el conector no puede transmitir.</p>
+<table>
+<thead><tr><th>Situación</th><th>Qué hacer en el portal del MH</th><th>Qué actualizar en el conector</th></tr></thead>
+<tbody>
+<tr><td>Se quiere cambiar la contraseña de la API, o alguien más la conoce.</td><td>Menú «Gestión de Usuario API» → «Cambiar Password». Escribir la nueva en «Password Nueva» y «Repita Password», y hacer clic en «Actualizar».</td><td>«Contraseña de la API».</td></tr>
+<tr><td>Se olvidó la clave privada, o alguien más tuvo acceso al <code>.crt</code> o a la clave.</td><td>Menú «Certificado» → «Cancelar Certificado», luego «Generar Certificado» con claves nuevas y «Descarga de Certificado».</td><td>«Certificado de firma» (con «Reemplazar») y «Contraseña de la llave privada».</td></tr>
+<tr><td>El certificado venció.</td><td>Menú «Certificado» → «Generar Certificado» y «Descarga de Certificado».</td><td>«Certificado de firma» y «Contraseña de la llave privada».</td></tr>
+</tbody>
+</table>
+<figure><img src="img/mh-gestion-usuario.png" alt="Pantalla Gestión de Usuario del Sitio de Emisores DTE con el usuario (NIT), el nombre, el botón Cambiar Password y la nota: el Password será utilizado para inicio de sesión en la API de recepción." width="1223" height="457"><figcaption>«Gestión de Usuario API»: el usuario es el NIT y el botón «Cambiar Password» cambia la contraseña de la API. Fuente: MH, Manual de Usuario del Sitio de Emisores DTE v1.3.</figcaption></figure>
+<figure class="chica"><img src="img/mh-menu-certificado.png" alt="Menú Certificado del Sitio de Emisores DTE con las opciones Descarga de Certificado, Generar Certificado, Cancelar Certificado y Carga de Certificado." width="427" height="417"><figcaption>Menú «Certificado». La opción «Carga de Certificado» es para el sistema de facturación gratuito del MH; con el conector no se usa. Fuente: MH, Manual de Acreditamiento v1.1.</figcaption></figure>
+
+<h2 id="custodia">6. Cómo cuidar las credenciales</h2>
+<p>La normativa del MH (regla 9.2) dice que los datos de acceso al Sitio de Emisores, las credenciales de la API y las claves de la firma son exclusivos de la empresa, que debe custodiarlos y que responde si los comparte o los expone. En la práctica:</p>
+<ul>
+<li><strong>El archivo <code>.crt</code> es tan delicado como una contraseña.</strong> La llave privada viaja dentro de él, así que se guarda en un lugar con acceso restringido, nunca en una carpeta compartida ni en un correo.</li>
+<li>Las contraseñas se anotan en un gestor de contraseñas, no en hojas de cálculo ni en mensajes.</li>
+<li>Se cargan solo en el Emisor DTE. El conector las guarda cifradas y no las vuelve a mostrar; quien necesite verlas debe consultarlas en el gestor de contraseñas, no en ERPNext.</li>
+<li>Si una persona que conocía las credenciales deja la empresa, se cambian (sección 5).</li>
+<li>Cada intento con una contraseña equivocada cuenta para el MH, que bloquea el usuario después de varios fallos. Ante un error de credenciales, se revisa qué contraseña se escribió antes de volver a intentar.</li>
+</ul>
+
+<p class="note">Fuentes: Ministerio de Hacienda de El Salvador, <em>Manual de Acreditamiento y Obtención de Certificado de Firma Electrónica</em> v1.1; <em>Manual de Usuario del Sitio de Emisores DTE</em> v1.3; <em>Manual Técnico para la Integración Tecnológica del Sistema de Transmisión</em> v2.0, secciones 1.1 y 3; <em>Normativa de Cumplimiento de los DTE</em> v2.0, regla 9.2. Publicados en <a href="https://factura.gob.sv/">factura.gob.sv</a>.</p>
+</main>
+</body>
+</html>

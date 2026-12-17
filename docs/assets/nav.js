@@ -23,6 +23,7 @@ const NAV = [
   { titulo: "5. Configuración de ERPNext", items: [
     { titulo: "Introducción", href: "05-configuracion-erpnext/index.html" },
     { titulo: "Instalación y conexión", href: "05-configuracion-erpnext/instalacion.html" },
+    { titulo: "Credenciales del MH", href: "05-configuracion-erpnext/credenciales-mh.html" },
     { titulo: "Datos requeridos", href: "05-configuracion-erpnext/datos-requeridos.html" },
     { titulo: "Uso diario", href: "05-configuracion-erpnext/uso.html" },
   ]},
