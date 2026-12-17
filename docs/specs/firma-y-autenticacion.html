@@ -6,11 +6,14 @@
 <title>Especificación: firma y autenticación · erpnext_dte_sv</title>
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
 <style>
 /* Página ancha: las tablas de campos ocupan todo el ancho de la ventana. */
 body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 td.c{white-space:nowrap;font-weight:500}
 td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-chico{max-width:420px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -62,7 +65,23 @@ td small,th small{color:var(--sc-muted,inherit)}
 </table>
 
 <h2 id="certificado">Certificado de firma</h2>
-<p>Lo que ya hace la app desde la entrega de configuración (ESP-005): cuando el administrador DTE sube el archivo .crt en el Emisor DTE, la app lee su contenido, lo guarda en la base de datos cifrado con la llave de cifrado del sitio (la misma que Frappe usa para las contraseñas, guardada en la configuración del sitio) y borra el archivo subido, para que no quede una copia legible entre los archivos del sitio. Esa entrega solo comprueba que el archivo no esté vacío y no pase de 32 KB; no mira lo que contiene. Lo que agrega esta parte: abrir el contenido del certificado y comprobar que es del NIT de la empresa, que la contraseña de la llave corresponde, que no venció y que la llave se puede usar para firmar. Se validan al guardar el Emisor DTE cuando cambia el certificado o la contraseña de la llave privada, y otra vez antes de cada firma, porque el certificado puede vencer y porque el NIT de la compañía en ERPNext es un campo que se puede editar por error, por ejemplo con una importación de datos o desde la consola.</p>
+<p>El diagrama muestra qué pasa cuando el administrador DTE sube el archivo .crt en el Emisor DTE: en verde, lo que ya hace la app desde ESP-005; en naranja, lo que agrega esta parte. La llave del sitio es la misma con que Frappe cifra las contraseñas y está en la configuración del sitio.</p>
+<pre class="mermaid diagrama-chico">
+flowchart TD
+  A["Sube el archivo .crt"] --> B{"¿Vacío o de más de 32 KB?"}
+  B -- "sí" --> X["No se guarda; mensaje con su código"]
+  B -- "no" --> V["Valida el contenido:<br/>formato, NIT, llave,<br/>contraseña, vigencia"]
+  V -- "falla" --> X
+  V -- "bien" --> C["Guarda el contenido cifrado<br/>con la llave del sitio"]
+  C --> D["Borra el archivo subido"]
+  classDef ya fill:#E8F5F1,stroke:#0F6E56,color:#121C19
+  classDef nuevo fill:#FBF0DF,stroke:#A04907,color:#121C19
+  class B,C,D ya
+  classDef neutro fill:#FFFFFF,stroke:#8A9A95,color:#121C19
+  class V nuevo
+  class A,X neutro
+</pre>
+<p>Borrar el archivo evita que quede una copia legible entre los archivos del sitio. Las validaciones nuevas son las de la tabla siguiente.</p>
 <p>Cada validación tiene un código estable y un único texto, el mismo en el formulario, en la API y en las pruebas (RNF-096). El certificado no se guarda si falla alguna.</p>
 <table>
 <thead><tr><th>Código</th><th>Qué se comprueba</th><th>Texto exacto si falla</th></tr></thead>
