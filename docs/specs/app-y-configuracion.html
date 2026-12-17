@@ -40,6 +40,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td>Tipos de DTE del emisor, establecimientos, puntos de venta.</td><td>Sitio autorizado (RNF-036), archivo de conservación, correo de envío, tiempos de espera y reintentos: con la parte que los usa.</td></tr>
 <tr><td>Correlativo y función que asigna el siguiente número sin duplicados.</td><td>Formar y asignar el número de control a un DTE (parte de la factura de punta a punta).</td></tr>
 <tr><td>Campos agregados a Company, Customer, Address, Item, UOM, Mode of Payment, Account y a los documentos de origen, con sus valores propuestos y validaciones.</td><td>Campos de solo lectura del DTE en el documento de origen (número de control, sello, estado): llegan con el registro DTE. Campos propios de otros tipos de DTE.</td></tr>
+<tr><td>En las cuentas de impuesto, solo el campo donde cada empresa indica a qué tributo del MH corresponde.</td><td><strong>Fuera del conector:</strong> el catálogo contable, las cuentas y las plantillas de impuestos. Cada empresa los configura según su contabilidad, como lo haría sin el conector, y diseña sus propias pruebas de aceptación de esa parte. El conector no crea cuentas ni supone ningún catálogo contable.</td></tr>
 </tbody>
 </table>
 
@@ -375,7 +376,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li>Instalar la app en un sitio nuevo y comprobar que los catálogos aparecen como listas «código · nombre».</li>
 <li>Completar NRC y actividad económica de la empresa, y crear su Emisor DTE en ambiente de pruebas con la factura emitida desde la factura de venta.</li>
 <li>Crear una casa matriz con su dirección eligiendo solo el distrito, y dos puntos de venta, uno ligado a un perfil de punto de venta.</li>
-<li>Configurar la equivalencia de una unidad de medida, un modo de pago y la cuenta de IVA.</li>
+<li>Elegir la equivalencia del MH en una unidad de medida y en un modo de pago, y comprobar que el campo «Tributo del MH» aparece en una cuenta de tipo impuesto que ya exista en la empresa de prueba. La prueba no crea ni modifica cuentas.</li>
 <li>Crear un cliente con DUI y una factura de venta: la sección «Facturación electrónica (MH)» aparece con los cuatro valores propuestos.</li>
 <li>En ningún paso se escribió un código del MH.</li>
 </ol>
