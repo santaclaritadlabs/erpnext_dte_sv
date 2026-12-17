@@ -291,6 +291,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><a href="../05-configuracion-erpnext/datos-requeridos.html">Datos requeridos</a>: qué dato se registra en qué formulario de ERPNext, cuáles son campos que ya trae ERPNext (por ejemplo, el NIT en «Tax ID» de la compañía) y cuáles agrega la app (NRC, actividad económica, nombre comercial y los demás de esta especificación).</li>
 <li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>: instalación de la app, Emisor DTE, códigos del MH y códigos internos de establecimientos y puntos de venta, alcance de la numeración y punto de partida del correlativo.</li>
 <li><a href="../01-requisitos/no-funcionales.html">Requisitos no funcionales</a>, sección Mantenibilidad: requisito nuevo <strong>RNF-084</strong>. «Antes de declarar soportada una versión de ERPNext o Frappe, incluidas las actualizaciones menores, ejecutar contra ella las pruebas de compatibilidad del conector. Si una falla, la versión no se declara soportada. La documentación de instalación indica que un sitio que emite DTE no se actualiza a una versión no declarada.»</li>
+<li>RNF-081 se amplía: «La calidad de las pruebas de la lógica de reglas se mide con pruebas de mutación; cada mutante sobreviviente se elimina con una prueba o se justifica.»</li>
 <li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>, apartado nuevo «Antes de actualizar ERPNext»: qué versiones están declaradas y por qué no conviene actualizar a otra.</li>
 </ul>
 
@@ -324,6 +325,16 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">CMP-03</td><td>Cada código del catálogo de países del MH existe como código de un país de ERPNext.</td><td>Un receptor del exterior no se podría emitir. Se agrega la equivalencia antes de actualizar.</td></tr>
 </tbody>
 </table>
+
+<h3 id="mutacion">Calidad de las pruebas: pruebas de mutación</h3>
+<p>Las pruebas se miden con <a href="https://mutmut.readthedocs.io/">mutmut</a>, que introduce pequeños errores en el código (cambia un <code>&lt;</code> por <code>&lt;=</code>, borra una línea, cambia un valor) y comprueba que alguna prueba falle con cada uno. Un error que ninguna prueba detecta es una regla que las pruebas no cubren de verdad.</p>
+<ul>
+<li><strong>Qué se muta.</strong> La lógica de reglas, que vive en una carpeta propia de la app (<code>erpnext_dte_sv/reglas/</code>) y no usa la base de datos: formatos de NIT, DUI, NRC y códigos del MH; cálculo del ejercicio y formato del número de control; comparación de catálogos para la sincronización; reconocimiento de la factura consolidada; valores propuestos. Separarla del acceso a ERPNext es además lo que pide el RNF-082.</li>
+<li><strong>Con qué pruebas.</strong> Pruebas unitarias con pytest, que no necesitan un sitio de Frappe y corren en segundos. mutmut 3 trabaja con pytest; las pruebas que necesitan base de datos (instalación, correlativo concurrente, compatibilidad) siguen en <code>bench run-tests</code> y no se usan para mutar, porque cada mutante las repetiría completas.</li>
+<li><strong>Configuración.</strong> mutmut como dependencia de desarrollo y su sección <code>[tool.mutmut]</code> en el <code>pyproject.toml</code> de la app, con la carpeta de reglas como única ruta a mutar.</li>
+<li><strong>Criterio.</strong> No se fija un porcentaje, porque un porcentaje se alcanza con pruebas que no prueban nada. Cada PR que toca las reglas corre mutmut sobre lo que cambió, y cada mutante sobreviviente se elimina con una prueba nueva o se justifica en el PR (por ejemplo, un cambio que no altera el resultado).</li>
+<li><strong>Dónde corre.</strong> En la instancia de desarrollo antes de abrir cada PR, y en la integración continua del repositorio cuando se configure.</li>
+</ul>
 
 <h2 id="aceptacion">Prueba de aceptación</h2>
 <p>En una instancia de desarrollo con ERPNext v16 y una empresa de prueba con datos ficticios:</p>
