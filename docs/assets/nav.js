@@ -31,6 +31,7 @@ const NAV = [
   ]},
   { titulo: "7. Especificaciones", items: [
     { titulo: "Pruebas en el ambiente del MH", href: "specs/pruebas-ambiente-mh.html" },
+    { titulo: "App y configuración del emisor", href: "specs/app-y-configuracion.html" },
   ]},
 ];
 
