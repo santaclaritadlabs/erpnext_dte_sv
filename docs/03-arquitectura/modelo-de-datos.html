@@ -43,7 +43,8 @@ erDiagram
   "Emisor DTE" ||--o{ "DTE" : "emite"
   "Punto de venta DTE" ||--o{ "DTE" : "se emite desde"
   "DTE" |o--o{ "DTE" : "es afectado por (evento, nota)"
-  "DTE" ||--|{ "Bitácora DTE" : "registra cada acción en"
+  "DTE" |o--o{ "Bitácora DTE" : "registra cada acción en"
+  "Emisor DTE" ||--o{ "Bitácora DTE" : "registra cada cambio de configuración en"
   "DTE" ||--o{ "Observación MH" : "recibe"
   "Contingencia DTE" |o--o{ "DTE" : "agrupa"
   "Lote DTE" |o--o{ "DTE" : "transporta"
@@ -61,16 +62,18 @@ erDiagram
     link documento_origen "DocType que lo origina"
   }
   "Establecimiento DTE" {
-    data codigo_mh "4 caracteres, asignado por el MH"
+    data codigo_mh "M, S, B o P + 3 dígitos, asignado por el MH"
+    data codigo_interno "opcional, 4 caracteres"
     link tipo_establecimiento "Catálogo"
     link direccion "Address"
   }
   "Punto de venta DTE" {
-    data codigo_mh "4 caracteres"
+    data codigo_mh "P + 3 dígitos, asignado por el MH"
+    data codigo_interno "opcional, hasta 15 caracteres"
     link perfil_pos "POS Profile, opcional"
   }
   "Correlativo DTE" {
-    link tipo_dte
+    link empresa
     link establecimiento "vacío si es centralizado"
     int ejercicio "año fiscal"
     int ultimo_numero "1 a 999999999999999"
@@ -85,7 +88,7 @@ erDiagram
     data sello_recepcion
   }
   "Bitácora DTE" {
-    link dte
+    link dte "vacío en cambios de configuración"
     select accion
     datetime fecha
     link usuario
@@ -113,7 +116,7 @@ erDiagram
   "Municipio MH" ||--|{ "Distrito MH" : "contiene"
   "Address (ERPNext)" }o--o| "Distrito MH" : "se ubica en"
   "Address (ERPNext)" }o--|| "Country (ERPNext)" : "está en"
-  "Country (ERPNext)" }o--o| "País MH" : "equivale a"
+  "Country (ERPNext)" }o--o| "País MH" : "mismo código ISO"
   "Customer (ERPNext)" }o--o| "Tipo de documento de identificación MH" : "se identifica con"
   "Customer (ERPNext)" }o--o| "Actividad económica MH" : "se dedica a"
   "UOM (ERPNext)" }o--o| "Unidad de medida MH" : "equivale a"
@@ -131,7 +134,7 @@ erDiagram
 <h2>Registros de la app</h2>
 
 <h3 id="catalogos">Catálogos del MH</h3>
-<p>Cada catálogo del MH que una persona elige en un formulario es un registro propio, con el código del MH como identificador y el nombre legible al lado. En las listas se muestra <strong>«01 · Factura»</strong> y se busca por el código o por el nombre (RNF-091). La app trae los catálogos cargados y los actualiza con cada versión que publique el MH (RNF-080): nadie los teclea, y no se editan a mano. Un código que el MH retira se marca como no vigente en lugar de borrarse, para que los DTE antiguos lo sigan mostrando.</p>
+<p>Cada catálogo del MH que una persona elige en un formulario es un registro propio, con el código del MH como identificador (en municipio y distrito, junto con el de sus padres, porque esos códigos se repiten) y el nombre legible al lado. En las listas se muestra <strong>«01 · Factura»</strong> y se busca por el código o por el nombre (RNF-091). La app trae los catálogos cargados y los actualiza con cada versión que publique el MH (RNF-080): nadie los teclea, y no se editan a mano. Un código que el MH retira se marca como no vigente en lugar de borrarse, para que los DTE antiguos lo sigan mostrando.</p>
 <table>
 <thead><tr><th>Registro</th><th>Catálogo</th><th>Dónde lo usa una persona</th></tr></thead>
 <tbody>
@@ -145,7 +148,7 @@ erDiagram
 <tr><td>Forma de pago MH</td><td>CAT-017</td><td>Modo de pago de ERPNext (una sola vez).</td></tr>
 <tr><td>Plazo MH</td><td>CAT-018</td><td>Nadie lo elige: se deduce de las condiciones de pago (días o meses).</td></tr>
 <tr><td>Actividad económica MH</td><td>CAT-019</td><td>Empresa y cliente.</td></tr>
-<tr><td>País MH</td><td>CAT-020</td><td>Dirección de clientes del exterior; se relaciona con el país de ERPNext.</td></tr>
+<tr><td>País MH</td><td>CAT-020</td><td>Dirección de clientes del exterior. No se configura nada en el país: el MH usa el código ISO de dos letras, el mismo que ERPNext guarda en cada país.</td></tr>
 <tr><td>Tipo de documento de identificación MH</td><td>CAT-022</td><td>Cliente: NIT, DUI, pasaporte u otro.</td></tr>
 <tr><td>Motivo de invalidación MH</td><td>CAT-024</td><td>Acción de invalidar un DTE.</td></tr>
 <tr><td>Tipo de contingencia MH</td><td>CAT-005</td><td>Activación manual de contingencia.</td></tr>
@@ -157,11 +160,11 @@ erDiagram
 <table>
 <thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
 <tbody>
-<tr><td>Emisor DTE</td><td>Uno por compañía de ERPNext (RF-176): ambiente, credenciales API y contraseña del certificado cifradas (RNF-050), certificado de firma como archivo privado, sitio autorizado (RNF-036), alcance del correlativo (centralizado o por establecimiento, RF-003), archivo de conservación y avisos. NIT, NRC y nombre se toman de la compañía.</td><td>El administrador, al instalar y cuando cambia algo. Las URLs del MH no se escriben: dependen del ambiente.</td></tr>
+<tr><td>Emisor DTE</td><td>Uno por compañía de ERPNext (RF-176): ambiente, credenciales API y contraseña del certificado cifradas (RNF-050), certificado de firma guardado cifrado (el archivo subido se borra), sitio autorizado (RNF-036), alcance del correlativo (centralizado o por establecimiento, RF-003), archivo de conservación y avisos. NIT, NRC y nombre se toman de la compañía.</td><td>El administrador, al instalar y cuando cambia algo. Las URLs del MH no se escriben: dependen del ambiente.</td></tr>
 <tr><td>Tipo de DTE del emisor</td><td>Tabla dentro del Emisor DTE: qué tipos de DTE emite y desde qué documento de ERPNext se emite cada uno (RF-175).</td><td>El administrador, al instalar.</td></tr>
-<tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código de cuatro caracteres asignado por el MH, tipo de establecimiento y dirección.</td><td>El administrador, con los códigos que le comunicó el MH.</td></tr>
-<tr><td>Punto de venta DTE</td><td>Tabla dentro del establecimiento: código de cuatro caracteres y, si existe, el perfil de punto de venta de ERPNext que le corresponde.</td><td>El administrador.</td></tr>
-<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Hay uno por tipo de DTE y ejercicio fiscal: uno para todo el emisor si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por punto de venta. Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Nadie: lo crea y lo avanza el conector. Solo lectura.</td></tr>
+<tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento y dirección.</td><td>El administrador, con los códigos que le comunicó el MH.</td></tr>
+<tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional, si existe el perfil de punto de venta de ERPNext que le corresponde, y los usuarios que facturan ahí por defecto.</td><td>El administrador.</td></tr>
+<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Lo crea y lo avanza el conector. Excepción: el administrador lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
 </tbody>
 </table>
 
@@ -171,7 +174,7 @@ erDiagram
 <tbody>
 <tr><td>DTE</td><td>Un DTE o un evento (invalidación, retorno, operaciones especiales). Su identificador es el código de generación, que se asigna al crearlo y no cambia en los reenvíos (RNF-023). Guarda el tipo y la versión, el número de control, el documento de origen, el DTE afectado si es un evento o una nota, el estado, el JSON firmado y la representación gráfica como archivos privados con su hash, el sello de recepción, la fecha de procesamiento, la contingencia y el lote si los hubo, y los datos de entrega al receptor. En las listas se muestra por su título: tipo, número de control y receptor.</td><td>El conector, al validar el documento de origen. Una persona no lo edita: lo consulta, y desde él invalida o reintenta según su rol.</td></tr>
 <tr><td>Observación MH</td><td>Tabla dentro del DTE: cada observación o motivo de rechazo del MH, con el código y el texto originales y una explicación en lenguaje claro de qué corregir (RNF-094).</td><td>El conector, con cada respuesta del MH.</td></tr>
-<tr><td>Bitácora DTE</td><td>Una línea por acción: generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado (RNF-052).</td><td>El conector, en cada paso.</td></tr>
+<tr><td>Bitácora DTE</td><td>Una línea por acción sobre un DTE (generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega) o por cambio de configuración del conector, que no tiene DTE. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado, y cada línea se encadena con la anterior por un hash (RNF-052).</td><td>El conector, en cada paso.</td></tr>
 <tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH: tipo y motivo, inicio y fin, plazos del evento (24 horas) y del lote (72 horas), estado, sello del evento y la confirmación de que se presentó el informe técnico cuando aplica.</td><td>El conector la abre al agotar los reintentos; el administrador puede abrirla a mano y debe confirmar el informe técnico.</td></tr>
 <tr><td>Lote DTE</td><td>Un envío por lote: código de lote del MH, hasta 100 DTE, estado y resultado de la consulta (RNF-024, RNF-025).</td><td>El conector.</td></tr>
 </tbody>
@@ -183,7 +186,7 @@ erDiagram
 <li>Lo que describe al <strong>cliente</strong> (identificación, NRC, actividad) va en el cliente. La factura no lo repite: solo dice qué cliente es.</li>
 <li>Lo que describe un <strong>lugar</strong> (departamento, municipio, distrito, complemento) va en la dirección. El cliente puede tener varias; la factura solo elige cuál.</li>
 <li>Lo que describe un <strong>artículo</strong> o una <strong>unidad</strong> va en el artículo o en la unidad de medida, no en cada línea.</li>
-<li>Las <strong>equivalencias con los catálogos del MH</strong> (unidad, forma de pago, país, tributo) se configuran una vez en el maestro de ERPNext correspondiente.</li>
+<li>Las <strong>equivalencias con los catálogos del MH</strong> (unidad, forma de pago, tributo) se configuran una vez en el maestro de ERPNext correspondiente.</li>
 <li>Se usan los campos que ERPNext ya trae siempre que sirven (por ejemplo, el NIT en el campo de identificación fiscal de la compañía, o el tipo de cliente para distinguir persona natural de jurídica). La app solo agrega los que faltan.</li>
 </ul>
 <p>Al emitir, el conector lee esos registros y guarda en el registro DTE una copia fiel de lo enviado, el JSON firmado. Si después cambia la dirección del cliente, el DTE ya emitido no cambia; la siguiente factura usa la dirección nueva.</p>
@@ -195,7 +198,7 @@ flowchart TB
   E["Compañía<br/>NIT, NRC, actividad"]
   C["Cliente<br/>identificación, NRC, actividad"]
   D["Dirección del cliente<br/>departamento, municipio,<br/>distrito, complemento"]
-  P["País<br/>código del MH"]
+  P["País<br/>código ISO de ERPNext"]
   L["Línea de la factura<br/>cantidad, precio, descuento"]
   I["Artículo<br/>tipo de ítem"]
   U["Unidad de medida<br/>código del MH"]
@@ -238,7 +241,7 @@ flowchart TB
 <tr><td>Departamento, municipio y distrito</td><td>Dirección del cliente</td><td><span class="badge info">Agregado</span></td><td>Al crear la dirección</td></tr>
 <tr><td>Complemento de la dirección</td><td>Dirección del cliente: líneas de dirección y ciudad</td><td><span class="badge ok">ERPNext</span></td><td>Al crear la dirección</td></tr>
 <tr><td>Cuál dirección usar</td><td>Factura: dirección del cliente</td><td><span class="badge ok">ERPNext</span></td><td>En cada factura, propuesta</td></tr>
-<tr><td>País (receptor del exterior)</td><td>País de la dirección; su código del MH se configura en el país</td><td><span class="badge ok">ERPNext</span> + <span class="badge info">Agregado</span> en el país</td><td>Una vez por país</td></tr>
+<tr><td>País (receptor del exterior)</td><td>País de la dirección; su código ISO es el que usa el MH</td><td><span class="badge ok">ERPNext</span></td><td>Nunca: ERPNext ya lo trae</td></tr>
 <tr><td>Correo y teléfono</td><td>Contacto del cliente; la factura toma el correo del contacto</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el contacto</td></tr>
 <tr><th colspan="4">Cuerpo del documento</th></tr>
 <tr><td>Código y descripción</td><td>Artículo y descripción de la línea</td><td><span class="badge ok">ERPNext</span></td><td>Al crear el artículo</td></tr>
@@ -267,7 +270,7 @@ flowchart TB
 <tr><td>Customer</td><td>Tipo de documento de identificación, NRC, actividad económica, tipo de DTE habitual</td></tr>
 <tr><td>Address</td><td>Departamento, municipio y distrito (listas dependientes)</td></tr>
 <tr><td>Item</td><td>Tipo de ítem</td></tr>
-<tr><td>UOM, Mode of Payment, Country, Account (de impuesto)</td><td>Su código en el catálogo del MH, uno por registro</td></tr>
+<tr><td>UOM, Mode of Payment, Account (de impuesto)</td><td>Su código en el catálogo del MH, uno por registro</td></tr>
 <tr><td>Documento de origen (Sales Invoice, POS Invoice u otro)</td><td>Tipo de DTE, establecimiento, punto de venta, condición de la operación. De solo lectura: DTE vinculado, estado, número de control, código de generación.</td></tr>
 </tbody>
 </table>
