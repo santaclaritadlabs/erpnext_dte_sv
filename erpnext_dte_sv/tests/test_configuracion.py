@@ -98,13 +98,33 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		em = emisor()
 		self.assertError("Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo».", em.delete)
 
-	def test_la_empresa_con_emisor_no_se_renombra(self):
+	def test_cambio_de_razon_social_conserva_emisor_y_numeracion(self):
+		from erpnext_dte_sv import datos
+		from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
+		from erpnext_dte_sv.tests.utils import factura
+
+		hoy = frappe.utils.getdate()
+		_, est, pdv = configurado(EMPRESA_2)
+		self.assertEqual([siguiente_numero(EMPRESA_2, None, hoy) for _ in range(2)], [1, 2])
+		nuevo = f"{EMPRESA_2} S.A. de C.V."
+		frappe.rename_doc("Company", EMPRESA_2, nuevo)
+		try:
+			self.assertTrue(datos.emisor_activo(nuevo))
+			self.assertEqual(frappe.db.get_value("Establecimiento DTE", est.name, "emisor"), nuevo)
+			self.assertEqual(siguiente_numero(nuevo, None, hoy), 3)
+			si = factura(nuevo, currency="USD", conversion_rate=1)
+			si.insert()
+			self.assertEqual((si.dte_establecimiento, si.dte_punto_venta), (est.name, pdv.name))
+			si.submit()
+		finally:
+			frappe.rename_doc("Company", nuevo, EMPRESA_2)
+
+	def test_no_se_fusiona_una_empresa_con_emisor(self):
 		emisor()
 		self.assertError(
-			f"La empresa {EMPRESA} tiene configuración DTE y no se puede renombrar.",
-			frappe.rename_doc, "Company", EMPRESA, "_Test Company Renombrada",
+			f"No se puede fusionar {EMPRESA_2} con {EMPRESA}: una de las dos tiene configuración DTE.",
+			frappe.rename_doc, "Company", EMPRESA_2, EMPRESA, merge=True,
 		)
-		self.assertTrue(frappe.db.exists("Company", EMPRESA))
 
 	def test_direccion_de_otra_empresa(self):
 		emisor()

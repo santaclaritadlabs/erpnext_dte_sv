@@ -189,8 +189,11 @@ def test_certificado_publico_y_zona_horaria():
 
 
 def test_renombrar_y_borrar():
-	assert c.error_renombrar_empresa("ACME", False) is None
-	assert c.error_renombrar_empresa("ACME", True) == "La empresa ACME tiene configuración DTE y no se puede renombrar."
+	assert c.error_fusionar_empresas(False, "A", "B", True) is None
+	assert c.error_fusionar_empresas(True, "A", "B", False) is None
+	assert c.error_fusionar_empresas(True, "A", "B", True) == (
+		"No se puede fusionar A con B: una de las dos tiene configuración DTE."
+	)
 	assert c.error_borrar("El establecimiento", "M001", {"facturas": 0, "puntos de venta": 0}) is None
 	assert c.error_borrar("El establecimiento", "M001", {"facturas": 2, "puntos de venta": 0, "correlativos": 1}) == (
 		"El establecimiento M001 ya se usó en facturas, correlativos. Desactívalo en lugar de borrarlo."

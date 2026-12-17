@@ -53,6 +53,11 @@ def numero_de_control(tipo, establecimiento, punto_de_venta, numero):
 	return f"DTE-{tipo}-{establecimiento}{punto_de_venta}-{numero:015d}"
 
 
+def nombre_tras_renombrar(nombre, anterior, nuevo):
+	"""La serie centralizada se llama «<empresa>-<ejercicio>»."""
+	return nuevo + nombre[len(anterior):] if nombre.startswith(f"{anterior}-") else nombre
+
+
 def error_correccion(en_uso):
 	if not en_uso:
 		return None

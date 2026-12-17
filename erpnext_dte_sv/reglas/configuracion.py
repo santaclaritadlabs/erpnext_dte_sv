@@ -137,10 +137,10 @@ def aviso_zona_horaria(zona):
 	)
 
 
-def error_renombrar_empresa(empresa, tiene_emisor):
-	if not tiene_emisor:
+def error_fusionar_empresas(fusionar, anterior, nuevo, alguna_tiene_emisor):
+	if not (fusionar and alguna_tiene_emisor):
 		return None
-	return f"La empresa {empresa} tiene configuración DTE y no se puede renombrar."
+	return f"No se puede fusionar {anterior} con {nuevo}: una de las dos tiene configuración DTE."
 
 
 def error_borrar(que, codigo, usos):

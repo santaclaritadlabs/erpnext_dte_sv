@@ -69,6 +69,11 @@ def test_inactivo():
 	assert fa.error_inactivo("El establecimiento", None, 0) is None
 
 
+def test_nombre_tras_renombrar():
+	assert co.nombre_tras_renombrar("ACME-2026", "ACME", "ACME Nueva") == "ACME Nueva-2026"
+	assert co.nombre_tras_renombrar("AC-M001-2026", "ACME", "ACME Nueva") == "AC-M001-2026"
+
+
 def test_correccion_del_punto_de_partida():
 	assert co.error_correccion(0) is None
 	assert co.error_correccion(1) == "Este correlativo ya asignó números: su punto de partida ya no se corrige."

@@ -21,7 +21,8 @@ doctype_js = {
 doc_events = {
 	"Company": {
 		"validate": "erpnext_dte_sv.eventos.validar_empresa",
-		"before_rename": "erpnext_dte_sv.eventos.impedir_renombrar_empresa",
+		"before_rename": "erpnext_dte_sv.eventos.antes_de_renombrar_empresa",
+		"after_rename": "erpnext_dte_sv.eventos.al_renombrar_empresa",
 	},
 	"Customer": {"validate": "erpnext_dte_sv.eventos.validar_cliente"},
 	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},

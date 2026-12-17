@@ -1,10 +1,12 @@
 """Hooks en documentos de ERPNext: traen los datos, llaman a las reglas y guardan el resultado."""
 
 import frappe
+from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import factura
 from erpnext_dte_sv.reglas import formatos
 
@@ -16,9 +18,22 @@ def validar_empresa(doc, method=None):
 	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
 
 
-def impedir_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
-	"""El Emisor DTE y el correlativo se identifican por el nombre de la empresa: renombrarla los dejaría huérfanos."""
-	datos.error(conf.error_renombrar_empresa(anterior, frappe.db.exists("Emisor DTE", anterior)))
+def antes_de_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
+	datos.error(conf.error_fusionar_empresas(
+		fusionar, anterior, nuevo, frappe.db.exists("Emisor DTE", anterior) or frappe.db.exists("Emisor DTE", nuevo)
+	))
+
+
+def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
+	"""Cambio de razón social: el Emisor DTE y su correlativo centralizado se identifican por el nombre de la
+	empresa y se renombran con ella, en la misma transacción, para que la numeración siga."""
+	if not frappe.db.exists("Emisor DTE", anterior):
+		return
+	renombrar = {"force": True, "ignore_permissions": True, "show_alert": False}
+	rename_doc(doctype="Emisor DTE", old=anterior, new=nuevo, **renombrar)
+	for nombre in frappe.get_all("Correlativo DTE", filters={"empresa": nuevo, "establecimiento": ["is", "not set"]},
+		pluck="name"):
+		rename_doc(doctype="Correlativo DTE", old=nombre, new=corr.nombre_tras_renombrar(nombre, anterior, nuevo), **renombrar)
 
 
 def validar_cliente(doc, method=None):
