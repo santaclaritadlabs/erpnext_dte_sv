@@ -169,11 +169,11 @@ flowchart TD
 <tbody>
 <tr><td class="c">Petición</td><td><code>POST /seguridad/auth</code> a la URL del ambiente del emisor (MT 4.1, p. 16): pruebas <code>https://apitest.dtes.mh.gob.sv</code>, producción <code>https://api.dtes.mh.gob.sv</code>. Cuerpo <code>application/x-www-form-urlencoded</code> con <code>user</code> = usuario de la API (el NIT sin guiones) y <code>pwd</code> = contraseña de la API.</td></tr>
 <tr><td class="c">Cuándo se pide</td><td>Solo cuando no hay token guardado o le quedan menos de 10 minutos, para que no venza a mitad de un envío (RNF-013). También cuando el administrador pulsa «Probar conexión».</td></tr>
-<tr><td class="c">Dónde se guarda</td><td>Cifrado como las contraseñas (RNF-050) y, si el emisor la configuró, con la llave externa. Junto a él, su vencimiento. Guardar el token no crea una versión en el historial del Emisor DTE ni cambia su fecha de modificación, porque no es un cambio de configuración.</td></tr>
+<tr><td class="c">Dónde se guarda</td><td>En dos campos ocultos del Emisor DTE por ambiente: «Token de pruebas» y «Token de producción», de tipo contraseña de Frappe (cifrados como las demás credenciales, RNF-050, y con la llave de datos si hay protección adicional), y «Vence el token de pruebas» y «Vence el token de producción», con la fecha y hora. El conector los escribe directamente en la base de datos, sin guardar el formulario, así que no crean una versión en el historial del Emisor DTE ni cambian su fecha de modificación: no son cambios de configuración.</td></tr>
 <tr><td class="c">Vencimiento</td><td>El <code>exp</code> del token, leído sin verificar la firma del JWT (el conector no tiene la llave del MH y no la necesita: solo lee la fecha). Si no trae <code>exp</code>, 24 horas desde que se obtuvo.</td></tr>
 <tr><td class="c">Varios trabajadores a la vez</td><td>Un candado por emisor en la base de datos hace que solo un trabajador se autentique a la vez. Los demás esperan y usan el token nuevo, así el MH recibe una sola autenticación aunque venzan a la vez muchos envíos (RNF-073).</td></tr>
 <tr><td class="c">Error de token en otro servicio</td><td>Si un servicio del MH responde que el token es inválido o falta (códigos 107 y 108 del MT 4.1) o con HTTP 401, quien llama descarta el token guardado y pide uno nuevo una sola vez. Si el segundo intento también falla por el token, no insiste: lo trata la parte que transmite.</td></tr>
-<tr><td class="c">Un token por ambiente</td><td>Cada ambiente tiene su propio token, obtenido con sus propias credenciales. Cambiar la contraseña de la API de un ambiente borra el token de ese ambiente.</td></tr>
+<tr><td class="c">Cuándo se borra</td><td>Cada ambiente tiene su propio token, obtenido con sus propias credenciales. Borrar un token es vaciar sus dos campos; la siguiente petición pide uno nuevo al MH con las credenciales vigentes. Se borra el token de un ambiente al guardar el Emisor DTE con una contraseña de la API nueva para ese ambiente (Frappe marca el campo como cambiado solo cuando alguien escribe una contraseña nueva; si se deja como está, no se borra nada). Se borran los dos tokens al cambiar la protección adicional y al autorizar el sitio. Un token vencido no se borra: simplemente se reemplaza cuando se pide el siguiente.</td></tr>
 </tbody>
 </table>
 
@@ -239,7 +239,7 @@ flowchart TD
 </table>
 
 <h3 id="elegir">Cómo elegir la opción</h3>
-<p>La elige el administrador DTE en el Emisor DTE, una vez por empresa, según dónde corre el sitio. Si varias empresas del mismo sitio eligen la variable de entorno, todas usan la misma variable.</p>
+<p>La elige el administrador DTE en el Emisor DTE, una vez por empresa, según dónde corre el sitio. Hay una sola variable de entorno, <code>ERPNEXT_DTE_SV_LLAVE</code>, para los dos ambientes y para todas las empresas del sitio que elijan esa opción: guarda la llave que cifra las credenciales, no las credenciales. Las credenciales de cada ambiente siguen en el Emisor DTE. Una variable por ambiente no protegería más, porque las dos estarían en el mismo servidor y una copia del sitio no tendría ninguna de las dos.</p>
 <table>
 <thead><tr><th>Dónde corre el sitio</th><th>Opciones posibles</th><th>Cuál conviene</th></tr></thead>
 <tbody>
