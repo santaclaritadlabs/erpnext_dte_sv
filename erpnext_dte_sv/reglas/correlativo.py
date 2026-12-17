@@ -51,3 +51,9 @@ def dentro_del_limite(numero):
 
 def numero_de_control(tipo, establecimiento, punto_de_venta, numero):
 	return f"DTE-{tipo}-{establecimiento}{punto_de_venta}-{numero:015d}"
+
+
+def error_correccion(en_uso):
+	if not en_uso:
+		return None
+	return "Este correlativo ya asignó números: su punto de partida ya no se corrige."

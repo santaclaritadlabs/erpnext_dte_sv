@@ -174,3 +174,58 @@ def test_direccion():
 	)
 	assert c.error_municipio_de_otro_departamento("M", "01", "01") is None
 	assert c.error_municipio_de_otro_departamento("M", "01", None) is None
+
+
+def test_certificado_publico_y_zona_horaria():
+	assert c.error_certificado_publico("/files/cert.crt") == "Sube el certificado como archivo privado."
+	assert c.error_certificado_publico("/private/files/cert.crt") is None
+	assert c.error_certificado_publico(None) is None
+	assert c.aviso_zona_horaria("America/El_Salvador") is None
+	assert c.aviso_zona_horaria("UTC") == (
+		"La zona horaria del sitio es UTC, no la de El Salvador: la numeración cambiaría de año "
+		"a otra hora que la del MH. Cámbiala a America/El_Salvador en la configuración del sistema."
+	)
+	assert c.aviso_zona_horaria(None).startswith("La zona horaria del sitio es otra,")
+
+
+def test_renombrar_y_borrar():
+	assert c.error_renombrar_empresa("ACME", False) is None
+	assert c.error_renombrar_empresa("ACME", True) == "La empresa ACME tiene configuración DTE y no se puede renombrar."
+	assert c.error_borrar("El establecimiento", "M001", {"facturas": 0, "puntos de venta": 0}) is None
+	assert c.error_borrar("El establecimiento", "M001", {"facturas": 2, "puntos de venta": 0, "correlativos": 1}) == (
+		"El establecimiento M001 ya se usó en facturas, correlativos. Desactívalo en lugar de borrarlo."
+	)
+	assert c.MSG_BORRAR_EMISOR == "Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo»."
+
+
+def test_direccion_y_usuarios():
+	assert c.error_direccion_de_otra_empresa("Casa", ["A", "B"], "B") is None
+	assert c.error_direccion_de_otra_empresa("Casa", ["A"], "B") == (
+		"La dirección Casa no es de la empresa B. Elige una dirección de la empresa."
+	)
+	assert c.usuarios_a_revisar(1, ["a"]) == ["a"]
+	assert c.usuarios_a_revisar(0, ["a"]) == []
+
+
+def test_campo_antes_de_la_seccion():
+	sin_pestanas = [("a", "Data"), ("s1", "Section Break"), ("b", "Data")]
+	assert c.campo_antes_de_la_seccion(sin_pestanas) == "b"
+	# la pestaña de resumen (sin datos) se salta; la sección se ancla antes de la última sección de la pestaña
+	con_pestanas = [
+		("resumen", "Tab Break"), ("html", "HTML"),
+		("detalles", "Tab Break"), ("a", "Data"), ("s1", "Section Break"), ("b", "Data"), ("s2", "Section Break"),
+		("c", "Data"), ("pagos", "Tab Break"), ("d", "Data"),
+	]
+	assert c.campo_antes_de_la_seccion(con_pestanas) == "b"
+	# primera pestaña con datos sin secciones propias: al final de ella
+	assert c.campo_antes_de_la_seccion([("a", "Data"), ("pagos", "Tab Break"), ("d", "Data")]) == "a"
+	# una sección al inicio de la pestaña no cuenta
+	inicio = [("s0", "Section Break"), ("a", "Data"), ("b", "Data"), ("pagos", "Tab Break"), ("d", "Data")]
+	assert c.campo_antes_de_la_seccion(inicio) == "b"
+	tras_la_pestana = [("t", "Tab Break"), ("s0", "Section Break"), ("a", "Data"), ("pagos", "Tab Break"), ("d", "Data")]
+	assert c.campo_antes_de_la_seccion(tras_la_pestana) == "a"
+	segunda = [("t", "Tab Break"), ("a", "Data"), ("s1", "Section Break"), ("b", "Data"), ("pagos", "Tab Break")]
+	assert c.campo_antes_de_la_seccion(segunda) == "a"
+	tres = [("a", "Data"), ("x", "Data"), ("s1", "Section Break"), ("b", "Data"), ("s2", "Section Break"), ("c", "Data"),
+		("s3", "Section Break"), ("d", "Data"), ("pagos", "Tab Break")]
+	assert c.campo_antes_de_la_seccion(tres) == "c"

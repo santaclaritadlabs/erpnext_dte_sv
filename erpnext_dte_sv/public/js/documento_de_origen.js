@@ -23,6 +23,11 @@ function dte_proponer(frm, sobrescribir = []) {
 			frm.doc.__dte_aplica = v.aplica;
 			frm.__dte_habilitados = v.habilitados || [];
 			if (v.aplica) {
+				// Al reabrir un borrador: una condición guardada distinta de la propuesta la eligió la persona.
+				const guardada = frm.doc.dte_condicion_operacion;
+				if (!frm.is_new() && !sobrescribir.length && guardada && guardada !== v.dte_condicion_operacion) {
+					frm.__dte_condicion_manual = true;
+				}
 				frm.__dte_poniendo = true;
 				for (const campo of DTE_CAMPOS) {
 					const manual = campo === "dte_condicion_operacion" && frm.__dte_condicion_manual;
@@ -46,8 +51,8 @@ async function dte_mostrar(frm) {
 	if (!seccion || !frm.doc.__dte_aplica) return;
 	const completos = DTE_CAMPOS.every((c) => frm.doc[c]);
 	if (!completos) {
-		frm.set_df_property("dte_seccion", "label", DTE_SECCION);
-		return seccion.collapse(false);
+		// Frappe la mantiene abierta mientras falte un valor (collapsible_depends_on).
+		return frm.set_df_property("dte_seccion", "label", DTE_SECCION);
 	}
 	// Plegada, en una línea: «Factura · M001 Casa matriz · P001 Caja 1 · Contado»
 	const titulos = await Promise.all(
@@ -60,7 +65,6 @@ async function dte_mostrar(frm) {
 	const sin_codigo = (t) => t.split(" · ").pop();
 	const linea = [sin_codigo(tipo), est.replace(" · ", " "), pdv.replace(" · ", " "), sin_codigo(cond)].join(" · ");
 	frm.set_df_property("dte_seccion", "label", `${DTE_SECCION}: ${linea}`);
-	seccion.collapse(true);
 }
 
 const dte_eventos = {

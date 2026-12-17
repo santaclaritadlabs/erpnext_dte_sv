@@ -9,8 +9,8 @@ class CorrelativoDTE(Document):
 	"""Una serie por empresa (o por establecimiento) y ejercicio, compartida por todos los tipos de DTE.
 
 	El Administrador DTE solo lo crea a mano para fijar el punto de partida, antes de que el conector
-	lo use: si ya existe, el nombre se repite y no se guarda. Después, el número solo lo cambia
-	siguiente_numero().
+	lo use: si ya existe, el nombre se repite y no se guarda. Puede corregir ese punto de partida
+	mientras el conector no haya asignado números; después, el número solo lo cambia siguiente_numero().
 	"""
 
 	def autoname(self):
@@ -22,6 +22,8 @@ class CorrelativoDTE(Document):
 		datos.error(reglas.error_punto_de_partida(self.ultimo_numero or 0))
 		nombre = _nombre(self.empresa, self.establecimiento, self.ejercicio)
 		datos.error(reglas.error_correlativo_existente(nombre, self.is_new() and frappe.db.exists("Correlativo DTE", nombre)))
+		datos.error(reglas.error_correccion(not self.is_new() and frappe.db.get_value("Correlativo DTE", self.name, "en_uso")))
+
 
 def _nombre(empresa, establecimiento, ejercicio):
 	return f"{establecimiento or empresa}-{ejercicio}"
@@ -43,9 +45,10 @@ def siguiente_numero(empresa, establecimiento, fecha_emision):
 	# shortcut: sintaxis de MariaDB/MySQL, la única base de datos que el conector soporta por ahora.
 	frappe.db.sql(
 		"""insert into `tabCorrelativo DTE`
-			(name, empresa, establecimiento, ejercicio, ultimo_numero, creation, modified, owner, modified_by)
-		values (%(nombre)s, %(empresa)s, %(establecimiento)s, %(ejercicio)s, 1, now(6), now(6), %(usuario)s, %(usuario)s)
-		on duplicate key update ultimo_numero = ultimo_numero + 1, modified = now(6), modified_by = %(usuario)s""",
+			(name, empresa, establecimiento, ejercicio, ultimo_numero, en_uso, creation, modified, owner, modified_by)
+		values (%(nombre)s, %(empresa)s, %(establecimiento)s, %(ejercicio)s, 1, 1, now(6), now(6), %(usuario)s, %(usuario)s)
+		on duplicate key update ultimo_numero = ultimo_numero + 1, en_uso = 1, modified = now(6),
+			modified_by = %(usuario)s""",
 		{"nombre": nombre, "empresa": empresa, "establecimiento": establecimiento or None,
 			"ejercicio": ejercicio, "usuario": frappe.session.user},
 	)

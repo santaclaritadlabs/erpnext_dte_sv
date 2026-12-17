@@ -6,6 +6,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from erpnext_dte_sv.catalogos import sincronizar
+from erpnext_dte_sv.reglas.configuracion import campo_antes_de_la_seccion
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
@@ -17,20 +18,8 @@ def _vigentes(doctype, *extra):
 
 
 def _final_de_la_primera_pestana(dt):
-	"""En formularios con pestañas, la sección va al final de la primera que tiene datos (no la de resumen)."""
-	pestanas = [[]]
-	for d in frappe.get_meta(dt).fields:
-		if d.fieldtype == "Tab Break":
-			pestanas.append([])
-		if not d.fieldname.startswith("dte_"):
-			pestanas[-1].append(d)
-	con_datos = [p for p in pestanas if any(d.fieldtype not in ("Tab Break", "Section Break", "Column Break", "HTML") for d in p)]
-	pestana = con_datos[0]
-	if pestana is pestanas[-1]:
-		return pestana[-1].fieldname
-	# Frappe corre una sección nueva hasta la siguiente sección, saltando pestañas: se ancla antes de la última sección.
-	secciones = [i for i, d in enumerate(pestana) if d.fieldtype == "Section Break" and i > 1]
-	return pestana[secciones[-1] - 1].fieldname if secciones else pestana[-1].fieldname
+	campos = [(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if not d.fieldname.startswith("dte_")]
+	return campo_antes_de_la_seccion(campos)
 
 
 def _seccion(dt, **kw):
@@ -103,7 +92,7 @@ def campos_de_erpnext():
 
 
 def campos_de_documento(dt):
-	"""Sección del documento de origen. La app la agrega cuando un emisor emite desde ese documento."""
+	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
 	campos = [
 		_link("dte_tipo_dte", "Tipo de DTE", "Tipo de documento MH"),
 		_link("dte_establecimiento", "Establecimiento", "Establecimiento DTE",
@@ -115,13 +104,10 @@ def campos_de_documento(dt):
 		_link("dte_condicion_operacion", "Condición de la operación", "Condicion de la operacion MH",
 			description="Contado si se paga al emitir; a crédito si se paga después."),
 	]
-	return {dt: cadena(dt, [{**c, "no_copy": 1} for c in campos], depends_on="eval:doc.__dte_aplica")}
-
-
-def agregar_campos_de_documento(doctypes):
-	for dt in doctypes:
-		if not frappe.get_meta(dt).has_field("dte_tipo_dte"):
-			create_custom_fields(campos_de_documento(dt))
+	return {dt: cadena(dt, [{**c, "no_copy": 1} for c in campos], depends_on="eval:doc.__dte_aplica",
+		# Abierta mientras falte un valor; plegada cuando están los cuatro.
+		collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
+		"&& doc.dte_condicion_operacion)")}
 
 
 def after_install():
@@ -133,13 +119,16 @@ def after_install():
 def after_migrate():
 	sincronizar()
 	create_custom_fields(campos_de_erpnext())
-	# Los documentos de origen que ya tienen la sección la conservan con su definición actual.
-	ya = [dt for dt in DOCUMENTOS_DE_ORIGEN if frappe.get_meta(dt).has_field("dte_tipo_dte")]
-	for dt in ya:
+	for dt in DOCUMENTOS_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
+
+
+def _campos_de_la_app():
+	todos = {**campos_de_erpnext(), **{dt: c for d in DOCUMENTOS_DE_ORIGEN for dt, c in campos_de_documento(d).items()}}
+	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 
 
 def before_uninstall():
 	print("Se borran los campos que la app agregó a ERPNext. Los datos guardados en esos campos se pierden.")
-	for nombre in frappe.get_all("Custom Field", filters={"fieldname": ["like", "dte\\_%"]}, pluck="name"):
-		frappe.delete_doc("Custom Field", nombre, ignore_permissions=True)
+	for nombre in _campos_de_la_app():
+		frappe.delete_doc("Custom Field", nombre, ignore_permissions=True, ignore_missing=True)

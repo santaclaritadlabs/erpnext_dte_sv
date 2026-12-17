@@ -52,11 +52,26 @@ def test_numero_de_control():
 	assert co.numero_de_control("03", "S002", "P010", co.LIMITE) == "DTE-03-S002P010-999999999999999"
 
 
-def test_aplica():
-	assert fa.aplica(1, 0, 0)
-	assert not fa.aplica(0, 0, 0)
-	assert not fa.aplica(1, 1, 0)
-	assert not fa.aplica(1, 0, 1)
+def test_sujeta_y_aplica():
+	assert fa.sujeta(1, 0, 0) is True
+	assert not fa.sujeta(0, 0, 0)
+	assert not fa.sujeta(1, 1, 0)
+	assert not fa.sujeta(1, 0, 1)
+	assert fa.aplica(True, ["01"]) is True
+	# un emisor que solo emite desde la factura de punto de venta no toca la factura de venta
+	assert fa.aplica(True, []) is False
+	assert fa.aplica(False, ["01"]) is False
+
+
+def test_inactivo():
+	assert fa.error_inactivo("El punto de venta", "P001", 0) == "El punto de venta P001 está inactivo. Elige otro."
+	assert fa.error_inactivo("El establecimiento", "M001", 1) is None
+	assert fa.error_inactivo("El establecimiento", None, 0) is None
+
+
+def test_correccion_del_punto_de_partida():
+	assert co.error_correccion(0) is None
+	assert co.error_correccion(1) == "Este correlativo ya asignó números: su punto de partida ya no se corrige."
 
 
 def test_tipo_propuesto():

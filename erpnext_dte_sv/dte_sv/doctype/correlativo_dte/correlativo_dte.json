@@ -7,7 +7,8 @@
   "empresa",
   "establecimiento",
   "ejercicio",
-  "ultimo_numero"
+  "ultimo_numero",
+  "en_uso"
  ],
  "fields": [
   {
@@ -39,13 +40,20 @@
    "set_only_once": 1
   },
   {
-   "description": "Indica el número de control más alto que emitiste este año con tu sistema anterior, entre todos los tipos de DTE (por establecimiento, si numeras por establecimiento), para no repetirlo. Si tu sistema anterior numeraba cada tipo por separado, usa el mayor de todos.",
+   "description": "Indica el número de control más alto que emitiste este año con tu sistema anterior, entre todos los tipos de DTE (por establecimiento, si numeras por establecimiento), para no repetirlo. Si tu sistema anterior numeraba cada tipo por separado, usa el mayor de todos. Se puede corregir mientras el conector no haya asignado ningún número de esta serie.",
    "fieldname": "ultimo_numero",
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Último número usado",
-   "length": 20,
-   "set_only_once": 1
+   "length": 20
+  },
+  {
+   "fieldname": "en_uso",
+   "fieldtype": "Check",
+   "label": "Ya asignó números",
+   "read_only": 1,
+   "default": "0",
+   "description": "Lo marca el conector al asignar el primer número. Desde entonces el punto de partida ya no se corrige."
   }
  ],
  "links": [],
@@ -58,7 +66,8 @@
   {
    "create": 1,
    "read": 1,
-   "role": "Administrador DTE"
+   "role": "Administrador DTE",
+   "write": 1
   },
   {
    "read": 1,

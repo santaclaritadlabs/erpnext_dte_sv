@@ -73,6 +73,17 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 		ajustes.invoice_type = PI
 		ajustes.save()
 
+	def test_caso_3_en_el_otro_sentido(self):
+		_sitio_guarda_ventas_de_caja_como(PI)
+		emisor(filas=(("01", PI),))
+		_perfil()
+		ajustes = frappe.get_single("POS Settings")
+		ajustes.invoice_type = SI
+		with self.assertRaises(frappe.ValidationError) as cm:
+			ajustes.save()
+		self.assertTrue(mensaje(cm).startswith(f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}."))
+		self.assertIn("«01 · Factura desde factura de venta»", mensaje(cm))
+
 	def test_caso_4_venta_bloqueada_si_se_desalinea_por_fuera(self):
 		from erpnext.accounts.doctype.pos_invoice.test_pos_invoice import create_pos_invoice
 

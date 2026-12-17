@@ -3,7 +3,7 @@ app_title = "DTE SV"
 app_publisher = "Santa Clarita Digital Labs"
 app_description = "Conector de ERPNext con el Sistema de Transmisión de DTE del Ministerio de Hacienda de El Salvador"
 app_email = ""
-app_license = "Por definir"
+app_license = "gpl-3.0"
 
 required_apps = ["erpnext"]
 
@@ -19,7 +19,10 @@ doctype_js = {
 }
 
 doc_events = {
-	"Company": {"validate": "erpnext_dte_sv.eventos.validar_empresa"},
+	"Company": {
+		"validate": "erpnext_dte_sv.eventos.validar_empresa",
+		"before_rename": "erpnext_dte_sv.eventos.impedir_renombrar_empresa",
+	},
 	"Customer": {"validate": "erpnext_dte_sv.eventos.validar_cliente"},
 	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},
 	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},

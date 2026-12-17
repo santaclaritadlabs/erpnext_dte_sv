@@ -13,9 +13,14 @@ CAMPOS = (
 )
 
 
-def aplica(emisor_activo, es_devolucion, es_consolidada):
-	"""Las devoluciones y la factura consolidada del cierre de caja no llevan la sección."""
+def sujeta(emisor_activo, es_devolucion, es_consolidada):
+	"""Venta que el conector revisa. Las devoluciones y la factura consolidada del cierre de caja no."""
 	return bool(emisor_activo) and not es_devolucion and not es_consolidada
+
+
+def aplica(sujeta, habilitados):
+	"""La sección y sus cuatro campos: solo si el emisor emite algún tipo desde este documento."""
+	return bool(sujeta) and bool(habilitados)
 
 
 def tipo_propuesto(habitual, habilitados):
@@ -68,3 +73,10 @@ def error_punto_de_venta_de_la_caja(pdv, pdv_de_la_caja, caja, codigo_pdv_de_la_
 		return None
 	return f"Este documento es de la caja «{caja}», que emite con el punto de venta {codigo_pdv_de_la_caja}."
 
+
+
+def error_inactivo(que, codigo, activo):
+	"""que: «El establecimiento» o «El punto de venta»."""
+	if not codigo or activo:
+		return None
+	return f"{que} {codigo} está inactivo. Elige otro."

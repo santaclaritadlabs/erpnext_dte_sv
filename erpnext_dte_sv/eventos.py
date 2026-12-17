@@ -16,7 +16,14 @@ def validar_empresa(doc, method=None):
 	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
 
 
+def impedir_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
+	"""El Emisor DTE y el correlativo se identifican por el nombre de la empresa: renombrarla los dejaría huérfanos."""
+	datos.error(conf.error_renombrar_empresa(anterior, frappe.db.exists("Emisor DTE", anterior)))
+
+
 def validar_cliente(doc, method=None):
+	if doc.is_new() and not doc.get("dte_tipo_documento_identificacion"):
+		doc.dte_tipo_documento_identificacion = formatos.tipo_documento_propuesto(doc.customer_type)
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id))
 
@@ -66,8 +73,12 @@ def validar_pos_settings(doc, method=None):
 # --- Documento de origen ---
 
 
+def _sujeta(doc):
+	return factura.sujeta(datos.emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
+
+
 def _aplica(doc):
-	return factura.aplica(datos.emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
+	return factura.aplica(_sujeta(doc), _habilitados(doc.company, doc.doctype))
 
 
 def _habilitados(empresa, doctype):
@@ -79,7 +90,8 @@ def valores_propuestos(doctype, company, customer=None, pos_profile=None, postin
 	is_return=0, is_consolidated=0):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos."""
 	frappe.has_permission(doctype, "create", throw=True)
-	if not factura.aplica(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0)):
+	sujeta = factura.sujeta(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0))
+	if not factura.aplica(sujeta, _habilitados(company, doctype)):
 		return {"aplica": False}
 	return {
 		"aplica": True,
@@ -114,9 +126,15 @@ def validar_documento(doc, method=None):
 	datos.error(factura.error_tipo_no_habilitado(
 		doc.company, doc.dte_tipo_dte, doc.doctype, _habilitados(doc.company, doc.doctype)
 	))
-	est = frappe.db.get_value("Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh"], as_dict=True) or {}
+	est = frappe.db.get_value(
+		"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
+	) or {}
 	datos.error(factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company))
-	pdv = frappe.db.get_value("Punto de Venta DTE", doc.dte_punto_venta, ["establecimiento", "codigo_mh"], as_dict=True) or {}
+	datos.error(factura.error_inactivo("El establecimiento", est.get("codigo_mh"), est.get("activo")))
+	pdv = frappe.db.get_value(
+		"Punto de Venta DTE", doc.dte_punto_venta, ["establecimiento", "codigo_mh", "activo"], as_dict=True
+	) or {}
+	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
 	datos.error(factura.error_punto_de_venta_de_otro_establecimiento(
 		doc.dte_punto_venta, pdv.get("establecimiento"), doc.dte_establecimiento, pdv.get("codigo_mh"), est.get("codigo_mh")
 	))
@@ -129,12 +147,14 @@ def validar_documento(doc, method=None):
 
 def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja y los cuatro campos obligatorios."""
-	if not _aplica(doc):
+	if not _sujeta(doc):
 		return
 	bloqueo = conf.error_caja_04(doc.company, doc.doctype, doc.pos_profile, datos.filas(doc.company))
 	if bloqueo:
 		_avisar_bloqueo_de_caja(doc, bloqueo[1])
 		frappe.throw(f"{bloqueo[0]}<br><br>{bloqueo[1]}", title="Venta no completada")
+	if not _aplica(doc):
+		return
 	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
 
 

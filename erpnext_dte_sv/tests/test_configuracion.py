@@ -4,7 +4,8 @@ import frappe
 from frappe.utils.file_manager import save_file
 
 from erpnext_dte_sv.tests.utils import (
-	PruebaDTE, EMPRESA, EMPRESA_2, PI, SI, configurado, direccion, emisor, establecimiento, mensaje, punto_de_venta,
+	PruebaDTE, EMPRESA, EMPRESA_2, PI, SI, administrador_dte, configurado, direccion, emisor, establecimiento, mensaje,
+	punto_de_venta,
 )
 
 
@@ -28,7 +29,8 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 
 	def test_tipo_no_soportado_y_filas_repetidas(self):
 		emisor(filas=(("01", SI), ("01", PI)))  # la factura sí se acepta
-		frappe.delete_doc("Emisor DTE", EMPRESA, force=True)
+		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})
+		frappe.db.delete("Emisor DTE", EMPRESA)
 		self.assertError(
 			"Esta versión del conector todavía no emite comprobantes de crédito fiscal.", emisor, filas=(("03", SI),)
 		)
@@ -74,19 +76,40 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		self.assertIn("El establecimiento M001 no tiene puntos de venta.", avisos)
 		self.assertIn(f"La empresa {EMPRESA} no emite DTE desde la factura de venta.", avisos)
 
-	def test_documento_de_origen_recibe_la_seccion(self):
-		from erpnext_dte_sv.tests.utils import limpiar
+	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
+		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
+		for dt in (SI, PI):
+			self.assertEqual(frappe.get_meta(dt).get_field("dte_seccion").depends_on, "eval:doc.__dte_aplica", dt)
 
-		# Quitar y volver a agregar campos cambia tablas de ERPNext: hace commit; al final se limpia.
-		for nombre in frappe.get_all("Custom Field", filters={"dt": PI, "fieldname": ["like", "dte\\_%"]}, pluck="name"):
-			frappe.delete_doc("Custom Field", nombre)
-		self.assertFalse(frappe.get_meta(PI).has_field("dte_punto_venta"))
+	def test_el_administrador_dte_solo_configura_el_emisor(self):
+		usuario = administrador_dte()
+		d = direccion()  # la dirección es un dato de ERPNext: la crea quien administra la empresa
+		frappe.set_user(usuario)
 		try:
-			emisor(filas=(("01", SI), ("01", PI)))
-			self.assertTrue(frappe.get_meta(PI).has_field("dte_punto_venta"))
+			em = emisor(filas=(("01", SI),))
+			em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": PI})
+			em.save()
+			est = establecimiento(direccion=d.name)
+			punto_de_venta(est)
 		finally:
-			limpiar()
-			frappe.db.commit()
+			frappe.set_user("Administrator")
+
+	def test_el_emisor_no_se_borra(self):
+		em = emisor()
+		self.assertError("Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo».", em.delete)
+
+	def test_la_empresa_con_emisor_no_se_renombra(self):
+		emisor()
+		self.assertError(
+			f"La empresa {EMPRESA} tiene configuración DTE y no se puede renombrar.",
+			frappe.rename_doc, "Company", EMPRESA, "_Test Company Renombrada",
+		)
+		self.assertTrue(frappe.db.exists("Company", EMPRESA))
+
+	def test_direccion_de_otra_empresa(self):
+		emisor()
+		d = direccion(EMPRESA_2)
+		self.assertError(f"La dirección {d.address_title} no es de la empresa {EMPRESA}.", establecimiento, direccion=d.name)
 
 
 class TestConfirmaciones(PruebaDTE):
@@ -156,6 +179,29 @@ class TestCredenciales(PruebaDTE):
 		for secreto in ("secreto-api", "secreto-llave", "contenido"):
 			self.assertNotIn(secreto, historial)
 
+	def test_el_certificado_subido_dos_veces_no_queda_en_disco(self):
+		import os
+
+		em = emisor()
+		# el primer guardado falla por otra validación y la persona vuelve a adjuntarlo
+		primero = save_file("otro.crt", b"<certificado>dos veces</certificado>", "Emisor DTE", em.name, is_private=1)
+		segundo = save_file("otro.crt", b"<certificado>dos veces</certificado>", "Emisor DTE", em.name, is_private=1)
+		self.assertEqual(primero.file_url, segundo.file_url)
+		ruta = primero.get_full_path()
+		em.certificado_archivo = segundo.file_url
+		em.save()
+		self.assertFalse(frappe.db.exists("File", {"file_url": primero.file_url}))
+		frappe.db.after_commit.run()  # Frappe borra del disco al confirmar la transacción
+		self.assertFalse(os.path.exists(ruta))
+
+	def test_el_certificado_publico_se_rechaza(self):
+		em = emisor()
+		archivo = save_file("publico.crt", b"<certificado>publico</certificado>", "Emisor DTE", em.name, is_private=0)
+		em.certificado_archivo = archivo.file_url
+		with self.assertRaises(frappe.ValidationError) as cm:
+			em.save()
+		self.assertEqual(mensaje(cm), "Sube el certificado como archivo privado.")
+
 
 class TestMultiempresa(PruebaDTE):
 	def test_factura_no_acepta_datos_de_otra_empresa(self):
@@ -181,6 +227,9 @@ class TestAPI(PruebaDTE):
 			"doctype": "Customer", "customer_name": "Cliente API", "customer_type": "Individual",
 			"dte_tipo_documento_identificacion": "13", "tax_id": "01234567-8", "dte_actividad_economica": "62020",
 		})
+		# sin tipo de documento: se propone igual que en el formulario
+		empresa = frappe.client.insert({"doctype": "Customer", "customer_name": "Empresa API", "customer_type": "Company"})
+		self.assertEqual(empresa["dte_tipo_documento_identificacion"], "36")
 		d = frappe.client.insert({
 			"doctype": "Address", "address_title": "Cliente API", "address_type": "Billing",
 			"address_line1": "Calle 1", "city": "Apaneca", "country": "El Salvador", "dte_distrito": "01-14-02",

@@ -75,6 +75,33 @@ def punto_de_venta_del_usuario(empresa, usuario, excluir=None):
 	)
 
 
+def empresas_de_la_direccion(direccion):
+	return frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Address", "parent": direccion, "link_doctype": "Company"},
+		pluck="link_name",
+	)
+
+
+def _facturas(campo, valor):
+	"""En cualquier estado, también canceladas: el chequeo de enlaces de Frappe las ignora."""
+	return sum(frappe.db.count(dt, {campo: valor}) for dt in ("Sales Invoice", "POS Invoice"))
+
+
+def usos_de_establecimiento(nombre):
+	# shortcut: todavía no hay registro DTE; cuando exista, se cuentan también sus DTE.
+	return {
+		"facturas": _facturas("dte_establecimiento", nombre),
+		"puntos de venta": frappe.db.count("Punto de Venta DTE", {"establecimiento": nombre}),
+		"correlativos": frappe.db.count("Correlativo DTE", {"establecimiento": nombre}),
+	}
+
+
+def usos_de_punto_de_venta(nombre):
+	# shortcut: todavía no hay registro DTE; cuando exista, se cuentan también sus DTE.
+	return {"facturas": _facturas("dte_punto_venta", nombre)}
+
+
 def error(mensaje, titulo=None):
 	"""Detiene el guardado con el mensaje de una regla, si la regla devolvió uno."""
 	if mensaje:

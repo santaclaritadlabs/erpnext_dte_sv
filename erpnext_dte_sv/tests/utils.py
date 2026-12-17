@@ -3,7 +3,6 @@
 import frappe
 from erpnext.tests.utils import ERPNextTestSuite
 
-from erpnext_dte_sv.install import agregar_campos_de_documento
 
 EMPRESA = "_Test Company"
 EMPRESA_2 = "_Test Company 1"
@@ -82,7 +81,7 @@ def mensaje(cm):
 
 
 def limpiar():
-	"""Borra la configuración DTE. Agregar campos a ERPNext hace un commit implícito (ALTER TABLE),
+	"""Borra la configuración DTE. Agregar o quitar campos de ERPNext hace un commit implícito (ALTER TABLE),
 	así que los datos de una prueba pueden quedar confirmados; cada clase empieza limpia."""
 	for dt in ("Usuario Punto de Venta DTE", "Punto de Venta DTE", "Establecimiento DTE", "Correlativo DTE",
 		"Tipo DTE Emisor", "Emisor DTE"):
@@ -94,5 +93,14 @@ class PruebaDTE(ERPNextTestSuite):
 	def setUpClass(cls):
 		super().setUpClass()
 		limpiar()
-		agregar_campos_de_documento((SI, PI))
 		frappe.db.commit()
+
+
+def administrador_dte(correo="admin.dte@example.com"):
+	"""Un usuario con solo el rol Administrador DTE, como lo pide ESP-005."""
+	if not frappe.db.exists("User", correo):
+		frappe.get_doc({"doctype": "User", "email": correo, "first_name": "Admin DTE", "send_welcome_email": 0}).insert()
+	usuario = frappe.get_doc("User", correo)
+	usuario.set("roles", [{"role": "Administrador DTE"}])
+	usuario.save()
+	return correo

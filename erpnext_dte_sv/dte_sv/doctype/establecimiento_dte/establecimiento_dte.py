@@ -23,4 +23,10 @@ class EstablecimientoDTE(Document):
 		datos.error(reglas.error_direccion_incompleta(
 			direccion.address_title or self.direccion, direccion.dte_departamento, direccion.dte_municipio, direccion.dte_distrito
 		))
+		datos.error(reglas.error_direccion_de_otra_empresa(
+			direccion.address_title or self.direccion, datos.empresas_de_la_direccion(self.direccion), self.emisor
+		))
 		self.titulo = f"{self.codigo_mh} · {self.nombre}"
+
+	def on_trash(self):
+		datos.error(reglas.error_borrar("El establecimiento", self.codigo_mh, datos.usos_de_establecimiento(self.name)))

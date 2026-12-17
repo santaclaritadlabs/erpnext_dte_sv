@@ -22,6 +22,8 @@ AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
 POR_ESTABLECIMIENTO = "Uno por establecimiento"
 TAMANO_MAXIMO_CERTIFICADO = 32 * 1024
+ZONA_SV = "America/El_Salvador"
+MSG_BORRAR_EMISOR = "Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo»."
 
 
 def plural(tipo):
@@ -118,6 +120,35 @@ def error_certificado(tamano):
 	if 0 < tamano <= TAMANO_MAXIMO_CERTIFICADO:
 		return None
 	return "Este archivo no parece un certificado del MH."
+
+
+def error_certificado_publico(url):
+	if not (url and url.startswith("/files/")):
+		return None
+	return "Sube el certificado como archivo privado."
+
+
+def aviso_zona_horaria(zona):
+	if zona == ZONA_SV:
+		return None
+	return (
+		f"La zona horaria del sitio es {zona or 'otra'}, no la de El Salvador: la numeración cambiaría de año "
+		f"a otra hora que la del MH. Cámbiala a {ZONA_SV} en la configuración del sistema."
+	)
+
+
+def error_renombrar_empresa(empresa, tiene_emisor):
+	if not tiene_emisor:
+		return None
+	return f"La empresa {empresa} tiene configuración DTE y no se puede renombrar."
+
+
+def error_borrar(que, codigo, usos):
+	"""que: «El establecimiento» o «El punto de venta». usos: {«facturas»: cuántas, ...}."""
+	usados = [donde for donde, cuantos in usos.items() if cuantos]
+	if not usados:
+		return None
+	return f"{que} {codigo} ya se usó en {', '.join(usados)}. Desactívalo en lugar de borrarlo."
 
 
 def aviso_establecimiento_sin_puntos_de_venta(codigo, tiene_puntos_de_venta):
@@ -219,6 +250,17 @@ def error_usuario_en_otro_punto_de_venta(usuario, punto_de_venta):
 	return f"{usuario} ya factura por defecto en {punto_de_venta} de esta empresa."
 
 
+def error_direccion_de_otra_empresa(direccion, empresas_de_la_direccion, empresa):
+	if empresa in empresas_de_la_direccion:
+		return None
+	return f"La dirección {direccion} no es de la empresa {empresa}. Elige una dirección de la empresa."
+
+
+def usuarios_a_revisar(activo, usuarios):
+	"""Un punto de venta inactivo no es el predeterminado de nadie."""
+	return usuarios if activo else []
+
+
 def error_usuario_repetido(filas):
 	vistos = set()
 	for usuario in filas:
@@ -249,3 +291,24 @@ def error_municipio_de_otro_departamento(municipio_nombre, departamento_del_muni
 	if not departamento or departamento == departamento_del_municipio:
 		return None
 	return f"El municipio {municipio_nombre} no pertenece al departamento elegido. Cambia el departamento o el municipio."
+
+
+# --- Campos agregados ---
+
+SEPARADORES = ("Tab Break", "Section Break", "Column Break", "HTML")
+
+
+def campo_antes_de_la_seccion(campos):
+	"""campos: [(fieldname, fieldtype)] del formulario, sin los de la app. Devuelve el campo tras el que va
+	la sección: al final de la primera pestaña que tiene datos (no la de resumen)."""
+	pestanas = [[]]
+	for campo in campos:
+		if campo[1] == "Tab Break":
+			pestanas.append([])
+		pestanas[-1].append(campo)
+	pestana = next(p for p in pestanas if any(tipo not in SEPARADORES for _, tipo in p))
+	if pestana is pestanas[-1]:
+		return pestana[-1][0]
+	# Frappe corre una sección nueva hasta la siguiente sección, saltando pestañas: se ancla antes de la última sección.
+	secciones = [i for i, (_, tipo) in enumerate(pestana) if tipo == "Section Break" and i > 1]
+	return pestana[secciones[-1] - 1][0] if secciones else pestana[-1][0]

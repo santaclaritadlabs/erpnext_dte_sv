@@ -5,8 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 from erpnext_dte_sv.reglas.correlativo import LIMITE
-from erpnext_dte_sv.install import agregar_campos_de_documento
-from erpnext_dte_sv.tests.utils import EMPRESA, PI, SI, PruebaDTE, emisor, establecimiento, limpiar, mensaje
+from erpnext_dte_sv.tests.utils import EMPRESA, PruebaDTE, emisor, establecimiento, limpiar, mensaje
 
 DIC = datetime.date(2026, 12, 31)
 
@@ -40,8 +39,17 @@ class TestCorrelativo(PruebaDTE):
 
 	def test_punto_de_partida_y_cambio_de_alcance(self):
 		emisor()
-		frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 500}).insert()
+		corr = frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 50})
+		corr.insert()
+		# mal escrito: se corrige mientras el conector no haya asignado números
+		corr.ultimo_numero = 500
+		corr.save()
 		self.assertEqual(siguiente_numero(EMPRESA, None, DIC), 501)
+		corr.reload()
+		corr.ultimo_numero = 600
+		with self.assertRaises(frappe.ValidationError) as cm:
+			corr.save()
+		self.assertEqual(mensaje(cm), "Este correlativo ya asignó números: su punto de partida ya no se corrige.")
 		# el punto de partida solo antes del primer uso
 		with self.assertRaises(frappe.ValidationError) as cm:
 			frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 9}).insert()
@@ -67,7 +75,6 @@ class TestCorrelativoTransacciones(IntegrationTestCase):
 		import erpnext.tests.utils  # noqa: F401  crea _Test Company
 
 		limpiar()
-		agregar_campos_de_documento((SI, PI))
 		emisor()
 		frappe.db.commit()
 

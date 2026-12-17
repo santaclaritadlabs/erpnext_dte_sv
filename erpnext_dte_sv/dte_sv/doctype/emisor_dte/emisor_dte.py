@@ -6,7 +6,6 @@ from frappe.utils import format_date, get_link_to_form, nowdate
 from frappe.utils.password import set_encrypted_password
 
 from erpnext_dte_sv import datos
-from erpnext_dte_sv.install import agregar_campos_de_documento
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas.correlativo import ejercicio
 from erpnext_dte_sv.reglas.formatos import solo_digitos
@@ -44,14 +43,15 @@ class EmisorDTE(Document):
 		self._avisos(filas)
 		self._guardar_certificado()
 
-	def on_update(self):
-		agregar_campos_de_documento({r.doctype_origen for r in self.tipos_dte})
+	def on_trash(self):
+		frappe.throw(reglas.MSG_BORRAR_EMISOR)
 
 	def _avisos(self, filas):
 		datos.aviso(reglas.aviso_datos_de_empresa(
 			get_link_to_form("Company", self.empresa), self.nit, self.nrc, self.nombre_empresa, self.actividad_economica
 		))
 		datos.aviso(reglas.aviso_sin_factura_de_venta(self.empresa, self.activo, filas))
+		datos.aviso(reglas.aviso_zona_horaria(frappe.utils.get_system_timezone()))
 		for est in frappe.get_all("Establecimiento DTE", filters={"emisor": self.name, "activo": 1}, fields=["name", "codigo_mh"]):
 			datos.aviso(reglas.aviso_establecimiento_sin_puntos_de_venta(
 				est.codigo_mh, frappe.db.exists("Punto de Venta DTE", {"establecimiento": est.name, "activo": 1})
@@ -61,6 +61,7 @@ class EmisorDTE(Document):
 		"""Guarda el contenido cifrado, como las contraseñas, y borra el archivo subido (RNF-050)."""
 		if not self.certificado_archivo:
 			return
+		datos.error(reglas.error_certificado_publico(self.certificado_archivo))
 		archivo = frappe.get_doc("File", {"file_url": self.certificado_archivo})
 		contenido = archivo.get_content()
 		if isinstance(contenido, str):
@@ -69,7 +70,11 @@ class EmisorDTE(Document):
 		set_encrypted_password(self.doctype, self.empresa, base64.b64encode(contenido).decode(), "certificado")
 		self.certificado_cargado = f"Certificado cargado el {format_date(nowdate())} ({archivo.file_name})"
 		self.certificado_archivo = None
-		archivo.delete(ignore_permissions=True)
+		# Subido dos veces, Frappe guarda un solo archivo en disco con varios registros, y solo lo borra
+		# del disco (al confirmar la transacción) con el último.
+		filtro = {"content_hash": archivo.content_hash} if archivo.content_hash else {"file_url": archivo.file_url}
+		for nombre in frappe.get_all("File", filters=filtro, pluck="name"):
+			frappe.delete_doc("File", nombre, ignore_permissions=True)
 
 
 @frappe.whitelist()

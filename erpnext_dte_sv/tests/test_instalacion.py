@@ -37,7 +37,6 @@ class TestInstalacion(PruebaDTE):
 			self.assertEqual(frappe.db.count(dt), n, dt)
 
 	def test_la_seccion_queda_en_la_primera_pestana_con_datos(self):
-		install.agregar_campos_de_documento(("Sales Invoice", "POS Invoice"))
 		for dt in ("Company", "Customer", "Address", "Item", "Account", "Sales Invoice", "POS Invoice"):
 			pestanas = [[]]
 			for d in frappe.get_meta(dt).fields:

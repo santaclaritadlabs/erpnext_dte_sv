@@ -29,9 +29,11 @@ class PuntodeVentaDTE(Document):
 		))
 		usuarios = [r.usuario for r in self.usuarios]
 		datos.error(reglas.error_usuario_repetido(usuarios))
-		# Un punto de venta inactivo no es el predeterminado de nadie.
-		for usuario in usuarios if self.activo else []:
+		for usuario in reglas.usuarios_a_revisar(self.activo, usuarios):
 			otro = datos.punto_de_venta_del_usuario(self.empresa, usuario, excluir=self.name)
 			datos.error(reglas.error_usuario_en_otro_punto_de_venta(
 				frappe.utils.get_fullname(usuario), otro and frappe.db.get_value("Punto de Venta DTE", otro, "titulo")
 			))
+
+	def on_trash(self):
+		datos.error(reglas.error_borrar("El punto de venta", self.codigo_mh, datos.usos_de_punto_de_venta(self.name)))

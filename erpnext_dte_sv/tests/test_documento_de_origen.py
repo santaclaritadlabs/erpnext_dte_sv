@@ -3,7 +3,7 @@ from frappe.utils import add_days, nowdate
 
 from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.tests.utils import (
-	EMPRESA, PruebaDTE, configurado, establecimiento, factura, mensaje, punto_de_venta,
+	EMPRESA, PI, PruebaDTE, configurado, establecimiento, factura, mensaje, punto_de_venta,
 )
 
 
@@ -102,3 +102,57 @@ class TestValidarDocumento(PruebaDTE):
 		nota.insert()
 		nota.submit()
 		self.assertFalse(nota.dte_punto_venta)
+
+
+class TestEmisorSoloDeCaja(PruebaDTE):
+	def test_la_factura_de_oficina_no_lleva_la_seccion(self):
+		configurado(filas=(("01", PI),))
+		self.assertEqual(_propuestos(), {"aplica": False})
+		si = factura()
+		si.insert()
+		self.assertFalse(si.dte_tipo_dte or si.dte_establecimiento or si.dte_punto_venta)
+		si.submit()
+
+
+class TestInactivosYBorrado(PruebaDTE):
+	def assertMensaje(self, texto, funcion, *args):
+		with self.assertRaises(frappe.ValidationError) as cm:
+			funcion(*args)
+		self.assertEqual(mensaje(cm), texto)
+
+	def test_inactivos_no_se_aceptan_por_api(self):
+		_, est, pdv = configurado()
+		frappe.db.set_value("Punto de Venta DTE", pdv.name, "activo", 0)
+		si = factura()
+		si.dte_establecimiento, si.dte_punto_venta = est.name, pdv.name
+		self.assertMensaje("El punto de venta P001 está inactivo. Elige otro.", si.insert)
+		frappe.db.set_value("Establecimiento DTE", est.name, "activo", 0)
+		si = factura()
+		si.dte_establecimiento, si.dte_punto_venta = est.name, pdv.name
+		self.assertMensaje("El establecimiento M001 está inactivo. Elige otro.", si.insert)
+		# tampoco se proponen
+		self.assertEqual(_propuestos()["dte_punto_venta"], "")
+
+	def test_sin_uso_se_borra(self):
+		_, est, pdv = configurado()
+		pdv.delete()
+		est.delete()
+		self.assertFalse(frappe.db.exists("Establecimiento DTE", est.name))
+
+	def test_con_factura_cancelada_no_se_borra(self):
+		_, est, pdv = configurado()
+		si = factura()
+		si.insert()
+		si.submit()
+		si.cancel()
+		self.assertMensaje("El punto de venta P001 ya se usó en facturas. Desactívalo en lugar de borrarlo.", pdv.delete)
+
+	def test_con_punto_de_venta_o_correlativo_no_se_borra(self):
+		from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
+
+		_, est, _ = configurado()
+		self.assertMensaje("El establecimiento M001 ya se usó en puntos de venta. Desactívalo en lugar de borrarlo.", est.delete)
+		otro = establecimiento(codigo="S001")
+		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", "Uno por establecimiento")
+		siguiente_numero(EMPRESA, otro.name, frappe.utils.getdate())
+		self.assertMensaje("El establecimiento S001 ya se usó en correlativos. Desactívalo en lugar de borrarlo.", otro.delete)
