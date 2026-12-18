@@ -1,0 +1,43 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "tipo_documento",
+  "doctype_origen"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo_documento",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tipo de documento",
+   "link_filters": "[[\"Tipo de documento MH\", \"vigente\", \"=\", 1]]",
+   "options": "Tipo de documento MH",
+   "reqd": 1
+  },
+  {
+   "default": "Sales Invoice",
+   "description": "El documento de ERPNext que, al validarse, genera este DTE.",
+   "fieldname": "doctype_origen",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Se emite desde",
+   "options": "Sales Invoice\nPOS Invoice",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Tipo DTE Emisor",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

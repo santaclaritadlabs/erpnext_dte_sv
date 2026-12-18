@@ -1,0 +1,84 @@
+import pytest
+
+from erpnext_dte_sv.reglas import formatos as f
+
+
+@pytest.mark.parametrize("nit", ["0614-010190-101-1", "06140101901011", "012345678", "01234567-8"])
+def test_nit_valido(nit):
+	assert f.error_nit(nit) is None
+
+
+@pytest.mark.parametrize("nit", ["0614-010190-101", "0614010190101", "06140101901011X", "", "-06140101901011", "0614--010190-101-1", "0123456789"])
+def test_nit_invalido(nit):
+	assert f.error_nit(nit) == f.MSG_NIT
+
+
+@pytest.mark.parametrize("dui", ["01234567-8", "012345678"])
+def test_dui_valido(dui):
+	assert f.error_dui(dui) is None
+
+
+@pytest.mark.parametrize("dui", ["01234567", "0123456789", "0614-010190-101-1", "01234567-X"])
+def test_dui_invalido(dui):
+	assert f.error_dui(dui) == f.MSG_DUI
+
+
+@pytest.mark.parametrize("nrc", ["123456-7", "1234567", "12", "1-2", "1234567-8", "12345678"])
+def test_nrc_valido(nrc):
+	assert f.error_nrc(nrc) is None
+
+
+@pytest.mark.parametrize("nrc", ["1", "123456789", "1234567-89", "12-34-5", "12a", "-12", "12345678-9"])
+def test_nrc_invalido(nrc):
+	assert f.error_nrc(nrc) == f.MSG_NRC
+
+
+def test_vacios_no_son_error():
+	assert f.error_nrc("") is None
+	assert f.error_nrc(None) is None
+	assert f.error_documento_identificacion(None, "123") is None
+	assert f.error_documento_identificacion("36", "") is None
+
+
+def test_nit_de_emisor():
+	assert f.error_nit_de_emisor("123", True) == f.MSG_NIT
+	assert f.error_nit_de_emisor("123", False) is None
+	assert f.error_nit_de_emisor("", True) is None
+	assert f.error_nit_de_emisor("0614-010190-101-1", True) is None
+
+
+def test_documento_identificacion_segun_tipo():
+	assert f.error_documento_identificacion("36", "0614-010190-101-1") is None
+	assert f.error_documento_identificacion("36", "012345678") is None
+	assert f.error_documento_identificacion("36", "123") == f.MSG_NIT
+	assert f.error_documento_identificacion("13", "01234567-8") is None
+	assert f.error_documento_identificacion("13", "0614-010190-101-1") == f.MSG_DUI
+	assert f.error_documento_identificacion("03", "A" * 20) is None
+	assert f.error_documento_identificacion("03", "A" * 21) == f.MSG_OTRO_DOCUMENTO
+
+
+def test_tipo_documento_propuesto():
+	assert f.tipo_documento_propuesto("Company") == "36"
+	assert f.tipo_documento_propuesto("Individual") == "13"
+	assert f.tipo_documento_propuesto("Partnership") == "13"
+
+
+def test_solo_digitos():
+	assert f.solo_digitos("0614-010190-101-1") == "06140101901011"
+	assert f.solo_digitos(None) == ""
+
+
+@pytest.mark.parametrize("codigo", ["M001", "S123", "B999", "P000"])
+def test_codigo_establecimiento_valido(codigo):
+	assert f.error_codigo_establecimiento(codigo) is None
+
+
+@pytest.mark.parametrize("codigo", ["X001", "M01", "M0001", "m001", "MA01", ""])
+def test_codigo_establecimiento_invalido(codigo):
+	assert f.error_codigo_establecimiento(codigo) == f.MSG_ESTABLECIMIENTO
+
+
+def test_codigo_punto_de_venta():
+	assert f.error_codigo_punto_venta("P001") is None
+	for malo in ("M001", "P01", "P0001", "p001"):
+		assert f.error_codigo_punto_venta(malo) == f.MSG_PUNTO_VENTA
