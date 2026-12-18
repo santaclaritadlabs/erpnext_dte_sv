@@ -11,6 +11,8 @@ dynamic = ["version"]
 dependencies = [
     # Frappe y ERPNext los instala bench. Versiones soportadas (RNF-001): se agregan cuando se prueban.
     # "frappe~=16.0.0"
+    # AWS KMS (protección adicional). Google, Oracle y OpenBao usan bibliotecas que Frappe ya instala.
+    "boto3~=1.40",
 ]
 
 [build-system]
@@ -21,6 +23,7 @@ build-backend = "flit_core.buildapi"
 [tool.bench.dev-dependencies]
 pytest = "~=9.0"
 mutmut = "~=3.10"
+moto = "~=5.1"
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
@@ -35,7 +38,7 @@ pythonpath = ["."]
 [tool.mutmut]
 source_paths = ["erpnext_dte_sv/reglas/"]
 pytest_add_cli_args_test_selection = ["tests_reglas/"]
-also_copy = ["erpnext_dte_sv/__init__.py", "erpnext_dte_sv/catalogos/", "tests_reglas/"]
+also_copy = ["erpnext_dte_sv/__init__.py", "erpnext_dte_sv/catalogos/", "erpnext_dte_sv/tests/", "tests_reglas/"]
 
 # These apt dependencies will be installed from Ubuntu repositories when you host your app on Frappe Cloud
 [tool.frappe-cloud]

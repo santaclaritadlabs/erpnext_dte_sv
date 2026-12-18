@@ -16,17 +16,59 @@
   "seccion_ambiente",
   "ambiente",
   "codigo_ambiente",
+  "seccion_pruebas",
   "usuario_api",
+  "estado_pruebas",
   "contrasena_api",
   "columna_credenciales",
   "certificado_cargado",
   "certificado_archivo",
   "contrasena_llave",
+  "seccion_produccion",
+  "estado_produccion",
+  "contrasena_api_produccion",
+  "columna_produccion",
+  "certificado_cargado_produccion",
+  "certificado_archivo_produccion",
+  "contrasena_llave_produccion",
+  "seccion_sitio",
+  "sitio_autorizado",
   "seccion_tipos",
   "tipos_dte",
   "seccion_correlativo",
   "numeracion",
-  "confirmar_cambio"
+  "seccion_proteccion",
+  "proteccion",
+  "acepto_riesgo",
+  "riesgo_aceptado",
+  "aws_llave",
+  "aws_region",
+  "aws_id_llave_acceso",
+  "aws_clave_secreta",
+  "google_llave",
+  "google_cuenta_servicio",
+  "oracle_llave",
+  "oracle_direccion",
+  "oracle_usuario",
+  "oracle_tenancy",
+  "oracle_huella",
+  "oracle_llave_privada",
+  "openbao_direccion",
+  "openbao_llave",
+  "openbao_role_id",
+  "openbao_secret_id",
+  "openbao_ca",
+  "confirmar_cambio",
+  "token_vence_pruebas",
+  "token_vence_produccion",
+  "bloqueo_pruebas",
+  "bloqueo_produccion",
+  "certificado_vence_pruebas",
+  "certificado_vence_produccion",
+  "aviso_vencimiento_pruebas",
+  "aviso_vencimiento_produccion",
+  "huella_llave",
+  "llave_de_datos_cifrada"
  ],
  "fields": [
   {
@@ -42,7 +84,8 @@
    "options": "Company",
    "reqd": 1,
    "set_only_once": 1,
-   "unique": 1
+   "unique": 1,
+   "permlevel": 1
   },
   {
    "description": "Se toman de la empresa. Para cambiarlos, edita la empresa.",
@@ -85,12 +128,13 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Activo"
+   "label": "Activo",
+   "permlevel": 1
   },
   {
    "fieldname": "seccion_ambiente",
    "fieldtype": "Section Break",
-   "label": "Ambiente y credenciales"
+   "label": "Ambiente"
   },
   {
    "default": "Pruebas",
@@ -100,7 +144,8 @@
    "in_list_view": 1,
    "label": "Ambiente",
    "options": "Pruebas\nProducción",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "codigo_ambiente",
@@ -110,14 +155,29 @@
    "read_only": 1
   },
   {
-   "description": "Es el NIT de la empresa. La contraseña es la que generaste en el portal del MH para la API.",
+   "fieldname": "seccion_pruebas",
+   "fieldtype": "Section Break",
+   "label": "Credenciales de pruebas",
+   "description": "Las del ambiente de pruebas del MH. Se usan solo cuando el Ambiente es Pruebas."
+  },
+  {
+   "description": "Es el NIT de la empresa, sin guiones. Es el mismo en los dos ambientes.",
    "fieldname": "usuario_api",
    "fieldtype": "Data",
    "label": "Usuario de la API",
    "read_only": 1
   },
   {
-   "description": "No es la contraseña con la que entras al portal del MH, sino la del usuario API.",
+   "fieldname": "estado_pruebas",
+   "fieldtype": "Data",
+   "label": "Estado de la conexión",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "Sin probar",
+   "description": "Lo que pasó la última vez que el conector se conectó con el MH. Si está en rojo, no se envían documentos hasta corregirlo."
+  },
+  {
+   "description": "La que la empresa crea en el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password). No es la del portal del MH ni la del certificado.",
    "fieldname": "contrasena_api",
    "fieldtype": "Password",
    "label": "Contraseña de la API del MH"
@@ -134,7 +194,7 @@
    "read_only": 1
   },
   {
-   "description": "El archivo de certificado que te entregó el MH para este NIT (extensión .crt).",
+   "description": "El archivo .crt que te entregó el MH para este NIT. El archivo basta para firmar en nombre de la empresa: después de cargarlo, guarda el archivo original en un lugar con acceso restringido, fuera del sitio, porque lo necesitarás si la llave de cifrado se pierde, y borra las demás copias (correos, descargas).",
    "fieldname": "certificado_archivo",
    "fieldtype": "Attach",
    "label": "Certificado de firma"
@@ -146,6 +206,63 @@
    "label": "Contraseña de la llave privada"
   },
   {
+   "fieldname": "seccion_produccion",
+   "fieldtype": "Section Break",
+   "label": "Credenciales de producción",
+   "description": "Las del ambiente de producción del MH. Se usan solo cuando el Ambiente es Producción."
+  },
+  {
+   "fieldname": "estado_produccion",
+   "fieldtype": "Data",
+   "label": "Estado de la conexión",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "Sin probar",
+   "description": "Lo que pasó la última vez que el conector se conectó con el MH. Si está en rojo, no se envían documentos hasta corregirlo."
+  },
+  {
+   "description": "La que la empresa crea en el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password). No es la del portal del MH ni la del certificado.",
+   "fieldname": "contrasena_api_produccion",
+   "fieldtype": "Password",
+   "label": "Contraseña de la API del MH"
+  },
+  {
+   "fieldname": "columna_produccion",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "certificado_cargado_produccion",
+   "fieldname": "certificado_cargado_produccion",
+   "fieldtype": "Data",
+   "label": "Certificado de firma",
+   "read_only": 1
+  },
+  {
+   "description": "El archivo .crt que te entregó el MH para este NIT. El archivo basta para firmar en nombre de la empresa: después de cargarlo, guarda el archivo original en un lugar con acceso restringido, fuera del sitio, porque lo necesitarás si la llave de cifrado se pierde, y borra las demás copias (correos, descargas).",
+   "fieldname": "certificado_archivo_produccion",
+   "fieldtype": "Attach",
+   "label": "Certificado de firma"
+  },
+  {
+   "description": "La contraseña que pusiste al generar el certificado en el portal del MH. Es distinta de la contraseña de la API.",
+   "fieldname": "contrasena_llave_produccion",
+   "fieldtype": "Password",
+   "label": "Contraseña de la llave privada"
+  },
+  {
+   "fieldname": "seccion_sitio",
+   "fieldtype": "Section Break",
+   "label": "Sitio autorizado"
+  },
+  {
+   "fieldname": "sitio_autorizado",
+   "fieldtype": "Data",
+   "label": "Sitio autorizado",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "El sitio desde el que este emisor puede conectarse con el MH. Una copia restaurada en otro sitio no envía nada hasta que la autoricen."
+  },
+  {
    "fieldname": "seccion_tipos",
    "fieldtype": "Section Break",
    "label": "Tipos de DTE"
@@ -154,7 +271,8 @@
    "fieldname": "tipos_dte",
    "fieldtype": "Table",
    "label": "Tipos de DTE",
-   "options": "Tipo DTE Emisor"
+   "options": "Tipo DTE Emisor",
+   "permlevel": 1
   },
   {
    "fieldname": "seccion_correlativo",
@@ -168,7 +286,188 @@
    "fieldtype": "Select",
    "label": "Numeración de los DTE",
    "options": "Uno para toda la empresa\nUno por establecimiento",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "seccion_proteccion",
+   "fieldtype": "Section Break",
+   "label": "Protección adicional"
+  },
+  {
+   "fieldname": "proteccion",
+   "fieldtype": "Select",
+   "label": "Protección adicional de las credenciales",
+   "permlevel": 1,
+   "reqd": 1,
+   "default": "Ninguna",
+   "options": "Ninguna\nVariable de entorno\nAWS KMS\nGoogle Cloud KMS\nOracle Cloud Vault\nOpenBao",
+   "description": "Cifra las credenciales una segunda vez con una llave que no está en el sitio, para que una copia de respaldo sola no las exponga. La guía de instalación explica cuándo conviene cada opción."
+  },
+  {
+   "fieldname": "acepto_riesgo",
+   "fieldtype": "Check",
+   "label": "Acepto este riesgo",
+   "permlevel": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.proteccion=='Ninguna'",
+   "description": "Una copia completa de este sitio permite descifrar las credenciales del MH. Cifra las copias de respaldo y limita quién puede descargarlas. Márcala solo con la aceptación por escrito de quien decide en la empresa."
+  },
+  {
+   "fieldname": "riesgo_aceptado",
+   "fieldtype": "Data",
+   "label": "Aceptación del riesgo",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.proteccion=='Ninguna' && doc.riesgo_aceptado"
+  },
+  {
+   "fieldname": "aws_llave",
+   "fieldtype": "Data",
+   "label": "Llave de AWS KMS",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "mandatory_depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "description": "ID, ARN o alias de la llave, por ejemplo alias/erpnext-dte."
+  },
+  {
+   "fieldname": "aws_region",
+   "fieldtype": "Data",
+   "label": "Región de AWS",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "mandatory_depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "description": "Por ejemplo us-east-1."
+  },
+  {
+   "fieldname": "aws_id_llave_acceso",
+   "fieldtype": "Data",
+   "label": "ID de la llave de acceso de AWS",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "description": "Deja vacías las credenciales si el servidor ya tiene unas con permiso sobre esta llave. Si escribes unas aquí, se usan estas."
+  },
+  {
+   "fieldname": "aws_clave_secreta",
+   "fieldtype": "Password",
+   "label": "Clave secreta de AWS",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='AWS KMS'",
+   "description": "Estas credenciales quedan dentro del sitio. Si una copia del sitio se expone, revócalas en el servicio."
+  },
+  {
+   "fieldname": "google_llave",
+   "fieldtype": "Data",
+   "label": "Llave de Google Cloud KMS",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Google Cloud KMS'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Google Cloud KMS'",
+   "description": "El nombre completo: projects/…/locations/…/keyRings/…/cryptoKeys/…"
+  },
+  {
+   "fieldname": "google_cuenta_servicio",
+   "fieldtype": "Password",
+   "label": "JSON de la cuenta de servicio",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Google Cloud KMS'",
+   "description": "Deja vacías las credenciales si el servidor ya tiene unas con permiso sobre esta llave. Si escribes unas aquí, se usan estas. Estas credenciales quedan dentro del sitio. Si una copia del sitio se expone, revócalas en el servicio."
+  },
+  {
+   "fieldname": "oracle_llave",
+   "fieldtype": "Data",
+   "label": "OCID de la llave",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "Por ejemplo ocid1.key.oc1…"
+  },
+  {
+   "fieldname": "oracle_direccion",
+   "fieldtype": "Data",
+   "label": "Dirección criptográfica del vault",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "La que el vault muestra como «Cryptographic Endpoint», por ejemplo https://…-crypto.kms.us-ashburn-1.oraclecloud.com"
+  },
+  {
+   "fieldname": "oracle_usuario",
+   "fieldtype": "Data",
+   "label": "OCID del usuario",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "Por ejemplo ocid1.user.oc1…"
+  },
+  {
+   "fieldname": "oracle_tenancy",
+   "fieldtype": "Data",
+   "label": "OCID de la cuenta (tenancy)",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "Por ejemplo ocid1.tenancy.oc1…"
+  },
+  {
+   "fieldname": "oracle_huella",
+   "fieldtype": "Data",
+   "label": "Huella de la llave de firma",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "Por ejemplo 20:3b:97:13:55:1c:5b:0d:d3:37:d8:50:4e:c5:3a:34"
+  },
+  {
+   "fieldname": "oracle_llave_privada",
+   "fieldtype": "Password",
+   "label": "Llave privada de firma (PEM)",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'",
+   "description": "Estas credenciales quedan dentro del sitio. Si una copia del sitio se expone, revócalas en el servicio.",
+   "mandatory_depends_on": "eval:doc.proteccion=='Oracle Cloud Vault'"
+  },
+  {
+   "fieldname": "openbao_direccion",
+   "fieldtype": "Data",
+   "label": "Dirección del servidor OpenBao",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='OpenBao'",
+   "mandatory_depends_on": "eval:doc.proteccion=='OpenBao'",
+   "description": "Por ejemplo https://bao.empresa.com:8200"
+  },
+  {
+   "fieldname": "openbao_llave",
+   "fieldtype": "Data",
+   "label": "Nombre de la llave en Transit",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='OpenBao'",
+   "mandatory_depends_on": "eval:doc.proteccion=='OpenBao'",
+   "description": "Por ejemplo erpnext-dte."
+  },
+  {
+   "fieldname": "openbao_role_id",
+   "fieldtype": "Data",
+   "label": "Role ID",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='OpenBao'",
+   "mandatory_depends_on": "eval:doc.proteccion=='OpenBao'"
+  },
+  {
+   "fieldname": "openbao_secret_id",
+   "fieldtype": "Password",
+   "label": "Secret ID",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='OpenBao'",
+   "description": "Estas credenciales quedan dentro del sitio. Si una copia del sitio se expone, revócalas en el servicio.",
+   "mandatory_depends_on": "eval:doc.proteccion=='OpenBao'"
+  },
+  {
+   "fieldname": "openbao_ca",
+   "fieldtype": "Small Text",
+   "label": "Certificado de la autoridad (CA), en PEM",
+   "permlevel": 1,
+   "depends_on": "eval:doc.proteccion=='OpenBao'",
+   "description": "Solo si el servidor usa un certificado propio y no uno público."
   },
   {
    "description": "Se marca al aceptar el cuadro de confirmación de pasar a Producción o desactivar el emisor. No se guarda marcada.",
@@ -176,6 +475,96 @@
    "fieldtype": "Check",
    "hidden": 1,
    "label": "Confirmo el cambio",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "token_vence_pruebas",
+   "fieldtype": "Datetime",
+   "label": "Vence el token de pruebas",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "token_vence_produccion",
+   "fieldtype": "Datetime",
+   "label": "Vence el token de producción",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "bloqueo_pruebas",
+   "fieldtype": "Small Text",
+   "label": "Bloqueo por credenciales de pruebas",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "bloqueo_produccion",
+   "fieldtype": "Small Text",
+   "label": "Bloqueo por credenciales de producción",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "certificado_vence_pruebas",
+   "fieldtype": "Date",
+   "label": "Vence el certificado de pruebas",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "certificado_vence_produccion",
+   "fieldtype": "Date",
+   "label": "Vence el certificado de producción",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "aviso_vencimiento_pruebas",
+   "fieldtype": "Data",
+   "label": "Último aviso de vencimiento de pruebas",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "aviso_vencimiento_produccion",
+   "fieldtype": "Data",
+   "label": "Último aviso de vencimiento de producción",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "huella_llave",
+   "fieldtype": "Data",
+   "label": "Huella de la llave",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "llave_de_datos_cifrada",
+   "fieldtype": "Small Text",
+   "label": "Llave de datos cifrada por el servicio",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
    "no_copy": 1
   }
  ],
@@ -186,7 +575,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",
@@ -196,12 +585,24 @@
   {
    "create": 1,
    "read": 1,
-   "role": "Administrador DTE",
-   "write": 1
+   "write": 1,
+   "role": "System Manager"
   },
   {
    "read": 1,
-   "role": "System Manager"
+   "write": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "role": "System Manager",
+   "permlevel": 1
+  },
+  {
+   "read": 1,
+   "role": "Administrador DTE",
+   "permlevel": 1
   }
  ],
  "sort_field": "creation",
