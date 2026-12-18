@@ -121,7 +121,7 @@ flowchart LR
 <tr><td>La factura se validó hoy, pero el trabajo de emisión no pudo firmarla a tiempo. Ejemplo: se validó el 31/12/2026 a las 23:50 y las credenciales estaban bloqueadas hasta el 2 de enero.</td><td>Antes de numerar, compara la fecha y hora de emisión con la hora actual. Si ya no está dentro de la tolerancia del MT 3.1, no numera ni firma; el DTE queda Pendiente con DTE-FECHA-02 y se avisa a los administradores DTE y a los System Manager.</td><td>Cancela la factura (está permitido porque el DTE no tiene número: queda Descartado) y la emite de nuevo con la fecha de hoy. Si la venta debía documentarse en el período anterior, es un caso para la contingencia (parte siguiente) o para el contador.</td></tr>
 </tbody>
 </table>
-<p>Esta regla es más estricta que el RF-170, que pide «advertir y pedir confirmación» cuando la fecha no es la del día. Con una fecha distinta de hoy el DTE quedaría con una fecha que no coincide con la contable o fuera de la tolerancia del MH, así que pedir confirmación no evita el problema. El RF-170 se ajusta en el mismo PR (ver <a href="#decisiones">decisiones</a>).</p>
+<p>Esta regla es más estricta que el RF-170, que pide «advertir y pedir confirmación» cuando la fecha no es la del día. Con una fecha distinta de hoy el DTE quedaría con una fecha que no coincide con la contable o fuera de la tolerancia del MH, así que pedir confirmación no evita el problema. Se decidió así el 18/12/2026 y el RF-170 se ajusta en el mismo PR.</p>
 
 <h2 id="registro-dte">El registro DTE</h2>
 <p>Cada DTE es un registro del DocType <strong>DTE</strong>, cuyo identificador es el código de generación (RF-002). Nadie lo crea ni lo edita a mano: lo crea el conector al validar la factura y lo actualiza cada paso. Una persona lo consulta y, desde él, reintenta, consulta en el MH o reenvía el correo, según su rol. En las listas se muestra por su título: «FE · DTE-01-M001P001-000000000000123 · Juan Pérez» (antes de numerar, «FE · Pendiente · Juan Pérez»).</p>
@@ -493,7 +493,7 @@ flowchart LR
 </ol>
 
 <h2 id="decisiones">Decisiones y puntos abiertos</h2>
-<p><strong>Fecha de la factura.</strong> Esta especificación exige que la fecha de la factura sea la del día y no ofrece confirmar otra fecha, más estricto que el RF-170. Propuesta en revisión.</p>
+<p><strong>Fecha de la factura (decidido el 18/12/2026).</strong> Solo se acepta la fecha del día; no se ofrece confirmar otra fecha. Es más estricto que el RF-170, que se ajusta en el mismo PR.</p>
 <p><strong>Receptor sin correo.</strong> La Normativa permite, si el receptor no da un medio, un sitio de descarga segura y exclusivo para él, y la entrega en papel solo a pedido del receptor. Esta especificación propone correo y papel a pedido, y dejar el sitio de descarga (RNF-057) para más adelante. Propuesta en revisión.</p>
 <p><strong>Monto del RF-021.</strong> Se toma USD 25,000 del Código Tributario art. 119-G; se confirma el monto vigente antes de construir.</p>
 <p><strong>Retención de IVA en FE.</strong> <code>ivaRete</code> va en 0. Si un emisor vende con factura a un agente de retención, se agrega con su propia regla.</p>
