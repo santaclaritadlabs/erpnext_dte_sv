@@ -160,7 +160,25 @@ flowchart TB
 </table>
 
 <h2 id="trabajo">Trabajo de emisión</h2>
-<p>El trabajo corre en la cola <code>default</code> de Frappe y termina en menos de 300 segundos (RNF-004). Se encola con un identificador por código de generación, de modo que un DTE nunca tiene dos trabajos activos (RNF-007). Los pasos van en este orden; el orden importa por dos razones: el token se pide antes de escribir datos del DTE, porque pedir un token confirma la transacción en curso, y el estado Transmitiendo se confirma antes de llamar al MH, para que un reinicio no pierda ni duplique el envío (RNF-031).</p>
+<p>Después de validar la factura, el conector emite el DTE en segundo plano, en un trabajo de la cola <code>default</code> de Frappe; quien facturó sigue trabajando mientras tanto. Cada DTE tiene un solo trabajo a la vez (RNF-007), y el trabajo termina en menos de 300 segundos (RNF-004). El diagrama resume el orden. Dos pasos tienen un lugar fijo, por las razones que dan los recuadros punteados:</p>
+<ul>
+<li><strong>El token va antes de tocar el DTE.</strong> El token es el permiso de 24 horas que da el MH. Pedirlo guarda en la base de datos todo lo que el trabajo haya cambiado hasta ese momento (ESP-006). Si se pidiera después de asignar el número, quedaría guardado un DTE a medio armar.</li>
+<li><strong>«Transmitiendo» se guarda antes de enviar.</strong> Ejemplo: el servidor se reinicia justo después de enviar el DTE al MH. Al volver, el DTE dice «Transmitiendo», y el conector sabe que debe consultar al MH en lugar de enviarlo otra vez o darlo por perdido (RNF-031).</li>
+</ul>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["Comprueba que este sitio está autorizado"] --> B["Pide el token al MH"]
+  B --> C["Arma el DTE: fecha, número, JSON y firma"]
+  C --> D["Guarda el DTE como «Transmitiendo»"]
+  D --> E["Envía el DTE al MH"]
+  E --> F["Guarda la respuesta: sellado, rechazado o sin respuesta"]
+  F --> G["Si está sellado: PDF, correo al cliente y copia al archivo"]
+  NB["Va antes de armar el DTE: pedir el token guarda en la base de datos lo hecho hasta ahí"] -.- B
+  ND["Va antes del envío: si el servidor se reinicia, el conector consulta al MH en vez de enviar dos veces"] -.- D
+  classDef nota fill:none,stroke-dasharray:4 3
+  class NB,ND nota
+</pre>
+<p>La tabla da cada paso en detalle y qué pasa si falla.</p>
 <table>
 <thead><tr><th>#</th><th>Paso</th><th>Si falla</th></tr></thead>
 <tbody>
