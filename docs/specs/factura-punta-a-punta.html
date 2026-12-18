@@ -46,7 +46,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Transmisión uno a uno en segundo plano y clasificación de la respuesta.</td><td>Consulta y reenvío automáticos, contingencia, evento y lotes (parte de reintentos y contingencia). Aquí, un DTE sin respuesta queda en Transmitiendo y se avisa; una persona puede consultarlo a mano.</td></tr>
 <tr><td>Observaciones y rechazos del MH con una explicación en lenguaje claro.</td><td>Invalidación (parte de invalidación). Aquí, una factura con DTE sellado no se puede cancelar.</td></tr>
 <tr><td>Corrección de una factura rechazada dentro de las 24 horas, con el mismo código de generación (RF-009).</td><td>Cálculo y aviso de plazos en días hábiles (RF-016), salvo el plazo de 24 horas de la corrección, que se muestra aquí.</td></tr>
-<tr><td>Representación gráfica en PDF con el sello y el código QR de la consulta pública (RF-012).</td><td>Enlace de descarga para receptores sin correo (RNF-057): ver <a href="#decisiones">decisiones</a>.</td></tr>
+<tr><td>Representación gráfica en PDF con el sello y el código QR de la consulta pública (RF-012).</td><td>Enlace de descarga para receptores sin correo (RNF-057).</td></tr>
 <tr><td>Entrega por correo al receptor con constancia de envío (RF-013).</td><td>Avisos por correo a los administradores: siguen siendo notificaciones dentro de ERPNext, como en ESP-006.</td></tr>
 <tr><td>Conservación íntegra con hash y copia en un almacenamiento externo compatible con S3, con verificación diaria (RNF-040 a RNF-046).</td><td>Otros destinos del archivo (servidor propio u otro servicio): se agregan cuando un emisor lo pida.</td></tr>
 <tr><td>Bitácora de solo agregar con cadena de hash para cada paso del DTE, cada cambio de configuración y cada asignación o retiro del rol Administrador DTE (RNF-052).</td><td>—</td></tr>
@@ -144,7 +144,7 @@ flowchart LR
 <tr><td>Código y descripción del mensaje, clasificación</td><td><code>codigoMsg</code>, <code>descripcionMsg</code>, <code>clasificaMsg</code>, tal como llegaron.</td><td>El conector.</td><td>Texto original.</td></tr>
 <tr><td>Observaciones (tabla)</td><td>Una fila por observación o motivo: texto original del MH, campo afectado en palabras de quien factura y explicación de qué corregir (RNF-094).</td><td>El conector.</td><td>Tabla de solo lectura.</td></tr>
 <tr><td class="c">Entrega</td><td></td><td></td><td></td></tr>
-<tr><td>Correo del receptor, estado de la entrega, fecha</td><td>A quién se envió, «Enviado», «Error al enviar», «Sin correo» o «Impresa a pedido del receptor», y cuándo.</td><td>El conector; «Impresa» la marca quien imprime.</td><td>Texto.</td></tr>
+<tr><td>Correo del receptor, estado de la entrega, fecha</td><td>A quién se envió, «Enviado», «Error al enviar», «Sin correo» o «Impresa», y cuándo.</td><td>El conector; «Impresa» la marca quien imprime.</td><td>Texto.</td></tr>
 <tr><td class="c">Archivos (técnica, plegada)</td><td></td><td></td><td></td></tr>
 <tr><td>JSON firmado, respuesta del MH, representación gráfica</td><td>Archivos privados <code>&lt;código&gt;.json</code>, <code>&lt;código&gt;-respuesta.json</code> y <code>&lt;código&gt;.pdf</code> (NCT 12.1), con el hash SHA-256 de cada uno (RNF-040). En una corrección, los JSON firmados anteriores se conservan como <code>&lt;código&gt;-rechazado-1.json</code>, etc.</td><td>El conector.</td><td>Enlaces de descarga y hash.</td></tr>
 <tr><td>Copia en el archivo externo</td><td>Pendiente, Copiado (con fecha) o Error.</td><td>El conector.</td><td>Texto.</td></tr>
@@ -159,7 +159,7 @@ flowchart LR
 <thead><tr><th>Botón en la factura</th><th>Cuándo aparece</th><th>Quién lo ve</th><th>Qué hace</th></tr></thead>
 <tbody>
 <tr><td class="c">Ver DTE</td><td>Siempre que haya DTE.</td><td>Quien puede leer la factura.</td><td>Abre el registro DTE si tiene permiso; si no, muestra el estado y la situación.</td></tr>
-<tr><td class="c">Imprimir DTE</td><td>DTE Procesado.</td><td>Quien puede leer la factura.</td><td>Descarga el PDF guardado, sin generarlo de nuevo. Si el DTE no tiene correo de entrega, pregunta si el receptor pidió la versión impresa y, si dice que sí, marca la entrega como «Impresa a pedido del receptor».</td></tr>
+<tr><td class="c">Imprimir DTE</td><td>DTE Procesado.</td><td>Quien puede leer la factura.</td><td>Descarga el PDF guardado, sin generarlo de nuevo. Si el DTE no tiene correo de entrega, marca la entrega como «Impresa».</td></tr>
 <tr><td class="c">Reintentar</td><td>DTE Pendiente con un motivo de espera.</td><td>Administrador DTE y System Manager.</td><td>Encola el trabajo de emisión de inmediato, sin esperar la revisión periódica.</td></tr>
 <tr><td class="c">Consultar en el MH</td><td>DTE Transmitiendo.</td><td>Administrador DTE y System Manager.</td><td>Consulta el documento por su código de generación (RF-019). Si el MH lo tiene, guarda el sello o el rechazo. Si no lo tiene, lo dice y el DTE sigue Transmitiendo: el reenvío llega con la parte de reintentos.</td></tr>
 <tr><td class="c">Reenviar correo</td><td>DTE Procesado.</td><td>Administrador DTE, System Manager y quien creó la factura.</td><td>Envía otra vez el JSON y el PDF, al correo de la factura o a uno que la persona escribe.</td></tr>
@@ -330,7 +330,7 @@ flowchart LR
 <tbody>
 <tr><td>La factura tiene correo de contacto.</td><td>Envía un correo desde la cuenta de correo de salida de la empresa en ERPNext, con asunto «Factura electrónica <var>número de control</var> de <var>empresa</var>» y un texto que solo habla de la entrega (NCT 11.3: sin publicidad ni encuestas). Adjunta <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code>. La constancia de envío es el registro de comunicación (Communication) y el estado de la cola de correo de Frappe; el estado de la entrega pasa a «Enviado» cuando la cola lo envía. Se anota «Entrega» en la bitácora.</td></tr>
 <tr><td>El envío falla (dirección rechazada, servidor de correo caído).</td><td>Estado «Error al enviar» y aviso DTE-ENT-01 a quien validó la factura y a los administradores DTE. El DTE sigue Procesado. Se reenvía con «Reenviar correo».</td></tr>
-<tr><td>La factura no tiene correo.</td><td>Estado «Sin correo». En caja, el cajero imprime la representación gráfica con «Imprimir DTE» si el receptor la pide en papel (NCT 11, excepción). Ver <a href="#decisiones">decisiones</a> sobre el enlace de descarga.</td></tr>
+<tr><td>Cliente genérico, sin correo. Ejemplo: venta en caja a «Cliente genérico», la práctica del comercio minorista cuando no hay tiempo de pedir datos.</td><td>El JSON va con <code>receptor: null</code> (por debajo del monto del RF-021). Estado «Sin correo». El cajero imprime la representación gráfica con «Imprimir DTE» y se la da al cliente; la entrega queda como «Impresa». Si el cliente quiere el DTE a su nombre, da su nombre, su documento de identificación y un correo, y se factura a un cliente con esos datos.</td></tr>
 </tbody>
 </table>
 <p>Los datos del receptor solo se envían al MH y al correo del receptor, nunca a otros servicios (RNF-053).</p>
@@ -494,7 +494,7 @@ flowchart LR
 
 <h2 id="decisiones">Decisiones y puntos abiertos</h2>
 <p><strong>Fecha de la factura (decidido el 18/12/2026).</strong> Solo se acepta la fecha del día; no se ofrece confirmar otra fecha. Es más estricto que el RF-170, que se ajusta en el mismo PR.</p>
-<p><strong>Receptor sin correo.</strong> La Normativa permite, si el receptor no da un medio, un sitio de descarga segura y exclusivo para él, y la entrega en papel solo a pedido del receptor. Esta especificación propone correo y papel a pedido, y dejar el sitio de descarga (RNF-057) para más adelante. Propuesta en revisión.</p>
+<p><strong>Receptor sin correo (decidido el 18/12/2026).</strong> Correo para el cliente identificado; papel para el cliente genérico. El sitio de descarga segura que permite la Normativa (RNF-057) queda para más adelante.</p>
 <p><strong>Monto del RF-021.</strong> Se toma USD 25,000 del Código Tributario art. 119-G; se confirma el monto vigente antes de construir.</p>
 <p><strong>Retención de IVA en FE.</strong> <code>ivaRete</code> va en 0. Si un emisor vende con factura a un agente de retención, se agrega con su propia regla.</p>
 <p><strong>Bloqueo del almacenamiento.</strong> El conector no comprueba que el almacenamiento tenga el bloqueo de objetos activo, porque no todos los servicios compatibles con S3 permiten consultarlo. Lo revisa el técnico al instalar, con la guía; la verificación diaria detecta archivos que faltan o cambian.</p>
