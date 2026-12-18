@@ -4,81 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Maqueta de representación gráfica</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans.woff2) format("woff2");font-weight:100 700}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-500.woff2) format("woff2");font-weight:500 700}
 :root{color-scheme:light dark;--bg:light-dark(#e9e7e3,#1b1c1e);--ink:light-dark(#1d1f22,#e8e6e1);--mut:light-dark(#5d6168,#a3a7ad);--acc:#2f3338}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
 h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600}
-.intro{max-width:70ch;color:var(--mut);margin:0 0 20px}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin-bottom:24px}
+h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
+.intro{max-width:72ch;color:var(--mut);margin:0 0 20px}
+.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
 .ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.ctl legend{float:left;margin-right:8px;font-weight:500}
+.ctl legend{float:left;margin-right:8px;font-weight:500;min-width:9em}
 .ctl label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:22px;cursor:pointer;background:light-dark(#fff,#26282b)}
 .ctl input{accent-color:var(--acc);width:18px;height:18px}
 .sw{width:14px;height:14px;border-radius:50%;display:inline-block}
 :focus-visible{outline:2px solid #0b62d6;outline-offset:2px}
-.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-.tabs button{font:inherit;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid light-dark(#c9c6c0,#3a3c40);background:light-dark(#fff,#26282b);color:var(--ink);cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .scroll{overflow-x:auto;padding-bottom:12px}
-.note{font-size:13px;color:var(--mut);margin-top:8px}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0;max-width:72ch}
 .bw .paper,.bw .ticket{filter:grayscale(1) contrast(1.15)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
 
-/* Hoja carta: 8.5 × 11 in a 96 ppp */
-.paper{width:816px;min-height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:44px 48px 36px;box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:11.5px;line-height:1.4;display:flex;flex-direction:column;gap:14px}
-.paper .tn{font-variant-numeric:tabular-nums}
-.top{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start}
-.em{display:grid;grid-template-columns:64px 1fr;gap:14px}
-.logo{width:64px;height:64px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 24px "IBM Plex Sans";letter-spacing:.5px}
-.em b.n{display:block;font-size:19px;line-height:1.15;font-weight:700}
+/* Hoja carta: 8.5 × 11 in a 96 ppp. 9.5 pt = 12.7 px */
+.paper{width:816px;min-height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:30px 40px 24px;box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:13.5px;line-height:1.32;display:flex;flex-direction:column;gap:9px}
+.paper .prueba{font-size:20px;padding:8px}
+.top{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.em{display:grid;grid-template-columns:52px 1fr;gap:4px 12px;align-items:center}.em .kv{grid-column:1/-1}
+.logo{width:52px;height:52px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 22px "IBM Plex Sans";letter-spacing:.5px}
+.em b.n{display:block;font-size:20px;line-height:1.15;font-weight:700}
 .em .rs{font-weight:500;margin-bottom:4px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px}
-.kv dt{color:#555a61}.kv dd{margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:0}
+.kv dt{color:#4d5259}.kv dd{margin:0}
 .dte{border:2px solid var(--acc);border-radius:10px;overflow:hidden}
 .dte h2{margin:0;background:var(--acc);color:#fff;font-size:13px;font-weight:600;padding:7px 12px;line-height:1.25}
-.dte h2 span{display:block;font-size:18px;font-weight:700}
-.dte .in{padding:9px 12px;display:grid;gap:6px}
-.lbl{font-size:9.5px;color:#555a61;text-transform:none;font-weight:500}
-.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:10.5px;word-break:break-all}
-.qrrow{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center}
-.qrrow .kv{grid-template-columns:minmax(0,1fr) auto}.qrrow .kv dd{white-space:nowrap;text-align:right}
-.qr{width:92px;height:92px}
-.sec{border-top:1px solid #cfd2d6;padding-top:10px}
-.sec h3{margin:0 0 6px;font-size:11px;font-weight:700;color:var(--acc)}
+.dte h2 span{display:block;font-size:19px;font-weight:700}
+.dte .in{padding:8px 12px;display:grid;gap:5px}
+.lbl{font-size:12.7px;color:#4d5259;font-weight:500}
+.paper .mono{font-size:12.7px}
+.qrrow{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}
+.qrrow .kv{grid-template-columns:auto 1fr;font-size:12.7px}.qrrow .kv dt{white-space:nowrap}.qrrow .kv dd{text-align:right;white-space:nowrap}
+.qr{width:90px;height:90px}
+.sec{border-top:1px solid #cfd2d6;padding-top:7px}
+.sec h3{margin:0 0 5px;font-size:13.5px;font-weight:700;color:var(--acc)}
 .rc{display:grid;grid-template-columns:1fr 1fr;gap:2px 24px}
-table.it{width:100%;border-collapse:collapse}
-table.it th{font-size:9.5px;font-weight:600;text-align:right;color:#16181b;border-bottom:1.5px solid #16181b;padding:5px 4px;vertical-align:bottom}
-table.it th:nth-child(-n+4){text-align:left}
-table.it td{padding:5px 4px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
-table.it td:nth-child(-n+4){text-align:left}
-table.it td:nth-child(4){width:34%}
-.bot{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start}
-.tot{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
-.tot span:nth-child(even){text-align:right}
-.tot .tp{font-size:15px;font-weight:700;border-top:1.5px solid #16181b;padding-top:5px;margin-top:4px}
-.letras{margin-top:6px;font-weight:500}
-table.pg{width:100%;border-collapse:collapse;margin-top:4px}
-table.pg th{font-size:9.5px;font-weight:600;text-align:left;border-bottom:1px solid #16181b;padding:3px 4px}
-table.pg td{padding:3px 4px;border-bottom:1px solid #e3e5e8}
-table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
-.foot{margin-top:auto;border-top:1px solid #cfd2d6;padding-top:8px;display:flex;justify-content:space-between;gap:16px;color:#555a61;font-size:10px}
-
-/* Ticket 80 mm (≈ 72 mm imprimibles) */
-.ticket{width:302px;margin:0 auto;background:#fff;color:#000;padding:16px 14px;box-shadow:0 2px 18px rgba(0,0,0,.18);font:11px/1.35 "IBM Plex Mono",ui-monospace,monospace}
-.ticket .c{text-align:center}
-.ticket b.n{font:700 14px/1.2 "IBM Plex Sans",sans-serif;display:block}
-.ticket hr{border:0;border-top:1px dashed #000;margin:8px 0}
-.ticket .r{display:flex;justify-content:space-between;gap:8px}
-.ticket .t{font-weight:700;font-size:13px}
-.ticket .qr{width:120px;height:120px;margin:6px auto;display:block}
-.ticket .w{word-break:break-all}
-.ticket .sp{height:5px}
-.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:9.5px;color:#555a61;display:block}
 .rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse;font-size:12.7px}
+table.it th{font-size:12.7px;font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:4px 3px;vertical-align:bottom;line-height:1.2}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:4px 3px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(3){white-space:nowrap}table.it td:nth-child(4){width:auto}
+.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#4d5259;display:block}
+.bot{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right}
+.tot .tp{font-size:17px;font-weight:700;border-top:1.5px solid #16181b;padding-top:5px;margin-top:4px}
+.letras{margin:6px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:4px;font-size:12.7px}
+table.pg th{white-space:nowrap;font-weight:600;text-align:left;border-bottom:1px solid #16181b;padding:3px}
+table.pg td{padding:3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
+.foot{margin-top:auto;border-top:1px solid #cfd2d6;padding-top:8px;display:flex;justify-content:space-between;gap:16px;color:#4d5259;font-size:12.7px}
+
+/* Ticket 80 mm: 72 mm imprimibles ≈ 272 px a 96 ppp. 8 pt ≈ 10.7 px */
+.ticket{width:302px;margin:0 auto;background:#fff;color:#000;padding:14px 15px;box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:11.5px;line-height:1.35}
+.ticket .prueba{font-size:13px;padding:5px;margin-bottom:8px}
+.ticket .c{text-align:center}
+.ticket .logo{width:44px;height:44px;font-size:16px;margin:0 auto 4px;border-radius:8px}
+.ticket b.n{font-size:15px;line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right}
+.ticket .h{background:var(--acc);color:#fff;text-align:center;font-weight:600;padding:4px 6px;margin:0 -2px 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:15px}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:11px}
+.ticket .t{font-weight:700;font-size:15px;border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:128px;height:128px;margin:6px auto 2px;display:block}
+.ticket .sp{height:5px}
 
 .crit{max-width:900px}
 .crit li{margin-bottom:6px}
@@ -89,153 +97,23 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 <div class="band">
 <p class="intro"><a href="factura-punta-a-punta.html#diseno-rg">← ESP-007 · Factura de punta a punta</a></p>
 <h1>Representación gráfica de la Factura</h1>
-<p class="intro">Maqueta aprobada; es la referencia para programar. Es el PDF que recibe el cliente: se arma desde el JSON firmado y la respuesta del MH. El logo y el nombre salen de la empresa en ERPNext; el color de acento se configura en el Emisor DTE con cualquier color que tenga contraste de 4.5:1 con el blanco (estos cuatro son ejemplos) y por omisión es neutro. Todos los datos son de ejemplo.</p>
+<p class="intro">Maqueta aprobada; es la referencia para programar. Es el PDF que recibe el cliente: se arma desde el JSON firmado y la respuesta del MH. Un solo diseño en dos tamaños: carta y ticket de 80 mm, con los mismos campos, nombres y orden. Cada DTE tiene uno solo de los dos, según el punto de venta. El logo y el nombre salen de la empresa en ERPNext; el color de acento se configura en el Emisor DTE con cualquier color que tenga contraste de 4.5:1 con el blanco (estos cuatro son ejemplos) y por omisión es neutro. Todos los datos son de ejemplo.</p>
 
 <div class="ctl">
+<fieldset id="casos"><legend>Ejemplo</legend></fieldset>
 <fieldset id="acentos"><legend>Color de acento</legend></fieldset>
-<label for="bn"><input type="checkbox" id="bn"> Ver en blanco y negro</label>
+<fieldset><legend>Impresión</legend><label for="bn"><input type="checkbox" id="bn"> Ver en blanco y negro</label></fieldset>
 </div>
-
-<div class="tabs" role="tablist">
-<button role="tab" id="t-carta" aria-selected="true" aria-controls="p-carta">Carta</button>
-<button role="tab" id="t-ticket" aria-selected="false" aria-controls="p-ticket">Ticket de 80 mm</button>
-</div>
+<p class="note" id="explica"></p>
 
 <div id="vista">
-<div id="p-carta" role="tabpanel" aria-labelledby="t-carta" class="scroll">
-<article class="paper">
- <div class="top">
-  <div class="em">
-   <div class="logo">EE</div>
-   <div>
-    <b class="n">Equipos del Pacífico</b>
-    <div class="rs">Equipos del Pacífico, S.A. de C.V.</div>
-    <dl class="kv">
-     <dt>NIT</dt><dd class="tn">0614-150394-102-7</dd>
-     <dt>NRC</dt><dd class="tn">123456-7</dd>
-     <dt>Actividad económica</dt><dd>46510 · Venta al por mayor de computadoras, equipo periférico y programas informáticos</dd>
-     <dt>Dirección</dt><dd>Calle El Mirador y 87 Av. Norte, local 4<br>Distrito San Salvador, municipio San Salvador Centro, departamento San Salvador</dd>
-     <dt>Teléfono</dt><dd class="tn">2555-0100</dd>
-     <dt>Correo</dt><dd>facturacion@example.com</dd>
-     <dt>Establecimiento</dt><dd>M001 · Casa matriz · Punto de venta P001</dd>
-    </dl>
-   </div>
-  </div>
-  <section class="dte" aria-label="Datos del DTE">
-   <h2>Documento Tributario Electrónico<span>01 · Factura</span></h2>
-   <div class="in">
-    <div><div class="lbl">Código de generación</div><div class="mono">3F2A9C1E-7B4D-4E8A-9C21-5D6E7F8A9B0C</div></div>
-    <div><div class="lbl">Número de control</div><div class="mono">DTE-01-M001P001-000000000000123</div></div>
-    <div><div class="lbl">Sello de recepción</div><div class="mono"><b>A4C123B1612DD272D1371C17149D439536B3216F</b></div></div>
-    <div class="qrrow">
-     <svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="Código QR de consulta pública"></svg>
-     <dl class="kv">
-      <dt>Fecha de generación</dt><dd class="tn">18/12/2026</dd>
-      <dt>Hora de generación</dt><dd class="tn">10:42:15</dd>
-      <dt>Modelo de facturación</dt><dd>1 · Previo</dd>
-      <dt>Tipo de transmisión</dt><dd>1 · Normal</dd>
-      <dt>Moneda</dt><dd>USD</dd>
-      <dt>Versión</dt><dd>2</dd>
-     </dl>
-    </div>
-   </div>
-  </section>
- </div>
-
- <section class="sec">
-  <h3>Receptor</h3>
-  <dl class="kv rc">
-   <div class="kv"><dt>Nombre</dt><dd>María Elena Rivas Castillo</dd></div>
-   <div class="kv"><dt>Documento de identificación</dt><dd class="tn">13 · DUI · 01234567-8</dd></div>
-   <div class="kv"><dt>Correo electrónico</dt><dd>maria.rivas@example.com</dd></div>
-   <div class="kv"><dt>Teléfono</dt><dd class="tn">7555-0123</dd></div>
-   <div class="kv"><dt>Dirección</dt><dd>Colonia Escalón, pasaje 3, casa 12, San Salvador Centro, San Salvador</dd></div>
-  </dl>
- </section>
-
- <section class="sec">
-  <dl class="kv rc rel">
-   <div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div>
-   <div class="kv"><dt>Documentos asociados</dt><dd>—</dd></div>
-   <div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div>
-  </dl>
- </section>
- <section class="sec">
-  <h3>Detalle</h3>
-  <table class="it tn">
-   <thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>
-   <tbody id="items"></tbody>
-  </table>
- </section>
-
- <div class="bot">
-  <section class="sec">
-   <h3>Condición de la operación: 3 · Otro</h3>
-   <table class="pg tn">
-    <thead><tr><th>Forma de pago</th><th>Monto</th><th>Plazo</th></tr></thead>
-    <tbody>
-     <tr><td>01 · Billetes y monedas</td><td>200.00</td><td>—</td></tr>
-     <tr><td>13 · Cuentas por pagar del receptor</td><td>242.10</td><td>30 días</td></tr>
-    </tbody>
-   </table>
-   <p class="letras">Valor en letras: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</p>
-  </section>
-  <section class="sec">
-   <h3>Resumen</h3>
-   <div class="tot tn" id="totales"></div>
-  </section>
- </div>
-
- <div class="foot">
-  <span>Consulte este documento en admin.factura.gob.sv con el código QR o el código de generación.</span>
-  <span>Página 1 de 1</span>
- </div>
-</article>
+<h2 class="vista">Carta</h2>
+<div class="scroll"><article class="paper" id="carta" aria-label="Representación gráfica en carta"></article></div>
+<h2 class="vista">Ticket de 80 mm</h2>
+<p class="note">Para los puntos de venta con impresora térmica. El mismo PDF se imprime en caja y va en el correo. Una impresora térmica imprime el acento en negro.</p>
+<div class="scroll"><article class="ticket" id="ticket" aria-label="Representación gráfica en ticket de 80 mm"></article></div>
+<p class="note">El QR de la maqueta es un dibujo; el real es un vector con la dirección de consulta pública del MH: <code>https://admin.factura.gob.sv/consultaPublica?ambiente=00|01&amp;codGen=…&amp;fechaEmi=…</code>, con el ambiente del DTE.</p>
 </div>
-
-<div id="p-ticket" role="tabpanel" aria-labelledby="t-ticket" class="scroll" hidden>
-<article class="ticket">
- <div class="c">
-  <b class="n">Equipos del Pacífico</b>
-  Equipos del Pacífico, S.A. de C.V.<br>
-  NIT 0614-150394-102-7 · NRC 123456-7<br>
-  46510 · Venta al por mayor de computadoras, equipo periférico y programas informáticos<br>
-  Calle El Mirador y 87 Av. Norte, local 4, distrito San Salvador, municipio San Salvador Centro, depto. San Salvador<br>
-  Tel. 2555-0100 · facturacion@example.com<br>
-  M001 · P001
- </div>
- <hr>
- <div class="c"><b>DOCUMENTO TRIBUTARIO ELECTRÓNICO</b><br><b class="t">01 · FACTURA</b></div>
- <div>Cód. generación:</div><div class="w">3F2A9C1E-7B4D-4E8A-9C21-5D6E7F8A9B0C</div>
- <div>Número de control:</div><div class="w">DTE-01-M001P001-000000000000123</div>
- <div>Sello de recepción:</div><div class="w"><b>A4C123B1612DD272D1371C17149D439536B3216F</b></div>
- <div class="r"><span>Fecha y hora</span><span>18/12/2026 10:42:15</span></div>
- <div class="r"><span>Modelo de facturación</span><span>1 · Previo</span></div>
- <div class="r"><span>Tipo de transmisión</span><span>1 · Normal</span></div>
- <div class="r"><span>Versión · moneda</span><span>2 · USD</span></div>
- <hr>
- <div>Receptor: María Elena Rivas Castillo</div>
- <div>13 · DUI · 01234567-8</div>
- <div>maria.rivas@example.com</div>
- <hr>
- <div class="r"><span>Documentos relacionados</span><span>—</span></div>
- <div class="r"><span>Documentos asociados</span><span>—</span></div>
- <div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>
- <hr>
- <div id="titems"></div>
- <hr>
- <div id="ttot"></div>
- <hr>
- <div>Condición de la operación: 3 · Otro</div>
- <div class="r"><span>01 Billetes y monedas</span><span>200.00</span></div>
- <div class="r"><span>13 Ctas. por pagar (30 d)</span><span>242.10</span></div>
- <div>Valor en letras: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</div>
- <svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="Código QR de consulta pública"></svg>
- <div class="c">Consulte en admin.factura.gob.sv</div>
-</article>
-</div>
-</div>
-<p class="note">Datos de ejemplo. El QR de la maqueta es un dibujo; el real lleva la dirección de consulta pública del MH con el código de generación y la fecha.</p>
 </div>
 
 <div class="band crit">
@@ -243,37 +121,108 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 <ul>
 <li>Jerarquía en este orden: emisor, datos del DTE (código, número de control, sello y QR en un recuadro destacado), receptor, detalle, pagos y totales. El total a pagar es la cifra más grande de la hoja.</li>
 <li>Se lee igual impreso en blanco y negro: el acento solo pinta el logo de respaldo, el recuadro del DTE y los títulos; nada se entiende solo por el color.</li>
-<li>Una sola familia tipográfica con su versión monoespaciada para códigos; cifras tabulares alineadas a la derecha; nada por debajo de 9.5 pt en carta.</li>
-<li>Aparecen los campos que pide la columna «Representación gráfica» del Anexo II, con su nombre: los marcados A siempre, los marcados B cuando el DTE trae el dato (por eso aquí no hay NRC del receptor ni descuentos globales); una sección B/D vacía, como «Documentos relacionados», se muestra con un guion.</li>
-<li>Una sola representación gráfica por DTE: carta, o ticket de 80 mm en los puntos de venta con impresora térmica. El ticket tiene los mismos campos en una columna, y el mismo PDF se imprime y se envía por correo.</li>
+<li>Tipografía IBM Plex Sans, con IBM Plex Mono para códigos (licencia libre OFL), incluida en la app: no se descarga de internet al generar el PDF. Cifras tabulares alineadas a la derecha. Nada por debajo de 9.5 pt en carta ni de 8 pt en el ticket.</li>
+<li>Aparecen los campos que pide la columna «Representación gráfica» del Anexo II, con su nombre: los marcados A siempre (con un guion si el JSON no trae el dato, como el documento del cliente genérico); los marcados B cuando el DTE trae el dato (por eso el NRC del receptor y el IVA retenido solo aparecen en el ejemplo del agente de retención); una sección B/D vacía, como «Documentos relacionados», se muestra con un guion.</li>
+<li>Los catálogos se muestran como «código · nombre» con el nombre del catálogo del MH. Los códigos del establecimiento y del punto de venta del MH salen del número de control; los internos van al lado si la empresa los tiene.</li>
+<li>En ambiente de pruebas, la leyenda «DOCUMENTO DE PRUEBA, SIN VALIDEZ TRIBUTARIA» va arriba y en grande.</li>
+<li>Una sola representación gráfica por DTE: carta, o ticket de 80 mm en los puntos de venta con impresora térmica. El ticket tiene los mismos campos en una columna, con algunas etiquetas abreviadas, y el mismo PDF se imprime y se envía por correo.</li>
 </ul>
 </div>
 
 <script>
 {
-const items=[
- [1,"2","Unidad","SRV-010","Mantenimiento preventivo de equipo de cómputo","45.20","0.00","0.00","0.00","90.40"],
- [2,"1","Unidad","LIC-002","Licencia anual de software de inventario","113.00","11.30","0.00","0.00","101.70"],
- [3,"1","Unidad","ALQ-001","Alquiler de vivienda para personal, diciembre","250.00","0.00","0.00","250.00","0.00"]];
-document.getElementById("items").innerHTML=items.map(r=>"<tr>"+[r[0],r[1],r[2],'<span class="cod">'+r[3]+"</span> "+r[4],...r.slice(5)].map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("");
-const tot=[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","250.00"],["Total de operaciones gravadas","192.10"],["Suma de operaciones","442.10"],["Total de descuentos","11.30"],["Sub total","442.10"],["Monto total de la operación","442.10"],["IVA incluido en ventas gravadas","22.10"]];
-document.getElementById("totales").innerHTML=tot.map(([a,b])=>"<span>"+a+"</span><span>"+b+"</span>").join("")+'<span class="tp">Total a pagar</span><span class="tp">USD 442.10</span>';
-document.getElementById("titems").innerHTML=items.map(r=>"<div>"+r[0]+". "+r[1]+" "+r[2]+" · "+r[3]+"</div><div>"+r[4]+"</div><div class='r'><span>P. unit. "+r[5]+"</span><span>Desc. "+r[6]+"</span></div><div class='r'><span>No suj. "+r[7]+"</span><span>Exe. "+r[8]+"</span><span>Grav. "+r[9]+"</span></div>").join("<div class='sp'></div>");
-document.getElementById("ttot").innerHTML=[["Total no sujetas","0.00"],["Total exentas","250.00"],["Total gravadas","192.10"],["Suma de operaciones","442.10"],["Total de descuentos","11.30"],["Sub total","442.10"],["Monto total de la operación","442.10"],["IVA incluido","22.10"]].map(([a,b])=>"<div class='r'><span>"+a+"</span><span>"+b+"</span></div>").join("")+"<div class='r t'><span>TOTAL A PAGAR</span><span>USD 442.10</span></div>";
-
+const EMISOR={n:"Equipos del Pacífico",rs:"Equipos del Pacífico, S.A. de C.V.",ini:"EP",nit:"0614-150394-102-7",nrc:"123456-7",act:"46510 · Venta al por mayor de computadoras, equipo periférico y programas informáticos",dir:"Calle El Mirador y 87 Av. Norte, local 4",dirc:"Distrito San Salvador, municipio San Salvador Centro, departamento San Salvador",tel:"2555-0100",correo:"facturacion@example.com"};
+const CASOS=[
+ {id:"identificado",nom:"Cliente identificado, pago parcial",
+  exp:"Cliente con DUI, correo, teléfono y dirección; un descuento por ítem; una venta exenta; pagó una parte en efectivo y el resto a 30 días (condición «3 · Otro»).",
+  prueba:false,est:"M001 · P001",estInt:"0001 · 01",
+  cg:"3F2A9C1E-7B4D-4E8A-9C21-5D6E7F8A9B0C",nc:"DTE-01-M001P001-000000000000123",sello:"A4C123B1612DD272D1371C17149D439536B3216F",fecha:"18/12/2026",hora:"10:42:15",
+  rec:{nombre:"María Elena Rivas Castillo",doc:"13 · DUI · 01234567-8",nrc:null,correo:"maria.rivas@example.com",tel:"7555-0123",dir:"Colonia Escalón, pasaje 3, casa 12, San Salvador Centro, San Salvador"},
+  items:[[1,"2","59 · Unidad","SRV-010","Mantenimiento preventivo de equipo de cómputo","45.20","0.00","0.00","0.00","90.40"],
+         [2,"1","59 · Unidad","LIC-002","Licencia anual de software de inventario","113.00","11.30","0.00","0.00","101.70"],
+         [3,"1","59 · Unidad","ALQ-001","Alquiler de vivienda para personal, diciembre","250.00","0.00","0.00","250.00","0.00"]],
+  cond:"3 · Otro",pagos:[["01 · Billetes y monedas","200.00","—","—"],["13 · Cuentas por pagar del receptor","242.10","—","01 · Días · 30"]],
+  tot:{ns:"0.00",ex:"250.00",gr:"192.10",suma:"442.10",desc:"11.30",sub:"442.10",mto:"442.10",iva:"22.10",rete:null,pagar:"442.10"},letras:"CUATROCIENTOS CUARENTA Y DOS 10/100 USD"},
+ {id:"generico",nom:"Venta en caja, cliente genérico, ambiente de pruebas",
+  exp:"Venta en caja a «Cliente genérico» sin correo, en ambiente de pruebas: lleva la leyenda de pruebas; el documento del receptor (campo A) va con guion; el correo (campo B) no aparece. El cliente pagó con un billete de 50: el pago es lo aplicado a la factura, 34.00, no lo entregado.",
+  prueba:true,est:"M001 · P002",estInt:null,
+  cg:"9B71D3A0-2C4E-4F6A-8B1C-0E2D3F4A5B6C",nc:"DTE-01-M001P002-000000000000045",sello:"2026B7E5C1A9F04D88E3A7C2B6D1F0E9A8C7B6D5",fecha:"18/12/2026",hora:"16:05:48",
+  rec:{nombre:"Cliente genérico",doc:"—",nrc:null,correo:null,tel:null,dir:null},
+  items:[[1,"1","59 · Unidad","ACC-HDMI2","Cable HDMI de 2 m","8.50","0.00","0.00","0.00","8.50"],
+         [2,"2","59 · Unidad","ACC-MOU07","Mouse inalámbrico","12.75","0.00","0.00","0.00","25.50"]],
+  cond:"1 · Contado",pagos:[["01 · Billetes y monedas","34.00","—","—"]],
+  tot:{ns:"0.00",ex:"0.00",gr:"34.00",suma:"34.00",desc:"0.00",sub:"34.00",mto:"34.00",iva:"3.91",rete:null,pagar:"34.00"},letras:"TREINTA Y CUATRO 00/100 USD"},
+ {id:"retencion",nom:"Cliente agente de retención, a crédito",
+  exp:"Cliente gran contribuyente marcado como agente de retención: aparecen su NRC y el IVA retenido (campos B). Base sin IVA 100.00, retención 1.00, total a pagar 112.00. Venta a crédito a 30 días: una sola entrada de pago, sin forma de pago y con monto 0.00.",
+  prueba:false,est:"M001 · P001",estInt:"0001 · 01",
+  cg:"C4E8A1B2-5D6F-4A7B-9C0D-1E2F3A4B5C6D",nc:"DTE-01-M001P001-000000000000124",sello:"7F3E9A2C4B1D6E8F0A2B4C6D8E0F1A3B5C7D9E1F",fecha:"18/12/2026",hora:"11:20:03",
+  rec:{nombre:"Distribuidora Nacional, S.A. de C.V.",doc:"36 · NIT · 0614-010190-101-3",nrc:"98765-4",correo:"cuentasporpagar@example.com",tel:"2222-0000",dir:"Boulevard Los Próceres 1200, Antiguo Cuscatlán, La Libertad"},
+  items:[[1,"1","59 · Unidad","SRV-010","Mantenimiento preventivo de equipo de cómputo","113.00","0.00","0.00","0.00","113.00"]],
+  cond:"2 · A crédito",pagos:[["—","0.00","—","01 · Días · 30"]],
+  tot:{ns:"0.00",ex:"0.00",gr:"113.00",suma:"113.00",desc:"0.00",sub:"113.00",mto:"113.00",iva:"13.00",rete:"1.00",pagar:"112.00"},letras:"CIENTO DOCE 00/100 USD"}
+];
+const h=s=>String(s);
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 let q="";const fin=(x,y)=>{q+=`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`};
 for(let y=0;y<25;y++)for(let x=0;x<25;x++){const inF=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inF&&rnd()>.52)q+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
 fin(0,0);fin(18,0);fin(0,18);
-document.querySelectorAll("svg.qr").forEach(s=>s.innerHTML='<rect width="25" height="25" fill="#fff"/>'+q);
-
+const QR='<svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" role="img" aria-label="Código QR de consulta pública"><rect width="25" height="25" fill="#fff"/>'+q+'</svg>';
+const LEY="DOCUMENTO DE PRUEBA, SIN VALIDEZ TRIBUTARIA";
+const totales=c=>{const t=c.tot,a=[["Total de operaciones no sujetas",t.ns],["Total de operaciones exentas",t.ex],["Total de operaciones gravadas",t.gr],["Suma de operaciones",t.suma],["Total de descuentos",t.desc],["Sub total",t.sub],["Monto total de la operación",t.mto],["IVA incluido en ventas gravadas",t.iva]];if(t.rete)a.push(["IVA retenido","−"+t.rete]);return a};
+const corto={"Total de operaciones no sujetas":"Total no sujetas","Total de operaciones exentas":"Total exentas","Total de operaciones gravadas":"Total gravadas","IVA incluido en ventas gravadas":"IVA incluido"};
+const recCampos=r=>[["Nombre",r.nombre],["Documento de identificación",r.doc],r.nrc&&["NRC",r.nrc],r.correo&&["Correo electrónico",r.correo],r.tel&&["Teléfono",r.tel],r.dir&&["Dirección",r.dir]].filter(Boolean);
+function carta(c){
+ const est=c.est.replace(" · "," · punto de venta ")+(c.estInt?` <span class="lbl">(internos: ${c.estInt})</span>`:"");
+ return (c.prueba?`<div class="prueba">${LEY}</div>`:"")+`
+ <div class="top"><div class="em"><div class="logo">${EMISOR.ini}</div><div>
+  <b class="n">${EMISOR.n}</b><div class="rs">${EMISOR.rs}</div></div>
+  <dl class="kv"><dt>NIT</dt><dd class="tn">${EMISOR.nit}</dd><dt>NRC</dt><dd class="tn">${EMISOR.nrc}</dd><dt>Actividad económica</dt><dd>${EMISOR.act}</dd>
+  <dt>Dirección</dt><dd>${EMISOR.dir}. ${EMISOR.dirc}</dd><dt>Teléfono</dt><dd class="tn">${EMISOR.tel}</dd><dt>Correo electrónico</dt><dd>${EMISOR.correo}</dd>
+  <dt>Establecimiento</dt><dd>${est}</dd></dl></div>
+ <section class="dte" aria-label="Datos del DTE"><h2>Documento Tributario Electrónico<span>01 · Factura</span></h2><div class="in">
+  <div><div class="lbl">Código de generación</div><div class="mono">${c.cg}</div></div>
+  <div><div class="lbl">Número de control</div><div class="mono">${c.nc}</div></div>
+  <div><div class="lbl">Sello de recepción</div><div class="mono"><b>${c.sello}</b></div></div>
+  <div class="qrrow">${QR}<dl class="kv"><dt>Fecha de generación</dt><dd class="tn">${c.fecha}</dd><dt>Hora de generación</dt><dd class="tn">${c.hora}</dd>
+  <dt>Modelo de facturación</dt><dd>1 · Previo</dd><dt>Tipo de transmisión</dt><dd>1 · Normal</dd><dt>Moneda</dt><dd>USD</dd><dt>Versión</dt><dd>2</dd></dl></div>
+ </div></section></div>
+ <section class="sec"><h3>Receptor</h3><dl class="rc">${recCampos(c.rec).map(([a,b])=>`<div class="kv"><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></section>
+ <section><dl class="rc rel"><div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div><div class="kv"><dt>Documentos asociados</dt><dd>—</dd></div><div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div></dl></section>
+ <section class="sec"><h3>Detalle</h3><table class="it tn"><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>
+ <tbody>${c.items.map(r=>"<tr>"+[r[0],r[1],r[2],`<span class="cod">${r[3]}</span>${r[4]}`,...r.slice(5)].map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")}</tbody></table></section>
+ <div class="bot"><section class="sec"><h3>Condición de la operación: ${c.cond}</h3>
+  <table class="pg tn"><thead><tr><th>Forma de pago</th><th>Monto</th><th>Referencia</th><th>Plazo y período</th></tr></thead>
+  <tbody>${c.pagos.map(p=>"<tr>"+p.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")}</tbody></table>
+  <p class="letras">Valor en letras: ${c.letras}</p></section>
+ <section class="sec"><h3>Resumen</h3><div class="tot tn">${totales(c).map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join("")}<span class="tp">Total a pagar</span><span class="tp">USD ${c.tot.pagar}</span></div></section></div>
+ <div class="foot"><span>Consulte este documento en admin.factura.gob.sv con el código QR o el código de generación.</span><span>Página 1 de 1</span></div>`;
+}
+function ticket(c){
+ const r=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`;
+ return (c.prueba?`<div class="prueba">${LEY}</div>`:"")+`
+ <div class="c"><div class="logo">${EMISOR.ini}</div><b class="n">${EMISOR.n}</b>${EMISOR.rs}<br>NIT ${EMISOR.nit} · NRC ${EMISOR.nrc}<br>${EMISOR.act}<br>${EMISOR.dir}, ${EMISOR.dirc[0].toLowerCase()+EMISOR.dirc.slice(1)}<br>Tel. ${EMISOR.tel} · ${EMISOR.correo}<br>Establ. y punto de venta: ${c.est}${c.estInt?" (internos: "+c.estInt+")":""}</div>
+ <hr><div class="h">Documento Tributario Electrónico<b>01 · Factura</b></div>
+ <div class="l">Código de generación</div><div class="mono">${c.cg}</div>
+ <div class="l">Número de control</div><div class="mono">${c.nc}</div>
+ <div class="l">Sello de recepción</div><div class="mono"><b>${c.sello}</b></div>
+ ${r("Fecha y hora de generación",c.fecha+" "+c.hora)}${r("Modelo de facturación","1 · Previo")}${r("Tipo de transmisión","1 · Normal")}${r("Versión · moneda","2 · USD")}
+ <hr><div class="st">Receptor</div>${recCampos(c.rec).map(([a,b])=>`<div><span class="l">${a}:</span> ${b}</div>`).join("")}
+ <hr>${r("Documentos relacionados","—")}${r("Documentos asociados","—")}${r("Ventas por cuenta de terceros","—")}
+ <hr><div class="st">Detalle</div>${c.items.map(x=>`<div>${x[0]}. ${x[1]} × ${x[2]} · <span class="mono">${x[3]}</span></div><div>${x[4]}</div>${r("P. unit. "+x[5],"Desc. "+x[6])}${r("No suj. "+x[7]+" · Exe. "+x[8],"Grav. "+x[9])}`).join("<div class='sp'></div>")}
+ <hr><div class="tn">${totales(c).map(([a,b])=>r(corto[a]||a,b)).join("")}<div class="r t"><span>TOTAL A PAGAR</span><span>USD ${c.tot.pagar}</span></div></div>
+ <hr><div class="st">Condición de la operación: ${c.cond}</div>${c.pagos.map(p=>r(p[0]+(p[3]!=="—"?" ("+p[3]+")":""),p[1])).join("")}
+ <div>Valor en letras: ${c.letras}</div>
+ ${QR}<div class="c">Consulte este documento en admin.factura.gob.sv</div>`;
+}
+const fsC=document.getElementById("casos");
+fsC.insertAdjacentHTML("beforeend",CASOS.map((c,i)=>`<label for="c${i}"><input type="radio" name="caso" id="c${i}" value="${i}" ${i?"":"checked"}>${c.nom}</label>`).join(""));
+const pinta=i=>{const c=CASOS[i];document.getElementById("carta").innerHTML=carta(c);document.getElementById("ticket").innerHTML=ticket(c);document.getElementById("explica").textContent=c.exp};
+fsC.addEventListener("change",e=>pinta(+e.target.value));pinta(0);
 const acc=[["Neutro (por omisión)","#2f3338"],["Azul","#1d4e89"],["Verde","#1f6b4f"],["Vino","#7a1f3d"]];
 const fs=document.getElementById("acentos");
 fs.insertAdjacentHTML("beforeend",acc.map(([n,c],i)=>`<label for="a${i}"><input type="radio" name="acc" id="a${i}" value="${c}" ${i?"":"checked"}><span class="sw" style="background:${c}"></span>${n}</label>`).join(""));
 fs.addEventListener("change",e=>document.documentElement.style.setProperty("--acc",e.target.value));
 document.getElementById("bn").addEventListener("change",e=>document.getElementById("vista").classList.toggle("bw",e.target.checked));
-const tabs=[["t-carta","p-carta"],["t-ticket","p-ticket"]];
-tabs.forEach(([t])=>document.getElementById(t).addEventListener("click",()=>tabs.forEach(([b,p])=>{const on=b===t;document.getElementById(b).setAttribute("aria-selected",on);document.getElementById(p).hidden=!on})));
 }
 </script>
 </body>
