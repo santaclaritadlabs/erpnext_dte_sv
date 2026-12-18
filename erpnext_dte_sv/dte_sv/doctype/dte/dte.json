@@ -51,6 +51,7 @@
   "envios",
   "ultimo_envio",
   "version_conector",
+  "documento_validado",
   "motivo_espera",
   "titulo"
  ],
@@ -354,6 +355,14 @@
    "fieldtype": "Data",
    "label": "Versión del conector",
    "read_only": 1
+  },
+  {
+   "fieldname": "documento_validado",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Datos copiados al validar la factura",
+   "read_only": 1,
+   "description": "El JSON que el conector armó al validar la factura, con los datos de la empresa, el cliente, los artículos y la factura de ese momento. El DTE se firma con esta copia: solo cambian el número de control, el código de generación y la hora."
   },
   {
    "fieldname": "motivo_espera",

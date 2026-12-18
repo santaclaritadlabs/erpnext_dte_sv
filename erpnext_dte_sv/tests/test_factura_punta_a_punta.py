@@ -116,6 +116,32 @@ class TestPuntaAPunta(PruebaFactura):
 		si.reload()
 		self.assertEqual((si.dte_estado, si.dte_numero_control), ("Procesado", dte.numero_control))
 
+	def test_el_dte_se_firma_con_la_copia_tomada_al_validar(self):
+		si = self.validada()
+		copia = fe.leer(frappe.db.get_value("DTE", si.dte, "documento_validado"))
+		# Cambios en la empresa, el cliente y el artículo después de validar no llegan al DTE.
+		nombre = frappe.db.get_value("Company", EMPRESA, "company_name")
+		tipo = frappe.db.get_value("Item", si.items[0].item_code, "dte_tipo_item")
+		frappe.db.set_value("Company", EMPRESA, "company_name", "Otra Razón Social")
+		frappe.db.set_value("Customer", si.customer, "customer_name", "Otro Cliente")
+		frappe.db.set_value("Item", si.items[0].item_code, "dte_tipo_item", None)
+		try:
+			with mh():
+				emision.emitir(si.dte)
+		finally:
+			frappe.db.set_value("Company", EMPRESA, "company_name", nombre)
+			frappe.db.set_value("Customer", si.customer, "customer_name", si.customer_name)
+			frappe.db.set_value("Item", si.items[0].item_code, "dte_tipo_item", tipo)
+			frappe.db.commit()
+		dte = frappe.get_doc("DTE", si.dte)
+		self.assertEqual(dte.estado, "Procesado")
+		firmado = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		for parte in ("emisor", "receptor", "cuerpoDocumento", "resumen"):
+			self.assertEqual(fe.compacto(firmado[parte]), fe.compacto(copia[parte]))
+		self.assertEqual(firmado["identificacion"]["numeroControl"], dte.numero_control)
+		self.assertTrue(frappe.get_all("Bitacora DTE", filters={"dte": dte.name, "tipo": "Generación",
+			"detalle": ["like", "%copia_sha256%"]}))
+
 	def test_rechazo_y_correccion_con_el_mismo_codigo(self):
 		si = self.validada()
 		rechazo = Recepcion("RECHAZADO", "020", "[resumen.totalPagar] CALCULO INCORRECTO")

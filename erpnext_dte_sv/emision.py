@@ -2,6 +2,7 @@
 transmisión, consulta, corrección de un rechazo y cancelación."""
 
 import datetime
+import hashlib
 import json
 import re
 import uuid
@@ -73,6 +74,20 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	return documento, contenido, avisos
 
 
+def desde_copia(copia, ident):
+	"""(documento, bytes) desde la copia tomada al validar la factura, con la identificación de la emisión."""
+	if not copia:
+		frappe.throw("DTE-JSON-01: El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
+			"y corrígela (amend) para que el conector tome una copia nueva.", lectura.FaltaDato, title="Facturación electrónica (MH)")
+	documento = fe.leer(copia)
+	documento["identificacion"].update(ident)
+	contenido = fe.compacto(documento)
+	problemas = validacion.revisar(contenido, lectura.catalogos())
+	if problemas:
+		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
+	return documento, contenido
+
+
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
 	datos.error(fe.error_tipo(inv.dte_tipo_dte, plural(inv.dte_tipo_dte)), "Facturación electrónica (MH)")
@@ -86,8 +101,10 @@ def antes_de_validar(inv):
 	datos.error(fe.error_pagos(condicion, lectura.total_factura(inv), lectura.saldo(inv), dias,
 		lectura.D(inv.get("base_write_off_amount"))))
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
-	documento, _, avisos = armar(inv, identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
+	documento, contenido, avisos = armar(inv, identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
 		inv.company, inv.dte_establecimiento, inv.dte_punto_venta)
+	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
+	inv.flags.dte_documento_validado = contenido.decode()
 	r = documento["resumen"]
 	datos.error(fe.error_receptor(r["montoTotalOperacion"], documento["receptor"], inv.customer_name))
 	agente = frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")
@@ -190,7 +207,7 @@ def al_validar(inv):
 		anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
 		escribir(nombre, estado=PENDIENTE, documento=inv.name, facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
 			fecha_emision=getdate(inv.posting_date), hora_emision=ahora.strftime("%H:%M:%S"), validado_por=frappe.session.user,
-			situacion="Corrección pendiente de transmitir.", motivo_espera=None)
+			situacion="Corrección pendiente de transmitir.", motivo_espera=None, documento_validado=_copia(inv))
 		bitacora.anotar("Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from})
 	else:
 		nombre = crear(inv, ahora)
@@ -203,9 +220,17 @@ def al_validar(inv):
 	frappe.db.after_commit.add(lambda: encolar(nombre))
 
 
-def crear(inv, ahora, documento=None):
+def _copia(inv):
+	copia = inv.flags.dte_documento_validado
+	if not copia:
+		frappe.throw("DTE-JSON-01: No se tomó la copia de los datos del DTE al validar la factura.", lectura.FaltaDato)
+	return copia
+
+
+def crear(inv, ahora, documento=None, copia=None):
 	"""Registro DTE nuevo, Pendiente, con un código de generación nuevo (RF-002)."""
 	codigo = str(uuid.uuid4()).upper()
+	copia = copia or _copia(inv)
 	emisor = frappe.db.get_value("Emisor DTE", inv.company, ["ambiente"], as_dict=True)
 	frappe.flags.dte_conector = True
 	try:
@@ -217,13 +242,14 @@ def crear(inv, ahora, documento=None):
 			"establecimiento": inv.dte_establecimiento, "punto_de_venta": inv.dte_punto_venta,
 			"validado_por": frappe.session.user, "correo_receptor": inv.get("contact_email"), "envios": 0,
 			"copia_externa": None, "situacion": "Pendiente de transmitir.",
-			"titulo": f"FE · Pendiente · {inv.customer_name}", **_ajustes(inv.dte_punto_venta),
+			"titulo": f"FE · Pendiente · {inv.customer_name}", "documento_validado": copia, **_ajustes(inv.dte_punto_venta),
 		}).insert(ignore_permissions=True)
 	finally:
 		frappe.flags.dte_conector = False
 	frappe.db.set_value(inv.doctype, inv.name, {"dte_estado": PENDIENTE, "dte_situacion": "Pendiente de transmitir."},
 		update_modified=False)
-	bitacora.anotar("Generación", inv.company, codigo, detalle={"factura": [inv.doctype, inv.name]})
+	bitacora.anotar("Generación", inv.company, codigo, detalle={"factura": [inv.doctype, inv.name],
+		"copia_sha256": hashlib.sha256(copia.encode()).hexdigest()})
 	return codigo
 
 
@@ -349,7 +375,8 @@ class _Fin(Exception):
 def _armar_firmar_y_guardar(nombre, usuario):
 	# 3. Bloqueo del DTE.
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "documento_tipo", "documento", "numero_control",
-		"fecha_emision", "hora_emision", "corregir_hasta", "establecimiento", "punto_de_venta", "envios", "tipo_dte"],
+		"fecha_emision", "hora_emision", "corregir_hasta", "establecimiento", "punto_de_venta", "envios", "tipo_dte",
+		"documento_validado"],
 		as_dict=True, for_update=True)
 	if dte.estado != PENDIENTE:
 		raise _Fin
@@ -368,10 +395,10 @@ def _armar_firmar_y_guardar(nombre, usuario):
 		_corregida_vencida(nombre, inv, dte)
 		raise _Fin
 	codigo_amb = AMBIENTES[dte.ambiente]
-	# 5. Armado y validación, con el número que corresponda.
+	# 5. Armado y validación desde la copia tomada al validar la factura, con el número que corresponda.
 	try:
-		armar(inv, identificacion_de_muestra(codigo_amb, dte.fecha_emision, str(dte.hora_emision)), dte.empresa,
-			dte.establecimiento, dte.punto_de_venta)
+		desde_copia(dte.documento_validado, identificacion_de_muestra(codigo_amb, str(getdate(dte.fecha_emision)),
+			_hora(dte.hora_emision).strftime("%H:%M:%S")))
 	except frappe.ValidationError as e:
 		raise _Espera(str(e), _destinatarios_con_quien_valido(nombre))
 	numero = dte.numero_control
@@ -383,7 +410,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	ident = {"ambiente": codigo_amb, "numeroControl": numero, "codigoGeneracion": nombre,
 		"fecEmi": str(getdate(dte.fecha_emision)), "horEmi": _hora(dte.hora_emision).strftime("%H:%M:%S")}
 	try:
-		documento, contenido, _ = armar(inv, ident, dte.empresa, dte.establecimiento, dte.punto_de_venta)
+		documento, contenido = desde_copia(dte.documento_validado, ident)
 	except frappe.ValidationError as e:
 		raise _Espera(str(e), _destinatarios_con_quien_valido(nombre))
 	# 7. Firma.
@@ -426,7 +453,7 @@ def _corregida_vencida(nombre, inv, dte):
 	"""El rechazo corregido llegó al trabajo después de «Corregir hasta»: vuelve a Rechazado y se emite uno nuevo."""
 	escribir(nombre, estado=RECHAZADO, situacion="Rechazado por el MH. El plazo para corregirlo con el mismo código venció.",
 		corregir_hasta=None)
-	nuevo = crear(inv, ahora_sv())
+	nuevo = crear(inv, ahora_sv(), copia=dte.documento_validado)
 	escribir(nombre, dte_nuevo=nuevo)
 	frappe.db.set_value(inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False)
 	frappe.db.after_commit.add(lambda: encolar(nuevo))

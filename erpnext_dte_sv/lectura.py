@@ -60,7 +60,7 @@ def emisor(empresa, establecimiento, punto_de_venta):
 	return {
 		"nit": solo_digitos(c.tax_id),
 		"nrc": solo_digitos(c.dte_nrc),
-		"nombre": fe.texto(c.company_name),  # la razón social se lee al armar el DTE, nunca se copia
+		"nombre": fe.texto(c.company_name),  # razón social al validar la factura; queda en la copia del DTE
 		"codActividad": cod,
 		"descActividad": desc,
 		"nombreComercial": fe.texto(c.dte_nombre_comercial) or None,
