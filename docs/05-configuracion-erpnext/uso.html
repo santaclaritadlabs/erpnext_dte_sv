@@ -12,7 +12,7 @@
 <main>
 <p class="overline">Configuración de ERPNext</p>
 <h1>Uso diario</h1>
-<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+<p class="nota"><strong>En desarrollo.</strong> La emisión de la Factura (01), la caja, el rechazo y su corrección, la cancelación, la consulta y el reenvío ya están construidos (<a href="../specs/factura-punta-a-punta.html">ESP-007</a>). La invalidación y la contingencia todavía son diseño previsto. El conector aún no se usa en Producción.</p>
 
 <h2>Emitir un DTE</h2>
 <ol>
@@ -34,10 +34,10 @@
 <h2>Consultar el estado</h2>
 <p>Si el MH no respondió a tiempo, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
 
-<h2>Invalidar un DTE</h2>
+<h2>Invalidar un DTE (diseño previsto)</h2>
 <p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con el evento de invalidación, dentro de los plazos que fija la normativa. Se hace desde la factura indicando el motivo y, si corresponde, el DTE que la reemplaza. Al confirmarse, la factura se cancela en ERPNext.</p>
 
-<h2>Contingencia</h2>
+<h2>Contingencia (diseño previsto)</h2>
 <p>Si el MH no responde después de los reintentos configurados, el conector marca el DTE como emitido en contingencia, se lo entrega al receptor y lo transmite en cuanto el servicio vuelve, junto con el evento de contingencia que exige el MH. Las facturas pendientes se ven en una lista para darles seguimiento.</p>
 
 <h2>Reenviar al receptor</h2>
