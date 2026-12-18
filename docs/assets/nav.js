@@ -35,6 +35,7 @@ const NAV = [
     { titulo: "App y configuración del emisor", href: "specs/app-y-configuracion.html" },
     { titulo: "Firma y autenticación", href: "specs/firma-y-autenticacion.html" },
     { titulo: "Factura de punta a punta", href: "specs/factura-punta-a-punta.html" },
+    { titulo: "Maqueta de la representación gráfica", href: "specs/maqueta-representacion-grafica.html" },
   ]},
 ];
 
