@@ -75,7 +75,7 @@
 <li>Cambia el documento de las ventas de caja en POS Settings, coordinado con el administrador DTE (sección 5).</li>
 <li>Recibe los avisos de fallas que se resuelven en el servidor; los administradores DTE reciben copia.</li>
 </ul>
-<p>El rol <strong>System Manager</strong> solo puede leer el Emisor DTE en los formularios, pero Frappe le permite leer por la API cualquier contraseña guardada en el sitio. Tener ese rol equivale a tener acceso a las contraseñas y al certificado, así que debe darse a pocas personas. La segunda llave, guardada fuera del sitio (ver abajo), cierra ese acceso.</p>
+<p>Nadie, ni el System Manager, puede leer las contraseñas, el certificado ni el token desde el formulario o la API: el conector rechaza esa lectura para el Emisor DTE con cualquier rol. Aun así, el rol System Manager configura todo el conector, así que debe darse a pocas personas.</p>
 
 <h3>Protección adicional de las credenciales (opcional)</h3>
 <p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el administrador elige una de estas opciones (RNF-058).</p>
