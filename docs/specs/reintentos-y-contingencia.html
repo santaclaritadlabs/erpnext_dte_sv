@@ -46,7 +46,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Emisión durante la contingencia: DTE nuevos con modelo diferido y tipo de transmisión 2, y regeneración única del DTE que agotó los reintentos (RNF-023). Entrega al cliente sin sello, por correo o impresa.</td><td>Entrega por WhatsApp Business o enlace de descarga (parte posterior), como en ESP-007.</td></tr>
 <tr><td>Prueba de conexión periódica mientras dura la contingencia, y fin automático al volver el servicio.</td><td>—</td></tr>
 <tr><td>Informe técnico cuando la contingencia supera tres días: aviso, formato imprimible y confirmación antes del evento (RF-134). El conector no presenta el informe: lo presenta la empresa ante el MH.</td><td>—</td></tr>
-<tr><td>Consulta previa, Evento de Contingencia por punto de venta, lotes de hasta 100 DTE, consulta de cada lote y entrega de la versión con sello.</td><td>Lotes de facturación cíclica con horario de recepción (RNF-025): no son contingencia; llegan cuando un emisor los pida.</td></tr>
+<tr><td>Una contingencia por emisor y ambiente, que se informa con un Evento de Contingencia por punto de venta. Consulta previa, lotes de hasta 100 DTE, consulta de cada lote y entrega de la versión con sello.</td><td>Lotes de facturación cíclica con horario de recepción (RNF-025): no son contingencia; llegan cuando un emisor los pida.</td></tr>
 <tr><td>Plazos de 24 horas (evento y corrección del evento) y 72 horas (lotes), avisos antes de vencer, detención al vencer y registro de la prórroga que autorice el MH (RF-138).</td><td>Plazos en días hábiles de invalidación, retorno y notas (RF-016, RF-122): parte de invalidación.</td></tr>
 <tr><td>Las reglas de contingencia para la factura (01), único tipo que emite el conector hasta ahora. Las reglas se escriben para cualquier tipo: la lista de tipos que admiten contingencia viaja con el conector.</td><td>Los tipos que no admiten contingencia (CLE, DCLE, CDE) y el orden entre documentos que se refieren a otros: llegan con esos tipos (parte f). Invalidar un DTE emitido en contingencia: parte de invalidación.</td></tr>
 <tr><td>Campos nuevos del responsable del establecimiento, que el evento exige.</td><td>—</td></tr>
@@ -136,7 +136,7 @@ dos veces?"}
 <p>Cada consulta y cada reenvío quedan en la bitácora con la hora y el resultado (RNF-052).</p>
 
 <h2 id="contingencia">La contingencia</h2>
-<p>Una contingencia es un período en que el emisor no puede transmitir al MH por fuerza mayor (NCT 13.2). Se guarda en un registro nuevo, <strong>Contingencia DTE</strong>, uno por Emisor DTE y ambiente: una caída del MH afecta a todas las cajas y establecimientos de la empresa a la vez. Solo puede haber una contingencia abierta por emisor y ambiente.</p>
+<p>Una contingencia es un período en que el emisor no puede transmitir al MH por fuerza mayor (NCT 13.2). Se guarda en un registro nuevo, <strong>Contingencia DTE</strong>, uno por Emisor DTE y ambiente: una caída del MH afecta a todas las cajas y establecimientos de la empresa a la vez. Solo puede haber una contingencia abierta por emisor y ambiente. No se activa por caja: todas las cajas transmiten desde el mismo servidor de ERPNext, y si el servidor no llega al MH, ninguna llega. El reparto por punto de venta ocurre solo al informar, en el <a href="#evento">Evento de Contingencia</a>.</p>
 
 <h3 id="inicio">Inicio de la contingencia</h3>
 <table>
