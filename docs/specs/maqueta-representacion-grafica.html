@@ -90,6 +90,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 .ticket .mono{font-size:calc(11px*var(--fs))}
 .ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
 .ticket .qr{width:var(--qr);height:var(--qr);margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(50px*var(--fs)),1fr));gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
 .ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
 .ticket .ih{font-weight:600}
 .ajustes select{min-height:44px;font:inherit;padding:0 10px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:8px;background:light-dark(#fff,#26282b);color:inherit}
@@ -270,7 +271,9 @@ function ticket(c){
  ${IDENT(c).map(([a,b])=>v(a,b)).join("")}
  <hr><div class="st">Receptor</div>${recCampos(c.rec).map(([a,b])=>v(a,b)).join("")}
  <hr>${r("Documentos relacionados","—")}${r("Documentos asociados","—")}${r("Ventas por cuenta de terceros","—")}
- <hr><div class="st">Cuerpo del documento (detalle)</div>${c.items.map(x=>`<div class="it"><div class="ih">N.º de ítem ${x[0]}</div>${v("Código",`<span class="mono">${x[3]}</span>`)}${v("Descripción",x[4])}${v("Cantidad",x[1])}${v("Unidad de medida",x[2])}${r("Precio unitario",x[5])}${r("Descuento por ítem",x[6])}${r("Ventas no sujetas",x[7])}${r("Ventas exentas",x[8])}${r("Ventas gravadas",x[9])}</div>`).join("")}
+ <hr><div class="st">Cuerpo del documento (detalle)</div>
+ <div class="th"><div>N.º de ítem · Cantidad · Unidad de medida · Código · Descripción</div><div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div></div>
+ ${c.items.map(x=>`<div class="ti"><div>${x[0]} · ${x[1]} · ${x[2]} · <span class="mono">${x[3]}</span> ${x[4]}</div><div class="n5 tn">${x.slice(5).map(y=>`<span>${y}</span>`).join("")}</div></div>`).join("")}
  <hr><div class="st">Condición de la operación: ${c.cond}</div>${c.pagos.map(p=>`<div class="it">${r("Forma de pago",p[0])}${r("Monto",p[1])}${p[2]!=="—"?v("Referencia",p[2]):""}${p[3]!=="—"?v("Plazo y período",p[3]):""}</div>`).join("")}
  ${c.credito?`<div>${c.credito}</div>`:""}${v("Valor en letras",c.letras)}
  <hr><div class="st">Resumen</div><div class="tn">${totales(c).map(([a,b])=>r(a,b)).join("")}<div class="r t"><span>Total a pagar</span><span>USD ${c.tot.pagar}</span></div></div>
