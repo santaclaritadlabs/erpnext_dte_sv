@@ -497,7 +497,11 @@ flowchart TD
 <h2 id="abiertos">Puntos abiertos</h2>
 <ul>
 
-<li><strong>Respuesta real a credenciales incorrectas</strong>: se confirma en el paso 8 de la prueba de aceptación. Si el MH responde algo que la clasificación no prevé, se ajusta esta especificación antes del código.</li>
+<li><strong>Qué responde de verdad el MH cuando las credenciales están mal.</strong>
+<p>Lo que se sabe: el Manual Tecnológico (MT 4.1) muestra dos ejemplos, uno con HTTP 200 y status «ERROR», y otro con «Unauthorized». No se probó con las credenciales reales de un emisor porque cada intento fallido cuenta para que el MH bloquee a ese usuario de la API (MT 1.1).</p>
+<p>Por qué importa: el conector decide qué hacer según la respuesta (ver <a href="#autenticacion">Respuestas de la autenticación</a>). Si el MH respondiera a una contraseña equivocada con algo que el conector clasifica como «Sin respuesta», por ejemplo un HTTP 500, el conector no bloquearía al emisor: lo seguiría intentando en cada envío con la contraseña equivocada hasta que el MH bloquee al usuario de la API. La empresa tendría que pedir al MH que lo desbloquee.</p>
+<p>Cómo se cierra: en el paso 8 de la prueba de aceptación se intenta autenticar con un usuario que no existe (NIT 00000000000000), que no pertenece a nadie y no puede bloquear a nadie. Si el MH responde como dice el manual, este punto se cierra sin cambios. Si responde distinto, la clasificación se ajusta en esta especificación antes de escribir el código.</p>
+<p>Límite de esa prueba: un usuario que no existe puede recibir una respuesta distinta a la de una contraseña equivocada de un usuario real. Por eso la clasificación ya trata como «Credenciales rechazadas» toda respuesta del MH sin token que no sea una falla clara del servidor del MH: ante la duda, el conector para y avisa en vez de seguir intentando.</p></li>
 </ul>
 
 </main>
