@@ -4,7 +4,7 @@ import time
 
 import frappe
 from frappe.model.document import Document
-from frappe.utils import format_date, get_fullname, get_link_to_form, getdate, nowdate, today
+from frappe.utils import get_fullname, get_link_to_form, getdate, today
 
 from erpnext_dte_sv import conexion, datos, llaves
 from erpnext_dte_sv.reglas import configuracion as reglas
@@ -152,7 +152,7 @@ class EmisorDTE(Document):
 		datos.error(prot.error_riesgo(self.proteccion, anterior, self.acepto_riesgo))
 		aceptada_antes = antes and antes.proteccion == prot.NINGUNA and antes.acepto_riesgo
 		if self.proteccion == prot.NINGUNA and self.acepto_riesgo and not aceptada_antes:
-			self.riesgo_aceptado = f"Aceptado por {usuario} el {format_date(nowdate())}"
+			self.riesgo_aceptado = f"Aceptado por {usuario} el {firma.fecha(time.time())}"
 			self._avisar(prot.aviso_riesgo_aceptado(usuario, self.empresa))
 		elif not self.acepto_riesgo:
 			self.riesgo_aceptado = None
@@ -259,7 +259,7 @@ class EmisorDTE(Document):
 			self.set("contrasena_llave" + s, "*" * 10)
 			if archivo:
 				conexion.guardar(self.name, "certificado" + s, base64.b64encode(contenido).decode(), llave)
-				self.set("certificado_cargado" + s, firma.resumen(cert, format_date(nowdate()), archivo[0]))
+				self.set("certificado_cargado" + s, firma.resumen(cert, firma.fecha(time.time()), archivo[0]))
 				self.set(f"certificado_vence_{a}", firma.fecha_de_vencimiento(cert))
 				self.set(f"aviso_vencimiento_{a}", None)
 
