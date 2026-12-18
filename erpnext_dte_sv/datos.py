@@ -29,14 +29,43 @@ def tiene_cajas(empresa):
 	return bool(frappe.db.exists("POS Profile", {"company": empresa, "disabled": 0}))
 
 
-def administradores():
-	return frappe.get_all(
-		"Has Role",
-		filters={"role": ROL, "parenttype": "User", "parent": ["not in", ["Administrator", "Guest"]]},
-		pluck="parent",
-		distinct=True,
-		order_by="parent",
+def _con_rol(rol):
+	"""Usuarios habilitados con el rol, sin Administrator: no es una persona y nadie lee sus avisos."""
+	has_role = frappe.qb.DocType("Has Role")
+	user = frappe.qb.DocType("User")
+	return (
+		frappe.qb.from_(has_role)
+		.join(user)
+		.on(user.name == has_role.parent)
+		.select(has_role.parent)
+		.distinct()
+		.where((has_role.role == rol) & (has_role.parenttype == "User") & (user.enabled == 1))
+		.where(has_role.parent.notin(["Administrator", "Guest"]))
+		.orderby(has_role.parent)
+		.run(pluck=True)
 	)
+
+
+def administradores():
+	return _con_rol(ROL)
+
+
+def tecnicos():
+	return _con_rol("System Manager")
+
+
+def administradores_y_tecnicos():
+	return sorted(set(administradores()) | set(tecnicos()))
+
+
+def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
+	"""Notificación dentro de ERPNext a cada usuario y una entrada en el registro de errores de Frappe."""
+	for usuario in usuarios:
+		frappe.get_doc({
+			"doctype": "Notification Log", "for_user": usuario, "type": "Alert", "subject": asunto,
+			"email_content": texto, "document_type": doctype, "document_name": nombre,
+		}).insert(ignore_permissions=True)
+	frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
 def hay_numeros_en_el_ano(empresa, ano):

@@ -2,6 +2,8 @@
 
 import frappe
 
+from erpnext_dte_sv import datos
+
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA, PI, SI, PruebaDTE, direccion, emisor, establecimiento, mensaje, punto_de_venta,
 )
@@ -61,9 +63,9 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 				guardar(ajustes)
 			self.assertEqual(
 				mensaje(cm),
-				f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}. Pide a un administrador "
-				"DTE (test@example.com) que agregue «01 · Factura desde factura de punto de venta» en sus Emisor DTE "
-				"y vuelve a intentarlo.",
+				f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}. Pide al técnico "
+				f"(System Manager: {', '.join(datos.tecnicos())}) que agregue «01 · Factura desde factura de punto de "
+				"venta» en sus Emisor DTE y vuelve a intentarlo.",
 			)
 		# con las dos filas a la vez, el cambio se guarda sin ventana sin servicio
 		em = frappe.get_doc("Emisor DTE", EMPRESA)
