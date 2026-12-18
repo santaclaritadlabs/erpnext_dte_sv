@@ -270,3 +270,10 @@ class TestAlValidar(PruebaFactura):
 		for campo in fe.FIJOS:
 			self.assertIn(campo, html)
 		self.assertIn("fe-f-v2.json", html)
+		self.assertIn("Chrome que genera los PDF", html)
+
+	def test_version_de_chrome_admitida_o_no(self):
+		self.assertIn("admitida", impresion.texto_chrome("158.0.8127.88"))
+		self.assertIn("NO admitida", impresion.texto_chrome("140.0.1.2"))
+		self.assertIn("No se encontró", impresion.texto_chrome(None))
+		self.assertRegex(impresion.version_chrome() or "", r"^\d+\.\d+\.\d+\.\d+$")

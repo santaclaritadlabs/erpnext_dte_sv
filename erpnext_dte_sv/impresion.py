@@ -4,6 +4,10 @@
 import datetime
 import hashlib
 import os
+import platform
+import re
+import shutil
+import subprocess
 
 import frappe
 from markupsafe import Markup, escape
@@ -28,6 +32,12 @@ DOCUMENTOS_MH = (
 	("Catálogos del sistema de transmisión (XLSX)", "1.1", "e86d7edc503d876564cd2bf9b251fb100f838199330c0c513048f4075669b2c6"),
 )
 PAGINA_MH = "https://factura.gob.sv"
+# Las dos versiones de Chrome que admite esta versión del conector para generar el PDF; el técnico elige una.
+# Admitir otra versión es sacar otra versión del conector.
+CHROME_ADMITIDOS = {
+	"133.0.6943.35": "la que trae ERPNext (la única en Frappe Cloud); la FE de referencia pesa unos 150 KB",
+	"158.0.8127.88": "Chrome for Testing declarado en chromium_path; la FE de referencia pesa unos 55 KB",
+}
 
 ARCHIVOS_APP = (("Esquema de la Factura", "fe-f-v2.json", "2", "esquemas/fe-f-v2.json"),
 	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"))
@@ -96,15 +106,37 @@ def valores(empresa=None):
 			("Copia externa", "reintento cada hora, aviso a las 24 h"), ("Bitácora", "verificación diaria"),
 			("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}")]),
 	]
-	impresion = []
+	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
 		impresion.append(("Leyenda de documento interno", f"Otra app ({otra}) controla la impresión: la "
 			"leyenda de documento interno no aparece. Reinstale el conector después de esa app."))
 	impresion += [(f"Formato «{n}»", "Este formato no lleva la leyenda de documento interno.") for n in sin_leyenda()]
-	if impresion:
-		grupos.append(("Impresión", impresion))
+	grupos.append(("Impresión", impresion))
 	return grupos
+
+
+def version_chrome():
+	"""Versión del Chrome que usa Frappe para los PDF: el de chromium_path o el que descarga ERPNext en el bench."""
+	from frappe.utils.print_utils import EXECUTABLE_PATHS
+
+	ruta = shutil.which(frappe.get_common_site_config().get("chromium_path", "")) or os.path.join(
+		frappe.utils.get_bench_path(), "chromium", *EXECUTABLE_PATHS.get(platform.system().lower(), []))
+	try:
+		salida = subprocess.run([ruta, "--version"], capture_output=True, text=True, timeout=10).stdout
+	except (OSError, subprocess.SubprocessError):
+		return None
+	encontrada = re.search(r"\d+\.\d+\.\d+\.\d+", salida)
+	return encontrada.group() if encontrada else None
+
+
+def texto_chrome(version):
+	if not version:
+		return "No se encontró el Chrome que genera los PDF. Revise chromium_path en la configuración del bench."
+	if version in CHROME_ADMITIDOS:
+		return f"{version}: admitida, {CHROME_ADMITIDOS[version]}."
+	return (f"{version}: NO admitida por este conector; los PDF pueden salir distintos o más pesados. "
+		f"Use una de las dos admitidas: {' o '.join(CHROME_ADMITIDOS)}.")
 
 
 def sin_leyenda():
