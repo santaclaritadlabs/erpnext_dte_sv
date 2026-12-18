@@ -157,7 +157,8 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <thead><tr><th>Actor</th><th>Tipo</th><th>Quién es</th></tr></thead>
 <tbody>
 <tr><td>Usuario de facturación</td><td>Principal</td><td>Quien registra las operaciones en ERPNext y valida los documentos que generan DTE: un vendedor, un cajero, otra aplicación que usa la API de ERPNext o un agente de IA con permisos de ERPNext. Indica el tipo de DTE de cada operación.</td></tr>
-<tr><td>Usuario administrador</td><td>Principal</td><td>Quien administra el conector en el emisor, por ejemplo el contador, el encargado fiscal o el administrador del sistema de ERPNext: configura el conector, atiende contingencias y avisos, y audita lo procesado. En el sistema es el rol «Administrador DTE». Puede realizar también los casos del usuario de facturación.</td></tr>
+<tr><td>Usuario administrador</td><td>Principal</td><td>Quien administra el conector en el emisor, por ejemplo el contador o el encargado fiscal: configura el conector, atiende contingencias y avisos, y audita lo procesado. En el sistema es el rol «Administrador DTE». Puede realizar también los casos del usuario de facturación.</td></tr>
+<tr><td>Técnico</td><td>De apoyo</td><td>Quien instala y opera el sitio de ERPNext, por ejemplo el implementador o el área de TI. En el sistema es el rol «System Manager» de ERPNext. Instala la app, asigna el rol «Administrador DTE», prepara la protección adicional de las credenciales, autoriza el sitio después de una migración y recibe los avisos de fallas que se resuelven en el servidor. No inicia ningún caso de uso del diagrama, por eso no se dibuja.</td></tr>
 <tr><td>Planificador</td><td>Principal</td><td>Las tareas programadas del sitio de ERPNext. Inician los casos que dependen del tiempo y no de una persona: reintentos, consultas de estado, regularización de contingencias y avisos de plazos.</td></tr>
 <tr><td>Sistema de Transmisión del MH</td><td>Secundario</td><td>Servicios del Ministerio de Hacienda que autentican, reciben, sellan, invalidan y responden consultas.</td></tr>
 <tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía el JSON firmado y la representación gráfica, o le ofrece un enlace de descarga de acceso exclusivo.</td></tr>
@@ -340,7 +341,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <li>El administrador registra NIT, NRC, actividad económica, establecimientos, puntos de venta y el alcance del correlativo.</li>
 <li>Carga las credenciales API, el certificado y la contraseña de la llave privada; el conector los guarda cifrados y no los vuelve a mostrar.</li>
 <li>Elige el ambiente (pruebas o producción) y los tipos de DTE autorizados.</li>
-<li>Configura el documento de origen de cada tipo, la correspondencia con los catálogos del MH, el medio de entrega y el rol que recibe los avisos.</li>
+<li>Configura el documento de origen de cada tipo, la correspondencia con los catálogos del MH, y el medio de entrega.</li>
 <li>El conector verifica la autenticación ante el MH.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
@@ -393,19 +394,20 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 
 <h3 id="cu-11">CU-11 Recibir avisos de plazos</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Planificador (principal); usuario administrador, que recibe los avisos.</dd>
+<dt>Actores</dt><dd>Planificador (principal); usuario administrador y técnico, que reciben los avisos.</dd>
 <dt>Objetivo</dt><dd>Enterarse antes de que venza un plazo del MH o una credencial.</dd>
 <dt>Disparador</dt><dd>Revisión periódica del planificador.</dd>
 </dl>
 <p><strong>Flujo principal</strong></p>
 <ol>
 <li>El planificador revisa los plazos de cada documento (corrección de rechazo, invalidación, retorno, notas, contingencia, DCLE relacionado sin sello, Operaciones Especiales) y el vencimiento de la contraseña API y del certificado.</li>
-<li>Envía un aviso al rol configurado antes de cada vencimiento.</li>
+<li>Envía un aviso a los usuarios activos con el rol «Administrador DTE» antes de cada vencimiento.</li>
 <li>El administrador consulta el reporte de plazos próximos a vencer.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
 <li>1a. Contingencia de más de tres días: aviso del Informe Técnico (CU-05).</li>
+<li>1b. Falla que solo se resuelve en el servidor (por ejemplo, la llave de cifrado de las credenciales no está disponible o la zona horaria del sitio no es la de El Salvador): el aviso va a los usuarios activos con el rol «System Manager», con copia a los administradores DTE para que sepan por qué no se transmite.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-011, RF-016, RF-134, RF-138, RF-172.</p>
 

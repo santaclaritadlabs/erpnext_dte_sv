@@ -62,11 +62,12 @@ td small,th small{color:var(--sc-muted,inherit)}
 <thead><tr><th>Registro</th><th>Administrador DTE</th><th>System Manager</th><th>Quien factura <small>(Accounts User, Sales User)</small></th><th>Resto de usuarios del escritorio</th></tr></thead>
 <tbody>
 <tr><td>Emisor DTE</td><td>Crear, leer, modificar</td><td>Leer</td><td>—</td><td>—</td></tr>
-<tr><td>Establecimiento DTE, Punto de venta DTE</td><td>Crear, leer, modificar</td><td>Leer</td><td>Leer</td><td>—</td></tr>
-<tr><td>Correlativo DTE</td><td>Leer; crear solo para fijar el punto de partida (ver <a href="#correlativo">Correlativo</a>)</td><td>Leer</td><td>—</td><td>—</td></tr>
+<tr><td>Establecimiento DTE, Punto de venta DTE</td><td>Crear, leer, modificar; borrar solo si nada lo usa (ver abajo)</td><td>Leer</td><td>Leer</td><td>—</td></tr>
+<tr><td>Correlativo DTE</td><td>Leer; crear y corregir solo para fijar el punto de partida, antes de que el conector asigne números (ver <a href="#correlativo">Correlativo</a>)</td><td>Leer</td><td>—</td><td>—</td></tr>
 <tr><td>Catálogos del MH</td><td>Leer</td><td>Leer</td><td>Leer</td><td>Leer</td></tr>
 </tbody>
 </table>
+<p>Algunos datos que el conector usa se guardan en registros de ERPNext que el rol Administrador DTE no modifica: el NRC y la actividad económica en la empresa, el tributo del MH en las cuentas, la forma de pago del MH en los modos de pago y la unidad del MH en las unidades de medida. Para completarlos, quien tenga el rol Administrador DTE recibe además los roles Accounts Manager e Item Manager de ERPNext (ver <a href="../05-configuracion-erpnext/instalacion.html#quien-configura">Instalación</a>).</p>
 <p>Nadie borra un Emisor DTE: se desactiva. Un establecimiento o un punto de venta se borra solo si no lo usa ninguna factura, ni siquiera una cancelada, ningún punto de venta, ningún correlativo ni ningún DTE; si ya se usó, solo se desactiva, y uno desactivado no se ofrece en las listas ni se acepta por la API. Así un DTE emitido siempre conserva la configuración con la que se emitió. Nadie crea, modifica ni borra un catálogo desde la interfaz o la API: solo la app los actualiza.</p>
 
 <h2 id="catalogos">Catálogos del MH</h2>
