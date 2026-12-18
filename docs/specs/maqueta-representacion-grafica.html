@@ -32,9 +32,9 @@ h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
 
 /* Hoja carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 1 mm = 3.78 px. 9.5 pt = 12.7 px */
 #carta{display:flex;flex-direction:column;gap:24px;--m:38px;--fs:1}
-.paper{width:816px;height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:var(--m);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(12.7px*var(--fs));line-height:1.3;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.paper{width:816px;height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:var(--m);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(12.7px*var(--fs));line-height:1.3;display:flex;flex-direction:column;gap:8px}
 .paper .prueba{font-size:calc(17px*var(--fs));padding:5px}
-.pbody{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.pbody{flex:1;min-height:0;overflow:visible;display:flex;flex-direction:column;gap:8px}
 .top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
 .eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
 .logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 18px "IBM Plex Sans";letter-spacing:.5px}
@@ -51,10 +51,11 @@ h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
 .sec h3{margin:0 0 3px;font-size:calc(13.3px*var(--fs));font-weight:700;color:var(--acc)}
 .rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
 .rel{grid-template-columns:repeat(3,auto)}
-table.it{width:100%;border-collapse:collapse;table-layout:fixed}
-table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:3px;vertical-align:bottom;line-height:1.15}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
 table.it th:nth-child(-n+4){text-align:left}
-table.it td{padding:3px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
 table.it td:nth-child(-n+4){text-align:left}
 table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
 .cod{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#4d5259}
@@ -90,7 +91,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 .ticket .mono{font-size:calc(11px*var(--fs))}
 .ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
 .ticket .qr{width:var(--qr);height:var(--qr);margin:8px auto 2px;display:block}
-.ticket .n5{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(50px*var(--fs)),1fr));gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
 .ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
 .ticket .ih{font-weight:600}
 .ajustes select{min-height:44px;font:inherit;padding:0 10px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:8px;background:light-dark(#fff,#26282b);color:inherit}
@@ -193,12 +194,12 @@ const CASOS=[
   cond:"1 · Contado",pagos:[["02 · Tarjeta Débito","1,349.12","Autorización 482913","—"]],
   tot:{ns:"0.00",ex:"0.00",gr:"1,420.13",suma:"1,420.13",dgr:"71.01",desc:"71.01",sub:"1,349.12",mto:"1,349.12",iva:"155.21",pagar:"1,349.12"},letras:"MIL TRESCIENTOS CUARENTA Y NUEVE 12/100 USD"},
  {id:"lineas",nom:"Muchas líneas, dos páginas",
-  exp:"Pedido de 28 artículos de oficina pagado con transferencia: no cabe en una hoja carta. La página 1 lleva el encabezado completo; la página 2, un encabezado corto. El título de la tabla se repite, y pagos, resumen y QR van juntos en la última página. Cambie el margen o la letra en los ajustes de impresión para ver cómo se reparten las líneas.",
+  exp:"Pedido de 28 artículos de oficina pagado con transferencia: no cabe en una hoja carta. La página 1 lleva el encabezado completo; la página 2, un encabezado corto. El título de la tabla se repite, y pagos, resumen y QR van juntos en la última página. Cambie el margen en los ajustes de impresión para ver cómo se reparten las líneas.",
   prueba:false,est:"M001 · P001",estInt:"0001 · 01",
   cg:"8E1D2C3B-4A59-4687-9A6B-5C4D3E2F1A0B",nc:"DTE-01-M001P001-000000000000126",sello:"C9D8E7F6A5B4C3D2E1F0A9B8C7D6E5F4A3B2C1D0",fecha:"18/12/2026",hora:"15:31:09",
   rec:{nombre:"Colegio Santa Lucía, S.A. de C.V.",tdoc:"36 · NIT",ndoc:"0614-120598-104-2",nrc:null,correo:"administracion@example.com",tel:"2260-0000",dir:"Final avenida Las Palmeras 15. Distrito SANTA TECLA, municipio LA LIBERTAD SUR, departamento LA LIBERTAD"},
   items:[[1, "10", "59 · Unidad", "PAP-CAR", "Papel bond carta, resma de 500 hojas", "4.75", "0.00", "0.00", "0.00", "47.50"], [2, "5", "59 · Unidad", "PAP-OFI", "Papel bond oficio, resma de 500 hojas", "5.60", "0.00", "0.00", "0.00", "28.00"], [3, "8", "59 · Unidad", "BOL-AZ", "Bolígrafo azul, caja de 12", "3.40", "0.00", "0.00", "0.00", "27.20"], [4, "6", "59 · Unidad", "BOL-NE", "Bolígrafo negro, caja de 12", "3.40", "0.00", "0.00", "0.00", "20.40"], [5, "4", "59 · Unidad", "LAP-HB", "Lápiz grafito HB, caja de 12", "2.15", "0.00", "0.00", "0.00", "8.60"], [6, "6", "59 · Unidad", "MAR-PIZ", "Marcador para pizarra, juego de 4 colores", "4.90", "0.00", "0.00", "0.00", "29.40"], [7, "12", "59 · Unidad", "RES-AMA", "Resaltador amarillo", "0.85", "0.00", "0.00", "0.00", "10.20"], [8, "3", "59 · Unidad", "FOL-CAR", "Folder manila tamaño carta, paquete de 100", "9.50", "0.00", "0.00", "0.00", "28.50"], [9, "10", "59 · Unidad", "ARC-AZ", "Archivador de palanca tamaño carta", "3.25", "0.00", "0.00", "0.00", "32.50"], [10, "5", "59 · Unidad", "GRA-26", "Grapas 26/6, caja de 5000", "1.95", "0.00", "0.00", "0.00", "9.75"], [11, "2", "59 · Unidad", "ENG-STD", "Engrapadora de escritorio", "8.75", "0.00", "0.00", "0.00", "17.50"], [12, "2", "59 · Unidad", "PER-2H", "Perforadora de dos agujeros", "7.40", "0.00", "0.00", "0.00", "14.80"], [13, "12", "59 · Unidad", "CIN-ADH", "Cinta adhesiva transparente 18 mm", "0.95", "0.00", "0.00", "0.00", "11.40"], [14, "3", "59 · Unidad", "TIJ-OF", "Tijera de oficina 8 pulgadas", "2.60", "0.00", "0.00", "0.00", "7.80"], [15, "10", "59 · Unidad", "CLI-50", "Clips metálicos N.º 1, caja de 100", "0.70", "0.00", "0.00", "0.00", "7.00"], [16, "4", "59 · Unidad", "SOB-CAR", "Sobre manila tamaño carta, paquete de 50", "6.30", "0.00", "0.00", "0.00", "25.20"], [17, "5", "59 · Unidad", "NOT-AD", "Notas adhesivas 3 × 3 pulgadas, paquete de 12", "5.10", "0.00", "0.00", "0.00", "25.50"], [18, "6", "59 · Unidad", "COR-LIQ", "Corrector líquido", "1.25", "0.00", "0.00", "0.00", "7.50"], [19, "10", "59 · Unidad", "CUA-100", "Cuaderno universitario de 100 hojas", "1.80", "0.00", "0.00", "0.00", "18.00"], [20, "2", "59 · Unidad", "CAL-12", "Calculadora de escritorio de 12 dígitos", "11.90", "0.00", "0.00", "0.00", "23.80"], [21, "3", "59 · Unidad", "TON-85A", "Tóner compatible para impresora láser 85A", "38.50", "0.00", "0.00", "0.00", "115.50"], [22, "4", "59 · Unidad", "CAR-664", "Cartucho de tinta negra 664", "9.80", "0.00", "0.00", "0.00", "39.20"], [23, "5", "59 · Unidad", "USB-32", "Memoria USB de 32 GB", "6.45", "0.00", "0.00", "0.00", "32.25"], [24, "2", "59 · Unidad", "ETQ-CAR", "Etiquetas adhesivas carta, 30 por hoja, paquete de 100", "12.75", "0.00", "0.00", "0.00", "25.50"], [25, "1", "59 · Unidad", "PIZ-BLA", "Pizarra blanca de 90 × 60 cm", "34.90", "0.00", "0.00", "0.00", "34.90"], [26, "3", "59 · Unidad", "BAN-DOC", "Bandeja para documentos de tres niveles", "10.20", "0.00", "0.00", "0.00", "30.60"], [27, "1", "59 · Unidad", "DES-PAP", "Destructora de papel de corte cruzado", "89.00", "0.00", "0.00", "0.00", "89.00"], [28, "2", "59 · Unidad", "SIL-ERG", "Silla ergonómica con apoyabrazos", "125.00", "0.00", "0.00", "0.00", "250.00"]],
-  cond:"1 · Contado",pagos:[["05 · Transferencia- Depósito Bancario","1,017.50","Transferencia 0098231","—"]],
+  cond:"1 · Contado",pagos:[["05 · Transferencia-Depósito Bancario","1,017.50","Transferencia 0098231","—"]],
   tot:{ns:"0.00",ex:"0.00",gr:"1,017.50",suma:"1,017.50",desc:"0.00",sub:"1,017.50",mto:"1,017.50",iva:"117.06",pagar:"1,017.50"},letras:"MIL DIECISIETE 50/100 USD"}
 ];
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -216,8 +217,8 @@ const recCampos=r=>[["Nombre",r.nombre],["Tipo de documento de identificación",
 const est=c=>c.est.replace(" · "," · punto de venta ")+(c.estInt?` (internos: ${c.estInt})`:"");
 const dl=(filas,cls)=>`<dl class="kv ${cls||""}">`+filas.map(([a,b,c,d])=>`<dt>${a}</dt><dd>${b}${c?`<span class="par"><span class="lbl2">${c}</span> ${d}</span>`:""}</dd>`).join("")+"</dl>";
 const ley=c=>c.prueba?`<div class="prueba">${LEY}</div>`:"";
-const COLS='<colgroup><col style="width:34px"><col style="width:56px"><col style="width:80px"><col><col style="width:66px"><col style="width:64px"><col style="width:64px"><col style="width:62px"><col style="width:70px"></colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>';
-const fila=r=>"<tr>"+[r[0],r[1],r[2],`<span class="cod">${r[3]}</span> ${r[4]}`,...r.slice(5)].map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+const COLS='<colgroup><col style="width:30px"><col style="width:48px"><col style="width:72px"><col><col style="width:80px"><col style="width:70px"><col style="width:64px"><col style="width:62px"><col style="width:80px"></colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>';
+const fila=(r,cont)=>"<tr>"+(cont?["","","",`<i>(continuación del ítem ${r[0]})</i> ${r[4]}`,"","","","",""]:[r[0],r[1],r[2],`<span class="cod">${r[3]||"—"}</span> ${r[4]}`,...r.slice(5)]).map(x=>"<td>"+x+"</td>").join("")+"</tr>";
 // Encabezado completo de la página 1
 const cabeza=c=>`<div class="top"><div><div class="eh"><div class="logo">${EMISOR.ini}</div><b class="n">${EMISOR.n}</b></div>
  ${dl([["Nombre",EMISOR.rs],["Nombre comercial",EMISOR.n],["NIT",`<span class="tn nw">${EMISOR.nit}</span>`,"NRC",`<span class="tn nw">${EMISOR.nrc}</span>`],["Actividad económica",EMISOR.act],["Dirección",EMISOR.dir],["Teléfono",`<span class="tn nw">${EMISOR.tel}</span>`],["Correo electrónico",`<span class="br">${EMISOR.correo}</span>`],["Establecimiento",est(c)]])}</div>
@@ -244,20 +245,31 @@ const pie=c=>`<div class="bot"><section class="sec"><h3>Condición de la operaci
 function carta(c){
  const host=document.getElementById("carta");host.innerHTML="";
  const hojas=[];
- const nueva=()=>{const n=hojas.length+1,p=document.createElement("article");p.className="paper";
-  p.innerHTML=ley(c)+(n===1?"":cabezaCorta(c))+`<div class="pbody">${n===1?cabeza(c):""}<section class="sec"><h3>Cuerpo del documento (detalle)${n===1?"":`, continuación de la página ${n-1}`}</h3><table class="it tn">${COLS}<tbody></tbody></table></section></div><div class="sigue"></div><div class="foot"><span>${EMISOR.n} · ${c.nc}</span><span class="pn"></span></div>`;
-  host.append(p);const h={p,body:p.querySelector(".pbody"),tb:p.querySelector("tbody")};hojas.push(h);return h};
+ const tabla=n=>`<section class="sec det"><h3>Cuerpo del documento (detalle)${n===1?"":`, continuación de la página ${n-1}`}</h3><table class="it tn">${COLS}<tbody></tbody></table></section>`;
+ const nueva=(conTabla=true)=>{const n=hojas.length+1,p=document.createElement("article");p.className="paper";
+  p.innerHTML=ley(c)+(n===1?"":cabezaCorta(c))+`<div class="pbody">${n===1?cabeza(c):""}${conTabla?tabla(n):""}</div><div class="sigue"></div><div class="foot"><span>${EMISOR.n} · ${c.nc}</span><span class="pn"></span></div>`;
+  host.append(p);const h={p,n,body:p.querySelector(".pbody"),tb:p.querySelector("tbody")};hojas.push(h);return h};
  const llena=h=>h.body.scrollHeight>h.body.clientHeight;
  let h=nueva();
- for(const r of c.items){h.tb.insertAdjacentHTML("beforeend",fila(r));
-  if(llena(h)&&h.tb.rows.length>1){const f=h.tb.lastElementChild;f.remove();h=nueva();h.tb.append(f)}}
+ // Pone un ítem; si no cabe pasa a otra hoja; si no cabe ni en una hoja vacía, parte la descripción
+ const pon=(r,cont)=>{h.tb.insertAdjacentHTML("beforeend",fila(r,cont));if(!llena(h))return;
+  h.tb.lastElementChild.remove();
+  if(h.tb.rows.length){h=nueva();return pon(r,cont)}
+  if(h.n===1&&!cont){h.body.querySelector(".det").outerHTML='<p class="aviso">El detalle empieza en la página 2.</p>';h=nueva();return pon(r,cont)}
+  const w=r[4].split(" ");let lo=1,hi=w.length-1;
+  while(lo<hi){const k=Math.ceil((lo+hi)/2);h.tb.insertAdjacentHTML("beforeend",fila([...r.slice(0,4),w.slice(0,k).join(" "),...r.slice(5)],cont));const ok=!llena(h);h.tb.lastElementChild.remove();ok?lo=k:hi=k-1}
+  h.tb.insertAdjacentHTML("beforeend",fila([...r.slice(0,4),w.slice(0,lo).join(" "),...r.slice(5)],cont));
+  h=nueva();pon([...r.slice(0,4),w.slice(lo).join(" "),...r.slice(5)],true)};
+ for(const r of c.items)pon(r,false);
  h.body.insertAdjacentHTML("beforeend",pie(c));
- if(llena(h)){h.body.lastElementChild.remove();const f=h.tb.rows.length>1?h.tb.lastElementChild:null;f&&f.remove();h=nueva();f&&h.tb.append(f);h.body.insertAdjacentHTML("beforeend",pie(c))}
+ if(llena(h)){h.body.lastElementChild.remove();
+  if(h.tb.rows.length>1){const f=h.tb.lastElementChild;f.remove();h=nueva();h.tb.append(f)}else h=nueva(false);
+  h.body.insertAdjacentHTML("beforeend",pie(c))}
  const m=hojas.length;
  hojas.forEach((x,i)=>{x.p.setAttribute("aria-label",`Página ${i+1} de ${m}`);x.p.querySelector(".pn").textContent=`Página ${i+1} de ${m}`;x.p.querySelector(".sigue").textContent=i<m-1?`Continúa en la página ${i+2}`:""});
  document.getElementById("paginas").textContent=m>1?`Este ejemplo ocupa ${m} hojas carta.`:"Este ejemplo cabe en una hoja carta.";
 }
-function ticket(c){
+function ticket(c,angosto){
  const r=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`,v=(a,b)=>`<div><span class="l">${a}:</span> ${b}</div>`;
  return ley(c)+`
  <div class="c"><div class="logo">${EMISOR.ini}</div><b class="n">${EMISOR.n}</b></div>
@@ -267,14 +279,14 @@ function ticket(c){
  <hr><div class="h">Documento Tributario Electrónico<b>Tipo de documento: 01 · Factura</b></div>
  <div class="l">Código de generación</div><div class="mono">${c.cg}</div>
  <div class="l">Número de control</div><div class="mono">${c.nc}</div>
- <div class="l">Sello de recepción</div><div class="mono"><b>${c.sello}</b></div>
+ <div class="l">Sello de recepción</div><div class="mono"><b>${c.sello.slice(0,20)}<br>${c.sello.slice(20)}</b></div>
  ${IDENT(c).map(([a,b])=>v(a,b)).join("")}
  <hr><div class="st">Receptor</div>${recCampos(c.rec).map(([a,b])=>v(a,b)).join("")}
  <hr>${r("Documentos relacionados","—")}${r("Documentos asociados","—")}${r("Ventas por cuenta de terceros","—")}
  <hr><div class="st">Cuerpo del documento (detalle)</div>
- <div class="th"><div>N.º de ítem · Cantidad · Unidad de medida · Código · Descripción</div><div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div></div>
- ${c.items.map(x=>`<div class="ti"><div>${x[0]} · ${x[1]} · ${x[2]} · <span class="mono">${x[3]}</span> ${x[4]}</div><div class="n5 tn">${x.slice(5).map(y=>`<span>${y}</span>`).join("")}</div></div>`).join("")}
- <hr><div class="st">Condición de la operación: ${c.cond}</div>${c.pagos.map(p=>`<div class="it">${r("Forma de pago",p[0])}${r("Monto",p[1])}${p[2]!=="—"?v("Referencia",p[2]):""}${p[3]!=="—"?v("Plazo y período",p[3]):""}</div>`).join("")}
+ <div class="th"><div>N.º de ítem | Cantidad | Unidad de medida | Código | Descripción</div>${angosto?"":`<div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div>`}</div>
+ ${c.items.map(x=>`<div class="ti"><div>${x[0]} | ${x[1]} | ${x[2]} | <span class="mono">${x[3]||"—"}</span> | ${x[4]}</div>${angosto?["Precio unitario","Descuento por ítem","Ventas no sujetas","Ventas exentas","Ventas gravadas"].map((a,k)=>r(a,x[5+k])).join(""):`<div class="n5 tn">${x.slice(5).map(y=>`<span>${y}</span>`).join("")}</div>`}</div>`).join("")}
+ <hr><div class="st">Condición de la operación: ${c.cond}</div>${c.pagos.map(p=>`<div class="it">${v("Forma de pago",p[0])}${r("Monto",p[1])}${p[2]!=="—"?v("Referencia",p[2]):""}${p[3]!=="—"?v("Plazo y período",p[3]):""}</div>`).join("")}
  ${c.credito?`<div>${c.credito}</div>`:""}${v("Valor en letras",c.letras)}
  <hr><div class="st">Resumen</div><div class="tn">${totales(c).map(([a,b])=>r(a,b)).join("")}<div class="r t"><span>Total a pagar</span><span>USD ${c.tot.pagar}</span></div></div>
  ${QR}<div class="c">Consulte este documento en admin.factura.gob.sv</div>`+(c.prueba?`<div class="prueba fin">${LEY}</div>`:"");
@@ -282,7 +294,8 @@ function ticket(c){
 const fsC=document.getElementById("casos");
 fsC.insertAdjacentHTML("beforeend",CASOS.map((c,i)=>`<label for="c${i}"><input type="radio" name="caso" id="c${i}" value="${i}" ${i?"":"checked"}>${c.nom}</label>`).join(""));
 let actual=0;
-const pinta=i=>{actual=i;const c=CASOS[i];carta(c);document.getElementById("ticket").innerHTML=ticket(c);document.getElementById("explica").textContent=c.exp};
+const angosto=()=>{const t=document.getElementById("ticket"),w=parseFloat(t.style.getPropertyValue("--w")||272),f=parseFloat(t.style.getPropertyValue("--fs")||1);return w/f<270};
+const pinta=i=>{actual=i;const c=CASOS[i];carta(c);document.getElementById("ticket").innerHTML=ticket(c,angosto());document.getElementById("explica").textContent=c.exp};
 fsC.addEventListener("change",e=>pinta(+e.target.value));
 const acc=[["Neutro (por omisión)","#2f3338"],["Azul","#1d4e89"],["Verde","#1f6b4f"],["Vino","#7a1f3d"]];
 const fs=document.getElementById("acentos");
@@ -292,7 +305,7 @@ document.getElementById("bn").addEventListener("change",e=>document.getElementBy
 // Ajustes de impresión: cambian variables de estilo; la carta se vuelve a paginar
 const cartaEl=document.getElementById("carta"),tk=document.getElementById("ticket");
 const aj={"aj-mc":v=>{cartaEl.style.setProperty("--m",v+"px");pinta(actual)},
- "aj-w":v=>tk.style.setProperty("--w",v+"px"),"aj-ft":v=>tk.style.setProperty("--fs",v),"aj-qr":v=>tk.style.setProperty("--qr",v+"px"),"aj-fin":v=>tk.style.setProperty("--fin",v+"px")};
+ "aj-w":v=>{tk.style.setProperty("--w",v+"px");pinta(actual)},"aj-ft":v=>{tk.style.setProperty("--fs",v);pinta(actual)},"aj-qr":v=>tk.style.setProperty("--qr",v+"px"),"aj-fin":v=>tk.style.setProperty("--fin",v+"px")};
 for(const id in aj)document.getElementById(id).addEventListener("change",e=>aj[id](e.target.value));
 pinta(0);document.fonts.ready.then(()=>pinta(actual));
 }
