@@ -222,7 +222,7 @@ flowchart TB
 <p><strong>Orden de los bloqueos.</strong> Un trabajo bloquea siempre en este orden: la fila del DTE (paso 3), la del correlativo (paso 6) y la de la cabeza de la bitácora de su empresa, que se bloquea al final, justo antes de confirmar (ver <a href="#bitacora">Cómo se escribe</a>). Con un orden fijo, dos trabajos no pueden quedar esperándose uno al otro (interbloqueo). El correlativo queda bloqueado desde el paso 6 hasta el 8, mientras se arma y se firma (menos de 2 segundos para el DTE más grande, RNF-070). Si la protección adicional usa un servicio de llaves, la llamada a ese servicio ocurre dentro de ese tramo y lo alarga; se mide en la prueba de aceptación.</p>
 
 <h2 id="json">Cómo se arma la FE</h2>
-<p>El JSON sigue el esquema <code>fe-f-v2.json</code>, que la app guarda como dato versionado junto con los catálogos (RNF-080). Cada valor sale de un solo lugar de ERPNext, como indica <a href="../03-arquitectura/modelo-de-datos.html#donde">Dónde se registra cada dato</a>. La lógica que decide los valores vive en funciones puras de <code>erpnext_dte_sv/reglas/</code>; la lectura de ERPNext, aparte (RNF-082).</p>
+<p>El JSON sigue el esquema <code>fe-f-v2.json</code>, que la app guarda como dato versionado junto con los catálogos (RNF-080). Cada valor sale de un solo lugar de ERPNext, como indica <a href="../03-arquitectura/modelo-de-datos.html#donde-vive-cada-dato">Dónde se registra cada dato</a>. La lógica que decide los valores vive en funciones puras de <code>erpnext_dte_sv/reglas/</code>; la lectura de ERPNext, aparte (RNF-082).</p>
 <table>
 <thead><tr><th>Campo del JSON</th><th>Valor</th><th>De dónde sale</th></tr></thead>
 <tbody>

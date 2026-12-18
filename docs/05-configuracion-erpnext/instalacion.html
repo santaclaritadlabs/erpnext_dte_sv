@@ -139,6 +139,35 @@
 </ul>
 <p>El botón solo aparece cuando el sitio no coincide y solo para el System Manager. Cada autorización avisa a los administradores DTE.</p>
 
+<h3 id="clasificar">Clasificar lo que vende la empresa</h3>
+<p>Antes de la primera factura, la empresa decide qué ventas son gravadas, exentas o no sujetas, porque el DTE las informa por separado y ERPNext registra igual una venta exenta y una no sujeta (sin IVA).</p>
+<ol>
+<li>El contador clasifica cada artículo o grupo de artículos que vende la empresa en gravado, exento o no sujeto.</li>
+<li>Con esa lista, el técnico crea dos plantillas de impuestos del artículo (Item Tax Template): «Sin IVA – exenta» y «Sin IVA – no sujeta». Las dos llevan la cuenta de IVA débito fiscal de la empresa con tasa 0 %, y solo la segunda tiene marcada la casilla «Venta no sujeta».</li>
+<li>El técnico asigna cada plantilla a los artículos o a los grupos de artículos que corresponden. Lo gravado no lleva plantilla y usa la plantilla de impuestos de venta con el 13 %.</li>
+</ol>
+<p>La cuenta tiene que estar en la plantilla con 0 %, no ausente: ERPNext aplica la tasa de la plantilla del artículo solo a las cuentas que la plantilla nombra, y a una cuenta que no nombra le aplica la tasa de la factura, es decir el 13 %. Ejemplo: una empresa vende computadoras (gravadas), alquila una casa para vivienda (exenta, Ley del IVA art. 46, letra b) y vende un terreno que era suyo (no sujeto, porque no es un bien mueble, art. 4). Las computadoras quedan sin plantilla, el alquiler con «Sin IVA – exenta» y el terreno con «Sin IVA – no sujeta». La cuenta de IVA es la del plan de cuentas que cada empresa configura.</p>
+<p>Toda factura sujeta a DTE lleva una sola fila de IVA 13 % calculada sobre el total neto; una factura sin esa fila no se valida.</p>
+
+<h3 id="retencion">Clientes que retienen el 1 % de IVA</h3>
+<p>Si algún cliente es gran contribuyente o agente designado por el MH y le retiene a la empresa el 1 % de IVA, el contador marca en ese cliente la casilla «Agente de retención de IVA (1 %)», y el técnico elige en el Emisor DTE la «Cuenta de IVA retenido por clientes», una cuenta de activo de la empresa. El conector pone la fila de retención en la factura cuando la venta gravada sin IVA llega a USD 100.00.</p>
+
+<h3 id="correo-y-representacion">Correo y representación gráfica</h3>
+<ul>
+<li><strong>Correo de salida.</strong> Cada empresa necesita una cuenta de correo de salida en ERPNext (Email Account): desde ella se envía el DTE al cliente y el resumen diario de integridad.</li>
+<li><strong>Logo y color.</strong> La representación gráfica usa el logo de la empresa en ERPNext y el «Color de la representación gráfica» del Emisor DTE, que debe tener un contraste de al menos 4.5:1 con el blanco (DTE-EMISOR-08). Ver la <a href="../specs/maqueta-representacion-grafica.html">maqueta</a>.</li>
+<li><strong>Carta o ticket.</strong> En cada Punto de venta DTE, el campo «Impresión del DTE» elige carta o ticket de 80 mm para la impresora térmica de la caja.</li>
+</ul>
+
+<h3 id="conservacion">Conservación de los DTE (10 años)</h3>
+<p>La Normativa pide conservar los DTE 10 años. El conector guarda cada DTE como archivos privados del sitio, con su hash, y en la sección «Archivo de conservación» del Emisor DTE el técnico elige en «Copia externa de los DTE» una de dos opciones:</p>
+<ul>
+<li><strong>Almacenamiento compatible con S3</strong>, que la empresa contrata y paga. El técnico lo prepara con bloqueo de objetos o versiones durante al menos 10 años y crea una credencial que solo puede escribir y leer objetos, no cambiar la configuración del almacenamiento. Antes, explica a quien decide en la empresa por qué la copia debe durar 10 años: una copia que se puede borrar antes no cumple ese fin. «Probar archivo» escribe, lee y compara un objeto de prueba y, cuando el servicio lo permite, comprueba el bloqueo.</li>
+<li><strong>Sin copia externa.</strong> Los DTE quedan solo en el servidor y en las copias de respaldo del sitio con archivos, que la empresa debe guardar 10 años. Antes de marcar «Acepto este riesgo», el técnico explica el riesgo a quien decide en la empresa (por ejemplo, el gerente general), que lo acepta por escrito con este texto: «Sin archivo externo, los DTE y la bitácora solo están en el servidor y en sus copias de respaldo. Si el servidor se pierde, o alguien con acceso a la base de datos los altera, solo queda lo que tengan esas copias. La empresa conserva sus DTE 10 años con esas copias.»</li>
+</ul>
+<p>Para pasar a Producción hay que haber elegido una de las dos (DTE-EMISOR-07). Capacidad estimada: unos 75 KB por factura con sus cuatro archivos, es decir unos 9 GB en 10 años con 1,000 facturas al mes.</p>
+<p>Opcionalmente, el técnico activa el «Resumen diario de integridad»: un correo diario con el hash de la bitácora a personas de la empresa que no administran el servidor, para que una reescritura de la bitácora se pueda detectar comparando con el correo guardado.</p>
+
 <h2>3. Establecimientos y puntos de venta</h2>
 <p>Cada DTE identifica el establecimiento y el punto de venta que lo emite. Cada uno es un registro propio de la app:</p>
 <ul>
@@ -163,7 +192,10 @@
 <li>El técnico cambia «Invoice Type» en POS Settings.</li>
 <li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el técnico puede quitar la fila que ya no se usa.</li>
 </ol>
-<p>Los códigos de los bloqueos de las ventas de caja (DTE-CAJA-01 a 04) están en la <a href="#codigos">sección 8</a>.</p>
+<p>Los códigos de los bloqueos de las ventas de caja (DTE-CAJA-01 a 05) están en la <a href="#codigos">sección 8</a>.</p>
+<h3 id="caja-dte">Imprimir el DTE en la caja</h3>
+<p>La pantalla de punto de venta muestra el estado del DTE de cada venta y el botón «Imprimir DTE» cuando el MH lo sella. El recibo que ERPNext imprime solo al completar la venta no es el DTE: sale con la leyenda «Documento interno, no es comprobante fiscal». Por eso, en cada perfil de punto de venta de una empresa con emisor activo, el técnico desmarca «Imprimir el recibo al completar el pedido» (Print Receipt on Order Complete).</p>
+<p>Al cerrar la caja, el conector no deja validar el cierre si alguna venta tiene el DTE rechazado o pendiente fuera de fecha (DTE-CAJA-05): una vez cerrada la caja, ERPNext no deja cancelar esas ventas para corregirlas.</p>
 
 <h2>6. Prueba en el ambiente de pruebas</h2>
 <p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Después se cargan las credenciales de producción en su sección, se pulsa «Probar conexión» eligiendo Producción y, con todo en verde, el técnico cambia el Ambiente a Producción y confirma. Las credenciales de pruebas se conservan para volver a pruebas cuando haga falta, por ejemplo para las pruebas mínimas de un tipo de DTE nuevo.</p>
@@ -178,7 +210,7 @@
 <p>Un sitio que emite DTE no se actualiza a una versión de ERPNext o Frappe que el conector no haya declarado soportada. Esto le toca a quien opera el sitio: si el hosting aplica actualizaciones automáticas, se desactivan o se revisan antes de cada una (ver las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>).</p>
 
 <h2 id="codigos">8. Códigos de los bloqueos y confirmaciones</h2>
-<p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan. Los textos exactos están en <a href="../specs/app-y-configuracion.html">ESP-005</a> y <a href="../specs/firma-y-autenticacion.html">ESP-006</a>.</p>
+<p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan. Los textos exactos están en <a href="../specs/app-y-configuracion.html">ESP-005</a>, <a href="../specs/firma-y-autenticacion.html">ESP-006</a> y <a href="../specs/factura-punta-a-punta.html#codigos">ESP-007</a>.</p>
 <table>
 <thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
 <tbody>
@@ -186,11 +218,23 @@
 <tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>El técnico agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
 <tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los técnicos (System Manager).</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
 <tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-CAJA-05</td><td>Al validar un cierre de caja con ventas cuyo DTE está Rechazado o Pendiente fuera de fecha. El mensaje lista esas ventas.</td><td>Corregir cada venta (cancelar y corregir) o, si está fuera de fecha, cancelarla y registrarla de nuevo; después cerrar la caja.</td></tr>
 <tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
 <tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
 <tr><td>DTE-EMISOR-03</td><td>Al cambiar a un ambiente sin su juego completo de credenciales.</td><td>Cargar antes, en las credenciales de ese ambiente, la contraseña de la API, el certificado y la contraseña de la llave.</td></tr>
 <tr><td>DTE-EMISOR-04</td><td>Al cambiar el NIT de una compañía cuyo Emisor DTE ya tiene certificado.</td><td>El NIT no cambia. Un cambio de razón social se hace solo en el nombre de la compañía.</td></tr>
 <tr><td>DTE-EMISOR-05</td><td>Cuando un administrador DTE cambia un campo que solo cambia el técnico (ambiente, tipos de DTE, numeración, protección adicional).</td><td>Pedir el cambio a un System Manager.</td></tr>
+<tr><td>DTE-EMISOR-06</td><td>Al cambiar el NIT de una compañía que ya emitió DTE.</td><td>El NIT no cambia; si es otra empresa, se crea aparte.</td></tr>
+<tr><td>DTE-EMISOR-07</td><td>Al pasar a Producción con «Copia externa de los DTE» vacío.</td><td>Elegir un almacenamiento con «Probar archivo» en verde, o «Sin copia externa» con «Acepto este riesgo».</td></tr>
+<tr><td>DTE-EMISOR-08</td><td>Al guardar un color de la representación gráfica con contraste menor de 4.5:1 con el blanco.</td><td>Elegir un color más oscuro.</td></tr>
+<tr><td>DTE-FE-01 a 08, DTE-FECHA-01, DTE-JSON-01</td><td>Al validar una factura con datos que el DTE no admite: receptor sin identificar desde USD 25,000, moneda distinta de USD, tipo de DTE aún no disponible, pagos que no cuadran, ajuste (write-off), plazo de más de 999 días, agente de retención sin NIT ni DUI, fecha distinta de hoy o un dato que no pasa el esquema del MH.</td><td>Quien factura corrige lo que dice el mensaje.</td></tr>
+<tr><td>DTE-FECHA-02</td><td>Un DTE pendiente salió de la tolerancia de fecha antes de firmarse.</td><td>Cancelar la factura y emitirla de nuevo con la fecha de hoy.</td></tr>
+<tr><td>DTE-TX-01, DTE-TX-02</td><td>El MH no respondió, o rechazó el DTE.</td><td>Consultar el DTE en el MH; ante un rechazo, corregir la factura en 24 horas.</td></tr>
+<tr><td>DTE-ORIGEN-01, 02</td><td>Cancelar por la API una factura con DTE en Transmitiendo o Procesado.</td><td>Esperar la respuesta, o invalidar el DTE (parte de invalidación).</td></tr>
+<tr><td>DTE-ENT-01</td><td>No se pudo enviar el correo al receptor.</td><td>Revisar el correo y usar «Reenviar DTE por correo».</td></tr>
+<tr><td>DTE-ARCH-01, 02</td><td>La copia externa lleva 24 horas fallando, o un archivo no coincide con su hash.</td><td>El técnico revisa el almacenamiento, la credencial o la red y pulsa «Copiar pendientes ahora».</td></tr>
+<tr><td>DTE-BIT-01, 02</td><td>La cadena de la bitácora está rota, o el resumen diario no se pudo enviar.</td><td>El técnico revisa con quien decide en la empresa; el resumen, la cuenta de correo.</td></tr>
+<tr><td>DTE-HORA-01</td><td>La hora del servidor difiere más de 20 minutos de la del MH.</td><td>El técnico sincroniza el reloj del servidor.</td></tr>
 <tr><td>DTE-CERT-01 a 05</td><td>Al cargar el certificado o su contraseña (01 a 05) y antes de firmar (02 a 05).</td><td>Cargar el certificado correcto, vigente, del NIT de la empresa, con la contraseña de su llave (ver <a href="#certificado">Qué se comprueba del certificado</a>).</td></tr>
 <tr><td>DTE-MH-01, 03 y 04</td><td>Cuando el MH rechazó las credenciales de la API.</td><td>Ver <a href="#credenciales-rechazadas">Si el MH rechaza las credenciales</a>.</td></tr>
 <tr><td>DTE-MH-02</td><td>El MH no respondió a la autenticación.</td><td>Nada: es temporal y el envío se reintenta.</td></tr>

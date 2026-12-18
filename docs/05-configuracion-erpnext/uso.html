@@ -16,14 +16,23 @@
 
 <h2>Emitir un DTE</h2>
 <ol>
-<li>Se crea la factura de venta en ERPNext como siempre, con el tipo de DTE, el cliente y los artículos.</li>
-<li>Al validarla (Submit), el conector arma el documento según el esquema del MH, lo firma y lo transmite.</li>
-<li>Si el MH lo acepta, la factura queda con su <strong>sello de recepción</strong> y el estado <span class="badge ok">Procesado</span>. Si lo rechaza, queda <span class="badge error">Rechazado</span> con el motivo que da el MH, para corregir y volver a emitir.</li>
-<li>El receptor recibe por correo el DTE en JSON y su representación gráfica en PDF, con el código QR para verificarlo en el portal del MH.</li>
+<li>Se crea la factura de venta en ERPNext como siempre, con el cliente y los artículos, y con la fecha de hoy. Una venta de contado se registra con su pago incluido en la factura; si queda saldo, la condición es «A crédito» u «Otro» y la factura necesita una fecha de vencimiento posterior a hoy.</li>
+<li>Al validarla (Submit), el conector revisa los datos en ese momento. Si falta algo, la factura no se valida y el mensaje dice qué corregir.</li>
+<li>Validada la factura, el conector arma el DTE, lo firma y lo transmite en segundo plano: quien factura sigue trabajando. La factura muestra el estado del DTE y una frase que explica qué pasa.</li>
+<li>Si el MH lo acepta, el DTE queda <span class="badge ok">Procesado</span> con su <strong>sello de recepción</strong>, y el cliente recibe por correo el DTE en JSON y su representación gráfica en PDF, con el código QR para verificarlo en el portal del MH. Si el cliente no tiene correo, se imprime con «Imprimir DTE».</li>
 </ol>
 
+<h2>En la caja</h2>
+<p>En la pantalla de punto de venta, el resumen de cada venta muestra el estado del DTE. Cuando el MH lo sella, la pantalla ofrece «Imprimir DTE»; si el cliente no tiene correo, ese papel es su comprobante. El recibo que ERPNext imprime con su formato normal dice «Documento interno, no es comprobante fiscal» y no se entrega como factura. La caja no se puede cerrar mientras alguna venta tenga el DTE rechazado o pendiente fuera de fecha: primero se corrigen esas ventas.</p>
+
+<h2>Si el MH rechaza el DTE</h2>
+<p>El DTE queda <span class="badge error">Rechazado</span>, con el motivo del MH y una explicación de qué corregir, y la factura muestra hasta cuándo se puede corregir (24 horas). Se corrige el dato que causó el rechazo, se cancela la factura, se pulsa «Corregir» (Amend) y se valida la factura corregida: el conector la transmite con el mismo código de generación y el mismo número de control. Pasadas las 24 horas, el conector emite un DTE nuevo.</p>
+
+<h2>Cancelar una factura</h2>
+<p>Una factura se puede cancelar mientras su DTE no tenga número de control o esté rechazado. Con el DTE enviado al MH y sin respuesta, o ya sellado, el botón «Cancelar» no aparece: un DTE sellado no se cancela, se invalida.</p>
+
 <h2>Consultar el estado</h2>
-<p>Desde la factura se puede consultar al MH el estado de un DTE con su código de generación, por ejemplo si la respuesta no llegó a tiempo.</p>
+<p>Si el MH no respondió a tiempo, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
 
 <h2>Invalidar un DTE</h2>
 <p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con el evento de invalidación, dentro de los plazos que fija la normativa. Se hace desde la factura indicando el motivo y, si corresponde, el DTE que la reemplaza. Al confirmarse, la factura se cancela en ERPNext.</p>
@@ -32,7 +41,7 @@
 <p>Si el MH no responde después de los reintentos configurados, el conector marca el DTE como emitido en contingencia, se lo entrega al receptor y lo transmite en cuanto el servicio vuelve, junto con el evento de contingencia que exige el MH. Las facturas pendientes se ven en una lista para darles seguimiento.</p>
 
 <h2>Reenviar al receptor</h2>
-<p>Desde la factura se puede volver a enviar al cliente el JSON y el PDF, por ejemplo a otro correo.</p>
+<p>Desde la factura, «Reenviar DTE por correo» vuelve a enviar al cliente los mismos archivos guardados, el JSON y el PDF, por ejemplo a otro correo.</p>
 
 </main>
 </body>
