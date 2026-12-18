@@ -217,6 +217,22 @@ class TestPuntaAPunta(PruebaFactura):
 			frappe.delete_doc("Print Format", nombre, ignore_permissions=True, force=True)
 
 
+	def test_rol_asignado_y_retirado_queda_en_la_cadena_del_sitio(self):
+		from erpnext_dte_sv.tests.utils import administrador_dte
+
+		usuario = frappe.get_doc("User", administrador_dte())
+		usuario.set("roles", [])
+		usuario.save()
+		frappe.db.commit()  # la bitácora se escribe al confirmar la transacción
+		usuario.append("roles", {"role": "Administrador DTE"})
+		usuario.save()
+		frappe.db.commit()
+		lineas = frappe.get_all("Bitacora DTE", filters={"cadena": bitacora.SITIO, "tipo": ["in", ["Rol asignado",
+			"Rol retirado"]]}, fields=["tipo", "detalle"], order_by="numero desc", limit=2)
+		self.assertEqual([x.tipo for x in lineas], ["Rol asignado", "Rol retirado"])
+		self.assertEqual(json.loads(lineas[0].detalle)["rol"], "Administrador DTE")
+
+
 class TestAlValidar(PruebaFactura):
 	def test_fecha_distinta_de_hoy(self):
 		si = factura(posting_date=frappe.utils.add_days(bitacora.ahora_sv().date(), -1))
