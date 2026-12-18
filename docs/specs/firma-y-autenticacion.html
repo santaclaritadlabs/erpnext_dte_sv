@@ -24,7 +24,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-006</p>
 <h1>Firma y autenticación</h1>
-<p class="nota"><strong>Versión de trabajo 0.3, en revisión.</strong> Es la segunda parte del conector que se construye y se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005). Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio.</p>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Es la segunda parte del conector que se construye y se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005). Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio.</p>
 
 <p class="lead">Esta parte le da al conector lo que necesita para hablar con el MH en nombre de cada emisor: lee y valida el certificado de firma, firma documentos en formato JWS con el algoritmo RS512, obtiene el token de autenticación y lo reutiliza mientras está vigente. También protege las credenciales con la segunda capa de cifrado opcional, ata la configuración al sitio donde se autorizó y avisa a los administradores DTE y al técnico (System Manager) cuando el MH rechaza las credenciales o el certificado está por vencer. Todavía no transmite ningún DTE: la factura de punta a punta usa lo que entrega esta parte.</p>
 
@@ -476,7 +476,7 @@ flowchart TD
 </table>
 
 <h2 id="documentacion">Documentación que se actualiza</h2>
-<p>Junto con esta especificación se actualizan estas páginas; si el código cambia algún detalle, se corrigen en el mismo cambio que el código:</p>
+<p>Junto con esta especificación se actualizaron estas páginas; si el código cambia algún detalle, se corrigen en el mismo cambio que el código:</p>
 <ul>
 <li><a href="../05-configuracion-erpnext/instalacion.html">Instalación y conexión</a>: qué se valida del certificado y cómo guardar el original; «Probar conexión» por ambiente y estado de la conexión; qué hacer si el MH rechaza las credenciales; cambio de ambiente; protección adicional: cuándo conviene cada opción, la variable <code>ERPNEXT_DTE_SV_LLAVE</code> (cómo generar la llave, dónde definirla, cómo cambiarla), para cada servicio de llaves cómo crear la llave con el permiso mínimo y cómo cortar el acceso; sitio autorizado; quién configura (técnico) y quién opera (administrador DTE); el párrafo que dice que el System Manager puede leer contraseñas por la API, que deja de ser cierto; la sección 5 (DTE-CAJA); los códigos nuevos.</li>
 <li>Guía «Credenciales del MH» (<code>05-configuracion-erpnext/credenciales-mh.html</code>), que se publica aparte: si se publica después de esta especificación, estos puntos se agregan al publicarla. Quién las carga (el técnico en la puesta en marcha; después, él o un administrador DTE); probar las de producción antes de cambiar el ambiente; qué protege la contraseña de la llave según lo comprobado.</li>
