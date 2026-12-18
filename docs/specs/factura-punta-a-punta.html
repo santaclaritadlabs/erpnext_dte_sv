@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: factura de punta a punta · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas de campos ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-007</p>
+<h1>Factura de punta a punta</h1>
+<p class="nota"><strong>Borrador 0.1, en revisión.</strong> Es la tercera parte del conector que se construye. Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005) y en la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006). Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio.</p>
+
+<p class="lead">Con esta parte, una factura de venta validada en ERPNext se convierte en una Factura Electrónica (FE, tipo 01) con sello del MH y llega al receptor. El conector arma el JSON con los datos que ya están en ERPNext, lo valida, le asigna número de control, lo firma, lo transmite en segundo plano y guarda la respuesta. Si el MH lo sella, genera la representación gráfica, la envía al receptor con el JSON y copia todo al archivo de conservación. Si el MH lo rechaza, muestra el motivo en lenguaje claro y permite corregir la factura conservando el código de generación. Cada paso queda en una bitácora a la que solo se le pueden agregar entradas. Los reintentos automáticos y la contingencia llegan en la parte siguiente.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-001, RF-002, RF-003, RF-004, RF-007, RF-008, RF-009, RF-012, RF-013, RF-014, RF-015, RF-019 (solo consulta manual), RF-020, RF-021, RF-024, RF-170 (se precisa), RF-171, RF-176, RNF-004, RNF-006, RNF-007, RNF-011, RNF-012, RNF-014, RNF-015, RNF-020, RNF-030, RNF-031, RNF-040, RNF-041, RNF-042, RNF-043, RNF-045, RNF-046, RNF-050, RNF-052, RNF-053, RNF-070, RNF-071, RNF-073, RNF-080, RNF-081, RNF-082, RNF-090 a RNF-096.</dd>
+<dt>Se basa en</dt><dd><a href="app-y-configuracion.html">ESP-005</a> (Emisor DTE, establecimientos, puntos de venta, correlativo, sección «Facturación electrónica (MH)» de la factura), <a href="firma-y-autenticacion.html">ESP-006</a> (firma, token, bloqueo por credenciales, sitio autorizado, protección adicional), <a href="../04-secuencias/emision.html">secuencia de emisión</a>, <a href="../04-secuencias/estados.html">estados del DTE</a> y <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>.</dd>
+<dt>Fuentes del MH</dt><dd>Normativa de Cumplimiento v2.0 (NCT) 4, 7, 10, 11, 12 y Anexos I, II y IV (Factura); Manual Tecnológico v2.0 (MT) 3.1, 3.3, 4.2.1 (recepción uno a uno), 4.3.1 (consulta) y 5 (código QR); esquema JSON <code>fe-f-v2.json</code> y Catálogos v1.1.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Forma de la FE v2, de la respuesta de recepción y de la corrección de un rechazo con el mismo código (ver <a href="#verificado">Lo que se comprobó</a>).</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16, como ESP-005 y ESP-006.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: una factura de venta validada en ERPNext obtiene sello en el ambiente de pruebas del MH, el receptor recibe por correo el JSON y la representación gráfica, los archivos quedan en el archivo de conservación y la bitácora pasa su verificación. Además pasan las <a href="#pruebas">pruebas automáticas</a>.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte</th></tr></thead>
+<tbody>
+<tr><td>FE (tipo 01) desde la factura de venta (Sales Invoice) y la factura de punto de venta (POS Invoice), según el documento de origen que configuró el emisor (RF-175).</td><td>Los demás tipos de DTE: CCFE, NCE, NDE, FEXE y siguientes, una especificación por tipo.</td></tr>
+<tr><td>Registro DTE con su estado, archivos y respuesta del MH; campos de solo lectura y botones en la factura.</td><td>Panel de auditoría, reportes por período y descarga masiva (RF-173, RF-177, RF-178, RNF-044).</td></tr>
+<tr><td>Armado del JSON de la FE v2, cálculos y validación local contra el esquema y las reglas del Anexo IV.</td><td>Documentos relacionados (NRE, CLE, DCLE; RF-022), venta por cuenta de terceros (RF-023), otros documentos asociados y apéndice: llegan con el tipo que los necesita o cuando un emisor los pida.</td></tr>
+<tr><td>Número de control, código de generación y fecha y hora de emisión.</td><td>Ítems de tipo 4 («otros tributos») y tributos distintos del IVA: se rechazan al validar con un mensaje claro.</td></tr>
+<tr><td>Transmisión uno a uno en segundo plano y clasificación de la respuesta.</td><td>Consulta y reenvío automáticos, contingencia, evento y lotes (parte de reintentos y contingencia). Aquí, un DTE sin respuesta queda en Transmitiendo y se avisa; una persona puede consultarlo a mano.</td></tr>
+<tr><td>Observaciones y rechazos del MH con una explicación en lenguaje claro.</td><td>Invalidación (parte de invalidación). Aquí, una factura con DTE sellado no se puede cancelar.</td></tr>
+<tr><td>Corrección de una factura rechazada dentro de las 24 horas, con el mismo código de generación (RF-009).</td><td>Cálculo y aviso de plazos en días hábiles (RF-016), salvo el plazo de 24 horas de la corrección, que se muestra aquí.</td></tr>
+<tr><td>Representación gráfica en PDF con el sello y el código QR de la consulta pública (RF-012).</td><td>Enlace de descarga para receptores sin correo (RNF-057): ver <a href="#decisiones">decisiones</a>.</td></tr>
+<tr><td>Entrega por correo al receptor con constancia de envío (RF-013).</td><td>Avisos por correo a los administradores: siguen siendo notificaciones dentro de ERPNext, como en ESP-006.</td></tr>
+<tr><td>Conservación íntegra con hash y copia en un almacenamiento externo compatible con S3, con verificación diaria (RNF-040 a RNF-046).</td><td>Otros destinos del archivo (servidor propio u otro servicio): se agregan cuando un emisor lo pida.</td></tr>
+<tr><td>Bitácora de solo agregar con cadena de hash para cada paso del DTE, cada cambio de configuración y cada asignación o retiro del rol Administrador DTE (RNF-052).</td><td>—</td></tr>
+<tr><td>Tres pendientes de partes anteriores: borrar establecimientos y puntos de venta cuenta los DTE, NIT bloqueado en una empresa que ya emitió y nombre del emisor leído al emitir (ver <a href="#pendientes">Pendientes que se cierran</a>).</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>El mapa sigue una factura desde que alguien la valida hasta que el receptor la recibe. Lo que pasa a la izquierda ocurre mientras la persona espera; todo lo demás corre en segundo plano y la persona sigue trabajando (RNF-071). Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart LR
+  V["Quien factura<br/>valida la factura"] --> R["Revisión al validar<br/>datos, fecha, JSON de prueba"]
+  R -- "todo bien" --> P["Registro DTE<br/>Pendiente"]
+  R -- "falta algo" --> X["No se valida:<br/>mensaje con qué corregir"]
+  P --> T["Trabajo de emisión<br/>sitio, token, número,<br/>JSON, firma"]
+  T -- "envía" --> MH["MH<br/>recepción"]
+  MH -- "sello" --> OK["Procesado"]
+  MH -- "rechazo" --> NO["Rechazado<br/>motivo en lenguaje claro"]
+  MH -- "sin respuesta" --> SR["Transmitiendo<br/>aviso y consulta manual"]
+  NO -- "cancelar y corregir<br/>en 24 h" --> R
+  OK --> G["Representación gráfica"] --> E["Correo al receptor"]
+  OK --> A["Archivo externo"]
+  T -. "cada paso" .-> B["Bitácora<br/>solo agregar"]
+  click R "#al-validar"
+  click P "#registro-dte"
+  click T "#trabajo"
+  click MH "#transmision"
+  click NO "#rechazos"
+  click SR "#transmision"
+  click G "#representacion"
+  click E "#entrega"
+  click A "#conservacion"
+  click B "#bitacora"
+</pre>
+
+<h2 id="verificado">Lo que se comprobó antes de especificar</h2>
+<p>En las pruebas de <a href="pruebas-ambiente-mh.html">ESP-001</a> (16/12/2026) se transmitieron facturas con el certificado y las credenciales de pruebas de un emisor. De esas respuestas salen estas reglas:</p>
+<table>
+<thead><tr><th>Hecho observado</th><th>Qué decide en esta parte</th></tr></thead>
+<tbody>
+<tr><td>Una FE v2 a consumidor final sin datos del receptor (<code>receptor: null</code>), con un ítem gravado de 11.30 con IVA incluido, <code>ivaItem</code> 1.30, pago de contado con forma de pago 01 y <code>totalLetras</code> «ONCE 30/100 USD», se selló.</td><td>La forma del JSON de la sección <a href="#json">Cómo se arma la FE</a> parte de ese documento sellado.</td></tr>
+<tr><td>El sello llega con HTTP 200: <code>estado</code> PROCESADO, <code>selloRecibido</code> de 40 caracteres, <code>fhProcesamiento</code> en formato <code>dd/MM/yyyy HH:mm:ss</code>, <code>clasificaMsg</code> 10, <code>codigoMsg</code> 001 «RECIBIDO» y <code>observaciones</code> como lista vacía.</td><td>Qué se guarda de la respuesta y cómo se lee la fecha (<a href="#transmision">Transmisión y respuesta</a>).</td></tr>
+<tr><td>Un rechazo llega con HTTP 400: <code>estado</code> RECHAZADO, sin sello, con <code>fhProcesamiento</code>, <code>clasificaMsg</code> 16, <code>codigoMsg</code> 020 y <code>descripcionMsg</code> «[resumen.totalPagar] CALCULO INCORRECTO»; <code>observaciones</code> vacía.</td><td>El motivo puede venir solo en <code>descripcionMsg</code>, con el campo entre corchetes. La explicación clara se arma a partir de ese campo (<a href="#rechazos">Rechazos y observaciones</a>). La salida se decide por <code>estado</code> y sello, no por el código HTTP.</td></tr>
+<tr><td>El mismo documento, corregido y transmitido de nuevo con el mismo código de generación y el mismo número de control, se selló.</td><td>La corrección de un rechazo conserva código y número (<a href="#corregir">Corregir una factura rechazada</a>).</td></tr>
+<tr><td>La consulta por código de generación devuelve el mismo sello, o el mismo rechazo, que la recepción.</td><td>El botón «Consultar en el MH» basta para recuperar la respuesta de un DTE que quedó sin ella.</td></tr>
+</tbody>
+</table>
+
+<h2 id="al-validar">Al validar la factura</h2>
+<p>Cuando alguien valida (submit) una factura de venta o de punto de venta sujeta a DTE (ESP-005: emisor activo, no es devolución ni factura consolidada del cierre de caja), el conector hace estas revisiones en la misma petición, después de las que ya hace ESP-005. Si una falla, la factura no se valida y el mensaje dice qué corregir. Las mismas revisiones y mensajes se aplican por la API y a un agente de IA (RNF-096).</p>
+<table>
+<thead><tr><th>Revisión</th><th>Regla</th><th>Mensaje si falla</th></tr></thead>
+<tbody>
+<tr><td class="c">Tipo 01</td><td>Esta parte emite solo FE. Si la factura pide otro tipo que el emisor tiene habilitado, por ejemplo un crédito fiscal configurado antes de que exista su parte, no se valida.</td><td>DTE-FE-03: «Esta versión del conector todavía no emite <var>Comprobantes de crédito fiscal</var>. Cambia el tipo de DTE a Factura o espera la actualización.»</td></tr>
+<tr><td class="c">Fecha</td><td>La fecha de la factura (posting date) es la de hoy en El Salvador. Ver <a href="#fecha">Fecha y hora de emisión</a>.</td><td>DTE-FECHA-01</td></tr>
+<tr><td class="c">Moneda</td><td>Los montos del DTE se toman en la moneda de la empresa (los campos <code>base_…</code> de la factura). Si la factura está en otra moneda, ERPNext ya la convirtió con su tipo de cambio (RF-171). La moneda de la empresa debe ser USD.</td><td>DTE-FE-02: «La empresa <var>X</var> lleva su contabilidad en <var>EUR</var>. El MH solo acepta documentos en dólares (USD).»</td></tr>
+<tr><td class="c">Receptor</td><td>Desde el monto que fija el Código Tributario (art. 119-G; USD 25,000, por confirmar en la <a href="#decisiones">revisión</a>), la FE exige nombre, tipo y número de documento de identificación del receptor (RF-021). Por debajo, los datos del receptor son opcionales.</td><td>DTE-FE-01: «Una factura de <var>USD 30,000.00</var> o más necesita identificar al cliente. Completa el tipo y número de documento en el cliente <var>Juan Pérez</var>.»</td></tr>
+<tr><td class="c">Ítems</td><td>Cada ítem tiene tipo de ítem 1, 2 o 3 (bien, servicio, ambos), una unidad de medida con su código del MH, y como máximo 2000 ítems. Los impuestos de la factura solo usan cuentas con tributo 20 (IVA 13 %).</td><td>DTE-JSON-01 con el nombre del artículo, la unidad o la cuenta que falta configurar.</td></tr>
+<tr><td class="c">JSON de prueba</td><td>El conector arma el JSON completo con un número de control y un código de generación de muestra, y lo valida contra el esquema y las reglas del Anexo IV (ver <a href="#validacion">Validación local</a>). No numera, no firma ni guarda nada.</td><td>DTE-JSON-01: el campo en palabras de quien factura, qué está mal y el formato esperado.</td></tr>
+</tbody>
+</table>
+<p>Si todo está bien, al validar (on_submit) se crea el <a href="#registro-dte">registro DTE</a> en estado Pendiente con un código de generación nuevo, se anota «Generación» en la bitácora y, cuando la transacción se confirma, se encola el <a href="#trabajo">trabajo de emisión</a>. Validar la factura no espera al MH: si el MH, la red o el conector fallan, la factura queda validada y su DTE pendiente (RNF-030).</p>
+
+<h2 id="fecha">Fecha y hora de emisión</h2>
+<p>La fecha de emisión del DTE (<code>fecEmi</code>) es la fecha de la factura, y la hora (<code>horEmi</code>) es la del momento en que se validó, ambas en la hora de El Salvador (America/El_Salvador), sin importar la zona horaria del servidor ni la del sitio (RNF-014). Se guardan en el registro DTE al validar y no cambian en una retransmisión.</p>
+<p>Así la fecha del DTE coincide siempre con la fecha contable, que es la que usan los libros de IVA. Para que el MH la acepte, debe estar cerca del momento en que se transmite (MT 3.1): hasta un día de diferencia y, el último día del período tributario, solo 30 minutos.</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace el conector</th><th>Qué hace la persona</th></tr></thead>
+<tbody>
+<tr><td>La fecha de la factura es la de hoy.</td><td>Valida y emite.</td><td>Nada.</td></tr>
+<tr><td>La fecha es otra, anterior o futura. Ejemplo: alguien registra hoy, 18/12/2026, una venta del 15/12/2026.</td><td>No valida. DTE-FECHA-01: «La factura tiene fecha 15/12/2026. Un DTE se emite con la fecha del día en que se transmite (hoy, 18/12/2026). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se documentó, consulta con tu contador cómo regularizarla.»</td><td>Cambia la fecha a hoy y valida.</td></tr>
+<tr><td>La factura se validó hoy, pero el trabajo de emisión no pudo firmarla a tiempo. Ejemplo: se validó el 31/12/2026 a las 23:50 y las credenciales estaban bloqueadas hasta el 2 de enero.</td><td>Antes de numerar, compara la fecha y hora de emisión con la hora actual. Si ya no está dentro de la tolerancia del MT 3.1, no numera ni firma; el DTE queda Pendiente con DTE-FECHA-02 y se avisa a los administradores DTE y a los System Manager.</td><td>Cancela la factura (está permitido porque el DTE no tiene número: queda Descartado) y la emite de nuevo con la fecha de hoy. Si la venta debía documentarse en el período anterior, es un caso para la contingencia (parte siguiente) o para el contador.</td></tr>
+</tbody>
+</table>
+<p>Esta regla es más estricta que el RF-170, que pide «advertir y pedir confirmación» cuando la fecha no es la del día. Con una fecha distinta de hoy el DTE quedaría con una fecha que no coincide con la contable o fuera de la tolerancia del MH, así que pedir confirmación no evita el problema. El RF-170 se ajusta en el mismo PR (ver <a href="#decisiones">decisiones</a>).</p>
+
+<h2 id="registro-dte">El registro DTE</h2>
+<p>Cada DTE es un registro del DocType <strong>DTE</strong>, cuyo identificador es el código de generación (RF-002). Nadie lo crea ni lo edita a mano: lo crea el conector al validar la factura y lo actualiza cada paso. Una persona lo consulta y, desde él, reintenta, consulta en el MH o reenvía el correo, según su rol. En las listas se muestra por su título: «FE · DTE-01-M001P001-000000000000123 · Juan Pérez» (antes de numerar, «FE · Pendiente · Juan Pérez»).</p>
+<p>Las respuestas a las cinco preguntas (RNF-090) son las mismas para casi todos los campos: <em>nadie los llena, los escribe el conector o el MH</em>; por eso son de solo lectura y los datos técnicos van en una sección aparte, plegada (RNF-095). La tabla anota solo lo que cambia.</p>
+<table>
+<thead><tr><th>Sección y campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra</th></tr></thead>
+<tbody>
+<tr><td class="c">Resumen</td><td></td><td></td><td></td></tr>
+<tr><td>Estado</td><td>Pendiente, Transmitiendo, Procesado, Rechazado o Descartado. Contingencia e Invalidado se usan en partes posteriores.</td><td>El conector, en cada paso.</td><td>Indicador con texto y color (RNF-095).</td></tr>
+<tr><td>Situación</td><td>Una frase para quien no es técnico: qué pasa y qué sigue. Ejemplo: «En espera: problema con las credenciales del MH. Ya se avisó a <var>usuarios</var>.» o «Rechazado por el MH: el total a pagar no coincide con la suma de las líneas. Se puede corregir hasta el 19/12/2026 15:20.»</td><td>El conector.</td><td>Texto, arriba del formulario y en la factura.</td></tr>
+<tr><td>Empresa, tipo de DTE, ambiente</td><td>Emisor, «01 · Factura», Pruebas o Producción.</td><td>El conector, al crearlo. El ambiente se fija con el del emisor en ese momento.</td><td>Enlace y texto.</td></tr>
+<tr><td>Documento de origen</td><td>Tipo y nombre de la factura (enlace dinámico). Si se corrigió un rechazo, la factura corregida; las anteriores quedan en «Facturas anteriores».</td><td>El conector.</td><td>Enlace.</td></tr>
+<tr><td>Receptor, total a pagar</td><td>Nombre del cliente y <code>totalPagar</code> del JSON firmado.</td><td>El conector, al firmar.</td><td>Texto y moneda.</td></tr>
+<tr><td>Número de control</td><td><code>DTE-01-M001P001-000000000000123</code>. Vacío mientras está Pendiente.</td><td>El conector, al numerar. No cambia en una corrección ni en un reenvío (RNF-023).</td><td>Texto copiable.</td></tr>
+<tr><td>Código de generación</td><td>UUID v4 en mayúsculas.</td><td>El conector, al crearlo.</td><td>Texto copiable. Lo pide el receptor o un auditor.</td></tr>
+<tr><td>Fecha y hora de emisión</td><td>La de la factura y la hora de validación, en hora de El Salvador.</td><td>El conector, al crearlo.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
+<tr><td>Sello de recepción, fecha de procesamiento</td><td><code>selloRecibido</code> y <code>fhProcesamiento</code> del MH.</td><td>El conector, con la respuesta.</td><td>Texto copiable.</td></tr>
+<tr><td>Corregir hasta</td><td>Solo en un rechazo: fecha de procesamiento del rechazo más 24 horas.</td><td>El conector.</td><td>Fecha y hora; desaparece al sellarse.</td></tr>
+<tr><td class="c">Respuesta del MH</td><td></td><td></td><td></td></tr>
+<tr><td>Código y descripción del mensaje, clasificación</td><td><code>codigoMsg</code>, <code>descripcionMsg</code>, <code>clasificaMsg</code>, tal como llegaron.</td><td>El conector.</td><td>Texto original.</td></tr>
+<tr><td>Observaciones (tabla)</td><td>Una fila por observación o motivo: texto original del MH, campo afectado en palabras de quien factura y explicación de qué corregir (RNF-094).</td><td>El conector.</td><td>Tabla de solo lectura.</td></tr>
+<tr><td class="c">Entrega</td><td></td><td></td><td></td></tr>
+<tr><td>Correo del receptor, estado de la entrega, fecha</td><td>A quién se envió, «Enviado», «Error al enviar», «Sin correo» o «Impresa a pedido del receptor», y cuándo.</td><td>El conector; «Impresa» la marca quien imprime.</td><td>Texto.</td></tr>
+<tr><td class="c">Archivos (técnica, plegada)</td><td></td><td></td><td></td></tr>
+<tr><td>JSON firmado, respuesta del MH, representación gráfica</td><td>Archivos privados <code>&lt;código&gt;.json</code>, <code>&lt;código&gt;-respuesta.json</code> y <code>&lt;código&gt;.pdf</code> (NCT 12.1), con el hash SHA-256 de cada uno (RNF-040). En una corrección, los JSON firmados anteriores se conservan como <code>&lt;código&gt;-rechazado-1.json</code>, etc.</td><td>El conector.</td><td>Enlaces de descarga y hash.</td></tr>
+<tr><td>Copia en el archivo externo</td><td>Pendiente, Copiado (con fecha) o Error.</td><td>El conector.</td><td>Texto.</td></tr>
+<tr><td>Envíos</td><td>Cuántas veces se transmitió y cuándo fue el último envío.</td><td>El conector.</td><td>Número y fecha.</td></tr>
+</tbody>
+</table>
+<p><strong>Inalterable.</strong> Ningún rol tiene permiso de crear, modificar ni borrar un DTE desde los formularios ni desde la API; el controlador además rechaza cualquier borrado y cualquier cambio que no venga del conector. Los archivos adjuntos al DTE tampoco se pueden borrar: el conector rechaza el borrado de un archivo (File) adjunto a un DTE (RNF-041). Lo que se altere por consola o en la base de datos se detecta con el hash y con la copia externa (ver <a href="#conservacion">Conservación</a>).</p>
+
+<h3 id="en-la-factura">Lo que se ve en la factura</h3>
+<p>La sección «Facturación electrónica (MH)» de ESP-005 suma estos campos de solo lectura, que el conector escribe sin guardar la factura y que no se copian al duplicar ni al corregir (no_copy): <strong>DTE</strong> (enlace al registro), <strong>Estado del DTE</strong>, <strong>Situación</strong>, <strong>Número de control</strong> y <strong>Código de generación</strong>. Arriba del formulario, un indicador muestra el estado con texto.</p>
+<table>
+<thead><tr><th>Botón en la factura</th><th>Cuándo aparece</th><th>Quién lo ve</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td class="c">Ver DTE</td><td>Siempre que haya DTE.</td><td>Quien puede leer la factura.</td><td>Abre el registro DTE si tiene permiso; si no, muestra el estado y la situación.</td></tr>
+<tr><td class="c">Imprimir DTE</td><td>DTE Procesado.</td><td>Quien puede leer la factura.</td><td>Descarga el PDF guardado, sin generarlo de nuevo. Si el DTE no tiene correo de entrega, pregunta si el receptor pidió la versión impresa y, si dice que sí, marca la entrega como «Impresa a pedido del receptor».</td></tr>
+<tr><td class="c">Reintentar</td><td>DTE Pendiente con un motivo de espera.</td><td>Administrador DTE y System Manager.</td><td>Encola el trabajo de emisión de inmediato, sin esperar la revisión periódica.</td></tr>
+<tr><td class="c">Consultar en el MH</td><td>DTE Transmitiendo.</td><td>Administrador DTE y System Manager.</td><td>Consulta el documento por su código de generación (RF-019). Si el MH lo tiene, guarda el sello o el rechazo. Si no lo tiene, lo dice y el DTE sigue Transmitiendo: el reenvío llega con la parte de reintentos.</td></tr>
+<tr><td class="c">Reenviar correo</td><td>DTE Procesado.</td><td>Administrador DTE, System Manager y quien creó la factura.</td><td>Envía otra vez el JSON y el PDF, al correo de la factura o a uno que la persona escribe.</td></tr>
+</tbody>
+</table>
+
+<h2 id="trabajo">Trabajo de emisión</h2>
+<p>El trabajo corre en la cola <code>default</code> de Frappe y termina en menos de 300 segundos (RNF-004). Se encola con un identificador por código de generación, de modo que un DTE nunca tiene dos trabajos activos (RNF-007). Los pasos van en este orden; el orden importa por dos razones: el token se pide antes de escribir datos del DTE, porque pedir un token confirma la transacción en curso, y el estado Transmitiendo se confirma antes de llamar al MH, para que un reinicio no pierda ni duplique el envío (RNF-031).</p>
+<table>
+<thead><tr><th>#</th><th>Paso</th><th>Si falla</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Sitio autorizado.</strong> Comprueba que el sitio sea el autorizado para el emisor (ESP-006, RNF-036).</td><td>Queda Pendiente, sin número. Situación: «En espera: este sitio no está autorizado para emitir.» El aviso DTE-SITIO-01 ya lo da ESP-006.</td></tr>
+<tr><td>2</td><td><strong>Token.</strong> Pide el token del ambiente del DTE con <code>obtener_token</code> de ESP-006, que usa el guardado si está vigente. Puede confirmar la transacción: por eso va antes de tocar el DTE.</td><td>Credenciales rechazadas, llave externa no disponible o sin respuesta: queda Pendiente, sin número, con la situación que corresponde. Los avisos ya los dan DTE-MH-01 a 05 y DTE-LLAVE-01/03.</td></tr>
+<tr><td>3</td><td><strong>Bloqueo del DTE.</strong> Lee el DTE con bloqueo de fila y comprueba que siga Pendiente. Si otro trabajo ya avanzó, termina sin hacer nada.</td><td>—</td></tr>
+<tr><td>4</td><td><strong>Fecha.</strong> Comprueba que la fecha y hora de emisión estén dentro de la tolerancia del MT 3.1 respecto de la hora actual (ver <a href="#fecha">Fecha y hora</a>).</td><td>Queda Pendiente con DTE-FECHA-02 y aviso.</td></tr>
+<tr><td>5</td><td><strong>Armado y validación.</strong> Arma el JSON con los datos actuales de ERPNext (el nombre de la empresa se lee en este momento, ver <a href="#pendientes">pendientes</a>) y lo valida como al validar la factura.</td><td>Queda Pendiente con DTE-JSON-01 y aviso a los administradores DTE y a quien validó la factura. Ejemplo: alguien borró el código del MH de una unidad de medida después de validar. Se corrige el dato y se pulsa «Reintentar».</td></tr>
+<tr><td>6</td><td><strong>Número de control.</strong> Si el DTE aún no tiene número, pide el siguiente al correlativo de ESP-005 (con bloqueo, sin duplicados) para el ejercicio de la fecha de emisión, y lo pone en el JSON. Si ya tiene número (corrección de un rechazo), lo conserva.</td><td>Si el paso 7 u 8 falla, la transacción se deshace y el número vuelve a quedar libre: nunca se pierde un número por un error antes de transmitir.</td></tr>
+<tr><td>7</td><td><strong>Firma.</strong> Firma el JSON con <code>firmar</code> de ESP-006 (JWS RS512 sobre los bytes exactos del JSON compacto en UTF-8).</td><td>Certificado vencido o ilegible, llave no disponible: se deshace la transacción; queda Pendiente con el código de ESP-006.</td></tr>
+<tr><td>8</td><td><strong>Guardar y confirmar.</strong> Guarda el JSON firmado como archivo con su hash, pasa a Transmitiendo, anota «Firma» y «Transmisión» en la bitácora y confirma la transacción.</td><td>—</td></tr>
+<tr><td>9</td><td><strong>Transmitir.</strong> Envía a <code>/fesv/recepciondte</code> del ambiente del DTE, con <code>con_token</code> de ESP-006 (renueva el token una sola vez si el MH lo rechaza). Espera la respuesta hasta 8 segundos (RNF-020, configurable).</td><td>Ver <a href="#transmision">Transmisión y respuesta</a>.</td></tr>
+<tr><td>10</td><td><strong>Guardar la respuesta.</strong> Guarda la respuesta como archivo con su hash, el sello, la fecha de procesamiento y las observaciones; cambia el estado, anota «Respuesta del MH» en la bitácora y confirma.</td><td>Si el trabajo muere entre el paso 9 y el 10, el DTE queda Transmitiendo: se recupera con «Consultar en el MH» y, después, con la parte de reintentos.</td></tr>
+<tr><td>11</td><td><strong>Después del sello.</strong> Encola dos trabajos aparte: representación gráfica y entrega, y copia al archivo externo.</td><td>Cada uno tiene su propio estado y aviso; un fallo de correo no cambia el estado del DTE.</td></tr>
+</tbody>
+</table>
+<p><strong>Revisión periódica.</strong> Cada 5 minutos, el planificador encola el trabajo de emisión de cada DTE Pendiente. Si la causa de la espera sigue (por ejemplo, credenciales bloqueadas), el trabajo termina en el paso 1 o 2 sin llamar al MH: ESP-006 no reintenta la autenticación mientras haya un bloqueo (RNF-017). Cada aviso se envía una vez por causa, no en cada revisión.</p>
+<p><strong>Una sola fila bloqueada a la vez.</strong> El correlativo queda bloqueado desde el paso 6 hasta el 8, mientras se arma y se firma (menos de 2 segundos para el DTE más grande, RNF-070). Si la protección adicional usa un servicio de llaves, la llamada a ese servicio ocurre dentro de ese tramo y lo alarga; se mide en la prueba de aceptación.</p>
+
+<h2 id="json">Cómo se arma la FE</h2>
+<p>El JSON sigue el esquema <code>fe-f-v2.json</code>, que la app guarda como dato versionado junto con los catálogos (RNF-080). Cada valor sale de un solo lugar de ERPNext, como indica <a href="../03-arquitectura/modelo-de-datos.html#donde">Dónde se registra cada dato</a>. La lógica que decide los valores vive en funciones puras de <code>erpnext_dte_sv/reglas/</code>; la lectura de ERPNext, aparte (RNF-082).</p>
+<table>
+<thead><tr><th>Campo del JSON</th><th>Valor</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td class="c" colspan="3">identificacion</td></tr>
+<tr><td><code>version</code>, <code>tipoDte</code></td><td>2 y «01».</td><td>Fijos para FE v2.</td></tr>
+<tr><td><code>ambiente</code></td><td>«00» pruebas o «01» producción.</td><td>Ambiente guardado en el DTE.</td></tr>
+<tr><td><code>numeroControl</code>, <code>codigoGeneracion</code></td><td>Los del DTE.</td><td>Pasos 6 y creación del DTE.</td></tr>
+<tr><td><code>tipoModelo</code>, <code>tipoOperacion</code></td><td>1 y 1: facturación previa, transmisión normal.</td><td>Fijos en esta parte. La contingencia los cambia en la parte siguiente.</td></tr>
+<tr><td><code>tipoContingencia</code>, <code>motivoContin</code></td><td>null.</td><td>Fijos en esta parte.</td></tr>
+<tr><td><code>fecEmi</code>, <code>horEmi</code></td><td>aaaa-mm-dd y hh:mm:ss.</td><td>Fecha y hora de emisión del DTE.</td></tr>
+<tr><td><code>tipoMoneda</code></td><td>«USD».</td><td>Fijo.</td></tr>
+<tr><td class="c" colspan="3">documentoRelacionado, otrosDocumentos, ventaTercero, apendice</td></tr>
+<tr><td colspan="2">null.</td><td>Fuera del alcance de esta parte.</td></tr>
+<tr><td class="c" colspan="3">emisor</td></tr>
+<tr><td><code>nit</code></td><td>Solo dígitos.</td><td>Identificación fiscal (tax_id) de la empresa.</td></tr>
+<tr><td><code>nrc</code>, <code>codActividad</code>, <code>descActividad</code>, <code>nombreComercial</code></td><td>NRC sin guiones; código y nombre de la actividad del catálogo CAT-019; nombre comercial o null si está vacío.</td><td>Campos que ESP-005 agregó a la empresa.</td></tr>
+<tr><td><code>nombre</code></td><td>Razón social.</td><td>Nombre de la empresa (<code>company_name</code>), leído al armar el JSON.</td></tr>
+<tr><td><code>direccion</code></td><td>Códigos de departamento, municipio y distrito, y complemento (líneas de dirección y ciudad, hasta 200 caracteres).</td><td>Dirección del establecimiento de la factura.</td></tr>
+<tr><td><code>telefono</code>, <code>correo</code></td><td>Teléfono (8 a 30 caracteres) y correo.</td><td>Teléfono y correo de la empresa.</td></tr>
+<tr><td><code>codEstable</code>, <code>codPuntoVenta</code></td><td>Códigos internos, o null si no tienen.</td><td>Establecimiento y punto de venta DTE de la factura. Los códigos del MH van en el número de control.</td></tr>
+<tr><td class="c" colspan="3">receptor</td></tr>
+<tr><td colspan="2">null si el cliente no tiene tipo ni número de documento y el total está por debajo del monto del RF-021. Si no, el objeto con los campos siguientes; los que el cliente no tiene van en null.</td><td>—</td></tr>
+<tr><td><code>tipoDocumento</code>, <code>numDocumento</code></td><td>Código del CAT-022 y número, con el formato de ese tipo (DUI con guion, NIT solo dígitos).</td><td>Cliente: tipo de documento (ESP-005) e identificación fiscal.</td></tr>
+<tr><td><code>nrc</code>, <code>codActividad</code>, <code>descActividad</code></td><td>Si el cliente los tiene.</td><td>Cliente (ESP-005).</td></tr>
+<tr><td><code>nombre</code></td><td>Nombre del cliente.</td><td>Nombre del cliente en la factura (<code>customer_name</code>).</td></tr>
+<tr><td><code>direccion</code></td><td>Como la del emisor, o null si la factura no tiene dirección del cliente o le faltan el departamento, municipio y distrito.</td><td>Dirección del cliente elegida en la factura.</td></tr>
+<tr><td><code>telefono</code>, <code>correo</code></td><td>Del contacto, o null.</td><td>Contacto de la factura (<code>contact_mobile</code> o teléfono, <code>contact_email</code>).</td></tr>
+<tr><td class="c" colspan="3">cuerpoDocumento (una entrada por línea de la factura)</td></tr>
+<tr><td><code>numItem</code></td><td>1, 2, 3… en el orden de la factura.</td><td>Orden de las líneas.</td></tr>
+<tr><td><code>tipoItem</code></td><td>1, 2 o 3.</td><td>Tipo de ítem del artículo (ESP-005).</td></tr>
+<tr><td><code>codigo</code></td><td>Código del artículo, o null si tiene más de 25 caracteres.</td><td><code>item_code</code>.</td></tr>
+<tr><td><code>descripcion</code></td><td>Texto sin HTML, hasta 1500 caracteres.</td><td>Descripción de la línea; si está vacía, nombre del artículo.</td></tr>
+<tr><td><code>cantidad</code>, <code>uniMedida</code></td><td>Cantidad con hasta 8 decimales; código del CAT-014.</td><td>Cantidad y unidad de la línea; el código del MH de la unidad (ESP-005).</td></tr>
+<tr><td><code>precioUni</code>, <code>montoDescu</code>, <code>ventaGravada</code>, <code>ventaExenta</code>, <code>ventaNoSuj</code>, <code>ivaItem</code></td><td colspan="2">Ver <a href="#calculos">Cálculos</a>.</td></tr>
+<tr><td><code>numeroDocumento</code>, <code>codTributo</code>, <code>tributos</code></td><td>null.</td><td>En la FE el IVA va incluido en el precio y se informa en <code>ivaItem</code>; no hay otros tributos en esta parte.</td></tr>
+<tr><td><code>psv</code>, <code>noGravado</code></td><td>0.</td><td>Fijos en esta parte.</td></tr>
+<tr><td class="c" colspan="3">resumen</td></tr>
+<tr><td>Totales y descuentos</td><td colspan="2">Ver <a href="#calculos">Cálculos</a>.</td></tr>
+<tr><td><code>tributos</code></td><td>null.</td><td>Como en los ítems.</td></tr>
+<tr><td><code>ivaRete</code>, <code>totalNoGravado</code>, <code>saldoFavor</code></td><td>0.</td><td>La retención de IVA en FE se agrega cuando un emisor la necesite.</td></tr>
+<tr><td><code>totalLetras</code></td><td>Total a pagar en letras, en mayúsculas sin tildes: «ONCE 30/100 USD».</td><td>Calculado. Es la forma que el MH aceptó en las pruebas.</td></tr>
+<tr><td><code>condicionOperacion</code></td><td>1 contado, 2 crédito, 3 otro.</td><td>Condición de la operación de la factura (ESP-005).</td></tr>
+<tr><td><code>pagos</code></td><td>Contado: una entrada por pago, con el código de forma de pago del CAT-017, monto y referencia; si la factura no registra pagos (factura de venta sin pago al validar), una sola entrada con la forma de pago «99 · Otros» por el total. Crédito: una entrada por cuota del plan de pagos, con plazo «01 · Días» y período en días desde la fecha de la factura.</td><td>Pagos de la factura (modo de pago con su código del MH) o plan de pagos (payment schedule).</td></tr>
+<tr><td><code>numPagoElectronico</code>, <code>observaciones</code></td><td>null.</td><td>—</td></tr>
+</tbody>
+</table>
+<p>La forma de <code>pagos</code> para una factura de venta sin pagos y para una venta a crédito no se probó todavía en el ambiente de pruebas: es el paso 3 de la <a href="#aceptacion">prueba de aceptación</a>. Si el MH rechaza «99» por el total, se cambia aquí antes de construir.</p>
+
+<h3 id="campos-nuevos">Campo nuevo en la plantilla de impuestos</h3>
+<p>Para distinguir una venta exenta de una no sujeta, que ERPNext registra igual (sin IVA), la app agrega un campo a la plantilla de impuestos del artículo (Item Tax Template). Es el único campo nuevo que llena una persona en esta parte; los demás campos nuevos de la factura son de solo lectura.</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Respuestas (RNF-090)</th></tr></thead>
+<tbody>
+<tr><td class="c">Venta no sujeta</td><td>Casilla, desmarcada por defecto, en la sección «Facturación electrónica (MH)». Ayuda: «Márcala si las ventas con esta plantilla no están sujetas al IVA. Si no lleva IVA y no la marcas, la venta se informa como exenta.»</td><td>El técnico, una vez por plantilla, con el dato que da el contador.</td><td>Una persona la llena una vez; conoce «exento» y «no sujeto» si es contador, quien factura no la ve. Puede confundirse entre exenta y no sujeta: la ayuda da la regla y el valor por defecto es el caso más común.</td></tr>
+</tbody>
+</table>
+
+<h2 id="calculos">Cálculos</h2>
+<p>Todos los cálculos usan aritmética decimal exacta (Python <code>Decimal</code>), nunca coma flotante, y no dependen de la precisión configurada en ERPNext (RNF-006). Los valores por ítem llevan hasta 8 decimales y los del resumen, 2 (RF-004). Redondeo: mitad hacia arriba.</p>
+<table>
+<thead><tr><th>Valor</th><th>Regla</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td class="c">Precio con IVA</td><td>En la FE los precios de las ventas gravadas incluyen el IVA. Si la factura tiene el IVA incluido en el precio (<code>included_in_print_rate</code>), se usa tal cual. Si no, se suma el IVA de la línea al precio y al descuento de la línea.</td><td>Artículo de 10.00 + IVA: <code>precioUni</code> 11.30.</td></tr>
+<tr><td class="c">Venta de la línea</td><td><code>ventaGravada</code>, <code>ventaExenta</code> o <code>ventaNoSuj</code> = cantidad × precio − descuento de la línea, según los impuestos de la línea: si se le aplica la cuenta con tributo 20 (IVA 13 %), es gravada; si no, es exenta, salvo que su plantilla de impuestos del artículo esté marcada como «Venta no sujeta», que la hace no sujeta (ver <a href="#campos-nuevos">Campo nuevo</a>).</td><td>2 × 11.30 − 0 = 22.60 gravada.</td></tr>
+<tr><td class="c"><code>ivaItem</code></td><td>Venta gravada × 13 / 113. Cero en ventas exentas y no sujetas.</td><td>22.60 × 13 / 113 = 2.6.</td></tr>
+<tr><td class="c">Descuento de la factura</td><td>El descuento adicional de ERPNext (sobre el total) se informa en el resumen, repartido en <code>descuGravada</code>, <code>descuExenta</code> y <code>descuNoSuj</code> en proporción a cada tipo de venta, y no en las líneas. Para la gravada, con IVA incluido.</td><td>Descuento de 1.13 en una factura solo gravada: <code>descuGravada</code> 1.13.</td></tr>
+<tr><td class="c">Totales del resumen</td><td><code>totalGravada</code>, <code>totalExenta</code>, <code>totalNoSuj</code>: suma de las líneas. <code>subTotalVentas</code> = su suma. <code>totalDescu</code> = suma de los descuentos del resumen. <code>porcentajeDescuento</code> = totalDescu / subTotalVentas × 100. <code>subTotal</code> = subTotalVentas − totalDescu. <code>montoTotalOperacion</code> = subTotal. <code>totalPagar</code> = montoTotalOperacion − ivaRete.</td><td>22.60 − 1.13 = 21.47.</td></tr>
+<tr><td class="c"><code>totalIva</code></td><td>Suma de <code>ivaItem</code> menos el IVA contenido en <code>descuGravada</code> (descuGravada × 13 / 113).</td><td>2.60 − 0.13 = 2.47.</td></tr>
+<tr><td class="c">Cuadre con ERPNext</td><td>Antes de firmar se compara <code>totalPagar</code> con el total general de la factura en moneda de la empresa (redondeo de ERPNext incluido). Si difieren en más de 0.01, no se emite: DTE-JSON-01 indica las dos cifras. Así un error del conector no produce un DTE que no coincide con la contabilidad.</td><td>Factura de 21.47 y JSON de 21.47: cuadra.</td></tr>
+</tbody>
+</table>
+
+<h2 id="validacion">Validación local</h2>
+<p>Antes de firmar, y también al validar la factura con el JSON de prueba, el JSON pasa dos revisiones (RF-001). El esquema del MH es solo referencial (MT 6.1), por eso la segunda es obligatoria.</p>
+<ol>
+<li><strong>Esquema.</strong> Contra <code>fe-f-v2.json</code> con <code>jsonschema</code> (draft 7), leyendo los números como <code>Decimal</code> para que <code>multipleOf</code> no falle por la coma flotante. Las fechas se validan como fecha completa (aaaa-mm-dd).</li>
+<li><strong>Reglas del Anexo IV y catálogos.</strong> Cada código existe en su catálogo y está vigente; el distrito pertenece al municipio y el municipio al departamento; cantidad × precio − descuento = venta de la línea; <code>ivaItem</code> = venta gravada × 13/113 (±0.01); <code>ivaItem</code> es 0 en ventas exentas y no sujetas; cada total del resumen cuadra con sus líneas (±0.01); <code>totalIva</code> cuadra con la regla de la tabla anterior; la suma de <code>pagos</code> es igual a <code>totalPagar</code>; receptor identificado desde el monto del RF-021; sin espacios al inicio o al final ni caracteres de control en los textos (MT 6.1).</li>
+</ol>
+<p>Cada error se traduce a un mensaje DTE-JSON-01 con el campo en palabras de quien factura, qué está mal y dónde se corrige. Ejemplo: «La unidad de medida "Caja x 12" no tiene su equivalente del MH. Configúralo en la unidad de medida (campo "Unidad de medida del MH").» El nombre técnico del campo JSON va al final, en letra pequeña, para quien da soporte.</p>
+
+<h2 id="transmision">Transmisión y respuesta</h2>
+<p>La petición va a <code>/fesv/recepciondte</code> del ambiente del DTE, sin barra final, por HTTPS con TLS 1.2 o superior y el encabezado User-Agent del conector (RNF-010, RNF-011, RNF-015). El cuerpo es <code>ambiente</code>, <code>idEnvio</code> (el número de envío del DTE: 1, 2…), <code>version</code> 2, <code>tipoDte</code> «01», <code>documento</code> (el JWS) y <code>codigoGeneracion</code>, en UTF-8 (RNF-012). La respuesta se clasifica por <code>estado</code> y sello, no por el código HTTP.</p>
+<table>
+<thead><tr><th>Respuesta</th><th>Estado del DTE</th><th>Qué más pasa</th></tr></thead>
+<tbody>
+<tr><td><code>estado</code> PROCESADO y <code>selloRecibido</code> presente</td><td>Procesado</td><td>Se guardan sello, fecha de procesamiento (convertida de <code>dd/MM/yyyy HH:mm:ss</code>, hora de El Salvador) y observaciones, si las hay (código 002 «recibido con observaciones»). Se encolan la representación gráfica, la entrega y la copia externa. Si la fecha de procesamiento difiere de la hora del servidor en más de 20 minutos, se avisa al System Manager (RNF-014, se acerca a la holgura de 30 minutos).</td></tr>
+<tr><td><code>estado</code> RECHAZADO</td><td>Rechazado</td><td>Se guardan código, descripción y observaciones con su explicación clara, y «Corregir hasta» = fecha de procesamiento + 24 horas. Aviso DTE-TX-02 a los administradores DTE, a los System Manager y a quien validó la factura. No se reintenta solo.</td></tr>
+<tr><td>Error de token después de renovarlo una vez</td><td>Transmitiendo</td><td>El DTE ya está firmado: no vuelve a Pendiente. Situación: «Sin confirmar: el MH no aceptó el token.» Aviso DTE-TX-01.</td></tr>
+<tr><td>Sin respuesta en 8 segundos, error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON, o JSON sin <code>estado</code> reconocible</td><td>Transmitiendo</td><td>No se sabe si el MH lo recibió. No se reenvía (eso lo decide la parte de reintentos, consultando primero). Situación: «Sin confirmar: el MH no respondió. Se puede consultar en el MH.» Aviso DTE-TX-01.</td></tr>
+</tbody>
+</table>
+<p><strong>Consultar en el MH.</strong> El botón llama a <code>/fesv/recepcion/consultadte</code> con el NIT del emisor, el tipo y el código de generación. Si el MH tiene el DTE (HTTP 202), guarda la respuesta como si fuera la de la recepción. Si responde que no lo tiene (estado null, código 999) o no responde, lo dice y no cambia nada. Cada consulta queda en la bitácora.</p>
+
+<h2 id="rechazos">Rechazos y observaciones en lenguaje claro</h2>
+<p>El MH escribe sus motivos en lenguaje técnico. El conector guarda siempre el texto original y le agrega una explicación (RNF-094):</p>
+<ol>
+<li>Si el texto trae un campo entre corchetes, como <code>[resumen.totalPagar]</code>, o empieza con una ruta, como <code>identificacion.fecEmi</code>, se traduce la ruta al nombre del campo con las palabras de quien factura («Total a pagar», «Fecha de emisión»), con una tabla de rutas de la FE que la app guarda junto al esquema.</li>
+<li>Si el código del mensaje está en la tabla de explicaciones de la app (por ejemplo, 020 «cálculo incorrecto»: «El MH calculó un valor distinto. Revisa precios, descuentos e impuestos de la factura.»), se agrega esa explicación.</li>
+<li>Si no reconoce el código ni la ruta, la explicación dice: «El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte.»</li>
+</ol>
+<p>La tabla de explicaciones empieza con los códigos de error del MT 4.2 y crece con los que se observen; es un dato de la app, no código (RNF-080).</p>
+
+<h2 id="corregir">Corregir una factura rechazada</h2>
+<p>Un DTE rechazado no tiene validez tributaria. La Normativa permite corregirlo y transmitirlo de nuevo con el mismo código de generación dentro de las 24 horas siguientes al rechazo (NCT 10, RF-009). En ERPNext una factura validada no se edita; se cancela y se corrige (amend), que crea una factura nueva enlazada a la anterior. El conector usa ese mismo camino.</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace la persona</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>Rechazado, dentro de las 24 horas. Ejemplo: rechazo el 18/12 a las 15:20 porque una unidad no tenía su código del MH.</td><td>Corrige el dato que causó el rechazo (en el maestro o en la factura), cancela la factura, pulsa «Corregir» (amend), revisa y valida la factura corregida.</td><td>Al validar la corregida, encuentra el DTE rechazado de la factura anterior (<code>amended_from</code>) y lo reutiliza: mismo código de generación, mismo número de control, documento de origen nuevo, estado Pendiente y nueva fecha y hora de emisión. Conserva el JSON firmado rechazado como archivo. Anota «Corrección» en la bitácora.</td></tr>
+<tr><td>Rechazado, después de las 24 horas.</td><td>Igual: cancela, corrige y valida.</td><td>Crea un DTE nuevo, con código y número nuevos. El rechazado queda Rechazado para siempre, con un enlace al nuevo. La factura corregida muestra: «El plazo para corregir con el mismo código venció el 19/12/2026 15:20; se emite un DTE nuevo.» (NCT 9.3, RF-137).</td></tr>
+<tr><td>Rechazado porque el código de generación ya existe en el MH.</td><td>Igual.</td><td>No reutiliza el código: crea un DTE nuevo, aunque esté dentro de las 24 horas.</td></tr>
+</tbody>
+</table>
+<p>Corregir el error en el maestro y pulsar «Reintentar» sin cancelar no sirve para un rechazo: el JSON firmado ya se transmitió y el MH exige un documento corregido. «Reintentar» solo existe para DTE pendientes, que nunca llegaron al MH.</p>
+
+<h3 id="cancelar">Cancelar una factura con DTE</h3>
+<table>
+<thead><tr><th>Estado del DTE</th><th>¿Se puede cancelar la factura?</th><th>Qué pasa</th></tr></thead>
+<tbody>
+<tr><td>Pendiente sin número de control</td><td>Sí.</td><td>El DTE pasa a Descartado: nunca se numeró, firmó ni transmitió. Queda en la bitácora.</td></tr>
+<tr><td>Rechazado</td><td>Sí.</td><td>El DTE sigue Rechazado hasta que se valida la corrección o vence el plazo.</td></tr>
+<tr><td>Transmitiendo</td><td>No.</td><td>DTE-ORIGEN-01: «El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la respuesta o pide a un administrador DTE que lo consulte en el MH.»</td></tr>
+<tr><td>Procesado</td><td>No (RF-015).</td><td>DTE-ORIGEN-02: «Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.» La invalidación llega en su propia parte.</td></tr>
+</tbody>
+</table>
+
+<h2 id="representacion">Representación gráfica</h2>
+<p>Es el PDF que recibe el receptor (RF-012, NCT 11.3). Se genera una sola vez, cuando el DTE queda Procesado, a partir del JSON firmado y de la respuesta del MH guardados, nunca de la factura: así lo que muestra corresponde exactamente a lo transmitido (NCT 11.3 y Anexo I 4.1). Se guarda como <code>&lt;código&gt;.pdf</code> con su hash y no se vuelve a generar.</p>
+<ul>
+<li>Es un formato de impresión (print format) de la app sobre el DocType DTE, que lee el JSON. Muestra los campos que el Anexo II marca como obligatorios en la representación gráfica de la Factura, con los nombres de campo del Anexo II; al lado puede ir el nombre que usa la empresa (NCT 11.3). La lista exacta de campos se toma del Anexo II al construir y la prueba automática comprueba que cada uno aparece.</li>
+<li>Incluye el sello de recepción, el número de control, el código de generación, la fecha y hora de emisión, y un código QR con la dirección de la consulta pública del MH (MT 5): <code>https://admin.factura.gob.sv/consultaPublica?ambiente=00&amp;codGen=&lt;código&gt;&amp;fechaEmi=&lt;aaaa-mm-dd&gt;</code>. El QR se genera con la librería que ya trae Frappe para la autenticación en dos pasos (por verificar al construir; si no está, se agrega <code>segno</code>, que es Python puro).</li>
+<li>En ambiente de pruebas lleva, arriba y en grande, «DOCUMENTO DE PRUEBA, SIN VALIDEZ TRIBUTARIA».</li>
+<li>Usa el nombre y el logo de la empresa de ERPNext. No lleva publicidad.</li>
+</ul>
+
+<h2 id="entrega">Entrega al receptor</h2>
+<p>La Normativa pide entregar el JSON con firma y sello y la representación gráfica por un medio electrónico (NCT 11; RF-013). El JSON que se entrega lleva la firma y el sello como atributos <code>firmaElectronica</code> y <code>selloRecibido</code> (MT 6.5).</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>La factura tiene correo de contacto.</td><td>Envía un correo desde la cuenta de correo de salida de la empresa en ERPNext, con asunto «Factura electrónica <var>número de control</var> de <var>empresa</var>» y un texto que solo habla de la entrega (NCT 11.3: sin publicidad ni encuestas). Adjunta <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code>. La constancia de envío es el registro de comunicación (Communication) y el estado de la cola de correo de Frappe; el estado de la entrega pasa a «Enviado» cuando la cola lo envía. Se anota «Entrega» en la bitácora.</td></tr>
+<tr><td>El envío falla (dirección rechazada, servidor de correo caído).</td><td>Estado «Error al enviar» y aviso DTE-ENT-01 a quien validó la factura y a los administradores DTE. El DTE sigue Procesado. Se reenvía con «Reenviar correo».</td></tr>
+<tr><td>La factura no tiene correo.</td><td>Estado «Sin correo». En caja, el cajero imprime la representación gráfica con «Imprimir DTE» si el receptor la pide en papel (NCT 11, excepción). Ver <a href="#decisiones">decisiones</a> sobre el enlace de descarga.</td></tr>
+</tbody>
+</table>
+<p>Los datos del receptor solo se envían al MH y al correo del receptor, nunca a otros servicios (RNF-053).</p>
+
+<h2 id="conservacion">Conservación y archivo externo</h2>
+<p>El conector guarda el JSON firmado byte a byte como se transmitió, la respuesta del MH y la representación gráfica, cada uno con su hash SHA-256, y nunca los genera de nuevo (RNF-040). Se conservan también los JSON firmados de un rechazo y los documentos firmados que no llegaron a transmitirse (RNF-042). Dentro del sitio, nadie puede borrarlos ni editarlos (ver <a href="#registro-dte">registro DTE</a>). Como la conservación no puede depender de las copias de respaldo del hosting (RNF-043), cada archivo se copia además a un almacenamiento externo.</p>
+<table>
+<thead><tr><th>Tema</th><th>Regla</th></tr></thead>
+<tbody>
+<tr><td class="c">Destino</td><td>Un almacenamiento compatible con S3, que el emisor elige y paga, con bloqueo de objetos o versiones durante 10 años configurado en el propio almacenamiento (RNF-042). La guía de instalación explica cómo prepararlo y cómo dar al conector una credencial que solo puede escribir y leer objetos, no cambiar la configuración del almacenamiento.</td></tr>
+<tr><td class="c">Configuración</td><td>Sección «Archivo de conservación» del Emisor DTE: dirección del servicio (endpoint), región, nombre del contenedor (bucket), identificador y secreto de la credencial. El secreto se guarda cifrado como las demás credenciales, con la protección adicional si la hay, y nadie lo lee (RNF-050, ESP-006). La escribe el técnico (System Manager). Un botón «Probar archivo» escribe, lee y compara un objeto de prueba.</td></tr>
+<tr><td class="c">Qué se copia y dónde</td><td><code>&lt;NIT&gt;/&lt;ambiente&gt;/&lt;aaaa&gt;/&lt;mm&gt;/&lt;código&gt;.json</code>, <code>…-respuesta.json</code> y <code>….pdf</code>, ordenados por el período de la fecha de emisión (NCT 12.1). Cada objeto lleva su hash en los metadatos. La bitácora se copia una vez al día como <code>&lt;NIT&gt;/bitacora/&lt;aaaa&gt;/&lt;mm&gt;/&lt;aaaa-mm-dd&gt;.jsonl</code>.</td></tr>
+<tr><td class="c">Cuándo</td><td>En un trabajo aparte, encolado después de cada archivo nuevo. Si falla, el estado de la copia queda en Error y la revisión periódica lo intenta cada hora; después de 24 horas en Error, aviso DTE-ARCH-01 al System Manager con copia a los administradores DTE. Un fallo del archivo nunca detiene la emisión.</td></tr>
+<tr><td class="c">Sin archivo configurado</td><td>En ambiente de pruebas se permite y el Emisor DTE muestra una advertencia. Para pasar a Producción se exige el archivo configurado y «Probar archivo» en verde; si no, DTE-EMISOR-07.</td></tr>
+<tr><td class="c">Verificación</td><td>Una vez al día, el conector recalcula el hash de los archivos del sitio que cambiaron de período o que no se han verificado en 30 días, lee una muestra de los copiados y compara (RNF-045). Si algo no coincide, aviso DTE-ARCH-02 al System Manager con copia a los administradores DTE, con el código de generación y el archivo.</td></tr>
+<tr><td class="c">Capacidad</td><td>La guía de instalación da una estimación: unos 15 KB por FE (JSON, respuesta y PDF), es decir unos 1.5 GB en 10 años con 1,000 facturas al mes (RNF-046).</td></tr>
+</tbody>
+</table>
+
+<h2 id="bitacora">Bitácora de solo agregar</h2>
+<p>La bitácora es el registro de auditoría del conector: una línea por cada acción sobre un DTE y por cada cambio de configuración, que nadie puede editar ni borrar y cuyas líneas se encadenan por un hash, para que cualquier alteración sea detectable (RNF-052). El historial de versiones de Frappe sigue activo para la consulta diaria, pero un System Manager puede borrarlo; la bitácora es la fuente para una auditoría.</p>
+<h3>Qué guarda cada línea</h3>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th></tr></thead>
+<tbody>
+<tr><td class="c">Número</td><td>Consecutivo de la bitácora en el sitio: 1, 2, 3… sin huecos.</td></tr>
+<tr><td class="c">Fecha</td><td>Fecha y hora del servidor, en hora de El Salvador.</td></tr>
+<tr><td class="c">Usuario</td><td>Quien hizo la acción; para los trabajos en segundo plano, el usuario que validó la factura o «Conector».</td></tr>
+<tr><td class="c">Empresa, DTE</td><td>La empresa afectada; el DTE, si la línea es de un DTE.</td></tr>
+<tr><td class="c">Tipo</td><td>Generación, Firma, Transmisión, Respuesta del MH, Consulta, Corrección, Descarte, Representación gráfica, Entrega, Copia externa, Cambio de configuración, Rol asignado, Rol retirado, Verificación de la bitácora.</td></tr>
+<tr><td class="c">Resultado y detalle</td><td>Correcto o Error, y un detalle en JSON: por ejemplo, el código y el mensaje del MH, el hash del archivo, o el campo con su valor anterior y nuevo. Nunca contraseñas, certificados, tokens ni el encabezado Authorization: un cambio de credencial se anota como «cambiada» (RNF-050).</td></tr>
+<tr><td class="c">Hash anterior y hash</td><td>SHA-256 del JSON canónico de la línea (todos los campos anteriores, claves ordenadas, UTF-8) más el hash de la línea anterior. La primera línea usa 64 ceros como hash anterior.</td></tr>
+</tbody>
+</table>
+<h3>Cómo se escribe</h3>
+<ul>
+<li>Solo el conector agrega líneas, con una función propia. Ningún rol tiene permiso de crear, modificar ni borrar desde los formularios ni la API, y el controlador rechaza cualquier cambio o borrado. No tiene historial de versiones ni se puede importar.</li>
+<li>La línea se escribe en la misma transacción que la acción que registra: si la acción se deshace, la línea también.</li>
+<li>Para que dos líneas no tomen el mismo número, el conector bloquea un registro único de «cabeza de la bitácora» antes de escribir y lo libera al confirmar. Por eso la línea se escribe al final de cada transacción, justo antes de confirmarla.</li>
+</ul>
+<h3>Qué se registra</h3>
+<table>
+<thead><tr><th>Origen</th><th>Qué se anota</th></tr></thead>
+<tbody>
+<tr><td class="c">Cada DTE</td><td>Cada paso del <a href="#trabajo">trabajo de emisión</a>, cada consulta, corrección, descarte, entrega y copia externa.</td></tr>
+<tr><td class="c">Configuración del conector</td><td>Crear, cambiar o borrar: Emisor DTE (con su tabla de tipos de DTE), Establecimiento DTE, Punto de venta DTE (con sus usuarios), Correlativo DTE, «Autorizar este sitio», la aceptación del riesgo de «Ninguna». Una línea por guardado, con cada campo cambiado. No se anotan los campos ocultos que escribe el conector (token, estado de la conexión).</td></tr>
+<tr><td class="c">Datos de ERPNext que van al DTE</td><td>Cambios en la empresa (identificación fiscal, nombre, NRC, actividad, nombre comercial, teléfono, correo), en el código del MH de una unidad de medida, de un modo de pago o de una cuenta de impuesto, y en el tipo de factura de caja de POS Settings.</td></tr>
+<tr><td class="c">Roles</td><td>Cada vez que se asigna o se retira el rol Administrador DTE a un usuario: a quién, quién lo hizo y cuándo. Se detecta al guardar el usuario (incluido por un perfil de roles o por importación), comparando sus roles antes y después. Hace falta porque el historial de versiones del usuario se puede borrar.</td></tr>
+</tbody>
+</table>
+<h3>Verificación</h3>
+<p>Una vez al día, y cuando alguien pulsa «Verificar bitácora» en el Emisor DTE, el conector recalcula la cadena desde la última línea verificada y la compara con la copia diaria del archivo externo. Si un hash no coincide, falta un número o la copia es distinta, aviso DTE-BIT-01 al System Manager con copia a los administradores DTE, con el número de la primera línea afectada. La verificación queda como una línea más.</p>
+
+<h2 id="pendientes">Pendientes que se cierran</h2>
+<table>
+<thead><tr><th>Pendiente</th><th>Regla en esta parte</th></tr></thead>
+<tbody>
+<tr><td class="c">Borrar un establecimiento o un punto de venta</td><td>ESP-005 ya dice que solo se borra si nada lo usa, «ni ningún DTE». La comprobación de borrado suma ahora los registros DTE que lo usan, en cualquier estado. El mensaje dice cuántos: «El establecimiento M001 lo usan 1,250 DTE. Desactívalo en lugar de borrarlo.»</td></tr>
+<tr><td class="c">NIT de una empresa que ya emitió</td><td>Si existe al menos un DTE con número de control de esa empresa, cambiar su identificación fiscal (comparando solo los dígitos) falla con DTE-EMISOR-06: «La empresa <var>X</var> ya emitió DTE con el NIT <var>0614-…</var>. El NIT de una empresa no cambia; si es otra empresa, créala aparte.» Complementa DTE-EMISOR-04 de ESP-006, que lo bloquea en cuanto hay un certificado cargado.</td></tr>
+<tr><td class="c">Cambio de razón social</td><td>El nombre del emisor en el JSON se lee del nombre de la empresa al armar el DTE (paso 5), no se copia al Emisor DTE. Un DTE ya firmado conserva el nombre con el que se firmó.</td></tr>
+</tbody>
+</table>
+
+<h2 id="avisos">Avisos</h2>
+<p>Como en ESP-006, son notificaciones dentro de ERPNext y una entrada en el registro de errores, solo para usuarios habilitados. Cada aviso se envía una vez por DTE y causa.</p>
+<table>
+<thead><tr><th>Aviso</th><th>A quién</th></tr></thead>
+<tbody>
+<tr><td>DTE-TX-02 rechazo del MH</td><td>Administradores DTE, System Manager y quien validó la factura.</td></tr>
+<tr><td>DTE-TX-01 sin respuesta del MH</td><td>Administradores DTE y System Manager.</td></tr>
+<tr><td>DTE-JSON-01 en el trabajo de emisión, DTE-FECHA-02</td><td>Administradores DTE, System Manager y quien validó la factura.</td></tr>
+<tr><td>DTE-ENT-01 error al enviar el correo</td><td>Quien validó la factura y administradores DTE.</td></tr>
+<tr><td>DTE-ARCH-01, DTE-ARCH-02, DTE-BIT-01, hora del servidor desfasada</td><td>System Manager, con copia a los administradores DTE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="codigos">Códigos de esta parte</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>Quién actúa</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-FE-01</td><td>Factura desde el monto del RF-021 sin identificación del receptor.</td><td>Quien factura.</td></tr>
+<tr><td class="c">DTE-FE-02</td><td>Moneda de la empresa distinta de USD.</td><td>Técnico.</td></tr>
+<tr><td class="c">DTE-FE-03</td><td>Tipo de DTE que esta versión aún no emite.</td><td>Quien factura.</td></tr>
+<tr><td class="c">DTE-FECHA-01</td><td>Fecha de la factura distinta de hoy.</td><td>Quien factura.</td></tr>
+<tr><td class="c">DTE-FECHA-02</td><td>El DTE pendiente salió de la tolerancia de fecha antes de firmarse.</td><td>Quien factura o administrador DTE: cancela y emite de nuevo.</td></tr>
+<tr><td class="c">DTE-JSON-01</td><td>El JSON no pasa el esquema o las reglas, o no cuadra con la factura.</td><td>Quien factura o quien mantiene el dato maestro.</td></tr>
+<tr><td class="c">DTE-TX-01</td><td>Sin respuesta del MH o token rechazado al transmitir.</td><td>Administrador DTE: consulta en el MH.</td></tr>
+<tr><td class="c">DTE-TX-02</td><td>Rechazo del MH.</td><td>Quien factura o administrador DTE: corrige en 24 horas.</td></tr>
+<tr><td class="c">DTE-ORIGEN-01, 02</td><td>Cancelar una factura con DTE en Transmitiendo o Procesado.</td><td>—</td></tr>
+<tr><td class="c">DTE-ENT-01</td><td>Error al enviar el correo al receptor.</td><td>Quien factura: revisa el correo y reenvía.</td></tr>
+<tr><td class="c">DTE-ARCH-01, 02</td><td>Copia externa fallida por 24 horas; archivo que no coincide.</td><td>Técnico.</td></tr>
+<tr><td class="c">DTE-BIT-01</td><td>Cadena de la bitácora rota.</td><td>Técnico y quien decide en la empresa.</td></tr>
+<tr><td class="c">DTE-EMISOR-06</td><td>Cambiar el NIT de una empresa que ya emitió.</td><td>—</td></tr>
+<tr><td class="c">DTE-EMISOR-07</td><td>Pasar a Producción sin archivo de conservación probado.</td><td>Técnico.</td></tr>
+</tbody>
+</table>
+
+<h2 id="roles">Roles y permisos</h2>
+<table>
+<thead><tr><th>Acción</th><th>Quien factura (Accounts User o cajero)</th><th>Administrador DTE</th><th>System Manager (técnico)</th></tr></thead>
+<tbody>
+<tr><td>Validar y cancelar facturas (con las reglas de esta parte)</td><td>Sí, con sus permisos de ERPNext</td><td>Según sus roles de ERPNext</td><td>Sí</td></tr>
+<tr><td>Ver el estado del DTE en la factura, imprimir el DTE</td><td>Sí, si puede leer la factura</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Leer registros DTE y la bitácora</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Reintentar, consultar en el MH</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Reenviar correo</td><td>Solo de sus facturas</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Configurar el archivo de conservación, «Probar archivo»</td><td>No</td><td>Probar y ver estado</td><td>Sí</td></tr>
+<tr><td>Verificar bitácora</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Crear, modificar o borrar un DTE o una línea de bitácora</td><td colspan="3">Nadie</td></tr>
+</tbody>
+</table>
+
+<h2 id="docs">Documentación que se actualiza</h2>
+<ul>
+<li><strong>Secuencia de emisión:</strong> el token se pide antes de numerar; DTE sin respuesta queda en Transmitiendo hasta la parte de reintentos; fecha de emisión = fecha de la factura.</li>
+<li><strong>Estados del DTE:</strong> estado nuevo Descartado (Pendiente sin número cuya factura se canceló); corrección vía cancelar y corregir.</li>
+<li><strong>RF-170:</strong> la fecha de la factura debe ser la del día; fuera de la tolerancia, no se emite (sin confirmación).</li>
+<li><strong>Modelo de datos:</strong> campos del DTE y de la bitácora; casilla «Venta no sujeta» en la plantilla de impuestos del artículo; sección «Archivo de conservación» del Emisor DTE; estado Descartado.</li>
+<li><strong>Instalación y conexión:</strong> cuenta de correo de salida por empresa; preparar el almacenamiento externo con bloqueo y una credencial solo de objetos; estimación de capacidad; nuevos códigos en la sección de códigos.</li>
+<li><strong>Uso:</strong> qué ve quien factura, qué hacer ante un rechazo, cómo cancelar y corregir.</li>
+<li><strong>Trazabilidad:</strong> columna «Implementación» para los requisitos de esta parte.</li>
+</ul>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<p>La lógica pura (armado del JSON, cálculos, validación de reglas, número en letras, traducción de rutas, cadena de hash, clasificación de respuestas, tolerancia de fecha) vive en <code>erpnext_dte_sv/reglas/</code>, con pruebas pytest y pruebas de mutación (mutmut): cada mutante sobreviviente se elimina con una prueba o se justifica en el PR (RNF-081). Lo que toca la base de datos va en pruebas de bench. El MH se simula; S3 se simula con <code>moto</code>, ya presente desde ESP-006.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">JSON de referencia</td><td>La factura de la prueba de ESP-001 (un servicio de 11.30 con IVA incluido) produce el mismo JSON que el MH selló, salvo número, código, fecha y datos del emisor.</td></tr>
+<tr><td class="c">Esquema</td><td>Facturas con gravado, exento, no sujeto, mezcla, descuento por línea, descuento de la factura, IVA no incluido, varias cuotas a crédito, receptor con y sin datos, 2000 ítems: todas pasan <code>fe-f-v2.json</code> y las reglas.</td></tr>
+<tr><td class="c">Cálculos</td><td>Casos de redondeo en el límite (0.005), <code>totalIva</code> con descuento, cuadre con ERPNext a ±0.01 y error con diferencia de 0.02.</td></tr>
+<tr><td class="c">Total en letras</td><td>0.01, 1.00, 11.30, 1,000,000.00 y 999,999,999.99.</td></tr>
+<tr><td class="c">Validación al validar</td><td>Cada regla de <a href="#al-validar">Al validar</a> rechaza con su código y su mensaje, por formulario y por la API.</td></tr>
+<tr><td class="c">Orden del trabajo</td><td>Con credenciales bloqueadas, sitio no autorizado o llave no disponible, el DTE queda Pendiente sin número y no se llama al MH. Si la firma falla, el correlativo no avanza.</td></tr>
+<tr><td class="c">Concurrencia</td><td>50 facturas validadas a la vez con 4 trabajadores: 50 números distintos y consecutivos, ningún DTE transmitido dos veces, bitácora sin huecos.</td></tr>
+<tr><td class="c">Reinicio</td><td>Un trabajo que muere después de confirmar Transmitiendo deja el DTE en Transmitiendo, con su JSON firmado, y la revisión periódica no lo reenvía.</td></tr>
+<tr><td class="c">Respuestas</td><td>PROCESADO, PROCESADO con observaciones, RECHAZADO con HTTP 400 y 200, sin respuesta, HTML de error, token rechazado dos veces: cada una lleva al estado de la tabla de <a href="#transmision">Transmisión</a>.</td></tr>
+<tr><td class="c">Corrección</td><td>Cancelar y corregir dentro de 24 horas reutiliza código y número y conserva el JSON rechazado; después de 24 horas crea un DTE nuevo.</td></tr>
+<tr><td class="c">Cancelación</td><td>Cada fila de la tabla de <a href="#cancelar">cancelar</a>.</td></tr>
+<tr><td class="c">Inalterable</td><td>Ningún rol, ni System Manager, puede modificar o borrar un DTE, sus archivos ni una línea de bitácora por formulario ni por API.</td></tr>
+<tr><td class="c">Bitácora</td><td>Cambiar un campo de una línea en la base de datos, borrar una línea o cambiar su orden: la verificación lo detecta y avisa. Asignar y retirar Administrador DTE (directo, por perfil de roles y por importación) deja su línea.</td></tr>
+<tr><td class="c">Representación gráfica</td><td>Contiene cada campo obligatorio del Anexo II para la FE, el QR con la dirección correcta y la leyenda de pruebas en ambiente 00.</td></tr>
+<tr><td class="c">Pendientes</td><td>Borrar un establecimiento con DTE falla; cambiar el NIT de una empresa con DTE falla; un DTE armado después de renombrar la empresa lleva el nombre nuevo.</td></tr>
+<tr><td class="c">Nada secreto en registros</td><td>Bitácora, avisos, registro de errores y archivos no contienen el token, contraseñas ni el secreto del archivo.</td></tr>
+<tr><td class="c">Rendimiento</td><td>Armar, validar y firmar una FE de 2000 ítems tarda menos de 2 segundos en la instancia de desarrollo (RNF-070).</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En la instancia de desarrollo, con el emisor de pruebas de ESP-006 en ambiente Pruebas, «Probar conexión» en verde y un almacenamiento externo de prueba:</p>
+<ol>
+<li>Validar una factura de venta a un cliente con correo: en segundos el DTE pasa a Procesado con sello; el cliente recibe el correo con el JSON (con <code>firmaElectronica</code> y <code>selloRecibido</code>) y el PDF; el QR del PDF abre la consulta pública del MH y muestra el documento.</li>
+<li>Una venta en caja (POS Invoice) a consumidor final sin datos: Procesado; «Imprimir DTE» descarga el PDF.</li>
+<li>Una factura a crédito con dos cuotas y una factura de venta sin pagos: ambas se sellan. Si el MH rechaza la forma de <code>pagos</code>, se corrige esta especificación antes de seguir.</li>
+<li>Una factura con descuento de la factura y una línea exenta: se sella.</li>
+<li>Forzar un rechazo (por ejemplo, alterar en el bench un total después de la validación local): el DTE queda Rechazado con la explicación clara; cancelar, corregir y validar: se sella con el mismo código y número.</li>
+<li>Desconectar la red del MH (bloquear la dirección en el firewall de la laptop) y validar una factura: queda Transmitiendo con DTE-TX-01; restaurar la red y pulsar «Consultar en el MH»: muestra lo que responda el MH.</li>
+<li>Los archivos de los DTE sellados están en el almacenamiento externo con el mismo hash; la bitácora del día está copiada; «Verificar bitácora» en verde.</li>
+<li>Asignar y retirar Administrador DTE a un usuario: aparecen dos líneas en la bitácora.</li>
+</ol>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>Fecha de la factura.</strong> Esta especificación exige que la fecha de la factura sea la del día y no ofrece confirmar otra fecha, más estricto que el RF-170. Propuesta en revisión.</p>
+<p><strong>Receptor sin correo.</strong> La Normativa permite, si el receptor no da un medio, un sitio de descarga segura y exclusivo para él, y la entrega en papel solo a pedido del receptor. Esta especificación propone correo y papel a pedido, y dejar el sitio de descarga (RNF-057) para más adelante. Propuesta en revisión.</p>
+<p><strong>Monto del RF-021.</strong> Se toma USD 25,000 del Código Tributario art. 119-G; se confirma el monto vigente antes de construir.</p>
+<p><strong>Retención de IVA en FE.</strong> <code>ivaRete</code> va en 0. Si un emisor vende con factura a un agente de retención, se agrega con su propia regla.</p>
+<p><strong>Bloqueo del almacenamiento.</strong> El conector no comprueba que el almacenamiento tenga el bloqueo de objetos activo, porque no todos los servicios compatibles con S3 permiten consultarlo. Lo revisa el técnico al instalar, con la guía; la verificación diaria detecta archivos que faltan o cambian.</p>
+<p><strong>Roles en la bitácora.</strong> Esta parte anota los cambios del rol Administrador DTE, como se pidió. El rol System Manager puede hacer todo lo que hace el Administrador DTE; anotar también sus asignaciones cuesta lo mismo y se puede agregar si se decide.</p>
+</main>
+</body>
+</html>
