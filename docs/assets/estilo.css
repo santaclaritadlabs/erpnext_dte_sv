@@ -124,3 +124,9 @@ body.con-menu{transition:grid-template-columns var(--sc-duration-base) var(--sc-
 }
 @media print{nav.side{display:none}body.con-menu{display:block}main{padding:0}}
 main>p,main>ul,main>ol,main>.decision,main>.pending,main>.nota{max-width:72ch}
+
+/* Capturas de pantalla con pie */
+figure{margin:16px 0 24px;max-width:72ch}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--sc-border);border-radius:var(--sc-radius-md)}
+figure.chica img{max-width:360px}
+figcaption{font-size:13px;color:var(--sc-text-muted);margin-top:6px}

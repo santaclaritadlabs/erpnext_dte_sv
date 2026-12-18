@@ -339,17 +339,20 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <p><strong>Flujo principal</strong></p>
 <ol>
 <li>El administrador entrega al técnico NIT, NRC, actividad económica, establecimientos, puntos de venta y el alcance del correlativo.</li>
-<li>El técnico registra esos datos y carga las credenciales API, el certificado y la contraseña de la llave privada; el conector los guarda cifrados y no los vuelve a mostrar.</li>
+<li>El técnico registra esos datos y carga, en la sección de cada ambiente, la contraseña de la API, el certificado y la contraseña de la llave privada; el conector valida el certificado al cargarlo, los guarda cifrados y no los vuelve a mostrar.</li>
+<li>El técnico elige la protección adicional de las credenciales (RNF-058).</li>
 <li>Elige el ambiente (pruebas o producción) y los tipos de DTE autorizados.</li>
 <li>Configura el documento de origen de cada tipo, la correspondencia con los catálogos del MH y el medio de entrega.</li>
-<li>El conector verifica la autenticación ante el MH.</li>
+<li>El técnico pulsa «Probar conexión»: el conector firma un documento de prueba y se autentica ante el MH en el ambiente elegido.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
-<li>5a. Credenciales inválidas: se muestra el error y no se reintenta hasta que se corrijan.</li>
+<li>2a. Certificado de otro NIT, vencido o con la contraseña de la llave equivocada: no se guarda y se muestra el código DTE-CERT que corresponde.</li>
+<li>3a. Protección «Ninguna»: el técnico marca «Acepto este riesgo» después de obtener la aceptación por escrito de quien decide en la empresa; los administradores DTE reciben un aviso.</li>
+<li>6a. Credenciales rechazadas por el MH: se muestra el error con su código (DTE-MH-01, 03 o 04) y no se reintenta hasta que se corrijan.</li>
 <li>1a. Varios emisores en el mismo sitio: se repite por cada Company, sin compartir configuración.</li>
 </ul>
-<p><strong>Requisitos:</strong> RF-006, RF-017, RF-018, RF-171, RF-175, RF-176.</p>
+<p><strong>Requisitos:</strong> RF-006, RF-017, RF-018, RF-171, RF-175, RF-176; RNF-036, RNF-058.</p>
 
 <h3 id="cu-09">CU-09 Ejecutar pruebas de habilitación</h3>
 <dl class="meta">
@@ -400,14 +403,14 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 </dl>
 <p><strong>Flujo principal</strong></p>
 <ol>
-<li>El planificador revisa los plazos de cada documento (corrección de rechazo, invalidación, retorno, notas, contingencia, DCLE relacionado sin sello, Operaciones Especiales) y el vencimiento de la contraseña API y del certificado.</li>
+<li>El planificador revisa los plazos de cada documento (corrección de rechazo, invalidación, retorno, notas, contingencia, DCLE relacionado sin sello, Operaciones Especiales) y el vencimiento del certificado de firma del ambiente en uso, a los 30, 15, 7 y 1 días. La contraseña de la API no tiene vencimiento conocido: si el MH responde que expiró, se avisa como un rechazo de credenciales.</li>
 <li>Envía un aviso a los usuarios activos con los roles «Administrador DTE» y «System Manager» antes de cada vencimiento.</li>
 <li>El administrador consulta el reporte de plazos próximos a vencer.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
 <li>1a. Contingencia de más de tres días: aviso del Informe Técnico (CU-05).</li>
-<li>1b. Falla que solo se resuelve en el servidor (por ejemplo, la llave de cifrado de las credenciales no está disponible o la zona horaria del sitio no es la de El Salvador): el aviso va a los usuarios activos con el rol «System Manager», con copia a los administradores DTE para que sepan por qué no se transmite.</li>
+<li>1b. Falla que solo se resuelve en el servidor (por ejemplo, la llave de cifrado de las credenciales no está disponible, el sitio no es el autorizado o la zona horaria del sitio no es la de El Salvador): el aviso va a los usuarios activos con el rol «System Manager», con copia a los administradores DTE para que sepan por qué no se transmite.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-011, RF-016, RF-134, RF-138, RF-172.</p>
 

@@ -29,16 +29,34 @@
 <thead><tr><th>Dato</th><th>Para qué sirve</th></tr></thead>
 <tbody>
 <tr><td>Ambiente</td><td><code>00</code> pruebas o <code>01</code> producción. Define a qué servicios del MH se envía y se incluye en cada DTE.</td></tr>
-<tr><td>Usuario y contraseña de la API</td><td>Autenticación ante el servicio de transmisión del MH. El usuario es el NIT del emisor.</td></tr>
-<tr><td>Certificado de firma</td><td>Certificado emitido por el MH para el NIT del emisor, con la contraseña de su llave privada. Con él se firma cada DTE (JWS, algoritmo RS512).</td></tr>
+<tr><td>Credenciales de pruebas y de producción</td><td>Dos juegos, uno por ambiente del MH, cada uno con la contraseña de la API, el certificado de firma (archivo .crt) y la contraseña de su llave privada. El usuario de la API es el NIT de la empresa, sin guiones, y se toma de la compañía. El Ambiente elige qué juego se usa; cambiar de ambiente no borra el otro.</td></tr>
 <tr><td>Numeración de los DTE</td><td>Una serie de correlativos para toda la empresa o una por establecimiento (ver Correlativos).</td></tr>
 <tr><td>Tipos de DTE</td><td>Qué tipos emite la empresa y desde qué documento de ERPNext: factura de venta, factura de punto de venta o ambas. Solo se ofrecen los tipos que la versión instalada del conector puede emitir.</td></tr>
 <tr><td>Tiempo de espera y reintentos</td><td>Cuánto esperar la respuesta del MH y cuántas veces reintentar antes de pasar a contingencia.</td></tr>
 <tr><td>Correo de envío</td><td>Cuenta desde la que se envía al receptor el DTE (JSON y representación gráfica en PDF).</td></tr>
 </tbody>
 </table>
+<p>Qué es cada credencial y cómo se obtiene en el portal del MH está en <a href="credenciales-mh.html">Credenciales del MH</a>.</p>
 <p>Las contraseñas y el certificado con su llave privada se guardan cifrados en la base de datos del sitio (el archivo del certificado que se sube se borra después de leerlo) y nunca se muestran en pantalla ni en los registros. Este cifrado es obligatorio y usa la llave de cifrado del propio sitio, por lo que funciona en cualquier despliegue.</p>
+<p>Todas las credenciales se escriben en el formulario Emisor DTE, nunca en variables de entorno ni en archivos del servidor. La contraseña de la API y la contraseña de la llave privada son distintas: la primera sirve para conectarse con el MH y se crea en el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password); la segunda es la que la empresa puso al generar el certificado.</p>
 <p>El certificado se sube como archivo privado; uno público se rechaza. Si se adjunta el archivo y se cierra el formulario sin guardar, el archivo queda en el sitio sin cifrar: hay que borrarlo desde la lista de archivos (File).</p>
+
+<h3 id="certificado">Qué se comprueba del certificado</h3>
+<p>El archivo .crt que entrega el MH no es un certificado X.509 sino un XML con el NIT, la vigencia y la llave privada <strong>sin cifrar</strong>: el archivo solo basta para firmar en nombre de la empresa. Al cargarlo, el conector comprueba que sea un certificado del MH (DTE-CERT-01), que su NIT sea el de la compañía (DTE-CERT-02), que la llave privada se pueda leer (DTE-CERT-03), que la contraseña de la llave corresponda (DTE-CERT-04) y que esté vigente y no dado de baja (DTE-CERT-05). Si una falla, no se guarda. Antes de cada firma vuelve a comprobar las cuatro últimas.</p>
+<p>Después de cargarlo, guarde el archivo original en un lugar con acceso restringido, fuera del sitio, porque se necesita si la llave de la protección adicional se pierde, y borre las demás copias: correos, descargas y carpetas compartidas. Desde 30 días antes del vencimiento, el conector avisa a los administradores DTE y a los System Manager a los 30, 15, 7 y 1 días.</p>
+<p>Con un certificado cargado, el NIT de la compañía ya no se puede cambiar (DTE-EMISOR-04). Si la empresa cambia de razón social, se renombra la compañía en ERPNext y se conservan las credenciales, el certificado y la numeración.</p>
+
+<h3 id="probar-conexion">Probar conexión y estado de la conexión</h3>
+<p>El botón «Probar conexión» del Emisor DTE lo pueden usar el técnico y los administradores DTE. Pregunta qué ambiente probar, por defecto el que está en uso, así que permite probar las credenciales de producción antes de cambiar el ambiente. Comprueba en orden el sitio autorizado, la aceptación del riesgo si la protección es «Ninguna», la llave de la protección adicional, el certificado, la firma de un documento de prueba y la autenticación con el MH. Para en el primer paso que falla, muestra su mensaje y no transmite ningún documento. Corre en un trabajador en segundo plano, así que también detecta una variable de entorno que falta solo en los trabajadores.</p>
+<p>El campo «Estado de la conexión» muestra, por ambiente, lo que pasó la última vez que el conector se conectó con el MH: en verde, conectado y hasta cuándo vale el token; en rojo, credenciales rechazadas, certificado vencido, llave externa no disponible, sitio no autorizado o riesgo sin aceptar. Mientras esté en rojo, no se envían documentos.</p>
+
+<h3 id="credenciales-rechazadas">Si el MH rechaza las credenciales</h3>
+<p>El conector se autentica una sola vez por cada acción de una persona y nunca reintenta con una contraseña rechazada, porque el MH bloquea el usuario de la API después de más de tres intentos fallidos. Tras un rechazo, el emisor queda bloqueado en ese ambiente, las facturas se siguen registrando y sus DTE esperan, y los administradores DTE y los System Manager reciben un aviso con el código y qué hacer:</p>
+<ul>
+<li><strong>DTE-MH-01</strong>, contraseña incorrecta, y <strong>DTE-MH-03</strong>, contraseña expirada: se confirma o se crea la contraseña en el Sitio de Emisores DTE del MH, se escribe en las credenciales del ambiente y se pulsa «Probar conexión».</li>
+<li><strong>DTE-MH-04</strong>, cualquier otro rechazo: primero se revisa la contraseña, porque el MH usa esta misma respuesta para varios casos; si es correcta, se contacta al soporte del MH y, cuando lo resuelva, se pulsa «Probar conexión».</li>
+</ul>
+<p>Guardar una contraseña nueva permite un intento en el siguiente envío; «Probar conexión» con éxito levanta el bloqueo de inmediato.</p>
 
 <h3 id="quien-configura">Quién configura</h3>
 <p>Intervienen dos personas y el trabajo se divide en dos fases. En una empresa pequeña puede ser una sola persona con los dos roles; entonces toma las decisiones de seguridad como técnico.</p>
@@ -56,7 +74,7 @@
 <h4 id="datos-del-contador">Datos que el administrador DTE prepara para la puesta en marcha</h4>
 <ul>
 <li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
-<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción.</li>
+<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción. Cómo obtenerlos y cómo entregarlos al técnico: <a href="credenciales-mh.html">Credenciales del MH</a>.</li>
 <li>Tipos de DTE que la empresa está autorizada a emitir y desde qué documento se emite cada uno (factura de venta o de punto de venta).</li>
 <li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
 <li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
@@ -89,7 +107,37 @@
 </tbody>
 </table>
 <p>Si se elige <strong>ninguna</strong>, el conector funciona igual, pero su configuración muestra una advertencia permanente de que una copia completa del sitio puede exponer las credenciales, y la bitácora registra quién aceptó ese riesgo y cuándo. Antes de marcar «Acepto este riesgo», el técnico explica el riesgo a quien toma las decisiones en la empresa cliente (por ejemplo el gerente general) y obtiene su aceptación por escrito; ese documento queda fuera del sistema, en los registros de la empresa. Cada cambio de protección adicional y cada aceptación del riesgo avisa a los administradores DTE, solo para que estén informados. En ese caso cobra más peso cifrar las copias y limitar quién puede descargarlas (RNF-056).</p>
-<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al técnico, con copia a los administradores DTE; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
+<p>Si se elige un servicio de llaves o una variable de entorno y la llave deja de estar disponible, el conector no firma ni transmite (DTE-LLAVE-01 con la variable, DTE-LLAVE-03 con un servicio) y avisa al técnico, con copia a los administradores DTE; no vuelve en silencio al cifrado del sitio. Con un servicio de llaves, cada firma le pide al servicio que descifre la llave, así que sin conexión con el servicio no se firma, ni siquiera en contingencia: la empresa que necesite firmar sin internet elige la variable de entorno. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a cargar, en los dos ambientes, la contraseña de la API, el certificado y la contraseña de la llave. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
+
+<h4 id="variable-de-entorno">Variable de entorno</h4>
+<ul>
+<li><strong>Generar la llave.</strong> Con el Python del bench: <code>./env/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"</code>. El resultado es un texto de 44 caracteres.</li>
+<li><strong>Definirla.</strong> Como <code>ERPNEXT_DTE_SV_LLAVE</code> en el entorno de <em>todos</em> los procesos de Frappe: web y trabajadores en segundo plano. Según la instalación, en la configuración de systemd o supervisor, en el contenedor, o en un archivo <code>.env</code> fuera de la carpeta del bench, legible solo por el usuario que ejecuta Frappe. Después se reinician los procesos, se elige «Variable de entorno» en el Emisor DTE, se guarda y se pulsa «Probar conexión». Una sola variable sirve para los dos ambientes y para todas las empresas del sitio.</li>
+<li><strong>Respaldarla</strong> en un lugar distinto de las copias del sitio, por ejemplo un gestor de contraseñas de la empresa.</li>
+<li><strong>Cambiarla</strong>, por ejemplo si se va un técnico que la conocía: en el Emisor DTE se elige «Ninguna», se marca «Acepto este riesgo» y se guarda; se pone la llave nueva en la variable, se reinician los procesos, se vuelve a elegir «Variable de entorno», se guarda y se pulsa «Probar conexión». El paso por «Ninguna» hace falta porque la variable no puede tener la llave vieja y la nueva a la vez.</li>
+</ul>
+<h4 id="servicios-de-llaves">Servicios de llaves</h4>
+<p>En los cuatro, el técnico crea una llave simétrica que no sale del servicio, da permiso al conector solo para cifrar y descifrar con esa llave, escribe los datos en el Emisor DTE, guarda y pulsa «Probar conexión». Al elegir la opción, el conector vuelve a cifrar las credenciales que ya están: nadie las vuelve a escribir.</p>
+<table>
+<thead><tr><th>Servicio</th><th>Permiso mínimo</th><th>Cómo cortar el acceso</th></tr></thead>
+<tbody>
+<tr><td>AWS KMS</td><td>Una política que permite solo <code>kms:Encrypt</code> y <code>kms:Decrypt</code> sobre el ARN de la llave, para el rol de la máquina o para un usuario creado solo para el conector.</td><td>Desactivar la llave de acceso del usuario o quitarle la política.</td></tr>
+<tr><td>Google Cloud KMS</td><td>Una cuenta de servicio con el rol «Encriptador/desencriptador de CryptoKey de Cloud KMS» (<code>roles/cloudkms.cryptoKeyEncrypterDecrypter</code>) otorgado sobre esa llave, no sobre el proyecto.</td><td>Desactivar o borrar la llave de la cuenta de servicio, o quitarle el rol.</td></tr>
+<tr><td>Oracle Cloud Vault</td><td>Una llave AES protegida por software y la política <code>Allow group &lt;grupo&gt; to use keys in compartment &lt;compartimento&gt; where target.key.id = '&lt;OCID de la llave&gt;'</code>, con un usuario del conector como único miembro del grupo.</td><td>Borrar la llave de firma de la API del usuario o sacarlo del grupo.</td></tr>
+<tr><td>OpenBao</td><td>El motor Transit con una llave, una política que permite solo <code>update</code> en <code>transit/encrypt/&lt;llave&gt;</code> y <code>transit/decrypt/&lt;llave&gt;</code>, y un rol de AppRole con esa política.</td><td>Destruir el Secret ID del rol o quitarle la política.</td></tr>
+</tbody>
+</table>
+<p>Si el servidor tiene credenciales propias del servicio (rol de la máquina en AWS, cuenta de servicio de la máquina en Google), se dejan vacías las del Emisor DTE. Si se escriben en el Emisor DTE, quedan dentro del sitio y viajan en sus copias: en cuanto una copia se exponga, se corta su acceso como dice la tabla. En AWS, Google y Oracle conviene activar la espera antes de borrar una llave; en OpenBao, respaldar el servidor. Una llave borrada deja las credenciales cifradas irrecuperables.</p>
+
+<h3 id="sitio-autorizado">Sitio autorizado: copias y migraciones</h3>
+<p>Solo un sitio por emisor puede firmar y hablar con el MH: el sitio donde se creó el Emisor DTE, identificado por el nombre del sitio en Frappe y el de su base de datos. Una copia restaurada con otro nombre no firma ni envía nada (DTE-SITIO-01) y avisa al técnico, con copia a los administradores DTE. Así una copia de pruebas no repite números de control de producción ni envía DTE reales.</p>
+<ul>
+<li><strong>Toda copia usa un nombre de sitio distinto</strong> del de producción. Una copia con el mismo nombre de sitio y de base de datos no se distingue del original.</li>
+<li><strong>Copia para probar sin el MH:</strong> no se hace nada.</li>
+<li><strong>Copia que debe hablar con el ambiente de pruebas del MH:</strong> el técnico cambia su Ambiente a Pruebas y pulsa «Autorizar este sitio». En esa copia no se usa «Probar conexión» con Producción, porque sí se autenticaría con las credenciales de producción que trae la copia.</li>
+<li><strong>Migración real a un sitio con otro nombre:</strong> el técnico apaga el sitio anterior y después pulsa «Autorizar este sitio» en el nuevo. Mover el mismo sitio a otro servidor, con el mismo nombre y la misma base de datos, no pide autorizar nada.</li>
+</ul>
+<p>El botón solo aparece cuando el sitio no coincide y solo para el System Manager. Cada autorización avisa a los administradores DTE.</p>
 
 <h2>3. Establecimientos y puntos de venta</h2>
 <p>Cada DTE identifica el establecimiento y el punto de venta que lo emite. Cada uno es un registro propio de la app:</p>
@@ -115,22 +163,10 @@
 <li>El técnico cambia «Invoice Type» en POS Settings.</li>
 <li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el técnico puede quitar la fila que ya no se usa.</li>
 </ol>
-<h3>Códigos de los bloqueos y confirmaciones</h3>
-<p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan:</p>
-<table>
-<thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
-<tbody>
-<tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE de una empresa con cajas que no emite desde el documento en que el sitio guarda las ventas de caja.</td><td>Agregar en «Tipos de DTE» la fila de ese documento.</td></tr>
-<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>El técnico agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
-<tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los técnicos (System Manager).</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
-<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
-<tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
-<tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
-</tbody>
-</table>
+<p>Los códigos de los bloqueos de las ventas de caja (DTE-CAJA-01 a 04) están en la <a href="#codigos">sección 8</a>.</p>
 
 <h2>6. Prueba en el ambiente de pruebas</h2>
-<p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Luego se cambia el ambiente a producción en la configuración de la empresa.</p>
+<p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Después se cargan las credenciales de producción en su sección, se pulsa «Probar conexión» eligiendo Producción y, con todo en verde, el técnico cambia el Ambiente a Producción y confirma. Las credenciales de pruebas se conservan para volver a pruebas cuando haga falta, por ejemplo para las pruebas mínimas de un tipo de DTE nuevo.</p>
 
 <h2 id="antes-de-actualizar">7. Antes de actualizar ERPNext</h2>
 <p>Versiones declaradas hoy: <strong>ERPNext y Frappe v16</strong>. Esta lista se actualiza con cada versión del conector. El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
@@ -140,6 +176,31 @@
 <li>Los códigos de país del catálogo del MH existen en ERPNext.</li>
 </ul>
 <p>Un sitio que emite DTE no se actualiza a una versión de ERPNext o Frappe que el conector no haya declarado soportada. Esto le toca a quien opera el sitio: si el hosting aplica actualizaciones automáticas, se desactivan o se revisan antes de cada una (ver las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>).</p>
+
+<h2 id="codigos">8. Códigos de los bloqueos y confirmaciones</h2>
+<p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan. Los textos exactos están en <a href="../specs/app-y-configuracion.html">ESP-005</a> y <a href="../specs/firma-y-autenticacion.html">ESP-006</a>.</p>
+<table>
+<thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
+<tbody>
+<tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE de una empresa con cajas que no emite desde el documento en que el sitio guarda las ventas de caja.</td><td>Agregar en «Tipos de DTE» la fila de ese documento.</td></tr>
+<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>El técnico agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
+<tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los técnicos (System Manager).</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
+<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
+<tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
+<tr><td>DTE-EMISOR-03</td><td>Al cambiar a un ambiente sin su juego completo de credenciales.</td><td>Cargar antes, en las credenciales de ese ambiente, la contraseña de la API, el certificado y la contraseña de la llave.</td></tr>
+<tr><td>DTE-EMISOR-04</td><td>Al cambiar el NIT de una compañía cuyo Emisor DTE ya tiene certificado.</td><td>El NIT no cambia. Un cambio de razón social se hace solo en el nombre de la compañía.</td></tr>
+<tr><td>DTE-EMISOR-05</td><td>Cuando un administrador DTE cambia un campo que solo cambia el técnico (ambiente, tipos de DTE, numeración, protección adicional).</td><td>Pedir el cambio a un System Manager.</td></tr>
+<tr><td>DTE-CERT-01 a 05</td><td>Al cargar el certificado o su contraseña (01 a 05) y antes de firmar (02 a 05).</td><td>Cargar el certificado correcto, vigente, del NIT de la empresa, con la contraseña de su llave (ver <a href="#certificado">Qué se comprueba del certificado</a>).</td></tr>
+<tr><td>DTE-MH-01, 03 y 04</td><td>Cuando el MH rechazó las credenciales de la API.</td><td>Ver <a href="#credenciales-rechazadas">Si el MH rechaza las credenciales</a>.</td></tr>
+<tr><td>DTE-MH-02</td><td>El MH no respondió a la autenticación.</td><td>Nada: es temporal y el envío se reintenta.</td></tr>
+<tr><td>DTE-MH-05</td><td>El MH rechazó la forma de la petición de autenticación.</td><td>Es un error del conector: avisar a quien lo mantiene.</td></tr>
+<tr><td>DTE-LLAVE-01</td><td>Falta la variable <code>ERPNEXT_DTE_SV_LLAVE</code> o no es la que cifró las credenciales.</td><td>El técnico define la variable correcta en web y trabajadores, reinicia y pulsa «Probar conexión».</td></tr>
+<tr><td>DTE-LLAVE-02</td><td>La protección es «Ninguna» y nadie aceptó el riesgo.</td><td>El técnico marca «Acepto este riesgo», con la aceptación por escrito de la empresa, o elige otra protección.</td></tr>
+<tr><td>DTE-LLAVE-03</td><td>El servicio de llaves no responde, niega el permiso o la llave está deshabilitada.</td><td>El técnico revisa la llave y el permiso en el servicio y pulsa «Probar conexión».</td></tr>
+<tr><td>DTE-SITIO-01</td><td>Al firmar o pedir un token desde un sitio que no es el autorizado.</td><td>Ver <a href="#sitio-autorizado">Sitio autorizado</a>.</td></tr>
+</tbody>
+</table>
 
 </main>
 </body>
