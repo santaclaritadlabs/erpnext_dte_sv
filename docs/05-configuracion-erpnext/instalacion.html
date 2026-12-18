@@ -40,22 +40,56 @@
 <p>Las contraseñas y el certificado con su llave privada se guardan cifrados en la base de datos del sitio (el archivo del certificado que se sube se borra después de leerlo) y nunca se muestran en pantalla ni en los registros. Este cifrado es obligatorio y usa la llave de cifrado del propio sitio, por lo que funciona en cualquier despliegue.</p>
 <p>El certificado se sube como archivo privado; uno público se rechaza. Si se adjunta el archivo y se cierra el formulario sin guardar, el archivo queda en el sitio sin cifrar: hay que borrarlo desde la lista de archivos (File).</p>
 
-<h3>Quién configura</h3>
-<p>La configuración la hace un usuario con el rol <strong>Administrador DTE</strong>, que la app crea al instalarse. Para elegir el perfil de punto de venta de una caja, esa persona necesita además un rol de ERPNext que pueda leer los perfiles de punto de venta, por ejemplo Accounts Manager.</p>
-<p>El rol <strong>System Manager</strong> solo puede leer el Emisor DTE en los formularios, pero Frappe le permite leer por la API cualquier contraseña guardada en el sitio. Tener ese rol equivale a tener acceso a las contraseñas y al certificado, así que debe darse a pocas personas. La segunda llave, guardada fuera del sitio (ver abajo), cierra ese acceso.</p>
+<h3 id="quien-configura">Quién configura</h3>
+<p>Intervienen dos personas y el trabajo se divide en dos fases. En una empresa pequeña puede ser una sola persona con los dos roles; entonces toma las decisiones de seguridad como técnico.</p>
+<ul>
+<li><strong>Técnico</strong>, por ejemplo el implementador de ERPNext o el área de TI. Tiene el rol <strong>System Manager</strong>, que en el conector puede configurar todo, y los roles de ERPNext <strong>Accounts Manager</strong> e <strong>Item Manager</strong>, para los datos que el conector toma de la empresa, las cuentas, los modos de pago, las unidades de medida y los artículos. Los días de asueto (Holiday List) los carga el técnico con el rol de ERPNext <strong>HR Manager</strong>, o un usuario de recursos humanos de la empresa que ya tenga ese rol.</li>
+<li><strong>Administrador DTE</strong>, por ejemplo el contador o el encargado fiscal. Tiene el rol <strong>Administrador DTE</strong>, que la app crea al instalarse. Puede tener además el rol de ERPNext <strong>Accounts Manager</strong>, si la empresa quiere que mantenga él mismo los datos de la empresa, el tributo de las cuentas, la forma de pago de los modos de pago y los perfiles de punto de venta, sin llamar al técnico; ese rol permite modificar esos registros completos, no solo los campos del conector. Con el rol Administrador DTE gestiona el conector y hace cambios menores, pero no cambia el ambiente, los tipos de DTE, la numeración ni la protección de las credenciales. El técnico no necesita el rol Administrador DTE: con System Manager puede hacer también todo lo que hace el administrador DTE, incluso invalidar un DTE, activar una contingencia y consultar el panel de auditoría. Conoce la Normativa y las obligaciones de la empresa, pero no necesita saber configurar ERPNext. Para ligar un punto de venta a un perfil de punto de venta, o elegir para un establecimiento una dirección que creó otra persona, necesita además un rol que pueda leer esos registros, por ejemplo Accounts User; si no lo tiene, lo hace el técnico.</li>
+</ul>
+<table>
+<thead><tr><th>Fase</th><th>Qué hace el administrador DTE</th><th>Qué hace el técnico</th></tr></thead>
+<tbody>
+<tr><td>1. Puesta en marcha</td><td>Entrega al técnico los datos de la lista siguiente.</td><td>Instala la app y configura ERPNext y el conector con esos datos, incluidas las credenciales del MH. Como maneja datos confidenciales de la empresa, conviene un acuerdo de confidencialidad.</td></tr>
+<tr><td>2. Operación</td><td>Gestiona el conector: atiende los avisos, invalida documentos, atiende las contingencias, revisa los DTE emitidos, mantiene los establecimientos, los puntos de venta y los usuarios que facturan en cada uno, y carga el certificado renovado y la contraseña nueva de la API cuando el MH los cambia. El técnico puede hacer lo mismo si la empresa se lo encarga, o enseñarle a hacerlo a quien la empresa designe.</td><td>Mantiene el sitio y aplica los cambios de configuración que le pida el administrador DTE, por ejemplo un tipo de DTE nuevo que el MH autorizó o una cuenta nueva de IVA.</td></tr>
+</tbody>
+</table>
+<h4 id="datos-del-contador">Datos que el administrador DTE prepara para la puesta en marcha</h4>
+<ul>
+<li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
+<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción.</li>
+<li>Tipos de DTE que la empresa está autorizada a emitir y desde qué documento se emite cada uno (factura de venta o de punto de venta).</li>
+<li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
+<li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
+<li>Qué cuentas registran cada tributo del MH (por ejemplo, IVA débito fiscal), qué forma de pago del MH corresponde a cada modo de pago y qué unidad del MH a cada unidad de medida.</li>
+</ul>
+<h3 id="que-hace-el-tecnico">Qué hace el técnico</h3>
+<ul>
+<li>Configura ERPNext y el conector en la puesta en marcha, con los datos que entrega el administrador DTE.</li>
+<li>Instala la app, la actualiza con cada <code>bench migrate</code> y ejecuta las pruebas de compatibilidad antes de actualizar ERPNext (sección 7).</li>
+<li>Asigna el rol Administrador DTE a las personas que la empresa designe.</li>
+<li>Deja la zona horaria del sitio en America/El_Salvador y el reloj del servidor sincronizado.</li>
+<li>Mantiene activos los trabajadores en segundo plano y el planificador de Frappe, que transmiten los DTE.</li>
+<li>Prepara la protección adicional de las credenciales (ver abajo).</li>
+<li>Cifra las copias de respaldo del sitio y limita quién puede descargarlas.</li>
+<li>Activa el segundo factor de autenticación para los usuarios con los roles Administrador DTE y System Manager.</li>
+<li>Cambia el documento de las ventas de caja en POS Settings y agrega la fila correspondiente en cada Emisor DTE (sección 5).</li>
+<li>Recibe los avisos de fallas que se resuelven en el servidor; los administradores DTE reciben copia.</li>
+<li>Toma todas las decisiones de seguridad del conector: qué protección adicional usar y, si elige ninguna, aceptar ese riesgo en el conector después de explicarlo por escrito a quien decide en la empresa cliente y obtener su aceptación por escrito; autorizar el sitio después de una migración; y, si una copia del sitio o las credenciales se exponen, decidir qué se cambia. El administrador DTE no decide sobre seguridad: cuando el técnico lo pide, genera en el portal del MH la contraseña o el certificado nuevos.</li>
+</ul>
+<p>Nadie, ni el System Manager, puede leer las contraseñas, el certificado ni el token desde el formulario o la API: el conector rechaza esa lectura para el Emisor DTE con cualquier rol. Aun así, el rol System Manager configura todo el conector, así que debe darse a pocas personas.</p>
 
 <h3>Protección adicional de las credenciales (opcional)</h3>
-<p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el administrador elige una de estas opciones (RNF-058).</p>
+<p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el técnico elige una de estas opciones (RNF-058).</p>
 <table>
 <thead><tr><th>Opción</th><th>Dónde está la llave</th><th>Cuándo conviene</th></tr></thead>
 <tbody>
-<tr><td>Servicio de gestión de llaves</td><td>En un KMS de AWS o compatible. La llave no sale del servicio; el conector le pide cifrar y descifrar.</td><td>Cuando el emisor ya usa un servicio así o necesita revocar el acceso a la llave sin tocar el servidor.</td></tr>
+<tr><td>Servicio de gestión de llaves</td><td>En AWS KMS, Google Cloud KMS, Oracle Cloud Vault u OpenBao. La llave no sale del servicio; el conector le pide cifrar y descifrar.</td><td>Cuando el emisor ya usa un servicio así o necesita revocar el acceso a la llave sin tocar el servidor.</td></tr>
 <tr><td>Variable de entorno o archivo <code>.env</code></td><td>En el servidor, fuera de la carpeta del sitio, legible solo por el usuario que ejecuta Frappe.</td><td>Servidor propio, servidor virtual o bench privado de un hosting que permita variables de entorno.</td></tr>
-<tr><td>Ninguna</td><td>Solo la llave del sitio.</td><td>Cuando el despliegue no permite las otras opciones o el emisor acepta el riesgo.</td></tr>
+<tr><td>Ninguna</td><td>Solo la llave del sitio.</td><td>Cuando el despliegue no permite las otras opciones y el técnico acepta el riesgo.</td></tr>
 </tbody>
 </table>
-<p>Si se elige <strong>ninguna</strong>, el conector funciona igual, pero su configuración muestra una advertencia permanente de que una copia completa del sitio puede exponer las credenciales, y la bitácora registra quién aceptó ese riesgo y cuándo. En ese caso cobra más peso cifrar las copias y limitar quién puede descargarlas (RNF-056).</p>
-<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al administrador; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
+<p>Si se elige <strong>ninguna</strong>, el conector funciona igual, pero su configuración muestra una advertencia permanente de que una copia completa del sitio puede exponer las credenciales, y la bitácora registra quién aceptó ese riesgo y cuándo. Antes de marcar «Acepto este riesgo», el técnico explica el riesgo a quien toma las decisiones en la empresa cliente (por ejemplo el gerente general) y obtiene su aceptación por escrito; ese documento queda fuera del sistema, en los registros de la empresa. Cada cambio de protección adicional y cada aceptación del riesgo avisa a los administradores DTE, solo para que estén informados. En ese caso cobra más peso cifrar las copias y limitar quién puede descargarlas (RNF-056).</p>
+<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al técnico, con copia a los administradores DTE; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
 
 <h2>3. Establecimientos y puntos de venta</h2>
 <p>Cada DTE identifica el establecimiento y el punto de venta que lo emite. Cada uno es un registro propio de la app:</p>
@@ -77,9 +111,9 @@
 <p>El conector no deja que una venta de caja quede sin DTE: si el sitio guarda las ventas de caja en un documento desde el que una empresa con emisor activo no emite, no se guarda el emisor, ni el perfil de punto de venta, ni el cambio de POS Settings, y en último caso no se valida la venta. Al cerrar la caja, ERPNext junta las facturas de punto de venta en una factura consolidada; esa factura, y su nota de crédito consolidada, nunca generan DTE, porque cada venta ya tiene el suyo.</p>
 <h3>Cambiar el documento de las ventas de caja</h3>
 <ol>
-<li>Un administrador DTE agrega, en el Emisor DTE de cada empresa con cajas, la fila «01 · Factura» desde el documento nuevo, sin quitar la actual.</li>
-<li>El administrador del sitio cambia «Invoice Type» en POS Settings.</li>
-<li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el administrador DTE puede quitar la fila que ya no se usa.</li>
+<li>El técnico agrega, en el Emisor DTE de cada empresa con cajas, la fila «01 · Factura» desde el documento nuevo, sin quitar la actual.</li>
+<li>El técnico cambia «Invoice Type» en POS Settings.</li>
+<li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el técnico puede quitar la fila que ya no se usa.</li>
 </ol>
 <h3>Códigos de los bloqueos y confirmaciones</h3>
 <p>Cada bloqueo muestra un código estable, el mismo en los formularios y en la API, para que una persona, una integración o un agente lo reconozcan:</p>
@@ -87,9 +121,9 @@
 <thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
 <tbody>
 <tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE de una empresa con cajas que no emite desde el documento en que el sitio guarda las ventas de caja.</td><td>Agregar en «Tipos de DTE» la fila de ese documento.</td></tr>
-<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>Un administrador DTE agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
-<tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los administradores DTE.</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
-<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los administradores DTE reciben una notificación en ERPNext en ese momento. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>Un administrador DTE corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>El técnico agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
+<tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los técnicos (System Manager).</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
+<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
 <tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
 <tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
 </tbody>
