@@ -1,0 +1,211 @@
+{
+ "actions": [],
+ "autoname": "field:empresa",
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "seccion_empresa",
+  "empresa",
+  "nit",
+  "nrc",
+  "columna_empresa",
+  "nombre_empresa",
+  "actividad_economica",
+  "activo",
+  "seccion_ambiente",
+  "ambiente",
+  "codigo_ambiente",
+  "usuario_api",
+  "contrasena_api",
+  "columna_credenciales",
+  "certificado_cargado",
+  "certificado_archivo",
+  "contrasena_llave",
+  "seccion_tipos",
+  "tipos_dte",
+  "seccion_correlativo",
+  "numeracion",
+  "confirmar_cambio"
+ ],
+ "fields": [
+  {
+   "fieldname": "seccion_empresa",
+   "fieldtype": "Section Break",
+   "label": "Empresa"
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "description": "Se toman de la empresa. Para cambiarlos, edita la empresa.",
+   "fetch_from": "empresa.tax_id",
+   "fieldname": "nit",
+   "fieldtype": "Data",
+   "label": "NIT",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "empresa.dte_nrc",
+   "fieldname": "nrc",
+   "fieldtype": "Data",
+   "label": "NRC",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_empresa",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "empresa.company_name",
+   "fieldname": "nombre_empresa",
+   "fieldtype": "Data",
+   "label": "Nombre",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "empresa.dte_actividad_economica",
+   "fieldname": "actividad_economica",
+   "fieldtype": "Link",
+   "label": "Actividad económica",
+   "options": "Actividad economica MH",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "description": "Desmárcalo si esta empresa deja de emitir DTE. La configuración y los DTE emitidos se conservan.",
+   "fieldname": "activo",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Activo"
+  },
+  {
+   "fieldname": "seccion_ambiente",
+   "fieldtype": "Section Break",
+   "label": "Ambiente y credenciales"
+  },
+  {
+   "default": "Pruebas",
+   "description": "En Pruebas, los documentos van al ambiente de pruebas del MH y no tienen validez tributaria. Cambia a Producción cuando el MH te autorice.",
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Ambiente",
+   "options": "Pruebas\nProducción",
+   "reqd": 1
+  },
+  {
+   "fieldname": "codigo_ambiente",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Código del ambiente",
+   "read_only": 1
+  },
+  {
+   "description": "Es el NIT de la empresa. La contraseña es la que generaste en el portal del MH para la API.",
+   "fieldname": "usuario_api",
+   "fieldtype": "Data",
+   "label": "Usuario de la API",
+   "read_only": 1
+  },
+  {
+   "description": "No es la contraseña con la que entras al portal del MH, sino la del usuario API.",
+   "fieldname": "contrasena_api",
+   "fieldtype": "Password",
+   "label": "Contraseña de la API del MH"
+  },
+  {
+   "fieldname": "columna_credenciales",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "certificado_cargado",
+   "fieldname": "certificado_cargado",
+   "fieldtype": "Data",
+   "label": "Certificado de firma",
+   "read_only": 1
+  },
+  {
+   "description": "El archivo de certificado que te entregó el MH para este NIT (extensión .crt).",
+   "fieldname": "certificado_archivo",
+   "fieldtype": "Attach",
+   "label": "Certificado de firma"
+  },
+  {
+   "description": "La contraseña que pusiste al generar el certificado en el portal del MH. Es distinta de la contraseña de la API.",
+   "fieldname": "contrasena_llave",
+   "fieldtype": "Password",
+   "label": "Contraseña de la llave privada"
+  },
+  {
+   "fieldname": "seccion_tipos",
+   "fieldtype": "Section Break",
+   "label": "Tipos de DTE"
+  },
+  {
+   "fieldname": "tipos_dte",
+   "fieldtype": "Table",
+   "label": "Tipos de DTE",
+   "options": "Tipo DTE Emisor"
+  },
+  {
+   "fieldname": "seccion_correlativo",
+   "fieldtype": "Section Break",
+   "label": "Correlativo"
+  },
+  {
+   "default": "Uno para toda la empresa",
+   "description": "Cómo se numeran los DTE. Todos los tipos comparten la misma serie: una para toda la empresa o una por establecimiento. Uno por establecimiento solo tiene sentido si la empresa tiene varios. En ambos casos la numeración vuelve a 1 cada año.",
+   "fieldname": "numeracion",
+   "fieldtype": "Select",
+   "label": "Numeración de los DTE",
+   "options": "Uno para toda la empresa\nUno por establecimiento",
+   "reqd": 1
+  },
+  {
+   "description": "Se marca al aceptar el cuadro de confirmación de pasar a Producción o desactivar el emisor. No se guarda marcada.",
+   "fieldname": "confirmar_cambio",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Confirmo el cambio",
+   "no_copy": 1
+  }
+ ],
+ "links": [
+  {
+   "group": "Configuración",
+   "link_doctype": "Establecimiento DTE",
+   "link_fieldname": "emisor"
+  }
+ ],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Emisor DTE",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrador DTE",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
