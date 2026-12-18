@@ -20,6 +20,7 @@
 <li>El <strong>administrador DTE</strong> de la empresa, por ejemplo el contador, obtiene las credenciales en el portal del MH, porque se entra con el acceso de la empresa a los Servicios en Línea de la DGII. Después de la puesta en marcha, también carga en el conector el certificado renovado y la contraseña nueva de la API cuando cambian.</li>
 <li>El <strong>técnico</strong> (rol System Manager) las carga en el Emisor DTE en la puesta en marcha, prueba la conexión y cambia el ambiente a producción.</li>
 </ul>
+<p>En una empresa pequeña, una misma persona puede hacer los dos papeles; entonces se salta la entrega de credenciales del paso 5. Los pasos sirven igual para una persona natural o jurídica, en cualquier tipo de despliegue de ERPNext.</p>
 
 <h2 id="resumen">1. Qué pide el conector</h2>
 <p>Por cada empresa y por cada ambiente (pruebas y producción), el conector pide cuatro datos. Los de pruebas no sirven en producción: el MH entrega un juego distinto en cada ambiente. Por eso el Emisor DTE tiene dos secciones, «Credenciales de pruebas» y «Credenciales de producción», con los mismos campos; el campo Ambiente elige cuál se usa y cambiar de ambiente no borra el otro juego.</p>
