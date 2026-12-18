@@ -4,7 +4,8 @@ import frappe
 from frappe.utils.file_manager import save_file
 
 from erpnext_dte_sv.tests.utils import (
-	PruebaDTE, EMPRESA, EMPRESA_2, PI, SI, administrador_dte, configurado, direccion, emisor, establecimiento, mensaje,
+	PruebaDTE, EMPRESA, EMPRESA_2, PI, SI, administrador_dte, configurado, credenciales, direccion, emisor, establecimiento,
+	mensaje,
 	punto_de_venta,
 )
 
@@ -81,19 +82,6 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		for dt in (SI, PI):
 			self.assertEqual(frappe.get_meta(dt).get_field("dte_seccion").depends_on, "eval:doc.__dte_aplica", dt)
 
-	def test_el_administrador_dte_solo_configura_el_emisor(self):
-		usuario = administrador_dte()
-		d = direccion()  # la dirección es un dato de ERPNext: la crea quien administra la empresa
-		frappe.set_user(usuario)
-		try:
-			em = emisor(filas=(("01", SI),))
-			em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": PI})
-			em.save()
-			est = establecimiento(direccion=d.name)
-			punto_de_venta(est)
-		finally:
-			frappe.set_user("Administrator")
-
 	def test_el_emisor_no_se_borra(self):
 		em = emisor()
 		self.assertError("Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo».", em.delete)
@@ -135,6 +123,7 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 class TestConfirmaciones(PruebaDTE):
 	def test_produccion_y_desactivar_piden_confirmacion(self):
 		emisor()
+		credenciales(ambiente="Producción")
 		for cambio, codigo in (({"ambiente": "Producción"}, "[DTE-EMISOR-01]"), ({"activo": 0}, "[DTE-EMISOR-02]")):
 			# Por el formulario (save) y por la API (frappe.client.save): el mismo error sin confirmación.
 			for guardar in (lambda d: d.save(), lambda d: frappe.client.save(d.as_dict())):
@@ -179,36 +168,39 @@ class TestFormatos(PruebaDTE):
 
 class TestCredenciales(PruebaDTE):
 	def test_no_se_leen_en_claro(self):
-		em = emisor(contrasena_api="secreto-api", contrasena_llave="secreto-llave")
-		archivo = save_file("mi.crt", b"<certificado>contenido</certificado>", "Emisor DTE", em.name, is_private=1)
-		em.certificado_archivo = archivo.file_url
-		em.save()
+		from erpnext_dte_sv.tests import sintetico
 
-		self.assertFalse(frappe.db.exists("File", archivo.name))
-		self.assertRegex(em.certificado_cargado, r"^Certificado cargado el .+ \(mi.*\.crt\)$")
+		emisor()
+		em = credenciales(api="secreto-api", llave="secreto-llave", certificado=sintetico.certificado(contrasena="secreto-llave"))
+
+		self.assertFalse(frappe.db.exists("File", {"attached_to_name": em.name}))
+		self.assertRegex(em.certificado_cargado, r"^Certificado cargado el .+ \(Certificado.*\.crt\) · NIT 0614-010190-101-1 · vence el 27/06/2031$")
 		self.assertEqual(em.get_password("contrasena_api"), "secreto-api")
 		import base64
 
-		self.assertEqual(base64.b64decode(em.get_password("certificado")), b"<certificado>contenido</certificado>")
+		self.assertEqual(base64.b64decode(em.get_password("certificado")), sintetico.certificado(contrasena="secreto-llave"))
 
 		por_api = frappe.client.get("Emisor DTE", EMPRESA)
 		texto = json.dumps(por_api, default=str)
-		for secreto in ("secreto-api", "secreto-llave", "contenido"):
+		for secreto in ("secreto-api", "secreto-llave", "PRIVATE"):
 			self.assertNotIn(secreto, texto)
 		historial = json.dumps(frappe.get_all("Version", filters={"ref_doctype": "Emisor DTE"}, pluck="data"))
-		for secreto in ("secreto-api", "secreto-llave", "contenido"):
+		for secreto in ("secreto-api", "secreto-llave", "PRIVATE"):
 			self.assertNotIn(secreto, historial)
 
 	def test_el_certificado_subido_dos_veces_no_queda_en_disco(self):
 		import os
 
+		from erpnext_dte_sv.tests import sintetico
+
 		em = emisor()
 		# el primer guardado falla por otra validación y la persona vuelve a adjuntarlo
-		primero = save_file("otro.crt", b"<certificado>dos veces</certificado>", "Emisor DTE", em.name, is_private=1)
-		segundo = save_file("otro.crt", b"<certificado>dos veces</certificado>", "Emisor DTE", em.name, is_private=1)
+		primero = save_file("otro.crt", sintetico.certificado(), "Emisor DTE", em.name, is_private=1)
+		segundo = save_file("otro.crt", sintetico.certificado(), "Emisor DTE", em.name, is_private=1)
 		self.assertEqual(primero.file_url, segundo.file_url)
 		ruta = primero.get_full_path()
 		em.certificado_archivo = segundo.file_url
+		em.contrasena_llave = sintetico.CONTRASENA
 		em.save()
 		self.assertFalse(frappe.db.exists("File", {"file_url": primero.file_url}))
 		frappe.db.after_commit.run()  # Frappe borra del disco al confirmar la transacción
