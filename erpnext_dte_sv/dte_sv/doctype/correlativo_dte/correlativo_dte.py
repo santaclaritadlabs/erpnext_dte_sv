@@ -8,7 +8,7 @@ from erpnext_dte_sv.reglas import correlativo as reglas
 class CorrelativoDTE(Document):
 	"""Una serie por empresa (o por establecimiento) y ejercicio, compartida por todos los tipos de DTE.
 
-	El Administrador DTE solo lo crea a mano para fijar el punto de partida, antes de que el conector
+	El System Manager (técnico) solo lo crea a mano para fijar el punto de partida, antes de que el conector
 	lo use: si ya existe, el nombre se repite y no se guarda. Puede corregir ese punto de partida
 	mientras el conector no haya asignado números; después, el número solo lo cambia siguiente_numero().
 	"""
@@ -60,18 +60,11 @@ def siguiente_numero(empresa, establecimiento, fecha_emision):
 
 
 def _avisar_limite(nombre):
-	"""Avisa a los administradores DTE aunque la transacción que pidió el número se deshaga."""
+	"""Avisa a los administradores DTE y a los System Manager aunque la transacción que pidió el número se deshaga."""
 
 	def avisar():
-		for usuario in datos.administradores():
-			frappe.get_doc({
-				"doctype": "Notification Log",
-				"for_user": usuario,
-				"type": "Alert",
-				"subject": reglas.MSG_LIMITE.format(serie=nombre),
-				"document_type": "Correlativo DTE",
-				"document_name": nombre,
-			}).insert(ignore_permissions=True)
+		texto = reglas.MSG_LIMITE.format(serie=nombre)
+		datos.avisar(datos.administradores_y_tecnicos(), texto, texto, "Correlativo DTE", nombre)
 		frappe.db.commit()
 
 	frappe.db.after_rollback.add(avisar)

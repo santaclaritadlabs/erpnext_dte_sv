@@ -71,12 +71,20 @@ def test_cambio_de_numeracion():
 	assert c.error_cambio_numeracion(None, c.POR_ESTABLECIMIENTO, True) is None
 
 
-def test_certificado():
-	msg = "Este archivo no parece un certificado del MH."
-	assert c.error_certificado(0) == msg
-	assert c.error_certificado(1) is None
-	assert c.error_certificado(32 * 1024) is None
-	assert c.error_certificado(32 * 1024 + 1) == msg
+def test_emisor_03_04_05():
+	assert c.error_ambiente_sin_credenciales("Producción") == (
+		"[DTE-EMISOR-03] Para pasar a Producción carga antes, en «Credenciales de producción», la contraseña de la "
+		"API, el certificado y la contraseña de la llave de ese ambiente. Son distintos en cada ambiente del MH."
+	)
+	assert c.error_nit_fijo("E", True, True) == (
+		"[DTE-EMISOR-04] El NIT de E no se puede cambiar: es el NIT con que el MH identifica a la empresa y el de "
+		"su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
+	)
+	assert c.error_nit_fijo("E", True, False) is None
+	assert c.error_nit_fijo("E", False, True) is None
+	assert c.error_solo_tecnico("«Ambiente»", ["sm@x.com"]) == (
+		"[DTE-EMISOR-05] Solo el técnico (System Manager) puede cambiar «Ambiente». Pídeselo a sm@x.com."
+	)
 
 
 def test_avisos_y_mensajes():
@@ -113,19 +121,19 @@ def test_caja_01():
 def test_caja_02():
 	assert c.error_caja_02("X", 1, PI, [("01", SI)], ["ana@x.com"]) == (
 		"[DTE-CAJA-02] La empresa X emite DTE pero no desde factura de punto de venta, que es como "
-		"este sitio guarda las ventas de caja. Pide a un administrador DTE (ana@x.com) que agregue "
+		"este sitio guarda las ventas de caja. Pide al técnico (System Manager: ana@x.com) que agregue "
 		"esa fila en el Emisor DTE de X antes de crear cajas."
 	)
 	assert c.error_caja_02("X", 1, PI, [("01", PI)], []) is None
 	assert c.error_caja_02("X", 0, PI, [("01", SI)], []) is None
-	assert "(ninguno asignado)" in c.error_caja_02("X", 1, PI, [], [])
+	assert "(System Manager: ninguno asignado)" in c.error_caja_02("X", 1, PI, [], [])
 
 
 def test_caja_03():
 	emisores = [("A", [("01", SI)]), ("B", [("01", SI), ("01", PI)]), ("C", [])]
 	assert c.error_caja_03(PI, emisores, ["ana", "beto"]) == (
-		"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: A, C. Pide a un administrador "
-		"DTE (ana, beto) que agregue «01 · Factura desde factura de punto de venta» en sus Emisor DTE "
+		"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: A, C. Pide al técnico "
+		"(System Manager: ana, beto) que agregue «01 · Factura desde factura de punto de venta» en sus Emisor DTE "
 		"y vuelve a intentarlo."
 	)
 	assert c.error_caja_03(SI, emisores[:2], []) is None
@@ -147,7 +155,7 @@ def test_caja_04():
 	)
 	assert detalle == (
 		"Detalle: la empresa X no emite DTE desde factura de punto de venta. "
-		"Un administrador DTE debe revisar el Emisor DTE."
+		"El técnico (System Manager) debe revisar el Emisor DTE."
 	)
 
 
@@ -180,12 +188,13 @@ def test_certificado_publico_y_zona_horaria():
 	assert c.error_certificado_publico("/files/cert.crt") == "Sube el certificado como archivo privado."
 	assert c.error_certificado_publico("/private/files/cert.crt") is None
 	assert c.error_certificado_publico(None) is None
-	assert c.aviso_zona_horaria("America/El_Salvador") is None
-	assert c.aviso_zona_horaria("UTC") == (
+	assert c.aviso_zona_horaria("America/El_Salvador", ["sm"]) is None
+	assert c.aviso_zona_horaria("UTC", ["sm@x.com"]) == (
 		"La zona horaria del sitio es UTC, no la de El Salvador: la numeración cambiaría de año "
-		"a otra hora que la del MH. Cámbiala a America/El_Salvador en la configuración del sistema."
+		"a otra hora que la del MH. Pide al técnico (System Manager: sm@x.com) que la cambie a America/El_Salvador "
+		"en la configuración del sistema."
 	)
-	assert c.aviso_zona_horaria(None).startswith("La zona horaria del sitio es otra,")
+	assert c.aviso_zona_horaria(None, []).startswith("La zona horaria del sitio es otra,")
 
 
 def test_renombrar_y_borrar():

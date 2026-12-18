@@ -16,6 +16,8 @@ from erpnext_dte_sv.reglas import formatos
 def validar_empresa(doc, method=None):
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
+	certificados = frappe.db.get_value("Emisor DTE", doc.name, ["certificado_cargado", "certificado_cargado_produccion"])
+	datos.error(conf.error_nit_fijo(doc.name, not doc.is_new() and doc.has_value_changed("tax_id"), any(certificados or ())))
 
 
 def antes_de_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
@@ -74,7 +76,7 @@ def validar_perfil_de_caja(doc, method=None):
 	"""DTE-CAJA-02: no se crea una caja de una empresa que no emite desde el documento de las ventas de caja."""
 	datos.error(conf.error_caja_02(
 		doc.company, datos.emisor_activo(doc.company), datos.doc_ventas_caja(), datos.filas(doc.company),
-		datos.administradores(),
+		datos.tecnicos(),
 	))
 
 
@@ -82,7 +84,7 @@ def validar_pos_settings(doc, method=None):
 	"""DTE-CAJA-03: el cambio no se guarda si deja sin DTE las ventas de caja de alguna empresa."""
 	empresas = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
 	emisores = [(e, datos.filas(e)) for e in empresas if datos.tiene_cajas(e)]
-	datos.error(conf.error_caja_03(doc.invoice_type or "Sales Invoice", emisores, datos.administradores()))
+	datos.error(conf.error_caja_03(doc.invoice_type or "Sales Invoice", emisores, datos.tecnicos()))
 
 
 # --- Documento de origen ---
@@ -174,19 +176,13 @@ def antes_de_validar_documento(doc, method=None):
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):
-	"""DTE-CAJA-04: avisa a los administradores DTE y lo anota en el registro de errores de Frappe,
-	después de que la venta se deshace."""
+	"""DTE-CAJA-04: avisa a los System Manager, con copia a los administradores DTE, y lo anota en el registro
+	de errores de Frappe, después de que la venta se deshace."""
 	empresa, cajero, perfil = doc.company, frappe.session.user, doc.pos_profile
 
 	def avisar():
 		asunto = f"[DTE-CAJA-04] Venta de caja bloqueada en {perfil or 'una caja'} de {empresa}"
-		for usuario in datos.administradores():
-			frappe.get_doc({
-				"doctype": "Notification Log", "for_user": usuario, "type": "Alert",
-				"subject": asunto, "email_content": f"{detalle} Usuario en caja: {cajero}.",
-				"document_type": "Emisor DTE", "document_name": empresa,
-			}).insert(ignore_permissions=True)
-		frappe.log_error(asunto, f"{detalle} Usuario en caja: {cajero}.", "Emisor DTE", empresa)
+		datos.avisar(datos.administradores_y_tecnicos(), asunto, f"{detalle} Usuario en caja: {cajero}.", "Emisor DTE", empresa)
 		frappe.db.commit()
 
 	frappe.db.after_rollback.add(avisar)

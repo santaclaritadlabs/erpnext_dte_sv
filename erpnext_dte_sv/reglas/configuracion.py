@@ -116,25 +116,44 @@ def error_cambio_numeracion(antes, despues, hay_numeros_en_el_ano):
 	)
 
 
-def error_certificado(tamano):
-	if 0 < tamano <= TAMANO_MAXIMO_CERTIFICADO:
-		return None
-	return "Este archivo no parece un certificado del MH."
-
-
 def error_certificado_publico(url):
 	if not (url and url.startswith("/files/")):
 		return None
 	return "Sube el certificado como archivo privado."
 
 
-def aviso_zona_horaria(zona):
+def aviso_zona_horaria(zona, tecnicos):
 	if zona == ZONA_SV:
 		return None
 	return (
 		f"La zona horaria del sitio es {zona or 'otra'}, no la de El Salvador: la numeración cambiaría de año "
-		f"a otra hora que la del MH. Cámbiala a {ZONA_SV} en la configuración del sistema."
+		f"a otra hora que la del MH. Pide al técnico (System Manager: {_usuarios(tecnicos)}) que la cambie a "
+		f"{ZONA_SV} en la configuración del sistema."
 	)
+
+
+def error_ambiente_sin_credenciales(ambiente):
+	"""DTE-EMISOR-03."""
+	return (
+		f"[DTE-EMISOR-03] Para pasar a {ambiente} carga antes, en «Credenciales de {ambiente.lower()}», la "
+		"contraseña de la API, el certificado y la contraseña de la llave de ese ambiente. Son distintos en "
+		"cada ambiente del MH."
+	)
+
+
+def error_nit_fijo(empresa, cambio, tiene_certificado):
+	"""DTE-EMISOR-04: con un certificado cargado, el NIT de la compañía no cambia."""
+	if not (cambio and tiene_certificado):
+		return None
+	return (
+		f"[DTE-EMISOR-04] El NIT de {empresa} no se puede cambiar: es el NIT con que el MH identifica a la empresa "
+		"y el de su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
+	)
+
+
+def error_solo_tecnico(campo, tecnicos):
+	"""DTE-EMISOR-05."""
+	return f"[DTE-EMISOR-05] Solo el técnico (System Manager) puede cambiar {campo}. Pídeselo a {_usuarios(tecnicos)}."
 
 
 def error_fusionar_empresas(fusionar, anterior, nuevo, alguna_tiene_emisor):
@@ -177,25 +196,25 @@ def error_caja_01(emisor_activo, tiene_cajas, doc_ventas_caja, filas):
 	)
 
 
-def error_caja_02(empresa, emisor_activo, doc_ventas_caja, filas, administradores):
+def error_caja_02(empresa, emisor_activo, doc_ventas_caja, filas, tecnicos):
 	if not emisor_activo or emite_desde(filas, doc_ventas_caja):
 		return None
 	doc = documento(doc_ventas_caja)
 	return (
 		f"[DTE-CAJA-02] La empresa {empresa} emite DTE pero no desde {doc}, que es como este sitio "
-		f"guarda las ventas de caja. Pide a un administrador DTE ({_usuarios(administradores)}) que "
+		f"guarda las ventas de caja. Pide al técnico (System Manager: {_usuarios(tecnicos)}) que "
 		f"agregue esa fila en el Emisor DTE de {empresa} antes de crear cajas."
 	)
 
 
-def error_caja_03(doc_ventas_caja, emisores, administradores):
+def error_caja_03(doc_ventas_caja, emisores, tecnicos):
 	"""emisores: lista de (empresa, filas) de los emisores activos con cajas."""
 	afectadas = [empresa for empresa, filas in emisores if not emite_desde(filas, doc_ventas_caja)]
 	if not afectadas:
 		return None
 	return (
 		f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {', '.join(afectadas)}. "
-		f"Pide a un administrador DTE ({_usuarios(administradores)}) que agregue "
+		f"Pide al técnico (System Manager: {_usuarios(tecnicos)}) que agregue "
 		f"«01 · Factura desde {documento(doc_ventas_caja)}» en sus Emisor DTE y vuelve a intentarlo."
 	)
 
@@ -212,7 +231,7 @@ def error_caja_04(empresa, doctype, pos_profile, filas):
 		"[DTE-CAJA-04] No se puede completar esta venta porque la factura electrónica de esta "
 		"caja no está configurada. Llama a tu encargado.",
 		f"Detalle: la empresa {empresa} no emite DTE desde {documento(doctype)}. "
-		"Un administrador DTE debe revisar el Emisor DTE.",
+		"El técnico (System Manager) debe revisar el Emisor DTE.",
 	)
 
 
