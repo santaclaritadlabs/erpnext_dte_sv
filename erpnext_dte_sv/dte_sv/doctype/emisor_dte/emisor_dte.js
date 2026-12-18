@@ -86,6 +86,19 @@ frappe.ui.form.on("Emisor DTE", {
 				);
 			});
 		}
+		const hay_credenciales = frm.doc.certificado_cargado || frm.doc.certificado_cargado_produccion ||
+			frm.doc.contrasena_api || frm.doc.contrasena_api_produccion;
+		if (!frm.is_new() && hay_credenciales && frappe.user.has_role("System Manager")) {
+			frm.add_custom_button("Descartar credenciales guardadas", () => {
+				frappe.confirm(
+					"Se borran la contraseña de la API, el certificado y la contraseña de la llave del MH de " +
+						`${frappe.utils.escape_html(frm.doc.empresa)}, en los dos ambientes. Úsalo solo si la llave ` +
+						"con que se cifraron se perdió para siempre (DTE-LLAVE-04): después hay que volver a cargarlos. " +
+						"¿Descartar las credenciales?",
+					() => frappe.xcall(`${CONEXION}.descartar_credenciales`, { empresa: frm.doc.name }).then(() => frm.reload_doc())
+				);
+			});
+		}
 		const actual = frm.doc.__onload && frm.doc.__onload.sitio_actual;
 		if (actual && actual !== frm.doc.sitio_autorizado && frappe.user.has_role("System Manager")) {
 			frm.add_custom_button("Autorizar este sitio", () => {

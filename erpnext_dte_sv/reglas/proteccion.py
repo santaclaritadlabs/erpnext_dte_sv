@@ -72,6 +72,17 @@ def error_riesgo(proteccion, antes, aceptado):
 	return MSG_LLAVE_02
 
 
+DIRECCIONES = {ORACLE: "oracle_direccion", OPENBAO: "openbao_direccion"}
+
+
+def error_direccion(proteccion, direccion):
+	"""Oracle Cloud Vault y OpenBao solo por HTTPS: por esa conexión viajan la llave de datos y las credenciales."""
+	if proteccion not in DIRECCIONES or not direccion or direccion.strip().lower().startswith("https://"):
+		return None
+	return (f"La dirección de {proteccion} debe empezar con https://. Por esa conexión viajan la llave de datos "
+		"y las credenciales del servicio, y sin HTTPS irían sin cifrar.")
+
+
 MSG_LLAVE_02 = (
 	"[DTE-LLAVE-02] La protección de las credenciales es «Ninguna» y nadie aceptó el riesgo. El técnico "
 	"(System Manager) marca «Acepto este riesgo» en el Emisor DTE o elige otra protección."
@@ -96,6 +107,26 @@ def msg_llave_03(servicio, empresa, error):
 		f"[DTE-LLAVE-03] No se pudo usar la llave de {servicio} de {empresa} (error del servicio: {error}). No se "
 		f"firma ni se envía nada hasta corregirlo. Qué hacer: el técnico revisa en {servicio} que la llave exista, "
 		"esté habilitada y que el conector tenga permiso para cifrar y descifrar con ella; después pulsa Probar conexión."
+	)
+
+
+def msg_llave_04(antes, despues, error):
+	"""Cambiar la protección necesita la llave anterior para pasar las credenciales a la nueva."""
+	return (
+		f"[DTE-LLAVE-04] No se cambió la protección de «{antes}» a «{despues}»: la llave anterior no respondió, y "
+		f"sin ella las credenciales del MH no se pueden pasar a la llave nueva. Lo que respondió: {error} Qué hacer: "
+		"el técnico corrige la causa (el servicio de llaves no responde, su credencial venció o se revocó, o falta "
+		f"la variable {VARIABLE_DE_ENTORNO} en este proceso) y vuelve a guardar. Si la llave anterior se perdió para "
+		"siempre (por ejemplo, la borraron del servicio), pulsa «Descartar credenciales guardadas», guarda la "
+		"protección nueva y vuelve a cargar, en cada ambiente, la contraseña de la API, el certificado y la contraseña "
+		"de la llave."
+	)
+
+
+def aviso_credenciales_descartadas(usuario, empresa):
+	return (
+		f"{usuario} descartó las credenciales del MH guardadas de {empresa} (contraseña de la API, certificado y "
+		"contraseña de la llave, en los dos ambientes). No se firma ni se envía nada hasta que se vuelvan a cargar."
 	)
 
 

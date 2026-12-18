@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -441,12 +442,25 @@ class TestProteccion(Prueba):
 			em = frappe.get_doc(DT, EMPRESA)
 			em.proteccion = prot.VARIABLE
 			em.save()
-		with variable_de_entorno():  # otra llave: la anterior se perdió
+		with variable_de_entorno():  # otra llave: la anterior no está
+			em.reload()
+			em.update({"proteccion": prot.NINGUNA, "acepto_riesgo": 1})
+			texto = error_dte(self, "DTE-LLAVE-04", em.save)
+			self.assertIn("[DTE-LLAVE-01]", texto)  # la causa
+			self.assertIn("pulsa «Descartar credenciales guardadas»", texto)
+		self.assertEqual(frappe.db.get_value(DT, EMPRESA, "proteccion"), prot.VARIABLE)  # nada cambió
+		self.assertTrue(get_decrypted_password(DT, EMPRESA, "contrasena_api", raise_exception=False))
+		# si se perdió para siempre: solo el técnico descarta las credenciales, y entonces el cambio se guarda
+		with como(administrador_dte()), self.assertRaises(frappe.PermissionError):
+			conexion.descartar_credenciales(EMPRESA)
+		conexion.descartar_credenciales(EMPRESA)
+		self.assertTrue(set(datos.tecnicos()) <= set(avisos("descartó las credenciales del MH")))
+		with variable_de_entorno():
 			em.reload()
 			em.update({"proteccion": prot.NINGUNA, "acepto_riesgo": 1})
 			em.save()
 		self.assertFalse(get_decrypted_password(DT, EMPRESA, "contrasena_api", raise_exception=False))
-		self.assertFalse(em.certificado_cargado)
+		self.assertFalse(em.certificado_cargado or em.contrasena_api)
 		error_dte(self, "DTE-EMISOR-03", conexion.firmar, EMPRESA, CONTENIDO)
 
 
@@ -555,6 +569,9 @@ class TestServiciosDeLlaves(Prueba):
 		with patch.object(llaves.requests, "post", simulador):
 			texto = self.comprobar_servicio(prot.OPENBAO, simulador, {"errors": ["permission denied"]})
 		self.assertIn("(error del servicio: permission denied)", texto)
+		# solo HTTPS: por esa conexión viajan la llave de datos y el Secret ID
+		with self.assertRaisesRegex(frappe.ValidationError, "debe empezar con https://"):
+			self.elegir(prot.OPENBAO, {**DATOS[prot.OPENBAO], "openbao_direccion": "http://bao.empresa.com:8200"})
 		# un inicio de sesión de AppRole por uso
 		self.assertEqual([u.rsplit("/v1/", 1)[1] for u, _ in simulador.llamadas[:2]],
 			["auth/approle/login", "transit/encrypt/erpnext-dte"])
@@ -610,38 +627,43 @@ class TestServiciosDeLlaves(Prueba):
 				self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), jws)
 
 	def test_openbao_real(self):
-		"""Contra bao server -dev. Si el programa bao no está instalado, se omite."""
+		"""Contra bao server -dev con TLS (solo se acepta https://). Si el programa bao no está instalado, se omite."""
 		if not shutil.which("bao"):
 			self.skipTest("bao no está instalado: se omite la prueba contra OpenBao real")
 		import requests
 
 		puerto, raiz = "127.0.0.1:8299", "raiz-de-prueba"
 		self.enterContext(patch("requests.adapters.HTTPAdapter.send", ENVIAR))
-		servidor = subprocess.Popen(["bao", "server", "-dev", f"-dev-root-token-id={raiz}",
-			f"-dev-listen-address={puerto}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-		base = f"http://{puerto}/v1"
-		h = {"X-Vault-Token": raiz}
+		certificados = self.enterContext(tempfile.TemporaryDirectory())
+		servidor = subprocess.Popen(["bao", "server", "-dev", "-dev-tls", f"-dev-tls-cert-dir={certificados}",
+			f"-dev-root-token-id={raiz}", f"-dev-listen-address={puerto}"],
+			stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+		base = f"https://{puerto}/v1"
+		ca = os.path.join(certificados, "vault-ca.pem")
+		sesion = requests.Session()
+		sesion.verify, sesion.headers["X-Vault-Token"], sesion.trust_env = ca, raiz, False
 		try:
-			for _ in range(50):
+			for _ in range(100):
 				try:
-					if requests.get(f"{base}/sys/health", timeout=1).ok:
+					if os.path.exists(ca) and sesion.get(f"{base}/sys/health", timeout=1).ok:
 						break
-				except requests.ConnectionError:
-					time.sleep(0.2)
-			requests.post(f"{base}/sys/mounts/transit", json={"type": "transit"}, headers=h).raise_for_status()
-			requests.post(f"{base}/transit/keys/erpnext-dte", headers=h).raise_for_status()
-			requests.post(f"{base}/sys/auth/approle", json={"type": "approle"}, headers=h).raise_for_status()
+				except (requests.ConnectionError, OSError):
+					pass
+				time.sleep(0.2)
+			sesion.post(f"{base}/sys/mounts/transit", json={"type": "transit"}).raise_for_status()
+			sesion.post(f"{base}/transit/keys/erpnext-dte").raise_for_status()
+			sesion.post(f"{base}/sys/auth/approle", json={"type": "approle"}).raise_for_status()
 			politica = ('path "transit/encrypt/erpnext-dte" { capabilities = ["update"] }\n'
 				'path "transit/decrypt/erpnext-dte" { capabilities = ["update"] }')
-			requests.put(f"{base}/sys/policies/acl/conector", json={"policy": politica}, headers=h).raise_for_status()
-			requests.post(f"{base}/auth/approle/role/conector", json={"token_policies": ["conector"]}, headers=h)
-			rol = requests.get(f"{base}/auth/approle/role/conector/role-id", headers=h).json()["data"]["role_id"]
-			secreto = requests.post(f"{base}/auth/approle/role/conector/secret-id", headers=h).json()["data"]["secret_id"]
+			sesion.put(f"{base}/sys/policies/acl/conector", json={"policy": politica}).raise_for_status()
+			sesion.post(f"{base}/auth/approle/role/conector", json={"token_policies": ["conector"]})
+			rol = sesion.get(f"{base}/auth/approle/role/conector/role-id").json()["data"]["role_id"]
+			secreto = sesion.post(f"{base}/auth/approle/role/conector/secret-id").json()["data"]["secret_id"]
 			listo()
-			self.elegir(prot.OPENBAO, {"openbao_direccion": f"http://{puerto}", "openbao_llave": "erpnext-dte",
-				"openbao_role_id": rol, "openbao_secret_id": secreto})
+			self.elegir(prot.OPENBAO, {"openbao_direccion": f"https://{puerto}", "openbao_llave": "erpnext-dte",
+				"openbao_role_id": rol, "openbao_secret_id": secreto, "openbao_ca": open(ca).read()})
 			self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO))
-			requests.put(f"{base}/sys/seal", headers=h).raise_for_status()
+			sesion.put(f"{base}/sys/seal").raise_for_status()
 			self.assertIn("Vault is sealed", error_dte(self, "DTE-LLAVE-03", conexion.firmar, EMPRESA, CONTENIDO))
 		finally:
 			servidor.terminate()

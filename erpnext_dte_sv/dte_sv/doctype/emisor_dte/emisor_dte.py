@@ -5,6 +5,7 @@ import time
 import frappe
 from frappe.model.document import Document
 from frappe.utils import get_fullname, get_link_to_form, getdate, today
+from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import conexion, datos, llaves
 from erpnext_dte_sv.reglas import configuracion as reglas
@@ -150,6 +151,7 @@ class EmisorDTE(Document):
 		if self.proteccion != prot.NINGUNA:
 			self.acepto_riesgo = 0
 		datos.error(prot.error_riesgo(self.proteccion, anterior, self.acepto_riesgo))
+		datos.error(prot.error_direccion(self.proteccion, self.get(prot.DIRECCIONES.get(self.proteccion, ""))))
 		aceptada_antes = antes and antes.proteccion == prot.NINGUNA and antes.acepto_riesgo
 		if self.proteccion == prot.NINGUNA and self.acepto_riesgo and not aceptada_antes:
 			self.riesgo_aceptado = f"Aceptado por {usuario} el {firma.fecha(time.time())}"
@@ -200,25 +202,17 @@ class EmisorDTE(Document):
 			return conexion.llave_de_datos(antes, conexion.config_servicio(self, self._typed()))
 
 	def _volver_a_cifrar(self, antes):
-		"""Pasa las credenciales de la llave vieja a la nueva. Si la llave vieja ya no existe (se perdió), lo
-		cifrado con ella no se puede recuperar: se borra y hay que volver a cargarlo."""
+		"""Pasa las credenciales de la llave vieja a la nueva. Sin la llave vieja no se guarda el cambio
+		(DTE-LLAVE-04): si se perdió para siempre, el técnico descarta antes las credenciales guardadas."""
 		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")]
-		try:
-			vieja = self._llave_anterior(antes)
-			valores = {c: conexion.leer(self.name, c, vieja, self.empresa) for c in campos}
-		except prot.LlaveNoDisponible:
-			valores = {}
-			frappe.msgprint(
-				"Las credenciales cifradas con la llave anterior no se pudieron leer y se borraron: carga de nuevo, "
-				"en los dos ambientes, la contraseña de la API, el certificado y la contraseña de la llave.",
-				indicator="orange",
-			)
-			for c in campos:
-				if self.meta.get_field(c) and not _escrita(self.get(c)):
-					self.set(c, None)
-			for a in AMBIENTES:
-				self.set("certificado_cargado" + conexion.sufijo(a), None)
-				self.set(f"certificado_vence_{conexion.amb(a)}", None)
+		valores = {}
+		if any(get_decrypted_password(self.doctype, self.name, c, raise_exception=False) for c in campos):
+			try:
+				vieja = self._llave_anterior(antes)
+				valores = {c: conexion.leer(self.name, c, vieja, self.empresa) for c in campos}
+			except prot.LlaveNoDisponible as e:
+				frappe.throw(prot.msg_llave_04(antes.proteccion, self.proteccion, str(e)),
+					title="Protección adicional de las credenciales")
 		for c in campos:
 			if valores.get(c):
 				conexion.guardar(self.name, c, valores[c], self.flags.llave)

@@ -41,6 +41,33 @@ def test_riesgo():
 	assert p.error_riesgo(p.AWS, None, 0) is None
 
 
+def test_direccion_solo_https():
+	assert p.error_direccion(p.OPENBAO, "https://bao.empresa.com:8200") is None
+	assert p.error_direccion(p.ORACLE, " HTTPS://x-crypto.kms.us-ashburn-1.oraclecloud.com") is None
+	assert p.error_direccion(p.OPENBAO, None) is None  # el campo obligatorio lo pide Frappe
+	assert p.error_direccion(p.AWS, "http://x") is None  # AWS y Google no tienen dirección
+	assert p.error_direccion(p.OPENBAO, "http://127.0.0.1:8200") == (
+		"La dirección de OpenBao debe empezar con https://. Por esa conexión viajan la llave de datos "
+		"y las credenciales del servicio, y sin HTTPS irían sin cifrar.")
+	assert p.error_direccion(p.ORACLE, "x-crypto.kms.oraclecloud.com").startswith("La dirección de Oracle Cloud Vault")
+
+
+def test_llave_anterior_y_descarte():
+	assert p.msg_llave_04("AWS KMS", "OpenBao", "[DTE-LLAVE-03] No se pudo usar la llave.") == (
+		"[DTE-LLAVE-04] No se cambió la protección de «AWS KMS» a «OpenBao»: la llave anterior no respondió, y "
+		"sin ella las credenciales del MH no se pueden pasar a la llave nueva. Lo que respondió: [DTE-LLAVE-03] No se "
+		"pudo usar la llave. Qué hacer: el técnico corrige la causa (el servicio de llaves no responde, su credencial "
+		"venció o se revocó, o falta la variable ERPNEXT_DTE_SV_LLAVE en este proceso) y vuelve a guardar. Si la llave "
+		"anterior se perdió para siempre (por ejemplo, la borraron del servicio), pulsa «Descartar credenciales "
+		"guardadas», guarda la protección nueva y vuelve a cargar, en cada ambiente, la contraseña de la API, el "
+		"certificado y la contraseña de la llave."
+	)
+	assert p.aviso_credenciales_descartadas("Ana", "Empresa") == (
+		"Ana descartó las credenciales del MH guardadas de Empresa (contraseña de la API, certificado y contraseña "
+		"de la llave, en los dos ambientes). No se firma ni se envía nada hasta que se vuelvan a cargar."
+	)
+
+
 def test_textos():
 	assert p.MSG_LLAVE_02 == (
 		"[DTE-LLAVE-02] La protección de las credenciales es «Ninguna» y nadie aceptó el riesgo. El técnico "

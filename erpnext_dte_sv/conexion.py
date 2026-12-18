@@ -376,6 +376,27 @@ def autorizar_sitio(empresa):
 	datos.avisar(datos.administradores(), texto, texto, DT, doc.name)
 
 
+@frappe.whitelist(methods=["POST"])
+def descartar_credenciales(empresa):
+	"""Solo el técnico, y solo si la llave con que se cifraron se perdió para siempre (DTE-LLAVE-04): borra
+	contraseña de la API, certificado y contraseña de la llave de los dos ambientes, y avisa a los dos roles."""
+	frappe.only_for("System Manager")
+	doc = frappe.get_doc(DT, empresa)
+	valores = {}
+	for ambiente in auth.URLS:
+		s, a = sufijo(ambiente), amb(ambiente)
+		for campo in ("contrasena_api", "contrasena_llave", "certificado"):
+			remove_encrypted_password(DT, doc.name, campo + s)
+		borrar_token(doc.name, ambiente)
+		valores.update({"contrasena_api" + s: None, "contrasena_llave" + s: None, "certificado_cargado" + s: None,
+			f"certificado_vence_{a}": None, f"aviso_vencimiento_{a}": None, f"bloqueo_{a}": None,
+			f"estado_{a}": ESTADO_SIN_PROBAR})
+	frappe.db.set_value(DT, doc.name, valores, update_modified=False)
+	texto = prot.aviso_credenciales_descartadas(get_fullname(), doc.empresa)
+	doc.add_comment("Info", texto)
+	datos.avisar(datos.administradores_y_tecnicos(), texto, texto, DT, doc.name)
+
+
 @frappe.whitelist()
 def get_password(doctype, name, fieldname="password"):
 	"""Sustituye a frappe.client.get_password: nadie lee las credenciales del Emisor DTE (RF-018)."""
