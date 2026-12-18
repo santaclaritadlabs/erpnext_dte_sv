@@ -344,6 +344,14 @@ flowchart TB
 <li>Usa el nombre y el logo de la empresa de ERPNext. No lleva publicidad.</li>
 </ul>
 
+<h3 id="impresion-interna">Impresión normal de la factura</h3>
+<p>La impresión de ERPNext de una factura de venta o de punto de venta no es la representación gráfica: sale de los datos de la factura, no del JSON firmado, y no lleva sello. Para que nadie la entregue como comprobante, en una factura sujeta a DTE toda impresión con un formato de ERPNext lleva arriba, en grande y en un recuadro, la leyenda <strong>«Documento interno, no es comprobante fiscal. Use "Imprimir DTE"»</strong>. Vale en cualquier estado del DTE, también antes del sello. Una factura no sujeta a DTE (empresa sin emisor activo, devolución, factura consolidada del cierre de caja) se imprime como siempre.</p>
+<ul>
+<li><strong>Cómo llega a todos los formatos.</strong> La app registra el hook <code>pdf_body_html</code> de Frappe, por el que pasa el armado de toda impresión con plantilla Jinja: los formatos estándar, los del constructor clásico y los personalizados en HTML que haga cada empresa. El hook arma la impresión con la función que había antes (la de Frappe u otra app) y le antepone la leyenda. Así cubre la vista de impresión, el PDF, la impresión desde el punto de venta y el PDF que ERPNext adjunta a un correo, sin tocar los formatos de la empresa.</li>
+<li><strong>Lo que el hook no cubre.</strong> Los formatos del constructor nuevo (beta) y los de WeasyPrint se arman por otro camino. Si la empresa tiene alguno para Sales Invoice o POS Invoice, la sección «Formato del MH» del Emisor DTE lo lista con el aviso «Este formato no lleva la leyenda de documento interno», para que el técnico lo cambie o lo deshabilite.</li>
+<li>La representación gráfica es un formato del DocType DTE, no de la factura, así que no lleva la leyenda.</li>
+</ul>
+
 <h2 id="entrega">Entrega al receptor</h2>
 <p>La Normativa pide entregar el JSON con firma y sello y la representación gráfica por un medio electrónico (NCT 11; RF-013). El JSON que se entrega lleva la firma y el sello como atributos <code>firmaElectronica</code> y <code>selloRecibido</code> (MT 6.5).</p>
 <table>
@@ -505,6 +513,7 @@ flowchart TB
 <table>
 <thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
 <tbody>
+<tr><td class="c">Leyenda de impresión</td><td>Una factura sujeta a DTE impresa con el formato estándar, con uno del constructor clásico y con uno personalizado en HTML lleva la leyenda «Documento interno, no es comprobante fiscal. Use "Imprimir DTE"», en la vista de impresión y en el PDF. Una factura no sujeta no la lleva, y la representación gráfica tampoco. Si otra app también registra <code>pdf_body_html</code>, su contenido sigue apareciendo.</td></tr>
 <tr><td class="c">Formato del MH</td><td>Cada valor que muestra la sección «Formato del MH» es el mismo objeto que usa el armado del JSON o la transmisión: cambiar una constante en el código cambia lo que se ve, y la prueba falla si la sección muestra un valor que el conector no usa.</td></tr>
 <tr><td class="c">JSON de referencia</td><td>La factura de la prueba de ESP-001 (un servicio de 11.30 con IVA incluido) produce el mismo JSON que el MH selló, salvo número, código, fecha y datos del emisor.</td></tr>
 <tr><td class="c">Esquema</td><td>Facturas con gravado, exento, no sujeto, mezcla, descuento por línea, descuento de la factura, IVA no incluido, varias cuotas a crédito, receptor con y sin datos, 2000 ítems: todas pasan <code>fe-f-v2.json</code> y las reglas.</td></tr>
