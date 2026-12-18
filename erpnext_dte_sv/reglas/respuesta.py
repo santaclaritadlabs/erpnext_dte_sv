@@ -1,0 +1,103 @@
+"""Respuesta del MH a la recepción y a la consulta de un DTE (MT 4.2.1 y 4.3.1).
+
+La salida se decide por estado y sello, nunca por el código HTTP.
+"""
+
+import datetime
+import json
+import re
+from pathlib import Path
+
+PROCESADO, RECHAZADO, SIN_RESPUESTA, TOKEN = "Procesado", "Rechazado", "Sin respuesta", "Token"
+EXPLICACIONES = json.loads((Path(__file__).parent.parent / "esquemas" / "explicaciones-mh.json").read_text(encoding="utf-8"))
+SIN_EXPLICACION = "El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte."
+PLAZO_CORRECCION = datetime.timedelta(hours=24)
+DESFASE_RELOJ = datetime.timedelta(minutes=20)
+CODIGO_DUPLICADO = "004"
+
+
+def clasificar(http, cuerpo, es_error_de_token=False):
+	"""(salida, respuesta). Sello presente con estado PROCESADO = sellado; estado RECHAZADO = rechazado;
+	todo lo demás (sin respuesta, 5xx, HTML, JSON sin estado) = sin respuesta."""
+	if es_error_de_token:
+		return TOKEN, cuerpo
+	if http is None or not isinstance(cuerpo, dict):
+		return SIN_RESPUESTA, None
+	estado = str(cuerpo.get("estado")).upper()
+	if estado == "PROCESADO" and cuerpo.get("selloRecibido"):
+		return PROCESADO, cuerpo
+	if estado == "RECHAZADO":
+		return RECHAZADO, cuerpo
+	return SIN_RESPUESTA, cuerpo
+
+
+def fecha_procesamiento(texto):
+	"""«18/12/2026 15:20:04», en hora de El Salvador, a datetime sin zona. None si no se entiende."""
+	try:
+		return datetime.datetime.strptime(texto.strip(), "%d/%m/%Y %H:%M:%S")  # un espacio del formato acepta varios
+	except (AttributeError, ValueError):
+		return None
+
+
+def corregir_hasta(procesado):
+	return procesado + PLAZO_CORRECCION if procesado else None
+
+
+def reloj_desfasado(procesado, ahora):
+	"""Minutos de diferencia entre el MH y el servidor si pasan de 20 (DTE-HORA-01); si no, None."""
+	if not procesado:
+		return None
+	diferencia = abs(ahora - procesado)
+	return int(diferencia.total_seconds()) // 60 if diferencia > DESFASE_RELOJ else None
+
+
+def msg_hora_01(minutos):
+	return (f"DTE-HORA-01: La hora del servidor está desfasada {minutos} minutos respecto del MH. Si llega a 30, el MH "
+		"rechazará los DTE del último día del período. Sincronice el reloj del servidor.")
+
+
+def _rutas(texto):
+	"""Campos que menciona el MH: entre corchetes ([resumen.totalPagar]) o como ruta al inicio."""
+	rutas = re.findall(r"\[([A-Za-z]+(?:\.[A-Za-z0-9]+)+)\]", texto)
+	inicio = re.match(r"\s*([a-z][A-Za-z]*(?:\.[A-Za-z0-9]+)+)\b", texto)
+	return rutas or ([inicio.group(1)] if inicio else [])
+
+
+def explicar(texto, codigo, etiqueta):
+	"""(campo en palabras de quien factura, explicación). etiqueta(ruta) traduce la ruta."""
+	rutas = _rutas(texto)
+	campo = next((e for e in map(etiqueta, rutas) if e), None)
+	explicacion = EXPLICACIONES.get(codigo)
+	if not campo and not explicacion:
+		return None, SIN_EXPLICACION
+	return campo, explicacion or "Revisa ese dato en la factura o en el registro de donde sale."
+
+
+def observaciones(cuerpo, etiqueta):
+	"""Filas de la tabla de observaciones: [(texto original, campo, explicación)]."""
+	filas = []
+	codigo = str(cuerpo.get("codigoMsg"))
+	textos = [o for o in (cuerpo.get("observaciones") or []) if isinstance(o, str) and o.strip()]
+	if cuerpo.get("estado") == "RECHAZADO" or not textos:
+		descripcion = str(cuerpo.get("descripcionMsg") or "")
+		if descripcion and codigo not in ("001",):
+			textos = [descripcion, *textos]
+	for t in textos:
+		campo, explicacion = explicar(t, codigo, etiqueta)
+		filas.append((t, campo, explicacion))
+	return filas
+
+
+def situacion_rechazo(primera, hasta):
+	motivo = (primera[1] or primera[0]) if primera else "sin motivo"
+	return f"Rechazado por el MH: {motivo}. Se puede corregir hasta el {hasta:%d/%m/%Y %H:%M}."[:140]
+
+
+def cuerpo_recepcion(ambiente, id_envio, tipo, documento, codigo):
+	return {"ambiente": ambiente, "idEnvio": id_envio, "version": 2, "tipoDte": tipo, "documento": documento,
+		"codigoGeneracion": codigo}
+
+
+def archivo_dte(documento, firmado, sello):
+	"""El Archivo DTE que se entrega (NCT Anexo I 4.1): el documento con firmaElectronica y selloRecibido."""
+	return {**documento, "firmaElectronica": firmado, "selloRecibido": sello}

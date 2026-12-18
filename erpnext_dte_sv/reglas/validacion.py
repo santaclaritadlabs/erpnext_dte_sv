@@ -1,0 +1,154 @@
+"""Validación local del JSON de la FE antes de firmar (RF-001): esquema del MH y reglas del Anexo IV.
+
+El esquema del MH es solo referencial (MT 6.1); por eso las reglas del Anexo IV se revisan aparte.
+"""
+
+import json
+import re
+from decimal import Decimal
+from functools import cache
+from pathlib import Path
+
+import jsonschema
+
+from erpnext_dte_sv.reglas.fe import (
+	CONTADO,
+	CREDITO,
+	DOS,
+	OTRO,
+	TASA_IVA,
+	UMBRAL_IDENTIFICACION,
+	identificado,
+)
+
+CARPETA = Path(__file__).parent.parent / "esquemas"
+ESQUEMA_FE = CARPETA / "fe-f-v2.json"
+ETIQUETAS = json.loads((CARPETA / "rutas-fe-v2.json").read_text(encoding="utf-8"))
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+@cache
+def _validador():
+	esquema = json.loads(ESQUEMA_FE.read_text(encoding="utf-8"), parse_float=Decimal)
+	return jsonschema.Draft7Validator(esquema, format_checker=jsonschema.Draft7Validator.FORMAT_CHECKER)
+
+
+def ruta_generica(ruta):
+	"""cuerpoDocumento.3.cantidad → cuerpoDocumento.cantidad, para buscar la etiqueta."""
+	return re.sub(r"\.\d+", "", ruta)
+
+
+def etiqueta(ruta):
+	generica = ruta_generica(ruta)
+	while generica and generica not in ETIQUETAS:
+		generica = generica.rpartition(".")[0]
+	nombre = ETIQUETAS.get(generica)
+	linea = re.search(r"cuerpoDocumento\.(\d+)", ruta)
+	if linea and nombre:
+		nombre = f"{nombre} {int(linea.group(1)) + 1}"
+	return nombre
+
+
+def esquema(documento):
+	"""[(ruta, problema)] contra fe-f-v2.json."""
+	problemas = []
+	for e in sorted(_validador().iter_errors(documento), key=lambda e: list(map(str, e.absolute_path))):
+		problemas.append((".".join(map(str, e.absolute_path)), e.message))
+	return problemas
+
+
+def _cerca(a, b):
+	return abs(Decimal(a) - Decimal(b)) <= DOS
+
+
+def _textos(nodo, ruta=""):
+	if isinstance(nodo, dict):
+		for k, v in nodo.items():
+			yield from _textos(v, f"{ruta}.{k}" if ruta else k)
+	elif isinstance(nodo, list):
+		for i, v in enumerate(nodo):
+			yield from _textos(v, f"{ruta}.{i}")
+	elif isinstance(nodo, str):
+		yield ruta, nodo
+
+
+def reglas(documento, catalogos):
+	"""[(ruta, problema)] según el Anexo IV y los catálogos.
+	catalogos: {unidades, formas_pago, actividades, documentos, distritos: {(dep, mun, dis)}}."""
+	p = []
+	for ruta, valor in _textos(documento):
+		if valor != valor.strip() or CONTROL.search(valor):
+			p.append((ruta, "tiene espacios al inicio o al final, o caracteres de control"))
+
+	for parte in ("emisor", "receptor"):
+		d = documento.get(parte) or {}
+		if d.get("codActividad") and d["codActividad"] not in catalogos["actividades"]:
+			p.append((f"{parte}.codActividad", f"el código {d['codActividad']} no está en el catálogo de actividades"))
+		dir_ = d.get("direccion")
+		if dir_ and (dir_["departamento"], dir_["municipio"], dir_["distrito"]) not in catalogos["distritos"]:
+			p.append((f"{parte}.direccion.distrito", "el distrito no pertenece al municipio o el municipio no pertenece "
+				"al departamento"))
+	rec = documento.get("receptor") or {}
+	if rec.get("tipoDocumento") and rec["tipoDocumento"] not in catalogos["documentos"]:
+		p.append(("receptor.tipoDocumento", f"el código {rec['tipoDocumento']} no está en el catálogo"))
+
+	for i, c in enumerate(documento["cuerpoDocumento"]):
+		base = f"cuerpoDocumento.{i}"
+		if c["uniMedida"] not in catalogos["unidades"]:
+			p.append((f"{base}.uniMedida", f"el código {c['uniMedida']} no está en el catálogo de unidades"))
+		venta = c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"]
+		if not _cerca(c["cantidad"] * c["precioUni"] - c["montoDescu"], venta):
+			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da la venta de la línea"))
+		if not _cerca(c["ivaItem"], c["ventaGravada"] * TASA_IVA / (100 + TASA_IVA)):
+			p.append((f"{base}.ivaItem", "el IVA de la línea no es el 13 % incluido en la venta gravada"))
+		if c["ventaGravada"] == 0 and c["ivaItem"] != 0:
+			p.append((f"{base}.ivaItem", "una venta exenta o no sujeta no lleva IVA"))
+
+	r = documento["resumen"]
+	cuerpo = documento["cuerpoDocumento"]
+	for total, campo in (("totalNoSuj", "ventaNoSuj"), ("totalExenta", "ventaExenta"), ("totalGravada", "ventaGravada")):
+		if not _cerca(r[total], sum(c[campo] for c in cuerpo)):
+			p.append((f"resumen.{total}", "no es la suma de las líneas"))
+	if not _cerca(r["subTotalVentas"], r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"]):
+		p.append(("resumen.subTotalVentas", "no es la suma de los totales"))
+	globales = r["descuNoSuj"] + r["descuExenta"] + r["descuGravada"]
+	if not _cerca(r["totalDescu"], sum(c["montoDescu"] for c in cuerpo) + globales):
+		p.append(("resumen.totalDescu", "no suma los descuentos de las líneas y los de la factura"))
+	if not _cerca(r["subTotal"], r["subTotalVentas"] - globales):
+		p.append(("resumen.subTotal", "no es la suma de las ventas menos los descuentos de la factura"))
+	iva = sum(c["ivaItem"] for c in cuerpo) - r["descuGravada"] * TASA_IVA / (100 + TASA_IVA)
+	if not _cerca(r["totalIva"], iva):
+		p.append(("resumen.totalIva", "no es el IVA de las líneas menos el del descuento de la factura"))
+	if not _cerca(r["totalPagar"], r["montoTotalOperacion"] - r["ivaRete"]):
+		p.append(("resumen.totalPagar", "no es el monto total menos el IVA retenido"))
+
+	condicion = str(r["condicionOperacion"])
+	for i, pago in enumerate(r.get("pagos") or []):
+		if pago["codigo"] and pago["codigo"] not in catalogos["formas_pago"]:
+			p.append((f"resumen.pagos.{i}.codigo", f"el código {pago['codigo']} no está en el catálogo de formas de pago"))
+	if condicion in (CONTADO, OTRO) and r.get("pagos") is not None:
+		if not _cerca(sum(x["montoPago"] for x in r["pagos"]), r["totalPagar"]):
+			p.append(("resumen.pagos", "los pagos no suman el total a pagar"))
+	if condicion == CREDITO and any(x["codigo"] for x in r.get("pagos") or []):
+		p.append(("resumen.pagos", "un crédito no lleva una forma de pago de contado"))
+
+	if r["montoTotalOperacion"] >= UMBRAL_IDENTIFICACION and not identificado(rec):
+		p.append(("receptor.numDocumento", "desde USD 25,000 hace falta el NIT o DUI del cliente"))
+	return p
+
+
+def revisar(contenido, catalogos):
+	"""contenido: los bytes del JSON compacto. [(ruta, problema)]; vacío si pasa las dos revisiones."""
+	documento = json.loads(contenido, parse_float=Decimal)
+	problemas = esquema(documento)
+	return problemas or reglas(documento, catalogos)
+
+
+def mensaje(problemas):
+	"""DTE-JSON-01 en palabras de quien factura; el nombre técnico del campo va al final, para soporte."""
+	lineas = []
+	for ruta, problema in problemas[:10]:
+		nombre = etiqueta(ruta) or "Un dato del documento"
+		lineas.append(f"{nombre}: {problema}. <small>({ruta})</small>")
+	resto = f"<br>Y {len(problemas) - 10} problemas más." if len(problemas) > 10 else ""
+	return "DTE-JSON-01: El DTE no pasa la revisión del formato del MH.<br>" + "<br>".join(lineas) + resto
