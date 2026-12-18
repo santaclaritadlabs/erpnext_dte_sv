@@ -3,6 +3,7 @@
 import frappe
 from erpnext.tests.utils import ERPNextTestSuite
 
+from erpnext_dte_sv import bitacora
 
 EMPRESA = "_Test Company"
 EMPRESA_2 = "_Test Company 1"
@@ -10,13 +11,32 @@ NIT = "0614-010190-101-1"
 SI, PI = "Sales Invoice", "POS Invoice"
 
 
+IVA = "_Test Account VAT"
+
+
+def datos_mh(empresa=EMPRESA):
+	"""Datos maestros que el DTE necesita: tipo de ítem, unidad del MH y cuenta de IVA (tributo 20)."""
+	frappe.db.set_value("Item", "_Test Item", "dte_tipo_item", "1")
+	frappe.db.set_value("Mode of Payment", "Cash", "dte_forma_pago", "01")
+	for uom in ("_Test UOM", "Nos"):
+		frappe.db.set_value("UOM", uom, "dte_unidad_medida", "59")
+	abbr = frappe.get_cached_value("Company", empresa, "abbr")
+	frappe.db.set_value("Account", f"{IVA} - {abbr}", "dte_tributo", "20")
+	return f"{IVA} - {abbr}"
+
+
 def emisor(empresa=EMPRESA, filas=(("01", SI),), **kw):
-	frappe.db.set_value("Company", empresa, {"tax_id": NIT, "dte_nrc": "123456-7", "dte_actividad_economica": "62020"})
+	# El MH solo acepta USD (DTE-FE-02): las empresas de prueba de ERPNext llevan INR.
+	frappe.db.set_value("Company", empresa, {"tax_id": NIT, "dte_nrc": "123456-7", "dte_actividad_economica": "62020",
+		"default_currency": "USD", "reporting_currency": "USD", "phone_no": "2222-0000", "email": "facturas@example.com"})
+	frappe.clear_document_cache("Company", empresa)
 	return frappe.get_doc({
 		"doctype": "Emisor DTE",
 		"empresa": empresa,
 		"tipos_dte": [{"tipo_documento": t, "doctype_origen": d} for t, d in filas],
 		"acepto_riesgo": 1,
+		"copia_externa": "Sin copia externa",
+		"acepto_riesgo_copia": 1,
 		**kw,
 	}).insert()
 
@@ -73,7 +93,14 @@ def factura(empresa=EMPRESA, **kw):
 		"debit_to": f"Debtors - {abbr}", "income_account": f"Sales - {abbr}",
 		"cost_center": f"Main - {abbr}", "warehouse": f"Stores - {abbr}", "expense_account": f"Cost of Goods Sold - {abbr}",
 	}
-	return create_sales_invoice(company=empresa, do_not_save=1, **{**cuentas, **kw})
+	si = create_sales_invoice(company=empresa, do_not_save=1,
+		**{"posting_date": bitacora.ahora_sv().date(), **cuentas, **kw})
+	si.due_date = frappe.utils.add_days(si.posting_date, 30)  # sin cobro: crédito a 30 días
+	si.set_posting_time = 1
+	if not kw.get("is_return"):
+		si.append("taxes", {"charge_type": "On Net Total", "account_head": datos_mh(empresa), "rate": 13,
+			"included_in_print_rate": 1, "description": "IVA 13 %", "cost_center": si.items[0].cost_center})
+	return si
 
 
 def mensaje(cm):
@@ -88,12 +115,26 @@ def limpiar():
 		"Tipo DTE Emisor", "Emisor DTE"):
 		frappe.db.delete(dt)
 	frappe.db.delete("__Auth", {"doctype": "Emisor DTE"})
+	for dt in ("DTE Archivo", "DTE Observacion", "DTE"):
+		frappe.db.delete(dt)
+	frappe.db.delete("File", {"attached_to_doctype": "DTE"})
+	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
+	for dt in ("Sales Invoice", "POS Invoice"):
+		facturas = frappe.get_all(dt, filters={"dte_establecimiento": ["is", "set"]}, pluck="name")
+		if facturas:
+			for hija in ("Sales Invoice Item", "Sales Taxes and Charges", "Sales Invoice Payment", "POS Invoice Item"):
+				frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
+			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
+				frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
+			frappe.db.delete(dt, {"name": ["in", facturas]})
 
 
 class PruebaDTE(ERPNextTestSuite):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		# La hora de El Salvador, como en un sitio configurado (ESP-005).
+		frappe.db.set_single_value("System Settings", "time_zone", "America/El_Salvador")
 		limpiar()
 		frappe.db.commit()
 

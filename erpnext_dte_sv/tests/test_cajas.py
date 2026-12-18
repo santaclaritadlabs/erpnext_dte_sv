@@ -3,9 +3,17 @@
 import frappe
 
 from erpnext_dte_sv import datos
-
 from erpnext_dte_sv.tests.utils import (
-	EMPRESA, PI, SI, PruebaDTE, direccion, emisor, establecimiento, mensaje, punto_de_venta,
+	EMPRESA,
+	PI,
+	SI,
+	PruebaDTE,
+	datos_mh,
+	direccion,
+	emisor,
+	establecimiento,
+	mensaje,
+	punto_de_venta,
 )
 
 
@@ -149,7 +157,9 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 		from erpnext.accounts.doctype.mode_of_payment.test_mode_of_payment import (
 			set_default_account_for_mode_of_payment,
 		)
-		from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import make_closing_entry_from_opening
+		from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import (
+			make_closing_entry_from_opening,
+		)
 		from erpnext.accounts.doctype.pos_closing_entry.test_pos_closing_entry import init_user_and_profile
 		from erpnext.accounts.doctype.pos_invoice.pos_invoice import make_sales_return
 		from erpnext.accounts.doctype.pos_invoice.test_pos_invoice import create_pos_invoice
@@ -171,6 +181,8 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 			for monto in (300, 200):
 				v = create_pos_invoice(rate=monto, do_not_submit=1)
 				v.append("payments", {"mode_of_payment": "Cash", "account": "Cash - _TC", "amount": monto})
+				v.append("taxes", {"charge_type": "On Net Total", "account_head": datos_mh(), "rate": 13,
+					"included_in_print_rate": 1, "description": "IVA 13 %", "cost_center": v.items[0].cost_center})
 				v.save()
 				v.submit()
 				self.assertEqual((v.dte_tipo_dte, v.dte_punto_venta), ("01", pdv.name))
