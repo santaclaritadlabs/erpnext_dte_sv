@@ -148,7 +148,7 @@ dos veces?"}
 <ul>
 <li><strong>Trabajo propio.</strong> El trabajo de emisión encola un trabajo «reintentos del DTE» cuando el MH no responde. Cada DTE tiene un solo trabajo a la vez (RNF-007).</li>
 <li><strong>Seguido, sin esperar la revisión periódica.</strong> Con la espera de respuesta de 8 segundos, el peor caso son tres consultas y dos reenvíos de hasta 8 segundos cada uno, más tres pausas de 10 segundos: unos 70 segundos hasta la contingencia.</li>
-<li><strong>Límite de 600 segundos.</strong> Alcanza aunque el técnico suba la espera de respuesta del MH al máximo de 60 segundos.</li>
+<li><strong>Tiempo máximo del trabajo: 600 segundos.</strong> Frappe detiene cualquier trabajo en segundo plano que pase de su tiempo máximo, para que uno trabado no ocupe la cola para siempre. El trabajo de emisión de ESP-007 tiene 300 segundos, pero a este no le alcanzan: si el técnico sube la espera de respuesta al máximo de 60 segundos, el peor caso son cinco llamadas de 60 segundos más tres pausas de 10, es decir 330 segundos, y Frappe lo cortaría antes de terminar. Con 600 segundos termina siempre. Si aun así se cortara (por ejemplo, porque se reinicia el servidor), no se pierde nada: el DTE sigue en Transmitiendo y la revisión de cada 5 minutos lo retoma, como en el segundo caso de la tabla.</li>
 <li><strong>Todo queda anotado.</strong> Cada consulta y cada reenvío van a la bitácora con la hora y el resultado (RNF-052).</li>
 <li><strong>El botón manual no cambia.</strong> «Consultar DTE en el MH» de ESP-007 consulta una vez y no reenvía. Ahora aparece en Transmitiendo y también en Contingencia (ver <a href="#vista">Lo que se ve</a>).</li>
 </ul>
