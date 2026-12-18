@@ -205,6 +205,18 @@ class TestPuntaAPunta(PruebaFactura):
 			self.assertIn(texto, html)
 
 
+	def test_formato_sin_leyenda_se_avisa(self):
+		nombre = "Factura beta de prueba DTE"
+		if not frappe.db.exists("Print Format", nombre):
+			frappe.get_doc({"doctype": "Print Format", "name": nombre, "doc_type": "Sales Invoice", "module": "DTE SV",
+				"standard": "No", "custom_format": 1, "print_format_type": "Jinja", "html": "<p>x</p>",
+				"pdf_generator": "WeasyPrint"}).db_insert()  # un formato antiguo: v16 ya no deja crearlo así
+		try:
+			self.assertIn(f"Formato «{nombre}»", impresion.formato_mh_html(EMPRESA))
+		finally:
+			frappe.delete_doc("Print Format", nombre, ignore_permissions=True, force=True)
+
+
 class TestAlValidar(PruebaFactura):
 	def test_fecha_distinta_de_hoy(self):
 		si = factura(posting_date=frappe.utils.add_days(bitacora.ahora_sv().date(), -1))

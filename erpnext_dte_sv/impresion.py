@@ -96,11 +96,22 @@ def valores(empresa=None):
 			("Copia externa", "reintento cada hora, aviso a las 24 h"), ("Bitácora", "verificación diaria"),
 			("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}")]),
 	]
+	impresion = []
 	otra = otra_app_controla_la_impresion()
 	if otra:
-		grupos.append(("Impresión", [("Leyenda de documento interno", f"Otra app ({otra}) controla la impresión: la "
-			"leyenda de documento interno no aparece. Reinstale el conector después de esa app.")]))
+		impresion.append(("Leyenda de documento interno", f"Otra app ({otra}) controla la impresión: la "
+			"leyenda de documento interno no aparece. Reinstale el conector después de esa app."))
+	impresion += [(f"Formato «{n}»", "Este formato no lleva la leyenda de documento interno.") for n in sin_leyenda()]
+	if impresion:
+		grupos.append(("Impresión", impresion))
 	return grupos
+
+
+def sin_leyenda():
+	"""Formatos de factura que no pasan por pdf_body_html: constructor nuevo (beta) u otro generador de PDF."""
+	return frappe.get_all("Print Format", filters={"doc_type": ["in", FACTURAS], "disabled": 0},
+		or_filters={"print_format_builder_beta": 1, "pdf_generator": ["in", ("WeasyPrint", "Typst")]},
+		pluck="name", order_by="name")
 
 
 def _servicios():
