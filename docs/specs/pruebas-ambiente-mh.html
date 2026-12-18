@@ -25,7 +25,7 @@ td.r{white-space:nowrap;font-weight:500}
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
 <dl class="meta">
-<dt>Ambiente</dt><dd>Ambiente de pruebas del Sistema de Transmisión, <code>https://apitest.dtes.mh.gob.sv</code> (MT 1.1). El token de pruebas dura 48 horas (RNF-013).</dd>
+<dt>Ambiente</dt><dd>Ambiente de pruebas del Sistema de Transmisión, <code>https://apitest.dtes.mh.gob.sv</code> (MT 1.1). El token de pruebas dura 24 horas, según su campo <code>exp</code> (el MT 3 dice 48; RNF-013).</dd>
 <dt>Fuentes</dt><dd>Manual Tecnológico v2.0 (MT), Manual Funcional v2.0 (MF), Normativa de Cumplimiento v2.0 (NCT) y esquemas JSON del MH. Las páginas citadas son las impresas.</dd>
 <dt>Se aplica a</dt><dd>Todo emisor. Las pruebas usan las credenciales y el certificado de pruebas del emisor que las ejecuta.</dd>
 <dt>Cuándo</dt><dd>Antes de construir la parte del conector que depende de cada prueba. El resumen indica cuál es.</dd>
@@ -79,6 +79,9 @@ td.r{white-space:nowrap;font-weight:500}
 <table>
 <thead><tr><th>Servicio</th><th>Caso</th><th>HTTP</th><th>Cuerpo</th><th>Prueba</th></tr></thead>
 <tbody>
+<tr><td><code>seguridad/auth</code></td><td>Credenciales correctas</td><td>200</td><td><code>status</code> OK; <code>body.token</code> ya empieza con «Bearer »; el token es un JWT que vence 24 horas después de emitido.</td><td><a href="firma-y-autenticacion.html#verificado">ESP-006</a></td></tr>
+<tr><td><code>seguridad/auth</code></td><td>Usuario que no existe (NIT 00000000000000)</td><td>200</td><td><code>status</code> ERROR, <code>body.estado</code> RECHAZADO, <code>body.codigoMsg</code> 101 «ERROR CONTACTAR CON SOPORTE TÉCNICO» (el MT 4.1 indica 100 para usuario incorrecto).</td><td><a href="firma-y-autenticacion.html#verificado">ESP-006</a></td></tr>
+<tr><td><code>seguridad/auth</code></td><td>Petición sin contraseña</td><td>400</td><td>Código 111, error en el parámetro solicitado.</td><td><a href="firma-y-autenticacion.html#verificado">ESP-006</a></td></tr>
 <tr><td><code>recepciondte</code></td><td>Aceptado</td><td>200</td><td><code>estado</code> PROCESADO, <code>codigoMsg</code> 001, con sello.</td><td>PMH-02</td></tr>
 <tr><td><code>recepciondte</code></td><td>Rechazado</td><td>400</td><td><code>estado</code> RECHAZADO, <code>codigoMsg</code> del error (por ejemplo, 020 «[resumen.totalPagar] CALCULO INCORRECTO»), sin sello.</td><td>PMH-02</td></tr>
 <tr><td><code>consultadte</code></td><td>El MH tiene el DTE</td><td>202</td><td>El mismo <code>estado</code>, <code>codigoMsg</code>, sello y <code>fhProcesamiento</code> de la respuesta de recepción, sea PROCESADO o RECHAZADO.</td><td>PMH-02, 04</td></tr>

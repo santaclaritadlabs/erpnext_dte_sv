@@ -54,6 +54,7 @@ sequenceDiagram
   end
   Note over U,W: El usuario sigue trabajando<br>y no espera el sello
 
+  Q->>Q: Comprueba que este sitio<br>sea el autorizado
   Q->>BD: Asigna número de control<br>y código de generación
   Q->>Q: Arma el JSON, lo valida<br>y lo firma (JWS RS512)
   Q->>BD: Guarda el JSON firmado,<br>pasa a Transmitiendo
@@ -81,12 +82,13 @@ sequenceDiagram
 <li><strong>Validación del documento.</strong> El usuario de facturación (una persona, una integración o un agente) valida en ERPNext el documento de origen que el emisor configuró para la operación, con el tipo de DTE indicado (RF-175).</li>
 <li><strong>Revisión de datos.</strong> En la misma petición, el conector revisa que el documento tenga los datos obligatorios de ese tipo de DTE (RF-001). Si falta alguno, el documento no se valida y se indica qué corregir.</li>
 <li><strong>Registro pendiente.</strong> Si los datos están completos, se guardan el documento y el registro DTE en estado Pendiente, y se encola la transmisión. El estado se guarda antes de llamar al MH, de modo que un reinicio del servidor no pierda ni duplique el envío (RNF-031).</li>
-<li><strong>Numeración.</strong> Ya en segundo plano, se asignan el número de control y el código de generación una sola vez; se conservan en cualquier reenvío (RF-002, RF-003, RNF-007, RNF-023).</li>
+<li><strong>Sitio autorizado.</strong> Ya en segundo plano, antes de numerar y de firmar, el conector comprueba que el sitio sea el autorizado para el emisor (RNF-036). Si es una copia restaurada con otro nombre, no numera, no firma ni llama al MH, el DTE queda Pendiente y se avisa al técnico (System Manager), con copia a los administradores DTE. Así una copia no consume números de control de producción.</li>
+<li><strong>Numeración.</strong> Se asignan el número de control y el código de generación una sola vez; se conservan en cualquier reenvío (RF-002, RF-003, RNF-007, RNF-023).</li>
 <li><strong>Construcción y firma.</strong> Se arma el JSON del tipo y versión vigentes, se valida contra el esquema y se firma con el certificado del emisor (RF-001, RF-005, RNF-003). El JSON firmado se guarda tal como se transmitirá (RNF-040).</li>
-<li><strong>Autenticación.</strong> Solo si no hay un token vigente se pide uno nuevo; el token se reutiliza en los envíos siguientes (RF-006, RNF-013). Si el MH rechaza las credenciales, se detienen los envíos y se avisa al administrador (RNF-017).</li>
+<li><strong>Autenticación.</strong> Solo si no hay un token vigente se pide uno nuevo; el token se reutiliza en los envíos siguientes (RF-006, RNF-013). Si el MH rechaza las credenciales, se detienen los envíos y se avisa a los administradores DTE y a los System Manager (RNF-017).</li>
 <li><strong>Transmisión.</strong> Se envía el DTE al servicio de recepción y se espera la respuesta hasta 8 segundos (MT 3.3, RNF-020).</li>
 <li><strong>Procesado.</strong> Se guardan estado, sello, fecha de procesamiento y observaciones (RF-008), se genera la representación gráfica con el sello (RF-012) y se entrega al receptor el JSON con la firma y el sello como atributos <code>firmaElectronica</code> y <code>selloRecibido</code>, junto con la representación gráfica (MT 6.5, RF-013).</li>
-<li><strong>Rechazado.</strong> Se guarda el motivo y se avisa al administrador, que puede corregir el documento y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes, salvo que el motivo del rechazo sea el propio código (NCT 10, RF-009). Un rechazo no se reintenta de forma automática. Si la corrección se transmite otro día, la fecha y hora de emisión deben cumplir RF-170; está por confirmar en el ambiente de pruebas si el MH acepta conservar la fecha original.</li>
+<li><strong>Rechazado.</strong> Se guarda el motivo y se avisa a los administradores DTE y a los System Manager; cualquiera de ellos puede corregir el documento y retransmitirlo con el mismo código de generación dentro de las 24 horas siguientes, salvo que el motivo del rechazo sea el propio código (NCT 10, RF-009). Un rechazo no se reintenta de forma automática. Si la corrección se transmite otro día, la fecha y hora de emisión deben cumplir RF-170; está por confirmar en el ambiente de pruebas si el MH acepta conservar la fecha original.</li>
 <li><strong>Sin respuesta.</strong> Se aplica la política descrita en <a href="reintentos-y-consulta.html">Reintentos y consulta</a>.</li>
 </ol>
 <p>Cada paso deja una entrada en la bitácora del DTE, con fecha y hora, que no se puede editar ni borrar (RNF-052).</p>

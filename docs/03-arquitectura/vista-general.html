@@ -74,8 +74,8 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <rect x="840" y="40" width="220" height="100" rx="8"/>
 <text class="nom" x="950.0" y="64">Llave externa</text>
 <text class="tipo" x="950.0" y="80">[Sistema externo · opcional]</text>
-<text class="desc" x="950.0" y="100">KMS o variable de entorno</text>
-<text class="desc" x="950.0" y="115">fuera del sitio (RNF-058).</text>
+<text class="desc" x="950.0" y="100">Servicio de llaves o variable</text>
+<text class="desc" x="950.0" y="115">de entorno (RNF-058).</text>
 </g>
 <g class="c4 ext">
 <rect x="40" y="260" width="220" height="110" rx="8"/>
@@ -237,7 +237,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <text class="nom" x="1060.0" y="484">Servidor de correo</text>
 <text class="tipo" x="1060.0" y="500">[Sistema externo]</text>
 <text class="desc" x="1060.0" y="520">Entrega al receptor y</text>
-<text class="desc" x="1060.0" y="535">avisos al administrador.</text>
+<text class="desc" x="1060.0" y="535">avisos por correo.</text>
 </g>
 <g class="c4 ext">
 <rect x="950" y="600" width="220" height="100" rx="8"/>
@@ -478,18 +478,18 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li>El orquestador recibe el JSON firmado.</li>
 <li>El cliente MH se autentica, reutilizando el token mientras esté vigente, y transmite (RNF-013, RNF-020). Si no hay respuesta, el orquestador consulta el estado y reenvía como máximo 2 veces; agotados los reintentos, pasa a contingencia y transmite por lotes (RNF-021, RNF-022, RNF-024).</li>
 <li>El orquestador guarda en el registro DTE el sello o el rechazo, con la respuesta del MH (RNF-040).</li>
-<li>Si el DTE no obtiene sello, la observabilidad lo registra y avisa al administrador.</li>
+<li>Si el DTE no obtiene sello, la observabilidad lo registra y avisa a los administradores DTE y a los System Manager.</li>
 <li>Con el sello, la entrega genera la representación gráfica y la envía al receptor o le ofrece un enlace de descarga (RNF-057).</li>
 </ol>
 <p><strong>A.</strong> Las acciones del usuario (invalidación, Evento de Retorno, operaciones especiales y contingencia manual) siguen el mismo camino desde el paso 2.</p>
-<p>Esquemas y catálogos, configuración del emisor y credenciales los usan varios componentes; sus flechas se omiten para que el diagrama se lea. Las credenciales se guardan cifradas con el mecanismo de Frappe y, si el administrador lo configura, con una segunda capa que depende de una llave externa (RNF-050, RNF-058).</p>
+<p>Esquemas y catálogos, configuración del emisor y credenciales los usan varios componentes; sus flechas se omiten para que el diagrama se lea. Las credenciales se guardan cifradas con el mecanismo de Frappe y, si el técnico (System Manager) lo configura, con una segunda capa que depende de una llave externa: una variable de entorno del servidor o un servicio de llaves (AWS KMS, Google Cloud KMS, Oracle Cloud Vault u OpenBao) (RNF-050, RNF-058).</p>
 
 <h2 id="observabilidad">Observabilidad y avisos</h2>
-<p>Una falla de transmisión es un asunto técnico: la atiende el usuario administrador, no el usuario de facturación.</p>
+<p>Una falla de transmisión es un asunto técnico: la atienden el administrador DTE o el técnico (System Manager), no el usuario de facturación.</p>
 <ul>
 <li><strong>Bitácora DTE:</strong> cada acción sobre un DTE (generación, firma, transmisión, respuesta del MH, invalidación, entrega) queda registrada con usuario, fecha y resultado, sin permisos de edición ni borrado (RNF-052).</li>
 <li><strong>Errores técnicos:</strong> las excepciones de los trabajos en segundo plano quedan en el registro de errores de Frappe, enlazadas al registro DTE.</li>
-<li><strong>Avisos:</strong> el conector avisa por correo y con una notificación en ERPNext a los usuarios con el rol «Administrador DTE» cuando un DTE queda sin sello o es rechazado, cuando el MH rechaza las credenciales (RNF-017), al entrar o salir de contingencia, cuando el sitio cambia de host (RNF-036), cuando falla la verificación del archivo de conservación (RNF-045) y antes de que venza un plazo.</li>
+<li><strong>Avisos:</strong> el conector avisa con una notificación en ERPNext, y por correo cuando exista el envío de correo del conector, a los usuarios habilitados que pueden resolver cada caso. A los administradores DTE y a los System Manager: cuando un DTE queda sin sello o es rechazado, cuando el MH rechaza las credenciales (RNF-017), cuando el certificado está por vencer, al entrar o salir de contingencia y antes de que venza un plazo. A los System Manager, con copia a los administradores DTE, lo que se arregla en el servidor: un sitio que no es el autorizado (RNF-036; el sitio se identifica por su nombre y el de su base de datos, no por el host), la llave externa no disponible y la falla de la verificación del archivo de conservación (RNF-045).</li>
 <li><strong>Indicador:</strong> el administrador ve el estado de la conexión con el MH y de la cola de envíos: pendientes, rechazados y en contingencia (RNF-032).</li>
 <li><strong>Panel de auditoría:</strong> filtra los DTE por período y estado, permite descargar el JSON y la representación gráfica, y muestra los documentos de ERPNext que debían generar un DTE y no lo transmitieron (RF-177, RF-178).</li>
 </ul>
@@ -503,7 +503,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <tr><td>Bitácora DTE</td><td>Una línea por acción, con usuario, fecha, resultado y detalle técnico. Solo se agrega.</td><td>Muchas por cada DTE.</td></tr>
 <tr><td>Contingencia DTE</td><td>El evento de contingencia: motivo, período y sello.</td><td>Agrupa los DTE emitidos durante la contingencia.</td></tr>
 <tr><td>Lote DTE</td><td>Un envío por lote: identificador de envío, hasta 100 DTE y el resultado de la consulta del lote (RNF-024, RNF-025).</td><td>Agrupa DTE de una contingencia o de facturación cíclica.</td></tr>
-<tr><td>Emisor DTE</td><td>Configuración por compañía: ambiente (del que dependen las URL del MH), credenciales cifradas, tipos de DTE con su documento de origen, numeración y sitio autorizado (RNF-011, RNF-036). Los establecimientos y puntos de venta son registros propios.</td><td>Uno por compañía de ERPNext.</td></tr>
+<tr><td>Emisor DTE</td><td>Configuración por compañía: ambiente (del que dependen las URL del MH), un juego de credenciales cifradas por ambiente, protección adicional, tipos de DTE con su documento de origen, numeración y sitio autorizado (RNF-011, RNF-036, RNF-058). Los establecimientos y puntos de venta son registros propios.</td><td>Uno por compañía de ERPNext.</td></tr>
 <tr><td>Campos en el documento de origen</td><td>Tipo de DTE, establecimiento, punto de venta y condición de la operación, propuestos y revisables por el usuario, y de solo lectura el estado y el código de generación.</td><td>Enlazan al registro DTE.</td></tr>
 </tbody>
 </table>
