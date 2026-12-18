@@ -74,11 +74,12 @@
 <li>Activa el segundo factor de autenticación para los usuarios con los roles Administrador DTE y System Manager.</li>
 <li>Cambia el documento de las ventas de caja en POS Settings, coordinado con el administrador DTE (sección 5).</li>
 <li>Recibe los avisos de fallas que se resuelven en el servidor; los administradores DTE reciben copia.</li>
+<li>Toma todas las decisiones de seguridad del conector: qué protección adicional usar y, si elige ninguna, aceptar ese riesgo; autorizar el sitio después de una migración; y, si una copia del sitio o las credenciales se exponen, decidir qué se cambia. El administrador DTE no decide sobre seguridad: cuando el técnico lo pide, genera en el portal del MH la contraseña o el certificado nuevos.</li>
 </ul>
 <p>Nadie, ni el System Manager, puede leer las contraseñas, el certificado ni el token desde el formulario o la API: el conector rechaza esa lectura para el Emisor DTE con cualquier rol. Aun así, el rol System Manager configura todo el conector, así que debe darse a pocas personas.</p>
 
 <h3>Protección adicional de las credenciales (opcional)</h3>
-<p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el administrador elige una de estas opciones (RNF-058).</p>
+<p>La llave de cifrado del sitio forma parte de la configuración del sitio, y esa configuración viaja dentro de las copias de respaldo. Quien obtenga una copia completa podría descifrar las credenciales. Para evitarlo, el conector admite una configuración extra que agrega una segunda llave guardada fuera del sitio. Es opcional: el técnico elige una de estas opciones (RNF-058).</p>
 <table>
 <thead><tr><th>Opción</th><th>Dónde está la llave</th><th>Cuándo conviene</th></tr></thead>
 <tbody>
@@ -88,7 +89,7 @@
 </tbody>
 </table>
 <p>Si se elige <strong>ninguna</strong>, el conector funciona igual, pero su configuración muestra una advertencia permanente de que una copia completa del sitio puede exponer las credenciales, y la bitácora registra quién aceptó ese riesgo y cuándo. En ese caso cobra más peso cifrar las copias y limitar quién puede descargarlas (RNF-056).</p>
-<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al administrador; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
+<p>Si se elige un KMS o una variable de entorno y la llave deja de estar disponible, el conector no transmite y avisa al técnico, con copia a los administradores DTE; no vuelve en silencio al cifrado del sitio. La llave externa se respalda aparte de las copias del sitio: si se pierde, hay que volver a capturar la contraseña de la API y la del certificado. Lo propio de cada hosting está en las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>.</p>
 
 <h2>3. Establecimientos y puntos de venta</h2>
 <p>Cada DTE identifica el establecimiento y el punto de venta que lo emite. Cada uno es un registro propio de la app:</p>
