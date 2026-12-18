@@ -129,11 +129,24 @@ dos veces?"}
 <tr><td>3</td><td>Límite</td><td>Después del segundo reenvío sin respuesta (tres envíos en total), hace la consulta final del paso 1. Si tampoco hay respuesta, pasa a contingencia (ver <a href="#inicio">Inicio de la contingencia</a>).</td></tr>
 </tbody>
 </table>
-<p><strong>Dónde corre.</strong> En un trabajo de cola propio, «reintentos del DTE», que encola el trabajo de emisión al terminar sin respuesta. Corre seguido, sin esperar a la revisión periódica: con 8 segundos de espera, el peor caso son tres consultas, dos reenvíos y tres pausas, unos 70 segundos. El trabajo tiene un límite de 600 segundos para que alcance aunque el técnico suba la espera de respuesta a 60. Un DTE tiene un solo trabajo a la vez (RNF-007).</p>
-<p><strong>Cuando el conector falla a medio envío</strong> (MT 3.3, regla 2). Ejemplo: el servidor se reinicia justo después de enviar el DTE. El DTE quedó Transmitiendo, porque ese estado se guarda antes de enviar (RNF-031). La revisión periódica de cada 5 minutos de ESP-007 busca los DTE en Transmitiendo cuyo último envío tiene más de 2 minutos y que no tienen un trabajo de reintentos en cola, y encola uno que empieza en el paso 1 con el conteo de envíos que tenga el DTE.</p>
-<p><strong>Cuando falla la autenticación por falta de respuesta.</strong> Si el MH está caído y el token guardado venció, el trabajo de emisión no consigue el token (paso 2 de ESP-007) y el DTE ni siquiera llega a firmarse. Sin una regla, quedaría Pendiente hasta salir de la tolerancia de fecha. Por eso, si pedir el token no tiene respuesta (no si el MH rechaza las credenciales), el trabajo lo intenta tres veces con 10 segundos de pausa y, si sigue sin respuesta, inicia la contingencia y emite ese DTE en contingencia. El inicio es la hora del primer intento fallido.</p>
-<p><strong>Botón manual.</strong> «Consultar DTE en el MH» de ESP-007 sigue igual: consulta una vez y no reenvía. Se muestra en Transmitiendo y, ahora, también en Contingencia (ver <a href="#vista">Lo que se ve</a>).</p>
-<p>Cada consulta y cada reenvío quedan en la bitácora con la hora y el resultado (RNF-052).</p>
+<h3 id="casos-reintentos">Cuándo se aplica</h3>
+<table>
+<thead><tr><th>Situación</th><th>Ejemplo</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>El MH no respondió al envío.</td><td>Pasan 8 segundos sin respuesta de /fesv/recepciondte.</td><td>Empieza la política en el paso 1, de inmediato.</td></tr>
+<tr><td>El conector falló a medio envío (MT 3.3, regla 2).</td><td>El servidor se reinicia justo después de enviar el DTE. El DTE quedó en Transmitiendo, porque ese estado se guarda antes de enviar (RNF-031).</td><td>La revisión de cada 5 minutos busca los DTE en Transmitiendo cuyo último envío tiene más de 2 minutos y que no tienen reintentos en curso. Empieza la política en el paso 1, contando los envíos que el DTE ya tiene.</td></tr>
+<tr><td>No se pudo pedir el token porque el MH no responde.</td><td>El MH está caído y el token guardado ya venció. Sin token, el DTE no llega a firmarse y quedaría Pendiente hasta salir de la tolerancia de fecha.</td><td>Pide el token tres veces, con 10 segundos de pausa. Si sigue sin respuesta, inicia la contingencia y emite ese DTE en contingencia. El inicio es la hora del primer intento fallido. Si el MH <em>rechaza</em> las credenciales, esto no aplica: siguen las reglas de ESP-006.</td></tr>
+</tbody>
+</table>
+
+<h3 id="como-corre">Cómo corre</h3>
+<ul>
+<li><strong>Trabajo propio.</strong> El trabajo de emisión encola un trabajo «reintentos del DTE» cuando el MH no responde. Cada DTE tiene un solo trabajo a la vez (RNF-007).</li>
+<li><strong>Seguido, sin esperar la revisión periódica.</strong> Con la espera de 8 segundos, el peor caso son tres consultas, dos reenvíos y tres pausas: unos 70 segundos hasta la contingencia.</li>
+<li><strong>Límite de 600 segundos.</strong> Alcanza aunque el técnico suba la espera de respuesta del MH al máximo de 60 segundos.</li>
+<li><strong>Todo queda anotado.</strong> Cada consulta y cada reenvío van a la bitácora con la hora y el resultado (RNF-052).</li>
+<li><strong>El botón manual no cambia.</strong> «Consultar DTE en el MH» de ESP-007 consulta una vez y no reenvía. Ahora aparece en Transmitiendo y también en Contingencia (ver <a href="#vista">Lo que se ve</a>).</li>
+</ul>
 
 <h2 id="contingencia">La contingencia</h2>
 <p>Una contingencia es un período en que el emisor no puede transmitir al MH por fuerza mayor (NCT 13.2). Se guarda en un registro nuevo, <strong>Contingencia DTE</strong>, uno por Emisor DTE y ambiente: una caída del MH afecta a todas las cajas y establecimientos de la empresa a la vez. Solo puede haber una contingencia abierta por emisor y ambiente. No se activa por caja: todas las cajas transmiten desde el mismo servidor de ERPNext, y si el servidor no llega al MH, ninguna llega. El reparto por punto de venta ocurre solo al informar, en el <a href="#evento">Evento de Contingencia</a>.</p>
