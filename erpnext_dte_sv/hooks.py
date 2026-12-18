@@ -38,3 +38,8 @@ doc_events = {
 		"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
 	},
 }
+
+# Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
+override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password"}
+
+scheduler_events = {"daily": ["erpnext_dte_sv.conexion.revisar_certificados"]}
