@@ -57,7 +57,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <h2 id="mapa">Mapa de esta entrega</h2>
 <p>El mapa sigue una factura desde que alguien la valida hasta que el receptor la recibe. Lo que pasa a la izquierda ocurre mientras la persona espera; todo lo demás corre en segundo plano y la persona sigue trabajando (RNF-071). Cada caja lleva a su sección.</p>
 <pre class="mermaid diagrama-mapa">
-flowchart LR
+flowchart TB
   V["Quien factura<br/>valida la factura"] --> R["Revisión al validar<br/>datos, fecha, JSON de prueba"]
   R -- "todo bien" --> P["Registro DTE<br/>Pendiente"]
   R -- "falta algo" --> X["No se valida:<br/>mensaje con qué corregir"]
