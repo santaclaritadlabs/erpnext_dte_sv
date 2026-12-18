@@ -110,9 +110,14 @@ el MH?"}
 <h2 id="reintentos">Reintentos</h2>
 <p>ESP-007 deja un DTE en Transmitiendo cuando el MH no responde, y una persona lo consulta a mano. Esta parte hace esa consulta sola y aplica la política del MT 3.3: consultar antes de reenviar, reenviar como máximo dos veces y, si aun así no hay respuesta, pasar a contingencia.</p>
 <p><strong>Qué cuenta como «sin respuesta».</strong> Lo mismo que en la tabla de <a href="factura-punta-a-punta.html#transmision">Transmisión y respuesta</a> de ESP-007: sin respuesta en el tiempo del campo «Espera de respuesta del MH» (8 segundos por omisión), error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON o JSON sin estado reconocible. Un rechazo de credenciales o de token <strong>no</strong> cuenta: es un problema de configuración, no una caída, y sigue las reglas de ESP-006 (el DTE espera y se avisa, sin contingencia).</p>
+<p><strong>Dos tiempos distintos.</strong> En esta sección aparecen dos tiempos, y no son el mismo:</p>
+<ul>
+<li><strong>Espera de respuesta: 8 segundos.</strong> Cuánto espera el conector la respuesta del MH a cada envío o consulta antes de darla por «sin respuesta». La fija el MT 3.3 como valor inicial, y el técnico puede cambiarla en el Emisor DTE, entre 8 y 60 segundos (RNF-020, ESP-007).</li>
+<li><strong>Pausa antes de consultar: 10 segundos.</strong> Cuánto espera el conector, después de un envío sin respuesta, antes de consultar si el MH lo recibió, para darle tiempo de registrarlo. El MT no fija una pausa; los 10 segundos son una decisión de esta especificación (ver <a href="#decisiones">D1</a>) y no se configuran.</li>
+</ul>
 <pre class="mermaid diagrama-chico">
 flowchart TB
-  A["Envío sin respuesta"] --> B["Espera 10 s y consulta por código"]
+  A["Envío sin respuesta"] --> B["Pausa de 10 s y consulta por código"]
   B -- "El MH lo tiene" --> Z["Guarda la respuesta: sellado o rechazado"]
   B -- "No lo tiene o no responde" --> C{"¿Ya se reenvió
 dos veces?"}
@@ -124,7 +129,7 @@ dos veces?"}
 <table>
 <thead><tr><th>#</th><th>Paso</th><th>Detalle</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>Consulta</td><td>Espera 10 segundos, para darle tiempo al MH de registrar el envío anterior, y consulta /fesv/recepcion/consultadte con el NIT del emisor, el tipo y el código de generación. Si el MH tiene el DTE (HTTP 202 con estado PROCESADO o RECHAZADO), guarda esa respuesta como si fuera la de la recepción y termina: sigue como en ESP-007. Un rechazo nunca lleva a contingencia (PMH-02).</td></tr>
+<tr><td>1</td><td>Consulta</td><td>Hace una pausa de 10 segundos, para darle tiempo al MH de registrar el envío anterior, y consulta /fesv/recepcion/consultadte con el NIT del emisor, el tipo y el código de generación. Si el MH tiene el DTE (HTTP 202 con estado PROCESADO o RECHAZADO), guarda esa respuesta como si fuera la de la recepción y termina: sigue como en ESP-007. Un rechazo nunca lleva a contingencia (PMH-02).</td></tr>
 <tr><td>2</td><td>Reenvío</td><td>Si el MH no lo tiene (estado null, código 999) o la consulta no responde, y el DTE lleva menos de tres envíos, reenvía el <strong>mismo</strong> archivo <code>&lt;código&gt;.jws</code>, sin cambiar un byte, con el mismo número de control y código de generación (RNF-023). Suma uno al campo «Envíos». Si el MH responde, guarda la respuesta y termina.</td></tr>
 <tr><td>3</td><td>Límite</td><td>Después del segundo reenvío sin respuesta (tres envíos en total), hace la consulta final del paso 1. Si tampoco hay respuesta, pasa a contingencia (ver <a href="#inicio">Inicio de la contingencia</a>).</td></tr>
 </tbody>
@@ -142,7 +147,7 @@ dos veces?"}
 <h3 id="como-corre">Cómo corre</h3>
 <ul>
 <li><strong>Trabajo propio.</strong> El trabajo de emisión encola un trabajo «reintentos del DTE» cuando el MH no responde. Cada DTE tiene un solo trabajo a la vez (RNF-007).</li>
-<li><strong>Seguido, sin esperar la revisión periódica.</strong> Con la espera de 8 segundos, el peor caso son tres consultas, dos reenvíos y tres pausas: unos 70 segundos hasta la contingencia.</li>
+<li><strong>Seguido, sin esperar la revisión periódica.</strong> Con la espera de respuesta de 8 segundos, el peor caso son tres consultas y dos reenvíos de hasta 8 segundos cada uno, más tres pausas de 10 segundos: unos 70 segundos hasta la contingencia.</li>
 <li><strong>Límite de 600 segundos.</strong> Alcanza aunque el técnico suba la espera de respuesta del MH al máximo de 60 segundos.</li>
 <li><strong>Todo queda anotado.</strong> Cada consulta y cada reenvío van a la bitácora con la hora y el resultado (RNF-052).</li>
 <li><strong>El botón manual no cambia.</strong> «Consultar DTE en el MH» de ESP-007 consulta una vez y no reenvía. Ahora aparece en Transmitiendo y también en Contingencia (ver <a href="#vista">Lo que se ve</a>).</li>
