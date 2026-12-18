@@ -48,7 +48,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 </ul>
 
 <h2 id="contexto">Nivel 1: contexto</h2>
-<p>El conector es una app de Frappe instalada en el mismo sitio que ERPNext (RNF-001). Toma de ERPNext los documentos de origen y el tipo de DTE que el usuario indica, y se comunica con el Sistema de Transmisión del MH, con el servidor de correo del emisor y con el archivo de conservación que el emisor elija.</p>
+<p>El conector es una app de Frappe instalada en el mismo sitio que ERPNext (RNF-001). Toma de ERPNext los documentos de origen y el tipo de DTE que el usuario indica, y se comunica con el Sistema de Transmisión del MH, con el servidor de correo del emisor y, si el emisor lo contrata, con un archivo de conservación externo compatible con S3. Esa copia externa es opcional: sin ella, los DTE quedan como archivos privados del sitio y en sus copias de respaldo, y la empresa acepta ese riesgo por escrito (RNF-042, RNF-043).</p>
 <figure class="diagrama">
 <svg class="c4" viewBox="0 0 1100 620" role="img" aria-labelledby="ctx-t">
 <title id="ctx-t">Diagrama de contexto del conector DTE</title>
@@ -120,7 +120,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <g class="c4 ext">
 <rect x="840" y="490" width="220" height="100" rx="8"/>
 <text class="nom" x="950.0" y="514">Archivo de conservación</text>
-<text class="tipo" x="950.0" y="530">[Sistema externo]</text>
+<text class="tipo" x="950.0" y="530">[Sistema externo, opcional]</text>
 <text class="desc" x="950.0" y="550">Copia de los documentos fuera</text>
 <text class="desc" x="950.0" y="565">del sitio por 10 años (RNF-042).</text>
 </g>
