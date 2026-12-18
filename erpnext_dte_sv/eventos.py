@@ -7,8 +7,7 @@ from frappe.utils import getdate
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
-from erpnext_dte_sv.reglas import factura
-from erpnext_dte_sv.reglas import formatos
+from erpnext_dte_sv.reglas import factura, fe, formatos
 
 # --- Registros maestros ---
 
@@ -21,6 +20,8 @@ def validar_empresa(doc, method=None):
 	# el mismo NIT escrito con o sin guiones no es un cambio
 	cambiado = bool(antes) and formatos.solo_digitos(antes.tax_id) != formatos.solo_digitos(doc.tax_id)
 	datos.error(conf.error_nit_fijo(doc.name, cambiado, any(certificados or ())))
+	emitio = cambiado and frappe.db.exists("DTE", {"empresa": doc.name, "numero_control": ["is", "set"]})
+	datos.error(conf.error_nit_de_empresa_que_emitio(doc.name, antes and antes.tax_id, cambiado, emitio))
 
 
 def antes_de_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
@@ -137,11 +138,22 @@ def _propuestos(doctype, company, customer, pos_profile, posting_date, due_date)
 
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
+	if doc.is_new():
+		# «Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector.
+		for campo in ("dte", "dte_estado", "dte_situacion", "dte_numero_control", "dte_codigo_generacion"):
+			doc.set(campo, None)
 	if not _aplica(doc):
 		return
 	propuestos = _propuestos(doc.doctype, doc.company, doc.customer, doc.pos_profile, doc.posting_date, doc.due_date)
+	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
+	from erpnext_dte_sv import emision, lectura
+
+	emision.poner_retencion(doc)
+	if sin_condicion:
+		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
+		doc.dte_condicion_operacion = fe.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
 
 	datos.error(factura.error_tipo_no_habilitado(
 		doc.company, doc.dte_tipo_dte, doc.doctype, _habilitados(doc.company, doc.doctype)
@@ -176,6 +188,28 @@ def antes_de_validar_documento(doc, method=None):
 	if not _aplica(doc):
 		return
 	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
+	from erpnext_dte_sv import emision
+
+	emision.antes_de_validar(doc)
+
+
+def al_validar_documento(doc, method=None):
+	if _aplica(doc):
+		from erpnext_dte_sv import emision
+
+		emision.al_validar(doc)
+
+
+def antes_de_cancelar_documento(doc, method=None):
+	from erpnext_dte_sv import emision
+
+	emision.antes_de_cancelar(doc)
+
+
+def al_cancelar_documento(doc, method=None):
+	from erpnext_dte_sv import emision
+
+	emision.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):
@@ -189,3 +223,11 @@ def _avisar_bloqueo_de_caja(doc, detalle):
 		frappe.db.commit()
 
 	frappe.db.after_rollback.add(avisar)
+
+
+def validar_plantilla_de_impuestos(doc, method=None):
+	"""«Venta no sujeta» solo en una plantilla que no cobra IVA."""
+	cobra = any(t.tax_rate and frappe.get_cached_value("Account", t.tax_type, "dte_tributo") == fe.TRIBUTO_IVA
+		for t in doc.get("taxes") or [])
+	if doc.get("dte_no_sujeta") and cobra:
+		frappe.throw("Esta plantilla cobra IVA, así que sus ventas no pueden ser no sujetas. Desmarca la casilla.")

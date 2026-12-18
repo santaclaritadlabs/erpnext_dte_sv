@@ -118,17 +118,16 @@ def _facturas(campo, valor):
 
 
 def usos_de_establecimiento(nombre):
-	# shortcut: todavía no hay registro DTE; cuando exista, se cuentan también sus DTE.
 	return {
 		"facturas": _facturas("dte_establecimiento", nombre),
+		"DTE": frappe.db.count("DTE", {"establecimiento": nombre}),
 		"puntos de venta": frappe.db.count("Punto de Venta DTE", {"establecimiento": nombre}),
 		"correlativos": frappe.db.count("Correlativo DTE", {"establecimiento": nombre}),
 	}
 
 
 def usos_de_punto_de_venta(nombre):
-	# shortcut: todavía no hay registro DTE; cuando exista, se cuentan también sus DTE.
-	return {"facturas": _facturas("dte_punto_venta", nombre)}
+	return {"facturas": _facturas("dte_punto_venta", nombre), "DTE": frappe.db.count("DTE", {"punto_de_venta": nombre})}
 
 
 def error(mensaje, titulo=None):

@@ -12,6 +12,15 @@
   "codigo_interno",
   "pos_profile",
   "activo",
+  "seccion_impresion",
+  "impresion_dte",
+  "seccion_ajustes",
+  "margen_carta",
+  "ancho_ticket",
+  "letra_ticket",
+  "columna_ajustes",
+  "qr_ticket",
+  "corte_ticket",
   "seccion_usuarios",
   "usuarios",
   "titulo"
@@ -82,6 +91,76 @@
    "label": "Activo"
   },
   {
+   "fieldname": "seccion_impresion",
+   "fieldtype": "Section Break",
+   "label": "Impresión del DTE"
+  },
+  {
+   "fieldname": "impresion_dte",
+   "fieldtype": "Select",
+   "label": "Impresión del DTE",
+   "options": "Carta\nTicket 80 mm",
+   "default": "Carta",
+   "description": "Tamaño de la representación gráfica de las facturas de este punto de venta. Ticket para la impresora térmica de 80 mm."
+  },
+  {
+   "fieldname": "seccion_ajustes",
+   "fieldtype": "Section Break",
+   "label": "Ajustes de impresión",
+   "collapsible": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "margen_carta",
+   "fieldtype": "Select",
+   "label": "Márgenes de la hoja carta (mm)",
+   "options": "10\n15\n20",
+   "default": "10",
+   "description": "Súbelos si la impresora no imprime el borde de la hoja. Con márgenes más grandes caben menos ítems por hoja.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "ancho_ticket",
+   "fieldtype": "Select",
+   "label": "Ancho imprimible del ticket (mm)",
+   "options": "64\n72\n76",
+   "default": "72",
+   "description": "Bájalo a 64 si el ticket sale cortado a un lado; súbelo a 76 si sale con mucho margen.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "letra_ticket",
+   "fieldtype": "Select",
+   "label": "Tamaño de letra del ticket (%)",
+   "options": "100\n110\n125",
+   "default": "100",
+   "description": "Súbelo si el cabezal imprime tenue o los clientes piden letra más grande.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "columna_ajustes",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "qr_ticket",
+   "fieldtype": "Select",
+   "label": "Tamaño del QR del ticket (mm)",
+   "options": "33\n35\n45",
+   "default": "35",
+   "description": "Súbelo si un teléfono no lee el QR impreso.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "corte_ticket",
+   "fieldtype": "Select",
+   "label": "Espacio al final para el corte (mm)",
+   "options": "4\n10\n20",
+   "default": "10",
+   "description": "Súbelo si la cuchilla corta sobre la leyenda o el texto del final.",
+   "permlevel": 1
+  },
+  {
    "fieldname": "seccion_usuarios",
    "fieldtype": "Section Break",
    "label": "Usuarios que facturan aquí por defecto"
@@ -102,7 +181,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Punto de Venta DTE",
@@ -129,6 +208,27 @@
   {
    "read": 1,
    "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "role": "System Manager",
+   "permlevel": 1
+  },
+  {
+   "read": 1,
+   "role": "Administrador DTE",
+   "permlevel": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts User",
+   "permlevel": 1
+  },
+  {
+   "read": 1,
+   "role": "Sales User",
+   "permlevel": 1
   }
  ],
  "search_fields": "nombre,establecimiento",

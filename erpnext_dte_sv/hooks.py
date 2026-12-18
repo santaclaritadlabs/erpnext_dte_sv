@@ -18,28 +18,70 @@ doctype_js = {
 	"Customer": "public/js/cliente.js",
 }
 
+FACTURA = {
+	"validate": "erpnext_dte_sv.eventos.validar_documento",
+	"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
+	"on_submit": "erpnext_dte_sv.eventos.al_validar_documento",
+	"before_cancel": "erpnext_dte_sv.eventos.antes_de_cancelar_documento",
+	"on_cancel": "erpnext_dte_sv.eventos.al_cancelar_documento",
+}
+CONFIGURACION = {
+	"on_update": "erpnext_dte_sv.bitacora.configuracion_guardada",
+	"on_trash": "erpnext_dte_sv.bitacora.configuracion_borrada",
+}
+
 doc_events = {
 	"Company": {
 		"validate": "erpnext_dte_sv.eventos.validar_empresa",
+		"on_update": "erpnext_dte_sv.bitacora.empresa_guardada",
 		"before_rename": "erpnext_dte_sv.eventos.antes_de_renombrar_empresa",
 		"after_rename": "erpnext_dte_sv.eventos.al_renombrar_empresa",
 	},
 	"Customer": {"validate": "erpnext_dte_sv.eventos.validar_cliente"},
 	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},
 	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},
+	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
-	"POS Settings": {"validate": "erpnext_dte_sv.eventos.validar_pos_settings"},
-	"Sales Invoice": {
-		"validate": "erpnext_dte_sv.eventos.validar_documento",
-		"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
+	"Sales Invoice": FACTURA,
+	"POS Invoice": FACTURA,
+	"POS Closing Entry": {"validate": "erpnext_dte_sv.emision.revisar_cierre_de_caja"},
+	"Emisor DTE": CONFIGURACION,
+	"Establecimiento DTE": CONFIGURACION,
+	"Punto de Venta DTE": CONFIGURACION,
+	"Correlativo DTE": CONFIGURACION,
+	"UOM": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
+	"Mode of Payment": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
+	"Account": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
+	"POS Settings": {
+		"validate": "erpnext_dte_sv.eventos.validar_pos_settings",
+		"on_update": "erpnext_dte_sv.bitacora.maestro_guardado",
 	},
-	"POS Invoice": {
-		"validate": "erpnext_dte_sv.eventos.validar_documento",
-		"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
+	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
+	"File": {
+		"validate": "erpnext_dte_sv.conservacion.proteger_archivo",
+		"on_trash": "erpnext_dte_sv.conservacion.proteger_archivo",
 	},
 }
 
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
 override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password"}
 
-scheduler_events = {"daily": ["erpnext_dte_sv.conexion.revisar_certificados"]}
+# La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.
+pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
+
+page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
+
+scheduler_events = {
+	"cron": {
+		"*/5 * * * *": ["erpnext_dte_sv.emision.revisar_pendientes", "erpnext_dte_sv.entrega.revisar_constancias"],
+	},
+	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
+	"daily": [
+		"erpnext_dte_sv.conexion.revisar_certificados",
+		"erpnext_dte_sv.bitacora.verificacion_diaria",
+		"erpnext_dte_sv.conservacion.verificacion_diaria",
+	],
+}
+
+# «Ficha técnica del conector», formato de impresión del Emisor DTE (ESP-007).
+jinja = {"methods": ["erpnext_dte_sv.impresion.ficha_tecnica"]}

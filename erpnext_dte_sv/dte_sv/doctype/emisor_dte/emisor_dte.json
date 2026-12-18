@@ -58,6 +58,37 @@
   "openbao_role_id",
   "openbao_secret_id",
   "openbao_ca",
+  "seccion_factura",
+  "cuenta_iva_retenido",
+  "espera_mh",
+  "columna_factura",
+  "color_rg",
+  "seccion_archivo",
+  "copia_externa",
+  "aviso_sin_copia",
+  "acepto_riesgo_copia",
+  "riesgo_copia_aceptado",
+  "s3_endpoint",
+  "s3_region",
+  "s3_bucket",
+  "s3_id",
+  "s3_secreto",
+  "columna_archivo",
+  "bloqueo_10_anos",
+  "copias_pendientes",
+  "copias_error",
+  "ultima_copia",
+  "ultimo_error",
+  "archivo_probado",
+  "seccion_resumen",
+  "resumen_diario",
+  "destinatarios_resumen",
+  "resumen_enviado",
+  "seccion_bitacora",
+  "verificar_dia",
+  "bitacora_html",
+  "seccion_formato_mh",
+  "formato_mh",
   "confirmar_cambio",
   "token_vence_pruebas",
   "token_vence_produccion",
@@ -470,6 +501,224 @@
    "description": "Solo si el servidor usa un certificado propio y no uno público."
   },
   {
+   "fieldname": "seccion_factura",
+   "fieldtype": "Section Break",
+   "label": "Factura electrónica",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "cuenta_iva_retenido",
+   "fieldtype": "Link",
+   "label": "Cuenta de IVA retenido por clientes",
+   "options": "Account",
+   "description": "Cuenta de activo donde queda el 1 % que retienen los clientes agentes de retención. La elige el contador.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "espera_mh",
+   "fieldtype": "Int",
+   "label": "Espera de respuesta del MH (segundos)",
+   "default": "8",
+   "non_negative": 1,
+   "description": "Cuánto espera el conector la respuesta del MH antes de dejar el DTE en Transmitiendo. El MH recomienda 8 segundos; súbelo solo si el MH responde lento de forma habitual.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "columna_factura",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "color_rg",
+   "fieldtype": "Color",
+   "label": "Color de la representación gráfica",
+   "default": "#2F3338",
+   "description": "Pinta el recuadro del DTE, los títulos y las iniciales. Va con letra blanca encima: tiene que ser oscuro.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "seccion_archivo",
+   "fieldtype": "Section Break",
+   "label": "Archivo de conservación",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "copia_externa",
+   "fieldtype": "Select",
+   "label": "Copia externa de los DTE",
+   "options": "\nAlmacenamiento compatible con S3\nSin copia externa",
+   "description": "Dónde se copia cada archivo de los DTE, además de este servidor. La empresa decide si contrata un almacenamiento.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "aviso_sin_copia",
+   "fieldtype": "HTML",
+   "depends_on": "eval:doc.copia_externa!='Almacenamiento compatible con S3'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "acepto_riesgo_copia",
+   "fieldtype": "Check",
+   "label": "Acepto este riesgo",
+   "depends_on": "eval:doc.copia_externa=='Sin copia externa'",
+   "description": "Márquela solo si quien decide en la empresa aceptó por escrito conservar los DTE sin copia externa.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "riesgo_copia_aceptado",
+   "fieldtype": "Data",
+   "label": "Aceptación del riesgo (copia externa)",
+   "depends_on": "riesgo_copia_aceptado",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "s3_endpoint",
+   "fieldtype": "Data",
+   "label": "Dirección del servicio (endpoint)",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "description": "Por ejemplo https://<cuenta>.r2.cloudflarestorage.com o https://s3.us-east-1.amazonaws.com.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "s3_region",
+   "fieldtype": "Data",
+   "label": "Región",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "s3_bucket",
+   "fieldtype": "Data",
+   "label": "Nombre del contenedor (bucket)",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "s3_id",
+   "fieldtype": "Data",
+   "label": "Identificador de la credencial",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "s3_secreto",
+   "fieldtype": "Password",
+   "label": "Secreto de la credencial",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "description": "Se guarda cifrado; nadie lo puede leer después.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "columna_archivo",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "bloqueo_10_anos",
+   "fieldtype": "Small Text",
+   "label": "Bloqueo de 10 años",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "copias_pendientes",
+   "fieldtype": "Int",
+   "label": "Copias pendientes",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "copias_error",
+   "fieldtype": "Int",
+   "label": "Copias en error",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "ultima_copia",
+   "fieldtype": "Datetime",
+   "label": "Última copia exitosa",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "ultimo_error",
+   "fieldtype": "Small Text",
+   "label": "Último error",
+   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3' && doc.ultimo_error",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "archivo_probado",
+   "fieldtype": "Data",
+   "label": "Prueba del archivo",
+   "hidden": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "seccion_resumen",
+   "fieldtype": "Section Break",
+   "label": "Resumen diario de integridad",
+   "collapsible": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "resumen_diario",
+   "fieldtype": "Check",
+   "label": "Enviar resumen diario de integridad",
+   "description": "Cada día a las 06:00 envía por correo el hash de la bitácora del día anterior a personas que no administran el servidor. Ellas guardan el correo para comprobar, en una auditoría, que la bitácora no se reescribió.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "destinatarios_resumen",
+   "fieldtype": "Table",
+   "label": "Destinatarios del resumen",
+   "options": "Destinatario Resumen DTE",
+   "depends_on": "resumen_diario",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "resumen_enviado",
+   "fieldtype": "Date",
+   "label": "Último resumen enviado",
+   "hidden": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "seccion_bitacora",
+   "fieldtype": "Section Break",
+   "label": "Bitácora",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "verificar_dia",
+   "fieldtype": "Date",
+   "label": "Día",
+   "description": "Elige una fecha para ver el número y el hash de la última línea de ese día y compararlos con el resumen diario guardado."
+  },
+  {
+   "fieldname": "bitacora_html",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "seccion_formato_mh",
+   "fieldtype": "Section Break",
+   "label": "Formato del MH",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "formato_mh",
+   "fieldtype": "HTML"
+  },
+  {
    "description": "Se marca al aceptar el cuadro de confirmación de pasar a Producción o desactivar el emisor. No se guarda marcada.",
    "fieldname": "confirmar_cambio",
    "fieldtype": "Check",
@@ -575,7 +824,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

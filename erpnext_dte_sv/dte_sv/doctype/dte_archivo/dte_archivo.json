@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "nombre",
+  "archivo",
+  "sha256",
+  "copia",
+  "copia_fecha",
+  "copia_error",
+  "intentos_desde",
+  "verificado"
+ ],
+ "fields": [
+  {
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "label": "Archivo",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "archivo",
+   "fieldtype": "Attach",
+   "label": "Descarga",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "copia",
+   "fieldtype": "Select",
+   "label": "Copia en el archivo externo",
+   "options": "\nPendiente\nCopiado\nError\nSin copia externa",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "copia_fecha",
+   "fieldtype": "Datetime",
+   "label": "Fecha de la copia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "copia_error",
+   "fieldtype": "Small Text",
+   "label": "Error de la copia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "intentos_desde",
+   "fieldtype": "Datetime",
+   "label": "En error desde",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verificado",
+   "fieldtype": "Datetime",
+   "label": "Última verificación",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "DTE Archivo",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0
+}

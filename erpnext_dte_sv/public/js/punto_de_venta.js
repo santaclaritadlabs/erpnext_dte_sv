@@ -1,0 +1,72 @@
+// Pantalla de punto de venta: «Imprimir DTE» en el resumen de la venta, aviso al quedar sellado y aviso si el sello
+// tarda. El recibo de ERPNext no es el DTE: el papel que se entrega al cliente sin correo es el PDF guardado del DTE.
+(() => {
+	const ESPERA_SELLO = 15000;
+	const imprimir = (dte) => {
+		if (!window.open(`/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(dte)}`)) {
+			frappe.msgprint(__("Permite las ventanas emergentes para imprimir el DTE."));
+		}
+	};
+	const del_documento = (doctype, name) =>
+		frappe.db.get_value("DTE", { documento_tipo: doctype, documento: name }, ["name", "estado", "correo_receptor",
+			"descripcion_msg"]).then((r) => (r.message && r.message.name ? r.message : null));
+
+	const aviso_sellado = (factura, dte, sin_correo) => {
+		const d = new frappe.ui.Dialog({
+			title: __("DTE de {0} sellado", [factura]),
+			primary_action_label: __("Imprimir DTE"),
+			primary_action: () => {
+				imprimir(dte);
+				d.hide();
+			},
+		});
+		d.$body.html(`<p>${sin_correo ? __("La venta no tiene correo: imprime el DTE y entrégaselo al cliente.") :
+			__("El DTE se envió al correo del cliente. Puedes imprimirlo si lo pide.")}</p>`);
+		d.show();
+	};
+
+	frappe.realtime.on("dte_sellado", async (r) => {
+		if (frappe.get_route()[0] !== "point-of-sale") return;
+		const dte = await del_documento(r.doctype, r.factura);
+		if (dte) aviso_sellado(r.factura, dte.name, !dte.correo_receptor);
+	});
+
+	const esperar = (doc) => {
+		setTimeout(async () => {
+			const dte = await del_documento(doc.doctype, doc.name);
+			if (!dte || dte.estado === "Procesado") return;
+			if (dte.estado === "Rechazado") {
+				return frappe.msgprint({ indicator: "red", title: __("DTE rechazado"), message: __(
+					"DTE-TX-02: El MH rechazó el DTE de {0}: {1}. Ábrelo en «Ventas recientes» y corrígelo (cancelar y corregir).",
+					[doc.name, frappe.utils.escape_html(dte.descripcion_msg || "")]) });
+			}
+			frappe.msgprint({ indicator: "orange", title: __("DTE sin sello todavía"), message: __(
+				"El DTE de {0} todavía no tiene sello. La venta quedó registrada. Atiende al siguiente cliente; cuando " +
+				"llegue el sello aparecerá el aviso para imprimir. Si el cliente no puede esperar, imprímelo después desde " +
+				"\"Ventas recientes\" y entrégaselo cuando vuelva, o envíaselo por correo.", [doc.name]) });
+		}, ESPERA_SELLO);
+	};
+
+	const instalar = () => {
+		const Resumen = erpnext.PointOfSale && erpnext.PointOfSale.PastOrderSummary;
+		if (!Resumen || Resumen.prototype.__dte) return !!Resumen;
+		const original = Resumen.prototype.load_summary_of;
+		Resumen.prototype.__dte = true;
+		Resumen.prototype.load_summary_of = function (doc, after_submission = false) {
+			const r = original.call(this, doc, after_submission);
+			if (doc.docstatus === 1) {
+				if (after_submission) esperar(doc);
+				del_documento(doc.doctype, doc.name).then((dte) => {
+					if (!dte || dte.estado !== "Procesado" || this.doc !== doc) return;
+					$(`<div class="summary-btn btn btn-default dte-btn">${__("Imprimir DTE")}</div>`)
+						.appendTo(this.$summary_btns).on("click", () => imprimir(dte.name));
+				});
+			}
+			return r;
+		};
+		return true;
+	};
+	if (!instalar()) {
+		const t = setInterval(() => instalar() && clearInterval(t), 300);
+	}
+})();

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ c.tipo }} {{ c.numero_control }}</title>
+<style>
+{{ fuentes }}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;padding:0;background:#fff}
+body{color:#16181b;font-family:"IBM Plex Sans",sans-serif;--acc:{{ color }}}
+.mono{font-family:"IBM Plex Mono",monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}.nw{white-space:nowrap}.br{overflow-wrap:anywhere}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
+.logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;letter-spacing:.5px}
+.logo.img{background:none;width:auto;max-width:150px;border-radius:0}.logo.img img{max-height:44px;max-width:150px;display:block}
+/* Carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 9.5 pt = 12.7 px */
+.paper{width:816px;height:1052px;overflow:hidden;padding:{{ margen_px }}px;font-size:12.7px;line-height:1.3;display:flex;flex-direction:column;gap:8px;break-after:page}
+.paper:last-child{break-after:auto}
+.paper .prueba{font-size:17px;padding:5px}
+.pbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.eh b.n{font-size:18px;line-height:1.15;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:0}
+.par{white-space:nowrap;margin-left:14px}.lbl2{color:#4d5259}
+.kv dt{color:#4d5259}.kv dd{margin:0}
+.dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
+.dte h2{margin:0;background:var(--acc);color:#fff;font-size:12.7px;font-weight:600;padding:5px 10px;line-height:1.25}
+.dte h2 span{display:block;font-size:16px;font-weight:700}
+.dte .in{padding:6px 10px;display:grid;gap:3px}
+.lbl{color:#4d5259;font-weight:500}
+.sec{border-top:1px solid #cfd2d6;padding-top:5px}
+.sec h3{margin:0 0 3px;font-size:13.3px;font-weight:700;color:var(--acc)}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
+.rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
+.cod{font-family:"IBM Plex Mono",monospace;color:#4d5259}
+.bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right;white-space:nowrap}
+.tot .tp{font-size:17px;font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
+.letras{margin:5px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:3px}
+table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
+table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right;white-space:nowrap}
+.qrrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px;color:#4d5259}
+.paper .qr{width:24mm;height:24mm}
+.sh{display:grid;grid-template-columns:1fr auto;gap:2px 16px;border:2px solid var(--acc);border-radius:9px;padding:6px 10px}
+.sh .n{font-weight:700;font-size:14px}
+.sigue{text-align:right;font-weight:600;color:#4d5259;min-height:1.3em}
+.foot{border-top:1px solid #cfd2d6;padding-top:5px;display:flex;justify-content:space-between;gap:16px;color:#4d5259}
+.regla{display:flex;height:14px;border:1px solid #000;border-top:0;margin-top:8px}.regla span{flex:1;border-right:1px solid #000;font-size:8px;line-height:1}
+/* Ticket: papel de 80 mm (302 px); el ancho imprimible va centrado. 8 pt ≈ 10.7 px */
+.ticket{--fs:{{ escala }};width:302px;margin:0;padding:14px {{ lado_px }}px {{ fin_px }}px;font-size:calc(11.5px*var(--fs));line-height:1.35;color:#000}
+.ticket .prueba{font-size:calc(17px*var(--fs));padding:5px;margin:0 0 8px;line-height:1.2}
+.ticket .prueba.fin{margin:10px 0 0}
+.ticket .c{text-align:center}
+.ticket .logo{width:40px;height:40px;font-size:15px;margin:0 auto 4px;border-radius:8px}
+.ticket .logo.img{width:auto}.ticket .logo.img img{margin:0 auto}
+.ticket b.n{font-size:calc(15px*var(--fs));line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right;white-space:nowrap}
+.ticket .h{border:1.5px solid #000;text-align:center;font-weight:600;padding:4px 6px;margin:0 0 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:calc(14px*var(--fs))}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:calc(11px*var(--fs))}
+.ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:{{ qr_mm }}mm;height:{{ qr_mm }}mm;margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}
+.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}
+.ticket .ti{border-bottom:1px solid #000;padding:3px 0}
+.ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
+</style>
+</head>
+<body>
+{%- macro leyenda(fin=False) -%}
+{%- if c.leyenda %}<div class="prueba{{ ' fin' if fin }}">{{ c.leyenda }}</div>{% endif -%}
+{%- endmacro -%}
+{%- macro logo() -%}
+{%- if logo_uri %}<div class="logo img"><img src="{{ logo_uri }}" alt="Logo de {{ c.emisor.nombre }}"></div>{% else %}<div class="logo">{{ c.emisor.iniciales }}</div>{% endif -%}
+{%- endmacro -%}
+{%- set E = c.emisor -%}
+{%- if tamano == "Carta" %}
+<div hidden id="t-cabeza"><div class="top"><div><div class="eh">{{ logo() }}<b class="n">{{ E.comercial or E.nombre }}</b></div>
+ <dl class="kv"><dt>Nombre</dt><dd>{{ E.nombre }}</dd>
+ {%- if E.comercial %}<dt>Nombre comercial</dt><dd>{{ E.comercial }}</dd>{% endif %}
+ <dt>NIT</dt><dd><span class="tn nw">{{ E.nit }}</span>{% if E.nrc %}<span class="par"><span class="lbl2">NRC</span> <span class="tn nw">{{ E.nrc }}</span></span>{% endif %}</dd>
+ <dt>Actividad económica</dt><dd>{{ E.actividad }}</dd><dt>Dirección</dt><dd>{{ E.direccion }}</dd>
+ <dt>Teléfono</dt><dd><span class="tn nw">{{ E.telefono }}</span></dd><dt>Correo electrónico</dt><dd><span class="br">{{ E.correo }}</span></dd>
+ <dt>Establecimiento</dt><dd>{{ E.establecimiento }}</dd></dl></div>
+ <section class="dte" aria-label="Datos del DTE"><h2>Documento Tributario Electrónico<span>Tipo de documento: {{ c.tipo }}</span></h2><div class="in">
+  <div><div class="lbl">Código de generación</div><div class="mono">{{ c.codigo }}</div></div>
+  <div><div class="lbl">Número de control</div><div class="mono">{{ c.numero_control }}</div></div>
+  <div><div class="lbl">Sello de recepción</div><div class="mono"><b>{{ c.sello }}</b></div></div>
+  <dl class="kv">{% for a, b in c.identificacion[:4] %}<dt>{{ a }}</dt><dd>{{ b }}</dd>{% endfor %}
+  <dt>{{ c.identificacion[4][0] }}</dt><dd>{{ c.identificacion[4][1] }}<span class="par"><span class="lbl2">{{ c.identificacion[5][0] }}</span> {{ c.identificacion[5][1] }}</span></dd></dl>
+ </div></section></div>
+ <section class="sec"><h3>Receptor</h3><dl class="rc">{% for a, b, ancho in c.receptor %}<div class="kv{{ ' full' if ancho }}"><dt>{{ a }}</dt><dd><span class="{{ 'br' if ancho else 'nw' if a in ('NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></dd></div>{% endfor %}</dl></section>
+ <dl class="rc rel"><div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div><div class="kv"><dt>Documentos asociados</dt><dd>—</dd></div><div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div></dl></div>
+<div hidden id="t-corta"><div class="sh"><span class="n">{{ E.nombre }}</span><span>NIT <span class="tn nw">{{ E.nit }}</span></span>
+ <span><span class="lbl">Tipo de documento:</span> {{ c.tipo }}</span><span></span>
+ <span><span class="lbl">Código de generación:</span> <span class="mono">{{ c.codigo }}</span></span><span></span>
+ <span><span class="lbl">Número de control:</span> <span class="mono">{{ c.numero_control }}</span></span></div></div>
+<div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn"><colgroup><col style="width:30px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px"><col style="min-width:64px"><col style="min-width:62px"><col style="min-width:80px">{% if c.cargos %}<col style="min-width:70px">{% endif %}</colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th>{% if c.cargos %}<th>Cargos/abonos que no afectan la base imponible</th>{% endif %}</tr></thead><tbody></tbody></table></section></div>
+<table hidden id="t-filas"><tbody>{% for i in c['items'] %}<tr data-n="{{ i.n }}"><td>{{ i.n }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td><span class="cod">{{ i.codigo }}</span> <span class="ds">{{ i.descripcion }}</span></td><td>{{ i.precio }}</td><td>{{ i.descuento }}</td><td>{{ i.no_sujeta }}</td><td>{{ i.exenta }}</td><td>{{ i.gravada }}</td>{% if c.cargos %}<td>{{ i.no_gravado or '0.00' }}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+<div hidden id="t-pie"><div class="bot"><section class="sec"><h3>Condición de la operación: {{ c.condicion }}</h3>
+  <table class="pg tn"><thead><tr><th>Forma de pago</th><th>Monto</th><th>Referencia</th><th>Plazo y período</th></tr></thead>
+  <tbody>{% for p in c.pagos %}<tr><td>{{ p.forma }}</td><td>{{ p.monto }}</td><td class="br">{{ p.referencia }}</td><td>{{ p.plazo }}</td></tr>{% endfor %}</tbody></table>
+  {% if c.credito %}<p class="letras">{{ c.credito }}</p>{% endif %}<p class="letras">Valor en letras: {{ c.letras }}</p>
+  <div class="qrrow">{{ qr }}<span>Consulte este documento en admin.factura.gob.sv con el código QR o con el código de generación y la fecha de generación.</span></div>
+  {% if regla %}<div class="regla">{% for n in range(regla) %}<span>{{ n * 10 }}</span>{% endfor %}</div>{% endif %}</section>
+ <section class="sec"><h3>Resumen</h3><div class="tot tn">{% for a, b in c.resumen %}<span>{{ a }}</span><span>{{ b }}</span>{% endfor %}<span class="tp">Total a pagar</span><span class="tp">USD {{ c.total }}</span></div></section></div></div>
+<div hidden id="t-hoja"><article class="paper">{{ leyenda() }}<div class="corta"></div><div class="pbody"></div><div class="sigue"></div><div class="foot"><span>{{ E.comercial or E.nombre }} · {{ c.numero_control }}</span><span class="pn"></span></div></article></div>
+<main id="carta"></main>
+<script>
+// Reparte el detalle en hojas carta: agrega ítems mientras quepan; un ítem que no cabe pasa entero a la hoja siguiente;
+// solo un ítem que no cabe ni en una hoja vacía se parte por palabras. Pagos, resumen y QR van juntos en la última.
+window.addEventListener("load",function(){
+ const host=document.getElementById("carta"),t=id=>{const f=document.createDocumentFragment();for(const n of document.getElementById(id).children)f.append(n.cloneNode(true));return f};
+ const hojas=[];let h;
+ const nueva=(conTabla=true)=>{const p=t("t-hoja").firstElementChild,n=hojas.length+1;host.append(p);
+  if(n>1)p.querySelector(".corta").append(t("t-corta"));else p.querySelector(".corta").remove();
+  const body=p.querySelector(".pbody");if(n===1)body.append(t("t-cabeza"));
+  let tb=null;if(conTabla){body.append(t("t-tabla"));tb=body.querySelector("tbody");
+   if(n>1)body.querySelector(".cont").textContent=", continuación de la página "+(n-1)}
+  const x={p,n,body,tb};hojas.push(x);return x};
+ const llena=x=>x.body.scrollHeight>x.body.clientHeight;
+ const conTexto=(fila,palabras,cont)=>{const f=fila.cloneNode(true);f.querySelector(".ds").textContent=palabras.join(" ");
+  if(cont){[...f.cells].forEach((c,k)=>{if(k!==3)c.textContent=""});f.cells[3].innerHTML="";const i=document.createElement("i");
+   i.textContent="(continuación del ítem "+fila.dataset.n+") ";f.cells[3].append(i,palabras.join(" "))}return f};
+ const pon=(fila,cont)=>{h.tb.append(fila);if(!llena(h))return;fila.remove();
+  if(h.tb.rows.length){h=nueva();return pon(fila,cont)}
+  if(h.n===1&&!cont){const a=document.createElement("p");a.className="aviso";a.textContent="El detalle empieza en la página 2.";
+   h.body.querySelector(".det").replaceWith(a);h=nueva();return pon(fila,cont)}
+  const w=(fila.dataset.texto||fila.querySelector(".ds").textContent).split(" ");let lo=1,hi=w.length-1;
+  while(lo<hi){const k=Math.ceil((lo+hi)/2),f=conTexto(fila,w.slice(0,k),cont);h.tb.append(f);const ok=!llena(h);f.remove();ok?lo=k:hi=k-1}
+  h.tb.append(conTexto(fila,w.slice(0,lo),cont));const resto=fila.cloneNode(true);resto.dataset.texto=w.slice(lo).join(" ");
+  h=nueva();pon(conTexto(resto,w.slice(lo),true),true)};
+ h=nueva();
+ for(const f of [...document.querySelectorAll("#t-filas tr")].map(f=>f.cloneNode(true)))pon(f,false);
+ const pie=()=>{h.body.append(t("t-pie"))};pie();
+ if(llena(h)){h.body.lastElementChild.remove();
+  if(h.tb&&h.tb.rows.length>1){const f=h.tb.lastElementChild;f.remove();h=nueva();h.tb.append(f)}else h=nueva(false);pie()}
+ const m=hojas.length;
+ hojas.forEach((x,i)=>{x.p.querySelector(".pn").textContent="Página "+(i+1)+" de "+m;
+  x.p.querySelector(".sigue").textContent=i<m-1?"Continúa en la página "+(i+2):""});
+for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])document.getElementById(id).remove();
+});
+</script>
+{%- else %}
+<main class="ticket">
+ {{ leyenda() }}
+ <div class="c">{{ logo() }}<b class="n">{{ E.comercial or E.nombre }}</b></div>
+ <div><span class="l">Nombre:</span> {{ E.nombre }}</div>
+ {% if E.comercial %}<div><span class="l">Nombre comercial:</span> {{ E.comercial }}</div>{% endif %}
+ <div><span class="l">NIT:</span> <span class="nw">{{ E.nit }}</span></div>
+ {% if E.nrc %}<div><span class="l">NRC:</span> <span class="nw">{{ E.nrc }}</span></div>{% endif %}
+ <div><span class="l">Actividad económica:</span> {{ E.actividad }}</div>
+ <div><span class="l">Dirección:</span> {{ E.direccion }}</div>
+ <div><span class="l">Teléfono:</span> <span class="nw">{{ E.telefono }}</span></div>
+ <div><span class="l">Correo electrónico:</span> <span class="br">{{ E.correo }}</span></div>
+ <div><span class="l">Establecimiento:</span> {{ E.establecimiento }}</div>
+ <hr><div class="h">Documento Tributario Electrónico<b>Tipo de documento: {{ c.tipo }}</b></div>
+ <div class="l">Código de generación</div><div class="mono">{{ c.codigo }}</div>
+ <div class="l">Número de control</div><div class="mono">{{ c.numero_control }}</div>
+ <div class="l">Sello de recepción</div><div class="mono"><b>{{ c.sello }}</b></div>
+ {% for a, b in c.identificacion %}<div><span class="l">{{ a }}:</span> {{ b }}</div>{% endfor %}
+ <hr><div class="st">Receptor</div>
+ {% for a, b, ancho in c.receptor %}<div><span class="l">{{ a }}:</span> <span class="{{ 'br' if ancho else 'nw' if a in ('NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></div>{% endfor %}
+ <hr><div class="r"><span>Documentos relacionados</span><span>—</span></div><div class="r"><span>Documentos asociados</span><span>—</span></div><div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>
+ <hr><div class="st">Cuerpo del documento (detalle)</div>
+ <div class="th"><div>N.º de ítem | Cantidad | Unidad de medida | Código | Descripción</div>{% if not angosto %}<div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div>{% endif %}</div>
+ {% for i in c['items'] %}<div class="ti"><div>{{ i.n }} | {{ i.cantidad }} | {{ i.unidad }} | <span class="mono">{{ i.codigo }}</span> | {{ i.descripcion }}</div>
+ {%- if angosto %}<div class="r"><span>Precio unitario</span><span>{{ i.precio }}</span></div><div class="r"><span>Descuento por ítem</span><span>{{ i.descuento }}</span></div><div class="r"><span>Ventas no sujetas</span><span>{{ i.no_sujeta }}</span></div><div class="r"><span>Ventas exentas</span><span>{{ i.exenta }}</span></div><div class="r"><span>Ventas gravadas</span><span>{{ i.gravada }}</span></div>
+ {%- else %}<div class="n5 tn"><span>{{ i.precio }}</span><span>{{ i.descuento }}</span><span>{{ i.no_sujeta }}</span><span>{{ i.exenta }}</span><span>{{ i.gravada }}</span></div>{% endif %}
+ {%- if i.no_gravado %}<div class="r"><span>Cargos/abonos que no afectan la base imponible</span><span>{{ i.no_gravado }}</span></div>{% endif %}</div>{% endfor %}
+ <hr><div class="st">Condición de la operación: {{ c.condicion }}</div>
+ {% for p in c.pagos %}<div class="it"><div><span class="l">Forma de pago:</span> {{ p.forma }}</div><div class="r"><span>Monto</span><span>{{ p.monto }}</span></div>{% if p.referencia != '—' %}<div><span class="l">Referencia:</span> <span class="br">{{ p.referencia }}</span></div>{% endif %}{% if p.plazo != '—' %}<div><span class="l">Plazo y período:</span> {{ p.plazo }}</div>{% endif %}</div>{% endfor %}
+ {% if c.credito %}<div>{{ c.credito }}</div>{% endif %}<div><span class="l">Valor en letras:</span> {{ c.letras }}</div>
+ <hr><div class="st">Resumen</div><div class="tn">{% for a, b in c.resumen %}<div class="r"><span>{{ a }}</span><span>{{ b }}</span></div>{% endfor %}<div class="r t"><span>Total a pagar</span><span>USD {{ c.total }}</span></div></div>
+ {{ qr }}<div class="c">Consulte este documento en admin.factura.gob.sv</div>
+ {% if regla %}<div class="regla">{% for n in range(regla) %}<span>{{ n * 10 }}</span>{% endfor %}</div>{% endif %}
+ {{ leyenda(True) }}
+</main>
+{%- endif %}
+</body>
+</html>

@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "cadena",
+  "numero",
+  "hash",
+  "verificado_numero",
+  "verificado_hash"
+ ],
+ "fields": [
+  {
+   "fieldname": "cadena",
+   "fieldtype": "Data",
+   "label": "Cadena",
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "numero",
+   "fieldtype": "Int",
+   "label": "Último número",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hash",
+   "fieldtype": "Data",
+   "label": "Último hash",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verificado_numero",
+   "fieldtype": "Int",
+   "label": "Verificado hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verificado_hash",
+   "fieldtype": "Data",
+   "label": "Hash verificado",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Cabeza Bitacora DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "allow_import": 0,
+ "in_create": 1,
+ "autoname": "field:cadena"
+}

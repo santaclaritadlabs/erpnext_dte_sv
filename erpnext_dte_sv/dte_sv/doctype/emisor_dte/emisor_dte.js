@@ -62,6 +62,12 @@ frappe.ui.form.on("Emisor DTE", {
 			const que_hacer = QUE_HACER.find(([inicio]) => (estado || "").startsWith(inicio));
 			frm.set_df_property(ESTADO[ambiente], "description", que_hacer ? que_hacer[1] : AYUDA_ESTADO);
 		});
+		const onload = frm.doc.__onload || {};
+		if (frm.fields_dict.formato_mh && onload.formato_mh) frm.fields_dict.formato_mh.$wrapper.html(onload.formato_mh);
+		if (frm.fields_dict.aviso_sin_copia && onload.aviso_sin_copia) {
+			frm.fields_dict.aviso_sin_copia.$wrapper.html(
+				`<div class="alert alert-warning">${frappe.utils.escape_html(onload.aviso_sin_copia)}</div>`);
+		}
 		const aviso = frm.doc.__onload && frm.doc.__onload.aviso_vencimiento;
 		if (aviso) frm.dashboard.set_headline_alert(frappe.utils.escape_html(aviso), "orange");
 		if (frm.is_new()) return;
@@ -99,6 +105,7 @@ frappe.ui.form.on("Emisor DTE", {
 				);
 			});
 		}
+		dte_parte_c(frm);
 		const actual = frm.doc.__onload && frm.doc.__onload.sitio_actual;
 		if (actual && actual !== frm.doc.sitio_autorizado && frappe.user.has_role("System Manager")) {
 			frm.add_custom_button("Autorizar este sitio", () => {
@@ -110,6 +117,16 @@ frappe.ui.form.on("Emisor DTE", {
 				);
 			});
 		}
+	},
+	verificar_dia(frm) {
+		if (!frm.doc.verificar_dia || frm.is_new()) return;
+		frappe.xcall("erpnext_dte_sv.bitacora.hash_del_dia", { empresa: frm.doc.name, dia: frm.doc.verificar_dia })
+			.then((r) => {
+				const filas = Object.entries(r).map(([cadena, [n, h]]) =>
+					`<tr><td>${frappe.utils.escape_html(cadena)}</td><td>${n}</td><td style="word-break:break-all">${h}</td></tr>`);
+				frm.fields_dict.bitacora_html.$wrapper.html(`<table class="table table-bordered"><tr><th>Cadena</th>` +
+					`<th>Número</th><th>Hash SHA-256 de la última línea del día</th></tr>${filas.join("")}</table>`);
+			});
 	},
 	validate(frm) {
 		// Los dos cambios con más consecuencias se confirman. El servidor exige la misma confirmación
@@ -137,3 +154,32 @@ frappe.ui.form.on("Emisor DTE", {
 		});
 	},
 });
+
+// Parte (c): copia externa y bitácora.
+function dte_parte_c(frm) {
+	const tecnico = frappe.user.has_role("System Manager");
+	const admin = tecnico || frappe.user.has_role("Administrador DTE");
+	if (!admin) return;
+	frm.add_custom_button("Verificar bitácora", () =>
+		frappe.xcall("erpnext_dte_sv.bitacora.verificar_bitacora", { empresa: frm.doc.name }).then((r) => {
+			const rotas = Object.entries(r.resultado).filter(([, n]) => n)
+				.map(([c, n]) => `${frappe.utils.escape_html(c)}: desde la línea ${n}`);
+			frappe.msgprint({ title: "Verificar bitácora", indicator: r.ok ? "green" : "red",
+				message: r.ok ? "La bitácora coincide: ninguna línea se cambió ni se borró." :
+					`DTE-BIT-01: la bitácora no coincide. ${rotas.join("; ")}` });
+		}), "Archivo y bitácora");
+	if (frm.doc.copia_externa === "Almacenamiento compatible con S3") {
+		frm.add_custom_button("Probar archivo", () => {
+			const typed = tecnico ? { s3_endpoint: frm.doc.s3_endpoint, s3_region: frm.doc.s3_region,
+				s3_bucket: frm.doc.s3_bucket, s3_id: frm.doc.s3_id, s3_secreto: frm.doc.s3_secreto } : {};
+			frappe.xcall("erpnext_dte_sv.conservacion.probar_archivo", { empresa: frm.doc.name, typed })
+				.then((r) => frappe.msgprint({ title: "Probar archivo", message: frappe.utils.escape_html(r.texto),
+					indicator: r.ok ? "green" : "red" }));
+		}, "Archivo y bitácora");
+		if (tecnico) {
+			frm.add_custom_button("Copiar pendientes ahora", () =>
+				frappe.xcall("erpnext_dte_sv.conservacion.copiar_pendientes_ahora", { empresa: frm.doc.name })
+					.then((r) => frappe.show_alert({ message: r || "Copia en cola", indicator: "blue" })), "Archivo y bitácora");
+		}
+	}
+}
