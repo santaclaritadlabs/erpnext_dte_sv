@@ -45,6 +45,7 @@ h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:6
 .lbl{font-size:9.5px;color:#555a61;text-transform:none;font-weight:500}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:10.5px;word-break:break-all}
 .qrrow{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center}
+.qrrow .kv{grid-template-columns:minmax(0,1fr) auto}.qrrow .kv dd{white-space:nowrap;text-align:right}
 .qr{width:92px;height:92px}
 .sec{border-top:1px solid #cfd2d6;padding-top:10px}
 .sec h3{margin:0 0 6px;font-size:11px;font-weight:700;color:var(--acc)}
@@ -75,6 +76,9 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 .ticket .t{font-weight:700;font-size:13px}
 .ticket .qr{width:120px;height:120px;margin:6px auto;display:block}
 .ticket .w{word-break:break-all}
+.ticket .sp{height:5px}
+.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:9.5px;color:#555a61;display:block}
+.rel{grid-template-columns:repeat(3,auto)}
 
 .crit{max-width:900px}
 .crit li{margin-bottom:6px}
@@ -84,7 +88,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 <body>
 <div class="band">
 <h1>Representación gráfica de la Factura</h1>
-<p class="intro">Maqueta para aprobar antes de programar. Es el PDF que recibe el cliente: se arma desde el JSON firmado y la respuesta del MH. El logo y el nombre salen de la empresa en ERPNext; el color de acento se configura y por omisión es neutro. Todos los datos son de ejemplo.</p>
+<p class="intro">Maqueta aprobada; es la referencia para programar. Es el PDF que recibe el cliente: se arma desde el JSON firmado y la respuesta del MH. El logo y el nombre salen de la empresa en ERPNext; el color de acento se configura y por omisión es neutro. Todos los datos son de ejemplo.</p>
 
 <div class="ctl">
 <fieldset id="acentos"><legend>Color de acento</legend></fieldset>
@@ -109,7 +113,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
      <dt>NIT</dt><dd class="tn">0614-150394-102-7</dd>
      <dt>NRC</dt><dd class="tn">123456-7</dd>
      <dt>Actividad económica</dt><dd>46510 · Venta al por mayor de computadoras, equipo periférico y programas informáticos</dd>
-     <dt>Dirección</dt><dd>Calle El Mirador y 87 Av. Norte, local 4, San Salvador Centro, San Salvador</dd>
+     <dt>Dirección</dt><dd>Calle El Mirador y 87 Av. Norte, local 4<br>Distrito San Salvador, municipio San Salvador Centro, departamento San Salvador</dd>
      <dt>Teléfono</dt><dd class="tn">2555-0100</dd>
      <dt>Correo</dt><dd>facturacion@example.com</dd>
      <dt>Establecimiento</dt><dd>M001 · Casa matriz · Punto de venta P001</dd>
@@ -117,7 +121,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
    </div>
   </div>
   <section class="dte" aria-label="Datos del DTE">
-   <h2>Documento Tributario Electrónico<span>Factura</span></h2>
+   <h2>Documento Tributario Electrónico<span>01 · Factura</span></h2>
    <div class="in">
     <div><div class="lbl">Código de generación</div><div class="mono">3F2A9C1E-7B4D-4E8A-9C21-5D6E7F8A9B0C</div></div>
     <div><div class="lbl">Número de control</div><div class="mono">DTE-01-M001P001-000000000000123</div></div>
@@ -125,9 +129,10 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
     <div class="qrrow">
      <svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="Código QR de consulta pública"></svg>
      <dl class="kv">
-      <dt>Emisión</dt><dd class="tn">18/12/2026 10:42:15</dd>
-      <dt>Modelo</dt><dd>1 · Previo</dd>
-      <dt>Transmisión</dt><dd>1 · Normal</dd>
+      <dt>Fecha de generación</dt><dd class="tn">18/12/2026</dd>
+      <dt>Hora de generación</dt><dd class="tn">10:42:15</dd>
+      <dt>Modelo de facturación</dt><dd>1 · Previo</dd>
+      <dt>Tipo de transmisión</dt><dd>1 · Normal</dd>
       <dt>Moneda</dt><dd>USD</dd>
       <dt>Versión</dt><dd>2</dd>
      </dl>
@@ -140,18 +145,24 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
   <h3>Receptor</h3>
   <dl class="kv rc">
    <div class="kv"><dt>Nombre</dt><dd>María Elena Rivas Castillo</dd></div>
-   <div class="kv"><dt>Documento</dt><dd class="tn">DUI 01234567-8</dd></div>
-   <div class="kv"><dt>Correo</dt><dd>maria.rivas@example.com</dd></div>
+   <div class="kv"><dt>Documento de identificación</dt><dd class="tn">13 · DUI · 01234567-8</dd></div>
+   <div class="kv"><dt>Correo electrónico</dt><dd>maria.rivas@example.com</dd></div>
    <div class="kv"><dt>Teléfono</dt><dd class="tn">7555-0123</dd></div>
    <div class="kv"><dt>Dirección</dt><dd>Colonia Escalón, pasaje 3, casa 12, San Salvador Centro, San Salvador</dd></div>
-   <div class="kv"><dt>NRC</dt><dd>—</dd></div>
   </dl>
  </section>
 
  <section class="sec">
+  <dl class="kv rc rel">
+   <div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div>
+   <div class="kv"><dt>Documentos asociados</dt><dd>—</dd></div>
+   <div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div>
+  </dl>
+ </section>
+ <section class="sec">
   <h3>Detalle</h3>
   <table class="it tn">
-   <thead><tr><th>N.º</th><th>Cantidad</th><th>Unidad</th><th>Descripción</th><th>Precio unitario</th><th>Descuento</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>
+   <thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th></tr></thead>
    <tbody id="items"></tbody>
   </table>
  </section>
@@ -166,7 +177,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
      <tr><td>13 · Cuentas por pagar del receptor</td><td>242.10</td><td>30 días</td></tr>
     </tbody>
    </table>
-   <p class="letras">Son: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</p>
+   <p class="letras">Valor en letras: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</p>
   </section>
   <section class="sec">
    <h3>Resumen</h3>
@@ -187,31 +198,37 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
   <b class="n">Equipos del Pacífico</b>
   Equipos del Pacífico, S.A. de C.V.<br>
   NIT 0614-150394-102-7 · NRC 123456-7<br>
-  46510 · Venta al por mayor de computadoras<br>
-  San Salvador Centro, San Salvador<br>
-  Tel. 2555-0100 · M001 · P001
+  46510 · Venta al por mayor de computadoras, equipo periférico y programas informáticos<br>
+  Calle El Mirador y 87 Av. Norte, local 4, distrito San Salvador, municipio San Salvador Centro, depto. San Salvador<br>
+  Tel. 2555-0100 · facturacion@example.com<br>
+  M001 · P001
  </div>
  <hr>
- <div class="c"><b>DOCUMENTO TRIBUTARIO ELECTRÓNICO</b><br><b class="t">FACTURA</b></div>
+ <div class="c"><b>DOCUMENTO TRIBUTARIO ELECTRÓNICO</b><br><b class="t">01 · FACTURA</b></div>
  <div>Cód. generación:</div><div class="w">3F2A9C1E-7B4D-4E8A-9C21-5D6E7F8A9B0C</div>
  <div>Número de control:</div><div class="w">DTE-01-M001P001-000000000000123</div>
  <div>Sello de recepción:</div><div class="w"><b>A4C123B1612DD272D1371C17149D439536B3216F</b></div>
- <div class="r"><span>Emisión</span><span>18/12/2026 10:42:15</span></div>
- <div class="r"><span>Modelo / transmisión</span><span>Previo / Normal</span></div>
+ <div class="r"><span>Fecha y hora</span><span>18/12/2026 10:42:15</span></div>
+ <div class="r"><span>Modelo de facturación</span><span>1 · Previo</span></div>
+ <div class="r"><span>Tipo de transmisión</span><span>1 · Normal</span></div>
+ <div class="r"><span>Versión · moneda</span><span>2 · USD</span></div>
  <hr>
  <div>Receptor: María Elena Rivas Castillo</div>
- <div>DUI 01234567-8</div>
+ <div>13 · DUI · 01234567-8</div>
+ <div>maria.rivas@example.com</div>
+ <hr>
+ <div class="r"><span>Documentos relacionados</span><span>—</span></div>
+ <div class="r"><span>Documentos asociados</span><span>—</span></div>
+ <div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>
  <hr>
  <div id="titems"></div>
  <hr>
- <div>G gravada · E exenta</div>
- <hr>
  <div id="ttot"></div>
  <hr>
- <div>Condición: 3 · Otro</div>
+ <div>Condición de la operación: 3 · Otro</div>
  <div class="r"><span>01 Billetes y monedas</span><span>200.00</span></div>
  <div class="r"><span>13 Ctas. por pagar (30 d)</span><span>242.10</span></div>
- <div>Son: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</div>
+ <div>Valor en letras: CUATROCIENTOS CUARENTA Y DOS 10/100 USD</div>
  <svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="Código QR de consulta pública"></svg>
  <div class="c">Consulte en admin.factura.gob.sv</div>
 </article>
@@ -226,7 +243,7 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 <li>Jerarquía en este orden: emisor, datos del DTE (código, número de control, sello y QR en un recuadro destacado), receptor, detalle, pagos y totales. El total a pagar es la cifra más grande de la hoja.</li>
 <li>Se lee igual impreso en blanco y negro: el acento solo pinta el logo de respaldo, el recuadro del DTE y los títulos; nada se entiende solo por el color.</li>
 <li>Una sola familia tipográfica con su versión monoespaciada para códigos; cifras tabulares alineadas a la derecha; nada por debajo de 9.5 pt en carta.</li>
-<li>Los campos que el Anexo II marca como obligatorios en la representación gráfica aparecen siempre, con su nombre del Anexo II; un dato vacío se muestra con un guion.</li>
+<li>Aparecen los campos que pide la columna «Representación gráfica» del Anexo II, con su nombre: los marcados A siempre, los marcados B cuando el DTE trae el dato (por eso aquí no hay NRC del receptor ni descuentos globales); una sección B/D vacía, como «Documentos relacionados», se muestra con un guion.</li>
 <li>Formato carta para la impresión normal y el correo; formato de 80 mm para la impresora térmica del punto de venta, con los mismos campos en una columna.</li>
 </ul>
 </div>
@@ -234,14 +251,14 @@ table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
 <script>
 {
 const items=[
- [1,"2","Unidad","Mantenimiento preventivo de equipo de cómputo","45.20","0.00","0.00","0.00","90.40"],
- [2,"1","Unidad","Licencia anual de software de inventario","113.00","11.30","0.00","0.00","101.70"],
- [3,"1","Unidad","Alquiler de vivienda para personal, diciembre","250.00","0.00","0.00","250.00","0.00"]];
-document.getElementById("items").innerHTML=items.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("");
-const tot=[["Suma de ventas no sujetas","0.00"],["Suma de ventas exentas","250.00"],["Suma de ventas gravadas","192.10"],["Sumatoria de ventas","442.10"],["Descuento a ventas gravadas","0.00"],["Total descuentos","11.30"],["Subtotal","442.10"],["IVA retenido","0.00"],["Monto total de la operación","442.10"],["Total otros montos no afectos","0.00"],["IVA incluido en ventas gravadas","22.10"]];
+ [1,"2","Unidad","SRV-010","Mantenimiento preventivo de equipo de cómputo","45.20","0.00","0.00","0.00","90.40"],
+ [2,"1","Unidad","LIC-002","Licencia anual de software de inventario","113.00","11.30","0.00","0.00","101.70"],
+ [3,"1","Unidad","ALQ-001","Alquiler de vivienda para personal, diciembre","250.00","0.00","0.00","250.00","0.00"]];
+document.getElementById("items").innerHTML=items.map(r=>"<tr>"+[r[0],r[1],r[2],'<span class="cod">'+r[3]+"</span> "+r[4],...r.slice(5)].map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("");
+const tot=[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","250.00"],["Total de operaciones gravadas","192.10"],["Suma de operaciones","442.10"],["Total de descuentos","11.30"],["Sub total","442.10"],["Monto total de la operación","442.10"],["IVA incluido en ventas gravadas","22.10"]];
 document.getElementById("totales").innerHTML=tot.map(([a,b])=>"<span>"+a+"</span><span>"+b+"</span>").join("")+'<span class="tp">Total a pagar</span><span class="tp">USD 442.10</span>';
-document.getElementById("titems").innerHTML=items.map(r=>"<div>"+r[1]+" × "+r[3]+"</div><div class='r'><span>"+r[4]+(r[5]!=="0.00"?" desc. "+r[5]:"")+(r[7]!=="0.00"?" E":" G")+"</span><span>"+(r[8]!=="0.00"?r[8]:r[7])+"</span></div>").join("");
-document.getElementById("ttot").innerHTML=[["Exentas","250.00"],["Gravadas","192.10"],["IVA incluido","22.10"]].map(([a,b])=>"<div class='r'><span>"+a+"</span><span>"+b+"</span></div>").join("")+"<div class='r t'><span>TOTAL A PAGAR</span><span>USD 442.10</span></div>";
+document.getElementById("titems").innerHTML=items.map(r=>"<div>"+r[0]+". "+r[1]+" "+r[2]+" · "+r[3]+"</div><div>"+r[4]+"</div><div class='r'><span>P. unit. "+r[5]+"</span><span>Desc. "+r[6]+"</span></div><div class='r'><span>No suj. "+r[7]+"</span><span>Exe. "+r[8]+"</span><span>Grav. "+r[9]+"</span></div>").join("<div class='sp'></div>");
+document.getElementById("ttot").innerHTML=[["Total no sujetas","0.00"],["Total exentas","250.00"],["Total gravadas","192.10"],["Suma de operaciones","442.10"],["Total de descuentos","11.30"],["Sub total","442.10"],["Monto total de la operación","442.10"],["IVA incluido","22.10"]].map(([a,b])=>"<div class='r'><span>"+a+"</span><span>"+b+"</span></div>").join("")+"<div class='r t'><span>TOTAL A PAGAR</span><span>USD 442.10</span></div>";
 
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 let q="";const fin=(x,y)=>{q+=`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`};
