@@ -106,6 +106,7 @@ flowchart TD
 </table>
 
 <h2 id="certificado">Certificado de firma</h2>
+<p class="nota">Esta sección trata del certificado y de su <strong>contraseña de la llave privada</strong>, la que la empresa puso al generar el certificado en el portal del MH. No trata de la <strong>contraseña de la API</strong>, que es otra contraseña: sirve para conectarse con el MH y se usa en <a href="#autenticacion">Autenticación y token</a>. Las dos se escriben en el Emisor DTE, en campos distintos (ver <a href="#ambiente">Dónde se escribe cada credencial</a>).</p>
 <p>El diagrama muestra qué pasa cuando el administrador DTE sube el archivo .crt en el Emisor DTE: en verde, lo que ya hace la app desde ESP-005; en naranja, lo que agrega esta parte. La llave del sitio es la misma con que Frappe cifra las contraseñas y está en la configuración del sitio.</p>
 <pre class="mermaid diagrama-chico">
 flowchart TD
