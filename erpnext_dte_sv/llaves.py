@@ -88,7 +88,8 @@ def _google(cfg, operacion, valor):
 		cred = service_account.Credentials.from_service_account_info(json.loads(cfg["google_cuenta_servicio"]), scopes=alcance)
 	else:
 		cred = google.auth.default(scopes=alcance)[0]
-	cred.refresh(Request())
+	pedir = Request()
+	cred.refresh(lambda *a, **k: pedir(*a, **{**k, "timeout": ESPERA}))  # la biblioteca espera 120 s
 	accion, clave, respuesta = ("encrypt", "plaintext", "ciphertext") if operacion == "cifrar" else (
 		"decrypt", "ciphertext", "plaintext")
 	r = requests.post(f"https://cloudkms.googleapis.com/v1/{cfg['google_llave']}:{accion}",

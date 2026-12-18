@@ -15,6 +15,7 @@ import frappe
 import requests
 from cryptography.hazmat.primitives import serialization
 from frappe.utils import (
+	escape_html,
 	format_datetime,
 	get_fullname,
 	get_system_timezone,
@@ -252,6 +253,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 	usuario = solo_digitos(frappe.db.get_value("Company", doc.empresa, "tax_id"))
 	http, cuerpo = _pedir(ambiente, usuario, leer(doc.name, "contrasena_api" + sufijo(ambiente), llave, doc.empresa))
 	salida, token, codigo, mensaje = auth.clasificar(http, cuerpo)
+	mensaje = escape_html(mensaje)  # el texto del MH va a avisos y errores, que muestran HTML
 	fecha = _ahora_texto()
 
 	if salida == auth.TOKEN:
@@ -264,7 +266,8 @@ def _token(doc, ambiente, llave, nuevo=False):
 		frappe.db.commit()
 		return token
 	if salida == auth.SIN_RESPUESTA:
-		_registrar(doc.name, ambiente, f"Sin respuesta del MH el {fecha}")
+		if not frappe.db.get_value(DT, doc.name, f"bloqueo_{a}"):  # no tapar «Credenciales rechazadas»
+			_registrar(doc.name, ambiente, f"Sin respuesta del MH el {fecha}")
 		frappe.db.commit()
 		_fallar(auth.mensaje_sin_respuesta(doc.empresa), SinRespuestaMH)
 	if salida == auth.PETICION_INVALIDA:
@@ -275,7 +278,10 @@ def _token(doc, ambiente, llave, nuevo=False):
 	texto = auth.mensaje_de_rechazo(
 		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")), doc.empresa, ambiente, fecha, mensaje, _texto_usuarios()
 	)
-	_registrar(doc.name, ambiente, f"Credenciales rechazadas el {fecha}: {mensaje}", texto, **{f"bloqueo_{a}": texto})
+	borrar_token(doc.name, ambiente)  # el bloqueo vale también contra un token guardado
+	# El estado es un campo de 140 caracteres; el mensaje completo va en el bloqueo y en el aviso.
+	estado = f"Credenciales rechazadas el {fecha}: {mensaje[:90]}"[:140]
+	_registrar(doc.name, ambiente, estado, texto, **{f"bloqueo_{a}": texto})
 	frappe.db.commit()
 	_fallar(texto)
 
@@ -308,7 +314,7 @@ def _pedir(ambiente, usuario, contrasena):
 # --- Botones del Emisor DTE ---
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def probar_conexion(empresa, ambiente):
 	"""Corre en segundo plano (RNF-004); el resultado llega al formulario por realtime."""
 	frappe.only_for(("System Manager", datos.ROL))
@@ -338,8 +344,8 @@ def probar(empresa, ambiente):
 			_fallar(firma.MSG_CERT_03)
 
 	for nombre, paso in (
-		(f"Credenciales de {ambiente.lower()} completas", lambda: _completas(doc, ambiente)),
 		("Sitio autorizado", lambda: _sitio(doc, ambiente)),
+		(f"Credenciales de {ambiente.lower()} completas", lambda: _completas(doc, ambiente)),
 		("Aceptación del riesgo", lambda: _riesgo(doc, ambiente)),
 		("Llave externa", lambda: valores.update(llave=_llave(doc, ambiente))),
 		("Certificado", certificado),
@@ -349,13 +355,13 @@ def probar(empresa, ambiente):
 		try:
 			paso()
 			pasos.append({"paso": nombre, "ok": True})
-		except frappe.ValidationError as e:
+		except (frappe.ValidationError, prot.LlaveNoDisponible) as e:
 			pasos.append({"paso": nombre, "ok": False, "texto": strip_html(str(e))})
 			break
 	return pasos
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def autorizar_sitio(empresa):
 	"""Solo el técnico (System Manager): anota este sitio, borra los tokens y avisa a los administradores DTE."""
 	frappe.only_for("System Manager")
