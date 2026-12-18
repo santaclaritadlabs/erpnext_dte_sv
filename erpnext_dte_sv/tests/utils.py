@@ -108,7 +108,8 @@ def administrador_dte(correo="admin.dte@example.com"):
 	return correo
 
 
-def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="clave-api", llave=None, guardar=True):
+def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="clave-api", llave=None, guardar=True,
+	nombre=None):
 	"""Carga el certificado sintético y las contraseñas de un ambiente, como lo hace el técnico."""
 	from frappe.utils.file_manager import save_file
 
@@ -116,7 +117,7 @@ def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="cla
 
 	s = "" if ambiente == "Pruebas" else "_produccion"
 	em = frappe.get_doc("Emisor DTE", empresa)
-	archivo = save_file(f"Certificado_{empresa}{s}.crt", certificado or sintetico.certificado(), "Emisor DTE", em.name,
+	archivo = save_file(nombre or f"Certificado_{empresa}{s}.crt", certificado or sintetico.certificado(), "Emisor DTE", em.name,
 		is_private=1)
 	em.set("certificado_archivo" + s, archivo.file_url)
 	em.set("contrasena_llave" + s, llave or sintetico.CONTRASENA)

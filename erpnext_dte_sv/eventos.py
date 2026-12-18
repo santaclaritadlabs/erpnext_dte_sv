@@ -17,7 +17,10 @@ def validar_empresa(doc, method=None):
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
 	certificados = frappe.db.get_value("Emisor DTE", doc.name, ["certificado_cargado", "certificado_cargado_produccion"])
-	datos.error(conf.error_nit_fijo(doc.name, not doc.is_new() and doc.has_value_changed("tax_id"), any(certificados or ())))
+	antes = doc.get_doc_before_save()
+	# el mismo NIT escrito con o sin guiones no es un cambio
+	cambiado = bool(antes) and formatos.solo_digitos(antes.tax_id) != formatos.solo_digitos(doc.tax_id)
+	datos.error(conf.error_nit_fijo(doc.name, cambiado, any(certificados or ())))
 
 
 def antes_de_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):

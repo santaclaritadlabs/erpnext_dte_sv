@@ -189,12 +189,22 @@ class EmisorDTE(Document):
 		except prot.LlaveNoDisponible as e:
 			frappe.throw(str(e))
 
+	def _llave_anterior(self, antes):
+		"""La llave de datos con los datos guardados del servicio; si fallan y el servicio es el mismo, con los
+		datos nuevos (p. ej. el técnico revocó la credencial vieja del servicio y escribió la nueva)."""
+		try:
+			return conexion.llave_de_datos(antes)
+		except prot.LlaveNoDisponible:
+			if antes.proteccion != self.proteccion or self.proteccion in (prot.NINGUNA, prot.VARIABLE):
+				raise
+			return conexion.llave_de_datos(antes, conexion.config_servicio(self, self._typed()))
+
 	def _volver_a_cifrar(self, antes):
 		"""Pasa las credenciales de la llave vieja a la nueva. Si la llave vieja ya no existe (se perdió), lo
 		cifrado con ella no se puede recuperar: se borra y hay que volver a cargarlo."""
 		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")]
 		try:
-			vieja = conexion.llave_de_datos(antes)
+			vieja = self._llave_anterior(antes)
 			valores = {c: conexion.leer(self.name, c, vieja, self.empresa) for c in campos}
 		except prot.LlaveNoDisponible:
 			valores = {}
@@ -236,10 +246,12 @@ class EmisorDTE(Document):
 			s, a = conexion.sufijo(ambiente), conexion.amb(ambiente)
 			api, contrasena = self.get("contrasena_api" + s), self.get("contrasena_llave" + s)
 			archivo = self._archivo(ambiente)
-			if _escrita(api):
-				conexion.guardar(self.name, "contrasena_api" + s, api, llave)
-				self.set("contrasena_api" + s, "*" * 10)
-				# Una contraseña nueva levanta el bloqueo y permite un intento (RNF-017).
+			vaciada = not api and antes and antes.get("contrasena_api" + s)
+			if _escrita(api) or vaciada:
+				if api:
+					conexion.guardar(self.name, "contrasena_api" + s, api, llave)
+					self.set("contrasena_api" + s, "*" * 10)
+				# Una contraseña nueva, o ninguna, levanta el bloqueo y vale el token (RNF-017).
 				conexion.borrar_token(self.name, ambiente)
 				self.set(f"token_vence_{a}", None)
 				self.set(f"bloqueo_{a}", None)
@@ -259,7 +271,8 @@ class EmisorDTE(Document):
 			self.set("contrasena_llave" + s, "*" * 10)
 			if archivo:
 				conexion.guardar(self.name, "certificado" + s, base64.b64encode(contenido).decode(), llave)
-				self.set("certificado_cargado" + s, firma.resumen(cert, firma.fecha(time.time()), archivo[0]))
+				nombre = archivo[0] if len(archivo[0]) <= 40 else archivo[0][:30] + "…" + archivo[0][-9:]  # campo de 140
+				self.set("certificado_cargado" + s, firma.resumen(cert, firma.fecha(time.time()), nombre))
 				self.set(f"certificado_vence_{a}", firma.fecha_de_vencimiento(cert))
 				self.set(f"aviso_vencimiento_{a}", None)
 
