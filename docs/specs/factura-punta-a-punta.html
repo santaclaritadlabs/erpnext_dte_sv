@@ -55,32 +55,25 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 </table>
 
 <h2 id="mapa">Mapa de esta entrega</h2>
-<p>El mapa sigue una factura desde que alguien la valida hasta que el receptor la recibe. Lo que pasa a la izquierda ocurre mientras la persona espera; todo lo demás corre en segundo plano y la persona sigue trabajando (RNF-071). Cada caja lleva a su sección.</p>
+<p>El mapa sigue una factura de venta desde que alguien la valida en ERPNext hasta que el cliente recibe su DTE. Ejemplo: una cajera valida una factura de USD 11.30 a un cliente con correo. El conector revisa los datos en ese momento; si todo está completo, la factura queda validada y la cajera sigue trabajando. Unos segundos después, en segundo plano, el conector numera, firma y envía el DTE al MH. Si el MH lo sella, el cliente recibe el PDF y el JSON por correo. Si lo rechaza, la factura muestra el motivo y la cajera la cancela, la corrige y la valida de nuevo. Cada caja del mapa lleva a su sección.</p>
 <pre class="mermaid diagrama-mapa">
 flowchart TB
-  V["Quien factura<br/>valida la factura"] --> R["Revisión al validar<br/>datos, fecha, JSON de prueba"]
-  R -- "todo bien" --> P["Registro DTE<br/>Pendiente"]
-  R -- "falta algo" --> X["No se valida:<br/>mensaje con qué corregir"]
-  P --> T["Trabajo de emisión<br/>sitio, token, número,<br/>JSON, firma"]
-  T -- "envía" --> MH["MH<br/>recepción"]
-  MH -- "sello" --> OK["Procesado"]
-  MH -- "rechazo" --> NO["Rechazado<br/>motivo en lenguaje claro"]
-  MH -- "sin respuesta" --> SR["Transmitiendo<br/>aviso y consulta manual"]
-  NO -- "cancelar y corregir<br/>en 24 h" --> R
-  OK --> G["Representación gráfica"] --> E["Correo al receptor"]
-  OK --> A["Archivo externo"]
-  T -. "cada paso" .-> B["Bitácora<br/>solo agregar"]
-  click R "#al-validar"
-  click P "#registro-dte"
-  click T "#trabajo"
-  click MH "#transmision"
-  click NO "#rechazos"
-  click SR "#transmision"
-  click G "#representacion"
+  A["1. Alguien valida la factura de venta"] --> B{"2. ¿Están completos<br/>los datos?"}
+  B -- "No" --> B1["La factura no se valida. Un mensaje dice qué corregir."]
+  B -- "Sí" --> C["3. En segundo plano, el conector numera, firma y envía el DTE al MH"]
+  C --> D{"4. ¿Qué responde<br/>el MH?"}
+  D -- "Lo sella" --> E["El DTE es válido. El cliente lo recibe por correo y se guarda una copia."]
+  D -- "Lo rechaza" --> F["La factura muestra el motivo. Se cancela, se corrige y se valida de nuevo."]
+  D -- "No responde" --> G["Llega un aviso. Se pulsa «Consultar en el MH»."]
+  click B "#al-validar"
+  click B1 "#al-validar"
+  click C "#trabajo"
+  click D "#transmision"
   click E "#entrega"
-  click A "#conservacion"
-  click B "#bitacora"
+  click F "#corregir"
+  click G "#transmision"
 </pre>
+<p>Cada paso queda anotado en la <a href="#bitacora">bitácora</a>, y la copia del DTE sellado va al <a href="#conservacion">archivo de conservación</a>.</p>
 
 <h2 id="verificado">Lo que se comprobó antes de especificar</h2>
 <p>En las pruebas de <a href="pruebas-ambiente-mh.html">ESP-001</a> (16/12/2026) se transmitieron facturas con el certificado y las credenciales de pruebas de un emisor. De esas respuestas salen estas reglas:</p>
