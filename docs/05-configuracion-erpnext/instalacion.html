@@ -41,15 +41,32 @@
 <p>El certificado se sube como archivo privado; uno público se rechaza. Si se adjunta el archivo y se cierra el formulario sin guardar, el archivo queda en el sitio sin cifrar: hay que borrarlo desde la lista de archivos (File).</p>
 
 <h3 id="quien-configura">Quién configura</h3>
-<p>Intervienen dos personas, que pueden ser la misma en una empresa pequeña:</p>
+<p>Intervienen dos personas, que pueden ser la misma en una empresa pequeña, y el trabajo se divide en dos fases:</p>
 <ul>
-<li><strong>Administrador DTE</strong>, por ejemplo el contador o el encargado fiscal. Configura todo lo que depende de la Normativa y de la contabilidad: los datos fiscales de la empresa, las credenciales y el certificado del MH, los tipos de DTE, los establecimientos, los puntos de venta, el correlativo y la correspondencia con los catálogos del MH. Tiene el rol <strong>Administrador DTE</strong>, que la app crea al instalarse, y además los roles de ERPNext <strong>Accounts Manager</strong> (para el NRC y la actividad económica de la empresa, el tributo de las cuentas, la forma de pago de los modos de pago y los perfiles de punto de venta) e <strong>Item Manager</strong> (para la unidad del MH de cada unidad de medida y el tipo de ítem de los artículos). Esos dos roles permiten modificar las empresas, las cuentas, los modos de pago, las unidades y los artículos completos, no solo los campos del conector: asígnelos sabiendo eso.</li>
-<li><strong>Técnico</strong>, por ejemplo el implementador o el área de TI, con el rol <strong>System Manager</strong>. Hace lo que depende del servidor y de ERPNext por dentro (ver la lista siguiente).</li>
+<li><strong>Técnico</strong>, por ejemplo el implementador de ERPNext o el área de TI. Tiene los roles <strong>System Manager</strong> y <strong>Administrador DTE</strong>, para configurar todo el conector, y los roles de ERPNext <strong>Accounts Manager</strong> e <strong>Item Manager</strong>, para los datos que el conector toma de la empresa, las cuentas, los modos de pago, las unidades de medida y los artículos.</li>
+<li><strong>Administrador DTE</strong>, por ejemplo el contador o el encargado fiscal. Tiene el rol <strong>Administrador DTE</strong>, que la app crea al instalarse; no necesita roles de ERPNext adicionales. Conoce la Normativa y las obligaciones de la empresa, pero no necesita saber configurar ERPNext.</li>
+</ul>
+<table>
+<thead><tr><th>Fase</th><th>Qué hace el administrador DTE</th><th>Qué hace el técnico</th></tr></thead>
+<tbody>
+<tr><td>1. Puesta en marcha</td><td>Entrega al técnico los datos de la lista siguiente.</td><td>Instala la app y configura ERPNext y el conector con esos datos, incluidas las credenciales del MH. Como maneja datos confidenciales de la empresa, conviene un acuerdo de confidencialidad.</td></tr>
+<tr><td>2. Operación</td><td>Gestiona el conector: atiende los avisos, invalida documentos, atiende las contingencias, revisa los DTE emitidos y mantiene los puntos de venta y los usuarios que facturan en cada uno.</td><td>Mantiene el sitio y aplica los cambios de configuración que le pida el administrador DTE, por ejemplo una cuenta nueva de IVA o un establecimiento nuevo.</td></tr>
+</tbody>
+</table>
+<h4 id="datos-del-contador">Datos que el administrador DTE prepara para la puesta en marcha</h4>
+<ul>
+<li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
+<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción.</li>
+<li>Tipos de DTE que la empresa está autorizada a emitir y desde qué documento se emite cada uno (factura de venta o de punto de venta).</li>
+<li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
+<li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
+<li>Qué cuentas registran cada tributo del MH (por ejemplo, IVA débito fiscal), qué forma de pago del MH corresponde a cada modo de pago y qué unidad del MH a cada unidad de medida.</li>
 </ul>
 <h3 id="que-hace-el-tecnico">Qué hace el técnico</h3>
 <ul>
+<li>Configura ERPNext y el conector en la puesta en marcha, con los datos que entrega el administrador DTE.</li>
 <li>Instala la app, la actualiza con cada <code>bench migrate</code> y ejecuta las pruebas de compatibilidad antes de actualizar ERPNext (sección 7).</li>
-<li>Asigna el rol Administrador DTE a las personas que la empresa designe, y los roles de ERPNext que necesitan.</li>
+<li>Asigna el rol Administrador DTE a las personas que la empresa designe.</li>
 <li>Deja la zona horaria del sitio en America/El_Salvador y el reloj del servidor sincronizado.</li>
 <li>Mantiene activos los trabajadores en segundo plano y el planificador de Frappe, que transmiten los DTE.</li>
 <li>Prepara la protección adicional de las credenciales (ver abajo).</li>
