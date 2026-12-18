@@ -36,6 +36,7 @@
 <tr><td>Correo de envío</td><td>Cuenta desde la que se envía al receptor el DTE (JSON y representación gráfica en PDF).</td></tr>
 </tbody>
 </table>
+<p>Qué es cada credencial y cómo se obtiene en el portal del MH está en <a href="credenciales-mh.html">Credenciales del MH</a>.</p>
 <p>Las contraseñas y el certificado con su llave privada se guardan cifrados en la base de datos del sitio (el archivo del certificado que se sube se borra después de leerlo) y nunca se muestran en pantalla ni en los registros. Este cifrado es obligatorio y usa la llave de cifrado del propio sitio, por lo que funciona en cualquier despliegue.</p>
 <p>Todas las credenciales se escriben en el formulario Emisor DTE, nunca en variables de entorno ni en archivos del servidor. La contraseña de la API y la contraseña de la llave privada son distintas: la primera sirve para conectarse con el MH y se crea en el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password); la segunda es la que la empresa puso al generar el certificado.</p>
 <p>El certificado se sube como archivo privado; uno público se rechaza. Si se adjunta el archivo y se cierra el formulario sin guardar, el archivo queda en el sitio sin cifrar: hay que borrarlo desde la lista de archivos (File).</p>
@@ -73,7 +74,7 @@
 <h4 id="datos-del-contador">Datos que el administrador DTE prepara para la puesta en marcha</h4>
 <ul>
 <li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
-<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción.</li>
+<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción. Cómo obtenerlos y cómo entregarlos al técnico: <a href="credenciales-mh.html">Credenciales del MH</a>.</li>
 <li>Tipos de DTE que la empresa está autorizada a emitir y desde qué documento se emite cada uno (factura de venta o de punto de venta).</li>
 <li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
 <li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
