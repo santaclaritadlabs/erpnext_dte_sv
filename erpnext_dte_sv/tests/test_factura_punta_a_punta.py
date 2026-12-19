@@ -422,6 +422,9 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 
 		with patch.object(frappe.local, "request", SimpleNamespace(path=archivo.file_url), create=True):
 			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
+		with patch.object(frappe.local, "request", SimpleNamespace(path="/api/method/download_file"), create=True), \
+			patch.object(frappe.local, "form_dict", frappe._dict(file_url=archivo.file_url)):
+			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
 
 
 class TestPreciosSinIva(PruebaFactura):

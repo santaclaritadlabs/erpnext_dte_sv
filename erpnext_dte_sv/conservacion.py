@@ -152,12 +152,14 @@ def proteger_archivo(doc, method=None):
 def bloquear_descarga_directa():
 	"""Un archivo del DTE no se baja por su dirección directa (/private/files/…), que no revisa el hash: se entrega con
 	«Imprimir DTE», «Reenviar DTE por correo» o conservacion.descargar, que lo comparan con la bitácora (DTE-ARCH-03)."""
-	ruta = getattr(getattr(frappe.local, "request", None), "path", "") or ""
-	if not ruta.startswith("/private/files/"):
-		return
 	from urllib.parse import unquote
 
-	if frappe.db.exists("File", {"file_url": unquote(ruta), "attached_to_doctype": DT}):
+	ruta = getattr(getattr(frappe.local, "request", None), "path", "") or ""
+	# La dirección directa y los métodos que entregan un archivo por su file_url (download_file).
+	pedidas = [ruta] if ruta.startswith("/private/files/") else []
+	pedidas += [u.split("?")[0] for u in [(frappe.form_dict or {}).get("file_url")] if isinstance(u, str)]
+	pedidas = [unquote(u) for u in pedidas if "/private/files/" in u]
+	if pedidas and frappe.db.exists("File", {"file_url": ["in", pedidas], "attached_to_doctype": DT}):
 		frappe.throw("Los archivos de un DTE se descargan desde el DTE o la factura, que revisan que no hayan cambiado.",
 			frappe.PermissionError)
 
