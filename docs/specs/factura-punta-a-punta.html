@@ -169,7 +169,7 @@ flowchart TB
 <tr><td class="c">Imprimir DTE</td><td>DTE Procesado.</td><td>Quien puede leer la factura.</td><td>Descarga el PDF guardado del DTE (<code>&lt;código&gt;.pdf</code>, en carta o en ticket), sin generarlo de nuevo. Si el DTE no tiene correo de entrega, marca la entrega como «Impresa».</td></tr>
 <tr><td class="c">Emitir DTE ahora</td><td>DTE Pendiente con un motivo de espera.</td><td>Administrador DTE y System Manager.</td><td>Encola el trabajo de emisión de inmediato, sin esperar la revisión periódica.</td></tr>
 <tr><td class="c">Consultar DTE en el MH</td><td>DTE Transmitiendo.</td><td>Administrador DTE y System Manager.</td><td>Consulta el documento por su código de generación (RF-019). Si el MH lo tiene, guarda el sello o el rechazo. Si no lo tiene, lo dice y el DTE sigue Transmitiendo: el reenvío llega con la parte de reintentos.</td></tr>
-<tr><td class="c">Reenviar DTE por correo</td><td>DTE Procesado.</td><td>Administrador DTE, System Manager y quien creó la factura.</td><td>Envía otra vez los mismos archivos guardados, <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code>, sin armarlos de nuevo, al correo de la factura o a uno que la persona escribe.</td></tr>
+<tr><td class="c">Reenviar DTE por correo</td><td>DTE Procesado.</td><td>Quien puede leer la factura (por ejemplo, el cajero), el administrador DTE y el System Manager.</td><td>Envía otra vez los mismos archivos guardados, <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code>, sin armarlos de nuevo, al correo de la factura o a uno que la persona escribe.</td></tr>
 </tbody>
 </table>
 <p>Cada botón dice exactamente qué hace y sirve para una sola cosa (RNF-098): no hay un botón que según el estado reintente, consulte o reenvíe. Un botón solo aparece en el estado y para el rol que lo pueden usar. El registro DTE tiene además el botón «Regenerar representación gráfica»; ver <a href="#regenerar">Corregir la representación gráfica</a>.</p>
@@ -683,7 +683,7 @@ Ninguno de los tres resultados impide guardar el Emisor DTE ni pasar a Producci�
 <tr><td>Ver el estado del DTE en la factura y en la pantalla de punto de venta, imprimir el DTE</td><td>Sí, si puede leer la factura</td><td>Sí</td><td>Sí</td></tr>
 <tr><td>Leer registros DTE y la bitácora</td><td>No</td><td>Sí</td><td>Sí</td></tr>
 <tr><td>Emitir DTE ahora, Consultar DTE en el MH</td><td>No</td><td>Sí</td><td>Sí</td></tr>
-<tr><td>Reenviar DTE por correo</td><td>Solo de sus facturas</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Reenviar DTE por correo</td><td>Sí, si puede leer la factura</td><td>Sí</td><td>Sí</td></tr>
 <tr><td>Configurar el archivo de conservación, «Probar archivo»</td><td>No</td><td>Probar y ver estado</td><td>Sí</td></tr>
 <tr><td>Elegir «Sin copia externa» y marcar «Acepto este riesgo»</td><td>No</td><td>No (recibe el aviso informativo)</td><td>Sí</td></tr>
 <tr><td>«Copiar pendientes ahora»</td><td>No</td><td>No (ve los contadores y el último error)</td><td>Sí</td></tr>
