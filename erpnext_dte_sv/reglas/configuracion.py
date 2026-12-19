@@ -21,7 +21,6 @@ DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de pu
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
 POR_ESTABLECIMIENTO = "Uno por establecimiento"
-TAMANO_MAXIMO_CERTIFICADO = 32 * 1024
 ZONA_SV = "America/El_Salvador"
 MSG_BORRAR_EMISOR = "Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo»."
 

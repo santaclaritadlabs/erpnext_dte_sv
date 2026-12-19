@@ -205,7 +205,7 @@ def reintentar(nombre):
 def _a_contingencia(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
 	if dte.tipo_dte not in rc.ADMITEN:
-		# shortcut: hoy solo se emite la factura (01), que admite contingencia; los demás tipos llegan en la parte f.
+		# shortcut: hoy solo se emite la factura (01), que admite contingencia; los demás tipos aún no se emiten.
 		return
 	cont = iniciar(dte.empresa, dte.ambiente, _primer_envio(nombre),
 		intento_fallido=("recepción y consulta", f"DTE {nombre}: sin respuesta después de {rc.MAX_ENVIOS} envíos"))
@@ -243,8 +243,7 @@ def regenerar(nombre, cont):
 
 def despues_de_emitir(nombre):
 	"""Entrega sin sello, aviso a la pantalla de caja y aviso si la revisión periódica no corre (DTE-CONT-12)."""
-	frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
-		deduplicate=True, nombre=nombre)
+	registro.encolar_entrega(nombre)
 	tipo, doc, usuario, empresa = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento", "validado_por", "empresa"])
 	frappe.publish_realtime("dte_contingencia", {"dte": nombre, "factura": doc, "doctype": tipo}, user=usuario)
 	_avisar_sin_revision(empresa)
@@ -338,7 +337,7 @@ def _avisar_sin_revision(empresa):
 
 def _prueba(empresa, ambiente):
 	"""(responde, error): consulta de un código que el MH nunca recibió (CODIGO_DE_PRUEBA)."""
-	nit = lectura.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+	nit = datos.nit(empresa)
 	http, r, token = conexion.llamar_mh(empresa, ambiente, transmision.RUTA_CONSULTA,
 		{"nitEmisor": nit, "tdte": "01", "codigoGeneracion": rc.CODIGO_DE_PRUEBA})
 	if rc.mh_responde(http, r, token):
@@ -579,7 +578,7 @@ def transmitir_evento(codigo):
 	"""POST /fesv/contingencia (MT 4.4). Se clasifica por estado, no por HTTP. Un evento sin respuesta nunca se consulta,
 	nunca inicia una contingencia y nunca se regenera: la revisión lo reenvía. Hace commit."""
 	ev = frappe.db.get_value(DT, codigo, ["empresa", "ambiente", "documento", "envios"], as_dict=True)
-	nit = lectura.solo_digitos(frappe.db.get_value("Company", ev.empresa, "tax_id"))
+	nit = datos.nit(ev.empresa)
 	firmado = conservacion.leer(codigo, f"{codigo}.jws").decode()
 	http, r, token = conexion.llamar_mh(ev.empresa, ev.ambiente, RUTA_EVENTO, {"nit": nit, "documento": firmado})
 	salida = rc.clasificar_evento(http, None if token else r)
@@ -647,7 +646,7 @@ def enviar_lote(nombre, evento, codigos):
 		escribir(d, etapa_contingencia=rc.EN_LOTE, lote=lote.name, situacion=rc.SITUACION_DTE[rc.EN_LOTE])
 	bitacora.anotar("Lote", c.empresa, evento, detalle={"lote": id_envio, "dte": codigos, "envio": True})
 	frappe.db.commit()
-	nit = lectura.solo_digitos(frappe.db.get_value("Company", c.empresa, "tax_id"))
+	nit = datos.nit(c.empresa)
 	http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_LOTE,
 		rc.cuerpo_lote(AMBIENTES[c.ambiente], id_envio, nit, documentos))
 	salida, codigo_lote = rc.clasificar_lote(http, None if token else r)

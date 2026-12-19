@@ -69,7 +69,8 @@ def proponer_tipo_de_item(doc, method=None):
 
 @frappe.whitelist()
 def tipos_configurados():
-	"""Tipos de DTE que emite algún emisor del sitio: los que se ofrecen como tipo habitual del cliente."""
+	"""Tipos de DTE que emite algún emisor del sitio: los que se ofrecen como tipo habitual del cliente. Sin permiso
+	propio: lo lee quien edita un cliente y solo devuelve códigos de tipo de DTE."""
 	return frappe.get_all("Tipo DTE Emisor", filters={"parenttype": "Emisor DTE"}, pluck="tipo_documento", distinct=True)
 
 

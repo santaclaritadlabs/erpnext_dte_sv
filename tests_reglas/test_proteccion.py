@@ -93,7 +93,6 @@ def test_textos():
 		"sitio, y una copia completa del sitio basta para descifrarlas. Esa aceptación debe estar respaldada por "
 		"escrito por quien decide en la empresa. Si no esperabas este cambio, revísalo con él."
 	)
-	assert p.b64(b"\x00") == "AA=="
 
 
 def test_sitio():

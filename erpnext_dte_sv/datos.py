@@ -3,10 +3,16 @@
 import frappe
 
 from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
 TECNICO = "System Manager"
 ROLES_DE_GESTION = (TECNICO, ROL)
+
+
+def nit(empresa):
+	"""NIT de la empresa, solo dígitos: como lo pide el MH."""
+	return solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
 
 
 def emisor_activo(empresa):
