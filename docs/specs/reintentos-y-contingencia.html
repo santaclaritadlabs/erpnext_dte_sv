@@ -379,7 +379,7 @@ stateDiagram-v2
 <tr><td class="c">Número de documento del responsable</td><td>Texto, obligatorio.</td><td>Ídem.</td><td>Ayuda: «DUI de 9 números sin guion, o NIT de 14 números sin guiones.»</td><td>DUI: 9 números; NIT: 14 números; otros: hasta 25 caracteres. Mensaje: «El DUI son 9 números sin guion, por ejemplo 012345678.»</td></tr>
 </tbody>
 </table>
-<p>Los tres campos son datos personales: solo los leen el administrador DTE y el System Manager, y solo salen hacia el MH (RNF-053). En una instalación que se actualiza, los establecimientos existentes quedan sin responsable; el Emisor DTE muestra la lista de los que faltan y un evento de un establecimiento sin responsable no se arma (DTE-CONT-09).</p>
+<p>Los tres campos son datos personales: solo los leen el administrador DTE y el System Manager, y solo salen hacia el MH (RNF-053). En una instalación nueva, el técnico los llena al crear cada establecimiento, porque son obligatorios. En una instalación que se actualiza, los establecimientos existentes quedan sin responsable, y para que eso no se descubra en medio de una contingencia: al instalar esta versión, el conector envía una vez el aviso DTE-CONT-09 a los administradores DTE y System Manager con la lista de establecimientos sin responsable, y el Emisor DTE muestra esa lista hasta que se completen. Si aun así llega una contingencia, el evento de un establecimiento sin responsable no se arma y se repite el mismo aviso.</p>
 
 <h2 id="valores">Valores del MH a la vista</h2>
 <p>Como pide el RNF-097, la sección «Formato del MH» del Emisor DTE y la Ficha técnica del conector suman, de solo lectura:</p>
@@ -407,7 +407,7 @@ stateDiagram-v2
 <tr><td class="c">DTE-CONT-06</td><td>El MH rechazó en el lote un DTE de contingencia.</td><td>Ídem y quien validó la factura.</td><td>Cancelar y corregir la factura (DTE nuevo) y avisar al cliente.</td></tr>
 <tr><td class="c">DTE-CONT-07</td><td>La consulta previa encontró sellado el envío original de un DTE regenerado.</td><td>Administradores DTE.</td><td>Nada: es informativo. El cliente ya recibió la versión válida.</td></tr>
 <tr><td class="c">DTE-CONT-08</td><td>El MH responde y hay una contingencia manual Activa.</td><td>Administradores DTE y System Manager.</td><td>Pulsar «Terminar contingencia» si la causa pasó.</td></tr>
-<tr><td class="c">DTE-CONT-09</td><td>Un evento no se puede armar: el establecimiento no tiene responsable.</td><td>Ídem.</td><td>Completar el responsable; el conector reintenta en la siguiente revisión.</td></tr>
+<tr><td class="c">DTE-CONT-09</td><td>Hay establecimientos sin responsable: al instalar esta versión, o al armar un evento de uno de ellos.</td><td>Ídem.</td><td>Completar el responsable; el conector reintenta en la siguiente revisión.</td></tr>
 <tr><td class="c">DTE-CONT-10</td><td>El MH rechazó un lote completo.</td><td>System Manager, con copia a los administradores DTE.</td><td>Revisar el error y pulsar «Enviar lotes pendientes».</td></tr>
 </tbody>
 </table>
