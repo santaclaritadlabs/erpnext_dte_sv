@@ -489,7 +489,7 @@ def _corregida_vencida(nombre, inv, dte):
 
 @frappe.whitelist(methods=["POST"])
 def emitir_ahora(nombre):
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	if frappe.db.get_value(DT, nombre, "estado") != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
 	if frappe.db.get_value(DT, nombre, "motivo_espera") == "DTE-FECHA-02":
@@ -501,7 +501,7 @@ def emitir_ahora(nombre):
 def consultar_en_el_mh(nombre):
 	"""RF-019: una sola consulta por código de generación; nunca reenvía ni inicia una contingencia. Si el MH lo tiene,
 	guarda el sello o el rechazo; en Contingencia, con las reglas de la consulta previa y del resultado del lote. Hace commit."""
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa"], as_dict=True)
 	if dte.estado not in (TRANSMITIENDO, CONTINGENCIA):
 		frappe.throw("Solo se consulta un DTE en Transmitiendo o en Contingencia.")

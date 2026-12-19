@@ -319,7 +319,7 @@ def _pedir(ambiente, usuario, contrasena):
 @frappe.whitelist(methods=["POST"])
 def probar_conexion(empresa, ambiente):
 	"""Corre en segundo plano (RNF-004); el resultado llega al formulario por realtime."""
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	frappe.has_permission(DT, "read", empresa, throw=True)
 	if ambiente not in auth.URLS:
 		frappe.throw("Elige Pruebas o Producción.")
@@ -366,7 +366,7 @@ def probar(empresa, ambiente):
 @frappe.whitelist(methods=["POST"])
 def autorizar_sitio(empresa):
 	"""Solo el técnico (System Manager): anota este sitio, borra los tokens y avisa a los administradores DTE."""
-	frappe.only_for("System Manager")
+	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
 	valores = {"sitio_autorizado": identidad_actual()}
 	for ambiente in auth.URLS:
@@ -382,7 +382,7 @@ def autorizar_sitio(empresa):
 def descartar_credenciales(empresa):
 	"""Solo el técnico, y solo si la llave con que se cifraron se perdió para siempre (DTE-LLAVE-04): borra
 	contraseña de la API, certificado y contraseña de la llave de los dos ambientes, y avisa a los dos roles."""
-	frappe.only_for("System Manager")
+	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
 	valores = {}
 	for ambiente in auth.URLS:

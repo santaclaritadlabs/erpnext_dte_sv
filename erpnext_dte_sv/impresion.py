@@ -202,7 +202,7 @@ def formato_mh_html(empresa=None):
 def ficha_tecnica(doc):
 	"""«Ficha técnica del conector» (ESP-007): lo de «Formato del MH» más la configuración del emisor y los hashes de
 	la bitácora de los últimos 7 días, para entregar a un auditor. Se llama desde el formato de impresión."""
-	frappe.only_for(("System Manager", "Administrador DTE"))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	hoy = bitacora.ahora_sv().date()
 	config = [
 		("Empresa", doc.name), ("Ambiente", doc.ambiente or ""),

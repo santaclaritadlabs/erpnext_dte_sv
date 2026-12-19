@@ -5,6 +5,8 @@ import frappe
 from erpnext_dte_sv.reglas import factura
 
 ROL = "Administrador DTE"
+TECNICO = "System Manager"
+ROLES_DE_GESTION = (TECNICO, ROL)
 
 
 def emisor_activo(empresa):
@@ -53,7 +55,7 @@ def administradores():
 
 
 def tecnicos():
-	return _con_rol("System Manager")
+	return _con_rol(TECNICO)
 
 
 def administradores_y_tecnicos():

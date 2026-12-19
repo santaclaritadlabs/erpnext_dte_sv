@@ -128,8 +128,7 @@ def _sellar(nombre, empresa, r, filas, comunes):
 	desfase = resp.reloj_desfasado(comunes["fecha_procesamiento"], ahora_sv())
 	if desfase:
 		texto = resp.msg_hora_01(desfase)
-		datos.avisar(datos.tecnicos(), "[DTE-HORA-01] Reloj del servidor desfasado", texto, "Emisor DTE", empresa)
-		datos.avisar(datos.administradores(), "[DTE-HORA-01] Reloj del servidor desfasado", texto, "Emisor DTE", empresa)
+		datos.avisar(datos.administradores_y_tecnicos(), "[DTE-HORA-01] Reloj del servidor desfasado", texto, "Emisor DTE", empresa)
 	return h
 
 
