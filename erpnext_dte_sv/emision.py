@@ -191,12 +191,11 @@ def _rechazado_reutilizable(inv, ahora):
 			"descripcion_msg", "codigo_msg"], as_dict=True)
 	if not previo or previo.estado != RECHAZADO:
 		return None, previo
-	mismos = (previo.tipo_dte, previo.establecimiento, previo.punto_de_venta) == (
-		inv.dte_tipo_dte, inv.dte_establecimiento, inv.dte_punto_venta)
-	vigente = previo.corregir_hasta and get_datetime(previo.corregir_hasta) >= ahora
-	mismo_ano = getdate(previo.fecha_emision).year == getdate(inv.posting_date).year
-	unico = resp.se_puede_reutilizar(previo.codigo_msg, previo.descripcion_msg)
-	return (previo if mismos and vigente and mismo_ano and unico else None), previo
+	rechazado = {**previo, "ano": getdate(previo.fecha_emision).year,
+		"corregir_hasta": previo.corregir_hasta and get_datetime(previo.corregir_hasta)}
+	correccion = {"tipo_dte": inv.dte_tipo_dte, "establecimiento": inv.dte_establecimiento,
+		"punto_de_venta": inv.dte_punto_venta, "ano": getdate(inv.posting_date).year}
+	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
 
 def al_validar(inv):
@@ -554,11 +553,12 @@ def revisar_cierre_de_caja(doc, method=None):
 		if not dte:
 			continue
 		enlace = f'<a href="/app/{frappe.scrub(tipo).replace("_", "-")}/{venta}">{venta}</a>'
-		if dte.estado == RECHAZADO:
+		efecto = factura.en_el_cierre_de_caja(dte.estado, dte.motivo_espera)
+		if efecto == factura.BLOQUEA_EL_CIERRE and dte.estado == RECHAZADO:
 			bloquean.append(f"{enlace} (Rechazado: {frappe.utils.escape_html(dte.descripcion_msg or 'ver el DTE')})")
-		elif dte.estado == PENDIENTE and dte.motivo_espera == "DTE-FECHA-02":
+		elif efecto == factura.BLOQUEA_EL_CIERRE:
 			bloquean.append(f"{enlace} (Pendiente, fuera de fecha)")
-		elif dte.estado in (PENDIENTE, TRANSMITIENDO, CONTINGENCIA):
+		elif efecto == factura.ESPERA_AL_MH:
 			esperan.append(enlace)
 	if bloquean:
 		frappe.throw(factura.msg_caja_05(bloquean), title="Cierre de caja")

@@ -2,10 +2,10 @@
 aplica). La factura y el registro DTE muestran exactamente esta lista."""
 
 from erpnext_dte_sv.reglas.estados import CONTINGENCIA, PENDIENTE, PROCESADO, RECHAZADO, TRANSMITIENDO
+from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 
 IMPRIMIR, REENVIAR, EMITIR_AHORA, CONSULTAR, ENVIAR_EVENTO, REGENERAR = (
 	"imprimir", "reenviar", "emitir_ahora", "consultar", "enviar_evento", "regenerar")
-FUERA_DE_TOLERANCIA = "DTE-FECHA-02"
 
 
 def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False):

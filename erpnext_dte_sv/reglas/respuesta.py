@@ -72,6 +72,16 @@ def se_puede_reutilizar(codigo_msg, descripcion):
 	return str(codigo_msg) != CODIGO_DUPLICADO and not ("EXISTE" in texto and ("CODIGO" in texto or "NUMEROCONTROL" in texto))
 
 
+def conserva_codigo(rechazado, correccion, ahora):
+	"""Si la corrección de una factura conserva el código y el número del DTE rechazado: mismo tipo, establecimiento y
+	punto de venta, dentro de «Corregir hasta», en el mismo año, y sin que el MH tenga ya el código o el número.
+	rechazado: tipo_dte, establecimiento, punto_de_venta, corregir_hasta, ano, codigo_msg, descripcion_msg;
+	correccion: tipo_dte, establecimiento, punto_de_venta, ano."""
+	mismos = all(rechazado[c] == correccion[c] for c in ("tipo_dte", "establecimiento", "punto_de_venta", "ano"))
+	vigente = bool(rechazado["corregir_hasta"]) and rechazado["corregir_hasta"] >= ahora
+	return mismos and vigente and se_puede_reutilizar(rechazado["codigo_msg"], rechazado["descripcion_msg"])
+
+
 def explicar(texto, codigo, etiqueta):
 	"""(campo en palabras de quien factura, explicación). etiqueta(ruta) traduce la ruta."""
 	rutas = _rutas(texto)

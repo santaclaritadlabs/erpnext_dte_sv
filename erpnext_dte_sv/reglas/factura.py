@@ -95,6 +95,20 @@ def error_al_cancelar(estado_del_dte):
 	}.get(estado_del_dte)
 
 
+BLOQUEA_EL_CIERRE, ESPERA_AL_MH = "bloquea", "espera"
+FUERA_DE_TOLERANCIA = "DTE-FECHA-02"
+
+
+def en_el_cierre_de_caja(estado_del_dte, motivo_espera=None):
+	"""Qué hace una venta con el cierre de caja: lo bloquea si su DTE está rechazado o pendiente fuera de la tolerancia
+	de fecha (nadie lo emitirá sin corregir la venta); solo avisa si todavía espera al MH; None si no afecta."""
+	if estado_del_dte == estados.RECHAZADO or (estado_del_dte, motivo_espera) == (estados.PENDIENTE, FUERA_DE_TOLERANCIA):
+		return BLOQUEA_EL_CIERRE
+	if estado_del_dte in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA):
+		return ESPERA_AL_MH
+	return None
+
+
 def msg_caja_05(ventas):
 	return ("DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
 		f"{', '.join(ventas)}. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a "

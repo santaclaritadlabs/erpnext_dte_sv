@@ -101,10 +101,3 @@ def destinatarios_cambiados(doc):
 		frappe.sendmail(recipients=correos, sender=_cuenta(doc.empresa), subject=f"Cambio en el resumen de integridad DTE – "
 			f"{nombre}", message=f"<p>{escape(texto)}</p>", add_unsubscribe_link=0)
 	datos.avisar(datos.administradores(), "Cambio en los destinatarios del resumen de integridad", texto, EMISOR, doc.name)
-
-
-def error_destinatarios(activo, filas):
-	"""Con la casilla marcada hace falta al menos un destinatario con correo."""
-	if activo and not any(f.get("correo") for f in filas):
-		return "Agrega al menos un destinatario con su correo para enviar el resumen diario de integridad."
-	return None
