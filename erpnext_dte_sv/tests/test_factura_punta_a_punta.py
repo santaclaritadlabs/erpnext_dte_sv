@@ -422,3 +422,37 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 
 		with patch.object(frappe.local, "request", SimpleNamespace(path=archivo.file_url), create=True):
 			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
+
+
+class TestPreciosSinIva(PruebaFactura):
+	"""Precios sin IVA con ERPNext de fábrica: la línea conserva sus decimales y el DTE cuadra con la factura
+	(Manual Funcional XXI; Normativa 7.2 y 7.3)."""
+
+	def setUp(self):
+		super().setUp()
+		# Solo para repetir el artículo de prueba en varias líneas; no cambia cómo redondea ERPNext.
+		self.multiples = frappe.db.get_single_value("Selling Settings", "allow_multiple_items")
+		frappe.db.set_single_value("Selling Settings", "allow_multiple_items", 1)
+		frappe.db.commit()
+
+	def tearDown(self):
+		frappe.db.set_single_value("Selling Settings", "allow_multiple_items", self.multiples)
+		frappe.db.commit()
+		super().tearDown()
+
+	def test_lineas_sin_iva_cuadran_con_erpnext(self):
+		for lineas, precio in ((4, "2.50"), (10, "2.50"), (10, "0.04"), (7, "1.99")):
+			with self.subTest(lineas=lineas, precio=precio):
+				si = factura(rate=float(precio), qty=1)
+				si.items[0].price_list_rate = float(precio)
+				si.disable_rounded_total = 1  # el sitio de pruebas redondea a enteros; el total es el de la factura
+				for _ in range(lineas - 1):
+					si.append("items", frappe.copy_doc(si.items[0]).as_dict())
+				si.taxes[0].included_in_print_rate = 0
+				si.contact_email = "cliente@example.com"
+				si.insert()
+				si.submit()  # la revisión de cuadre corre al validar
+				documento = fe.leer(frappe.db.get_value("DTE", {"documento": si.name}, "documento_validado"))
+				self.assertEqual(documento["resumen"]["totalPagar"], fe.Decimal(str(si.grand_total)))
+				self.assertEqual(len(documento["cuerpoDocumento"]), lineas)
+				frappe.db.rollback()

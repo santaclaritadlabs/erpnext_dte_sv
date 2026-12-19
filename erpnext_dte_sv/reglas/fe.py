@@ -70,10 +70,11 @@ def texto(valor, maximo=None):
 def linea(l, iva_incluido):
 	"""l: {codigo, descripcion, cantidad, unidad, tipo, precio, descuento, importe, tasa, no_sujeta}.
 	precio: precio unitario antes del descuento; descuento: el de la línea, total; importe: el de ERPNext a
-	2 decimales. Sin IVA incluido en el precio, se suma el IVA de la línea a los tres."""
+	2 decimales. Sin IVA incluido en el precio, se suma el IVA de la línea a los tres y la venta conserva sus decimales
+	(Manual Funcional: solo el resumen va a 2 decimales). Ejemplo: 2.50 + IVA = 2.825."""
 	gravada = l["tasa"] == TASA_IVA
 	factor = 1 + TASA_IVA / 100 if gravada and not iva_incluido else Decimal(1)
-	venta = r(l["importe"] * factor)
+	venta = r(l["importe"] * factor, OCHO)
 	no_sujeta = not gravada and bool(l.get("no_sujeta"))
 	codigo = l.get("codigo") or None
 	return {

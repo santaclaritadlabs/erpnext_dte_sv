@@ -339,3 +339,13 @@ def test_fijos_coinciden_con_el_armado():
 	d = json.loads(fe.compacto(doc([l(113)])))
 	for campo in ("version", "tipoDte", "tipoModelo", "tipoOperacion", "tipoMoneda"):
 		assert d["identificacion"][campo] == fe.FIJOS[campo][0]
+
+
+def test_precios_sin_iva_conservan_los_decimales_de_la_linea():
+	"""Cuatro líneas de 2.50 sin IVA: 2.825 cada una y 11.30 en el resumen, como ERPNext (10.00 + 1.30)."""
+	lineas = [l(precio="2.50", importe="2.50") for _ in range(4)]
+	cuerpo, resumen = fe.calcular(lineas, False)
+	assert [c["ventaGravada"] for c in cuerpo] == [D("2.825")] * 4
+	assert resumen["totalGravada"] == resumen["montoTotalOperacion"] == D("11.30")
+	assert resumen["totalIva"] == D("1.30")
+	assert fe.error_cuadre(resumen["montoTotalOperacion"], D("11.30")) is None
