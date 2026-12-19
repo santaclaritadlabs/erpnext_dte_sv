@@ -164,8 +164,10 @@ def validar_documento(doc, method=None):
 	datos.error(factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company))
 	datos.error(factura.error_inactivo("El establecimiento", est.get("codigo_mh"), est.get("activo")))
 	pdv = frappe.db.get_value(
-		"Punto de Venta DTE", doc.dte_punto_venta, ["establecimiento", "codigo_mh", "activo"], as_dict=True
+		"Punto de Venta DTE", doc.dte_punto_venta,
+		["establecimiento", "codigo_mh", "activo", "impresion_dte", "maximo_items_ticket"], as_dict=True,
 	) or {}
+	datos.error(fe.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items)))
 	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
 	datos.error(factura.error_punto_de_venta_de_otro_establecimiento(
 		doc.dte_punto_venta, pdv.get("establecimiento"), doc.dte_establecimiento, pdv.get("codigo_mh"), est.get("codigo_mh")
@@ -175,6 +177,15 @@ def validar_documento(doc, method=None):
 		doc.dte_punto_venta, del_perfil, doc.pos_profile,
 		del_perfil and frappe.db.get_value("Punto de Venta DTE", del_perfil, "codigo_mh"),
 	))
+
+
+@frappe.whitelist()
+def tope_de_items(pos_profile):
+	"""Tope de ítems por venta de la caja, para que la pantalla de punto de venta no agregue más; 0 sin tope de ticket."""
+	frappe.has_permission("POS Profile", "read", pos_profile, throw=True)
+	pdv = datos.punto_de_venta_del_perfil(pos_profile)
+	v = pdv and frappe.db.get_value("Punto de Venta DTE", pdv, ["impresion_dte", "maximo_items_ticket"], as_dict=True)
+	return fe.tope_de_items(v.impresion_dte, v.maximo_items_ticket) if v and v.impresion_dte == fe.TICKET else 0
 
 
 def antes_de_validar_documento(doc, method=None):

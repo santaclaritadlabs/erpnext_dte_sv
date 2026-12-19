@@ -40,6 +40,9 @@ UMBRAL_IDENTIFICACION = Decimal(25000)  # Código Tributario art. 119-G, Decreto
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
+TICKET = "Ticket 80 mm"
+TOPE_TICKET = 300  # ítems por venta en un punto de venta con ticket, si el técnico no pone otro
+TOPE_TICKET_MAXIMO = 1000
 MAX_DIAS = 999
 MAX_DESCRIPCION = 1500
 MAX_REFERENCIA = 50
@@ -482,3 +485,22 @@ def msg_fecha_02(emision):
 
 def dias_de_plazo(fecha, vencimiento):
 	return (vencimiento - fecha).days if vencimiento else 0
+
+
+def tope_de_items(impresion, tope):
+	"""Ítems que acepta una venta del punto de venta: su tope con ticket (300 si no tiene) o el máximo del MH."""
+	return (tope or TOPE_TICKET) if impresion == TICKET else MAX_ITEMS
+
+
+def error_tope_ticket(impresion, tope, items):
+	"""DTE-FE-09: el ticket de 80 mm es para la caja; una venta con más ítems que su tope no se acepta."""
+	tope = tope_de_items(impresion, tope)
+	if impresion == TICKET and items > tope:
+		return f"DTE-FE-09: Esta venta llegó a {tope} ítems. Cobra esta venta y continúa con una nueva."
+	return None
+
+
+def error_tope_fuera_de_rango(impresion, tope):
+	if impresion == TICKET and not 1 <= tope <= TOPE_TICKET_MAXIMO:
+		return f"El máximo de ítems por venta va de 1 a {TOPE_TICKET_MAXIMO}."
+	return None

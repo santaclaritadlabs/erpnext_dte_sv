@@ -73,7 +73,30 @@
 		};
 		return true;
 	};
-	if (!instalar()) {
-		const t = setInterval(() => instalar() && clearInterval(t), 300);
+	// Tope de ítems del ticket (DTE-FE-09): al llegar, la caja no agrega otra línea; cambiar cantidades sí se permite.
+	const topes = {};
+	const tope = (perfil) =>
+		(topes[perfil] ??= frappe.xcall("erpnext_dte_sv.eventos.tope_de_items", { pos_profile: perfil }).catch(() => 0));
+	const instalar_tope = () => {
+		const Caja = erpnext.PointOfSale && erpnext.PointOfSale.Controller;
+		if (!Caja || Caja.prototype.__dte) return !!Caja;
+		const original = Caja.prototype.on_cart_update;
+		Caja.prototype.__dte = true;
+		Caja.prototype.on_cart_update = async function (args) {
+			const nueva = args && args.item && $.isEmptyObject(this.get_item_from_frm(args.item));
+			const maximo = nueva && this.frm.doc.pos_profile ? await tope(this.frm.doc.pos_profile) : 0;
+			const lineas = (this.frm.doc.items || []).filter((i) => i.item_code).length;
+			if (maximo && lineas >= maximo) {
+				frappe.msgprint({ indicator: "orange", title: __("Venta completa"), message: __(
+					"Esta venta llegó a {0} ítems. Cobra esta venta y continúa con una nueva.", [maximo]) });
+				return;
+			}
+			return original.call(this, args);
+		};
+		return true;
+	};
+	const listo = () => instalar() & instalar_tope();
+	if (!listo()) {
+		const t = setInterval(() => listo() && clearInterval(t), 300);
 	}
 })();

@@ -99,7 +99,8 @@ def valores(empresa=None):
 			("Tolerancia de fecha", f"{fe.TOLERANCIA.days} día; {int(fe.TOLERANCIA_FIN_DE_PERIODO.seconds / 60)} min el último "
 				"día del período"),
 			("Corrección de un rechazo", f"{int(respuesta.PLAZO_CORRECCION.total_seconds() // 3600)} h"),
-			("Máximo de ítems", str(fe.MAX_ITEMS)),
+			("Máximo de ítems", f"{fe.MAX_ITEMS} en carta; en ticket, el de cada punto de venta ({fe.TOPE_TICKET} por omisión, "
+				f"de 1 a {fe.TOPE_TICKET_MAXIMO})"),
 			("Aviso de reloj desfasado (DTE-HORA-01)", f"{int(respuesta.DESFASE_RELOJ.total_seconds() // 60)} min"),
 			("Plazo máximo de un crédito", f"{fe.MAX_DIAS} días"),
 			("Espera del sello en la pantalla de punto de venta", "15 s"),

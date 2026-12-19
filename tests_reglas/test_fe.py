@@ -349,3 +349,24 @@ def test_precios_sin_iva_conservan_los_decimales_de_la_linea():
 	assert resumen["totalGravada"] == resumen["montoTotalOperacion"] == D("11.30")
 	assert resumen["totalIva"] == D("1.30")
 	assert fe.error_cuadre(resumen["montoTotalOperacion"], D("11.30")) is None
+
+
+def test_tope_de_items_del_ticket():
+	assert fe.tope_de_items("Ticket 80 mm", None) == 300
+	assert fe.tope_de_items("Ticket 80 mm", 5) == 5
+	assert fe.tope_de_items("Carta", 5) == 2000
+	assert fe.error_tope_ticket("Ticket 80 mm", 3, 3) is None
+	assert fe.error_tope_ticket("Ticket 80 mm", 3, 4) == (
+		"DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva.")
+	assert fe.error_tope_ticket("Ticket 80 mm", None, 301).startswith("DTE-FE-09: Esta venta llegó a 300 ")
+	assert fe.error_tope_ticket("Ticket 80 mm", None, 300) is None
+	assert fe.error_tope_ticket("Carta", 3, 2000) is None
+	assert fe.error_tope_ticket(None, 3, 4) is None
+
+
+def test_tope_fuera_de_rango():
+	for tope in (1, 1000):
+		assert fe.error_tope_fuera_de_rango("Ticket 80 mm", tope) is None
+	for tope in (0, 1001):
+		assert fe.error_tope_fuera_de_rango("Ticket 80 mm", tope) == "El máximo de ítems por venta va de 1 a 1000."
+	assert fe.error_tope_fuera_de_rango("Carta", 0) is None

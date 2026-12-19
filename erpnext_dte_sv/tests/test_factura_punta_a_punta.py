@@ -474,3 +474,67 @@ class TestPreciosSinIva(PruebaFactura):
 				self.assertEqual(documento["resumen"]["totalPagar"], fe.Decimal(str(si.grand_total)))
 				self.assertEqual(len(documento["cuerpoDocumento"]), lineas)
 				frappe.db.rollback()
+
+
+class TestTopeTicket(PruebaFactura):
+	"""Tope de ítems por venta en los puntos de venta con ticket de 80 mm (ESP-007, DTE-FE-09)."""
+
+	def setUp(self):
+		super().setUp()
+		self.multiples = frappe.db.get_single_value("Selling Settings", "allow_multiple_items")
+		frappe.db.set_single_value("Selling Settings", "allow_multiple_items", 1)
+		frappe.db.commit()
+
+	def tearDown(self):
+		frappe.db.set_single_value("Selling Settings", "allow_multiple_items", self.multiples)
+		frappe.db.commit()
+		super().tearDown()
+
+	def con_items(self, n):
+		si = factura(qty=1)
+		si.dte_punto_venta = self.pdv.name
+		for _ in range(n - 1):
+			si.append("items", frappe.copy_doc(si.items[0]).as_dict())
+		return si
+
+	def test_viene_en_300_y_va_de_1_a_1000(self):
+		self.assertEqual(self.pdv.maximo_items_ticket, 300)
+		for valor in (0, 1001):
+			pdv = frappe.get_doc("Punto de Venta DTE", self.pdv.name)
+			pdv.update({"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": valor})
+			with self.assertRaises(frappe.ValidationError) as cm:
+				pdv.save()
+			self.assertIn("de 1 a 1000", mensaje(cm))
+		pdv = frappe.get_doc("Punto de Venta DTE", self.pdv.name)
+		pdv.update({"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 1000})
+		pdv.save()
+
+	def test_solo_el_system_manager_lo_cambia(self):
+		campo = frappe.get_meta("Punto de Venta DTE").get_field("maximo_items_ticket")
+		escriben = {p.role for p in frappe.get_meta("Punto de Venta DTE").permissions
+			if p.permlevel == campo.permlevel and p.write}
+		self.assertEqual(escriben, {"System Manager"})
+
+	def test_ticket_con_mas_items_que_el_tope_no_se_acepta(self):
+		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 3})
+		self.con_items(3).insert()
+		with self.assertRaises(frappe.ValidationError) as cm:
+			self.con_items(4).insert()
+		self.assertIn("DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva.", mensaje(cm))
+
+	def test_carta_no_tiene_tope_de_ticket(self):
+		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Carta", "maximo_items_ticket": 3})
+		self.con_items(4).insert()
+
+	def test_la_caja_conoce_su_tope(self):
+		from erpnext.accounts.doctype.pos_profile.test_pos_profile import make_pos_profile
+
+		from erpnext_dte_sv import eventos
+
+		perfil = make_pos_profile().name
+		self.addCleanup(lambda: (frappe.delete_doc("POS Profile", perfil, force=1), frappe.db.commit()))
+		frappe.db.set_value("Punto de Venta DTE", self.pdv.name,
+			{"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 5, "pos_profile": perfil})
+		self.assertEqual(eventos.tope_de_items(perfil), 5)
+		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, "impresion_dte", "Carta")
+		self.assertEqual(eventos.tope_de_items(perfil), 0)

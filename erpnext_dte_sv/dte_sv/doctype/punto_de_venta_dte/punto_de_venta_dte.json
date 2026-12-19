@@ -21,6 +21,7 @@
   "columna_ajustes",
   "qr_ticket",
   "corte_ticket",
+  "maximo_items_ticket",
   "seccion_usuarios",
   "usuarios",
   "titulo"
@@ -158,6 +159,17 @@
    "options": "4\n10\n20",
    "default": "10",
    "description": "Súbelo si la cuchilla corta sobre la leyenda o el texto del final.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "maximo_items_ticket",
+   "fieldtype": "Int",
+   "label": "Máximo de ítems por venta",
+   "default": "300",
+   "non_negative": 1,
+   "depends_on": "eval:doc.impresion_dte=='Ticket 80 mm'",
+   "mandatory_depends_on": "eval:doc.impresion_dte=='Ticket 80 mm'",
+   "description": "Solo con ticket de 80 mm. Al llegar a este número, la caja y la factura no aceptan otro ítem y piden cobrar la venta y seguir en una nueva. De 1 a 1000.",
    "permlevel": 1
   },
   {
