@@ -11,6 +11,7 @@ from pathlib import Path
 
 import jsonschema
 
+from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -109,7 +110,7 @@ GUARDAR, REENVIAR, CONTINGENCIA, DETENER = "guardar", "reenviar", "contingencia"
 def siguiente_paso(consulta, envios):
 	"""Después de una consulta: «guardar» si el MH tiene el DTE (sellado o rechazado), «detener» si rechazó las
 	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia»."""
-	if consulta in ("Procesado", "Rechazado"):
+	if consulta in (estados.PROCESADO, estados.RECHAZADO):
 		return GUARDAR
 	if consulta == "Token":
 		return DETENER
@@ -130,14 +131,18 @@ def mh_responde(http, cuerpo, token_rechazado=False):
 	return str(cuerpo.get("estado")).upper() in ("PROCESADO", "RECHAZADO") or no_lo_tiene(cuerpo)
 
 
+# decision_004: el 004 vale como rechazo, o la consulta no respondió y hay que repetirla.
+REAL_004, POR_CONFIRMAR_004 = "real", "por confirmar"
+
+
 def decision_004(consulta, cuerpo):
 	"""Rechazo por repetido (004): qué dice la consulta. «Procesado» = el MH lo tenía sellado; «Rechazado» = lo tiene
 	rechazado; «real» = no lo tiene (999), el 004 vale; «por confirmar» = la consulta no respondió."""
-	if consulta in ("Procesado", "Rechazado"):
+	if consulta in (estados.PROCESADO, estados.RECHAZADO):
 		return consulta
 	if no_lo_tiene(cuerpo):
-		return "real"
-	return "por confirmar"
+		return REAL_004
+	return POR_CONFIRMAR_004
 
 
 # --- Evento de Contingencia (Anexo V; esquema contingencia-schema-v4.json) ---
@@ -192,6 +197,10 @@ def problemas_evento(documento):
 
 
 RECIBIDO, RECHAZADO, SIN_RESPUESTA = "Recibido", "Rechazado", "Sin respuesta"
+# Estados de un Lote DTE y resultado de un DTE que la consulta del lote no trajo.
+LOTE_ENVIADO, LOTE_RECIBIDO, LOTE_SIN_RESPUESTA, LOTE_RECHAZADO, LOTE_CONSULTADO = (
+	"Enviado", "Recibido por el MH", "Envío sin respuesta", "Rechazado completo", "Consultado")
+SIN_RESULTADO = "Sin resultado"
 
 
 def clasificar_evento(http, cuerpo):
@@ -269,7 +278,7 @@ def estado_resumen(estados_eventos, detenida):
 	"""El estado de una contingencia terminada que se informa: el más grave de sus eventos."""
 	if detenida:
 		return DETENIDA
-	if "Rechazado" in estados_eventos:
+	if estados.RECHAZADO in estados_eventos:
 		return EVENTO_RECHAZADO
 	return ENVIANDO
 

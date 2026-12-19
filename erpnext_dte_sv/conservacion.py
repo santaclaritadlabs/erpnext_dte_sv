@@ -13,6 +13,7 @@ from frappe.utils import add_days, getdate, now_datetime
 from erpnext_dte_sv import bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas.correlativo import ZONA_SV
+from erpnext_dte_sv.reglas.estados import CONECTOR
 
 DT = "DTE"
 EMISOR = "Emisor DTE"
@@ -289,7 +290,7 @@ def copiar(nombre=None, empresa=None):
 	copiar_bitacora(empresa, s3, bucket, nit)
 	if filas:
 		bitacora.anotar("Copia externa", empresa, nombre, "Correcto" if not fallidos else "Error",
-			{"copiados": copiados, "fallidos": fallidos, "almacenamiento": bucket}, "Conector")
+			{"copiados": copiados, "fallidos": fallidos, "almacenamiento": bucket}, CONECTOR)
 	contadores(empresa, ultimo_error and reglas.explicar_error(ultimo_error[0], bucket) + f" ({ultimo_error[0]})")
 	frappe.db.commit()
 

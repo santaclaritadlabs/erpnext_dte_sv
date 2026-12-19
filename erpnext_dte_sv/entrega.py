@@ -7,7 +7,17 @@ import frappe
 from frappe.utils import now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
-from erpnext_dte_sv.registro import CONTINGENCIA, DT, EVENTO, PROCESADO, escribir, jws_vigente
+from erpnext_dte_sv.registro import (
+	CONECTOR,
+	CONTINGENCIA,
+	DT,
+	EVENTO,
+	PROCESADO,
+	RECHAZADO,
+	VIGENTE_ORIGINAL,
+	escribir,
+	jws_vigente,
+)
 from erpnext_dte_sv.reglas import acciones
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as reglas_rg
@@ -80,12 +90,12 @@ def _nota(dte):
 	if dte.estado == CONTINGENCIA:
 		return rc.NOTA_SIN_SELLO
 	if dte.contingencia:
-		vigente_original = dte.documento_vigente == "Original" and conservacion.existe(dte.name,
+		vigente_original = dte.documento_vigente == VIGENTE_ORIGINAL and conservacion.existe(dte.name,
 			f"{dte.name}-contingencia.jws")
 		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
 	anterior = frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
 	previo = anterior and frappe.db.get_value(DT, {"documento_tipo": dte.documento_tipo, "documento": anterior,
-		"estado": "Rechazado", "contingencia": ["is", "set"]}, ["numero_control", "fecha_emision"], as_dict=True)
+		"estado": RECHAZADO, "contingencia": ["is", "set"]}, ["numero_control", "fecha_emision"], as_dict=True)
 	if previo:
 		return (f"Este DTE reemplaza al DTE {previo.numero_control} del {previo.fecha_emision:%d/%m/%Y}, que el Ministerio "
 			"de Hacienda rechazó.")
@@ -141,7 +151,7 @@ def revisar_constancias():
 def _sin_representacion(dte, nombre, motivo):
 	"""El PDF no se pudo generar: queda a la vista, se anota y se avisa una vez; la revisión de cada 5 minutos reintenta."""
 	escribir(nombre, estado_entrega=SIN_RG)
-	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario="Conector",
+	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario=CONECTOR,
 		detalle={"error": motivo[:500]})
 	if dte.estado_entrega != SIN_RG:
 		texto = (f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
