@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.2.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. Las demás siguen pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.3.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -44,6 +44,8 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td>R6. Plazos de invalidación</td><td>El plazo de invalidación es configurable hasta que se confirme cuál aplica el MH; la Fecha del Evento debe ser la misma que la de generación para CCFE, NRE, NCE, NDE, CRE, CLE, DCLE y CDE.</td><td>RF-016, RF-122</td><td>PMH-12, 14, 15</td></tr>
 <tr><td>R7. Invalidar un DTE emitido en contingencia</td><td>Un DTE de contingencia solo se invalida después de obtener su sello; la invalidación queda en cola desde que se pide y se transmite en cuanto llega el sello.</td><td>RF-121, RF-136</td><td>PMH-14, 15, 16, 17</td></tr>
 <tr><td>R8. Prueba de conexión</td><td>Durante una contingencia el conector intenta conectar con el MH al menos cada 15 minutos, sin provocar el bloqueo del usuario API.</td><td>RF-131, RNF-013, RNF-017</td><td>PMH-13</td></tr>
+<tr><td>R9. Rechazo por repetido</td><td>Si el MH rechaza un envío con el código 004, el conector consulta el DTE antes de darlo por rechazado; si el MH lo tiene sellado, vale ese sello.</td><td>RNF-021; <a href="reintentos-y-contingencia.html#repetido">ESP-008</a></td><td>PMH-23, 24</td></tr>
+<tr><td>R10. Forma del evento</td><td>Un evento por punto de venta, varios si pasa de 1000 DTE; período desde la emisión más antigua; el evento corregido conserva su código.</td><td>RF-132; <a href="reintentos-y-contingencia.html#evento">ESP-008</a></td><td>PMH-20, 22, 25, 26, 27, 28</td></tr>
 </tbody>
 </table>
 
@@ -70,6 +72,14 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-17">PMH-17</a></td><td>DTE de contingencia omitido en el evento</td><td>R7</td><td>Ninguno (documental)</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-13">PMH-13</a></td><td>Llamada de prueba de conexión cada 15 minutos</td><td>R8</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-20">PMH-20</a></td><td>Evento de Contingencia enviado dos veces</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-22">PMH-22</a></td><td>Evento con códigos de establecimiento y punto de venta del MH</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-23">PMH-23</a></td><td>Reenvío en línea de un DTE ya sellado</td><td>R9</td><td>Reintentos</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-24">PMH-24</a></td><td>DTE ya sellado en un segundo lote</td><td>R9</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-25">PMH-25</a></td><td>Período del evento que cruza la medianoche</td><td>R3, R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-26">PMH-26</a></td><td>Evento con inicio de más de 24 horas</td><td>R3, R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-27">PMH-27</a></td><td>Dos eventos del mismo punto de venta y el mismo período</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-28">PMH-28</a></td><td>Evento corregido con el mismo código</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
 </tbody>
 </table>
@@ -419,6 +429,78 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. Hay límite de frecuencia</td><td>Se espacia la prueba al mínimo que permita el MH sin bajar de lo que pide la Normativa; si no es posible, se consulta al MH.</td><td>RF-131 y arquitectura (frecuencia de la tarea programada).</td></tr>
 </tbody>
 </table>
+</section>
+
+<h2>Pruebas de reintentos y contingencia (ESP-008)</h2>
+<p>Estas pruebas salen de la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a>. Todas usan facturas (FE versión 2) con los campos de contingencia <code>tipoModelo</code> 2, <code>tipoOperacion</code> 2, <code>tipoContingencia</code> 1 y <code>motivoContin</code> null, eventos con el esquema v4 y lotes con versión 2.</p>
+
+<section class="prueba" id="pmh-20">
+<h3>PMH-20 · Evento de Contingencia enviado dos veces</h3>
+<p><strong>Objetivo.</strong> Saber qué responde el MH si recibe dos veces el mismo evento firmado, con el mismo código de generación del evento. Es lo que haría el conector si el primer envío del evento quedó sin respuesta.</p>
+<p><strong>Pasos.</strong> Enviar un evento válido hasta obtener su sello; enviar otra vez el mismo documento firmado.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Rechazo o el mismo sello, sin dañar el primero</td><td>El conector reenvía el mismo evento firmado cuando el envío anterior quedó sin respuesta.</td><td>ESP-008: regla del rechazo de un evento repetido.</td></tr>
+<tr><td class="r">B. Otro resultado</td><td>Se busca cómo consultar un evento antes de reenviarlo.</td><td>ESP-008, fila «Sin respuesta» del evento.</td></tr>
+</tbody>
+</table>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El primer envío quedó RECIBIDO con sello. El reenvío: HTTP 200, <code>estado</code> RECHAZADO, sin <code>codigoMsg</code>, observaciones «Ya existe envento de contingencia para codigo generacion: &lt;código del propio evento&gt;» y «Error de validacion». El lote siguiente se procesó normal. Como no hay un servicio para consultar un evento, el conector reconoce este caso porque la observación cita el código del propio evento, y entonces da el evento por recibido sin sello guardado (<a href="reintentos-y-contingencia.html#evento-repetido">ESP-008</a>). En PMH-28 el mismo texto citó otro código, porque el rechazo se debía a un DTE ya informado en otro evento.</p>
+</section>
+
+<section class="prueba" id="pmh-22">
+<h3>PMH-22 · Evento con códigos de establecimiento y punto de venta del MH</h3>
+<p><strong>Objetivo.</strong> En PMH-04 a 06 el evento llevó <code>codEstableMH</code> y <code>codPuntoVentaMH</code> en null. Confirmar que el MH sella un evento con esos códigos llenos y el responsable del establecimiento, y que el lote acepta DTE cuyo número de control lleva esos mismos códigos. Probar también un evento con DTE de dos puntos de venta.</p>
+<table>
+<thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
+<tbody>
+<tr><td class="r">A. Evento y lote sellados</td><td>Se confirma un evento por punto de venta.</td><td>Nada.</td></tr>
+<tr><td class="r">B. Rechazo</td><td>Se ajusta cómo se agrupan los DTE en eventos.</td><td>ESP-008, Evento de Contingencia.</td></tr>
+</tbody>
+</table>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El evento con <code>codEstableMH</code>, <code>codPuntoVentaMH</code> y el responsable del establecimiento llenos se selló sin observaciones, y el lote procesó los DTE cuyo número de control lleva esos mismos códigos. No cambia ninguna regla.</p>
+</section>
+
+<section class="prueba" id="pmh-23">
+<h3>PMH-23 · Reenvío en línea de un DTE ya sellado</h3>
+<p><strong>Objetivo.</strong> Saber qué responde el MH cuando recibe otra vez un DTE que ya selló, como pasaría si la respuesta del primer envío se perdió y el conector lo reenvió.</p>
+<p><strong>Pasos.</strong> Transmitir una FE hasta obtener su sello; reenviar el mismo documento firmado; reenviar una firma nueva del mismo JSON; consultar el DTE después de cada envío.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> Los dos reenvíos: HTTP 400, <code>estado</code> RECHAZADO, <code>codigoMsg</code> 004, <code>clasificaMsg</code> 11, «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR», sin sello ni observaciones. La consulta siguió dando PROCESADO con el sello y la fecha de procesamiento del primer envío. El código 004 también se usa para un número de control repetido con otro código de generación, así que el conector consulta ante cualquier 004 (R9).</p>
+</section>
+
+<section class="prueba" id="pmh-24">
+<h3>PMH-24 · DTE ya sellado en un segundo lote</h3>
+<p><strong>Objetivo.</strong> Lo mismo que PMH-23, pero dentro de un lote de contingencia: el caso de un lote cuya respuesta se perdió y se volvió a armar.</p>
+<p><strong>Pasos.</strong> Emitir dos FE en contingencia, informarlas en un evento, enviarlas en un lote hasta que se sellen; enviarlas otra vez en un lote nuevo y consultar ese lote y cada DTE.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El segundo lote se recibió (HTTP 200, RECIBIDO); en su consulta, los dos DTE salieron en <code>rechazados</code> con el mismo 004 de PMH-23. La consulta de cada DTE siguió dando PROCESADO con su sello original. En pruebas, los dos lotes tuvieron resultado en la primera consulta, 5 segundos después del envío.</p>
+</section>
+
+<section class="prueba" id="pmh-25">
+<h3>PMH-25 · Período del evento que cruza la medianoche</h3>
+<p><strong>Objetivo.</strong> El Anexo V, campo 40 (p. 126), dice «Hora fin debe ser mayor que la hora inicio». Saber si el MH lo aplica solo a la hora, lo que rechazaría toda contingencia nocturna.</p>
+<p><strong>Pasos.</strong> Evento con inicio el 17/12/2026 a las 23:50 y fin el 18/12/2026 a las 00:10, con una FE emitida a las 23:55; con el evento sellado, enviarla en un lote.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El evento se selló («Evento recibido») y la FE se procesó en el lote. El MH compara fecha y hora juntas: una contingencia nocturna se informa con un solo período.</p>
+</section>
+
+<section class="prueba" id="pmh-26">
+<h3>PMH-26 · Evento con inicio de más de 24 horas</h3>
+<p><strong>Objetivo.</strong> PMH-06 llegó a 24 horas. Confirmar que el MH acepta un inicio más antiguo, del que dependen las contingencias de más de un día.</p>
+<p><strong>Pasos.</strong> Evento con inicio el 16/12/2026 a las 20:00 y fin el 18/12/2026, con una FE emitida el 16/12 a las 20:30; enviarla en un lote.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> Evento sellado con un inicio unas 50 horas anterior al envío; la FE de dos días antes se procesó sin observaciones. En el ambiente de pruebas el MH no revisó la antigüedad de la fecha de emisión de un DTE de contingencia.</p>
+</section>
+
+<section class="prueba" id="pmh-27">
+<h3>PMH-27 · Dos eventos del mismo punto de venta y el mismo período</h3>
+<p><strong>Objetivo.</strong> Un evento informa como máximo 1000 DTE. Saber si un punto de venta con más DTE puede informarlos en varios eventos con el mismo período.</p>
+<p><strong>Pasos.</strong> Dos FE en contingencia (A y B); un evento con A y otro con B, con los mismos datos de establecimiento, punto de venta y período; un lote con las dos.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El MH selló los dos eventos y procesó A y B en el mismo lote.</p>
+</section>
+
+<section class="prueba" id="pmh-28">
+<h3>PMH-28 · Evento corregido con el mismo código</h3>
+<p><strong>Objetivo.</strong> La NCT 10 pide que los documentos y eventos corregidos conserven su código de generación. Confirmar que el MH sella un evento corregido con el código del evento rechazado.</p>
+<p><strong>Pasos.</strong> Evento que informa una FE nueva y un DTE ya informado en otro evento, para que el MH lo rechace; evento corregido con solo la FE nueva y el mismo código de generación; con el evento sellado, enviar la FE en un lote.</p>
+<p><strong>Resultado observado (18 dic 2026): A.</strong> El primer evento se rechazó: HTTP 200, <code>estado</code> RECHAZADO, <code>mensaje</code> «Validaciones no superadas», observaciones «Ya existe envento de contingencia para codigo generacion: …» (con esa errata del MH) y «Error de validacion». El evento corregido con el mismo código se selló, y la FE se procesó en el lote. Un rechazo no gasta el código del evento. El texto del rechazo es distinto del de PMH-05, que salió por informar un DTE ya sellado; por eso el conector reconoce el rechazo por <code>estado</code>, no por el texto.</p>
 </section>
 
 <h2>Prueba de cambio de año</h2>

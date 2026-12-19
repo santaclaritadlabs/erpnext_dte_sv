@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: reintentos y contingencia · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:520px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-008</p>
+<h1>Reintentos y contingencia</h1>
+<p class="nota"><strong>Versión 1.0, aprobada el 19 de diciembre de 2026.</strong> Es la cuarta parte del conector que se construye. Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005), la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006) y la <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Con esta parte, una factura no se queda esperando cuando el MH no responde. El conector consulta y reenvía el DTE como pide el Manual Tecnológico; si el MH sigue sin responder, entra en contingencia, entrega al cliente el DTE firmado sin sello y sigue facturando. Cuando el MH vuelve, informa los DTE en un Evento de Contingencia, los transmite por lote, guarda el sello de cada uno y entrega al cliente la versión con sello, dentro de los plazos de la Normativa.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-010, RF-011 (orden dentro del lote), RF-013 (entrega sin sello y con sello), RF-014, RF-019 (consulta automática), RF-130 a RF-138, RNF-017, RNF-020 a RNF-024, RNF-030, RNF-031, RNF-052, RNF-097, RNF-098.</dd>
+<dt>Se basa en</dt><dd><a href="app-y-configuracion.html">ESP-005</a> (Emisor DTE, establecimientos, puntos de venta), <a href="firma-y-autenticacion.html">ESP-006</a> (firma, token, bloqueo por credenciales, sitio autorizado), <a href="factura-punta-a-punta.html">ESP-007</a> (registro DTE, trabajo de emisión, archivos, bitácora, representación gráfica, entrega, avisos), las secuencias de <a href="../04-secuencias/reintentos-y-consulta.html">reintentos y consulta</a> y de <a href="../04-secuencias/contingencia.html">contingencia</a>, y las pruebas en el MH de <a href="pruebas-ambiente-mh.html">ESP-001</a>.</dd>
+<dt>Fuentes del MH</dt><dd>Normativa de Cumplimiento v2.0 (NCT) 6.3, 9, 10, 11.2, 13.2 y Anexo V (Evento de Contingencia); Manual Tecnológico v2.0 (MT) 3.2, 3.3, 3.4, 4.2.2 (recepción por lote), 4.3.1 (consulta), 4.3.2 (consulta de lote) y 4.4 (evento de contingencia); Manual Funcional v2.0 (MF) VIII; esquema <code>contingencia-schema-v4.json</code> y Catálogos v1.1 (CAT-005 tipo de contingencia, CAT-022 tipo de documento de identificación).</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Consulta de un código que el MH no tiene, regeneración con el mismo código y número, rechazo del evento que informa un código ya sellado, inicio de la contingencia hasta unas 50 horas antes del evento, período que cruza la medianoche, varios eventos del mismo punto de venta, evento corregido con el mismo código, evento con los códigos del MH y el responsable, reenvío de un DTE o de un evento ya sellados, y la forma del evento, del lote y de la consulta de lote (ver <a href="#verificado">Lo que ya se comprobó</a>).</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16, como las partes anteriores.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: con la conexión al MH cortada a propósito, las facturas siguen validándose y el cliente recibe su DTE sin sello; al restaurar la conexión, el conector transmite el evento y el lote solo y todos los DTE quedan sellados dentro de plazo.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte</th></tr></thead>
+<tbody>
+<tr><td>Política de reintentos del MT 3.3: consulta por código de generación antes de reenviar, como máximo dos reenvíos del mismo documento firmado y una consulta final, para el envío normal y para el envío que se cortó por un fallo del propio conector.</td><td>—</td></tr>
+<tr><td>Paso automático a contingencia al agotar los reintentos, e inicio manual por un administrador DTE en los casos que el conector no detecta.</td><td>—</td></tr>
+<tr><td>Emisión durante la contingencia: DTE nuevos con modelo diferido y tipo de transmisión 2, y regeneración única del DTE que agotó los reintentos (RNF-023). Entrega al cliente sin sello, por correo o impresa.</td><td>Entrega por WhatsApp Business o enlace de descarga (parte posterior), como en ESP-007.</td></tr>
+<tr><td>Prueba de conexión periódica mientras dura la contingencia, y fin automático al volver el servicio.</td><td>—</td></tr>
+<tr><td>Informe técnico cuando la contingencia supera tres días: aviso, formato imprimible y confirmación antes del evento (RF-134). El conector no presenta el informe: lo presenta la empresa ante el MH.</td><td>—</td></tr>
+<tr><td>Una contingencia por emisor y ambiente, que se informa con un Evento de Contingencia por punto de venta. Consulta previa, lotes de hasta 100 DTE, consulta de cada lote y entrega de la versión con sello.</td><td>Lotes de facturación cíclica con horario de recepción (RNF-025): no son contingencia; llegan cuando un emisor los pida.</td></tr>
+<tr><td>Plazos de 24 horas (evento y corrección del evento) y 72 horas (lotes), avisos antes de vencer, detención al vencer y registro de la prórroga que autorice el MH (RF-138).</td><td>Plazos en días hábiles de invalidación, retorno y notas (RF-016, RF-122): parte de invalidación.</td></tr>
+<tr><td>Las reglas de contingencia para la factura (01), único tipo que emite el conector hasta ahora. Las reglas se escriben para cualquier tipo: la lista de tipos que admiten contingencia viaja con el conector.</td><td>Los tipos que no admiten contingencia (CLE, DCLE, CDE) y el orden entre documentos que se refieren a otros: llegan con esos tipos (parte f). Invalidar un DTE emitido en contingencia: parte de invalidación.</td></tr>
+<tr><td>Campos nuevos del responsable del establecimiento, que el evento exige.</td><td>—</td></tr>
+<tr><td>El fin de cada contingencia (fecha y hora) y el enlace de cada DTE a su contingencia, que la invalidación necesita.</td><td>La invalidación (ESP-009): qué pasa si alguien pide invalidar durante una contingencia, la cola de invalidaciones y su plazo de 24 horas desde el fin de la contingencia (RF-136; NCT 9, cuadro 5), y si el evento de invalidación se firma durante la contingencia o después. ESP-009 contará sus 24 horas desde el campo «Fin» del registro Contingencia DTE al que enlaza cada DTE.</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción.</strong> El ambiente Producción se usa cuando estén construidas también la invalidación, los demás tipos de DTE y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>El mapa sigue una venta durante una caída del MH. Ejemplo: a las 10:00 el MH deja de responder. Una cajera valida una factura de USD 11.30; el conector envía el DTE y no recibe respuesta. Consulta al MH si lo recibió y lo reenvía dos veces; nadie responde. A las 10:01 el conector inicia una contingencia, vuelve a firmar ese DTE con los datos de contingencia y lo entrega al cliente sin sello. Las ventas siguientes se emiten directamente en contingencia, en segundos. A las 14:00 el MH vuelve: el conector informa todos esos DTE en un Evento de Contingencia, los envía en lotes y, al recibir el sello de cada uno, envía al cliente la versión con sello. Cada caja del mapa lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. El MH no responde a un DTE"] --> B["2. El conector consulta y reenvía, hasta dos veces"]
+  B --> C{"3. ¿Respondió
+el MH?"}
+  C -- "Sí" --> C1["Sigue como siempre: sellado o rechazado"]
+  C -- "No" --> D["4. Empieza la contingencia. El DTE se firma de nuevo y se entrega sin sello"]
+  D --> E["5. Las ventas siguientes se emiten en contingencia y se entregan sin sello"]
+  E --> F["6. Cada 5 minutos, el conector prueba la conexión con el MH"]
+  F --> G["7. El MH responde: termina la contingencia"]
+  G --> H["8. Consulta previa, Evento de Contingencia y lotes"]
+  H --> I["9. Cada DTE recibe su sello y el cliente, la versión con sello"]
+  click B "#reintentos"
+  click C "#reintentos"
+  click D "#inicio"
+  click E "#emitir"
+  click F "#conexion"
+  click G "#conexion"
+  click H "#regularizar"
+  click I "#resultado-lote"
+</pre>
+<p>Los plazos (24 horas para el evento, 72 horas para los lotes) y lo que pasa si vencen están en <a href="#plazos">Plazos</a>. Cada paso queda anotado en la bitácora.</p>
+
+<h2 id="verificado">Lo que ya se comprobó y lo que falta probar en el MH</h2>
+<p>Las cinco pruebas imprescindibles de <a href="pruebas-ambiente-mh.html">ESP-001</a> se hicieron el 16/12/2026 en el ambiente de pruebas y dieron el resultado esperado:</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se comprobó</th><th>Qué regla de esta parte sostiene</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-01</td><td>Consultar un código que el MH nunca recibió responde HTTP 400, estado null y codigoMsg 999.</td><td>La consulta distingue «el MH no lo tiene» de «el MH no responde».</td></tr>
+<tr><td class="c">PMH-02</td><td>La consulta de un DTE rechazado repite el rechazo (HTTP 202).</td><td>Un DTE que el MH rechazó nunca pasa a contingencia.</td></tr>
+<tr><td class="c">PMH-04</td><td>El MH sella, por evento y lote, un DTE regenerado con el mismo código de generación, el mismo número de control y la misma fecha y hora de emisión. Evento v4 sellado (HTTP 200, estado RECIBIDO); lote con <code>version</code> 2 recibido; la consulta del lote lo devuelve en <code>procesados</code>.</td><td>Regeneración única; forma del evento, del lote y de su consulta.</td></tr>
+<tr><td class="c">PMH-05</td><td>Un evento que informa un código ya sellado se rechaza completo: HTTP 200, estado RECHAZADO, sin codigoMsg, la causa solo en el texto de las observaciones.</td><td>Consulta previa al evento, obligatoria; el rechazo del evento se reconoce por estado.</td></tr>
+<tr><td class="c">PMH-06</td><td>El MH acepta un evento cuyo inicio es 6 y 24 horas anterior al envío.</td><td>El inicio de la contingencia es el primer intento fallido.</td></tr>
+<tr><td class="c">PMH-23</td><td>Reenviar en línea un DTE ya sellado, con el mismo archivo firmado o con una firma nueva del mismo JSON: HTTP 400, RECHAZADO, codigoMsg 004, clasificaMsg 11, «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR», sin sello. La consulta posterior sigue dando PROCESADO con el sello y la hora del primer envío.</td><td><a href="#repetido">Rechazo por repetido</a>: un reenvío nunca daña un DTE sellado.</td></tr>
+<tr><td class="c">PMH-24</td><td>Enviar en un segundo lote dos DTE de contingencia ya sellados por un lote anterior: el lote se recibe, y en su consulta los dos salen en <code>rechazados</code> con el mismo 004; la consulta de cada DTE sigue dando PROCESADO con su sello original. En pruebas, los lotes tuvieron resultado a los 5 segundos.</td><td>La misma regla, aplicada al resultado del lote.</td></tr>
+<tr><td class="c">PMH-25</td><td>Un evento con período de 17/12 23:50 a 18/12 00:10 (hora de fin menor que la de inicio, en fechas distintas) se sella, y el lote con un DTE de las 23:55 se procesa.</td><td>Una contingencia nocturna se informa con un solo período; no hace falta partirla en la medianoche.</td></tr>
+<tr><td class="c">PMH-26</td><td>Un evento con inicio unas 50 horas antes del envío se sella, y el MH procesa en el lote un DTE de dos días antes, sin observaciones.</td><td>Las contingencias de más de un día se informan igual.</td></tr>
+<tr><td class="c">PMH-27</td><td>Dos eventos del mismo punto de venta con el mismo período, cada uno con DTE distintos, se sellan los dos, y sus DTE se procesan juntos en un lote.</td><td>Un punto de venta con más de 1000 DTE se informa en varios eventos.</td></tr>
+<tr><td class="c">PMH-28</td><td>Un evento rechazado no gasta su código de generación: el evento corregido con el mismo código se sella. El rechazo de prueba trajo «Ya existe envento de contingencia para codigo generacion: …» (con esa errata del MH), porque informaba un DTE ya informado en otro evento.</td><td>El evento corregido conserva su código (NCT 10). Un DTE nunca se informa en dos eventos: el MH rechaza el evento completo.</td></tr>
+<tr><td class="c">PMH-20</td><td>Reenviar un evento ya sellado, con el mismo documento firmado: HTTP 200, estado RECHAZADO, sin codigoMsg, con las observaciones «Ya existe envento de contingencia para codigo generacion: &lt;código del propio evento&gt;» y «Error de validacion». El primer envío conserva su sello, y el lote siguiente se procesó normal.</td><td><a href="#evento-repetido">Rechazo de un evento repetido</a>: el MH ya tenía el evento.</td></tr>
+<tr><td class="c">PMH-22</td><td>Un evento con <code>codEstableMH</code>, <code>codPuntoVentaMH</code> y el responsable del establecimiento llenos se sella sin observaciones, y el lote acepta DTE cuyo número de control lleva esos mismos códigos.</td><td>Un evento por punto de venta, con los códigos del MH y el responsable.</td></tr>
+</tbody>
+</table>
+<p>Faltan pruebas que pueden cambiar reglas de esta parte. Se hacen en el ambiente de pruebas <strong>antes de escribir el código</strong> que depende de cada una; si una da un resultado distinto del supuesto, se cambia primero esta especificación. El número PMH-21 no se usa: era la corrección del tipo de contingencia, que se descartó (ver <a href="#decisiones">D4</a>).</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se prueba</th><th>Supuesto de esta especificación</th><th>Si el resultado es otro</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-03</td><td>Consulta de un DTE sellado.</td><td>Devuelve el mismo sello y fecha de procesamiento (ya se vio de paso en PMH-02).</td><td>—</td></tr>
+<tr><td class="c">PMH-18</td><td>Envío cortado antes de recibir la respuesta.</td><td>El MH puede sellar un envío cuya respuesta no llegó; por eso se consulta siempre antes de reenviar y antes del evento.</td><td>Nada cambia: las consultas se mantienen.</td></tr>
+<tr><td class="c">PMH-07</td><td>DTE fuera del período o no informado en el evento.</td><td>Rechazo en el lote con códigos 013 y 012. El conector nunca arma un lote así.</td><td>Se anotan los códigos observados.</td></tr>
+<tr><td class="c">PMH-08</td><td>Lote con un defecto general (más de 100 DTE, idEnvio inválido).</td><td>El MH rechaza el lote completo con una respuesta reconocible por estado.</td><td>Cambia la fila «Lote rechazado completo» de <a href="#lotes">Lotes</a>.</td></tr>
+<tr><td class="c">PMH-09</td><td>Un DTE de contingencia enviado uno a uno a recepciondte.</td><td>No se usa: el conector siempre usa lotes.</td><td>Si el MH lo acepta, queda como alternativa futura; no cambia esta parte.</td></tr>
+<tr><td class="c">PMH-13</td><td>Prueba de conexión cada 5 minutos durante dos horas.</td><td>Sin límite de frecuencia ni bloqueo.</td><td>Se espacia la prueba hasta 15 minutos, el máximo que permite la NCT 13.2.1.</td></tr>
+</tbody>
+</table>
+
+<h2 id="reintentos">Reintentos</h2>
+<p>ESP-007 deja un DTE en Transmitiendo cuando el MH no responde, y una persona lo consulta a mano. Esta parte hace esa consulta sola y aplica la política del MT 3.3: consultar antes de reenviar, reenviar como máximo dos veces y, si aun así no hay respuesta, pasar a contingencia.</p>
+<p><strong>Qué cuenta como «sin respuesta».</strong> Lo mismo que en la tabla de <a href="factura-punta-a-punta.html#transmision">Transmisión y respuesta</a> de ESP-007: sin respuesta en el tiempo del campo «Espera de respuesta del MH» (8 segundos por omisión), error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON o JSON sin estado reconocible. Un rechazo de credenciales o de token <strong>no</strong> cuenta: es un problema de configuración, no una caída, y sigue las reglas de ESP-006 (el DTE espera y se avisa, sin contingencia).</p>
+<p><strong>Rechazo de credenciales a mitad de camino.</strong> Puede llegar en cualquier llamada de esta parte: una consulta de los reintentos, la prueba de conexión, la consulta previa, el evento o un lote. Ejemplo: la contraseña de la API del MH venció durante una caída de dos días. En todos los casos el trabajo se detiene sin reenviar y sin iniciar una contingencia, envía el aviso de credenciales de ESP-006 que corresponda, y la revisión periódica lo retoma cuando las credenciales están corregidas. En la prueba de conexión, ese rechazo <strong>no</strong> cuenta como «el MH responde»: sin token no se puede regularizar, así que la contingencia sigue Activa. Los plazos de 24 y 72 horas siguen corriendo, y sus avisos lo dicen.</p>
+<p><strong>Dos tiempos distintos.</strong> En esta sección aparecen dos tiempos, y no son el mismo:</p>
+<ul>
+<li><strong>Espera de respuesta: 8 segundos.</strong> Cuánto espera el conector la respuesta del MH a cada envío o consulta antes de darla por «sin respuesta». La fija el MT 3.3 como valor inicial, y el técnico puede cambiarla en el Emisor DTE, entre 8 y 60 segundos (RNF-020, ESP-007).</li>
+<li><strong>Pausa antes de consultar: 10 segundos.</strong> Cuánto espera el conector, después de un envío sin respuesta, antes de consultar si el MH lo recibió, para darle tiempo de registrarlo. El MT no fija una pausa; los 10 segundos son una decisión de esta especificación (ver <a href="#decisiones">D1</a>) y no se configuran.</li>
+</ul>
+<pre class="mermaid diagrama-chico">
+flowchart TB
+  A["Envío sin respuesta"] --> B["Pausa de 10 s y consulta por código"]
+  B -- "El MH lo tiene" --> Z["Guarda la respuesta: sellado o rechazado"]
+  B -- "No lo tiene o no responde" --> C{"¿Ya se reenvió
+dos veces?"}
+  C -- "No" --> D["Reenvía el mismo documento firmado"]
+  D -- "Responde" --> Z
+  D -- "No responde" --> B
+  C -- "Sí" --> E["Pasa a contingencia"]
+</pre>
+<table>
+<thead><tr><th>#</th><th>Paso</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Consulta</td><td>Hace una pausa de 10 segundos, para darle tiempo al MH de registrar el envío anterior, y consulta /fesv/recepcion/consultadte con el NIT del emisor, el tipo y el código de generación. Si el MH tiene el DTE (HTTP 202 con estado PROCESADO o RECHAZADO), guarda esa respuesta como si fuera la de la recepción y termina: sigue como en ESP-007. Un rechazo nunca lleva a contingencia (PMH-02).</td></tr>
+<tr><td>2</td><td>Reenvío</td><td>Si el MH no lo tiene (estado null, código 999) o la consulta no responde, y el DTE lleva menos de tres envíos, reenvía el <strong>mismo</strong> archivo <code>&lt;código&gt;.jws</code>, sin cambiar un byte, con el mismo número de control y código de generación (RNF-023). Suma uno al campo «Envíos». Si el MH responde, guarda la respuesta y termina.</td></tr>
+<tr><td>3</td><td>Límite</td><td>Después del segundo reenvío sin respuesta (tres envíos en total), hace la consulta final del paso 1. Si tampoco hay respuesta, pasa a contingencia (ver <a href="#inicio">Inicio de la contingencia</a>).</td></tr>
+</tbody>
+</table>
+<p id="repetido"><strong>Rechazo por repetido (código 004).</strong> Cuando el MH rechaza un DTE con el código 004, el conector no lo da por rechazado todavía: primero lo consulta en /fesv/recepcion/consultadte. La regla vale para el envío en línea, para cada reenvío y para el resultado de cada DTE en un lote.</p>
+<ul>
+<li>Si la consulta responde PROCESADO con sello, el MH ya tenía el DTE sellado de un envío anterior. El DTE pasa a Procesado con <strong>ese</strong> sello, se guarda la respuesta de la consulta y no se envía aviso de rechazo. La bitácora anota «Envío repetido: el MH ya lo tenía sellado». Si es un DTE regenerado en contingencia que nunca fue en un lote recibido, ese sello es del envío original: se aplica la fila «El MH lo tiene sellado» de la <a href="#consulta-previa">consulta previa</a> (vale el original <code>&lt;código&gt;.jws</code> y se envía el aviso DTE-CONT-07).</li>
+<li>Si la consulta responde RECHAZADO, el MH tiene ese código registrado como rechazado (la consulta repite el rechazo, como se vio en PMH-02): el DTE pasa a Rechazado con la respuesta de la consulta, como cualquier rechazo.</li>
+<li>Si la consulta dice que el MH no lo tiene (código 999), el rechazo es real: el DTE pasa a Rechazado con la respuesta del 004, como cualquier rechazo.</li>
+<li>Si la consulta no responde, el DTE <strong>no</strong> se da por rechazado. Conserva su estado y su etapa (por ejemplo, Transmitiendo, o Contingencia «Enviado en lote») con la marca «Rechazo 004 por confirmar», visible en la factura y en el registro DTE. Mientras tenga esa marca, el conector no lo reenvía, no lo pone en otro lote y no lo regenera en contingencia, porque el MH ya tiene algo con ese código. La revisión periódica lo vuelve a consultar cada vez que corre (unos 5 minutos), sin límite de intentos, hasta tener respuesta; entonces aplica una de las filas anteriores. Si el MH sigue sin responder, los plazos de la contingencia siguen corriendo y sus avisos (DTE-CONT-04) salen como para cualquier DTE sin resultado. Ejemplo: a las 10:41 la consulta del lote trae el DTE A en <code>rechazados</code> con 004; la consulta de A a las 10:41 no responde, y A queda «Enviado en lote» con la marca; a las 10:46 la revisión consulta otra vez y el MH responde PROCESADO: A pasa a Procesado con ese sello.</li>
+</ul>
+<p>Se consulta ante cualquier 004, no solo cuando el texto habla del código de generación, porque el MH usa el mismo código para otros repetidos. Ejemplos del ambiente de pruebas: reenviar un DTE ya sellado devuelve 004 con «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR» y el sello original queda intacto (PMH-23 y PMH-24); repetir el número de control con otro código de generación también devuelve 004, y ahí la consulta dice 999, así que es un rechazo real.</p>
+<h3 id="casos-reintentos">Cuándo se aplica</h3>
+<table>
+<thead><tr><th>Situación</th><th>Ejemplo</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>El MH no respondió al envío.</td><td>Pasan 8 segundos sin respuesta de /fesv/recepciondte.</td><td>Empieza la política en el paso 1, de inmediato.</td></tr>
+<tr><td>El conector falló a medio envío (MT 3.3, regla 2).</td><td>El servidor se reinicia justo después de enviar el DTE. El DTE quedó en Transmitiendo, porque ese estado se guarda antes de enviar (RNF-031).</td><td>La revisión periódica busca los DTE de documentos (no los eventos) en Transmitiendo cuyo último envío tiene más de 2 minutos, que no tienen reintentos en curso y que no tienen la marca «Rechazo 004 por confirmar» (esos solo se consultan). Empieza la política en el paso 1, contando los envíos que el DTE ya tiene.</td></tr>
+<tr><td>No se pudo pedir el token porque el MH no responde.</td><td>El MH está caído y el token guardado ya venció. Sin token, el DTE no llega a firmarse y quedaría Pendiente hasta salir de la tolerancia de fecha.</td><td>Pide el token tres veces, con 10 segundos de pausa. Si sigue sin respuesta, inicia la contingencia y emite ese DTE en contingencia. El inicio es la hora del primer intento fallido. Como la espera del token es de 30 segundos (ESP-006), este caso tarda hasta unos 2 minutos en llegar a la contingencia, no 70 segundos. Si el MH <em>rechaza</em> las credenciales, esto no aplica: siguen las reglas de ESP-006.</td></tr>
+</tbody>
+</table>
+
+<h3 id="como-corre">Cómo corre</h3>
+<ul>
+<li><strong>Solo para documentos.</strong> La política de reintentos y el paso a contingencia se aplican solo a los registros DTE de documentos (la factura y los demás tipos). Los eventos, como el Evento de Contingencia de esta parte y los de invalidación y retorno de partes posteriores, siguen cada uno su propia regla: un evento sin respuesta nunca se consulta por consultadte, nunca inicia una contingencia y nunca se regenera (ver <a href="#evento">Evento de Contingencia</a>).</li>
+<li><strong>Trabajo propio, en la cola long.</strong> El trabajo de emisión encola un trabajo «reintentos del DTE» cuando el MH no responde. Va en la cola <code>long</code> de Frappe, no en la <code>default</code> de la emisión: pasa hasta 70 segundos casi todo en pausas, y en la cola de la emisión dos DTE en reintentos frenarían las demás ventas de un servidor con dos workers. Cada DTE tiene un solo trabajo a la vez (RNF-007).</li>
+<li><strong>Seguido, sin esperar la revisión periódica.</strong> Con la espera de respuesta de 8 segundos, el peor caso son tres consultas y dos reenvíos de hasta 8 segundos cada uno, más tres pausas de 10 segundos: unos 70 segundos hasta la contingencia.</li>
+<li><strong>Tiempo máximo del trabajo: 600 segundos.</strong> Frappe detiene cualquier trabajo en segundo plano que pase de su tiempo máximo, para que uno trabado no ocupe la cola para siempre. El trabajo de emisión de ESP-007 tiene 300 segundos, pero a este no le alcanzan: si el técnico sube la espera de respuesta al máximo de 60 segundos, el peor caso son cinco llamadas de 60 segundos más tres pausas de 10, es decir 330 segundos, y Frappe lo cortaría antes de terminar. Con 600 segundos termina siempre. Si aun así se cortara (por ejemplo, porque se reinicia el servidor), no se pierde nada: el DTE sigue en Transmitiendo y la revisión periódica lo retoma, como en el segundo caso de la tabla.</li>
+<li id="revision"><strong>La revisión periódica.</strong> Es una tarea programada de Frappe que esta parte usa para todo lo que espera: retomar envíos interrumpidos, probar la conexión, consultar lotes, vigilar plazos y repetir avisos. Se programa cada 5 minutos, pero el programador de Frappe revisa cada 4 minutos qué tareas tocan, así que corre entre 4 y 8 minutos después de la anterior. Por eso «cada 5 minutos», «a los 2 minutos» y «cada hora» son aproximados en toda esta especificación; todos quedan muy por debajo del máximo de 15 minutos de la NCT 13.2.1. Si el programador está detenido (sitio en mantenimiento, programador pausado o desactivado, o un sitio de Frappe Cloud sin usuarios activos, que corre sus tareas una vez al día), nadie prueba la conexión ni vigila los plazos, y estos vencerían en silencio. Por eso «Formato del MH» muestra si el programador está activo y cuándo corrió la última revisión; el Emisor DTE y cada factura con una contingencia abierta muestran el aviso DTE-CONT-12 si la última revisión tiene más de 15 minutos, y la guía de instalación explica cómo evitar que Frappe Cloud frene las tareas de un sitio con poco uso.</li>
+<li><strong>Todo queda anotado.</strong> Cada consulta y cada reenvío van a la bitácora con la hora y el resultado (RNF-052).</li>
+<li><strong>«Consultar DTE en el MH» sigue disponible.</strong> Es el botón de la factura y del registro DTE que ESP-007 da al administrador DTE y al System Manager. Pregunta una sola vez al MH por ese DTE y guarda lo que responda; nunca reenvía el DTE ni inicia una contingencia, y no detiene los reintentos automáticos. Sirve para que una persona salga de la duda sin esperar. Ejemplo: un cliente pregunta por su factura mientras el DTE está en Transmitiendo; el administrador pulsa el botón; si el MH ya lo selló, el DTE pasa a Procesado en ese momento; si no lo tiene, el mensaje lo dice y los reintentos siguen solos. Desde esta parte, el botón aparece también con el DTE en Contingencia, para comprobar si el MH ya tiene un DTE regenerado (ver <a href="#vista">Lo que se ve</a>). En Contingencia aplica a la respuesta las mismas reglas de la <a href="#consulta-previa">consulta previa</a> y del <a href="#resultado-lote">resultado del lote</a>. Ejemplo: un DTE «Sin informar» que el MH tiene sellado pasa a Procesado con ese sello y sale del evento.</li>
+</ul>
+
+<h2 id="contingencia">La contingencia</h2>
+<p>Una contingencia es un período en que el emisor no puede transmitir al MH por fuerza mayor (NCT 13.2). Se guarda en un registro nuevo, <strong>Contingencia DTE</strong>, uno por Emisor DTE y ambiente: una caída del MH afecta a todas las cajas y establecimientos de la empresa a la vez. Dos palabras se usan en toda esta especificación con un sentido preciso. <strong>Activa</strong> es la contingencia de la caída en curso: las ventas se están emitiendo en ella. <strong>Abierta</strong> es cualquier contingencia que todavía no está «Cerrada: todo sellado»: Activa, o ya terminada pero con DTE sin sello (esperando el informe técnico, enviándose al MH, con un evento rechazado o detenida por plazo vencido). Por emisor y ambiente puede haber <strong>una sola Activa</strong>, pero <strong>varias abiertas</strong>. Ejemplo: el MH vuelve a las 14:00 y la contingencia CONT-1 termina y empieza a informarse; a las 14:03 el MH cae otra vez y una venta agota sus reintentos: empieza CONT-2, Activa, mientras CONT-1 sigue abierta. Cada contingencia lleva sus propios DTE, eventos, lotes y plazos, y se informa por separado: los DTE de CONT-2 nunca van en un evento de CONT-1. No se activa por caja: todas las cajas transmiten desde el mismo servidor de ERPNext, y si el servidor no llega al MH, ninguna llega. El reparto por punto de venta ocurre solo al informar, en el <a href="#evento">Evento de Contingencia</a>.</p>
+
+<h3 id="inicio">Inicio de la contingencia</h3>
+<table>
+<thead><tr><th>Cómo empieza</th><th>Quién</th><th>Inicio que se registra</th><th>Tipo y motivo</th></tr></thead>
+<tbody>
+<tr><td>Automática: un DTE agota los reintentos, o el token no se puede pedir por falta de respuesta.</td><td>El conector, sin que nadie intervenga (RF-130).</td><td>La fecha y hora del primer envío o intento fallido de ese DTE.</td><td>Tipo «1 · No disponibilidad de sistema del MH», motivo vacío. El conector no puede saber si la causa fue el MH o el internet de la empresa; para la contingencia automática siempre usa el 1, y no se corrige después (D4). Es un límite aceptado: si la empresa sabe que la falla es suya (por ejemplo, se cayó su internet), debe iniciar la contingencia a mano con el tipo correcto antes de vender.</td></tr>
+<tr><td>Manual: la empresa sabe que no podrá transmitir aunque el conector todavía no lo detecte. Ejemplo: el MH anuncia una ventana de mantenimiento a las 22:00.</td><td>Un administrador DTE o un System Manager, con el botón «Iniciar contingencia» del Emisor DTE.</td><td>El momento en que pulsa el botón.</td><td>Los elige en el cuadro del botón: tipo del catálogo CAT-005 (obligatorio) y motivo (obligatorio solo con «5 · Otro», hasta 500 caracteres; Anexo IV). Además, opcional, «Hasta» (fecha y hora de El Salvador): hasta cuándo espera la persona que dure la causa. Ejemplo: el MH anunció mantenimiento de 22:00 a 02:00, y se pone «Hasta 19/12/2026 02:00». Ver <a href="#conexion">cómo termina</a>.</td></tr>
+</tbody>
+</table>
+<p>Al empezar, el conector crea el registro Contingencia DTE en estado <strong>Activa</strong>, anota «Contingencia iniciada» en la bitácora y envía el aviso DTE-CONT-01. El Emisor DTE y cada factura afectada muestran la contingencia (ver <a href="#vista">Lo que se ve</a>).</p>
+
+<h3 id="registro">El registro Contingencia DTE</h3>
+<p>Cada contingencia queda en un registro Contingencia DTE: cuándo empezó y terminó, su tipo, los intentos fallidos, los DTE afectados, los eventos, los plazos y, si hacen falta, el informe técnico y las prórrogas. Nadie lo crea ni lo borra a mano: lo crea el conector o el botón «Iniciar contingencia». Sus campos están en <a href="#campos-contingencia">Campos nuevos y cambiados</a>.</p>
+
+<h3 id="emitir">Emitir durante la contingencia</h3>
+<p>Mientras la contingencia está Activa, quien factura no hace nada distinto: valida la factura como siempre. El trabajo de emisión de ESP-007 cambia así para los tipos que admiten contingencia (por ahora, la factura):</p>
+<table>
+<thead><tr><th>Paso de ESP-007</th><th>En contingencia</th></tr></thead>
+<tbody>
+<tr><td>1. Sitio autorizado</td><td>Igual. Un sitio no autorizado no emite, haya contingencia o no.</td></tr>
+<tr><td>2. Token</td><td>Se omite: firmar no necesita el token, y el MH no responde. Firmar sí necesita la llave: si la protección adicional usa un servicio de llaves externo (AWS KMS, Google Cloud KMS, Oracle Cloud Vault u OpenBao) y ese servicio no responde, por ejemplo porque se cayó el internet de la empresa, el DTE queda Pendiente con el aviso de llave de ESP-006, y se emite en contingencia cuando la llave vuelva, si sigue dentro de la tolerancia de fecha. Lo mismo vale para regenerar. La guía de instalación advierte que una empresa que quiera facturar sin internet debe usar la variable de entorno, que no depende de la red.</td></tr>
+<tr><td>3. Bloqueo del DTE</td><td>Igual. Además lee, con bloqueo de fila, el registro Contingencia DTE: si la contingencia terminó mientras el trabajo esperaba, sigue el camino normal.</td></tr>
+<tr><td>4. Fecha</td><td>Igual. Un DTE Pendiente que ya salió de la tolerancia de fecha no se emite en contingencia: la contingencia no sirve para emitir con fecha vieja.</td></tr>
+<tr><td>5. Armado</td><td>El JSON lleva <code>tipoModelo</code> 2 (diferido), <code>tipoOperacion</code> 2 (contingencia), <code>tipoContingencia</code> con el tipo de la contingencia y <code>motivoContin</code> con el motivo solo si el tipo es 5; si no, null (Anexo IV).</td></tr>
+<tr><td>6 a 8. Número, firma y guardar</td><td>Igual, pero el DTE pasa a <strong>Contingencia</strong> con la etapa «Sin informar», enlazado al registro Contingencia DTE.</td></tr>
+<tr><td>9 y 10. Transmitir y guardar la respuesta</td><td>No se transmite. Se transmite después, por lote.</td></tr>
+<tr><td>11. Después</td><td>Encola la representación gráfica sin sello, la entrega sin sello y la copia al archivo externo (ver <a href="#entrega">Entrega sin sello</a>).</td></tr>
+</tbody>
+</table>
+<p><strong>Regenerar el DTE que agotó los reintentos.</strong> El DTE que provocó la contingencia, y cualquier otro que agote sus reintentos mientras está Activa, ya está firmado con modelo previo. Como los campos de contingencia van dentro del JSON firmado (MF VIII), se regenera <strong>una sola vez</strong> (RNF-023):</p>
+<ol>
+<li>Toma el contenido del documento firmado original (<code>&lt;código&gt;.jws</code>), no los datos actuales de ERPNext, que pudieron cambiar.</li>
+<li>Cambia solo cuatro campos: <code>tipoModelo</code> 2, <code>tipoOperacion</code> 2, <code>tipoContingencia</code> y <code>motivoContin</code>. Conserva el código de generación, el número de control y la fecha y hora de emisión (verificado en PMH-04).</li>
+<li>Valida el JSON contra el esquema, lo firma y lo guarda como <code>&lt;código&gt;-contingencia.jws</code> con su hash. El original sigue guardado sin cambios: puede que el MH sí lo haya recibido.</li>
+<li>Pasa el DTE a Contingencia, etapa «Sin informar», con la marca «Consultar antes del evento».</li>
+</ol>
+<p>Una prueba automática compara byte a byte los dos JSON y comprueba que solo cambian esos cuatro campos.</p>
+<p><strong>Tipos que admiten contingencia.</strong> FE, CCFE, NRE, NCE, NDE, CRE, FEXE, FSEE y Evento de Retorno (NCT 9, cuadros 4 y 5; RF-136). La lista vive en el código y se muestra en «Formato del MH». Los demás tipos agotan los reintentos y vuelven a Pendiente sin número a esperar al MH; eso se construye cuando el conector emita alguno de ellos.</p>
+
+<h3 id="entrega">Entrega sin sello</h3>
+<p>El cliente recibe su DTE en el momento, aunque no tenga sello: es el estado transitorio que prevén la NCT 6.3 y 11.2.</p>
+<table>
+<thead><tr><th>Qué</th><th>Regla</th></tr></thead>
+<tbody>
+<tr><td>Archivos</td><td>Se guardan dos archivos más, con su hash y su copia externa: <code>&lt;código&gt;-sin-sello.json</code>, el Archivo DTE que se entrega (el JSON del documento con <code>firmaElectronica</code> y <code>selloRecibido</code> null), y <code>&lt;código&gt;-sin-sello.pdf</code>, la representación gráfica. Para el DTE regenerado, ambos salen de <code>&lt;código&gt;-contingencia.jws</code>.</td></tr>
+<tr><td>Representación gráfica</td><td>La misma de ESP-007, armada desde el JSON firmado: muestra modelo «Diferido» y transmisión «Contingencia», y el recuadro del sello con «—», como todo campo vacío que se muestra con guion (Anexo II). No se agrega ningún texto que no venga del JSON (NCT 11.3.1).</td></tr>
+<tr><td>Correo</td><td>Si la factura tiene correo, se envía como en ESP-007, con los adjuntos nombrados <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code> (el nombre que pide el RF-014; el sufijo solo existe en el archivo de conservación). El texto del correo agrega: «Este DTE se emitió en contingencia, porque no fue posible transmitirlo al Ministerio de Hacienda en este momento. Todavía no tiene sello de recepción. Cuando lo tenga, le enviaremos la versión con sello.»</td></tr>
+<tr><td>Sin correo</td><td>Se imprime con «Imprimir DTE», que ahora también aparece en Contingencia e imprime <code>&lt;código&gt;-sin-sello.pdf</code>. El cliente puede comprobar después el sello con el código QR de la consulta pública.</td></tr>
+<tr><td>Pantalla de punto de venta</td><td>Cuando el DTE de una venta pasa a Contingencia, la pantalla muestra «DTE de POS-0042 emitido en contingencia, sin sello» con el botón «Imprimir DTE»; sin correo, el cuadro se abre solo, como el aviso de sello de ESP-007. El primer DTE de una contingencia tarda lo que tardan los reintentos (hasta unos 70 segundos); los siguientes, segundos.</td></tr>
+</tbody>
+</table>
+
+<h3 id="conexion">Prueba de conexión y fin de la contingencia</h3>
+<p>Mientras la contingencia está Activa, la revisión periódica de cada 5 minutos prueba la conexión con el MH (NCT 13.2.1 pide al menos cada 15; RF-131). La prueba es una consulta a consultadte de un código de generación fijo que el conector trae para esto y que el MH nunca recibió, con el token vigente; si el token venció, primero lo pide. Así sirve también para una contingencia sin ningún DTE. Cualquier respuesta JSON con estado reconocible, aunque sea «no lo tiene» (999), cuenta como servicio disponible. Para no terminar por una respuesta suelta de un MH que se está recuperando, al primer éxito el conector repite la prueba 30 segundos después, y solo termina la contingencia si las dos responden. Un fallo de red al pedir el token no cuenta como intento fallido de credenciales (RNF-017). La frecuencia depende de PMH-13.</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>La prueba falla.</td><td>Anota el intento en «Intentos fallidos» y sigue.</td></tr>
+<tr><td>La prueba responde y la contingencia es automática.</td><td>Registra el fin con esa hora, bajo el mismo bloqueo de fila que usa la emisión: desde ese instante ningún DTE nuevo se emite en contingencia. Anota «Contingencia terminada» y empieza a regularizar (ver <a href="#regularizar">Regularización</a>). Corre el plazo de 24 horas del evento.</td></tr>
+<tr><td>La prueba responde, la contingencia es manual y tiene «Hasta», y esa hora ya pasó.</td><td>La termina sola, como una automática, y envía el aviso DTE-CONT-11 («La contingencia manual terminó: pasó la hora indicada y el MH responde»). Si la hora ya pasó pero el MH no responde, sigue Activa y sigue probando cada 5 minutos. Ejemplo: «Hasta 02:00»; a las 02:00 el MH aún no responde; a las 02:05 responde y el conector la termina.</td></tr>
+<tr><td>La prueba responde, la contingencia es manual y su «Hasta» todavía no llega.</td><td>No hace nada: la persona indicó que la causa dura hasta esa hora. Sigue probando cada 5 minutos.</td></tr>
+<tr><td>La prueba responde, la contingencia es manual y no tiene «Hasta».</td><td>No la termina sola, porque quien la inició sabe algo que el conector no (por ejemplo, el mantenimiento anunciado sigue en curso aunque el MH conteste). Envía el aviso DTE-CONT-08 («El MH responde. Si la causa de la contingencia pasó, pulsa "Terminar contingencia"») y lo repite cada hora mientras el MH siga respondiendo y la contingencia siga Activa. El botón «Terminar contingencia» aparece en toda contingencia manual Activa, tenga o no «Hasta».</td></tr>
+</tbody>
+</table>
+
+<h3 id="informe">Más de tres días: informe técnico</h3>
+<p>Si la contingencia supera tres días consecutivos, la empresa debe presentar al MH un Informe Técnico de Contingencia antes de transmitir el evento (NCT 13.2.1.1; RF-134). El conector no lo presenta; ayuda a prepararlo y no deja avanzar sin él:</p>
+<ol>
+<li>A las 72 horas de Activa, aviso DTE-CONT-02 a los administradores DTE y System Manager: qué es el informe, qué debe contener (causas, por qué no se superó, plan de acción y medidas de control) y el enlace al formato imprimible.</li>
+<li>Formato de impresión «Informe de contingencia» del registro Contingencia DTE: empresa, ambiente, inicio, fin (o «en curso»), tipo y motivo, intentos fallidos y lista de DTE afectados (código de generación, número de control, fecha). Sirve de base al informe; no lo reemplaza.</li>
+<li>Si la contingencia terminó y duró más de tres días, pasa a <strong>Esperando informe técnico</strong>: no se arma el evento hasta que alguien pulse «Confirmar informe presentado», con la fecha de presentación y el comprobante adjunto, ambos obligatorios. El plazo de 24 horas del evento sigue corriendo (la Normativa no lo suspende): el aviso lo dice.</li>
+</ol>
+
+<h2 id="regularizar">Regularización</h2>
+<p>Al terminar la contingencia (o al confirmar el informe técnico), el conector regulariza en este orden. Cada paso corre en un trabajo de cola y la revisión periódica lo retoma si se interrumpe. Una contingencia que termina sin ningún DTE por informar (por ejemplo, una manual iniciada a las 22:00 en la que nadie vendió), o en la que la consulta previa encontró sellados todos sus DTE, pasa directo a «Cerrada: todo sellado», sin evento, porque el esquema del evento exige al menos un DTE; la bitácora anota «Contingencia cerrada sin evento».</p>
+<p><strong>Las ventas nuevas no esperan la regularización.</strong> Desde el instante en que la contingencia termina, cada factura que se valida sigue el camino normal de ESP-007: se transmite en línea y recibe su sello en segundos, aunque el evento y los lotes de la contingencia todavía estén en curso. Solo los DTE emitidos mientras la contingencia estaba Activa van por evento y lote; el MH no admite en un lote documentos que no estén en el evento ni los que se transmitieron en línea (MF VIII, momento 3). Ejemplo: el MH deja de responder a las 10:00; las ventas de 10:00 a 10:40 salen en contingencia; a las 10:40 la prueba de conexión responde y la contingencia termina; una venta de las 10:41 se sella en línea al momento, mientras el conector envía el evento (10:41) y el lote (10:43) con las ventas de 10:00 a 10:40. La numeración no cambia: la venta de las 10:41 lleva el número siguiente al de la última venta en contingencia, aunque se selle antes que ella.</p>
+
+<h3 id="consulta-previa">1. Consulta previa al evento</h3>
+<p>Consulta en el MH cada DTE con la marca «Consultar antes del evento», es decir, los regenerados. Es obligatoria: si el evento informa un código que el MH ya selló, el MH rechaza el evento completo y detiene a todos los DTE que informa (PMH-05).</p>
+<table>
+<thead><tr><th>Respuesta</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>El MH lo tiene sellado (el envío original sí llegó).</td><td>El DTE no va en el evento. Pasa a Procesado con el sello del original; <code>&lt;código&gt;.jws</code> es el documento firmado vigente y <code>&lt;código&gt;-contingencia.jws</code> queda como firmado no transmitido (RF-014). Arma el Archivo DTE y la representación gráfica con sello desde el original y los entrega como en <a href="#resultado-lote">Resultado</a>. El correo dice que esta es la versión válida, porque el cliente recibió antes la de contingencia y prevalece la que recibió el MH (NCT 11.2). Aviso DTE-CONT-07 a los administradores DTE.</td></tr>
+<tr><td>El MH lo tiene rechazado.</td><td>No va en el evento. Pasa a Rechazado como en ESP-007 (el original se rechazó al recibirse). Aviso DTE-TX-02.</td></tr>
+<tr><td>El MH no lo tiene (código 999).</td><td>Va en el evento con su versión de contingencia.</td></tr>
+<tr><td>La consulta no responde.</td><td>No se arma el evento todavía: la revisión periódica lo intenta otra vez en 5 minutos. Informarlo sin saber arriesgaría el rechazo del evento completo.</td></tr>
+</tbody>
+</table>
+
+<h3 id="evento">2. Evento de Contingencia</h3>
+<p>El conector arma <strong>un evento por punto de venta</strong> con los DTE en Contingencia etapa «Sin informar» de ese punto de venta, como pide el RF-132. El Anexo V no lo exige: dice que el establecimiento y el punto de venta del evento son «desde donde se transmite el evento, no necesariamente la contenida en el DTE» (Normativa p. 124). Se elige uno por punto de venta para que cada DTE coincida con el establecimiento y el punto de venta de su evento, lo que es más claro para un auditor. Si un punto de venta tiene más de 1000 DTE, arma varios eventos de hasta 1000. Cada evento se guarda como un registro DTE de tipo «Evento de Contingencia» (ver <a href="#decisiones">D2</a>), con su código de generación, su documento firmado y la respuesta, inalterables y copiados al archivo externo como cualquier DTE. Un evento no tiene representación gráfica ni entrega al cliente, no cuenta en el cierre de caja (DTE-CAJA-05 de ESP-007) y no entra en los conteos de documentos emitidos.</p>
+<p><strong>El evento no toca la numeración.</strong> El evento no tiene número de control: su <code>identificacion</code> solo lleva versión, ambiente, su propio código de generación y la fecha y hora de transmisión. Informa cada DTE por su tipo y su código de generación (Anexo V, campos 34 a 36); <code>noItem</code> es solo la posición de la línea, de 1 en adelante en cada evento. Cada DTE ya tiene su número de control desde que se firmó, con la serie centralizada o por establecimiento que configuró el emisor (ESP-005), y el conector solo lo agrupa por el punto de venta que ese número ya trae. Ejemplo con numeración centralizada: la caja P001 emitió los números 120 y 122, y la caja P002 el 121. El evento de P001 informa 120 y 122, y el de P002 informa 121. Los saltos no importan, porque el MH busca cada DTE por su código de generación.</p>
+<table>
+<thead><tr><th>Parte del evento (esquema v4)</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td><code>identificacion</code></td><td>version 4, ambiente de la contingencia, código de generación nuevo (UUID v4 en mayúsculas), fecha y hora de transmisión en hora de El Salvador.</td></tr>
+<tr><td><code>emisor</code></td><td>NIT y nombre de la empresa (leído al armar el evento), teléfono y correo de la empresa; <code>tipoEstablecimiento</code>, <code>codEstableMH</code> y el responsable (nombre, tipo y número de documento) del establecimiento; <code>codPuntoVentaMH</code> del punto de venta.</td></tr>
+<tr><td><code>detalleDTE</code></td><td>Un ítem por DTE, numerado desde 1, con su tipo y su código de generación, en orden de fecha y hora de emisión.</td></tr>
+<tr><td><code>motivo</code></td><td>Inicio: la fecha y hora de emisión más antigua de los DTE del evento, o el inicio de la contingencia si es anterior. Fin: el fin de la contingencia. Tipo y motivo de la contingencia (motivo null salvo con tipo 5). Así cada DTE queda dentro del período, sin lo cual el MH lo rechaza en el lote (código 013, MT 4.2). Ejemplo: la contingencia empezó a las 10:00:12, pero una factura validada a las 09:59:50 esperaba en cola y se emitió en contingencia: el inicio del evento es 09:59:50.</td></tr>
+</tbody>
+</table>
+<p>El conector valida el evento contra <code>contingencia-schema-v4.json</code>, lo firma con el mismo certificado (JWS RS512) y lo envía a /fesv/contingencia con <code>{"nit": …, "documento": …}</code> (MT 4.4). Antes de enviarlo comprueba el plazo (ver <a href="#plazos">Plazos</a>). La respuesta se clasifica por <code>estado</code>, no por el código HTTP:</p>
+<table>
+<thead><tr><th>Respuesta</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>estado RECIBIDO con sello</td><td>El evento queda Procesado con su sello y su fecha y hora. Sus DTE pasan a la etapa «Informado en evento». Empieza el plazo de 72 horas para sus lotes. Encola el armado de lotes.</td></tr>
+<tr id="evento-repetido"><td>estado RECHAZADO en un reenvío del evento, con una observación que cita el código de generación del <strong>propio</strong> evento (por ejemplo «Ya existe envento de contingencia para codigo generacion: &lt;código del evento&gt;»)</td><td>El MH ya tenía el evento: un envío anterior se selló y su respuesta no llegó (PMH-20). Es el mismo principio que el <a href="#repetido">rechazo por repetido</a> de un DTE. El evento queda Procesado sin sello guardado, con la nota «El MH ya lo tenía; el sello del primer envío no llegó». Sus DTE pasan a la etapa «Informado en evento» y se encolan los lotes. El plazo de 72 horas para sus lotes corre desde la hora de ese rechazo. Como el MH no tiene un servicio para consultar un evento, ese sello no se puede recuperar; el sello de cada DTE llega con su lote, como siempre. El conector compara el código citado con el del evento, no el texto, porque el mismo texto sale cuando el evento informa un DTE ya informado en otro evento (PMH-28), y ahí cita otro código. Si el código citado no es el del evento, se aplica la fila siguiente.</td></tr>
+<tr><td>estado RECHAZADO (llega con HTTP 200 y sin codigoMsg)</td><td>El evento queda Rechazado con las observaciones del MH y su explicación clara, cuando la tabla de explicaciones la tiene. La contingencia pasa a <strong>Evento rechazado</strong>; «Corregir evento hasta» = hora del rechazo + 24 horas (MF VIII). Aviso DTE-CONT-03. Los lotes de ese evento no salen hasta que quede sellado; los eventos y lotes de los otros puntos de venta de la misma contingencia siguen su camino. Como la causa llega solo como texto, el conector no la interpreta: una persona corrige el dato (por ejemplo, el responsable del establecimiento) y pulsa «Enviar de nuevo el evento», que repite la consulta previa y arma de nuevo el evento con el <strong>mismo</strong> código de generación: la NCT 10 pide que «los documentos y eventos corregidos» conserven su código, salvo que el rechazo se deba a ese código; solo en ese caso usa uno nuevo. Verificado en PMH-28.</td></tr>
+<tr><td>Sin respuesta (la misma definición que para un DTE)</td><td>El evento queda Transmitiendo y la revisión periódica reenvía el <strong>mismo</strong> evento firmado cada 5 minutos, mientras no venza el plazo. Si el MH ya lo tenía, el reenvío recibe el rechazo de la primera fila de esta tabla (PMH-20).</td></tr>
+</tbody>
+</table>
+
+<h3 id="lotes">3. Lotes</h3>
+<p>Con el evento sellado, o confirmado por un <a href="#evento-repetido">rechazo de evento repetido</a>, el conector transmite solo los DTE informados en él, sin cambiar modelo, tipo de transmisión, tipo ni motivo de contingencia (RF-133), en lotes de hasta 100 (RNF-024). Cada lote es un registro <strong>Lote DTE</strong>.</p>
+<table>
+<thead><tr><th>Tema</th><th>Regla</th></tr></thead>
+<tbody>
+<tr><td><strong>Tamaño y horario</strong></td><td><strong>Hasta 100 DTE por lote</strong> (MT 3.4; RNF-024). Ejemplo: un evento de 250 DTE se envía en tres lotes, de 100, 100 y 50. Los lotes de contingencia se reciben las 24 horas, todo el año (MT 3.4).</td></tr>
+<tr><td><strong>Máximo de 400 lotes</strong></td><td>El MT 3.4 dice «un máximo de 400 lotes» al describir el servicio de lotes, y aclara que los lotes de contingencia usan ese mismo servicio con una sola diferencia: el horario, abierto las 24 horas. Esta especificación lo lee como un máximo por envío de un procedimiento, es decir, por Evento de Contingencia. Con esa lectura el límite nunca se alcanza: un evento informa como máximo 1000 DTE (Anexo V, campo 34), que son 10 lotes de 100. Por eso el conector no cuenta lotes. La pregunta va en la consulta por escrito al MH; si el MH responde que el límite es otro (por ejemplo, por día), se cambia esta regla. Mientras tanto, si el MH rechazara un lote por ese motivo, el conector lo trata como en la fila «Lote rechazado completo» de esta tabla.</td></tr>
+<tr><td>Orden</td><td>Por fecha y hora de emisión y número de control. Con solo facturas no hay documentos que dependan de otros; cuando lleguen las notas (parte f), una nota irá en un lote posterior al del documento que ajusta (RF-011, NCT 9.2).</td></tr>
+<tr><td>Envío</td><td>POST a /fesv/recepcionlote con <code>ambiente</code>, <code>idEnvio</code> (UUID v4 en mayúsculas, nuevo por lote), <code>version</code> 2, <code>nitEmisor</code> y <code>documentos</code>, la lista de documentos firmados vigentes (MT 4.2.2). El DTE pasa a la etapa «Enviado en lote».</td></tr>
+<tr><td>Lote recibido</td><td>estado RECIBIDO con codigoLote: se guarda el código y la fecha de procesamiento. Primera consulta 2 minutos después (el MT 3.2.1 da un promedio de 2 a 3 minutos por lote de 100 DTE; en PMH-04 y PMH-24 el resultado estaba a los 5 segundos), luego en cada revisión de 5 minutos.</td></tr>
+<tr><td>Envío sin respuesta</td><td>No se sabe si el MH recibió el lote ni su código. A los 2 minutos se consulta cada DTE con consultadte: los que el MH tiene guardan su resultado; los que no, vuelven a «Informado en evento» y van en un lote nuevo.</td></tr>
+<tr><td>Lote rechazado completo</td><td>Si el MH rechaza el lote entero (PMH-08 dirá cómo se ve), es un error del conector: los DTE vuelven a «Informado en evento», aviso DTE-CONT-10 al System Manager con copia a los administradores DTE, y no se reintenta solo hasta que alguien pulse «Enviar lotes pendientes».</td></tr>
+<tr><td>DTE sin resultado</td><td>Si 60 minutos después de recibido el lote un DTE no aparece en procesados ni en rechazados, se consulta con consultadte y se trata igual que un envío sin respuesta.</td></tr>
+<tr><td>Fin del lote</td><td>Cuando todos sus DTE tienen resultado, el lote queda «Consultado» y se guarda la última respuesta de consulta como archivo con su hash.</td></tr>
+</tbody>
+</table>
+
+<h3 id="resultado-lote">4. Resultado de cada DTE</h3>
+<table>
+<thead><tr><th>Resultado en la consulta del lote</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>En <code>procesados</code>, con sello</td><td>El DTE pasa a Procesado. Guarda <code>&lt;código&gt;-respuesta.json</code>, arma una sola vez el Archivo DTE <code>&lt;código&gt;.json</code> con firma y sello y la representación gráfica <code>&lt;código&gt;.pdf</code> con sello, y los copia afuera. Si hay correo, envía la versión con sello: «Este es el DTE con sello de recepción del Ministerio de Hacienda que le enviamos sin sello el 18/12/2026. Reemplaza al anterior.» Sin correo, queda disponible para «Imprimir DTE»; el cliente puede comprobarlo con el QR (RF-133).</td></tr>
+<tr><td>En <code>rechazados</code> con código 004</td><td>Aplica la regla <a href="#repetido">Rechazo por repetido</a>: si la consulta dice que el MH lo tiene sellado, el DTE pasa a Procesado con ese sello y sigue como la fila anterior; si dice 999, sigue como la fila siguiente.</td></tr>
+<tr><td>En <code>rechazados</code> (cualquier otro código, o 004 confirmado)</td><td>El DTE pasa a Rechazado con las observaciones y su explicación. No se altera ni se corrige con el mismo código (NCT 9.3; RF-137): no tiene «Corregir hasta». Aviso DTE-CONT-06 a los administradores DTE, System Manager y quien validó la factura: cancelar y corregir la factura, que crea un DTE nuevo, con código y número nuevos, por el camino de ESP-007. Esta es la regla para distinguirlo de la corrección de ESP-007, que conserva código y número: una factura corregida a partir de un DTE Rechazado que estuvo en Contingencia siempre recibe un DTE nuevo. Si la caja de esa venta ya cerró, ERPNext no deja cancelar la factura sin cancelar antes el cierre de caja (POS Closing Entry): el aviso da esos pasos en orden (cancelar el cierre, cancelar y corregir la factura, validar la corregida y cerrar la caja de nuevo); cuando existan las notas de crédito (parte f), el aviso propondrá la nota en su lugar; avisar al cliente; y revisar el ajuste contable, que en ERPNext hace la propia cancelación. El correo del DTE nuevo agrega: «Este DTE reemplaza al DTE &lt;número de control&gt; del &lt;fecha&gt;, que el Ministerio de Hacienda rechazó.»</td></tr>
+</tbody>
+</table>
+<p>Cuando todos los DTE de todos los eventos tienen resultado, la contingencia pasa a <strong>Cerrada</strong> y se anota en la bitácora.</p>
+
+<h2 id="plazos">Plazos</h2>
+<table>
+<thead><tr><th>Plazo</th><th>Desde</th><th>Fuente</th><th>Aviso antes de vencer</th></tr></thead>
+<tbody>
+<tr><td>Evento hasta: 24 horas</td><td>Fin de la contingencia</td><td>MF VIII; NCT 13.2, cuadro 7; RF-132</td><td>A las 6 horas restantes, si no hay un evento sellado por cada punto de venta.</td></tr>
+<tr><td>Corregir evento hasta: 24 horas</td><td>Rechazo del evento</td><td>MF VIII; RF-132</td><td>A las 6 horas restantes.</td></tr>
+<tr><td>Lotes hasta: 72 horas</td><td>Sello de cada evento, o la hora del rechazo que confirma que el MH ya lo tenía</td><td>NCT 13.2.2; RF-133</td><td>A las 6 horas restantes, si hay DTE de ese evento sin resultado.</td></tr>
+</tbody>
+</table>
+<p>Los plazos se cuentan <strong>por contingencia</strong>, para los DTE de esa contingencia que todavía no tienen sello, y siguen corriendo hasta que la contingencia queda «Cerrada: todo sellado». Dentro de una contingencia, el plazo de corrección y el de 72 horas se cuentan <strong>por evento</strong>: un evento rechazado o vencido detiene solo los DTE de ese evento. Si el MH vuelve a caer mientras una contingencia se informa, sus plazos no se pausan ni se reinician: la caída nueva es otra contingencia, con sus propios plazos desde su propio fin. Ejemplo: CONT-1 termina el lunes a las 14:00 (evento hasta el martes 14:00); CONT-2 empieza el lunes 14:03 y termina el miércoles 09:00 (evento hasta el jueves 09:00). Si el martes a las 14:00 el evento de CONT-1 no tiene sello, CONT-1 se detiene aunque CONT-2 siga Activa.</p>
+<p>Lo normal es que el conector termine en minutos y nunca se acerque a un plazo. Se acerca cuando falta el informe técnico, cuando el evento se rechazó o cuando el MH sigue fallando. El aviso de 6 horas es DTE-CONT-04 y se envía una vez por plazo.</p>
+<p><strong>Plazo vencido</strong> (RF-138). El conector no envía nada fuera de plazo. Si vence el plazo de 24 horas desde el fin, se detienen los DTE que no están informados en un evento sellado; los eventos ya sellados siguen con sus lotes y su propio plazo de 72 horas. Si vence el plazo de corrección o el de 72 horas, se detienen solo los DTE de ese evento. Ejemplo: el evento de la caja P001 se selló a tiempo y el de P002 no; a las 24 horas se detienen los DTE de P002, y los lotes de P001 siguen. La contingencia pasa a <strong>Detenida por plazo vencido</strong> y envía el aviso DTE-CONT-05 a los administradores DTE y System Manager: «Venció el plazo para transmitir el evento de la contingencia CONT-… La empresa debe justificar el atraso por escrito ante el MH y pedir una prórroga. Cuando la tenga, regístrela con "Registrar prórroga" y el conector reanudará la transmisión.» «Registrar prórroga» pide la fecha de la autorización, la referencia, el nuevo plazo y el comprobante adjunto, todos obligatorios. Con eso, la contingencia vuelve a «Enviando al MH» y sigue con el nuevo plazo. Cada DTE detenido muestra la marca «Transmisión detenida» junto a su etapa.</p>
+
+<h2 id="estados">Estados</h2>
+<p>Los estados del DTE no cambian respecto de la página <a href="../04-secuencias/estados.html">Estados del DTE</a>. Esta parte construye los que faltaban: Contingencia, con sus etapas, y los pasos de Contingencia a Procesado o Rechazado. El registro Contingencia DTE tiene estos estados:</p>
+<pre class="mermaid diagrama-mapa">
+%%{init: {"state": {"useMaxWidth": false}}}%%
+stateDiagram-v2
+  [*] --> Activa: Reintentos agotados o inicio manual
+  Activa --> Enviando: Termina en 3 días o menos
+  Activa --> EsperandoInforme: Termina después de más de 3 días
+  EsperandoInforme --> Enviando: Informe confirmado
+  Enviando --> EventoRechazado: El MH rechaza un evento
+  EventoRechazado --> Enviando: Evento enviado de nuevo
+  Enviando --> Detenida: Vence un plazo
+  EventoRechazado --> Detenida: Vence el plazo de corrección
+  EsperandoInforme --> Detenida: Vence el plazo del evento
+  Detenida --> Enviando: Prórroga registrada
+  Enviando --> Cerrada: Todos los DTE con resultado
+  Cerrada --> [*]
+  state "Enviando al MH" as Enviando
+  state "Cerrada: todo sellado" as Cerrada
+  state "Esperando informe técnico" as EsperandoInforme
+  state "Evento rechazado" as EventoRechazado
+  state "Detenida por plazo vencido" as Detenida
+</pre>
+<p>El estado de la contingencia resume el de sus eventos: muestra el más grave (Detenida por plazo vencido, luego Evento rechazado, luego Enviando al MH), y cada evento muestra el suyo en su registro DTE. Qué significa cada estado y qué hace cada quien. La contingencia <strong>termina</strong> cuando vuelve la conexión con el MH (o, si es manual, cuando alguien pulsa «Terminar contingencia» o, si tiene «Hasta», cuando pasó esa hora y el MH responde); después de terminar, todavía falta informarla y enviar los DTE, y eso es lo que muestran los estados siguientes.</p>
+<table>
+<thead><tr><th>Estado</th><th>Qué está pasando</th><th>Qué hace el conector</th><th>Qué hace el administrador DTE</th></tr></thead>
+<tbody>
+<tr><td class="c">Activa</td><td>No hay conexión con el MH. Las ventas se emiten en contingencia y se entregan sin sello.</td><td>Prueba la conexión cada 5 minutos. A las 72 horas avisa del informe técnico (DTE-CONT-02).</td><td>Nada mientras dure menos de tres días. Si pasa de tres días, prepara y presenta el informe técnico al MH.</td></tr>
+<tr><td class="c">Esperando informe técnico</td><td>La contingencia ya terminó, pero duró más de tres días. La Normativa pide presentar el informe antes de enviar el evento (NCT 13.2.1.1). Solo se llega aquí si duró más de tres días; si duró menos, se pasa directo a «Enviando al MH».</td><td>Espera. No envía el evento. El plazo de 24 horas del evento sigue corriendo.</td><td>Presenta el informe al MH y pulsa «Confirmar informe presentado», con la fecha y el comprobante.</td></tr>
+<tr><td class="c">Enviando al MH</td><td>Se está informando la contingencia: consulta previa, eventos, lotes y resultados. No es una prórroga: es el trabajo normal después de cada contingencia.</td><td>Todo, solo, en minutos (ver <a href="#regularizar">Regularización</a>).</td><td>Nada.</td></tr>
+<tr><td class="c">Evento rechazado</td><td>El MH rechazó un evento. Los lotes de ese evento no salen hasta que quede sellado; los de los demás eventos siguen.</td><td>Avisa con las observaciones del MH (DTE-CONT-03).</td><td>Corrige el dato que dice el MH (por ejemplo, el responsable del establecimiento) y pulsa «Enviar de nuevo el evento», en menos de 24 horas.</td></tr>
+<tr><td class="c">Detenida por plazo vencido</td><td>Venció el plazo de 24 horas del evento o de 72 horas de los lotes. La Normativa no permite seguir enviando sin autorización del MH (MF VIII; RF-138).</td><td>No envía nada de lo que venció: los DTE de un evento vencido, o, si venció el plazo de 24 horas, los DTE que no están en un evento sellado. Los eventos ya sellados siguen con sus lotes. Avisa (DTE-CONT-05). Los DTE siguen entregados al cliente, sin sello.</td><td>Justifica por escrito ante el MH por qué no se transmitió a tiempo y pide una prórroga. Cuando el MH la autoriza, pulsa «Registrar prórroga» con la fecha, la referencia, el nuevo plazo y el comprobante; el conector vuelve a «Enviando al MH» con el nuevo plazo.</td></tr>
+<tr><td class="c">Cerrada: todo sellado</td><td>Todos los DTE de la contingencia tienen resultado: sellados o rechazados.</td><td>Nada más.</td><td>Solo atiende los DTE rechazados en el lote, si los hay (DTE-CONT-06).</td></tr>
+</tbody>
+</table>
+<p>Ejemplo. El MH cae el lunes a las 10:00 (Activa). Vuelve el jueves a las 12:00, después de 74 horas: la contingencia termina y pasa a Esperando informe técnico, y desde ese momento hay 24 horas para el evento. El jueves a las 16:00 el administrador presenta el informe y pulsa «Confirmar informe presentado»: Enviando al MH. A las 16:10 los eventos están sellados y los lotes enviados; a las 16:15 todos los DTE tienen sello: Cerrada. Si el informe se hubiera confirmado el viernes a las 13:00, ya vencido el plazo, la contingencia habría quedado Detenida por plazo vencido hasta registrar la prórroga.</p>
+<p><strong>Dónde se presenta el informe técnico.</strong> La Normativa dice solo que se presenta «en la forma y a través de los medios que esta [la Administración Tributaria] disponga» (NCT 13.2.1.1); ninguna fuente dice el medio. Va en la consulta por escrito al MH. Lo mismo aplica a la justificación y la prórroga de un plazo vencido. Cuando el MH responda, la guía de uso lo dirá.</p>
+<p>Las etapas de un DTE en Contingencia son tres: Sin informar, Informado en evento y Enviado en lote. «Transmisión detenida» no es una etapa: es una marca que se muestra junto a la etapa mientras el plazo de ese DTE está vencido, para que al registrar la prórroga el conector siga desde la etapa en que iba. Ejemplo: «Informado en evento · Transmisión detenida». Un evento rechazado no cambia la etapa de sus DTE, que siguen Sin informar.</p>
+
+<h2 id="vista">Lo que se ve</h2>
+<table>
+<thead><tr><th>Dónde</th><th>Qué se ve</th><th>Para quién</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>Con contingencias abiertas, un aviso arriba del formulario por cada una, con su estado, desde cuándo y el enlace al registro; la Activa, si la hay, va primero. Botones «Iniciar contingencia» (solo si no hay una Activa) y «Terminar contingencia» (solo en una manual Activa).</td><td>Administrador DTE y System Manager.</td></tr>
+<tr><td>Contingencia DTE</td><td>Los campos de <a href="#registro">El registro</a>. Botones, cada uno solo cuando aplica (RNF-098): «Confirmar informe presentado» (Esperando informe técnico), «Enviar de nuevo el evento» (Evento rechazado), «Registrar prórroga» (Detenida), «Enviar lotes pendientes» (después de DTE-CONT-10).</td><td>Administrador DTE y System Manager.</td></tr>
+<tr><td>Factura y registro DTE</td><td>Estado Contingencia con su etapa y la situación. Ejemplo: «Emitido en contingencia, sin sello. Se transmitirá al MH cuando vuelva el servicio.» Botones «Imprimir DTE» y «Consultar DTE en el MH». El botón «Cancelar» de la factura no aparece con el DTE en Contingencia, como con Transmitiendo o Procesado; por la API se rechaza con DTE-ORIGEN-01. Para dejar sin efecto un DTE de contingencia se espera su sello y se invalida (parte de invalidación).</td><td>Quien puede leer la factura; los botones según ESP-007.</td></tr>
+<tr><td>Cierre de caja</td><td>Un DTE en Contingencia no bloquea el cierre (DTE-CAJA-05): el cliente ya tiene su DTE. Aparece en el aviso informativo junto a los Transmitiendo.</td><td>Quien cierra la caja.</td></tr>
+</tbody>
+</table>
+
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<p>Todos los campos que esta parte agrega o cambia, por DocType, con las respuestas a las cinco preguntas del RNF-090 (¿lo llena una persona?, ¿cuándo?, ¿conoce el término?, ¿es fácil?, ¿se puede confundir?). Los campos que escribe el conector son de solo lectura para todos: nadie los llena, por eso la tabla dice qué guardan, quién los escribe y cómo se muestran, como en ESP-007.</p>
+
+<h3 id="campos-erpnext">DocTypes de ERPNext</h3>
+<p><strong>Ninguno.</strong> Esta parte no agrega campos a la factura de venta, la factura de punto de venta, el cliente ni ningún otro DocType de ERPNext. La factura muestra el estado Contingencia y su situación en la sección «Facturación electrónica (MH)» que ya crearon ESP-005 y ESP-007, que lee esos datos del registro DTE.</p>
+
+<h3 id="responsable">Establecimiento DTE (cambia): responsable del establecimiento</h3>
+<p>El evento exige el nombre y el documento de identificación del responsable del establecimiento (Anexo V, campos 20 a 22). El Establecimiento DTE de ESP-005 no los tiene; se agregan:</p>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Responsable del establecimiento</td><td>Texto, obligatorio, hasta 100 caracteres.</td><td>El técnico o un administrador DTE, al crear el establecimiento y cuando cambia el encargado.</td><td>Ayuda: «La persona a cargo de este establecimiento. Va en el Evento de Contingencia que se envía al MH después de una caída.»</td><td>—</td></tr>
+<tr><td class="c">Tipo de documento del responsable</td><td>Lista del CAT-022, «13 · DUI», obligatorio.</td><td>Ídem.</td><td>Conocido.</td><td>—</td></tr>
+<tr><td class="c">Número de documento del responsable</td><td>Texto, obligatorio.</td><td>Ídem.</td><td>Ayuda: «DUI de 9 números sin guion, o NIT de 14 números sin guiones.»</td><td>DUI: 9 números; NIT: 14 números; otros: hasta 25 caracteres. Mensaje: «El DUI son 9 números sin guion, por ejemplo 012345678.»</td></tr>
+</tbody>
+</table>
+<p>Los tres campos son datos personales: solo los leen el administrador DTE y el System Manager, y solo salen hacia el MH (RNF-053). En una instalación nueva, el técnico los llena al crear cada establecimiento, porque son obligatorios. En una instalación que se actualiza, los establecimientos existentes quedan sin responsable, y para que eso no se descubra en medio de una contingencia: al instalar esta versión, el conector envía una vez el aviso DTE-CONT-09 a los administradores DTE y System Manager con la lista de establecimientos sin responsable, y el Emisor DTE muestra esa lista hasta que se completen. Si aun así llega una contingencia, el evento de un establecimiento sin responsable no se arma y se repite el mismo aviso.</p>
+
+
+<h3 id="campos-contingencia">Contingencia DTE (nuevo)</h3>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra y ayuda</th></tr></thead>
+<tbody>
+<tr><td class="c">Empresa, ambiente</td><td>Emisor DTE y ambiente afectados.</td><td>El conector, al crearla.</td><td>Enlace y texto.</td></tr>
+<tr><td class="c">Estado</td><td>Activa, Esperando informe técnico, Enviando al MH, Evento rechazado, Detenida por plazo vencido o Cerrada (ver <a href="#estados">Estados</a>).</td><td>El conector.</td><td>Indicador con texto y color (RNF-095).</td></tr>
+<tr><td class="c">Situación</td><td>Una frase para quien no es técnico. Ejemplo: «Activa desde el 18/12/2026 10:00: el MH no responde. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos.»</td><td>El conector.</td><td>Texto, arriba del formulario.</td></tr>
+<tr><td class="c">Cómo empezó</td><td>Automática o Manual, y quién la inició si fue manual.</td><td>El conector.</td><td>Texto.</td></tr>
+<tr><td class="c">Inicio, fin</td><td>Fecha y hora de El Salvador.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
+<tr><td class="c">Hasta</td><td>Fecha y hora de El Salvador hasta la que se espera que dure una contingencia manual. Opcional.</td><td>Quien inicia una contingencia manual, en el cuadro del botón. Se puede cambiar mientras esté Activa (queda en la bitácora).</td><td>Solo aparece en las manuales. Debe ser posterior al inicio. Ayuda: «Si sabes hasta cuándo dura la causa, ponlo: pasada esa hora, el conector la termina solo cuando el MH responda.»</td></tr>
+<tr><td class="c">Tipo de contingencia</td><td>Código del CAT-005, «1 · No disponibilidad de sistema del MH».</td><td>El conector, al empezar una contingencia automática; quien la inicia, en una manual. No se cambia después: cada DTE de la contingencia lo lleva firmado, y el MH compara esos campos del DTE con los del evento (MF VIII, notas del momento 3; ver <a href="#decisiones">D4</a>).</td><td>Lista «código · nombre», de solo lectura.</td></tr>
+<tr><td class="c">Motivo</td><td>Texto de hasta 500 caracteres.</td><td>Quien inicia una contingencia manual con «5 · Otro».</td><td>Solo aparece y es obligatorio con el tipo 5. Ayuda: «Explica en pocas palabras qué pasó. El MH lo lee en el evento.»</td></tr>
+<tr><td class="c">Intentos fallidos</td><td>Tabla de solo lectura: hora, servicio del MH y error, de cada intento sin respuesta y cada prueba de conexión fallida.</td><td>El conector.</td><td>Tabla plegada. Es la «bitácora de intentos fallidos» que pide el RF-134.</td></tr>
+<tr><td class="c">DTE afectados</td><td>Cuántos DTE se emitieron en esta contingencia, por estado.</td><td>El conector.</td><td>Contadores con enlace a la lista filtrada.</td></tr>
+<tr><td class="c">Informe técnico</td><td>Fecha de presentación y comprobante adjunto.</td><td>Un administrador DTE o System Manager, con «Confirmar informe presentado» (ver <a href="#informe">Más de tres días</a>).</td><td>Solo aparece si la contingencia dura más de tres días.</td></tr>
+<tr><td class="c">Plazos</td><td>«Evento hasta», «Corregir evento hasta» y, por cada evento sellado, «Lotes hasta» (ver <a href="#plazos">Plazos</a>).</td><td>El conector.</td><td>Fecha y hora; en rojo si faltan menos de 6 horas.</td></tr>
+<tr><td class="c">Prórrogas</td><td>Tabla: fecha de autorización del MH, referencia del documento, nuevo plazo, comprobante.</td><td>Un administrador DTE o System Manager, con «Registrar prórroga».</td><td>Solo aparece si algún plazo venció.</td></tr>
+<tr><td class="c">Eventos</td><td>Los Eventos de Contingencia de esta contingencia, con su estado.</td><td>El conector.</td><td>Tabla con enlaces.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-lote">Lote DTE (nuevo)</h3>
+<p>Un envío por lote. Lo crea y lo actualiza solo el conector; el administrador DTE y el System Manager lo leen.</p>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra</th></tr></thead>
+<tbody>
+<tr><td class="c">Contingencia, evento</td><td>La contingencia y el Evento de Contingencia cuyos DTE lleva.</td><td>El conector, al crearlo.</td><td>Enlaces.</td></tr>
+<tr><td class="c">Estado</td><td>Enviado, Envío sin respuesta, Recibido por el MH, Consultado (todos sus DTE con resultado) o Rechazado completo.</td><td>El conector.</td><td>Indicador con texto y color.</td></tr>
+<tr><td class="c">Identificador de envío</td><td><code>idEnvio</code>, UUID v4 en mayúsculas.</td><td>El conector, al enviarlo.</td><td>Texto copiable.</td></tr>
+<tr><td class="c">Código de lote</td><td><code>codigoLote</code> que asigna el MH.</td><td>El conector, con la respuesta.</td><td>Texto copiable.</td></tr>
+<tr><td class="c">Envío, recepción, próxima consulta</td><td>Fecha y hora del envío, la <code>fhProcesamiento</code> del MH y cuándo se consulta otra vez.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
+<tr><td class="c">DTE del lote (tabla)</td><td>Una fila por DTE: enlace, posición en el lote y resultado (Pendiente, Procesado o Rechazado).</td><td>El conector.</td><td>Tabla de solo lectura, hasta 100 filas.</td></tr>
+<tr><td class="c">Respuestas del MH</td><td>La respuesta al envío y la última respuesta de la consulta del lote, como archivos privados con su hash y su copia externa.</td><td>El conector.</td><td>Enlaces de descarga y hash.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-dte">DTE (cambia)</h3>
+<p>El registro DTE de ESP-007 suma estos campos, todos escritos por el conector y de solo lectura. Van en la sección técnica plegada, salvo la etapa, que va junto al estado.</p>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra</th></tr></thead>
+<tbody>
+<tr><td class="c">Estado</td><td>El valor Contingencia, que ESP-007 dejó previsto, ahora se usa.</td><td>El conector.</td><td>Como en ESP-007.</td></tr>
+<tr><td class="c">Etapa de contingencia</td><td>Sin informar, Informado en evento o Enviado en lote, más la marca «Transmisión detenida» cuando su plazo venció.</td><td>El conector, en cada paso de la regularización.</td><td>Texto junto al estado, solo con el DTE en Contingencia.</td></tr>
+<tr><td class="c">Contingencia, evento, lote</td><td>Enlaces al registro Contingencia DTE, al Evento de Contingencia que lo informó y al último Lote DTE que lo llevó. Si fue en más de un lote, los anteriores quedan en la bitácora. El enlace a la contingencia es el dato que usará la invalidación (ESP-009) para contar su plazo.</td><td>El conector.</td><td>Enlaces.</td></tr>
+<tr><td class="c">Rechazo 004 por confirmar</td><td>Marca de un DTE que recibió un 004 y cuya consulta todavía no tuvo respuesta (ver <a href="#repetido">Rechazo por repetido</a>).</td><td>El conector, al recibir el 004; la quita cuando la consulta responde.</td><td>Casilla de solo lectura y texto junto al estado.</td></tr>
+<tr><td class="c">Consultar antes del evento</td><td>Marca de los DTE regenerados, que se consultan antes de informarlos.</td><td>El conector, al regenerar.</td><td>Casilla de solo lectura.</td></tr>
+<tr><td class="c">Documento firmado vigente</td><td>Cuál de los documentos firmados es el que vale: el original (<code>&lt;código&gt;.jws</code>) o la versión de contingencia (<code>&lt;código&gt;-contingencia.jws</code>).</td><td>El conector, al regenerar y después de la consulta previa.</td><td>Texto.</td></tr>
+<tr><td class="c">Archivos del DTE</td><td>Se suman <code>&lt;código&gt;-contingencia.jws</code>, <code>&lt;código&gt;-sin-sello.json</code> y <code>&lt;código&gt;-sin-sello.pdf</code>, cada uno con su hash y su copia externa.</td><td>El conector.</td><td>Como en ESP-007.</td></tr>
+<tr><td class="c">Tipo de DTE</td><td>Nuevo valor «Evento de Contingencia», para los eventos (ver <a href="#decisiones">D2</a>). Un evento usa los campos generales del DTE (código de generación, estado, sello, archivos) y además el punto de venta que informa.</td><td>El conector.</td><td>Texto.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-emisor">Emisor DTE (sin campos nuevos)</h3>
+<p>No guarda datos nuevos. Suma el aviso de contingencia abierta, la lista de establecimientos sin responsable, los botones «Iniciar contingencia» y «Terminar contingencia» (ver <a href="#vista">Lo que se ve</a>) y los valores nuevos de la sección de solo lectura «Formato del MH» (ver <a href="#valores">Valores del MH a la vista</a>). El tipo y el motivo de una contingencia manual se piden en el cuadro del botón y se guardan en el registro Contingencia DTE.</p>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>Como pide el RNF-097, la sección «Formato del MH» del Emisor DTE y la Ficha técnica del conector suman, de solo lectura:</p>
+<ul>
+<li>Archivos del MH: <code>contingencia-schema-v4.json</code> con su SHA-256 y enlace, y la versión 2 del lote.</li>
+<li>Direcciones por ambiente: /fesv/contingencia, /fesv/recepcionlote y /fesv/recepcion/consultadtelote.</li>
+<li>Tipos de DTE que admiten contingencia y valores fijos del DTE en contingencia (tipoModelo 2, tipoOperacion 2).</li>
+<li>Tiempos y límites, cada uno con su valor:
+<ul>
+<li>Reintentos: una consulta y dos reenvíos como máximo (tres envíos), pausa fija de 10 s entre intentos, trabajo de hasta 600 s.</li>
+<li>Tiempo hasta entrar en contingencia: unos 70 s con la espera de respuesta de 8 s. Se muestra calculado con la espera configurada; por ejemplo, con 60 s de espera son unos 330 s.</li>
+<li>Revisión de envíos interrumpidos: a los 2 minutos.</li>
+<li>Prueba de conexión durante una contingencia Activa: cada 5 minutos.</li>
+<li>Recordatorio DTE-CONT-08 de una contingencia manual sin «Hasta» con el MH respondiendo: cada hora.</li>
+<li>Lotes: primera consulta del lote a los 2 minutos y luego cada 5; consulta de un DTE sin resultado a los 60 minutos.</li>
+<li>Plazos: 24 horas para el evento, 24 horas para corregir un evento rechazado y 72 horas para los lotes; aviso 6 horas antes de cada uno; informe técnico si la contingencia pasa de 72 horas.</li>
+<li>Límites: hasta 1000 DTE por evento y 100 por lote.</li>
+<li>Revisión periódica: si el programador de Frappe está activo y la fecha y hora de la última revisión.</li>
+</ul>
+Como el programador de Frappe revisa cada 4 minutos qué tareas tocan, los tiempos que dependen de ella («cada 5 minutos», «a los 2 minutos», «cada hora») se cumplen con unos minutos de holgura; la sección lo dice junto a los valores.</li>
+</ul>
+<p>Ninguno de estos valores es configurable: vienen del MH o del diseño del conector. La espera de respuesta del MH sigue siendo el único configurable, como en ESP-007.</p>
+
+<h2 id="bitacora">Bitácora</h2>
+<p>Nuevos tipos de línea en la bitácora de ESP-007, cada uno con usuario (o «conector»), fecha y hora: Consulta en el MH, Reenvío, Contingencia iniciada, Regeneración en contingencia, Entrega sin sello, Contingencia terminada, Informe técnico confirmado, Evento de contingencia (envío y respuesta), Lote (envío, recepción y resultado), Lote rechazado completo, Contingencia detenida, Prórroga registrada, Cambio de «Hasta», Contingencia terminada a mano («Terminar contingencia»), Contingencia cerrada sin evento, Envío repetido.</p>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<p>Como en ESP-006 y ESP-007: notificaciones dentro de ERPNext y una entrada en el registro de errores, solo para usuarios habilitados, una vez por causa.</p>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CONT-01</td><td>Empieza una contingencia. Automática: «El MH no responde desde las 10:00. Se inició la contingencia CONT-… con tipo "1 · No disponibilidad de sistema del MH". Las ventas se siguen facturando y se entregan sin sello.» Manual: «<var>Ana Pérez</var> inició a las 22:00 la contingencia CONT-… con tipo "<var>…</var>". Las ventas se siguen facturando y se entregan sin sello.»</td><td>Administradores DTE y System Manager.</td><td>Nada: es informativo. Si la caída dura, preparar el informe técnico.</td></tr>
+<tr><td class="c">DTE-CONT-02</td><td>La contingencia cumple 72 horas.</td><td>Ídem.</td><td>Presentar el informe técnico al MH.</td></tr>
+<tr><td class="c">DTE-CONT-03</td><td>El MH rechazó un evento, con sus observaciones.</td><td>Ídem.</td><td>Corregir el dato y pulsar «Enviar de nuevo el evento» en 24 horas.</td></tr>
+<tr><td class="c">DTE-CONT-04</td><td>Faltan 6 horas para un plazo.</td><td>Ídem.</td><td>Resolver lo que detiene la regularización.</td></tr>
+<tr><td class="c">DTE-CONT-05</td><td>Venció un plazo; la transmisión se detuvo.</td><td>Ídem.</td><td>Justificar ante el MH, pedir prórroga y registrarla.</td></tr>
+<tr><td class="c">DTE-CONT-06</td><td>El MH rechazó en el lote un DTE de contingencia.</td><td>Ídem y quien validó la factura.</td><td>Cancelar y corregir la factura (DTE nuevo) y avisar al cliente.</td></tr>
+<tr><td class="c">DTE-CONT-07</td><td>La consulta previa encontró sellado el envío original de un DTE regenerado.</td><td>Administradores DTE.</td><td>Nada: es informativo. El cliente ya recibió la versión válida.</td></tr>
+<tr><td class="c">DTE-CONT-08</td><td>El MH responde y hay una contingencia manual Activa sin «Hasta». Se repite cada hora mientras el MH responda. Con «Hasta» no se envía: antes de esa hora la persona ya dijo hasta cuándo dura la causa, y después la termina el conector.</td><td>Administradores DTE y System Manager.</td><td>Pulsar «Terminar contingencia» si la causa pasó.</td></tr>
+<tr><td class="c">DTE-CONT-09</td><td>Hay establecimientos sin responsable: al instalar esta versión, o al armar un evento de uno de ellos.</td><td>Ídem.</td><td>Completar el responsable; el conector reintenta en la siguiente revisión.</td></tr>
+<tr><td class="c">DTE-CONT-10</td><td>El MH rechazó un lote completo.</td><td>System Manager, con copia a los administradores DTE.</td><td>Revisar el error y pulsar «Enviar lotes pendientes».</td></tr>
+<tr><td class="c">DTE-CONT-11</td><td>El conector terminó una contingencia manual: pasó su «Hasta» y el MH responde.</td><td>Administradores DTE y quien la inició.</td><td>Nada: es informativo. La regularización sigue sola.</td></tr>
+<tr><td class="c">DTE-CONT-12</td><td>La revisión periódica no ha corrido en más de 15 minutos y hay una contingencia abierta: nadie está probando la conexión ni vigilando los plazos.</td><td>System Manager, con copia a los administradores DTE.</td><td>Revisar que el programador de Frappe esté activo (ver la guía de instalación).</td></tr>
+</tbody>
+</table>
+
+<h2 id="roles">Roles y permisos</h2>
+<table>
+<thead><tr><th>Acción</th><th>Quien factura</th><th>Administrador DTE</th><th>System Manager (técnico)</th></tr></thead>
+<tbody>
+<tr><td>Ver el estado Contingencia en la factura e imprimir el DTE sin sello</td><td>Sí, si puede leer la factura</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Leer registros Contingencia DTE y Lote DTE</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Iniciar una contingencia manual (con su tipo y motivo) y terminarla</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Confirmar informe presentado, enviar de nuevo el evento, registrar prórroga, enviar lotes pendientes</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Responsable del establecimiento</td><td>No</td><td>Leer y escribir</td><td>Leer y escribir</td></tr>
+<tr><td>Crear, modificar o borrar un registro Contingencia DTE, Lote DTE o un evento fuera de los botones</td><td colspan="3">Nadie</td></tr>
+</tbody>
+</table>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el mismo PR que esta especificación, después del visto bueno:</p>
+<ul>
+<li>Secuencias de <a href="../04-secuencias/reintentos-y-consulta.html">reintentos y consulta</a> (pausa de 10 s, autenticación sin respuesta), <a href="../04-secuencias/contingencia.html">contingencia</a> (un evento por punto de venta, inicio del período, prueba cada 5 minutos, contingencia manual) y <a href="../04-secuencias/estados.html">estados</a> (estados de la contingencia; las etapas del DTE en Contingencia quedan en tres y se quita la etapa «Evento rechazado», que pasa a ser estado de la contingencia; «Transmisión detenida» es una marca).</li>
+<li>Requisitos: RF-130 (el tipo de la contingencia automática es el 1 y no se corrige después, MF VIII), RF-131 y RNF-022 (cada 5 minutos), RF-132 (inicio del período del evento, un evento por punto de venta), RF-134 (formato imprimible, confirmación), RNF-021 (pausa de 10 s).</li>
+<li>Modelo de datos: Contingencia DTE (estados y campos), Lote DTE, DTE (etapa de contingencia, documento firmado vigente, enlaces a contingencia, evento y lote, tipo «Evento de Contingencia»), Establecimiento DTE (responsable).</li>
+<li>ESP-001: pruebas PMH-20 y PMH-22 a PMH-28 ya hechas (evento repetido, evento con los códigos del MH, DTE repetido, período que cruza la medianoche, inicio de más de 24 horas, dos eventos del mismo punto de venta, evento corregido con el mismo código). ESP-005: campos del responsable. ESP-007: Cancelar oculto e Imprimir DTE en Contingencia, pantalla de punto de venta, archivos sin sello, corrección de un DTE rechazado en el lote con DTE nuevo, la tabla «Transmisión y respuesta» (un RECHAZADO con código 004 ya no pasa directo a Rechazado: sigue la regla «Rechazo por repetido»), y el aviso DTE-TX-01, que ya no pide consultar a mano el primer envío sin respuesta porque los reintentos son automáticos.</li>
+<li>Guía de uso: sección «Cuando el MH no responde» para administradores DTE (qué ve la cajera, qué hacer con cada aviso, informe técnico, prórroga). Guía de instalación: responsable del establecimiento; facturar sin internet requiere la variable de entorno (no un servicio de llaves externo); mantener activo el programador de Frappe y evitar que Frappe Cloud lo frene por poco uso.</li>
+<li>Trazabilidad: fila de esta especificación.</li>
+</ul>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<p>Las reglas puras van en <code>erpnext_dte_sv/reglas/</code> con pytest y mutmut, como en las partes anteriores; las que tocan la base de datos, en <code>bench run-tests</code> contra un MH simulado (un servidor HTTP local que responde lo que pida cada prueba: sin respuesta, 999, sellado, rechazado, evento recibido o rechazado, lote recibido y su resultado).</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td>Política de reintentos</td><td>Cada combinación de respuestas (sin respuesta, 999, sellado, rechazado) en cada intento termina en el estado correcto con el número correcto de envíos; nunca más de tres envíos; un rechazo nunca lleva a contingencia; credenciales rechazadas no llevan a contingencia.</td></tr>
+<tr><td>Rechazo por repetido</td><td>Un 004 en línea o en el lote con la consulta en PROCESADO deja el DTE Procesado con el sello de la consulta, sin aviso de rechazo; con la consulta en 999 o en RECHAZADO queda Rechazado; un DTE regenerado que nunca fue en un lote recibido y cuya consulta da PROCESADO queda con el original vigente y DTE-CONT-07; con la consulta sin respuesta queda con la marca «Rechazo 004 por confirmar», no se reenvía ni se regenera, y se consulta otra vez en cada revisión hasta tener respuesta.</td></tr>
+<tr><td>Envío interrumpido</td><td>Un DTE en Transmitiendo sin trabajo se retoma por la consulta, no por un reenvío.</td></tr>
+<tr><td>Regeneración</td><td>Solo cambian cuatro campos; el original no se toca; un DTE se regenera una sola vez.</td></tr>
+<tr><td>Emisión en contingencia</td><td>Sin token; JSON con los campos de contingencia; archivos sin sello; correo con el texto de contingencia; la contingencia que termina mientras un trabajo espera no deja DTE fuera del período.</td></tr>
+<tr><td>Concurrencia</td><td>50 facturas mientras el MH no responde: una sola contingencia, todos los DTE en ella, sin números duplicados.</td></tr>
+<tr><td>Caída durante el informe</td><td>El MH cae otra vez mientras una contingencia está «Enviando al MH»: empieza una contingencia nueva, Activa, y la anterior sigue abierta con sus plazos; ningún DTE de la nueva entra en un evento de la anterior. Un evento rechazado y otro sellado en la misma contingencia: los lotes del sellado salen, los del rechazado esperan. Al vencer las 24 horas desde el fin, solo se detienen los DTE que no están en un evento sellado.</td></tr>
+<tr><td>Contingencia manual</td><td>Con «Hasta»: sin aviso ni cierre antes de esa hora; después, cierre solo con el MH respondiendo y DTE-CONT-11. Sin «Hasta»: DTE-CONT-08 cada hora mientras el MH responde; cierre con el botón. Una manual sin ventas se cierra sin evento.</td></tr>
+<tr><td>Token sin respuesta</td><td>Tres intentos de token sin respuesta inician la contingencia con el inicio en el primer intento; un rechazo de credenciales no la inicia.</td></tr>
+<tr><td>Credenciales a mitad de camino</td><td>Un rechazo de credenciales en la prueba de conexión, la consulta previa, el evento o un lote detiene el trabajo, avisa, no cuenta como «el MH responde» y se retoma al corregir.</td></tr>
+<tr><td>Prueba de conexión</td><td>Falla: anota el intento; responde dos veces seguidas: termina; responde una vez y falla a los 30 segundos: sigue Activa.</td></tr>
+<tr><td>Evento sin respuesta y evento corregido</td><td>Un evento sin respuesta nunca entra en la política de reintentos ni inicia una contingencia; el evento corregido conserva su código salvo rechazo por el código. Un reenvío rechazado con una observación que cita el código del propio evento deja el evento Procesado sin sello, sus DTE «Informado en evento» y el plazo de 72 horas desde ese rechazo; si cita otro código, el evento queda Rechazado.</td></tr>
+<tr><td>Responsable faltante y lote rechazado</td><td>DTE-CONT-09 al armar el evento de un establecimiento sin responsable; DTE-CONT-10 y «Enviar lotes pendientes» después de un lote rechazado completo.</td></tr>
+<tr><td>Fuera de tolerancia y llave</td><td>Un DTE Pendiente fuera de la tolerancia de fecha no se emite en contingencia; sin respuesta del servicio de llaves, el DTE queda Pendiente y se emite en contingencia cuando vuelve.</td></tr>
+<tr><td>Programador detenido</td><td>Con la última revisión de hace más de 15 minutos y una contingencia abierta aparece DTE-CONT-12.</td></tr>
+<tr><td>Período del evento</td><td>El inicio cubre el DTE más antiguo; el fin es el de la contingencia; todos los DTE quedan dentro.</td></tr>
+<tr><td>Agrupación</td><td>Un evento por punto de venta; 1001 DTE de un punto de venta dan dos eventos; 250 DTE de un evento dan tres lotes de 100, 100 y 50, en orden.</td></tr>
+<tr><td>Consulta previa</td><td>Original sellado sale del evento y queda Procesado con el sello original; sin respuesta, no se arma el evento.</td></tr>
+<tr><td>Respuestas del evento y del lote</td><td>Clasificación por estado (rechazo con HTTP 200); lote sin respuesta; DTE sin resultado a los 60 minutos.</td></tr>
+<tr><td>Plazos</td><td>Avisos a las 6 horas, detención al vencer, reanudación con prórroga; nada se envía fuera de plazo.</td></tr>
+<tr><td>Informe técnico</td><td>Aviso a las 72 horas; el evento no sale sin la confirmación.</td></tr>
+<tr><td>Formato del MH</td><td>Los valores mostrados son los mismos que usa el código.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En la instancia de desarrollo, con el emisor de pruebas de ESP-007, en ambiente Pruebas y con las pruebas PMH-13, 20 y 22 ya hechas:</p>
+<ol>
+<li>Con el MH disponible, iniciar una contingencia manual sin «Hasta» y validar una factura: sale en contingencia; aparece DTE-CONT-08 y se repite a la hora; se termina con «Terminar contingencia» y se regulariza hasta Cerrada antes de seguir.</li>
+<li>Con el MH disponible, iniciar una contingencia manual con «Hasta» a 10 minutos, sin ventas: antes de esa hora no hay aviso ni cierre; después el conector la termina, aparece DTE-CONT-11 y se cierra sin evento.</li>
+<li>Bloquear en el firewall del servidor la dirección del MH. Validar tres facturas: una con correo, una venta en caja sin correo y otra con correo. La primera queda en Contingencia en unos 70 segundos, regenerada; las otras dos, en segundos. Hay una contingencia Activa con su aviso. El correo llega sin sello y con el texto de contingencia; la venta de caja se imprime sin sello.</li>
+<li>Restaurar la red. En 5 minutos la contingencia termina; el conector consulta el DTE regenerado, envía un evento por punto de venta, los sella, envía los lotes y los DTE quedan Procesado con sello. Los clientes con correo reciben la versión con sello. Todo en menos de 30 minutos, dentro de los plazos.</li>
+<li>Detener los workers justo después de un envío (con el MH disponible) y reiniciarlos: el DTE se recupera por consulta, sin un segundo envío.</li>
+<li>Los archivos de cada DTE de contingencia (documento firmado, sin sello, respuesta, Archivo DTE y PDF con sello) están en el archivo externo con el mismo hash; «Verificar bitácora» en verde.</li>
+</ol>
+<p>El rechazo de un evento, el rechazo en el lote, la contingencia de más de tres días y el vencimiento de plazos no se pueden provocar en el ambiente de pruebas sin datos falsos: los cubren las pruebas automáticas contra el MH simulado.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>D1. Reintentos seguidos (decidido el 19/12/2026).</strong> Los dos reenvíos y las consultas corren seguidos, con una pausa de 10 segundos entre intentos, y la contingencia empieza en unos 70 segundos. La pausa de 10 segundos es fija: no se configura, y se muestra como dato de solo lectura en la sección «Formato del MH» del Emisor DTE para que el técnico o un auditor la vea. La espera de respuesta del MH sigue siendo configurable entre 8 y 60 segundos. Se descartó espaciar los reintentos (1 y 5 minutos) porque deja al primer cliente hasta 6 minutos sin DTE, mientras que una contingencia corta no tiene costo para la empresa: el conector la regulariza sola en minutos.</p>
+<p><strong>D2. El evento como registro DTE (decidido el 19/12/2026).</strong> Cada Evento de Contingencia se guarda como un registro DTE de tipo «Evento de Contingencia», como el modelo de datos ya prevé para los eventos de invalidación y retorno. Así hereda sin código nuevo la inalterabilidad, los archivos con hash, la copia externa y la bitácora. Se descartó un DocType propio porque repetiría esos cuatro mecanismos.</p>
+<p><strong>D3. Cómo termina una contingencia manual (decidido el 19/12/2026).</strong> Al iniciarla, la persona puede indicar «Hasta» (opcional). Pasada esa hora, si el MH responde, el conector la termina solo y avisa (DTE-CONT-11). Sin «Hasta», la termina una persona con «Terminar contingencia», y el conector le recuerda cada hora que el MH ya responde (DTE-CONT-08). En los dos casos los plazos de 24 y 72 horas se siguen vigilando con sus avisos. Así se cubre el mantenimiento anunciado con hora de fin (ejemplo: 22:00 a 02:00) sin que nadie tenga que estar despierto a las 02:00, y una causa sin hora conocida no se cierra antes de tiempo.</p>
+<p><strong>D4. El tipo de contingencia no se corrige (cambiado por una fuente).</strong> El RF-130 pide que el administrador pueda corregir el tipo que propuso el conector. Pero el Manual Funcional (VIII, notas del momento 3) dice que el MH valida el modelo, el tipo de transmisión, el tipo y el motivo de contingencia «comparando el DTE y el evento de Contingencia donde se ha informado». Como cada DTE lleva el tipo firmado desde el primer momento, un tipo corregido después no coincidiría con los DTE ya firmados. Por eso el tipo se fija al empezar (1 en la automática, el que elija la persona en la manual) y no se cambia; se ajusta el RF-130. Ya no hace falta la prueba que se había propuesto para esto.</p>
+<p><strong>D5. Un evento por punto de venta (decidido).</strong> Lo pide el RF-132; el Anexo V lo permite pero no lo exige (Normativa p. 124). Así cada DTE coincide con el establecimiento y el punto de venta de su evento. Exige el responsable de cada establecimiento (campos nuevos). En PMH-04 a 06 el MH aceptó eventos con esos códigos en null; PMH-22 confirmó la forma con los códigos y el responsable llenos.</p>
+<p><strong>D6. Número de esta especificación (decidido el 19/12/2026).</strong> Reintentos, contingencia, evento, lotes y plazos van juntos en esta especificación, ESP-008; la invalidación será ESP-009. Los números ESP-002, ESP-003 y ESP-004 no se usan, y así lo dice el índice de la documentación.</p>
+<p><strong>No se hace.</strong> Enviar uno a uno los DTE de contingencia (siempre lote); cancelar un DTE de contingencia antes de su sello (se invalida después, parte e); presentar el informe técnico al MH (lo hace la empresa); una contingencia que cruza el fin de año, que se resuelve por procedimiento (PMH-19).</p>
+</main>
+</body>
+</html>

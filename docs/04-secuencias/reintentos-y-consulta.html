@@ -19,13 +19,13 @@ main.ancho pre.mermaid svg{width:100%;height:auto}
 <main class="ancho">
 <p class="overline">Secuencias</p>
 <h1>Secuencia: reintentos y consulta</h1>
-<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app.</p>
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app. Las reglas detalladas (tiempos, casos, avisos y pruebas) están en la especificación <a href="../specs/reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008).</p>
 
 <p class="lead">Qué hace el conector cuando no sabe si el MH recibió un DTE. La regla del Manual Tecnológico (MT 3.3) es consultar antes de reenviar, reenviar como máximo 2 veces y, si aun así no hay respuesta, pasar a contingencia.</p>
 
 <p>El MT 3.3 describe dos situaciones que se tratan igual:</p>
 <ol>
-<li>El servicio de recepción del MH no responde en 8 segundos.</li>
+<li>El servicio de recepción del MH no responde en el tiempo de espera, 8 segundos por omisión (el técnico puede subirlo hasta 60 en el Emisor DTE).</li>
 <li>El MH respondió, pero el conector falló y no procesó la respuesta (por ejemplo, el servidor se reinició a mitad del envío).</li>
 </ol>
 <p>En ambas, el conector no sabe si el documento tiene sello. Reenviarlo sin consultar podría transmitir dos veces la misma operación, por eso el primer paso siempre es la consulta por código de generación (RF-010, RF-019, RNF-021).</p>
@@ -50,6 +50,7 @@ sequenceDiagram
   Note over Q,MH: Sin respuesta en 8 s
   Q->>BD: Guarda la hora del primer envío fallido
   loop Hasta 2 reenvíos
+    Note over Q: Pausa de 10 s
     Q->>MH: POST /fesv/recepcion/consultadte<br>(código de generación)
     break El MH tiene el DTE
       MH-->>Q: Sello, o rechazo del documento
@@ -63,6 +64,7 @@ sequenceDiagram
       Q->>BD: Guarda la respuesta<br>(ver Emisión)
     end
   end
+  Note over Q: Pausa de 10 s
   Q->>MH: POST /fesv/recepcion/consultadte<br>(última verificación)
   break El MH tiene el DTE
     MH-->>Q: Sello, o rechazo del documento
@@ -83,7 +85,7 @@ sequenceDiagram
 <h3>Pasos</h3>
 <ol>
 <li><strong>Envío original.</strong> El worker transmite el DTE y no recibe respuesta en 8 segundos (MT 3.3, RNF-020). Guarda la hora de ese primer envío fallido.</li>
-<li><strong>Consulta.</strong> Antes de reenviar, consulta el estado del documento con el NIT del emisor, el tipo de DTE y el código de generación (MT 4.3.1, RF-019). La consulta tiene tres resultados posibles:
+<li><strong>Consulta.</strong> Después de una pausa fija de 10 segundos, para darle tiempo al MH de registrar el envío anterior, y antes de reenviar, consulta el estado del documento con el NIT del emisor, el tipo de DTE y el código de generación (MT 4.3.1, RF-019). La consulta tiene tres resultados posibles:
   <ul>
   <li><strong>El MH tiene el DTE:</strong> devuelve su sello o el mismo rechazo que dio al recibirlo (HTTP 202 en ambos casos). Se guarda esa respuesta y la secuencia continúa como en la <a href="emision.html">emisión</a>: un rechazo lleva el DTE a Rechazado para corregirlo con el mismo código (RF-009), nunca a contingencia.</li>
   <li><strong>El MH no lo tiene:</strong> HTTP 400, <code>estado</code> null y <code>codigoMsg</code> 999.</li>
@@ -91,7 +93,8 @@ sequenceDiagram
   </ul>
   En los dos últimos casos el conector no tiene sello y sigue con el reenvío. El resultado se decide por <code>estado</code> y sello, no por el código HTTP: un 400 puede ser un rechazo o un documento que no existe (<a href="../specs/pruebas-ambiente-mh.html#como-responde">Cómo responde el MH</a>).</li>
 <li><strong>Reenvío.</strong> Reenvía el mismo JSON firmado, con el mismo número de control y el mismo código de generación: un reintento nunca crea un documento nuevo (RF-002, RNF-023). Cada reenvío queda en la bitácora (RNF-052).</li>
-<li><strong>Límite.</strong> Consulta y reenvío se repiten como máximo 2 veces, y al final se consulta una última vez (MT 3.3).</li>
+<li><strong>Límite.</strong> Consulta y reenvío se repiten como máximo 2 veces, y al final se consulta una última vez (MT 3.3). Todo corre seguido en un trabajo de la cola <code>long</code>: con la espera de 8 segundos, la contingencia empieza en unos 70 segundos.</li>
+<li><strong>Rechazo por repetido.</strong> Si el MH rechaza un envío o reenvío con el código 004 (por ejemplo, «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR»), el conector no lo da por rechazado: consulta el DTE. Si el MH lo tiene sellado de un envío anterior, el DTE queda Procesado con ese sello; si la consulta dice que no lo tiene o repite un rechazo, es un rechazo real; si la consulta no responde, el DTE queda «Rechazo 004 por confirmar» y se consulta otra vez en cada revisión periódica, sin reenviarlo (<a href="../specs/pruebas-ambiente-mh.html#pmh-23">PMH-23</a>).</li>
 <li><strong>Contingencia.</strong> Si el MH sigue sin dar respuesta, el conector entra en contingencia de forma automática y avisa al administrador (MT 3.3, MF VIII, RF-130, RNF-022). El usuario de facturación no interviene.
   <ul>
   <li><strong>Inicio.</strong> La contingencia se registra desde la hora del primer envío fallido, para que la fecha de emisión del DTE quede dentro del período que se informará en el evento (MT 4.2, código 013; RF-132).</li>
@@ -101,7 +104,10 @@ sequenceDiagram
   <li><strong>Tipos sin contingencia.</strong> Si el documento es de un tipo que no admite contingencia (CLE, DCLE o CDE), no se regenera: queda en cola hasta que vuelva el servicio (NCT 13.2, cuadro 7; RF-136).</li>
   </ul></li>
 </ol>
-<p class="nota"><strong>Verificado en el ambiente de pruebas del MH.</strong> La respuesta de la consulta cuando el MH no tiene el documento (<a href="../specs/pruebas-ambiente-mh.html#pmh-01">PMH-01</a>), que el MH conserva los rechazos y sella el DTE corregido con el mismo código (<a href="../specs/pruebas-ambiente-mh.html#pmh-02">PMH-02</a>), que acepta la versión regenerada con el mismo código, número y fecha y hora (<a href="../specs/pruebas-ambiente-mh.html#pmh-04">PMH-04</a>) y que acepta un período de contingencia que empieza antes del envío del evento (<a href="../specs/pruebas-ambiente-mh.html#pmh-06">PMH-06</a>). Sigue pendiente qué pasa con un envío cortado antes de la respuesta (PMH-18).</p>
+<p class="nota"><strong>Verificado en el ambiente de pruebas del MH.</strong> La respuesta de la consulta cuando el MH no tiene el documento (<a href="../specs/pruebas-ambiente-mh.html#pmh-01">PMH-01</a>), que el MH conserva los rechazos y sella el DTE corregido con el mismo código (<a href="../specs/pruebas-ambiente-mh.html#pmh-02">PMH-02</a>), que acepta la versión regenerada con el mismo código, número y fecha y hora (<a href="../specs/pruebas-ambiente-mh.html#pmh-04">PMH-04</a>) y que acepta un período de contingencia que empieza antes del envío del evento (<a href="../specs/pruebas-ambiente-mh.html#pmh-06">PMH-06</a>), y que un DTE ya sellado que se reenvía se rechaza con 004 sin dañar el sello original (<a href="../specs/pruebas-ambiente-mh.html#pmh-23">PMH-23</a>). Sigue pendiente qué pasa con un envío cortado antes de la respuesta (PMH-18).</p>
+
+<h2>Situación 3: no se puede pedir el token</h2>
+<p>Si el token guardado venció y el servicio de autenticación del MH no responde, el DTE no llega a firmarse. El conector pide el token tres veces, con 10 segundos de pausa; si sigue sin respuesta, inicia la contingencia desde la hora del primer intento y emite ese DTE en contingencia (firmar no necesita el token). Como la espera del token es de 30 segundos, este caso tarda hasta unos 2 minutos. Si el MH <em>rechaza</em> las credenciales, no es una caída: no hay contingencia, el DTE espera y se avisa a quien debe corregirlas.</p>
 
 <h2>Situación 2: el conector no procesó la respuesta</h2>
 <pre class="mermaid">
@@ -126,7 +132,7 @@ sequenceDiagram
 
 <h3>Pasos</h3>
 <ol>
-<li><strong>Detección.</strong> Como el estado Transmitiendo se guarda antes de llamar al MH (RNF-031), un envío interrumpido queda visible en la base de datos. Una tarea periódica del planificador lo encuentra.</li>
+<li><strong>Detección.</strong> Como el estado Transmitiendo se guarda antes de llamar al MH (RNF-031), un envío interrumpido queda visible en la base de datos. La revisión periódica del planificador, aproximadamente cada 5 minutos, encuentra los documentos en Transmitiendo cuyo último envío tiene más de 2 minutos y que no tienen reintentos en curso; los eventos no entran en esta regla.</li>
 <li><strong>Consulta.</strong> El worker consulta el documento por su código de generación (MT 3.3 regla 2, RNF-021).</li>
 <li><strong>Resultado.</strong> Si el MH ya lo tiene, se guarda su respuesta. Si no, se aplica la misma política de reenvíos de la situación 1.</li>
 </ol>
