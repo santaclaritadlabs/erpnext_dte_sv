@@ -230,6 +230,8 @@ class TestRegularizacion(PruebaContingencia):
 			contingencia.revisar()
 			c = frappe.get_doc(CT, nombre)
 			self.assertEqual(c.estado, rc.ENVIANDO)
+			# El evento y los lotes no esperan detrás de los trabajos largos (copias, verificación de la bitácora).
+			self.assertIn(("default", f"dte-regularizar-{nombre}"), [(kw.get("queue"), kw.get("job_id")) for _, kw in falso.cola])
 			self.assertTrue(c.fin and c.evento_hasta)
 			contingencia.regularizar(nombre)
 
