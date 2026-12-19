@@ -6,7 +6,7 @@ import datetime
 import frappe
 from markupsafe import escape
 
-from erpnext_dte_sv import bitacora, datos
+from erpnext_dte_sv import bitacora, datos, verificacion
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
 from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
 from erpnext_dte_sv.reglas.estados import CONECTOR, ESTADOS
@@ -61,8 +61,8 @@ def enviar_resumenes():
 			continue
 		correos = frappe.get_all("Destinatario Resumen DTE", filters={"parent": e.name, "parenttype": EMISOR},
 			pluck="correo")
-		verificacion = bitacora.verificar_todo(e.name, usuario=CONECTOR)
-		asunto, cuerpo = contenido(e.name, ayer, verificacion)
+		resultado = verificacion.verificar_todo(e.name, usuario=CONECTOR)
+		asunto, cuerpo = contenido(e.name, ayer, resultado)
 		try:
 			frappe.sendmail(recipients=correos, sender=_cuenta(e.name), subject=asunto, message=cuerpo, now=True,
 				add_unsubscribe_link=0)
