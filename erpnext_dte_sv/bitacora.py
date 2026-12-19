@@ -13,6 +13,7 @@ import frappe
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import bitacora as reglas
 from erpnext_dte_sv.reglas.correlativo import ZONA_SV
+from erpnext_dte_sv.reglas.estados import CONECTOR
 
 DT = "Bitacora DTE"
 CABEZA = "Cabeza Bitacora DTE"
@@ -33,6 +34,8 @@ def _pendientes():
 
 def anotar(tipo, empresa=None, dte=None, resultado="Correcto", detalle=None, usuario=None):
 	"""Agrega una línea a la cadena de la empresa (o a la del sitio si no hay empresa)."""
+	if tipo not in reglas.TIPOS:
+		raise ValueError(f"Tipo de línea de bitácora sin definir en reglas/bitacora.py: {tipo}")
 	pendientes = _pendientes()
 	if not pendientes:
 		frappe.db.before_commit.add(escribir)
@@ -177,7 +180,7 @@ def hash_del_dia(empresa, dia):
 
 def verificacion_diaria():
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
-		verificar_todo(empresa, usuario="Conector")
+		verificar_todo(empresa, usuario=CONECTOR)
 		frappe.db.commit()
 		_avisar_si_falta_completa(empresa)
 
@@ -204,7 +207,7 @@ def verificacion_semanal():
 
 
 def verificacion_completa(empresa):
-	verificar_todo(empresa, usuario="Conector", completa=True)
+	verificar_todo(empresa, usuario=CONECTOR, completa=True)
 	frappe.db.commit()
 
 

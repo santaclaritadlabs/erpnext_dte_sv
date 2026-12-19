@@ -6,10 +6,19 @@ import datetime
 import frappe
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas.estados import (
+	CONECTOR,
+	CONTINGENCIA,
+	DESCARTADO,
+	PENDIENTE,
+	PROCESADO,
+	RECHAZADO,
+	TRANSMITIENDO,
+	VIGENTE_CONTINGENCIA,
+	VIGENTE_ORIGINAL,
+)
 
 DT = "DTE"
-PENDIENTE, TRANSMITIENDO, CONTINGENCIA, PROCESADO, RECHAZADO, DESCARTADO = (
-	"Pendiente", "Transmitiendo", "Contingencia", "Procesado", "Rechazado", "Descartado")
 EVENTO = "Evento de Contingencia"
 FACTURAS = ("Sales Invoice", "POS Invoice")
 CAMPOS_FACTURA = {"estado": "dte_estado", "situacion": "dte_situacion", "numero_control": "dte_numero_control"}
@@ -53,7 +62,7 @@ def hora(valor):
 def jws_vigente(nombre):
 	"""El documento firmado que vale: el original o, si se regeneró en contingencia, <código>-contingencia.jws."""
 	vigente = frappe.db.get_value(DT, nombre, "documento_vigente")
-	return f"{nombre}-contingencia.jws" if vigente == "Contingencia" else f"{nombre}.jws"
+	return f"{nombre}-contingencia.jws" if vigente == VIGENTE_CONTINGENCIA else f"{nombre}.jws"
 
 
 def destinatarios_con_quien_valido(nombre):

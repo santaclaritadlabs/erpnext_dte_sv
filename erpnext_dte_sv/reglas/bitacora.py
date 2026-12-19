@@ -6,6 +6,17 @@ import json
 
 CEROS = "0" * 64
 CAMPOS = ("cadena", "numero", "fecha", "usuario", "empresa", "dte", "tipo", "resultado", "detalle")
+# Tipos de línea de la bitácora: anotar() rechaza cualquier otro, para que un tipo mal escrito no divida la historia.
+TIPOS = frozenset((
+	"Cambio de configuración", "Rol asignado", "Rol retirado", "Instalación del conector", "Verificación de la bitácora",
+	"Resumen diario", "Copia externa",
+	"Generación", "Firma", "Transmisión", "Respuesta del MH", "Consulta", "Consulta en el MH", "Reenvío", "Envío repetido",
+	"Corrección", "Descarte",
+	"Representación gráfica", "Entrega", "Entrega sin sello", "Copia de impresión",
+	"Contingencia iniciada", "Emisión en contingencia", "Regeneración en contingencia", "Evento de contingencia", "Lote",
+	"Lote rechazado completo", "Contingencia terminada", "Contingencia terminada a mano", "Contingencia detenida",
+	"Contingencia cerrada", "Contingencia cerrada sin evento", "Cambio de «Hasta»", "Prórroga registrada", "Informe técnico confirmado",
+))
 SECRETOS = ("contrasena", "password", "token", "certificado", "secreto", "authorization", "clave", "llave_privada")
 
 

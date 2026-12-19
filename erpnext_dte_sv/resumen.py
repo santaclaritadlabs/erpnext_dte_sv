@@ -8,6 +8,7 @@ from markupsafe import escape
 
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
+from erpnext_dte_sv.reglas.estados import CONECTOR, ESTADOS
 
 EMISOR = "Emisor DTE"
 HORA = 6
@@ -32,7 +33,7 @@ def contenido(empresa, dia, verificacion):
 		"clase='Documento' group by estado", (empresa, dia))
 	conteo = dict(estados)
 	filas.append(("DTE del día por estado", ", ".join(f"{e} {conteo.get(e, 0)}" for e in
-		("Procesado", "Rechazado", "Contingencia", "Transmitiendo", "Pendiente", "Descartado"))))
+		ESTADOS)))
 	eventos = frappe.db.sql("select count(*) from `tabDTE` where empresa=%s and fecha_emision=%s and clase<>'Documento'",
 		(empresa, dia))[0][0]
 	filas.append(("Eventos de contingencia del día", str(eventos)))
@@ -59,7 +60,7 @@ def enviar_resumenes():
 			continue
 		correos = frappe.get_all("Destinatario Resumen DTE", filters={"parent": e.name, "parenttype": EMISOR},
 			pluck="correo")
-		verificacion = bitacora.verificar_todo(e.name, usuario="Conector")
+		verificacion = bitacora.verificar_todo(e.name, usuario=CONECTOR)
 		asunto, cuerpo = contenido(e.name, ayer, verificacion)
 		try:
 			frappe.sendmail(recipients=correos, sender=_cuenta(e.name), subject=asunto, message=cuerpo, now=True,
@@ -71,12 +72,12 @@ def enviar_resumenes():
 					f"todo el día ({str(error)[:200]}). Revise la cuenta de correo de salida de la empresa.")
 				datos.avisar(datos.tecnicos(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
 				datos.avisar(datos.administradores(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
-				bitacora.anotar("Resumen diario", e.name, resultado="Error", usuario="Conector",
+				bitacora.anotar("Resumen diario", e.name, resultado="Error", usuario=CONECTOR,
 					detalle={"dia": str(ayer), "error": str(error)[:500]})
 				frappe.db.set_value(EMISOR, e.name, "resumen_enviado", ayer, update_modified=False)
 			frappe.db.commit()
 			continue
-		bitacora.anotar("Resumen diario", e.name, usuario="Conector", detalle={"dia": str(ayer), "destinatarios": correos})
+		bitacora.anotar("Resumen diario", e.name, usuario=CONECTOR, detalle={"dia": str(ayer), "destinatarios": correos})
 		frappe.db.set_value(EMISOR, e.name, "resumen_enviado", ayer, update_modified=False)
 		frappe.db.commit()
 

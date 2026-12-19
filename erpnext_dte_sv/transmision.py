@@ -9,10 +9,13 @@ from frappe.utils import cint
 from erpnext_dte_sv import bitacora, conexion, conservacion, datos, lectura
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
+	CONECTOR,
 	CONTINGENCIA,
 	DT,
 	PROCESADO,
 	RECHAZADO,
+	VIGENTE_CONTINGENCIA,
+	VIGENTE_ORIGINAL,
 	destinatarios_con_quien_valido,
 	escribir,
 	jws_vigente,
@@ -45,13 +48,13 @@ def consultar(nombre):
 	return resp.clasificar(http, r, token)[0], http, r
 
 
-def transmitir(nombre, usuario="Conector"):
+def transmitir(nombre, usuario=CONECTOR):
 	"""Pasos 9 a 11. El DTE ya está en Transmitiendo y confirmado."""
 	http, r, token_rechazado = enviar(nombre)
 	guardar_respuesta(nombre, http, r, token_rechazado, usuario)
 
 
-def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario="Conector"):
+def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario=CONECTOR):
 	"""Paso 10, la respuesta de un envío: la clasifica por estado y sello, la guarda y avisa. Devuelve la salida.
 	Confirma la transacción."""
 	salida, r = resp.clasificar(http, cuerpo, token_rechazado)
@@ -59,7 +62,7 @@ def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario="Cone
 		return _sin_respuesta_clara(nombre, http, salida, usuario)
 	if salida == resp.RECHAZADO and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
 		decision = resolver_004(nombre, r, usuario)
-		if decision != "real":
+		if decision != rc.REAL_004:
 			return decision
 	return guardar_resultado(nombre, salida, r, usuario)
 
@@ -83,7 +86,7 @@ def _sin_respuesta_clara(nombre, http, salida, usuario):
 	return salida
 
 
-def guardar_resultado(nombre, salida, r, usuario="Conector", *, de_consulta=False):
+def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False):
 	"""El sello o el rechazo que el MH dio a un DTE, venga de un envío, de una consulta o de un lote: guarda la
 	respuesta, deja el DTE en Procesado o Rechazado y avisa. Devuelve la salida. Confirma la transacción."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "estado", "consultar_antes_evento"], as_dict=True)
@@ -156,16 +159,16 @@ def _salio_en_lote(nombre):
 	"""True si la versión de contingencia salió hacia el MH en algún lote que no fue rechazado completo: entonces un
 	sello del MH puede ser de esa versión, no del original."""
 	lotes = frappe.get_all("DTE de Lote DTE", filters={"dte": nombre}, pluck="parent")
-	return bool(lotes) and bool(frappe.db.exists(LT, {"name": ["in", lotes], "estado": ["!=", "Rechazado completo"]}))
+	return bool(lotes) and bool(frappe.db.exists(LT, {"name": ["in", lotes], "estado": ["!=", rc.LOTE_RECHAZADO]}))
 
 
-def aplicar_consulta(nombre, salida, http, cuerpo, usuario="Conector"):
+def aplicar_consulta(nombre, salida, http, cuerpo, usuario=CONECTOR):
 	"""La respuesta de consultadte de un DTE en Transmitiendo o Contingencia. Si el MH tiene sellado un DTE regenerado
 	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "documento_vigente", "consultar_antes_evento"],
 		as_dict=True)
-	if salida == resp.PROCESADO and dte.documento_vigente == "Contingencia" and not _salio_en_lote(nombre):
-		escribir(nombre, documento_vigente="Original")
+	if salida == resp.PROCESADO and dte.documento_vigente == VIGENTE_CONTINGENCIA and not _salio_en_lote(nombre):
+		escribir(nombre, documento_vigente=VIGENTE_ORIGINAL)
 		datos.avisar(datos.administradores(), f"[DTE-CONT-07] DTE {nombre}", rc.msg_cont_07(nombre), DT, nombre)
 	if salida in (resp.PROCESADO, resp.RECHAZADO):
 		return guardar_resultado(nombre, salida, cuerpo, usuario, de_consulta=True)
@@ -175,20 +178,20 @@ def aplicar_consulta(nombre, salida, http, cuerpo, usuario="Conector"):
 	return salida
 
 
-def resolver_004(nombre, r004, usuario="Conector"):
+def resolver_004(nombre, r004, usuario=CONECTOR):
 	"""ESP-008, «Rechazo por repetido»: antes de dar por rechazado un 004, se consulta. Devuelve «Procesado» o
 	«Rechazado» si la consulta lo resolvió, «real» si el 004 vale, «por confirmar» si la consulta no respondió."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "estado", "etapa_contingencia"], as_dict=True)
 	salida, http, cuerpo = consultar(nombre)
 	decision = rc.decision_004(salida, cuerpo)
-	if decision == "por confirmar":
+	if decision == rc.POR_CONFIRMAR_004:
 		escribir(nombre, rechazo_004=1, situacion="Rechazo 004 por confirmar: el MH dice que ya existe y la consulta no "
 			"respondió. El conector lo consulta en cada revisión.")
 		bitacora.anotar("Respuesta del MH", dte.empresa, nombre, "Error", {"codigoMsg": "004",
 			"descripcionMsg": r004.get("descripcionMsg"), "consulta": "sin respuesta"}, usuario)
 		frappe.db.commit()
 		return decision
-	if decision == "real":
+	if decision == rc.REAL_004:
 		escribir(nombre, rechazo_004=0)
 		return decision
 	if decision == resp.PROCESADO:
