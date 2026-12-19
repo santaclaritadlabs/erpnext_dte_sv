@@ -19,6 +19,7 @@ from erpnext_dte_sv import (
 	entrega,
 	registro,
 	transmision,
+	verificacion,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, codigo_de, mh
@@ -156,7 +157,7 @@ class TestRegularizacion(PruebaContingencia):
 		self.assertEqual(frappe.db.get_value("Lote DTE", lote, "estado"), "Consultado")
 		archivo = json.loads(conservacion.leer(primera.dte, f"{primera.dte}.json"))
 		self.assertEqual(archivo["identificacion"]["tipoModelo"], 2)  # el Archivo DTE es el que selló el lote
-		self.assertEqual(bitacora.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
+		self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 
 	def test_evento_rechazado_se_corrige_y_se_envia_con_el_mismo_codigo(self):
 		with mh(sin_esperas=True) as falso:

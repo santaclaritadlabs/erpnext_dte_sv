@@ -91,7 +91,8 @@ typing-modules = ["frappe.types.DF"]
 
 # Incumplimientos que ya existían cuando se activó cada regla. Quien corrige un archivo borra su línea; no se agregan.
 [tool.ruff.lint.per-file-ignores]
-"erpnext_dte_sv/bitacora.py" = ["BLE001", "PLR0913"]
+"erpnext_dte_sv/bitacora.py" = ["PLR0913"]
+"erpnext_dte_sv/verificacion.py" = ["BLE001"]
 "erpnext_dte_sv/conservacion.py" = ["BLE001", "C901"]
 "erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913", "C901"]
 "erpnext_dte_sv/emision.py" = ["FBT003", "PLR0915", "SLF001", "C901"]

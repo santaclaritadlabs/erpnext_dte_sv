@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conservacion, emision, entrega, impresion
+from erpnext_dte_sv import bitacora, conservacion, emision, entrega, impresion, resumen, verificacion
 from erpnext_dte_sv.reglas import fe
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
@@ -58,7 +58,7 @@ class TestPuntaAPunta(PruebaFactura):
 		tipos = frappe.get_all("Bitacora DTE", filters={"dte": dte.name}, pluck="tipo", order_by="numero asc")
 		self.assertEqual(tipos, ["Generación", "Firma", "Transmisión", "Respuesta del MH", "Representación gráfica",
 			"Entrega"])
-		self.assertEqual(bitacora.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
+		self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 		si.reload()
 		self.assertEqual((si.dte_estado, si.dte_numero_control), ("Procesado", dte.numero_control))
 
@@ -177,33 +177,47 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertIsNone(bitacora.verificar(EMPRESA))  # la diaria ya no mira atrás
 		with patch.object(bitacora, "PARTE", 2):  # por partes, cruzando el límite entre partes
 			self.assertEqual(bitacora.verificar(EMPRESA, completa=True), linea.numero)
-		bitacora.verificar_y_avisar(EMPRESA, "Administrator")
+		verificacion.verificar_y_avisar(EMPRESA, "Administrator")
 		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": "Administrator",
 			"subject": ["like", "Verificación de la bitácora%"], "email_content": ["like", "DTE-BIT-01%"]}))
 		# La semanal no corre en el trabajo del programador (cola default, 300 s): encola una completa por empresa en long.
 		encolados = []
 		with patch.object(bitacora.frappe, "enqueue", lambda *a, **kw: encolados.append((a, kw))):
-			bitacora.verificacion_semanal()
+			verificacion.verificacion_semanal()
 		(a, kw), = encolados
 		self.assertEqual((a[0], kw["queue"], kw["timeout"], kw["empresa"]),
-			("erpnext_dte_sv.bitacora.verificacion_completa", "long", 3600, EMPRESA))
-		bitacora.verificacion_completa(EMPRESA)
+			("erpnext_dte_sv.verificacion.verificacion_completa", "long", 3600, EMPRESA))
+		verificacion.verificacion_completa(EMPRESA)
 		ultima = frappe.get_all("Bitacora DTE", filters={"tipo": "Verificación de la bitácora"}, fields=["detalle"],
 			order_by="creation desc, numero desc", limit=1)[0]
 		self.assertTrue(json.loads(ultima.detalle)["completa"])
 
 
 	def test_aviso_si_pasan_mas_de_8_dias_sin_verificacion_completa(self):
-		bitacora.verificacion_completa(EMPRESA)
+		verificacion.verificacion_completa(EMPRESA)
 		asunto = {"subject": "[DTE-BIT-03] Bitácora sin verificación completa", "document_name": EMPRESA}
 		frappe.db.delete("Notification Log", asunto)
 		ahora = bitacora.ahora_sv()
 		with patch.object(bitacora, "ahora_sv", return_value=ahora + datetime.timedelta(days=7)):
-			bitacora._avisar_si_falta_completa(EMPRESA)
+			verificacion._avisar_si_falta_completa(EMPRESA)
 		self.assertFalse(frappe.db.exists("Notification Log", asunto))
 		with patch.object(bitacora, "ahora_sv", return_value=ahora + datetime.timedelta(days=9)):
-			bitacora._avisar_si_falta_completa(EMPRESA)
+			verificacion._avisar_si_falta_completa(EMPRESA)
 		self.assertTrue(frappe.db.exists("Notification Log", {**asunto, "email_content": ["like", "DTE-BIT-03%"]}))
+
+	def test_resumen_diario_enviado_y_anotado(self):
+		antes = frappe.db.get_value("Emisor DTE", EMPRESA, ["resumen_diario", "resumen_enviado"], as_dict=True)
+		self.addCleanup(frappe.db.set_value, "Emisor DTE", EMPRESA, antes, update_modified=False)
+		frappe.db.set_value("Emisor DTE", EMPRESA, {"resumen_diario": 1, "resumen_enviado": None}, update_modified=False)
+		mediodia, enviados = bitacora.ahora_sv().replace(hour=12), []
+		with patch.object(resumen, "ahora_sv", return_value=mediodia), patch.object(resumen, "_cuenta", return_value=None), \
+				patch.object(resumen.frappe, "sendmail", lambda **kw: enviados.append(kw)):
+			resumen.enviar_resumenes()
+		self.assertIn("Resumen de integridad DTE", enviados[0]["subject"])
+		self.assertIn("Verificación de la bitácora", enviados[0]["message"])
+		ayer = mediodia.date() - datetime.timedelta(days=1)
+		self.assertEqual(frappe.db.get_value("Emisor DTE", EMPRESA, "resumen_enviado"), ayer)
+		self.assertTrue(frappe.db.exists("Bitacora DTE", {"cadena": EMPRESA, "tipo": "Resumen diario", "resultado": "Correcto"}))
 
 	def test_sin_cuenta_de_correo_saliente(self):
 		si = self.validada()
@@ -359,10 +373,10 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			cliente.head_object(Bucket="dte-prueba", Key=clave)
 			self.assertEqual(json.loads(frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa"))["empresa"]["copiada"],
 				str(hoy))
-			self.assertEqual(bitacora.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
+			self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 			cliente.put_object(Bucket="dte-prueba", Key=clave, Body=b"alterada", Metadata={"sha256": "0" * 64})
 			frappe.db.set_value("Emisor DTE", EMPRESA, "bitacora_externa", json.dumps({"empresa": {"copiada": str(hoy)}}))
-			self.assertEqual(bitacora.verificar_todo(EMPRESA).get("copia_externa"), [clave])
+			self.assertEqual(verificacion.verificar_todo(EMPRESA).get("copia_externa"), [clave])
 			conservacion.verificacion_diaria()  # con archivos copiados: lee una muestra sin caerse
 
 	def test_pdf_que_no_se_genera_queda_a_la_vista_y_se_reintenta(self):
