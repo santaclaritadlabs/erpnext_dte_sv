@@ -91,7 +91,7 @@ el MH?"}
 <tr><td class="c">PMH-06</td><td>El MH acepta un evento cuyo inicio es 6 y 24 horas anterior al envío.</td><td>El inicio de la contingencia es el primer intento fallido.</td></tr>
 </tbody>
 </table>
-<p>Faltan pruebas que pueden cambiar reglas de esta parte. Se hacen en el ambiente de pruebas <strong>antes de escribir el código</strong> que depende de cada una; si una da un resultado distinto del supuesto, se cambia primero esta especificación. Las cuatro últimas son nuevas y se agregan a ESP-001.</p>
+<p>Faltan pruebas que pueden cambiar reglas de esta parte. Se hacen en el ambiente de pruebas <strong>antes de escribir el código</strong> que depende de cada una; si una da un resultado distinto del supuesto, se cambia primero esta especificación. Las tres últimas son nuevas y se agregan a ESP-001.</p>
 <table>
 <thead><tr><th>Prueba</th><th>Qué se prueba</th><th>Supuesto de esta especificación</th><th>Si el resultado es otro</th></tr></thead>
 <tbody>
@@ -103,7 +103,6 @@ el MH?"}
 <tr><td class="c">PMH-13</td><td>Prueba de conexión cada 5 minutos durante dos horas.</td><td>Sin límite de frecuencia ni bloqueo.</td><td>Se espacia la prueba hasta 15 minutos, el máximo que permite la NCT 13.2.1.</td></tr>
 <tr><td class="c">PMH-20 (nueva)</td><td>Enviar dos veces el mismo Evento de Contingencia firmado (mismo código de generación del evento).</td><td>El segundo envío se rechaza o devuelve el mismo sello, sin dañar el primero.</td><td>Cambia la regla «Evento sin respuesta» de <a href="#evento">Evento de Contingencia</a>: se consultaría antes de reenviar, si existe cómo.</td></tr>
 <tr><td class="c">PMH-21 (nueva)</td><td>Un evento con tipo de contingencia distinto del que llevan los DTE que informa (por ejemplo, evento tipo 3 y DTE tipo 1).</td><td>El MH lo acepta.</td><td>El tipo de contingencia ya no se puede corregir después de firmar el primer DTE (ver <a href="#decisiones">D4</a>) y se ajusta el RF-130.</td></tr>
-<tr><td class="c">PMH-23 (nueva)</td><td>Enviar 401 lotes de un DTE cada uno en el mismo día.</td><td>El MH cuenta los 400 lotes por día; el lote 401 se rechaza con una respuesta reconocible.</td><td>Se ajusta el período de la fila «Máximo de 400 lotes» de <a href="#lotes">Lotes</a>. Si el MH acepta los 401, se le consulta por escrito qué significa el límite.</td></tr>
 <tr><td class="c">PMH-22 (nueva)</td><td>Un evento con <code>codEstableMH</code> y <code>codPuntoVentaMH</code> llenos y el responsable del establecimiento. En PMH-04 a 06 esos códigos fueron null.</td><td>El MH lo sella, y el lote acepta DTE cuyo número de control lleva esos mismos códigos.</td><td>Se ajusta cómo se agrupan los DTE en eventos.</td></tr>
 </tbody>
 </table>
@@ -288,7 +287,7 @@ dos veces?"}
 <thead><tr><th>Tema</th><th>Regla</th></tr></thead>
 <tbody>
 <tr><td><strong>Tamaño y horario</strong></td><td><strong>Hasta 100 DTE por lote</strong> (MT 3.4; RNF-024). Ejemplo: un evento de 250 DTE se envía en tres lotes, de 100, 100 y 50. Los lotes de contingencia se reciben las 24 horas, todo el año (MT 3.4).</td></tr>
-<tr><td><strong>Máximo de 400 lotes</strong></td><td>El MT 3.4 dice «un máximo de 400 lotes», en el ambiente de pruebas y en producción, pero no dice si es por día, por ventana de recepción o por envío. Una empresa grande puede necesitarlo: una cadena de supermercados con tres días de caída puede pasar de 40,000 DTE. Mientras no se sepa el período, el conector toma el más estricto que se puede contar: <strong>como máximo 400 lotes por emisor y ambiente en cada día calendario</strong> (hora de El Salvador). Al llegar a 400, deja de enviar lotes, guarda el resto en «Informado en evento» y sigue a las 00:00 del día siguiente. Avisa con DTE-CONT-11 a los administradores DTE y System Manager, y además con DTE-CONT-04 si con esa pausa no alcanza el plazo de 72 horas. El contador y el límite se ven en «Formato del MH». El período real se averigua con la prueba PMH-23 y con una consulta por escrito al MH; si resulta otro, se cambia esta regla.</td></tr>
+<tr><td><strong>Máximo de 400 lotes</strong></td><td>El MT 3.4 dice «un máximo de 400 lotes» al describir el servicio de lotes, y aclara que los lotes de contingencia usan ese mismo servicio con una sola diferencia: el horario, abierto las 24 horas. Esta especificación lo lee como un máximo por envío de un procedimiento, es decir, por Evento de Contingencia. Con esa lectura el límite nunca se alcanza: un evento informa como máximo 1000 DTE (Anexo V, campo 34), que son 10 lotes de 100. Por eso el conector no cuenta lotes. La pregunta va en la consulta por escrito al MH; si el MH responde que el límite es otro (por ejemplo, por día), se cambia esta regla. Mientras tanto, si el MH rechazara un lote por ese motivo, el conector lo trata como en la fila «Lote rechazado completo» de esta tabla.</td></tr>
 <tr><td>Orden</td><td>Por fecha y hora de emisión y número de control. Con solo facturas no hay documentos que dependan de otros; cuando lleguen las notas (parte f), una nota irá en un lote posterior al del documento que ajusta (RF-011, NCT 9.2).</td></tr>
 <tr><td>Envío</td><td>POST a /fesv/recepcionlote con <code>ambiente</code>, <code>idEnvio</code> (UUID v4 en mayúsculas, nuevo por lote), <code>version</code> 2, <code>nitEmisor</code> y <code>documentos</code>, la lista de documentos firmados vigentes (MT 4.2.2). El DTE pasa a la etapa «Enviado en lote».</td></tr>
 <tr><td>Lote recibido</td><td>estado RECIBIDO con codigoLote: se guarda el código y la fecha de procesamiento. Primera consulta 2 minutos después (el MT da de 1 a 3 minutos por lote; en PMH-04 el resultado estaba a los 5 segundos), luego en cada revisión de 5 minutos.</td></tr>
@@ -373,7 +372,7 @@ stateDiagram-v2
 <li>Archivos del MH: <code>contingencia-schema-v4.json</code> con su SHA-256 y enlace, y la versión 2 del lote.</li>
 <li>Direcciones por ambiente: /fesv/contingencia, /fesv/recepcionlote y /fesv/recepcion/consultadtelote.</li>
 <li>Tipos de DTE que admiten contingencia y valores fijos del DTE en contingencia (tipoModelo 2, tipoOperacion 2).</li>
-<li>Tiempos y límites: política de reintentos (consulta y dos reenvíos, pausa de 10 s, trabajo de hasta 600 s), revisión de envíos interrumpidos a los 2 minutos, prueba de conexión cada 5 minutos, primera consulta del lote a los 2 minutos y luego cada 5, consulta de un DTE sin resultado a los 60 minutos, plazos de 24, 24 y 72 horas, aviso 6 horas antes, informe técnico a las 72 horas, hasta 1000 DTE por evento, 100 por lote y 400 lotes por día, con el conteo del día.</li>
+<li>Tiempos y límites: política de reintentos (consulta y dos reenvíos, pausa de 10 s, trabajo de hasta 600 s), revisión de envíos interrumpidos a los 2 minutos, prueba de conexión cada 5 minutos, primera consulta del lote a los 2 minutos y luego cada 5, consulta de un DTE sin resultado a los 60 minutos, plazos de 24, 24 y 72 horas, aviso 6 horas antes, informe técnico a las 72 horas, hasta 1000 DTE por evento y 100 por lote.</li>
 </ul>
 <p>Ninguno de estos valores es configurable: vienen del MH o del diseño del conector. La espera de respuesta del MH sigue siendo el único configurable, como en ESP-007.</p>
 
@@ -395,7 +394,6 @@ stateDiagram-v2
 <tr><td class="c">DTE-CONT-08</td><td>El MH responde y hay una contingencia manual Activa.</td><td>Administradores DTE y System Manager.</td><td>Pulsar «Terminar contingencia» si la causa pasó.</td></tr>
 <tr><td class="c">DTE-CONT-09</td><td>Un evento no se puede armar: el establecimiento no tiene responsable.</td><td>Ídem.</td><td>Completar el responsable; el conector reintenta en la siguiente revisión.</td></tr>
 <tr><td class="c">DTE-CONT-10</td><td>El MH rechazó un lote completo.</td><td>System Manager, con copia a los administradores DTE.</td><td>Revisar el error y pulsar «Enviar lotes pendientes».</td></tr>
-<tr><td class="c">DTE-CONT-11</td><td>Se enviaron 400 lotes en el día; el resto sale mañana a las 00:00.</td><td>Administradores DTE y System Manager.</td><td>Nada, salvo que también llegue DTE-CONT-04: entonces pedir prórroga al MH a tiempo.</td></tr>
 </tbody>
 </table>
 
@@ -418,7 +416,7 @@ stateDiagram-v2
 <li>Secuencias de <a href="../04-secuencias/reintentos-y-consulta.html">reintentos y consulta</a> (pausa de 10 s, autenticación sin respuesta), <a href="../04-secuencias/contingencia.html">contingencia</a> (un evento por punto de venta, inicio del período, prueba cada 5 minutos, contingencia manual) y <a href="../04-secuencias/estados.html">estados</a> (estados de la contingencia).</li>
 <li>Requisitos: RF-130 (tipo propuesto y corrección, según PMH-21), RF-131 y RNF-022 (cada 5 minutos), RF-132 (inicio del período del evento, un evento por punto de venta), RF-134 (formato imprimible, confirmación), RNF-021 (pausa de 10 s).</li>
 <li>Modelo de datos: Contingencia DTE (estados y campos), Lote DTE, DTE (etapa de contingencia, documento firmado vigente, enlaces a contingencia, evento y lote, tipo «Evento de Contingencia»), Establecimiento DTE (responsable).</li>
-<li>ESP-001: pruebas PMH-20 a PMH-23. ESP-005: campos del responsable. ESP-007: Cancelar oculto e Imprimir DTE en Contingencia, pantalla de punto de venta, archivos sin sello.</li>
+<li>ESP-001: pruebas PMH-20, PMH-21 y PMH-22. ESP-005: campos del responsable. ESP-007: Cancelar oculto e Imprimir DTE en Contingencia, pantalla de punto de venta, archivos sin sello.</li>
 <li>Guía de uso: sección «Cuando el MH no responde» para administradores DTE (qué ve la cajera, qué hacer con cada aviso, informe técnico, prórroga). Guía de instalación: responsable del establecimiento.</li>
 <li>Trazabilidad: fila de esta especificación.</li>
 </ul>
