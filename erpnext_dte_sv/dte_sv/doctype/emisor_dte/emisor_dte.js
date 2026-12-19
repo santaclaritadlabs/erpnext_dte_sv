@@ -161,13 +161,8 @@ function dte_parte_c(frm) {
 	const admin = tecnico || frappe.user.has_role("Administrador DTE");
 	if (!admin) return;
 	frm.add_custom_button("Verificar bitácora", () =>
-		frappe.xcall("erpnext_dte_sv.bitacora.verificar_bitacora", { empresa: frm.doc.name }).then((r) => {
-			const rotas = Object.entries(r.resultado).filter(([, n]) => n)
-				.map(([c, n]) => `${frappe.utils.escape_html(c)}: desde la línea ${n}`);
-			frappe.msgprint({ title: "Verificar bitácora", indicator: r.ok ? "green" : "red",
-				message: r.ok ? "La bitácora coincide: ninguna línea se cambió ni se borró." :
-					`DTE-BIT-01: la bitácora no coincide. ${rotas.join("; ")}` });
-		}), "Archivo y bitácora");
+		frappe.xcall("erpnext_dte_sv.bitacora.verificar_bitacora", { empresa: frm.doc.name }).then((texto) =>
+			frappe.show_alert({ message: texto, indicator: "blue" }, 8)), "Archivo y bitácora");
 	if (frm.doc.copia_externa === "Almacenamiento compatible con S3") {
 		frm.add_custom_button("Probar archivo", () => {
 			const typed = tecnico ? { s3_endpoint: frm.doc.s3_endpoint, s3_region: frm.doc.s3_region,

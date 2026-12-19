@@ -82,21 +82,34 @@ def escribir():
 # --- Verificación ---
 
 
-def verificar(cadena):
-	"""Recalcula la cadena desde la última línea verificada. Devuelve el número de la primera línea rota o None."""
+PARTE = 5000
+
+
+def verificar(cadena, completa=False):
+	"""Recalcula la cadena, por partes de PARTE líneas: desde la última línea verificada o, si es completa, desde la
+	primera. Devuelve el número de la primera línea rota o None."""
 	cabeza = frappe.db.get_value(CABEZA, cadena, ["numero", "verificado_numero", "verificado_hash"], as_dict=True)
 	if not cabeza:
 		return None
-	desde, anterior = cabeza.verificado_numero or 0, cabeza.verificado_hash or reglas.CEROS
-	lineas = frappe.get_all(DT, filters={"cadena": cadena, "numero": [">", desde]},
-		fields=["numero", "hash_anterior", "hash", *reglas.CAMPOS], order_by="numero asc")
-	rota = reglas.primera_rota(_tipos(lineas), desde, anterior)
-	if rota is None and len(lineas) != (cabeza.numero or 0) - desde:
-		rota = desde + len(lineas) + 1  # faltan líneas al final
-	if rota is None and lineas:
-		frappe.db.set_value(CABEZA, cadena, {"verificado_numero": lineas[-1]["numero"], "verificado_hash": lineas[-1]["hash"]},
-			update_modified=False)
-	return rota
+	if completa:
+		desde, anterior = 0, reglas.CEROS
+	else:
+		desde, anterior = cabeza.verificado_numero or 0, cabeza.verificado_hash or reglas.CEROS
+	numero, ultimo = desde, anterior
+	while True:
+		lineas = frappe.get_all(DT, filters={"cadena": cadena, "numero": [">", numero]},
+			fields=["numero", "hash_anterior", "hash", *reglas.CAMPOS], order_by="numero asc", limit=PARTE)
+		rota = reglas.primera_rota(_tipos(lineas), numero, ultimo)
+		if rota is not None:
+			return rota
+		if not lineas:
+			break
+		numero, ultimo = lineas[-1]["numero"], lineas[-1]["hash"]
+	if numero != (cabeza.numero or 0):
+		return numero + 1  # faltan líneas al final
+	if numero > (cabeza.verificado_numero or 0):
+		frappe.db.set_value(CABEZA, cadena, {"verificado_numero": numero, "verificado_hash": ultimo}, update_modified=False)
+	return None
 
 
 def _tipos(lineas):
@@ -104,11 +117,11 @@ def _tipos(lineas):
 	return [{**l, "fecha": l["fecha"]} for l in lineas]
 
 
-def verificar_todo(empresa, usuario=None):
+def verificar_todo(empresa, usuario=None, completa=False):
 	"""Cadena de la empresa y del sitio. Anota la verificación y avisa DTE-BIT-01 si algo no coincide."""
 	resultado = {}
 	for cadena in (empresa, SITIO):
-		rota = verificar(cadena)
+		rota = verificar(cadena, completa)
 		resultado[cadena] = rota
 		if rota:
 			texto = (f"DTE-BIT-01: La bitácora de {cadena} no coincide desde la línea {rota}: una línea se cambió, se borró "
@@ -118,13 +131,13 @@ def verificar_todo(empresa, usuario=None):
 	from erpnext_dte_sv import conservacion
 
 	try:
-		distintas = conservacion.comparar_bitacora(empresa)  # avisa DTE-ARCH-02 por cada día distinto
+		distintas = conservacion.comparar_bitacora(empresa, completa)  # avisa DTE-ARCH-02 por cada día distinto
 	except Exception:
 		distintas = []  # sin acceso a la copia externa: lo informa la copia de cada hora
 	if distintas:
 		resultado["copia_externa"] = distintas
 	anotar("Verificación de la bitácora", empresa, resultado="Error" if any(resultado.values()) else "Correcto",
-		detalle={"primera_linea_rota": resultado}, usuario=usuario)
+		detalle={"primera_linea_rota": resultado, "completa": completa}, usuario=usuario)
 	return resultado
 
 
@@ -135,11 +148,25 @@ def ultima_del_dia(cadena, dia):
 	return fila[0] if fila else (0, reglas.CEROS)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def verificar_bitacora(empresa):
+	"""Revisión completa en segundo plano; avisa a quien la pidió al terminar."""
 	frappe.only_for(("System Manager", datos.ROL))
-	resultado = verificar_todo(empresa)
-	return {"ok": not any(resultado.values()), "resultado": resultado}
+	frappe.enqueue("erpnext_dte_sv.bitacora.verificar_y_avisar", queue="long", timeout=3600,
+		job_id=f"dte-verificar-{empresa}", deduplicate=True, empresa=empresa, usuario=frappe.session.user)
+	return "La revisión completa de la bitácora corre en segundo plano. Te avisamos al terminar."
+
+
+def verificar_y_avisar(empresa, usuario):
+	resultado = verificar_todo(empresa, usuario=usuario, completa=True)
+	frappe.db.commit()
+	rotas = [f"{c}: desde la línea {n}" for c, n in resultado.items() if n and c != "copia_externa"]
+	rotas += [f"copia externa distinta: {', '.join(resultado['copia_externa'])}"] if resultado.get("copia_externa") else []
+	texto = (f"DTE-BIT-01: la bitácora de {empresa} no coincide. {'; '.join(rotas)}" if rotas else
+		f"La bitácora de {empresa} coincide: ninguna línea se cambió ni se borró.")
+	datos.avisar([usuario], f"Verificación de la bitácora de {empresa} ({ahora_sv():%d/%m/%Y %H:%M})", texto,
+		"Emisor DTE", empresa)
+	frappe.db.commit()
 
 
 @frappe.whitelist()
@@ -151,6 +178,13 @@ def hash_del_dia(empresa, dia):
 def verificacion_diaria():
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
 		verificar_todo(empresa, usuario="Conector")
+		frappe.db.commit()
+
+
+def verificacion_semanal():
+	"""La cadena completa: detecta una línea cambiada después de su primera verificación."""
+	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
+		verificar_todo(empresa, usuario="Conector", completa=True)
 		frappe.db.commit()
 
 

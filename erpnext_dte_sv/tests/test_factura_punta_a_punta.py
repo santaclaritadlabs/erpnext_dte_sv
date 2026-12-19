@@ -220,6 +220,21 @@ class TestPuntaAPunta(PruebaFactura):
 		frappe.db.set_value("Bitacora DTE", linea.name, "resultado", "Error", update_modified=False)
 		self.assertEqual(bitacora.verificar(EMPRESA), linea.numero)
 
+	def test_linea_cambiada_despues_de_verificada_la_ve_la_revision_completa(self):
+		si = self.validada()
+		with mh():
+			emision.emitir(si.dte)
+		frappe.db.commit()
+		self.assertIsNone(bitacora.verificar(EMPRESA))  # diaria: deja todo verificado
+		linea = frappe.get_all("Bitacora DTE", filters={"dte": si.dte, "tipo": "Firma"}, fields=["name", "numero"])[0]
+		frappe.db.set_value("Bitacora DTE", linea.name, "resultado", "Error", update_modified=False)
+		self.assertIsNone(bitacora.verificar(EMPRESA))  # la diaria ya no mira atrás
+		with patch.object(bitacora, "PARTE", 2):  # por partes, cruzando el límite entre partes
+			self.assertEqual(bitacora.verificar(EMPRESA, completa=True), linea.numero)
+		bitacora.verificar_y_avisar(EMPRESA, "Administrator")
+		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": "Administrator",
+			"subject": ["like", "Verificación de la bitácora%"], "email_content": ["like", "DTE-BIT-01%"]}))
+
 
 	def test_sin_cuenta_de_correo_saliente(self):
 		si = self.validada()

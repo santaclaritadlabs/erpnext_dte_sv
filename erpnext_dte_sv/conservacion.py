@@ -369,8 +369,9 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 	frappe.db.set_value(EMISOR, empresa, "bitacora_externa", json.dumps(estado), update_modified=False)
 
 
-def comparar_bitacora(empresa):
-	"""Compara con su copia externa los días copiados que todavía no se compararon. Devuelve las claves distintas."""
+def comparar_bitacora(empresa, completa=False):
+	"""Compara con su copia externa los días copiados que todavía no se compararon (o todos, si es completa).
+	Devuelve las claves distintas."""
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		return []
 	estado = _bitacora_externa(empresa)
@@ -381,7 +382,7 @@ def comparar_bitacora(empresa):
 		e = estado.get("sitio" if de_sitio else "empresa") or {}
 		if not e.get("copiada"):
 			continue
-		if e.get("comparada"):
+		if e.get("comparada") and not completa:
 			dia = add_days(getdate(e["comparada"]), 1)
 		else:
 			primera = frappe.get_all("Bitacora DTE", filters={"cadena": cadena}, pluck="fecha", order_by="numero asc", limit=1)
