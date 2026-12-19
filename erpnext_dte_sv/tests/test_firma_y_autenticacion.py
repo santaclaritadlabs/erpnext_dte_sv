@@ -24,98 +24,26 @@ from erpnext_dte_sv import conexion, datos, llaves
 from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
 from erpnext_dte_sv.tests import sintetico
+from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, jwt, mh, rechazo
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
-	PruebaDTE,
+	Prueba,
 	administrador_dte,
+	avisos,
+	como,
 	credenciales,
 	direccion,
 	emisor,
+	error_dte,
 	establecimiento,
-	limpiar,
+	listo,
 	mensaje,
 	punto_de_venta,
 )
 
 DT = "Emisor DTE"
 ENVIAR = requests.adapters.HTTPAdapter.send  # ERPNext bloquea la red en las pruebas; OpenBao real corre en local
-DESDE = [None]
 CONTENIDO = '{"identificacion":{"tipoDte":"01"},"nombre":"Peña"}'.encode()
-
-
-def jwt(horas=24):
-	ahora = int(time.time())
-	contenido = base64.urlsafe_b64encode(json.dumps({"iat": ahora, "exp": ahora + horas * 3600}).encode())
-	return f"Bearer eyJhbGciOiJIUzUxMiJ9.{contenido.rstrip(b'=').decode()}.x"
-
-
-class MH:
-	"""Simula /seguridad/auth: cuenta las llamadas y devuelve la respuesta programada."""
-
-	def __init__(self, http=200, cuerpo=None, espera=0):
-		self.http, self.espera, self.llamadas = http, espera, []
-		self.cuerpo = cuerpo if cuerpo is not None else {"status": "OK", "body": {"token": jwt(), "tokenType": "Bearer"}}
-		self.candado = threading.Lock()
-
-	def __call__(self, ambiente, usuario, contrasena):
-		with self.candado:
-			self.llamadas.append((ambiente, usuario, contrasena))
-		time.sleep(self.espera)
-		return self.http, self.cuerpo
-
-
-def rechazo(codigo, texto="ERROR CONTACTAR CON SOPORTE TÉCNICO"):
-	return {"status": "ERROR", "body": {"estado": "RECHAZADO", "codigoMsg": codigo, "descripcionMsg": texto}}
-
-
-@contextmanager
-def mh(simulador=None):
-	simulador = simulador or MH()
-	with patch.object(conexion, "_pedir", simulador):
-		yield simulador
-
-
-@contextmanager
-def como(usuario):
-	frappe.set_user(usuario)
-	try:
-		yield
-	finally:
-		frappe.set_user("Administrator")
-
-
-def listo(**kw):
-	"""Emisor con las credenciales de pruebas cargadas."""
-	emisor(**kw)
-	return credenciales()
-
-
-def avisos(texto):
-	"""Destinatarios de los avisos de esta prueba que contienen el texto."""
-	return frappe.get_all("Notification Log", filters={"subject": ["like", f"%{texto}%"], "creation": [">=", DESDE[0]]},
-		pluck="for_user")
-
-
-class Prueba(PruebaDTE):
-	"""El conector confirma la transacción al hablar con el MH: cada prueba empieza y termina limpia."""
-
-	def setUp(self):
-		super().setUp()
-		limpiar()
-		self.administrador = administrador_dte()
-		DESDE[0] = frappe.utils.add_to_date(frappe.utils.now_datetime(), seconds=-1)
-
-	def tearDown(self):
-		super().tearDown()
-		limpiar()
-		frappe.db.commit()
-
-
-def error_dte(prueba, codigo, funcion, *args, **kw):
-	with prueba.assertRaises(frappe.ValidationError) as cm:
-		funcion(*args, **kw)
-	prueba.assertTrue(mensaje(cm).startswith(f"[{codigo}]"), mensaje(cm))
-	return mensaje(cm)
 
 
 class TestFirma(Prueba):
@@ -192,7 +120,7 @@ class TestToken(Prueba):
 			conexion.obtener_token(EMPRESA)
 			self.assertEqual(len(simulador.llamadas), 2)
 		# sin exp: 24 horas
-		with mh(MH(cuerpo={"status": "OK", "body": {"token": "Bearer sin-jwt"}})):
+		with mh(SimuladorMH(cuerpo={"status": "OK", "body": {"token": "Bearer sin-jwt"}})):
 			conexion.borrar_token(EMPRESA, "Pruebas")
 			conexion.obtener_token(EMPRESA)
 		vence = frappe.db.get_value(DT, EMPRESA, "token_vence_pruebas")
@@ -255,7 +183,7 @@ class TestToken(Prueba):
 	def test_concurrencia_una_sola_autenticacion(self):
 		listo()
 		frappe.db.commit()
-		simulador, tokens, errores = MH(espera=1), [], []
+		simulador, tokens, errores = SimuladorMH(espera=1), [], []
 		sitio = frappe.local.site
 
 		def trabajador():
@@ -284,7 +212,7 @@ class TestRespuestasYBloqueo(Prueba):
 	def test_credenciales_rechazadas_bloquean_sin_llamar_al_mh(self):
 		listo()
 		usuario = administrador_dte()
-		with mh(MH(cuerpo=rechazo("101"))) as simulador:
+		with mh(SimuladorMH(cuerpo=rechazo("101"))) as simulador:
 			texto = error_dte(self, "DTE-MH-04", conexion.obtener_token, EMPRESA)
 			self.assertIn("(respuesta del MH: «ERROR CONTACTAR CON SOPORTE TÉCNICO»)", texto)
 			self.assertIn(usuario, texto)
@@ -301,7 +229,7 @@ class TestRespuestasYBloqueo(Prueba):
 		em.contrasena_api = "corregida"
 		em.save()
 		self.assertEqual(em.estado_pruebas, "Sin probar")
-		with mh(MH(cuerpo=rechazo("100", "USUARIO O CLAVE INVALIDA"))) as simulador:
+		with mh(SimuladorMH(cuerpo=rechazo("100", "USUARIO O CLAVE INVALIDA"))) as simulador:
 			error_dte(self, "DTE-MH-01", conexion.obtener_token, EMPRESA)
 			error_dte(self, "DTE-MH-01", conexion.obtener_token, EMPRESA)
 			self.assertEqual(len(simulador.llamadas), 1)
@@ -338,17 +266,17 @@ class TestRespuestasYBloqueo(Prueba):
 
 	def test_contrasena_expirada(self):
 		listo()
-		with mh(MH(cuerpo=rechazo("103", "CONTRASEÑA EXPIRADA"))):
+		with mh(SimuladorMH(cuerpo=rechazo("103", "CONTRASEÑA EXPIRADA"))):
 			error_dte(self, "DTE-MH-03", conexion.obtener_token, EMPRESA)
 
 	def test_sin_respuesta_y_peticion_invalida_no_bloquean(self):
 		listo()
-		for simulador, codigo in ((MH(None, None), "DTE-MH-02"), (MH(500, {}), "DTE-MH-02"),
-			(MH(cuerpo=rechazo("109")), "DTE-MH-02"), (MH(400, rechazo("111")), "DTE-MH-05")):
+		for simulador, codigo in ((SimuladorMH(None, None), "DTE-MH-02"), (SimuladorMH(500, {}), "DTE-MH-02"),
+			(SimuladorMH(cuerpo=rechazo("109")), "DTE-MH-02"), (SimuladorMH(400, rechazo("111")), "DTE-MH-05")):
 			with mh(simulador):
 				error_dte(self, codigo, conexion.obtener_token, EMPRESA)
 			self.assertFalse(frappe.db.get_value(DT, EMPRESA, "bloqueo_pruebas"))
-		with self.assertRaises(conexion.SinRespuestaMH), mh(MH(None, None)):
+		with self.assertRaises(conexion.SinRespuestaMH), mh(SimuladorMH(None, None)):
 			conexion.obtener_token(EMPRESA)
 		self.assertTrue(frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Petición rechazada por el MH")
 			or frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Sin respuesta del MH"))
@@ -357,14 +285,14 @@ class TestRespuestasYBloqueo(Prueba):
 	def test_nada_secreto_en_registros(self):
 		listo()
 		token = jwt()
-		with mh(MH(cuerpo=rechazo("100"))):
+		with mh(SimuladorMH(cuerpo=rechazo("100"))):
 			error_dte(self, "DTE-MH-01", conexion.obtener_token, EMPRESA)
-		with mh(MH(None, None)):
+		with mh(SimuladorMH(None, None)):
 			conexion.probar(EMPRESA, "Pruebas")
 		em = frappe.get_doc(DT, EMPRESA)
 		em.contrasena_api = "otra-clave"
 		em.save()
-		with mh(MH(cuerpo={"status": "OK", "body": {"token": token}})):
+		with mh(SimuladorMH(cuerpo={"status": "OK", "body": {"token": token}})):
 			conexion.obtener_token(EMPRESA)
 		conexion.firmar(EMPRESA, CONTENIDO)
 		textos = json.dumps([
