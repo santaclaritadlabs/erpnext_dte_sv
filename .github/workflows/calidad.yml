@@ -1,0 +1,22 @@
+# Reglas de calidad del código en cada PR: ruff y las pruebas que no necesitan un sitio de Frappe.
+name: Calidad del código
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install ruff==0.16.9 "pytest~=9.0" cryptography jsonschema
+      - run: ruff check .
+      - run: python -m pytest

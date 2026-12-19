@@ -147,7 +147,7 @@ class TestInactivosYBorrado(PruebaDTE):
 		self.assertFalse(frappe.db.exists("Establecimiento DTE", est.name))
 
 	def test_con_factura_cancelada_no_se_borra(self):
-		_, est, pdv = configurado()
+		_, _est, pdv = configurado()
 		si = factura()
 		si.insert()
 		si.submit()
