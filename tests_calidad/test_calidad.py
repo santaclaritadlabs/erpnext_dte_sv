@@ -1,0 +1,140 @@
+"""Reglas de calidad que se comprueban solas, sin sitio de Frappe.
+
+Cada lista HEREDADAS nombra los incumplimientos que ya existían cuando se escribió la regla. Quien corrige uno lo
+borra de su lista; las listas no crecen."""
+
+import ast
+import re
+from pathlib import Path
+
+RAIZ = Path(__file__).parent.parent
+APP = RAIZ / "erpnext_dte_sv"
+PAQUETE = APP.name
+ARCHIVOS = sorted(p for p in APP.rglob("*.py") if "tests" not in p.parts)
+
+
+def _nombre(ruta):
+	"""erpnext_dte_sv/reglas/fe.py -> reglas.fe"""
+	return ".".join(ruta.relative_to(APP).with_suffix("").parts).removesuffix(".__init__").removesuffix("__init__")
+
+
+MODULOS = {_nombre(p) for p in ARCHIVOS} - {""}
+
+
+def _importados(ruta):
+	"""[(módulo de la app, dentro de una función)] que importa el archivo."""
+	salida = []
+
+	def visitar(nodo, en_funcion):
+		for hijo in ast.iter_child_nodes(nodo):
+			if isinstance(hijo, ast.ImportFrom) and (hijo.module or "").split(".")[0] == PAQUETE:
+				base = hijo.module.removeprefix(PAQUETE).removeprefix(".")
+				for alias in hijo.names:
+					completo = f"{base}.{alias.name}".removeprefix(".")
+					modulo = completo if completo in MODULOS else base
+					if modulo:
+						salida.append((modulo, en_funcion))
+			visitar(hijo, en_funcion or isinstance(hijo, ast.FunctionDef | ast.AsyncFunctionDef))
+
+	visitar(ast.parse(ruta.read_text(encoding="utf-8")), en_funcion=False)
+	return salida
+
+
+def _comparar(encontradas, heredadas, regla):
+	nuevas, corregidas = sorted(encontradas - heredadas), sorted(heredadas - encontradas)
+	assert not nuevas, f"{regla}. Incumplimientos nuevos: {nuevas}"
+	assert not corregidas, f"Ya no incumplen: bórralas de la lista HEREDADAS de esta regla: {corregidas}"
+
+
+def test_reglas_no_importa_frappe():
+	for ruta in ARCHIVOS:
+		if "reglas" in ruta.parts:
+			for nodo in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
+				nombres = [a.name for a in nodo.names] if isinstance(nodo, ast.Import) else (
+					[nodo.module or ""] if isinstance(nodo, ast.ImportFrom) else [])
+				assert not any(n.split(".")[0] == "frappe" for n in nombres), f"{ruta.name} importa frappe"
+				assert not any(n.startswith(PAQUETE) and not n.startswith(f"{PAQUETE}.reglas") for n in nombres), (
+					f"{ruta.name} importa un módulo de la app que no es una regla")
+
+
+# (módulo, módulo que importa dentro de una función)
+IMPORTACIONES_HEREDADAS = {
+	("bitacora", "conservacion"),
+	("emision", "contingencia"), ("emision", "eventos"),
+	("entrega", "emision"), ("entrega", "reglas.fe"),
+	("eventos", "emision"), ("eventos", "lectura"),
+	("impresion", "bitacora"), ("impresion", "contingencia"), ("impresion", "emision"),
+	("impresion", "reglas.contingencia"),
+	("install", "bitacora"),
+	("representacion", "conservacion"),
+}
+
+
+def test_no_se_importa_la_app_dentro_de_una_funcion():
+	"""Una importación dentro de una función esconde que dos módulos se necesitan mutuamente."""
+	encontradas = {(_nombre(p), m) for p in ARCHIVOS for m, en_funcion in _importados(p) if en_funcion}
+	_comparar(encontradas, IMPORTACIONES_HEREDADAS, "Los módulos de la app se importan al inicio del archivo")
+
+
+# Importaciones que hoy cierran un círculo: (módulo, módulo importado)
+CIRCULOS_HEREDADOS = {("emision", "contingencia"), ("emision", "eventos"), ("bitacora", "conservacion")}
+
+
+def test_los_modulos_no_se_importan_en_circulo():
+	grafo = {m: set() for m in MODULOS}
+	for p in ARCHIVOS:
+		if _nombre(p):
+			grafo[_nombre(p)] |= {m for m, _ in _importados(p)}
+	for origen, destino in CIRCULOS_HEREDADOS:
+		assert destino in grafo[origen], f"{origen} ya no importa {destino}: bórralo de CIRCULOS_HEREDADOS"
+		grafo[origen].discard(destino)
+	terminados = set()
+
+	def recorrer(modulo, camino):
+		assert modulo not in camino, f"Importación en círculo: {' -> '.join([*camino, modulo])}"
+		if modulo not in terminados:
+			for siguiente in sorted(grafo[modulo]):
+				recorrer(siguiente, [*camino, modulo])
+			terminados.add(modulo)
+
+	for modulo in sorted(grafo):
+		recorrer(modulo, [])
+
+
+# (archivo, código) de los mensajes que todavía están fuera de reglas/
+MENSAJES_HEREDADOS = {
+	("bitacora", "DTE-BIT-01"),
+	("conservacion", "DTE-ARCH-01"), ("conservacion", "DTE-ARCH-02"), ("conservacion", "DTE-ARCH-03"),
+	("contingencia", "DTE-JSON-01"),
+	("dte_sv.doctype.emisor_dte.emisor_dte", "DTE-EMISOR-07"),
+	("emision", "DTE-CAJA-05"), ("emision", "DTE-JSON-01"), ("emision", "DTE-ORIGEN-01"), ("emision", "DTE-ORIGEN-02"),
+	("emision", "DTE-TX-01"), ("emision", "DTE-TX-02"),
+	("entrega", "DTE-ENT-01"), ("entrega", "DTE-RG-01"),
+	("lectura", "DTE-JSON-01"),
+	("resumen", "DTE-BIT-02"),
+}
+
+
+def test_los_mensajes_con_codigo_estan_en_reglas():
+	"""El texto de un mensaje DTE-XXX-00 se define en reglas/, donde tiene su prueba de texto exacto. Una descripción
+	de función que empieza por el código no cuenta."""
+	encontradas = {(_nombre(p), codigo) for p in ARCHIVOS if "reglas" not in p.parts
+		for codigo in re.findall(r"""(?<!["'])["'](DTE-[A-Z]+-\d+): """, p.read_text(encoding="utf-8"))}
+	_comparar(encontradas, MENSAJES_HEREDADOS, "Los mensajes con código DTE- se definen en reglas/")
+
+
+# (archivo, nombre) que todavía cuenta cómo se construyó el conector
+NOMBRES_HEREDADOS = {
+	("erpnext_dte_sv/contingencia.py", "parte f"),
+	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "_entrega_c"),
+	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "parte (c)"),
+	("erpnext_dte_sv/tests/test_contingencia.py", "DeLaRevision"),
+}
+
+
+def test_los_nombres_no_cuentan_la_historia_de_la_construccion():
+	"""Un nombre dice qué hace el código, no en qué etapa se escribió."""
+	historia = re.compile(r"_entrega_[a-h]\b|\bparte \(?[a-h]\)?(?![\wáéíóú])|DeLaRevision")
+	encontradas = {(str(p.relative_to(RAIZ)), texto) for p in sorted(APP.rglob("*.py"))
+		for texto in historia.findall(p.read_text(encoding="utf-8"))}
+	_comparar(encontradas, NOMBRES_HEREDADOS, "Los nombres no mencionan entregas, partes ni revisiones")
