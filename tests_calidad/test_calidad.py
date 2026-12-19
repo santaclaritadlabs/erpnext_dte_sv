@@ -128,7 +128,6 @@ NOMBRES_HEREDADOS = {
 	("erpnext_dte_sv/contingencia.py", "parte f"),
 	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "_entrega_c"),
 	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "parte (c)"),
-	("erpnext_dte_sv/tests/test_contingencia.py", "DeLaRevision"),
 }
 
 
@@ -138,3 +137,12 @@ def test_los_nombres_no_cuentan_la_historia_de_la_construccion():
 	encontradas = {(str(p.relative_to(RAIZ)), texto) for p in sorted(APP.rglob("*.py"))
 		for texto in historia.findall(p.read_text(encoding="utf-8"))}
 	_comparar(encontradas, NOMBRES_HEREDADOS, "Los nombres no mencionan entregas, partes ni revisiones")
+
+
+def test_las_pruebas_comparten_utilidades_no_modulos_de_prueba():
+	"""El simulador del MH y las clases base viven en tests/simulador_mh.py y tests/utils.py: un módulo de pruebas
+	no importa de otro, para que no nazca un segundo simulador."""
+	prestadas = {str(p.relative_to(RAIZ)) for p in sorted((APP / "tests").glob("test_*.py"))
+		if re.search(r"^from erpnext_dte_sv\.tests\.test_|^class \w*(Simulador|Falso)\w*MH", p.read_text(encoding="utf-8"), re.M)}
+	assert not prestadas, f"Mover lo compartido a tests/utils.py o tests/simulador_mh.py: {sorted(prestadas)}"
+

@@ -12,125 +12,10 @@ import frappe
 
 from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, emision, entrega
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.tests.test_factura_punta_a_punta import PruebaFactura
-from erpnext_dte_sv.tests.test_firma_y_autenticacion import MH, avisos, como
-from erpnext_dte_sv.tests.utils import EMPRESA, mensaje
+from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, codigo_de, mh
+from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como, mensaje
 
 CT = "Contingencia DTE"
-
-
-def _codigo(jws):
-	return json.loads(conservacion.contenido_firmado(jws))["identificacion"]["codigoGeneracion"]
-
-
-class FalsoMH:
-	"""El MH en memoria. caido: nada responde. perder: recibe pero la respuesta no llega (la del primer envío)."""
-
-	def __init__(self):
-		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
-		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
-		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
-		self.auth = MH()
-
-	def _sello(self):
-		return uuid.uuid4().hex[:40].upper()
-
-	def _hora(self):
-		return bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S")
-
-	def _procesado(self, codigo):
-		return {"version": 2, "ambiente": "00", "versionApp": 2, "estado": "PROCESADO", "codigoGeneracion": codigo,
-			"selloRecibido": self.sellados[codigo], "fhProcesamiento": self._hora(), "clasificaMsg": "10",
-			"codigoMsg": "001", "descripcionMsg": "RECIBIDO", "observaciones": []}
-
-	def pedir_token(self, *args):
-		return (None, None) if self.caido else self.auth(*args)
-
-	def post(self, url, cuerpo, token, espera):
-		ruta = url.split(".gob.sv", 1)[-1]
-		self.rutas.append(ruta)
-		if self.caido:
-			return None, None
-		if ruta == emision.RUTA_RECEPCION:
-			codigo = cuerpo["codigoGeneracion"]
-			if codigo in self.sellados:
-				return 400, {"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
-					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-					"observaciones": [], "selloRecibido": None, "fhProcesamiento": self._hora()}
-			self.sellados[codigo] = self._sello()
-			if ("recepcion", codigo) in self.perder:
-				self.perder.discard(("recepcion", codigo))
-				return None, None
-			return 200, self._procesado(codigo)
-		if ruta == emision.RUTA_CONSULTA:
-			if self.consulta_caida:
-				return None, None
-			codigo = cuerpo["codigoGeneracion"]
-			if codigo in self.sellados:
-				return 200, self._procesado(codigo)
-			return 200, {"estado": None, "codigoMsg": "999", "descripcionMsg": "NO EXISTE"}
-		if ruta == contingencia.RUTA_EVENTO:
-			codigo = _codigo(cuerpo["documento"])
-			if codigo in self.eventos:
-				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
-					"selloRecibido": None, "observaciones": [f"Ya existe envento de contingencia para codigo generacion: {codigo}"]}
-			if self.rechazar_evento:
-				texto, self.rechazar_evento = self.rechazar_evento, None
-				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
-					"selloRecibido": None, "observaciones": [texto]}
-			self.eventos[codigo] = self._sello()
-			if ("evento", codigo) in self.perder:
-				self.perder.discard(("evento", codigo))
-				return None, None
-			return 200, {"estado": "RECIBIDO", "fechaHora": self._hora(), "mensaje": "Evento recibido",
-				"selloRecibido": self.eventos[codigo], "observaciones": []}
-		if ruta == contingencia.RUTA_LOTE and self.rechazar_lote:
-			self.rechazar_lote = False
-			return 400, {"estado": "RECHAZADO", "idEnvio": cuerpo["idEnvio"], "codigoMsg": "020",
-				"descripcionMsg": "NIT DEL EMISOR NO COINCIDE"}
-		if ruta == contingencia.RUTA_LOTE:
-			codigo_lote = str(uuid.uuid4()).upper()
-			self.lotes[codigo_lote] = [_codigo(d) for d in cuerpo["documentos"]]
-			self.ultimo_lote = cuerpo
-			if "lote" in self.perder:  # el MH lo procesa, la respuesta se pierde
-				self.perder.discard("lote")
-				for codigo in self.lotes[codigo_lote]:
-					self.sellados.setdefault(codigo, self._sello())
-				return None, None
-			return 200, {"version": 2, "ambiente": "00", "estado": "RECIBIDO", "idEnvio": cuerpo["idEnvio"],
-				"fhProcesamiento": self._hora(), "codigoLote": codigo_lote, "codigoMsg": "001", "descripcionMsg": "RECIBIDO"}
-		raise AssertionError(f"ruta inesperada {ruta}")
-
-	def get(self, url, token, espera):
-		ruta = url.split(".gob.sv", 1)[-1]
-		self.rutas.append(ruta)
-		if self.caido:
-			return None, None
-		codigo_lote = ruta.rsplit("/", 1)[-1]
-		procesados, rechazados = [], []
-		for codigo in self.lotes[codigo_lote]:
-			if codigo in self.duplicados_en_lote:
-				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
-					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-					"selloRecibido": None, "fhProcesamiento": self._hora(), "observaciones": []})
-				continue
-			if codigo in self.invalidos_en_lote:
-				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "096", "clasificaMsg": "20",
-					"descripcionMsg": "DATO INVALIDO", "selloRecibido": None, "fhProcesamiento": self._hora(),
-					"observaciones": []})
-				continue
-			self.sellados.setdefault(codigo, self._sello())
-			procesados.append(self._procesado(codigo))
-		return 200, {"procesados": procesados, "rechazados": rechazados}
-
-
-@contextmanager
-def mh(falso=None):
-	falso = falso or FalsoMH()
-	with patch.object(conexion, "_pedir", falso.pedir_token), patch.object(emision, "_post", falso.post), \
-		patch.object(emision, "_get", falso.get), patch.object(time, "sleep", lambda s: None), \
-		patch.object(frappe, "enqueue", lambda *a, **kw: falso.__dict__.setdefault("cola", []).append((a, kw))):
-		yield falso
 
 
 def _dte(nombre, *campos):
@@ -146,7 +31,7 @@ class PruebaContingencia(PruebaFactura):
 		"""Una venta que el MH recibe sin responder: tres envíos y la contingencia automática."""
 		si = self.validada()
 		falso.caido = True
-		falso.auth.llamadas.clear()
+		falso.llamadas.clear()
 		emision.emitir(si.dte)  # el token ya estaba: falla la recepción, no la autenticación
 		self.assertEqual(_dte(si.dte, "estado").estado, "Transmitiendo")
 		contingencia.reintentar(si.dte)
@@ -155,7 +40,7 @@ class PruebaContingencia(PruebaFactura):
 
 class TestReintentos(PruebaContingencia):
 	def test_sin_respuesta_tres_envios_y_contingencia_con_dte_regenerado(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)  # token guardado: la caída la detecta la recepción
 			si = self.contingencia_automatica(falso)
 		self.assertEqual(falso.rutas.count(emision.RUTA_RECEPCION), rc.MAX_ENVIOS)
@@ -180,7 +65,7 @@ class TestReintentos(PruebaContingencia):
 		self.assertIn("DTE-ORIGEN-01", mensaje(cm))
 
 	def test_la_consulta_encuentra_el_sello_perdido_y_no_reenvia(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si = self.validada()
 			falso.perder.add(("recepcion", si.dte))
 			emision.emitir(si.dte)
@@ -191,7 +76,7 @@ class TestReintentos(PruebaContingencia):
 		self.assertFalse(frappe.db.exists(CT))
 
 	def test_un_004_de_un_dte_ya_sellado_queda_procesado(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si = self.validada()
 			falso.sellados[si.dte] = "SELLO" + "0" * 35  # el MH ya lo tenía de un envío cuya respuesta se perdió
 			emision.emitir(si.dte)
@@ -199,11 +84,11 @@ class TestReintentos(PruebaContingencia):
 		self.assertEqual((d.estado, d.sello), ("Procesado", "SELLO" + "0" * 35))
 
 	def test_token_sin_respuesta_inicia_la_contingencia_y_la_venta_se_emite_sin_transmitir(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)
-			self.assertEqual(falso.auth.llamadas, [])  # el MH caído no recibe nada
+			self.assertEqual(falso.llamadas, [])  # el MH caído no recibe nada
 			d = _dte(si.dte, "estado", "contingencia", "documento_vigente")
 			self.assertEqual((d.estado, d.documento_vigente), ("Contingencia", "Original"))
 			firmado = _firmado(si.dte, f"{si.dte}.jws")
@@ -218,7 +103,7 @@ class TestReintentos(PruebaContingencia):
 
 class TestRegularizacion(PruebaContingencia):
 	def test_mh_vuelve_evento_lote_y_sellos(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			primera = self.contingencia_automatica(falso)
 			segunda = self.validada()
@@ -245,7 +130,7 @@ class TestRegularizacion(PruebaContingencia):
 				("M001", "012345678"))
 			# El lote lleva la versión vigente de cada DTE: la regenerada de la primera y el original de la segunda.
 			self.assertEqual(falso.ultimo_lote["version"], rc.VERSION_LOTE)
-			enviados = {_codigo(d): d for d in falso.ultimo_lote["documentos"]}
+			enviados = {codigo_de(d): d for d in falso.ultimo_lote["documentos"]}
 			self.assertEqual(enviados[primera.dte], conservacion.leer(primera.dte, f"{primera.dte}-contingencia.jws").decode())
 			self.assertEqual(enviados[segunda.dte], conservacion.leer(segunda.dte, f"{segunda.dte}.jws").decode())
 			self.assertEqual(_dte(primera.dte, "etapa_contingencia").etapa_contingencia, rc.EN_LOTE)
@@ -265,7 +150,7 @@ class TestRegularizacion(PruebaContingencia):
 		self.assertEqual(bitacora.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 
 	def test_evento_rechazado_se_corrige_y_se_envia_con_el_mismo_codigo(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)
@@ -286,7 +171,7 @@ class TestRegularizacion(PruebaContingencia):
 
 	def test_evento_repetido_en_un_reenvio_queda_procesado_sin_sello(self):
 		"""PMH-20: el primer envío llegó, la respuesta no; el reenvío se rechaza citando el código del propio evento."""
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)
@@ -297,7 +182,7 @@ class TestRegularizacion(PruebaContingencia):
 
 			def perder_evento(url, cuerpo, token, espera):
 				if url.endswith(contingencia.RUTA_EVENTO):
-					falso.perder.add(("evento", _codigo(cuerpo["documento"])))
+					falso.perder.add(("evento", codigo_de(cuerpo["documento"])))
 				return original(url, cuerpo, token, espera)
 
 			with patch.object(emision, "_post", perder_evento):
@@ -311,7 +196,7 @@ class TestRegularizacion(PruebaContingencia):
 		self.assertIn(_dte(si.dte, "etapa_contingencia").etapa_contingencia, (rc.INFORMADO, rc.EN_LOTE))
 
 	def test_establecimiento_sin_responsable_no_arma_el_evento(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)
@@ -326,7 +211,7 @@ class TestRegularizacion(PruebaContingencia):
 		self.assertEqual(contingencia.sin_responsable(EMPRESA), [self.est.name])
 
 	def test_plazo_vencido_detiene_y_la_prorroga_reanuda(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)
@@ -362,7 +247,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		return si, _dte(si.dte, "contingencia").contingencia
 
 	def test_el_mh_cae_otra_vez_mientras_se_informa_la_anterior(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			primera, anterior = self.caida(falso)
 			falso.caido = False
 			with patch.object(contingencia, "encolar_regularizacion", lambda n: None):
@@ -378,7 +263,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertIsNone(_dte(segunda.dte, "evento").evento)
 
 	def test_credenciales_rechazadas_en_los_reintentos_no_llevan_a_contingencia(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			si = self.validada()
 			falso.caido = True
@@ -386,14 +271,14 @@ class TestCasosDeBorde(PruebaContingencia):
 			falso.caido = False
 			conexion.borrar_token(EMPRESA, "Pruebas")
 			frappe.db.commit()
-			falso.auth.http, falso.auth.cuerpo = 200, {"status": "ERROR", "body": {"estado": "RECHAZADO",
+			falso.http, falso.cuerpo = 200, {"status": "ERROR", "body": {"estado": "RECHAZADO",
 				"codigoMsg": "100", "descripcionMsg": "USUARIO O CONTRASEÑA INCORRECTA"}}
 			contingencia.reintentar(si.dte)
 		self.assertEqual(_dte(si.dte, "estado").estado, "Transmitiendo")
 		self.assertFalse(frappe.db.exists(CT))
 
 	def test_envio_interrumpido_se_retoma_con_los_reintentos(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			si = self.validada()
 			falso.caido = True
@@ -405,7 +290,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertIn(("short", f"dte-reintentos-{si.dte}"), [(kw.get("queue"), kw.get("job_id")) for _, kw in falso.cola])
 
 	def test_consulta_previa_original_sellado_vale_el_original(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			si = self.contingencia_automatica(falso)
 			nombre = _dte(si.dte, "contingencia").contingencia
@@ -420,7 +305,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertEqual(frappe.db.get_value(CT, nombre, "estado"), rc.CERRADA)
 
 	def test_lote_rechazado_completo_espera_el_boton(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.caida(falso)
 			falso.caido = False
 			falso.rechazar_lote = True
@@ -438,7 +323,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertEqual(_dte(si.dte, "etapa_contingencia").etapa_contingencia, rc.EN_LOTE)
 
 	def test_informe_tecnico_antes_del_evento(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.caida(falso)
 			frappe.db.set_value(CT, nombre, "inicio", bitacora.ahora_sv() - datetime.timedelta(hours=73))
 			frappe.db.commit()
@@ -456,7 +341,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertEqual(_dte(_dte(si.dte, "evento").evento, "estado").estado, "Procesado")
 
 	def test_programador_detenido_avisa(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			self.caida(falso)
 			frappe.db.set_global(contingencia.ULTIMA_REVISION, str(bitacora.ahora_sv() - datetime.timedelta(minutes=20)))
 			frappe.db.commit()
@@ -474,7 +359,7 @@ class TestCasosDeBorde(PruebaContingencia):
 		self.assertTrue(any(v.endswith(contingencia.RUTA_LOTE) for v in direcciones.values()))
 
 
-class TestCorreccionesDeLaRevision(PruebaContingencia):
+class TestLotesEventosYPlazos(PruebaContingencia):
 	def informado(self, falso):
 		"""Una venta en contingencia con su evento sellado, lista para el lote."""
 		falso.caido = True
@@ -487,8 +372,8 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		return si, nombre
 
 	def test_lote_sin_respuesta_y_consulta_sellada_vale_la_version_de_contingencia(self):
-		"""A1: el sello que trae la consulta es del lote (modelo 2), no del original."""
-		with mh() as falso:
+		"""El sello que trae la consulta es del lote (modelo 2), no del original."""
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			si = self.contingencia_automatica(falso)  # regenerado: documento vigente «Contingencia»
 			nombre = _dte(si.dte, "contingencia").contingencia
@@ -508,8 +393,8 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		self.assertFalse(avisos("DTE-CONT-07"))
 
 	def test_lote_que_quedo_enviado_se_retoma(self):
-		"""A2: el trabajo murió después de crear el lote y antes de la respuesta."""
-		with mh() as falso:
+		"""El trabajo murió después de crear el lote y antes de la respuesta."""
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.informado(falso)
 			contingencia._consulta_previa(nombre)
 			contingencia._enviar_eventos(nombre, set())
@@ -532,7 +417,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 
 	def test_dte_en_vuelo_con_la_contingencia_activa_pasa_directo(self):
 		"""Decisión del 19/12/2026: sin pausa ni consulta; la consulta previa al evento cubre un original sellado."""
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			primera = self.contingencia_automatica(falso)
 			cont = _dte(primera.dte, "contingencia").contingencia
@@ -549,7 +434,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		self.assertEqual((d.estado, d.contingencia), (emision.CONTINGENCIA, cont))
 
 	def test_004_en_el_lote_sin_respuesta_de_la_consulta_queda_por_confirmar(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.informado(falso)
 			falso.duplicados_en_lote.add(si.dte)
 			contingencia.regularizar(nombre)
@@ -568,7 +453,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		self.assertEqual((d.estado, d.sello, d.rechazo_004), ("Procesado", "SELLO" + "4" * 35, 0))
 
 	def test_contingencia_cerrada_cuenta_los_rechazados_en_la_situacion(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.informado(falso)
 			falso.invalidos_en_lote.add(si.dte)
 			contingencia.regularizar(nombre)
@@ -582,7 +467,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		self.assertIn("1 fue rechazado", c.situacion)
 
 	def test_credenciales_rechazadas_en_la_regularizacion_detienen_sin_llenar_la_bitacora(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)
 			si = self.contingencia_automatica(falso)  # regenerado: pide consulta previa
 			nombre = _dte(si.dte, "contingencia").contingencia
@@ -591,7 +476,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 				contingencia.revisar()
 			conexion.borrar_token(EMPRESA, "Pruebas")
 			frappe.db.commit()
-			falso.auth.http, falso.auth.cuerpo = 200, {"status": "ERROR", "body": {"estado": "RECHAZADO",
+			falso.http, falso.cuerpo = 200, {"status": "ERROR", "body": {"estado": "RECHAZADO",
 				"codigoMsg": "100", "descripcionMsg": "USUARIO O CONTRASEÑA INCORRECTA"}}
 			for _ in range(3):
 				contingencia.regularizar(nombre)
@@ -600,8 +485,8 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 			"detalle": ["like", "%consulta previa%"]}), 1)
 
 	def test_evento_rechazado_a_tiempo_no_se_detiene_por_el_plazo_del_evento(self):
-		"""M6: al evento rechazado solo le aplica «Corregir evento hasta»."""
-		with mh() as falso:
+		"""Al evento rechazado solo le aplica «Corregir evento hasta»."""
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.informado(falso)
 			falso.rechazar_evento = "Documento del responsable no valido"
 			contingencia.regularizar(nombre)
@@ -614,8 +499,8 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 		self.assertEqual(_dte(si.dte, "transmision_detenida").transmision_detenida, 0)
 
 	def test_el_comprobante_tiene_que_ser_un_archivo_propio_y_privado(self):
-		"""M7: no se toma el adjunto de otro documento."""
-		with mh() as falso:
+		"""No se toma el adjunto de otro documento."""
+		with mh(sin_esperas=True) as falso:
 			si, nombre = self.informado(falso)
 			frappe.db.set_value(CT, nombre, {"estado": rc.ESPERANDO_INFORME, "informe_requerido": 1})
 			ajeno = frappe.get_doc({"doctype": "File", "file_name": "ajeno.txt", "content": b"x", "is_private": 1,
@@ -628,7 +513,7 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 
 class TestContingenciaManual(PruebaContingencia):
 	def test_iniciar_emitir_sin_transmitir_y_terminar(self):
-		with mh() as falso, como(self.administrador):
+		with mh(sin_esperas=True) as falso, como(self.administrador):
 			with self.assertRaises(frappe.ValidationError):
 				contingencia.iniciar_contingencia(EMPRESA, rc.TIPO_OTRO)  # «Otro» pide motivo
 			nombre = contingencia.iniciar_contingencia(EMPRESA, 2, hasta=None)
@@ -637,7 +522,7 @@ class TestContingenciaManual(PruebaContingencia):
 			c = frappe.get_doc(CT, nombre)
 			self.assertEqual((c.como, c.iniciada_por, c.tipo_contingencia), ("Manual", self.administrador,
 				"2 · " + rc.TIPOS[2]))
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			si = self.validada()
 			emision.emitir(si.dte)
 			self.assertNotIn(emision.RUTA_RECEPCION, falso.rutas)
@@ -661,7 +546,7 @@ class TestContingenciaManual(PruebaContingencia):
 
 class TestEntregaSinSello(PruebaContingencia):
 	def test_sin_sello_y_luego_con_sello(self):
-		with mh() as falso:
+		with mh(sin_esperas=True) as falso:
 			falso.caido = True
 			si = self.validada()
 			emision.emitir(si.dte)

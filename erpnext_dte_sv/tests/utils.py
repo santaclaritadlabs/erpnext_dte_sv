@@ -1,5 +1,7 @@
 """Datos de prueba sobre los registros de prueba de ERPNext (_Test Company, _Test Customer...)."""
 
+from contextlib import contextmanager
+
 import frappe
 from erpnext.tests.utils import ERPNextTestSuite
 
@@ -173,3 +175,83 @@ def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="cla
 	if guardar:
 		em.save()
 	return em
+
+
+DESDE = [None]
+
+
+@contextmanager
+def como(usuario):
+	frappe.set_user(usuario)
+	try:
+		yield
+	finally:
+		frappe.set_user("Administrator")
+
+
+def listo(**kw):
+	"""Emisor con las credenciales de pruebas cargadas."""
+	emisor(**kw)
+	return credenciales()
+
+
+def avisos(texto):
+	"""Destinatarios de los avisos de esta prueba que contienen el texto."""
+	return frappe.get_all("Notification Log", filters={"subject": ["like", f"%{texto}%"], "creation": [">=", DESDE[0]]},
+		pluck="for_user")
+
+
+class Prueba(PruebaDTE):
+	"""El conector confirma la transacción al hablar con el MH: cada prueba empieza y termina limpia."""
+
+	def setUp(self):
+		super().setUp()
+		limpiar()
+		self.administrador = administrador_dte()
+		DESDE[0] = frappe.utils.add_to_date(frappe.utils.now_datetime(), seconds=-1)
+
+	def tearDown(self):
+		super().tearDown()
+		limpiar()
+		frappe.db.commit()
+
+
+def error_dte(prueba, codigo, funcion, *args, **kw):
+	with prueba.assertRaises(frappe.ValidationError) as cm:
+		funcion(*args, **kw)
+	prueba.assertTrue(mensaje(cm).startswith(f"[{codigo}]"), mensaje(cm))
+	return mensaje(cm)
+
+
+def limpiar_con_bitacora():
+	for dt in ("Bitacora DTE", "Cabeza Bitacora DTE"):
+		frappe.db.delete(dt)
+	limpiar()
+
+
+class PruebaFactura(Prueba):
+	def setUp(self):
+		limpiar_con_bitacora()
+		super().setUp()
+		listo()
+		self.est = establecimiento()
+		self.pdv = punto_de_venta(self.est)
+		datos_mh()
+		if not frappe.db.exists("Email Account", "Facturas DTE Prueba"):
+			frappe.get_doc({"doctype": "Email Account", "email_account_name": "Facturas DTE Prueba",
+				"email_id": "facturas@example.com", "enable_outgoing": 1, "default_outgoing": 1, "smtp_server": "localhost",
+				"no_smtp_authentication": 1, "awaiting_password": 0}).insert(ignore_permissions=True)
+		frappe.db.set_value("Email Account", "Facturas DTE Prueba", {"enable_outgoing": 1, "default_outgoing": 1})
+
+	def tearDown(self):
+		limpiar_con_bitacora()
+		super().tearDown()
+
+	def validada(self, **kw):
+		si = factura(**kw)
+		si.contact_email = kw.pop("correo", "cliente@example.com")
+		si.insert()
+		si.submit()
+		frappe.db.commit()
+		si.reload()
+		return si
