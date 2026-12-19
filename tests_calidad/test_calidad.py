@@ -58,16 +58,7 @@ def test_reglas_no_importa_frappe():
 
 
 # (módulo, módulo que importa dentro de una función)
-IMPORTACIONES_HEREDADAS = {
-	("bitacora", "conservacion"),
-	("emision", "contingencia"), ("emision", "eventos"),
-	("entrega", "emision"), ("entrega", "reglas.fe"),
-	("eventos", "emision"), ("eventos", "lectura"),
-	("impresion", "bitacora"), ("impresion", "contingencia"), ("impresion", "emision"),
-	("impresion", "reglas.contingencia"),
-	("install", "bitacora"),
-	("representacion", "conservacion"),
-}
+IMPORTACIONES_HEREDADAS = {("bitacora", "conservacion")}
 
 
 def test_no_se_importa_la_app_dentro_de_una_funcion():
@@ -77,7 +68,7 @@ def test_no_se_importa_la_app_dentro_de_una_funcion():
 
 
 # Importaciones que hoy cierran un círculo: (módulo, módulo importado)
-CIRCULOS_HEREDADOS = {("emision", "contingencia"), ("emision", "eventos"), ("bitacora", "conservacion")}
+CIRCULOS_HEREDADOS = {("bitacora", "conservacion")}
 
 
 def test_los_modulos_no_se_importan_en_circulo():
@@ -108,7 +99,7 @@ MENSAJES_HEREDADOS = {
 	("contingencia", "DTE-JSON-01"),
 	("dte_sv.doctype.emisor_dte.emisor_dte", "DTE-EMISOR-07"),
 	("emision", "DTE-CAJA-05"), ("emision", "DTE-JSON-01"), ("emision", "DTE-ORIGEN-01"), ("emision", "DTE-ORIGEN-02"),
-	("emision", "DTE-TX-01"), ("emision", "DTE-TX-02"),
+	("transmision", "DTE-TX-01"), ("transmision", "DTE-TX-02"),
 	("entrega", "DTE-ENT-01"), ("entrega", "DTE-RG-01"),
 	("lectura", "DTE-JSON-01"),
 	("resumen", "DTE-BIT-02"),

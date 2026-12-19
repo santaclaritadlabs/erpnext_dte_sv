@@ -11,15 +11,24 @@ import uuid
 import frappe
 from frappe.utils import cint, get_datetime, get_fullname, getdate, now_datetime
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, datos, emision, lectura
-from erpnext_dte_sv.emision import (
+from erpnext_dte_sv import (
+	__version__,
+	bitacora,
+	conexion,
+	conservacion,
+	datos,
+	lectura,
+	registro,
+	transmision,
+)
+from erpnext_dte_sv.bitacora import ahora_sv
+from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DT,
 	EVENTO,
 	PROCESADO,
 	RECHAZADO,
 	TRANSMITIENDO,
-	ahora_sv,
 	escribir,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
@@ -166,10 +175,10 @@ def reintentar(nombre):
 			_a_contingencia(nombre)
 			return
 		time.sleep(rc.PAUSA)
-		salida, http, cuerpo = emision.consultar(nombre)
+		salida, http, cuerpo = transmision.consultar(nombre)
 		paso = rc.siguiente_paso(salida, cint(dte.envios))
 		if paso == rc.GUARDAR:
-			emision.guardar_respuesta(nombre, http, cuerpo, usuario="Conector", consulta=True)
+			transmision.guardar_respuesta(nombre, http, cuerpo, usuario="Conector", consulta=True)
 			return
 		bitacora.anotar("Consulta en el MH", dte.empresa, nombre, "Error", {"http": http, "salida": salida,
 			"codigoMsg": cuerpo.get("codigoMsg") if isinstance(cuerpo, dict) else None, "envios": cint(dte.envios)})
@@ -183,9 +192,9 @@ def reintentar(nombre):
 		escribir(nombre, envios=envios, ultimo_envio=now_datetime())
 		bitacora.anotar("Reenvío", dte.empresa, nombre, detalle={"envio": envios})
 		frappe.db.commit()
-		http, cuerpo, token = emision.enviar(nombre)
+		http, cuerpo, token = transmision.enviar(nombre)
 		if resp.clasificar(http, cuerpo, token)[0] in (resp.PROCESADO, resp.RECHAZADO):
-			emision.guardar_respuesta(nombre, http, cuerpo)
+			transmision.guardar_respuesta(nombre, http, cuerpo)
 			return
 		bitacora.anotar("Respuesta del MH", dte.empresa, nombre, "Error", {"http": http, "envio": envios,
 			"salida": "token" if token else "sin respuesta"})
@@ -245,51 +254,6 @@ def despues_de_emitir(nombre):
 # --- Rechazo por repetido (004) y respuesta de una consulta ---
 
 
-def _salio_en_lote(nombre):
-	"""True si la versión de contingencia salió hacia el MH en algún lote que no fue rechazado completo: entonces un
-	sello del MH puede ser de esa versión, no del original."""
-	lotes = frappe.get_all("DTE de Lote DTE", filters={"dte": nombre}, pluck="parent")
-	return bool(lotes) and bool(frappe.db.exists(LT, {"name": ["in", lotes], "estado": ["!=", "Rechazado completo"]}))
-
-
-def aplicar_consulta(nombre, salida, http, cuerpo, usuario="Conector"):
-	"""La respuesta de consultadte de un DTE en Transmitiendo o Contingencia. Si el MH tiene sellado un DTE regenerado
-	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida."""
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "documento_vigente", "consultar_antes_evento"],
-		as_dict=True)
-	if salida == resp.PROCESADO and dte.documento_vigente == "Contingencia" and not _salio_en_lote(nombre):
-		escribir(nombre, documento_vigente="Original")
-		datos.avisar(datos.administradores(), f"[DTE-CONT-07] DTE {nombre}", rc.msg_cont_07(nombre), DT, nombre)
-	if salida in (resp.PROCESADO, resp.RECHAZADO):
-		return emision.guardar_respuesta(nombre, http, cuerpo, usuario=usuario, consulta=True)
-	if dte.estado == CONTINGENCIA and dte.consultar_antes_evento and rc.no_lo_tiene(cuerpo):
-		escribir(nombre, consultar_antes_evento=0)  # el MH no lo tiene: va en el evento con su versión de contingencia
-		frappe.db.commit()
-	return salida
-
-
-def resolver_004(nombre, r004, usuario="Conector"):
-	"""ESP-008, «Rechazo por repetido»: antes de dar por rechazado un 004, se consulta. Devuelve «Procesado» o
-	«Rechazado» si la consulta lo resolvió, «real» si el 004 vale, «por confirmar» si la consulta no respondió."""
-	dte = frappe.db.get_value(DT, nombre, ["empresa", "estado", "etapa_contingencia"], as_dict=True)
-	salida, http, cuerpo = emision.consultar(nombre)
-	decision = rc.decision_004(salida, cuerpo)
-	if decision == "por confirmar":
-		escribir(nombre, rechazo_004=1, situacion="Rechazo 004 por confirmar: el MH dice que ya existe y la consulta no "
-			"respondió. El conector lo consulta en cada revisión.")
-		bitacora.anotar("Respuesta del MH", dte.empresa, nombre, "Error", {"codigoMsg": "004",
-			"descripcionMsg": r004.get("descripcionMsg"), "consulta": "sin respuesta"}, usuario)
-		frappe.db.commit()
-		return decision
-	if decision == "real":
-		escribir(nombre, rechazo_004=0)
-		return decision
-	if decision == resp.PROCESADO:
-		bitacora.anotar("Envío repetido", dte.empresa, nombre, detalle={"codigoMsg": "004",
-			"descripcionMsg": r004.get("descripcionMsg"), "nota": "el MH ya lo tenía sellado"}, usuario=usuario)
-	return aplicar_consulta(nombre, salida, http, cuerpo, usuario)
-
-
 # --- Responsable del establecimiento ---
 
 
@@ -319,7 +283,7 @@ def revisar():
 	limite = now_datetime() - rc.INTERRUMPIDO
 	for nombre in frappe.get_all(DT, filters={"estado": TRANSMITIENDO, "clase": ["!=", EVENTO], "rechazo_004": 0,
 			"ultimo_envio": ["<", limite]}, pluck="name"):
-		emision.encolar_reintentos(nombre)
+		transmision.encolar_reintentos(nombre)
 	for nombre in frappe.get_all(DT, filters={"rechazo_004": 1, "estado": ["in", (TRANSMITIENDO, CONTINGENCIA)]},
 			pluck="name"):
 		_confirmar_004(nombre)
@@ -336,7 +300,7 @@ def revisar():
 
 
 def _confirmar_004(nombre):
-	salida, _, cuerpo = emision.consultar(nombre)
+	salida, _, cuerpo = transmision.consultar(nombre)
 	decision = rc.decision_004(salida, cuerpo)
 	if decision == "por confirmar":
 		return
@@ -345,14 +309,14 @@ def _confirmar_004(nombre):
 		r = json.loads(conservacion.leer(nombre, f"{nombre}-respuesta.json")) if conservacion._fila(
 			nombre, f"{nombre}-respuesta.json") else None
 		if r and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
-			emision.guardar_respuesta(nombre, 400, r, consulta=True)
+			transmision.guardar_respuesta(nombre, 400, r, consulta=True)
 			return
 		# El 004 llegó en un lote y no se guardó aparte: se guarda la consulta (999) junto al rechazo.
-		emision.guardar_respuesta(nombre, 400, {**(cuerpo or {}), "estado": "RECHAZADO", "codigoMsg": resp.CODIGO_DUPLICADO,
+		transmision.guardar_respuesta(nombre, 400, {**(cuerpo or {}), "estado": "RECHAZADO", "codigoMsg": resp.CODIGO_DUPLICADO,
 			"descripcionMsg": "YA EXISTE UN REGISTRO CON ESE VALOR (004 confirmado: el MH no tiene este código)"},
 			consulta=True)
 		return
-	resolver_004(nombre, {"descripcionMsg": "004 por confirmar"})
+	transmision.resolver_004(nombre, {"descripcionMsg": "004 por confirmar"})
 
 
 def ultima_revision():
@@ -376,7 +340,7 @@ def _avisar_sin_revision(empresa):
 def _prueba(empresa, ambiente):
 	"""(responde, error): consulta de un código que el MH nunca recibió (CODIGO_DE_PRUEBA)."""
 	nit = lectura.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
-	http, r, token = emision.llamar_mh(empresa, ambiente, emision.RUTA_CONSULTA,
+	http, r, token = conexion.llamar_mh(empresa, ambiente, transmision.RUTA_CONSULTA,
 		{"nitEmisor": nit, "tdte": "01", "codigoGeneracion": rc.CODIGO_DE_PRUEBA})
 	if rc.mh_responde(http, r, token):
 		return True, None
@@ -522,9 +486,9 @@ def regularizar(nombre):
 def _consulta_previa(nombre):
 	"""Obligatoria antes del evento (PMH-05). False si alguna consulta no respondió: no se arma el evento todavía."""
 	for d in _dtes(nombre, consultar_antes_evento=1, rechazo_004=0, evento=["is", "not set"]):
-		salida, http, cuerpo = emision.consultar(d)
+		salida, http, cuerpo = transmision.consultar(d)
 		if salida in (resp.PROCESADO, resp.RECHAZADO) or rc.no_lo_tiene(cuerpo):
-			aplicar_consulta(d, salida, http, cuerpo)
+			transmision.aplicar_consulta(d, salida, http, cuerpo)
 		else:
 			_anotar_error("Consulta en el MH", frappe.db.get_value(CT, nombre, "empresa"), d,
 				{"motivo": "consulta previa al evento sin respuesta", "salida": salida, "http": http})
@@ -560,7 +524,7 @@ def _enviar_eventos(nombre, detenidos):
 
 
 def _emision(f):
-	return datetime.datetime.combine(getdate(f.fecha_emision), emision._hora(f.hora_emision))
+	return datetime.datetime.combine(getdate(f.fecha_emision), registro.hora(f.hora_emision))
 
 
 def _emisor_del_evento(empresa, pdv):
@@ -610,7 +574,7 @@ def crear_evento(nombre, pdv, codigos):
 		"establecimiento": establecimiento, "punto_de_venta": pdv, "fecha_emision": ahora.date(),
 		"hora_emision": ahora.strftime("%H:%M:%S"), "envios": 1, "ultimo_envio": now_datetime(), "copia_externa": None,
 		"situacion": "Evento enviado al MH, esperando su respuesta.", "titulo": f"Evento de Contingencia · {nombre} · {pdv}",
-		"version_conector": emision.__version__}).insert, ignore_permissions=True)
+		"version_conector": __version__}).insert, ignore_permissions=True)
 	h = conservacion.guardar(codigo, f"{codigo}.jws", firmado.encode())
 	for d in codigos:
 		escribir(d, evento=codigo)
@@ -627,7 +591,7 @@ def transmitir_evento(codigo):
 	ev = frappe.db.get_value(DT, codigo, ["empresa", "ambiente", "documento", "envios"], as_dict=True)
 	nit = lectura.solo_digitos(frappe.db.get_value("Company", ev.empresa, "tax_id"))
 	firmado = conservacion.leer(codigo, f"{codigo}.jws").decode()
-	http, r, token = emision.llamar_mh(ev.empresa, ev.ambiente, RUTA_EVENTO, {"nit": nit, "documento": firmado})
+	http, r, token = conexion.llamar_mh(ev.empresa, ev.ambiente, RUTA_EVENTO, {"nit": nit, "documento": firmado})
 	salida = rc.clasificar_evento(http, None if token else r)
 	ahora = ahora_sv()
 	if salida == rc.SIN_RESPUESTA:
@@ -650,12 +614,12 @@ def transmitir_evento(codigo):
 				"El MH ya lo tenía; el sello del primer envío no llegó.")
 		for d in _dtes(ev.documento, evento=codigo):
 			escribir(d, etapa_contingencia=rc.INFORMADO, situacion=rc.SITUACION_DTE[rc.INFORMADO])
-		emision._observaciones(codigo, [(t, None, None) for t in observaciones if repetido])
+		registro.observaciones(codigo, [(t, None, None) for t in observaciones if repetido])
 	else:
 		hasta = ahora + rc.PLAZO_CORRECCION
 		escribir(codigo, estado=RECHAZADO, corregir_hasta=hasta, situacion=f"Rechazado por el MH: "
 			f"{'; '.join(observaciones) if observaciones else 'sin motivo'}"[:140])
-		emision._observaciones(codigo, [(t, None, None) for t in observaciones])
+		registro.observaciones(codigo, [(t, None, None) for t in observaciones])
 		textos = [frappe.utils.escape_html(t) for t in observaciones] or ["sin motivo"]
 		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-03] Evento {codigo} rechazado",
 			rc.msg_cont_03(ev.documento, codigo, textos, hasta), CT, ev.documento)
@@ -685,7 +649,7 @@ def _enviar_lotes(nombre, detenidos):
 def enviar_lote(nombre, evento, codigos):
 	c = frappe.db.get_value(CT, nombre, ["empresa", "ambiente"], as_dict=True)
 	id_envio = str(uuid.uuid4()).upper()
-	documentos = [conservacion.leer(d, emision.jws_vigente(d)).decode() for d in codigos]
+	documentos = [conservacion.leer(d, registro.jws_vigente(d)).decode() for d in codigos]
 	lote = frappe.get_doc({"doctype": LT, "contingencia": nombre, "evento": evento, "estado": "Enviado", "id_envio": id_envio,
 		"envio": now_datetime(), "dtes": [{"dte": d, "posicion": i, "resultado": "Pendiente"} for i, d in enumerate(codigos, 1)]})
 	_como_conector(lote.insert, ignore_permissions=True)
@@ -694,7 +658,7 @@ def enviar_lote(nombre, evento, codigos):
 	bitacora.anotar("Lote", c.empresa, evento, detalle={"lote": id_envio, "dte": codigos, "envio": True})
 	frappe.db.commit()
 	nit = lectura.solo_digitos(frappe.db.get_value("Company", c.empresa, "tax_id"))
-	http, r, token = emision.llamar_mh(c.empresa, c.ambiente, RUTA_LOTE,
+	http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_LOTE,
 		rc.cuerpo_lote(AMBIENTES[c.ambiente], id_envio, nit, documentos))
 	salida, codigo_lote = rc.clasificar_lote(http, None if token else r)
 	hashes = {}
@@ -744,7 +708,7 @@ def _resultado(d, r):
 	"""Resultado de un DTE en la consulta del lote: guarda como cualquier respuesta (004 incluido)."""
 	if frappe.db.get_value(DT, d, "estado") != CONTINGENCIA:
 		return
-	emision.guardar_respuesta(d, 202, r)
+	transmision.guardar_respuesta(d, 202, r)
 
 
 def consultar_lote(lote):
@@ -753,7 +717,7 @@ def consultar_lote(lote):
 	c = frappe.db.get_value(CT, l.contingencia, ["empresa", "ambiente"], as_dict=True)
 	pendientes = frappe.get_all("DTE de Lote DTE", filters={"parent": lote, "resultado": "Pendiente"}, pluck="dte")
 	if l.estado == "Recibido por el MH":
-		http, r, token = emision.llamar_mh(c.empresa, c.ambiente, RUTA_CONSULTA_LOTE + l.codigo_lote)
+		http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_CONSULTA_LOTE + l.codigo_lote)
 		if isinstance(r, dict) and not token and http and http < 500:
 			archivo = f"lote-{l.id_envio}-consulta.json"
 			if conservacion._fila(l.evento, archivo):
@@ -773,9 +737,9 @@ def consultar_lote(lote):
 		for d in frappe.get_all("DTE de Lote DTE", filters={"parent": lote, "resultado": "Pendiente"}, pluck="dte"):
 			if frappe.db.get_value(DT, d, "estado") != CONTINGENCIA:
 				continue
-			salida, http, cuerpo = emision.consultar(d)
+			salida, http, cuerpo = transmision.consultar(d)
 			if salida in (resp.PROCESADO, resp.RECHAZADO):
-				aplicar_consulta(d, salida, http, cuerpo)
+				transmision.aplicar_consulta(d, salida, http, cuerpo)
 			elif rc.no_lo_tiene(cuerpo):  # el MH no lo tiene: vuelve a «Informado en evento» y va en un lote nuevo
 				escribir(d, etapa_contingencia=rc.INFORMADO, situacion=rc.SITUACION_DTE[rc.INFORMADO])
 				_fila_lote(lote, d, "Sin resultado")
@@ -889,9 +853,9 @@ def enviar_evento_de_nuevo(evento):
 	if rc.vencido(_hora_sv(ev.corregir_hasta), ahora_sv(), _hora_sv(frappe.db.get_value(CT, ev.documento, "prorroga_hasta"))):
 		frappe.throw("Venció el plazo para corregir el evento: registre la prórroga del MH primero.")
 	for d in _dtes(ev.documento, evento=evento, documento_vigente="Contingencia"):  # se repite la consulta previa
-		salida, http, cuerpo = emision.consultar(d)
+		salida, http, cuerpo = transmision.consultar(d)
 		if salida in (resp.PROCESADO, resp.RECHAZADO):
-			aplicar_consulta(d, salida, http, cuerpo, frappe.session.user)
+			transmision.aplicar_consulta(d, salida, http, cuerpo, frappe.session.user)
 		elif not rc.no_lo_tiene(cuerpo):
 			frappe.throw("El MH no respondió la consulta previa de los DTE del evento. Intenta de nuevo en unos minutos.")
 	codigos = _dtes(ev.documento, evento=evento)

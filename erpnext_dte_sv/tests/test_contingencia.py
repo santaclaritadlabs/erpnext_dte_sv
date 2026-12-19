@@ -10,7 +10,16 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, emision, entrega
+from erpnext_dte_sv import (
+	bitacora,
+	conexion,
+	conservacion,
+	contingencia,
+	emision,
+	entrega,
+	registro,
+	transmision,
+)
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, codigo_de, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como, mensaje
@@ -43,7 +52,7 @@ class TestReintentos(PruebaContingencia):
 		with mh(sin_esperas=True) as falso:
 			conexion.obtener_token(EMPRESA)  # token guardado: la caída la detecta la recepción
 			si = self.contingencia_automatica(falso)
-		self.assertEqual(falso.rutas.count(emision.RUTA_RECEPCION), rc.MAX_ENVIOS)
+		self.assertEqual(falso.rutas.count(transmision.RUTA_RECEPCION), rc.MAX_ENVIOS)
 		d = _dte(si.dte, "estado", "envios", "contingencia", "documento_vigente", "etapa_contingencia", "numero_control",
 			"consultar_antes_evento")
 		self.assertEqual((d.estado, d.envios, d.documento_vigente, d.etapa_contingencia, d.consultar_antes_evento),
@@ -70,7 +79,7 @@ class TestReintentos(PruebaContingencia):
 			falso.perder.add(("recepcion", si.dte))
 			emision.emitir(si.dte)
 			contingencia.reintentar(si.dte)
-		self.assertEqual(falso.rutas.count(emision.RUTA_RECEPCION), 1)
+		self.assertEqual(falso.rutas.count(transmision.RUTA_RECEPCION), 1)
 		d = _dte(si.dte, "estado", "sello", "envios")
 		self.assertEqual((d.estado, d.sello, d.envios), ("Procesado", falso.sellados[si.dte], 1))
 		self.assertFalse(frappe.db.exists(CT))
@@ -93,7 +102,7 @@ class TestReintentos(PruebaContingencia):
 			self.assertEqual((d.estado, d.documento_vigente), ("Contingencia", "Original"))
 			firmado = _firmado(si.dte, f"{si.dte}.jws")
 			self.assertEqual((firmado["identificacion"]["tipoModelo"], firmado["identificacion"]["tipoContingencia"]), (2, 1))
-			self.assertNotIn(emision.RUTA_RECEPCION, falso.rutas)
+			self.assertNotIn(transmision.RUTA_RECEPCION, falso.rutas)
 			# La siguiente venta no pide token: firmar no lo necesita.
 			otra = self.validada()
 			emision.emitir(otra.dte)
@@ -185,7 +194,7 @@ class TestRegularizacion(PruebaContingencia):
 					falso.perder.add(("evento", codigo_de(cuerpo["documento"])))
 				return original(url, cuerpo, token, espera)
 
-			with patch.object(emision, "_post", perder_evento):
+			with patch.object(conexion, "_post", perder_evento):
 				contingencia.crear_evento(nombre, self.pdv.name, [si.dte])
 			evento = _dte(si.dte, "evento").evento
 			self.assertEqual(_dte(evento, "estado").estado, "Transmitiendo")
@@ -399,7 +408,7 @@ class TestLotesEventosYPlazos(PruebaContingencia):
 			contingencia._consulta_previa(nombre)
 			contingencia._enviar_eventos(nombre, set())
 			evento = _dte(si.dte, "evento").evento
-			with patch.object(emision, "llamar_mh", side_effect=SystemExit):
+			with patch.object(conexion, "llamar_mh", side_effect=SystemExit):
 				with self.assertRaises(SystemExit):
 					contingencia.enviar_lote(nombre, evento, [si.dte])
 			lote = frappe.get_all("Lote DTE", filters={"contingencia": nombre}, pluck="name")[0]
@@ -431,7 +440,7 @@ class TestLotesEventosYPlazos(PruebaContingencia):
 				contingencia.reintentar(en_vuelo.dte)
 			self.assertEqual(falso.rutas[antes:], [])  # ni consulta ni reenvío
 			d = _dte(en_vuelo.dte, "estado", "contingencia")
-		self.assertEqual((d.estado, d.contingencia), (emision.CONTINGENCIA, cont))
+		self.assertEqual((d.estado, d.contingencia), (registro.CONTINGENCIA, cont))
 
 	def test_004_en_el_lote_sin_respuesta_de_la_consulta_queda_por_confirmar(self):
 		with mh(sin_esperas=True) as falso:
@@ -525,7 +534,7 @@ class TestContingenciaManual(PruebaContingencia):
 		with mh(sin_esperas=True) as falso:
 			si = self.validada()
 			emision.emitir(si.dte)
-			self.assertNotIn(emision.RUTA_RECEPCION, falso.rutas)
+			self.assertNotIn(transmision.RUTA_RECEPCION, falso.rutas)
 			self.assertEqual(_firmado(si.dte, f"{si.dte}.jws")["identificacion"]["tipoContingencia"], 2)
 			# El MH responde, pero una contingencia manual sin «Hasta» no termina sola: solo recuerda (DTE-CONT-08).
 			contingencia.revisar()

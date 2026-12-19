@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, emision
+from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, transmision
 
 
 def jwt(horas=24):
@@ -68,7 +68,7 @@ class SimuladorMH:
 		self.rutas.append(ruta)
 		if self.caido:
 			return None, None
-		if ruta == emision.RUTA_RECEPCION:
+		if ruta == transmision.RUTA_RECEPCION:
 			codigo = cuerpo["codigoGeneracion"]
 			self.recibidos.append(cuerpo)
 			if self.rechazo_recepcion:
@@ -84,7 +84,7 @@ class SimuladorMH:
 				self.perder.discard(("recepcion", codigo))
 				return None, None
 			return 200, self._procesado(codigo)
-		if ruta == emision.RUTA_CONSULTA:
+		if ruta == transmision.RUTA_CONSULTA:
 			if self.consulta_caida:
 				return None, None
 			codigo = cuerpo["codigoGeneracion"]
@@ -152,8 +152,8 @@ def mh(simulador=None, *, sin_esperas=False):
 	simulador = simulador or SimuladorMH()
 	with ExitStack() as pila:
 		pila.enter_context(patch.object(conexion, "_pedir", simulador.pedir_token))
-		pila.enter_context(patch.object(emision, "_post", simulador.post))
-		pila.enter_context(patch.object(emision, "_get", simulador.get))
+		pila.enter_context(patch.object(conexion, "_post", simulador.post))
+		pila.enter_context(patch.object(conexion, "_get", simulador.get))
 		if sin_esperas:
 			pila.enter_context(patch.object(time, "sleep", lambda s: None))
 			pila.enter_context(patch.object(frappe, "enqueue", lambda *a, **kw: simulador.cola.append((a, kw))))

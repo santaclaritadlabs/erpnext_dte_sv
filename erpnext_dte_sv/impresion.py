@@ -13,8 +13,12 @@ import frappe
 from markupsafe import Markup, escape
 
 import erpnext_dte_sv
+from erpnext_dte_sv import bitacora, contingencia, datos
+from erpnext_dte_sv.contingencia import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.reglas import autenticacion, fe, respuesta
+from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
+from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
 
 LEYENDA = ('<div style="border:3px solid #000;padding:8px;margin:0 0 12px;text-align:center;font-size:16px;'
 	'font-weight:700">Documento interno, no es comprobante fiscal. Use "Imprimir DTE"</div>')
@@ -54,9 +58,7 @@ def _anterior():
 def lleva_leyenda(doc):
 	if not doc or doc.get("doctype") not in FACTURAS:
 		return False
-	from erpnext_dte_sv.emision import sujeta
-
-	return bool(sujeta(doc))
+	return bool(datos.aplica(doc))
 
 
 def pdf_body_html(template, args, **kwargs):
@@ -150,9 +152,6 @@ def sin_leyenda():
 
 
 def _servicios():
-	from erpnext_dte_sv.contingencia import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
-	from erpnext_dte_sv.emision import RUTA_CONSULTA, RUTA_RECEPCION
-
 	return (("autenticación", "/seguridad/auth"), ("recepción", RUTA_RECEPCION), ("consulta", RUTA_CONSULTA),
 		("evento de contingencia", RUTA_EVENTO), ("recepción de lote", RUTA_LOTE), ("consulta de lote", RUTA_CONSULTA_LOTE))
 
@@ -160,9 +159,6 @@ def _servicios():
 def _contingencia(espera):
 	"""ESP-008, valores del MH a la vista: las mismas constantes de reglas/contingencia."""
 	from frappe.utils.scheduler import is_scheduler_inactive
-
-	from erpnext_dte_sv import contingencia
-	from erpnext_dte_sv.reglas import contingencia as rc
 
 	h = lambda t: int(t.total_seconds() // 3600)  # noqa: E731
 	m = lambda t: int(t.total_seconds() // 60)  # noqa: E731
@@ -203,8 +199,6 @@ def formato_mh_html(empresa=None):
 def ficha_tecnica(doc):
 	"""«Ficha técnica del conector» (ESP-007): lo de «Formato del MH» más la configuración del emisor y los hashes de
 	la bitácora de los últimos 7 días, para entregar a un auditor. Se llama desde el formato de impresión."""
-	from erpnext_dte_sv import bitacora
-
 	frappe.only_for(("System Manager", "Administrador DTE"))
 	hoy = bitacora.ahora_sv().date()
 	config = [
