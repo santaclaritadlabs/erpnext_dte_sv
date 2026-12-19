@@ -1,18 +1,16 @@
 """Reintentos y contingencia (ESP-008): consulta y reenvío del MT 3.3, la contingencia y su registro, la emisión y
-regeneración en contingencia, el Evento de Contingencia, los lotes, los plazos y la revisión periódica.
+regeneración en contingencia, los plazos y la revisión periódica. El evento y los lotes están en regularizacion.py, y
+lo que hace una persona desde los formularios, en contingencia_botones.py.
 
-Las reglas puras están en reglas/contingencia.py. Cada llamada al MH pasa por emision.llamar_mh."""
+Las reglas puras están en reglas/contingencia.py."""
 
-import datetime
 import json
 import time
-import uuid
 
 import frappe
-from frappe.utils import cint, get_datetime, get_fullname, getdate, now_datetime
+from frappe.utils import cint, get_datetime, get_fullname, now_datetime
 
 from erpnext_dte_sv import (
-	__version__,
 	bitacora,
 	conexion,
 	conservacion,
@@ -26,7 +24,6 @@ from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DT,
 	EVENTO,
-	PROCESADO,
 	RECHAZADO,
 	TRANSMITIENDO,
 	escribir,
@@ -34,20 +31,15 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import fe, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 CT = "Contingencia DTE"
-LT = "Lote DTE"
 EMISOR = "Emisor DTE"
-RUTA_EVENTO = "/fesv/contingencia"
-RUTA_LOTE = "/fesv/recepcionlote"
-RUTA_CONSULTA_LOTE = "/fesv/recepcion/consultadtelote/"
 ULTIMA_REVISION = "erpnext_dte_sv_ultima_revision"
 ABIERTAS = (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO, rc.EVENTO_RECHAZADO, rc.DETENIDA)
 
 
-def _como_conector(fn, *args, **kw):
+def como_conector(fn, *args, **kw):
 	frappe.flags.dte_conector = True
 	try:
 		return fn(*args, **kw)
@@ -55,19 +47,19 @@ def _como_conector(fn, *args, **kw):
 		frappe.flags.dte_conector = False
 
 
-def _escribir_c(nombre, **valores):
-	_como_conector(frappe.db.set_value, CT, nombre, valores, update_modified=True)
+def escribir_contingencia(nombre, **valores):
+	como_conector(frappe.db.set_value, CT, nombre, valores, update_modified=True)
 
 
-def _tipo(texto):
+def codigo_del_tipo(texto):
 	return int(str(texto).split(" ", 1)[0])
 
 
-def _texto_tipo(tipo):
+def texto_del_tipo(tipo):
 	return f"{int(tipo)} · {rc.TIPOS[int(tipo)]}"
 
 
-def _hora_sv(valor):
+def hora_sv(valor):
 	return get_datetime(valor) if valor else None
 
 
@@ -84,7 +76,7 @@ def activa(empresa, ambiente, bloquear=False):
 
 def tipo_y_motivo(nombre):
 	tipo, motivo = frappe.db.get_value(CT, nombre, ["tipo_contingencia", "motivo"])
-	return _tipo(tipo), motivo
+	return codigo_del_tipo(tipo), motivo
 
 
 def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, quien=None, hasta=None,
@@ -96,11 +88,11 @@ def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, qui
 		return existente
 	doc = frappe.get_doc({"doctype": CT, "empresa": empresa, "ambiente": ambiente, "estado": rc.ACTIVA,
 		"como": "Manual" if quien else "Automática", "iniciada_por": quien, "inicio": inicio, "hasta": hasta,
-		"tipo_contingencia": _texto_tipo(tipo), "motivo": motivo if int(tipo) == rc.TIPO_OTRO else None,
+		"tipo_contingencia": texto_del_tipo(tipo), "motivo": motivo if int(tipo) == rc.TIPO_OTRO else None,
 		"situacion": rc.situacion_contingencia(rc.ACTIVA, inicio, manual=bool(quien)), "avisos": "[]"})
 	if intento_fallido:
 		doc.append("intentos", {"hora": ahora_sv(), "servicio": intento_fallido[0], "error": intento_fallido[1][:500]})
-	_como_conector(doc.insert, ignore_permissions=True)
+	como_conector(doc.insert, ignore_permissions=True)
 	bitacora.anotar("Contingencia iniciada", empresa, detalle={"contingencia": doc.name, "inicio": inicio,
 		"tipo": int(tipo), "motivo": doc.motivo, "como": doc.como, "hasta": hasta}, usuario=quien or registro.CONECTOR)
 	datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-01] Contingencia {doc.name}",
@@ -109,7 +101,7 @@ def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, qui
 	return doc.name
 
 
-def _anotar_error(tipo, empresa, dte, detalle):
+def anotar_error(tipo, empresa, dte, detalle):
 	"""Un error que se repite en cada revisión (credenciales rechazadas, MH sin responder) se anota al empezar, no cada
 	5 minutos: si la última línea del DTE ya es ese mismo error, no se agrega otra. Hace commit."""
 	ultima = frappe.get_all("Bitacora DTE", filters={"dte": dte}, fields=["tipo", "resultado"], order_by="numero desc",
@@ -123,7 +115,7 @@ def _anotar_error(tipo, empresa, dte, detalle):
 def _intento(nombre, servicio, error):
 	doc = frappe.get_doc(CT, nombre)
 	fila = doc.append("intentos", {"hora": ahora_sv(), "servicio": servicio, "error": (error or "sin respuesta")[:500]})
-	_como_conector(fila.db_insert)
+	como_conector(fila.db_insert)
 
 
 def terminar(nombre, usuario=registro.CONECTOR, tipo_linea="Contingencia terminada"):
@@ -135,7 +127,7 @@ def terminar(nombre, usuario=registro.CONECTOR, tipo_linea="Contingencia termina
 	fin = ahora_sv()
 	informe = rc.necesita_informe(get_datetime(c.inicio), fin)
 	estado = rc.ESPERANDO_INFORME if informe else rc.ENVIANDO
-	_escribir_c(nombre, fin=fin, estado=estado, evento_hasta=fin + rc.PLAZO_EVENTO, informe_requerido=int(informe),
+	escribir_contingencia(nombre, fin=fin, estado=estado, evento_hasta=fin + rc.PLAZO_EVENTO, informe_requerido=int(informe),
 		situacion=rc.situacion_contingencia(estado, get_datetime(c.inicio)))
 	bitacora.anotar(tipo_linea, c.empresa, detalle={"contingencia": nombre, "fin": fin}, usuario=usuario)
 	frappe.db.commit()
@@ -146,7 +138,7 @@ def terminar(nombre, usuario=registro.CONECTOR, tipo_linea="Contingencia termina
 def encolar_regularizacion(nombre):
 	# Cola short: tiene su propio worker en producción; en long esperaría detrás de las copias y de la verificación de la
 	# bitácora (hasta 1 h), y en default frenaría la emisión.
-	frappe.enqueue("erpnext_dte_sv.contingencia.regularizar", queue="short", job_id=f"dte-regularizar-{nombre}",
+	frappe.enqueue("erpnext_dte_sv.regularizacion.regularizar", queue="short", job_id=f"dte-regularizar-{nombre}",
 		deduplicate=True, timeout=rc.TIEMPO_DEL_TRABAJO, nombre=nombre)
 
 
@@ -290,7 +282,7 @@ def revisar():
 			if frappe.db.get_value(CT, c, "estado") == rc.ACTIVA:
 				_probar(c)
 			else:
-				_plazos(c)
+				plazos(c)
 				encolar_regularizacion(c)
 		except Exception:
 			frappe.db.rollback()
@@ -363,13 +355,13 @@ def _probar(nombre):
 	if c.como != "Manual":
 		terminar(nombre)
 		return
-	que = rc.manual_que_hacer(_hora_sv(c.hasta), ahora, True, _hora_sv(c.ultimo_recordatorio))
+	que = rc.manual_que_hacer(hora_sv(c.hasta), ahora, True, hora_sv(c.ultimo_recordatorio))
 	if que == rc.TERMINAR and terminar(nombre):
 		quien = frappe.db.get_value(CT, nombre, "iniciada_por")
 		datos.avisar(sorted(set(datos.administradores()) | ({quien} if quien else set())),
 			f"[DTE-CONT-11] Contingencia {nombre} terminada", rc.msg_cont_11(nombre), CT, nombre)
 	elif que == rc.RECORDAR:
-		_escribir_c(nombre, ultimo_recordatorio=ahora)
+		escribir_contingencia(nombre, ultimo_recordatorio=ahora)
 		# El aviso se repite cada hora: el asunto lleva la hora para que no lo frene la regla de una vez al día.
 		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-08] Contingencia {nombre} · {ahora:%d/%m %H:%M}",
 			rc.msg_cont_08(nombre), CT, nombre)
@@ -385,32 +377,32 @@ def _avisar_una_vez(nombre, clave, codigo, texto, usuarios=None):
 	enviados = _avisos(nombre)
 	if clave in enviados:
 		return
-	_escribir_c(nombre, avisos=json.dumps(sorted(enviados | {clave})))
+	escribir_contingencia(nombre, avisos=json.dumps(sorted(enviados | {clave})))
 	datos.avisar(usuarios or datos.administradores_y_tecnicos(), f"[{codigo}] Contingencia {nombre}", texto, CT, nombre)
 
 
 # --- Plazos (MF VIII; NCT 13.2; RF-138) ---
 
 
-def _eventos(nombre, **filtros):
+def eventos_de(nombre, **filtros):
 	return frappe.get_all(DT, filters={"clase": EVENTO, "documento_tipo": CT, "documento": nombre, **filtros},
 		fields=["name", "estado", "corregir_hasta", "lotes_hasta", "punto_de_venta"], order_by="creation asc")
 
 
-def _dtes(nombre, **filtros):
+def dtes_de(nombre, **filtros):
 	return frappe.get_all(DT, filters={"contingencia": nombre, "estado": CONTINGENCIA, "clase": ["!=", EVENTO], **filtros},
 		pluck="name")
 
 
-def _plazos(nombre):
+def plazos(nombre):
 	"""Avisos a las 6 horas y detención al vencer: por contingencia para los DTE sin evento sellado, por evento para la
 	corrección y los lotes. Nada se envía fuera de plazo; los DTE detenidos llevan la marca «Transmisión detenida». Hace commit."""
 	c = frappe.db.get_value(CT, nombre, ["evento_hasta", "prorroga_hasta"], as_dict=True)
-	ahora, prorroga = ahora_sv(), _hora_sv(c.prorroga_hasta)
-	eventos = [(e.name, e.estado, _hora_sv(e.corregir_hasta), _hora_sv(e.lotes_hasta)) for e in _eventos(nombre)]
-	evento_de = {d: frappe.db.get_value(DT, d, "evento") for d in _dtes(nombre)}
+	ahora, prorroga = ahora_sv(), hora_sv(c.prorroga_hasta)
+	eventos = [(e.name, e.estado, hora_sv(e.corregir_hasta), hora_sv(e.lotes_hasta)) for e in eventos_de(nombre)]
+	evento_de = {d: frappe.db.get_value(DT, d, "evento") for d in dtes_de(nombre)}
 	detenidos = set()
-	for clave, que, plazo, afectados in rc.plazos(_hora_sv(c.evento_hasta), eventos, evento_de):
+	for clave, que, plazo, afectados in rc.plazos(hora_sv(c.evento_hasta), eventos, evento_de):
 		if not afectados or not plazo:
 			continue
 		if rc.vencido(plazo, ahora, prorroga):
@@ -418,542 +410,36 @@ def _plazos(nombre):
 			_avisar_una_vez(nombre, f"vencido-{clave}", "DTE-CONT-05", rc.msg_cont_05(nombre, que))
 		elif rc.toca_aviso(plazo, ahora, prorroga):
 			_avisar_una_vez(nombre, f"aviso-{clave}", "DTE-CONT-04", rc.msg_cont_04(nombre, que, max(plazo, prorroga or plazo)))
-	for d in _dtes(nombre):
+	for d in dtes_de(nombre):
 		marca = int(d in detenidos)
 		if cint(frappe.db.get_value(DT, d, "transmision_detenida")) != marca:
 			escribir(d, transmision_detenida=marca)
-	_actualizar_estado(nombre, detenida=bool(detenidos))
+	actualizar_estado(nombre, detenida=bool(detenidos))
 	frappe.db.commit()
 	return detenidos
 
 
-def _actualizar_estado(nombre, detenida=None):
+def actualizar_estado(nombre, detenida=None):
 	c = frappe.db.get_value(CT, nombre, ["estado", "empresa", "inicio"], as_dict=True)
 	if c.estado in (rc.ACTIVA, rc.CERRADA):
 		return
 	if c.estado == rc.ESPERANDO_INFORME:  # sin informe no sale el evento; el plazo de 24 horas sigue corriendo
 		if detenida:
-			_escribir_c(nombre, estado=rc.DETENIDA, situacion=rc.situacion_contingencia(rc.DETENIDA, get_datetime(c.inicio)))
+			escribir_contingencia(nombre, estado=rc.DETENIDA, situacion=rc.situacion_contingencia(rc.DETENIDA, get_datetime(c.inicio)))
 			bitacora.anotar("Contingencia detenida", c.empresa, detalle={"contingencia": nombre})
 		return
-	if not _dtes(nombre):
-		eventos = _eventos(nombre)
+	if not dtes_de(nombre):
+		eventos = eventos_de(nombre)
 		rechazados = frappe.db.count(DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": ["!=", EVENTO]})
-		_escribir_c(nombre, estado=rc.CERRADA,
+		escribir_contingencia(nombre, estado=rc.CERRADA,
 			situacion=rc.situacion_contingencia(rc.CERRADA, get_datetime(c.inicio), rechazados=rechazados))
 		bitacora.anotar("Contingencia cerrada" if eventos else "Contingencia cerrada sin evento", c.empresa,
 			detalle={"contingencia": nombre, "eventos": [e.name for e in eventos]})
 		return
 	if detenida is None:
-		detenida = bool(_dtes(nombre, transmision_detenida=1))
-	estado = rc.estado_resumen([e.estado for e in _eventos(nombre)], detenida)
+		detenida = bool(dtes_de(nombre, transmision_detenida=1))
+	estado = rc.estado_resumen([e.estado for e in eventos_de(nombre)], detenida)
 	if estado != c.estado:
-		_escribir_c(nombre, estado=estado, situacion=rc.situacion_contingencia(estado, get_datetime(c.inicio)))
+		escribir_contingencia(nombre, estado=estado, situacion=rc.situacion_contingencia(estado, get_datetime(c.inicio)))
 		if estado == rc.DETENIDA:
 			bitacora.anotar("Contingencia detenida", c.empresa, detalle={"contingencia": nombre})
-
-
-# --- Regularización ---
-
-
-def regularizar(nombre):
-	"""Consulta previa, eventos, lotes y su consulta, en ese orden. La revisión periódica lo retoma si se interrumpe. Hace commit."""
-	c = frappe.db.get_value(CT, nombre, ["estado", "informe_requerido", "informe_fecha"], as_dict=True)
-	if c.estado not in (rc.ENVIANDO, rc.EVENTO_RECHAZADO, rc.DETENIDA):
-		return
-	detenidos = _plazos(nombre)
-	if c.informe_requerido and not c.informe_fecha:  # NCT 13.2.1.1: el informe técnico va antes del evento
-		return
-	if _consulta_previa(nombre):
-		_enviar_eventos(nombre, detenidos)
-	_enviar_lotes(nombre, detenidos)
-	_consultar_lotes(nombre)
-	_actualizar_estado(nombre)
-	frappe.db.commit()
-
-
-def _consulta_previa(nombre):
-	"""Obligatoria antes del evento (PMH-05). False si alguna consulta no respondió: no se arma el evento todavía."""
-	for d in _dtes(nombre, consultar_antes_evento=1, rechazo_004=0, evento=["is", "not set"]):
-		salida, http, cuerpo = transmision.consultar(d)
-		if salida in (resp.PROCESADO, resp.RECHAZADO) or rc.no_lo_tiene(cuerpo):
-			transmision.aplicar_consulta(d, salida, http, cuerpo)
-		else:
-			_anotar_error("Consulta en el MH", frappe.db.get_value(CT, nombre, "empresa"), d,
-				{"motivo": "consulta previa al evento sin respuesta", "salida": salida, "http": http})
-			return False
-	return True
-
-
-def _enviar_eventos(nombre, detenidos):
-	"""Reenvía los eventos sin respuesta y crea los que faltan. Hace commit antes de cada envío."""
-	for e in _eventos(nombre, estado=TRANSMITIENDO):  # sin respuesta: se reenvía el mismo evento firmado
-		if not rc.vencido(_hora_sv(frappe.db.get_value(CT, nombre, "evento_hasta")),
-				ahora_sv(), _hora_sv(frappe.db.get_value(CT, nombre, "prorroga_hasta"))):
-			escribir(e.name, envios=cint(frappe.db.get_value(DT, e.name, "envios")) + 1, ultimo_envio=now_datetime())
-			frappe.db.commit()
-			transmitir_evento(e.name)
-	pendientes = [d for d in _dtes(nombre, etapa_contingencia=rc.SIN_INFORMAR, evento=["is", "not set"],
-		consultar_antes_evento=0, rechazo_004=0) if d not in detenidos]
-	if not pendientes:
-		return
-	filas = frappe.get_all(DT, filters={"name": ["in", pendientes]}, fields=["name", "punto_de_venta", "fecha_emision",
-		"hora_emision"])
-	grupos = rc.agrupar([(f.punto_de_venta, _emision(f), f.name) for f in filas])
-	faltan = set()
-	for pdv, codigos in grupos:
-		est = frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento")
-		if not frappe.db.get_value("Establecimiento DTE", est, "responsable_nombre"):
-			faltan.add(est)
-			continue
-		crear_evento(nombre, pdv, codigos)
-	if faltan:
-		datos.avisar(datos.administradores_y_tecnicos(), "[DTE-CONT-09] Establecimientos sin responsable",
-			rc.msg_cont_09(sorted(faltan)), CT, nombre)
-		frappe.db.commit()
-
-
-def _emision(f):
-	return datetime.datetime.combine(getdate(f.fecha_emision), registro.hora(f.hora_emision))
-
-
-def _emisor_del_evento(empresa, pdv):
-	c = frappe.db.get_value("Company", empresa, ["tax_id", "company_name", "phone_no", "email"], as_dict=True)
-	p = frappe.db.get_value("Punto de Venta DTE", pdv, ["codigo_mh", "establecimiento"], as_dict=True)
-	e = frappe.db.get_value("Establecimiento DTE", p.establecimiento, ["codigo_mh", "tipo_establecimiento",
-		"responsable_nombre", "responsable_tipo_documento", "responsable_documento"], as_dict=True)
-	tipo_doc = frappe.db.get_value("Tipo de documento de identificacion MH", e.responsable_tipo_documento, "codigo") or \
-		e.responsable_tipo_documento
-	tipo_est = frappe.db.get_value("Tipo de establecimiento MH", e.tipo_establecimiento, "codigo") or e.tipo_establecimiento
-	return p.establecimiento, {"nit": lectura.solo_digitos(c.tax_id), "nombre": fe.texto(c.company_name),
-		"nombreResponsable": fe.texto(e.responsable_nombre), "tipoDocResponsable": tipo_doc,
-		"numeroDocResponsable": rc.numero_responsable(e.responsable_documento), "tipoEstablecimiento": tipo_est,
-		"codEstableMH": e.codigo_mh, "codPuntoVentaMH": p.codigo_mh, "telefono": fe.texto(c.phone_no),
-		"correo": fe.texto(c.email)}
-
-
-def _armar_evento(nombre, pdv, codigos, codigo):
-	c = frappe.db.get_value(CT, nombre, ["empresa", "ambiente", "inicio", "fin", "tipo_contingencia", "motivo"], as_dict=True)
-	filas = frappe.get_all(DT, filters={"name": ["in", codigos]}, fields=["name", "tipo_dte", "fecha_emision",
-		"hora_emision", "numero_control"])
-	filas.sort(key=lambda f: (_emision(f), f.numero_control or ""))
-	establecimiento, emisor = _emisor_del_evento(c.empresa, pdv)
-	inicio, fin = rc.periodo(get_datetime(c.inicio), get_datetime(c.fin), [_emision(f) for f in filas])
-	documento = rc.evento(AMBIENTES[c.ambiente], codigo, ahora_sv(), emisor, [(f.tipo_dte, f.name) for f in filas],
-		inicio, fin, _tipo(c.tipo_contingencia), c.motivo)
-	problemas = rc.problemas_evento(documento)
-	if problemas:
-		frappe.throw(rc.msg_json_01_evento(problemas))
-	return c, establecimiento, documento
-
-
-def crear_evento(nombre, pdv, codigos):
-	"""Un evento por punto de venta (RF-132), guardado como registro DTE de tipo «Evento de Contingencia» (D2). Hace commit."""
-	codigo = str(uuid.uuid4()).upper()
-	try:
-		c, establecimiento, documento = _armar_evento(nombre, pdv, codigos, codigo)
-		firmado = conexion.firmar(c.empresa, fe.compacto(documento), c.ambiente)
-	except (frappe.ValidationError, LlaveNoDisponible) as e:
-		frappe.db.rollback()
-		frappe.log_error(f"Evento de la contingencia {nombre}", str(e), CT, nombre)
-		return None
-	ahora = ahora_sv()
-	_como_conector(frappe.get_doc({"doctype": DT, "codigo_generacion": codigo, "clase": EVENTO, "estado": TRANSMITIENDO,
-		"empresa": c.empresa, "ambiente": c.ambiente, "documento_tipo": CT, "documento": nombre,
-		"establecimiento": establecimiento, "punto_de_venta": pdv, "fecha_emision": ahora.date(),
-		"hora_emision": ahora.strftime("%H:%M:%S"), "envios": 1, "ultimo_envio": now_datetime(), "copia_externa": None,
-		"situacion": "Evento enviado al MH, esperando su respuesta.", "titulo": f"Evento de Contingencia · {nombre} · {pdv}",
-		"version_conector": __version__}).insert, ignore_permissions=True)
-	h = conservacion.guardar(codigo, f"{codigo}.jws", firmado.encode())
-	for d in codigos:
-		escribir(d, evento=codigo)
-	bitacora.anotar("Evento de contingencia", c.empresa, codigo, detalle={"contingencia": nombre, "punto_de_venta": pdv,
-		"dte": codigos, "archivos": {f"{codigo}.jws": h}})
-	frappe.db.commit()
-	transmitir_evento(codigo)
-	return codigo
-
-
-def transmitir_evento(codigo):
-	"""POST /fesv/contingencia (MT 4.4). Se clasifica por estado, no por HTTP. Un evento sin respuesta nunca se consulta,
-	nunca inicia una contingencia y nunca se regenera: la revisión lo reenvía. Hace commit."""
-	ev = frappe.db.get_value(DT, codigo, ["empresa", "ambiente", "documento", "envios"], as_dict=True)
-	nit = datos.nit(ev.empresa)
-	firmado = conservacion.leer(codigo, f"{codigo}.jws").decode()
-	http, r, token = conexion.llamar_mh(ev.empresa, ev.ambiente, RUTA_EVENTO, {"nit": nit, "documento": firmado})
-	salida = rc.clasificar_evento(http, None if token else r)
-	ahora = ahora_sv()
-	if salida == rc.SIN_RESPUESTA:
-		escribir(codigo, situacion="Evento sin respuesta del MH: se reenvía en la próxima revisión.")
-		bitacora.anotar("Evento de contingencia", ev.empresa, codigo, "Error", {"http": http,
-			"salida": "credenciales" if token else "sin respuesta", "envio": cint(ev.envios)})
-		frappe.db.commit()
-		return salida
-	archivo = f"{codigo}-respuesta.json"
-	hashes = {archivo: conservacion.guardar_conservando_el_anterior(codigo, archivo,
-		json.dumps(r, ensure_ascii=False).encode(), "respuesta")}
-	observaciones = rc.observaciones_evento(r)
-	repetido = salida == rc.RECHAZADO and cint(ev.envios) > 1 and rc.ya_lo_tenia(r, codigo)
-	if salida == rc.RECIBIDO or repetido:
-		procesado = resp.fecha_procesamiento(r.get("fechaHora")) or ahora
-		escribir(codigo, estado=PROCESADO, sello=r.get("selloRecibido"), fecha_procesamiento=procesado,
-			lotes_hasta=(ahora if repetido else procesado) + rc.PLAZO_LOTES, corregir_hasta=None,
-			situacion="Evento recibido por el MH." if not repetido else
-				"El MH ya lo tenía; el sello del primer envío no llegó.")
-		for d in _dtes(ev.documento, evento=codigo):
-			escribir(d, etapa_contingencia=rc.INFORMADO, situacion=rc.SITUACION_DTE[rc.INFORMADO])
-		registro.observaciones(codigo, [(t, None, None) for t in observaciones if repetido])
-	else:
-		hasta = ahora + rc.PLAZO_CORRECCION
-		escribir(codigo, estado=RECHAZADO, corregir_hasta=hasta, situacion=f"Rechazado por el MH: "
-			f"{'; '.join(observaciones) if observaciones else 'sin motivo'}"[:140])
-		registro.observaciones(codigo, [(t, None, None) for t in observaciones])
-		textos = [frappe.utils.escape_html(t) for t in observaciones] or ["sin motivo"]
-		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-03] Evento {codigo} rechazado",
-			rc.msg_cont_03(ev.documento, codigo, textos, hasta), CT, ev.documento)
-	bitacora.anotar("Evento de contingencia", ev.empresa, codigo, "Correcto" if salida == rc.RECIBIDO or repetido else
-		"Error", {"estado": r.get("estado"), "mensaje": r.get("mensaje"), "sello": r.get("selloRecibido"),
-		"repetido": repetido, "archivos": hashes})
-	_actualizar_estado(ev.documento)
-	frappe.db.commit()
-	return salida
-
-
-# --- Lotes (MT 3.4, 4.2.2 y 4.3.2) ---
-
-
-def _enviar_lotes(nombre, detenidos):
-	if cint(frappe.db.get_value(CT, nombre, "lotes_detenidos")):
-		return
-	for e in _eventos(nombre, estado=PROCESADO):
-		filas = frappe.get_all(DT, filters={"evento": e.name, "estado": CONTINGENCIA, "etapa_contingencia": rc.INFORMADO,
-			"rechazo_004": 0}, fields=["name", "fecha_emision", "hora_emision", "numero_control"])
-		filas = [f for f in filas if f.name not in detenidos]
-		filas.sort(key=lambda f: (_emision(f), f.numero_control or ""))
-		for parte in rc.lotes([f.name for f in filas]):
-			enviar_lote(nombre, e.name, parte)
-
-
-def enviar_lote(nombre, evento, codigos):
-	"""Envía al MH un lote con los DTE de un evento sellado y guarda su respuesta. Hace commit antes y después del envío."""
-	c = frappe.db.get_value(CT, nombre, ["empresa", "ambiente"], as_dict=True)
-	id_envio = str(uuid.uuid4()).upper()
-	documentos = [conservacion.leer(d, registro.jws_vigente(d)).decode() for d in codigos]
-	lote = frappe.get_doc({"doctype": LT, "contingencia": nombre, "evento": evento, "estado": rc.LOTE_ENVIADO, "id_envio": id_envio,
-		"envio": now_datetime(), "dtes": [{"dte": d, "posicion": i, "resultado": "Pendiente"} for i, d in enumerate(codigos, 1)]})
-	_como_conector(lote.insert, ignore_permissions=True)
-	for d in codigos:
-		escribir(d, etapa_contingencia=rc.EN_LOTE, lote=lote.name, situacion=rc.SITUACION_DTE[rc.EN_LOTE])
-	bitacora.anotar("Lote", c.empresa, evento, detalle={"lote": id_envio, "dte": codigos, "envio": True})
-	frappe.db.commit()
-	nit = datos.nit(c.empresa)
-	http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_LOTE,
-		rc.cuerpo_lote(AMBIENTES[c.ambiente], id_envio, nit, documentos))
-	salida, codigo_lote = rc.clasificar_lote(http, None if token else r)
-	hashes = {}
-	if isinstance(r, dict) and not token:
-		archivo = f"lote-{id_envio}-envio.json"
-		hashes[archivo] = conservacion.guardar(evento, archivo, json.dumps(r, ensure_ascii=False).encode())
-	proxima = now_datetime() + rc.LOTE_PRIMERA_CONSULTA
-	if salida == rc.RECIBIDO:
-		_escribir_lote(lote.name, estado=rc.LOTE_RECIBIDO, codigo_lote=codigo_lote, proxima_consulta=proxima,
-			recepcion=resp.fecha_procesamiento(r.get("fhProcesamiento")), respuestas="\n".join(hashes))
-	elif salida == rc.RECHAZADO:
-		_escribir_lote(lote.name, estado=rc.LOTE_RECHAZADO, respuestas="\n".join(hashes))
-		for d in codigos:
-			escribir(d, etapa_contingencia=rc.INFORMADO, situacion=rc.SITUACION_DTE[rc.INFORMADO])
-		_escribir_c(nombre, lotes_detenidos=1)
-		motivo = frappe.utils.escape_html(str(r.get("descripcionMsg") or r.get("observaciones") or "sin motivo"))
-		texto = rc.msg_cont_10(id_envio, motivo)
-		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-10] Lote {id_envio} rechazado", texto, CT, nombre)
-		bitacora.anotar("Lote rechazado completo", c.empresa, evento, "Error", {"lote": id_envio, "archivos": hashes})
-	else:
-		_escribir_lote(lote.name, estado=rc.LOTE_SIN_RESPUESTA, proxima_consulta=proxima)
-	bitacora.anotar("Lote", c.empresa, evento, "Correcto" if salida == rc.RECIBIDO else "Error",
-		{"lote": id_envio, "salida": salida, "codigoLote": codigo_lote, "archivos": hashes})
-	frappe.db.commit()
-	return lote.name
-
-
-def _escribir_lote(nombre, **valores):
-	_como_conector(frappe.db.set_value, LT, nombre, valores, update_modified=True)
-
-
-def _consultar_lotes(nombre):
-	"""Marca como sin respuesta los lotes que se quedaron en «Enviado» y consulta los que toca. Hace commit."""
-	ahora = now_datetime()
-	# Un lote que sigue «Enviado» a los 10 minutos: el trabajo se cortó antes de la respuesta (reinicio, despliegue).
-	for l in frappe.get_all(LT, filters={"contingencia": nombre, "estado": rc.LOTE_ENVIADO,
-			"envio": ["<", ahora - rc.LOTE_ENVIADO_CORTADO]}, pluck="name"):
-		_escribir_lote(l, estado=rc.LOTE_SIN_RESPUESTA, proxima_consulta=ahora)
-	frappe.db.commit()
-	for l in frappe.get_all(LT, filters={"contingencia": nombre, "estado": ["in", (rc.LOTE_RECIBIDO,
-			rc.LOTE_SIN_RESPUESTA)], "proxima_consulta": ["<=", ahora]}, fields=["name", "estado", "codigo_lote", "evento",
-			"envio", "recepcion"]):
-		consultar_lote(l.name)
-
-
-def _resultado(d, r):
-	"""Resultado de un DTE en la consulta del lote: guarda como cualquier respuesta (004 incluido)."""
-	if frappe.db.get_value(DT, d, "estado") != CONTINGENCIA:
-		return
-	transmision.guardar_respuesta(d, 202, r)
-
-
-def consultar_lote(lote):
-	"""Consulta un lote en el MH, o cada DTE si el lote no tuvo respuesta, y guarda los resultados. Hace commit."""
-	l = frappe.db.get_value(LT, lote, ["name", "estado", "codigo_lote", "evento", "envio", "contingencia", "id_envio"],
-		as_dict=True)
-	c = frappe.db.get_value(CT, l.contingencia, ["empresa", "ambiente"], as_dict=True)
-	pendientes = frappe.get_all("DTE de Lote DTE", filters={"parent": lote, "resultado": "Pendiente"}, pluck="dte")
-	if l.estado == rc.LOTE_RECIBIDO:
-		http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_CONSULTA_LOTE + l.codigo_lote)
-		if isinstance(r, dict) and not token and http and http < 500:
-			archivo = f"lote-{l.id_envio}-consulta.json"
-			h = conservacion.guardar_conservando_el_anterior(l.evento, archivo, json.dumps(r, ensure_ascii=False).encode(),
-				"anterior")
-			bitacora.anotar("Lote", c.empresa, l.evento, detalle={"lote": l.id_envio, "consulta": True,
-				"archivos": {archivo: h}})
-			resultados = rc.resultados_lote(r)
-			for d in pendientes:
-				if d.upper() in resultados:
-					_resultado(d, resultados[d.upper()])
-			frappe.db.commit()
-		sin_resultado = now_datetime() - get_datetime(l.envio) > rc.LOTE_SIN_RESULTADO
-	else:
-		sin_resultado = True  # envío sin respuesta: se consulta cada DTE
-	if sin_resultado:
-		for d in frappe.get_all("DTE de Lote DTE", filters={"parent": lote, "resultado": "Pendiente"}, pluck="dte"):
-			if frappe.db.get_value(DT, d, "estado") != CONTINGENCIA:
-				continue
-			salida, http, cuerpo = transmision.consultar(d)
-			if salida in (resp.PROCESADO, resp.RECHAZADO):
-				transmision.aplicar_consulta(d, salida, http, cuerpo)
-			elif rc.no_lo_tiene(cuerpo):  # el MH no lo tiene: vuelve a «Informado en evento» y va en un lote nuevo
-				escribir(d, etapa_contingencia=rc.INFORMADO, situacion=rc.SITUACION_DTE[rc.INFORMADO])
-				_fila_lote(lote, d, rc.SIN_RESULTADO)
-	_actualizar_filas(lote)
-	frappe.db.commit()
-
-
-def _fila_lote(lote, d, resultado):
-	frappe.db.set_value("DTE de Lote DTE", {"parent": lote, "dte": d}, "resultado", resultado, update_modified=False)
-
-
-def _actualizar_filas(lote):
-	for fila in frappe.get_all("DTE de Lote DTE", filters={"parent": lote, "resultado": "Pendiente"}, fields=["name", "dte"]):
-		estado = frappe.db.get_value(DT, fila.dte, "estado")
-		if estado in (PROCESADO, RECHAZADO):
-			frappe.db.set_value("DTE de Lote DTE", fila.name, "resultado", estado, update_modified=False)
-	if frappe.db.exists("DTE de Lote DTE", {"parent": lote, "resultado": "Pendiente"}):
-		_escribir_lote(lote, proxima_consulta=now_datetime() + rc.LOTE_CONSULTA_CADA)
-	else:
-		_escribir_lote(lote, estado=rc.LOTE_CONSULTADO, proxima_consulta=None)
-
-
-# --- Botones ---
-
-
-def _solo_roles(nombre=None, empresa=None):
-	"""El rol y, como en iniciar_contingencia, el permiso sobre la empresa (permisos de usuario por empresa)."""
-	frappe.only_for(datos.ROLES_DE_GESTION)
-	empresa = empresa or (frappe.db.get_value(CT, nombre, "empresa") if nombre else None)
-	if nombre and not empresa:
-		frappe.throw("No existe esa contingencia.", frappe.DoesNotExistError)
-	if empresa:
-		frappe.has_permission(EMISOR, "read", empresa, throw=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def iniciar_contingencia(empresa, tipo, motivo=None, hasta=None):
-	"""Contingencia manual: la empresa sabe que no podrá transmitir aunque el conector no lo detecte."""
-	_solo_roles()
-	frappe.has_permission(EMISOR, "read", empresa, throw=True)
-	ambiente = frappe.db.get_value(EMISOR, empresa, "ambiente")
-	ahora = ahora_sv()
-	hasta = get_datetime(hasta) if hasta else None
-	datos.error(rc.error_contingencia_manual(tipo, motivo, hasta, ahora))
-	if activa(empresa, ambiente):
-		frappe.throw("Ya hay una contingencia Activa para esta empresa y ambiente.")
-	return iniciar(empresa, ambiente, ahora, int(tipo), (motivo or "").strip() or None, frappe.session.user, hasta)
-
-
-@frappe.whitelist(methods=["POST"])
-def terminar_contingencia(nombre):
-	_solo_roles(nombre)
-	if frappe.db.get_value(CT, nombre, ["como", "estado"]) != ("Manual", rc.ACTIVA):
-		frappe.throw("Solo se termina a mano una contingencia manual Activa.")
-	terminar(nombre, frappe.session.user, "Contingencia terminada a mano")
-
-
-@frappe.whitelist(methods=["POST"])
-def cambiar_hasta(nombre, hasta=None):
-	"""Botón «Cambiar hasta» de una contingencia manual Activa. Hace commit."""
-	_solo_roles(nombre)
-	c = frappe.db.get_value(CT, nombre, ["como", "estado", "empresa", "hasta"], as_dict=True)
-	if (c.como, c.estado) != ("Manual", rc.ACTIVA):
-		frappe.throw("«Hasta» solo se cambia en una contingencia manual Activa.")
-	hasta = get_datetime(hasta) if hasta else None
-	if hasta and hasta <= ahora_sv():
-		frappe.throw("«Hasta» debe ser posterior a ahora.")
-	_escribir_c(nombre, hasta=hasta)
-	bitacora.anotar("Cambio de «Hasta»", c.empresa, detalle={"contingencia": nombre, "antes": c.hasta, "despues": hasta})
-	frappe.db.commit()
-
-
-def _adjuntar(url, nombre):
-	"""El comprobante subido en el cuadro queda privado y adjunto al registro Contingencia DTE."""
-	f = frappe.db.get_value("File", {"file_url": url, "owner": frappe.session.user}, ["name", "is_private",
-		"attached_to_doctype", "attached_to_name"], as_dict=True) if url else None
-	if not f:
-		frappe.throw("Adjunta el comprobante.")
-	if not f.is_private or (f.attached_to_doctype and (f.attached_to_doctype, f.attached_to_name) != (CT, nombre)):
-		frappe.throw("El comprobante tiene que ser un archivo privado que subiste en este cuadro.")
-	archivo = f.name
-	_como_conector(frappe.db.set_value, "File", archivo, {"attached_to_doctype": CT, "attached_to_name": nombre})
-	return url
-
-
-@frappe.whitelist(methods=["POST"])
-def confirmar_informe(nombre, fecha, comprobante):
-	"""Botón que registra la presentación del informe técnico y reanuda la regularización. Hace commit."""
-	_solo_roles(nombre)
-	c = frappe.db.get_value(CT, nombre, ["estado", "empresa", "inicio"], as_dict=True)
-	if c.estado != rc.ESPERANDO_INFORME:
-		frappe.throw("Esta contingencia no espera el informe técnico.")
-	if not fecha:
-		frappe.throw("Escribe la fecha de presentación del informe.")
-	_escribir_c(nombre, informe_fecha=getdate(fecha), informe_comprobante=_adjuntar(comprobante, nombre),
-		estado=rc.ENVIANDO, situacion=rc.situacion_contingencia(rc.ENVIANDO, get_datetime(c.inicio)))
-	bitacora.anotar("Informe técnico confirmado", c.empresa, detalle={"contingencia": nombre, "fecha": fecha,
-		"comprobante": comprobante})
-	frappe.db.commit()
-	encolar_regularizacion(nombre)
-
-
-@frappe.whitelist(methods=["POST"])
-def enviar_evento_de_nuevo(evento):
-	"""El dato corregido entra en el evento, con el mismo código de generación (NCT 10, PMH-28). Hace commit."""
-	ev = frappe.db.get_value(DT, evento, ["clase", "estado", "documento", "punto_de_venta", "empresa", "corregir_hasta"],
-		as_dict=True)
-	if not ev:
-		frappe.throw("No existe ese evento.", frappe.DoesNotExistError)
-	_solo_roles(empresa=ev.empresa)
-	if (ev.clase, ev.estado) != (EVENTO, RECHAZADO):
-		frappe.throw("Solo se envía de nuevo un Evento de Contingencia rechazado.")
-	if rc.vencido(_hora_sv(ev.corregir_hasta), ahora_sv(), _hora_sv(frappe.db.get_value(CT, ev.documento, "prorroga_hasta"))):
-		frappe.throw("Venció el plazo para corregir el evento: registre la prórroga del MH primero.")
-	for d in _dtes(ev.documento, evento=evento, documento_vigente=registro.VIGENTE_CONTINGENCIA):  # se repite la consulta previa
-		salida, http, cuerpo = transmision.consultar(d)
-		if salida in (resp.PROCESADO, resp.RECHAZADO):
-			transmision.aplicar_consulta(d, salida, http, cuerpo, frappe.session.user)
-		elif not rc.no_lo_tiene(cuerpo):
-			frappe.throw("El MH no respondió la consulta previa de los DTE del evento. Intenta de nuevo en unos minutos.")
-	codigos = _dtes(ev.documento, evento=evento)
-	if not codigos:
-		_actualizar_estado(ev.documento)
-		frappe.db.commit()
-		return
-	c, _, documento = _armar_evento(ev.documento, ev.punto_de_venta, codigos, evento)
-	firmado = conexion.firmar(c.empresa, fe.compacto(documento), c.ambiente)
-	conservacion.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
-	h = conservacion.guardar(evento, f"{evento}.jws", firmado.encode())
-	escribir(evento, estado=TRANSMITIENDO, envios=1, ultimo_envio=now_datetime(), corregir_hasta=ev.corregir_hasta,
-		situacion="Evento corregido enviado al MH, esperando su respuesta.")
-	bitacora.anotar("Evento de contingencia", ev.empresa, evento, detalle={"corregido": True, "dte": codigos,
-		"archivos": {f"{evento}.jws": h}})
-	frappe.db.commit()
-	transmitir_evento(evento)
-
-
-@frappe.whitelist(methods=["POST"])
-def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
-	"""Botón que registra la prórroga concedida y reanuda la regularización. Hace commit."""
-	_solo_roles(nombre)
-	c = frappe.db.get_value(CT, nombre, ["estado", "empresa"], as_dict=True)
-	if c.estado != rc.DETENIDA:
-		frappe.throw("Solo se registra una prórroga en una contingencia detenida por plazo vencido.")
-	nuevo_plazo = get_datetime(nuevo_plazo) if nuevo_plazo else None
-	if not (fecha and (referencia or "").strip() and nuevo_plazo):
-		frappe.throw("Completa la fecha de la autorización, la referencia, el nuevo plazo y el comprobante.")
-	if nuevo_plazo <= ahora_sv():
-		frappe.throw("El nuevo plazo debe ser posterior a ahora.")
-	doc = frappe.get_doc(CT, nombre)
-	fila = doc.append("prorrogas", {"fecha_autorizacion": getdate(fecha), "referencia": referencia.strip(),
-		"nuevo_plazo": nuevo_plazo, "comprobante": _adjuntar(comprobante, nombre), "registrada_por": frappe.session.user})
-	_como_conector(fila.db_insert)
-	sin_informe = cint(doc.informe_requerido) and not doc.informe_fecha
-	estado = rc.ESPERANDO_INFORME if sin_informe else rc.ENVIANDO
-	_escribir_c(nombre, prorroga_hasta=nuevo_plazo, estado=estado, avisos="[]",
-		situacion=rc.situacion_contingencia(estado, get_datetime(doc.inicio)))
-	for d in _dtes(nombre, transmision_detenida=1):
-		escribir(d, transmision_detenida=0)
-	bitacora.anotar("Prórroga registrada", c.empresa, detalle={"contingencia": nombre, "fecha": fecha,
-		"referencia": referencia, "nuevo_plazo": nuevo_plazo, "comprobante": comprobante})
-	frappe.db.commit()
-	encolar_regularizacion(nombre)
-
-
-@frappe.whitelist(methods=["POST"])
-def enviar_lotes_pendientes(nombre):
-	"""Botón que reanuda el envío de los lotes detenidos. Hace commit."""
-	_solo_roles(nombre)
-	if not cint(frappe.db.get_value(CT, nombre, "lotes_detenidos")):
-		frappe.throw("No hay lotes detenidos en esta contingencia.")
-	_escribir_c(nombre, lotes_detenidos=0)
-	bitacora.anotar("Lote", frappe.db.get_value(CT, nombre, "empresa"), detalle={"contingencia": nombre,
-		"reanudado_por": frappe.session.user})
-	frappe.db.commit()
-	encolar_regularizacion(nombre)
-
-
-@frappe.whitelist()
-def resumen_emisor(empresa):
-	"""Para el Emisor DTE: contingencias abiertas (la Activa primero), establecimientos sin responsable y DTE-CONT-12."""
-	frappe.has_permission(EMISOR, "read", empresa, throw=True)
-	abiertas = frappe.get_all(CT, filters={"empresa": empresa, "estado": ["in", ABIERTAS]}, fields=["name", "estado",
-		"inicio", "como", "situacion"], order_by="inicio asc")
-	abiertas.sort(key=lambda c: c.estado != rc.ACTIVA)
-	return {"abiertas": abiertas, "sin_responsable": sin_responsable(empresa),
-		"sin_revision": rc.msg_cont_12(ultima_revision()) if sin_revision() else None,
-		"tipos": [_texto_tipo(t) for t in rc.TIPOS]}
-
-
-@frappe.whitelist()
-def resumen_contingencia(nombre):
-	"""DTE afectados por estado y eventos con su estado y plazos, para el formulario Contingencia DTE."""
-	frappe.has_permission(CT, "read", nombre, throw=True)
-	from collections import Counter
-	por_estado = Counter(frappe.get_all(DT, filters={"contingencia": nombre, "clase": ["!=", EVENTO]}, pluck="estado"))
-	eventos = frappe.get_all(DT, filters={"clase": EVENTO, "documento_tipo": CT, "documento": nombre},
-		fields=["name", "estado", "punto_de_venta", "sello", "corregir_hasta", "lotes_hasta", "situacion"],
-		order_by="creation asc")
-	return {"por_estado": por_estado, "eventos": eventos, "sin_revision": rc.msg_cont_12(ultima_revision())
-		if sin_revision() else None}
-
-
-def informe_de_contingencia(doc):
-	"""Formato «Informe de contingencia»: base para el informe al MH, no lo reemplaza."""
-	from html import escape
-
-	from markupsafe import Markup
-
-	frappe.only_for(datos.ROLES_DE_GESTION)
-	f = lambda v: rc.fecha(get_datetime(v)) if v else ""  # noqa: E731
-	datos_c = [("Empresa", doc.empresa), ("Ambiente", doc.ambiente), ("Inicio", f(doc.inicio)),
-		("Fin", f(doc.fin) or "en curso"), ("Tipo de contingencia", doc.tipo_contingencia), ("Motivo", doc.motivo or ""),
-		("Cómo empezó", doc.como or "")]
-	intentos = [(f(i.hora), f"{i.servicio}: {i.error}") for i in doc.get("intentos")]
-	dtes = frappe.get_all(DT, filters={"contingencia": doc.name, "clase": ["!=", EVENTO]},
-		fields=["name", "numero_control", "fecha_emision", "estado"], order_by="fecha_emision asc, name asc")
-
-	def tabla(titulo, encabezado, filas):
-		th = "".join(f"<th>{escape(h)}</th>" for h in encabezado)
-		tr = "".join("<tr>" + "".join(f"<td>{escape(str(c or ''))}</td>" for c in fila) + "</tr>" for fila in filas)
-		return f'<h3>{escape(titulo)}</h3><table class="table table-condensed table-bordered"><tr>{th}</tr>{tr}</table>'
-
-	return Markup(f"<h2>Informe de contingencia {escape(doc.name)}</h2>"
-		+ tabla("Datos", ("Dato", "Valor"), datos_c)
-		+ tabla("Intentos fallidos", ("Hora", "Servicio y error"), intentos)
-		+ tabla("DTE afectados", ("Código de generación", "Número de control", "Fecha", "Estado"),
-			[(d.name, d.numero_control, d.fecha_emision, d.estado) for d in dtes]))

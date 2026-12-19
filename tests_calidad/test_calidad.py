@@ -178,3 +178,9 @@ def test_ninguna_exencion_de_ruff_sobra():
 	sobran = sorted((archivo, regla) for archivo, reglas in exenciones.items() if "*" not in archivo for regla in reglas
 		if (archivo, regla) not in avisos)
 	assert not sobran, f"Exenciones de ruff que ya no callan nada: bórralas de pyproject.toml: {sobran}"
+
+
+def test_ningun_modulo_pasa_de_600_lineas():
+	"""Un módulo que crece más se parte por responsabilidad."""
+	largos = sorted((_nombre(p), n) for p in ARCHIVOS if (n := len(p.read_text(encoding="utf-8").splitlines())) > 600)
+	assert not largos, f"Módulos de más de 600 líneas: {largos}"

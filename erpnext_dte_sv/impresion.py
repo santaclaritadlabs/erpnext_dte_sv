@@ -15,10 +15,10 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.contingencia import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
+from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
 
 LEYENDA = ('<div style="border:3px solid #000;padding:8px;margin:0 0 12px;text-align:center;font-size:16px;'

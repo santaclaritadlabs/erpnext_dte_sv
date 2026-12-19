@@ -184,7 +184,7 @@ function dte_parte_c(frm) {
 function dte_parte_d(frm) {
 	const admin = frappe.user.has_role(["System Manager", "Administrador DTE"]);
 	if (!admin) return;
-	const M = "erpnext_dte_sv.contingencia";
+	const M = "erpnext_dte_sv.contingencia_botones";
 	const e = frappe.utils.escape_html;
 	frappe.xcall(`${M}.resumen_emisor`, { empresa: frm.doc.name }).then((r) => {
 		const avisos = [];

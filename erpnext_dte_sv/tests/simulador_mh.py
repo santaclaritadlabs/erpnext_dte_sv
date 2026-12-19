@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, transmision
+from erpnext_dte_sv import bitacora, conexion, conservacion, regularizacion, transmision
 
 
 def jwt(horas=24):
@@ -91,7 +91,7 @@ class SimuladorMH:
 			if codigo in self.sellados:
 				return 200, self._procesado(codigo)
 			return 200, {"estado": None, "codigoMsg": "999", "descripcionMsg": "NO EXISTE"}
-		if ruta == contingencia.RUTA_EVENTO:
+		if ruta == regularizacion.RUTA_EVENTO:
 			codigo = codigo_de(cuerpo["documento"])
 			if codigo in self.eventos:
 				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
@@ -106,11 +106,11 @@ class SimuladorMH:
 				return None, None
 			return 200, {"estado": "RECIBIDO", "fechaHora": self._hora(), "mensaje": "Evento recibido",
 				"selloRecibido": self.eventos[codigo], "observaciones": []}
-		if ruta == contingencia.RUTA_LOTE and self.rechazar_lote:
+		if ruta == regularizacion.RUTA_LOTE and self.rechazar_lote:
 			self.rechazar_lote = False
 			return 400, {"estado": "RECHAZADO", "idEnvio": cuerpo["idEnvio"], "codigoMsg": "020",
 				"descripcionMsg": "NIT DEL EMISOR NO COINCIDE"}
-		if ruta == contingencia.RUTA_LOTE:
+		if ruta == regularizacion.RUTA_LOTE:
 			codigo_lote = str(uuid.uuid4()).upper()
 			self.lotes[codigo_lote] = [codigo_de(d) for d in cuerpo["documentos"]]
 			self.ultimo_lote = cuerpo
