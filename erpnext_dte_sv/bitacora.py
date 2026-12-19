@@ -18,7 +18,7 @@ from erpnext_dte_sv.reglas.estados import CONECTOR
 DT = "Bitacora DTE"
 CABEZA = "Cabeza Bitacora DTE"
 SITIO = "Sitio"
-ROLES_VIGILADOS = ("Administrador DTE", "System Manager")
+ROLES_VIGILADOS = datos.ROLES_DE_GESTION
 
 
 def ahora_sv():
@@ -128,8 +128,7 @@ def verificar_todo(empresa, usuario=None, completa=False):
 		resultado[cadena] = rota
 		if rota:
 			texto = reglas.msg_bit_01(cadena, rota)
-			datos.avisar(datos.tecnicos(), texto, texto, "Emisor DTE", empresa)
-			datos.avisar(datos.administradores(), texto, texto, "Emisor DTE", empresa)
+			datos.avisar(datos.administradores_y_tecnicos(), texto, texto, "Emisor DTE", empresa)
 	from erpnext_dte_sv import conservacion
 
 	try:
@@ -154,7 +153,7 @@ def ultima_del_dia(cadena, dia):
 @frappe.whitelist(methods=["POST"])
 def verificar_bitacora(empresa):
 	"""Revisión completa en segundo plano; avisa a quien la pidió al terminar."""
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	frappe.enqueue("erpnext_dte_sv.bitacora.verificar_y_avisar", queue="long", timeout=3600,
 		job_id=f"dte-verificar-{empresa}", deduplicate=True, empresa=empresa, usuario=frappe.session.user)
 	return "La revisión completa de la bitácora corre en segundo plano. Te avisamos al terminar."
@@ -174,7 +173,7 @@ def verificar_y_avisar(empresa, usuario):
 
 @frappe.whitelist()
 def hash_del_dia(empresa, dia):
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	return {c: ultima_del_dia(c, dia) for c in (empresa, SITIO)}
 
 
@@ -193,8 +192,7 @@ def _avisar_si_falta_completa(empresa):
 	primera = frappe.db.get_value(DT, {"cadena": empresa}, "fecha", order_by="numero asc")
 	if reglas.falta_completa(ultima, primera, ahora_sv()):
 		texto = reglas.msg_bit_03(empresa, ultima)
-		datos.avisar(datos.tecnicos(), "[DTE-BIT-03] Bitácora sin verificación completa", texto, "Emisor DTE", empresa)
-		datos.avisar(datos.administradores(), "[DTE-BIT-03] Bitácora sin verificación completa", texto, "Emisor DTE",
+		datos.avisar(datos.administradores_y_tecnicos(), "[DTE-BIT-03] Bitácora sin verificación completa", texto, "Emisor DTE",
 			empresa)
 		frappe.db.commit()
 

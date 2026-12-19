@@ -49,7 +49,7 @@ class EmisorDTE(Document):
 				continue
 			sin_nivel = not self.flags.ignore_permissions and 1 not in self.get_permlevel_access()
 			# La protección pide además el rol, por si alguien da el nivel 1 a otro rol.
-			sin_rol = df.fieldname in SOLO_SYSTEM_MANAGER and "System Manager" not in frappe.get_roles()
+			sin_rol = df.fieldname in SOLO_SYSTEM_MANAGER and datos.TECNICO not in frappe.get_roles()
 			if (sin_nivel or sin_rol) and frappe.session.user != "Administrator":
 				tecnicos = tecnicos or datos.tecnicos()
 				frappe.throw(reglas.error_solo_tecnico(f"«{df.label}»", tecnicos), title="Sin permiso")

@@ -43,7 +43,6 @@ EMISOR = "Emisor DTE"
 RUTA_EVENTO = "/fesv/contingencia"
 RUTA_LOTE = "/fesv/recepcionlote"
 RUTA_CONSULTA_LOTE = "/fesv/recepcion/consultadtelote/"
-ROLES = ("System Manager", datos.ROL)
 ULTIMA_REVISION = "erpnext_dte_sv_ultima_revision"
 ABIERTAS = (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO, rc.EVENTO_RECHAZADO, rc.DETENIDA)
 
@@ -334,8 +333,7 @@ def sin_revision():
 def _avisar_sin_revision(empresa):
 	if sin_revision():
 		texto = rc.msg_cont_12(ultima_revision())
-		datos.avisar(datos.tecnicos(), "[DTE-CONT-12] La revisión periódica no corre", texto, EMISOR, empresa)
-		datos.avisar(datos.administradores(), "[DTE-CONT-12] La revisión periódica no corre", texto, EMISOR, empresa)
+		datos.avisar(datos.administradores_y_tecnicos(), "[DTE-CONT-12] La revisión periódica no corre", texto, EMISOR, empresa)
 
 
 def _prueba(empresa, ambiente):
@@ -668,8 +666,7 @@ def enviar_lote(nombre, evento, codigos):
 		_escribir_c(nombre, lotes_detenidos=1)
 		motivo = frappe.utils.escape_html(str(r.get("descripcionMsg") or r.get("observaciones") or "sin motivo"))
 		texto = rc.msg_cont_10(id_envio, motivo)
-		datos.avisar(datos.tecnicos(), f"[DTE-CONT-10] Lote {id_envio} rechazado", texto, CT, nombre)
-		datos.avisar(datos.administradores(), f"[DTE-CONT-10] Lote {id_envio} rechazado", texto, CT, nombre)
+		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-10] Lote {id_envio} rechazado", texto, CT, nombre)
 		bitacora.anotar("Lote rechazado completo", c.empresa, evento, "Error", {"lote": id_envio, "archivos": hashes})
 	else:
 		_escribir_lote(lote.name, estado=rc.LOTE_SIN_RESPUESTA, proxima_consulta=proxima)
@@ -760,7 +757,7 @@ def _actualizar_filas(lote):
 
 def _solo_roles(nombre=None, empresa=None):
 	"""El rol y, como en iniciar_contingencia, el permiso sobre la empresa (permisos de usuario por empresa)."""
-	frappe.only_for(ROLES)
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	empresa = empresa or (frappe.db.get_value(CT, nombre, "empresa") if nombre else None)
 	if nombre and not empresa:
 		frappe.throw("No existe esa contingencia.", frappe.DoesNotExistError)
@@ -942,7 +939,7 @@ def informe_de_contingencia(doc):
 
 	from markupsafe import Markup
 
-	frappe.only_for(ROLES)
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	f = lambda v: rc.fecha(get_datetime(v)) if v else ""  # noqa: E731
 	datos_c = [("Empresa", doc.empresa), ("Ambiente", doc.ambiente), ("Inicio", f(doc.inicio)),
 		("Fin", f(doc.fin) or "en curso"), ("Tipo de contingencia", doc.tipo_contingencia), ("Motivo", doc.motivo or ""),
