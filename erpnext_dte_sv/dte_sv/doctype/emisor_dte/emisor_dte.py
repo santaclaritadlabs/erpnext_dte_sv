@@ -120,7 +120,7 @@ class EmisorDTE(Document):
 			frappe.throw("La espera de respuesta del MH va de 8 a 60 segundos.")
 		if self.activo:
 			datos.error(fe.error_moneda(self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")))
-		datos.error(resumen.error_destinatarios(self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]))
+		datos.error(reglas.error_destinatarios_del_resumen(self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]))
 		if self.copia_externa != archivo.SIN_COPIA:
 			self.acepto_riesgo_copia = 0
 		if self.copia_externa == archivo.SIN_COPIA and self.acepto_riesgo_copia:
