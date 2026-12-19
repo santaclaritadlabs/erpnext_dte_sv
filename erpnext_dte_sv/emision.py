@@ -126,15 +126,7 @@ def poner_retencion(inv):
 		inv.set_taxes()
 		if inv.get("taxes"):
 			inv.calculate_taxes_and_totals()
-	agente = inv.customer and frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")
-	monto = fe.CERO
-	if agente:
-		filas = lectura.filas_de_iva(inv)
-		if len(filas) == 1:
-			resumen = fe.calcular(lectura.lineas(inv, filas[0]), bool(filas[0].included_in_print_rate),
-				lectura.D(inv.base_discount_amount), inv.apply_discount_on == "Grand Total",
-				lectura.D(inv.additional_discount_percentage))[1]
-			monto = fe.retencion(resumen, True)
+	monto = _retencion_calculada(inv)
 	actuales = [t for t in inv.taxes if _es_fila_de_retencion(t)]
 	if monto and actuales and len(actuales) == 1 and lectura.D(actuales[0].tax_amount) == -monto:
 		return
@@ -149,6 +141,19 @@ def poner_retencion(inv):
 				inv.company, "cost_center")})
 	if monto or actuales:
 		inv.calculate_taxes_and_totals()
+
+
+def _retencion_calculada(inv):
+	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no es agente de retención."""
+	if not (inv.customer and frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")):
+		return fe.CERO
+	filas = lectura.filas_de_iva(inv)
+	if len(filas) != 1:
+		return fe.CERO
+	resumen = fe.calcular(lectura.lineas(inv, filas[0]), bool(filas[0].included_in_print_rate),
+		lectura.D(inv.base_discount_amount), inv.apply_discount_on == "Grand Total",
+		lectura.D(inv.additional_discount_percentage))[1]
+	return fe.retencion(resumen, True)
 
 
 @frappe.whitelist()
@@ -394,42 +399,8 @@ def _armar_firmar_y_guardar(nombre, usuario):
 		raise _Fin
 	# Y la contingencia, con el mismo bloqueo que usa quien la termina: si terminó mientras esto esperaba, camino normal.
 	cont = dte.tipo_dte in rc.ADMITEN and contingencia.activa(dte.empresa, dte.ambiente, bloquear=True)
-	if _en_consolidacion(dte):
-		escribir(nombre, estado=DESCARTADO, situacion="Descartado: la venta quedó en el cierre de caja.")
-		bitacora.anotar("Descarte", dte.empresa, nombre, detalle={"motivo": "factura en un registro de consolidación"},
-			usuario=usuario)
-		raise _Fin
-	# 4. Fecha.
-	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
-	if not fe.dentro_de_tolerancia(emision, ahora_sv()):
-		raise _Espera(fe.msg_fecha_02(emision), destinatarios_con_quien_valido(nombre))
-	inv = frappe.get_doc(dte.documento_tipo, dte.documento)
-	# 6 (primero la decisión): una corrección vencida no se transmite con el código y número viejos.
-	if dte.numero_control and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
-		_corregida_vencida(nombre, inv, dte)
-		raise _Fin
-	codigo_amb = AMBIENTES[dte.ambiente]
-	# 5. Armado y validación desde la copia tomada al validar la factura, con el número que corresponda.
-	try:
-		desde_copia(dte.documento_validado, identificacion_de_muestra(codigo_amb, str(getdate(dte.fecha_emision)),
-			hora(dte.hora_emision).strftime("%H:%M:%S")))
-	except frappe.ValidationError as e:
-		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
-	numero = dte.numero_control
-	if not numero:
-		n = siguiente_numero(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
-		est = frappe.db.get_value("Establecimiento DTE", dte.establecimiento, "codigo_mh")
-		pdv = frappe.db.get_value("Punto de Venta DTE", dte.punto_de_venta, "codigo_mh")
-		numero = numero_de_control(dte.tipo_dte, est, pdv, n)
-	ident = {"ambiente": codigo_amb, "numeroControl": numero, "codigoGeneracion": nombre,
-		"fecEmi": str(getdate(dte.fecha_emision)), "horEmi": hora(dte.hora_emision).strftime("%H:%M:%S")}
-	if cont:
-		tipo, motivo = contingencia.tipo_y_motivo(cont)
-		ident.update(rc.campos(tipo, motivo))
-	try:
-		documento, contenido = desde_copia(dte.documento_validado, ident)
-	except frappe.ValidationError as e:
-		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
+	_revisar(nombre, dte, usuario)
+	numero, documento, contenido = _armar(nombre, dte, cont)
 	# 7. Firma.
 	try:
 		firmado = conexion.firmar(dte.empresa, contenido, dte.ambiente)
@@ -456,6 +427,51 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	bitacora.anotar("Transmisión", dte.empresa, nombre, detalle={"envio": envios + 1}, usuario=usuario)
 	frappe.db.commit()
 	return False
+
+
+def _revisar(nombre, dte, usuario):
+	"""Descarte por cierre de caja y pasos 4 y 6: corta con _Fin o _Espera el DTE que ya no se debe transmitir."""
+	if _en_consolidacion(dte):
+		escribir(nombre, estado=DESCARTADO, situacion="Descartado: la venta quedó en el cierre de caja.")
+		bitacora.anotar("Descarte", dte.empresa, nombre, detalle={"motivo": "factura en un registro de consolidación"},
+			usuario=usuario)
+		raise _Fin
+	# 4. Fecha.
+	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
+	if not fe.dentro_de_tolerancia(emision, ahora_sv()):
+		raise _Espera(fe.msg_fecha_02(emision), destinatarios_con_quien_valido(nombre))
+	inv = frappe.get_doc(dte.documento_tipo, dte.documento)
+	# 6 (primero la decisión): una corrección vencida no se transmite con el código y número viejos.
+	if dte.numero_control and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
+		_corregida_vencida(nombre, inv, dte)
+		raise _Fin
+
+
+def _armar(nombre, dte, cont):
+	"""Paso 5: (número de control, documento, contenido por firmar). Toma el número siguiente si el DTE no tiene."""
+	codigo_amb = AMBIENTES[dte.ambiente]
+	# 5. Armado y validación desde la copia tomada al validar la factura, con el número que corresponda.
+	try:
+		desde_copia(dte.documento_validado, identificacion_de_muestra(codigo_amb, str(getdate(dte.fecha_emision)),
+			hora(dte.hora_emision).strftime("%H:%M:%S")))
+	except frappe.ValidationError as e:
+		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
+	numero = dte.numero_control
+	if not numero:
+		n = siguiente_numero(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
+		est = frappe.db.get_value("Establecimiento DTE", dte.establecimiento, "codigo_mh")
+		pdv = frappe.db.get_value("Punto de Venta DTE", dte.punto_de_venta, "codigo_mh")
+		numero = numero_de_control(dte.tipo_dte, est, pdv, n)
+	ident = {"ambiente": codigo_amb, "numeroControl": numero, "codigoGeneracion": nombre,
+		"fecEmi": str(getdate(dte.fecha_emision)), "horEmi": hora(dte.hora_emision).strftime("%H:%M:%S")}
+	if cont:
+		tipo, motivo = contingencia.tipo_y_motivo(cont)
+		ident.update(rc.campos(tipo, motivo))
+	try:
+		documento, contenido = desde_copia(dte.documento_validado, ident)
+	except frappe.ValidationError as e:
+		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
+	return numero, documento, contenido
 
 
 def _en_consolidacion(dte):

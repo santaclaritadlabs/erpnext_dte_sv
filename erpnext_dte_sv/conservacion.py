@@ -259,21 +259,8 @@ def copiar(nombre=None, empresa=None):
 		return
 	ultimo_error = None
 	for f in filas:
-		clave = f.clave or _clave(nit, f.parent, f.nombre)
-		try:
-			contenido = entregar(f.parent, f.nombre, "copiar")
-			resultado = subir(s3, bucket, clave, contenido, f.sha256)
-			n = 2
-			while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
-				# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
-				clave = _con_numero(_clave(nit, f.parent, f.nombre), n)
-				resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
-		except Exception as e:
-			frappe.db.rollback()
-			resultado, ultimo_error = reglas.ERROR, (_codigo_error(e), str(e)[:300])
-		if resultado == "distinto":
-			resultado, ultimo_error = reglas.ERROR, ("Distinto", "El almacenamiento tiene un archivo distinto con el mismo nombre.")
-			_avisar_arch_02(empresa, f.parent, f.nombre)
+		resultado, clave, error = _copiar_archivo(s3, bucket, nit, f, empresa)
+		ultimo_error = error or ultimo_error
 		valores = {"copia": resultado}
 		if resultado == reglas.COPIADO:
 			valores.update(copia_fecha=now_datetime(), copia_error=None, intentos_desde=None, clave=clave)
@@ -291,6 +278,26 @@ def copiar(nombre=None, empresa=None):
 			{"copiados": copiados, "fallidos": fallidos, "almacenamiento": bucket}, CONECTOR)
 	contadores(empresa, ultimo_error and reglas.explicar_error(ultimo_error[0], bucket) + f" ({ultimo_error[0]})")
 	frappe.db.commit()
+
+
+def _copiar_archivo(s3, bucket, nit, f, empresa):
+	"""Sube un archivo: (resultado, clave usada, (código, texto) del error o None). Deshace la transacción si falla."""
+	clave = f.clave or _clave(nit, f.parent, f.nombre)
+	try:
+		contenido = entregar(f.parent, f.nombre, "copiar")
+		resultado = subir(s3, bucket, clave, contenido, f.sha256)
+		n = 2
+		while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
+			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
+			clave = _con_numero(_clave(nit, f.parent, f.nombre), n)
+			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
+	except Exception as e:
+		frappe.db.rollback()
+		return reglas.ERROR, clave, (_codigo_error(e), str(e)[:300])
+	if resultado == "distinto":
+		_avisar_arch_02(empresa, f.parent, f.nombre)
+		return reglas.ERROR, clave, ("Distinto", "El almacenamiento tiene un archivo distinto con el mismo nombre.")
+	return resultado, clave, None
 
 
 def _clave(nit, nombre, archivo):
