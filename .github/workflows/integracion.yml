@@ -56,6 +56,7 @@ jobs:
           bench new-site --db-root-password root --admin-password admin test_site
           bench --site test_site install-app erpnext erpnext_dte_sv
           bench build
+          bench setup-chrome
         env:
           CI: "Yes"
       - name: Correr las pruebas
