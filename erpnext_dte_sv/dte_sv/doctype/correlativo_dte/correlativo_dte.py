@@ -60,7 +60,7 @@ def siguiente_numero(empresa, establecimiento, fecha_emision):
 
 
 def _avisar_limite(nombre):
-	"""Avisa a los administradores DTE y a los System Manager aunque la transacción que pidió el número se deshaga."""
+	"""Avisa a los administradores DTE y a los System Manager aunque la transacción que pidió el número se deshaga. Hace commit."""
 
 	def avisar():
 		texto = reglas.MSG_LIMITE.format(serie=nombre)

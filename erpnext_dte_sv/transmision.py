@@ -68,6 +68,7 @@ def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario=CONEC
 
 
 def _sin_respuesta_clara(nombre, http, salida, usuario):
+	"""Sin respuesta o con una respuesta que no decide: lo deja anotado y encola los reintentos. Hace commit."""
 	empresa = frappe.db.get_value(DT, nombre, "empresa")
 	if salida == resp.SIN_RESPUESTA:
 		# ESP-008: el conector consulta y reenvía solo (MT 3.3); nadie tiene que consultarlo a mano.
@@ -87,7 +88,7 @@ def _sin_respuesta_clara(nombre, http, salida, usuario):
 
 def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False):
 	"""El sello o el rechazo que el MH dio a un DTE, venga de un envío, de una consulta o de un lote: guarda la
-	respuesta, deja el DTE en Procesado o Rechazado y avisa. Devuelve la salida. Confirma la transacción."""
+	respuesta, deja el DTE en Procesado o Rechazado y avisa. Devuelve la salida. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "estado", "consultar_antes_evento"], as_dict=True)
 	en_lote = dte.estado == CONTINGENCIA and not dte.consultar_antes_evento
 	archivo = f"{nombre}-respuesta.json"
@@ -162,7 +163,7 @@ def _salio_en_lote(nombre):
 
 def aplicar_consulta(nombre, salida, http, cuerpo, usuario=CONECTOR):
 	"""La respuesta de consultadte de un DTE en Transmitiendo o Contingencia. Si el MH tiene sellado un DTE regenerado
-	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida."""
+	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "documento_vigente", "consultar_antes_evento"],
 		as_dict=True)
 	if salida == resp.PROCESADO and dte.documento_vigente == VIGENTE_CONTINGENCIA and not _salio_en_lote(nombre):
@@ -178,7 +179,7 @@ def aplicar_consulta(nombre, salida, http, cuerpo, usuario=CONECTOR):
 
 def resolver_004(nombre, r004, usuario=CONECTOR):
 	"""ESP-008, «Rechazo por repetido»: antes de dar por rechazado un 004, se consulta. Devuelve «Procesado» o
-	«Rechazado» si la consulta lo resolvió, «real» si el 004 vale, «por confirmar» si la consulta no respondió."""
+	«Rechazado» si la consulta lo resolvió, «real» si el 004 vale, «por confirmar» si la consulta no respondió. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "estado", "etapa_contingencia"], as_dict=True)
 	salida, http, cuerpo = consultar(nombre)
 	decision = rc.decision_004(salida, cuerpo)

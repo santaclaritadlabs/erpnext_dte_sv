@@ -116,7 +116,7 @@ def borrar_token(nombre, ambiente):
 
 def _registrar(nombre, ambiente, estado, aviso=None, destinatarios=datos.administradores_y_tecnicos, **valores):
 	"""Escribe el estado de la conexión y avisa una vez por cada cambio de estado. Si la transacción de quien
-	llama se deshace, se vuelve a escribir y se confirma: el estado y el aviso no se pierden."""
+	llama se deshace, se vuelve a escribir y se confirma: el estado y el aviso no se pierden. Hace commit."""
 
 	def aplicar():
 		campo = f"estado_{amb(ambiente)}"
@@ -212,7 +212,7 @@ def obtener_token(empresa, ambiente=None):
 
 def con_token(empresa, llamada, ambiente=None):
 	"""llamada(token) -> (http, código del MH, resultado). Si el MH responde que el token no sirve
-	(códigos 107 y 108 o HTTP 401), se descarta y se pide uno nuevo una sola vez."""
+	(códigos 107 y 108 o HTTP 401), se descarta y se pide uno nuevo una sola vez. Hace commit."""
 	for intento in (1, 2):
 		http, codigo, resultado = llamada(obtener_token(empresa, ambiente))
 		if intento == 2 or not auth.es_error_de_token(http, codigo):
@@ -233,6 +233,7 @@ def _token_guardado(doc, ambiente, llave):
 
 
 def _token(doc, ambiente, llave, nuevo=False):
+	"""Token vigente del emisor: el guardado o, si falta o venció, uno nuevo pedido al MH. Hace commit antes de tomar el candado y al guardar el resultado."""
 	a = amb(ambiente)
 	if not nuevo:
 		token = _token_guardado(doc, ambiente, llave)

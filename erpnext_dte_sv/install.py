@@ -147,7 +147,7 @@ def after_migrate():
 
 
 def anotar_version():
-	"""«Instalación del conector» en la bitácora, con la versión anterior y la nueva."""
+	"""«Instalación del conector» en la bitácora, con la versión anterior y la nueva. Hace commit."""
 	anterior = frappe.db.get_default("erpnext_dte_sv_version")
 	if anterior != __version__:
 		bitacora.instalacion(anterior, __version__)

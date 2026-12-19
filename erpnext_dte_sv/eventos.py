@@ -203,7 +203,7 @@ def al_cancelar_documento(doc, method=None):
 
 def _avisar_bloqueo_de_caja(doc, detalle):
 	"""DTE-CAJA-04: avisa a los System Manager, con copia a los administradores DTE, y lo anota en el registro
-	de errores de Frappe, después de que la venta se deshace."""
+	de errores de Frappe, después de que la venta se deshace. Hace commit."""
 	empresa, cajero, perfil = doc.company, frappe.session.user, doc.pos_profile
 
 	def avisar():

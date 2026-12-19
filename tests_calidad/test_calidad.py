@@ -146,3 +146,19 @@ def test_los_tipos_de_linea_de_la_bitacora_estan_definidos():
 	usados = {t for p in ARCHIVOS for t in patron.findall(p.read_text(encoding="utf-8"))}
 	assert usados and usados <= TIPOS, f"Agregar a reglas.bitacora.TIPOS: {sorted(usados - TIPOS)}"
 
+
+
+def test_la_funcion_que_hace_commit_lo_dice_en_su_docstring():
+	"""Quien la llama dentro de una operación que debe guardarse entera necesita saberlo sin leer el cuerpo."""
+	sin_decirlo = []
+	for ruta in ARCHIVOS:
+		arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+		funciones = [n for n in arbol.body if isinstance(n, ast.FunctionDef)]
+		for clase in arbol.body:
+			if isinstance(clase, ast.ClassDef):
+				funciones += [n for n in clase.body if isinstance(n, ast.FunctionDef)]
+		for f in funciones:
+			confirma = any(isinstance(n, ast.Call) and ast.unparse(n.func) == "frappe.db.commit" for n in ast.walk(f))
+			if confirma and "commit" not in (ast.get_docstring(f) or "").lower():
+				sin_decirlo.append(f"{_nombre(ruta)}.{f.name}")
+	assert not sin_decirlo, f"Hacen commit y su docstring no lo dice: {sin_decirlo}"
