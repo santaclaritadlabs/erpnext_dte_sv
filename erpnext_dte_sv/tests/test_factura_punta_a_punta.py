@@ -423,6 +423,7 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		pdv = frappe.db.get_value("DTE", si.dte, "punto_de_venta")
 		frappe.db.set_value("Punto de Venta DTE", pdv, "margen_carta", 15)
 		entrega.regenerar(si.dte, "La impresora cortaba el borde")
+		bitacora.escribir()  # la línea se escribe al confirmar; regenerar no confirma
 		self.assertEqual(str(frappe.db.get_value("DTE", si.dte, "margen_carta")), "15")
 		self.assertFalse(entrega.ajustes_cambiaron(si.dte))
 		archivos = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
