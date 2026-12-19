@@ -155,7 +155,7 @@ class TestPuntaAPunta(PruebaFactura):
 		corregida = frappe.copy_doc(si)
 		corregida.docstatus = 0
 		corregida.amended_from = si.name
-		corregida.contact_email = "cliente@example.com"
+		corregida.contact_email = "nuevo@example.com"  # el rechazo más común: un correo mal escrito
 		corregida.insert()
 		corregida.submit()
 		frappe.db.commit()
@@ -168,6 +168,27 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(recepcion.recibidos[0]["codigoGeneracion"], dte.name)
 		nombres = {a.nombre for a in dte.archivos}
 		self.assertIn(f"{dte.name}-rechazado-1.jws", nombres)
+		self.assertEqual(dte.correo_receptor, "nuevo@example.com")
+
+	def test_rechazo_004_corrige_con_codigo_y_numero_nuevos(self):
+		si = self.validada()
+		with mh(Recepcion("RECHAZADO", "004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")):
+			emision.emitir(si.dte)
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Rechazado")
+		corregida = self.corregir(si)
+		self.assertNotEqual(corregida.dte, si.dte)
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "dte_nuevo"), corregida.dte)
+
+	def corregir(self, si, **valores):
+		si.reload()
+		si.cancel()
+		corregida = frappe.copy_doc(si)
+		corregida.update({"docstatus": 0, "amended_from": si.name, **valores})
+		corregida.insert()
+		corregida.submit()
+		frappe.db.commit()
+		corregida.reload()
+		return corregida
 
 	def test_no_se_cancela_un_dte_procesado(self):
 		si = self.validada()
@@ -303,3 +324,101 @@ class TestAlValidar(PruebaFactura):
 		self.assertIn("NO admitida", impresion.texto_chrome("140.0.1.2"))
 		self.assertIn("No se encontró", impresion.texto_chrome(None))
 		self.assertRegex(impresion.version_chrome() or "", r"^\d+\.\d+\.\d+\.\d+$")
+
+
+class TestCopiaExternaYEntrega(PruebaFactura):
+	"""Copia externa con un S3 simulado (moto), PDF que no se genera y la caja sin rol DTE."""
+
+	@contextmanager
+	def s3(self):
+		import boto3
+		from moto import mock_aws
+
+		with mock_aws():
+			cliente = boto3.client("s3", region_name="us-east-1")
+			cliente.create_bucket(Bucket="dte-prueba")
+			frappe.db.set_value("Emisor DTE", EMPRESA, {"copia_externa": "Almacenamiento compatible con S3",
+				"s3_bucket": "dte-prueba", "bitacora_externa": None})
+			with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
+				yield cliente
+
+	def test_correccion_y_bitacora_en_la_copia_externa(self):
+		with self.s3() as cliente:
+			si = self.validada()
+			with mh(Recepcion("RECHAZADO", "020", "[resumen.totalPagar] CALCULO INCORRECTO")):
+				emision.emitir(si.dte)
+			conservacion.copiar(si.dte)
+			corregida = TestPuntaAPunta.corregir(self, si)
+			with mh():
+				emision.emitir(corregida.dte)
+			entrega.generar_y_entregar(corregida.dte)
+			conservacion.copiar(corregida.dte)
+			filas = frappe.get_all("DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "copia", "clave"])
+			self.assertEqual({f.copia for f in filas}, {"Copiado"}, filas)
+			claves = {f.nombre: f.clave for f in filas}
+			# El firmado rechazado ya estaba copiado con el nombre original: conserva esa ruta; el nuevo usa otra.
+			self.assertTrue(claves[f"{corregida.dte}-rechazado-1.jws"].endswith(f"/{corregida.dte}.jws"))
+			self.assertTrue(claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}-2.jws"))
+			for f in filas:
+				cliente.head_object(Bucket="dte-prueba", Key=f.clave)
+			self.assertTrue(frappe.db.get_value("Emisor DTE", EMPRESA, "ultima_copia"))
+
+			# Bitácora de hoy (como día cerrado), copiada una sola vez y comparada con su copia.
+			hoy = bitacora.ahora_sv().date()
+			nit = conservacion.conexion.solo_digitos(frappe.db.get_value("Company", EMPRESA, "tax_id"))
+			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy)
+			clave = conservacion.reglas.ruta_bitacora(nit, hoy)
+			cliente.head_object(Bucket="dte-prueba", Key=clave)
+			self.assertEqual(json.loads(frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa"))["empresa"]["copiada"],
+				str(hoy))
+			self.assertEqual(bitacora.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
+			cliente.put_object(Bucket="dte-prueba", Key=clave, Body=b"alterada", Metadata={"sha256": "0" * 64})
+			frappe.db.set_value("Emisor DTE", EMPRESA, "bitacora_externa", json.dumps({"empresa": {"copiada": str(hoy)}}))
+			self.assertEqual(bitacora.verificar_todo(EMPRESA).get("copia_externa"), [clave])
+			conservacion.verificacion_diaria()  # con archivos copiados: lee una muestra sin caerse
+
+	def test_pdf_que_no_se_genera_queda_a_la_vista_y_se_reintenta(self):
+		si = self.validada()
+		with mh():
+			emision.emitir(si.dte)
+		with patch.object(entrega.representacion, "generar", side_effect=RuntimeError("Printing failed")):
+			entrega.generar_y_entregar(si.dte)
+			entrega.generar_y_entregar(si.dte)
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado_entrega"), "Sin representación gráfica")
+		avisos = frappe.get_all("Notification Log", filters={"subject": ["like", "[DTE-RG-01]%"]}, pluck="for_user")
+		self.assertEqual(len(avisos), len(set(avisos)))  # una vez por persona
+		self.assertTrue(avisos)
+		encolados = []
+		frappe.db.set_value("DTE", si.dte, "modified", frappe.utils.add_to_date(None, minutes=-10), update_modified=False)
+		with patch.object(entrega.frappe, "enqueue", lambda *a, **kw: encolados.append(kw["nombre"])):
+			entrega.reintentar_representaciones()
+		self.assertEqual(encolados, [si.dte])
+		entrega.generar_y_entregar(si.dte)
+		self.assertTrue(conservacion._fila(si.dte, f"{si.dte}.pdf"))
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado_entrega"), "Pendiente de envío")
+
+	def test_la_caja_imprime_el_dte_sin_abrir_el_registro(self):
+		si = self.validada()
+		with mh():
+			emision.emitir(si.dte)
+		entrega.generar_y_entregar(si.dte)
+		cajero = "cajero.dte@example.com"
+		if not frappe.db.exists("User", cajero):
+			frappe.get_doc({"doctype": "User", "email": cajero, "first_name": "Cajero", "send_welcome_email": 0}).insert()
+		frappe.get_doc("User", cajero).add_roles("Accounts User", "Sales User", "Stock User")
+		frappe.db.commit()
+		archivo = frappe.get_doc("File", {"attached_to_doctype": "DTE", "attached_to_name": si.dte,
+			"file_name": f"{si.dte}.pdf"})
+		frappe.set_user(cajero)
+		try:
+			self.assertFalse(frappe.has_permission("DTE", "read", si.dte))
+			self.assertEqual(entrega.del_documento(si.doctype, si.name).estado, "Procesado")
+			entrega.imprimir(si.dte)
+			self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
+		finally:
+			frappe.set_user("Administrator")
+		# Nadie baja el archivo por su dirección directa, que no revisa el hash (DTE-ARCH-03).
+		from types import SimpleNamespace
+
+		with patch.object(frappe.local, "request", SimpleNamespace(path=archivo.file_url), create=True):
+			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)

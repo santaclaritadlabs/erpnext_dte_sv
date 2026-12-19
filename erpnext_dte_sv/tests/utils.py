@@ -115,6 +115,8 @@ def limpiar():
 		"Tipo DTE Emisor", "Emisor DTE"):
 		frappe.db.delete(dt)
 	frappe.db.delete("__Auth", {"doctype": "Emisor DTE"})
+	# Los avisos se envían una vez por causa en 24 horas: cada prueba empieza sin los de la anterior.
+	frappe.db.delete("Notification Log", {"type": "Alert"})
 	for dt in ("DTE Archivo", "DTE Observacion", "DTE"):
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": "DTE"})
