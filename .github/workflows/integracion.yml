@@ -1,0 +1,65 @@
+# Pruebas de integración en cada PR: instalan el conector en un sitio de Frappe con ERPNext y corren sus pruebas.
+name: Pruebas de integración
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integracion-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integracion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Instalar el cliente de MariaDB
+        run: sudo apt-get update && sudo apt-get install -y mariadb-client
+      - name: Crear el banco
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" --frappe-branch version-16 ~/frappe-bench
+      - name: Instalar ERPNext y el conector
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench get-app --skip-assets --branch version-16 erpnext
+          bench get-app --skip-assets erpnext_dte_sv "$GITHUB_WORKSPACE"
+          bench setup requirements --dev
+          bench new-site --db-root-password root --admin-password admin test_site
+          bench --site test_site install-app erpnext erpnext_dte_sv
+          bench build
+        env:
+          CI: "Yes"
+      - name: Correr las pruebas
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site set-config allow_tests true
+          bench --site test_site run-tests --app erpnext_dte_sv
