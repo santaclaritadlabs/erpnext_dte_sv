@@ -274,13 +274,19 @@ def regenerar(nombre, motivo):
 	if not motivo:
 		frappe.throw("Escribe el motivo: queda en la bitácora.")
 	anterior = conservacion.entregar(nombre, _pdf(nombre), "regenerar") if _tiene_pdf(nombre) else None
-	contenido = representacion.generar(nombre)
+	# Con los ajustes actuales del punto de venta, para poder corregir un ticket que salió cortado (NCT 11.3.1).
+	dte = frappe.db.get_value(DT, nombre, ["empresa", "punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True)
+	ajustes_antes = representacion.ajustes_de(dte)
+	ajustes = representacion.ajustes_del_punto_de_venta(dte.punto_de_venta) if dte.punto_de_venta else ajustes_antes
+	contenido = representacion.generar(nombre, ajustes)
 	if anterior is not None:
 		conservacion.renombrar_anterior(nombre, _pdf(nombre), "anterior")
 	h = conservacion.guardar(nombre, _pdf(nombre), contenido)
-	empresa = frappe.db.get_value(DT, nombre, "empresa")
-	bitacora.anotar("Representación gráfica", empresa=empresa, dte=nombre, detalle={
-		"motivo": motivo, "hash_anterior": anterior and conservacion.sha256(anterior), "archivos": {_pdf(nombre): h}})
+	if ajustes != ajustes_antes:
+		escribir(nombre, **ajustes)
+	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, detalle={
+		"motivo": motivo, "hash_anterior": anterior and conservacion.sha256(anterior), "archivos": {_pdf(nombre): h},
+		"ajustes_anteriores": ajustes_antes, "ajustes": ajustes})
 	if anterior is None:
 		frappe.db.commit()
 		generar_y_entregar(nombre)  # primera representación: también se entrega
