@@ -87,10 +87,6 @@ MSG_LLAVE_02 = (
 	"[DTE-LLAVE-02] La protección de las credenciales es «Ninguna» y nadie aceptó el riesgo. El técnico "
 	"(System Manager) marca «Acepto este riesgo» en el Emisor DTE o elige otra protección."
 )
-ADVERTENCIA_NINGUNA = (
-	"Una copia completa de este sitio permite descifrar las credenciales del MH. Cifra las copias de respaldo "
-	"y limita quién puede descargarlas."
-)
 
 
 def msg_llave_01(empresa):
@@ -143,10 +139,6 @@ def aviso_riesgo_aceptado(usuario, empresa):
 		"llave del sitio, y una copia completa del sitio basta para descifrarlas. Esa aceptación debe estar "
 		"respaldada por escrito por quien decide en la empresa. Si no esperabas este cambio, revísalo con él."
 	)
-
-
-def b64(datos):
-	return base64.b64encode(datos).decode()
 
 
 # --- Sitio autorizado ---

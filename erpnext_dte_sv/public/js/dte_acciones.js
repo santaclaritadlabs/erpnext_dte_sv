@@ -38,3 +38,11 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 		frm.add_custom_button(rotulo, accion, grupo_propio || grupo);
 	});
 };
+
+// El mismo botón en el Emisor DTE y en la Contingencia DTE.
+erpnext_dte_sv.boton_terminar_contingencia = function (frm, nombre, grupo) {
+	frm.add_custom_button("Terminar contingencia", () =>
+		frappe.confirm("Los DTE emitidos en contingencia se informarán al MH con el evento y los lotes. ¿Terminarla?",
+			() => frappe.xcall("erpnext_dte_sv.contingencia.terminar_contingencia", { nombre }).then(() => frm.reload_doc())),
+	grupo);
+};

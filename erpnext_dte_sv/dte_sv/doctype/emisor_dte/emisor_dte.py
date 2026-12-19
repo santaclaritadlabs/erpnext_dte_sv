@@ -111,10 +111,10 @@ class EmisorDTE(Document):
 		self._credenciales(antes)
 		if self.ambiente != (antes.ambiente if antes else "Pruebas") and not self._completas(self.ambiente):
 			frappe.throw(reglas.error_ambiente_sin_credenciales(self.ambiente))
-		self._entrega_c(antes)
+		self._validar_ajustes(antes)
 
-	def _entrega_c(self, antes):
-		"""Campos de la parte (c): color, espera, moneda, copia externa y resumen diario."""
+	def _validar_ajustes(self, antes):
+		"""Color, espera, moneda, copia externa y resumen diario."""
 		datos.error(archivo.error_color(self.color_rg))
 		minima, maxima = conexion.ESPERA_POR_OMISION, conexion.ESPERA_MAXIMA
 		if not minima <= (self.espera_mh or minima) <= maxima:
@@ -337,4 +337,5 @@ class EmisorDTE(Document):
 @frappe.whitelist()
 def filas_propuestas():
 	"""Filas con las que viene un emisor nuevo: la factura desde el documento de las ventas de caja."""
+	frappe.has_permission("Emisor DTE", "create", throw=True)
 	return [{"tipo_documento": t, "doctype_origen": d} for t, d in reglas.filas_propuestas(datos.doc_ventas_caja())]

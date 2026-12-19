@@ -39,9 +39,7 @@ frappe.ui.form.on("Contingencia DTE", {
 		});
 		if (!admin) return;
 		if (d.como === "Manual" && d.estado === "Activa") {
-			frm.add_custom_button("Terminar contingencia", () =>
-				frappe.confirm("¿Terminar la contingencia?", () => frappe.xcall(`${M}.terminar_contingencia`, { nombre: d.name })
-					.then(() => frm.reload_doc())));
+			erpnext_dte_sv.boton_terminar_contingencia(frm, d.name);
 			frm.add_custom_button("Cambiar «Hasta»", () =>
 				frappe.prompt({ fieldname: "hasta", fieldtype: "Datetime", label: "Hasta", default: d.hasta,
 					description: "Después de esta hora termina sola, en cuanto el MH responde. Vacío: sigue hasta que usted la termine." },
