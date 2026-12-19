@@ -127,8 +127,7 @@ def verificar_todo(empresa, usuario=None, completa=False):
 		rota = verificar(cadena, completa)
 		resultado[cadena] = rota
 		if rota:
-			texto = (f"DTE-BIT-01: La bitácora de {cadena} no coincide desde la línea {rota}: una línea se cambió, se borró "
-				"o falta. Informe al técnico y a quien decide en la empresa.")
+			texto = reglas.msg_bit_01(cadena, rota)
 			datos.avisar(datos.tecnicos(), texto, texto, "Emisor DTE", empresa)
 			datos.avisar(datos.administradores(), texto, texto, "Emisor DTE", empresa)
 	from erpnext_dte_sv import conservacion
@@ -165,8 +164,7 @@ def verificar_y_avisar(empresa, usuario):
 	frappe.db.commit()
 	rotas = [f"{c}: desde la línea {n}" for c, n in resultado.items() if n and c != "copia_externa"]
 	rotas += [f"copia externa distinta: {', '.join(resultado['copia_externa'])}"] if resultado.get("copia_externa") else []
-	texto = (f"DTE-BIT-01: la bitácora de {empresa} no coincide. {'; '.join(rotas)}" if rotas else
-		f"La bitácora de {empresa} coincide: ninguna línea se cambió ni se borró.")
+	texto = reglas.msg_verificacion(empresa, rotas)
 	datos.avisar([usuario], f"Verificación de la bitácora de {empresa} ({ahora_sv():%d/%m/%Y %H:%M})", texto,
 		"Emisor DTE", empresa)
 	frappe.db.commit()

@@ -199,3 +199,14 @@ def modelo(archivo_dte, nombres):
 		"total": _monto(r["totalPagar"]),
 		"url": url_consulta(ident),
 	}
+
+
+def msg_rg_01(nombre, motivo):
+	return (f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
+		"Procesado y el conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el Chrome "
+		"que genera los PDF.")
+
+
+def msg_ent_01(nombre, correo, motivo):
+	return (f"DTE-ENT-01: No se pudo enviar el DTE {nombre} a {correo}: {motivo[:300]}. El DTE sigue "
+		"Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».")

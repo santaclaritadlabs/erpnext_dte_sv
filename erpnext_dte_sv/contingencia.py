@@ -554,8 +554,7 @@ def _armar_evento(nombre, pdv, codigos, codigo):
 		inicio, fin, _tipo(c.tipo_contingencia), c.motivo)
 	problemas = rc.problemas_evento(documento)
 	if problemas:
-		frappe.throw("DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: " + "; ".join(
-			f"{r}: {p}" for r, p in problemas[:5]))
+		frappe.throw(rc.msg_json_01_evento(problemas))
 	return c, establecimiento, documento
 
 

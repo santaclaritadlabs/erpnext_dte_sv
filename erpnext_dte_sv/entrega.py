@@ -154,9 +154,7 @@ def _sin_representacion(dte, nombre, motivo):
 	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario=CONECTOR,
 		detalle={"error": motivo[:500]})
 	if dte.estado_entrega != SIN_RG:
-		texto = (f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
-			"Procesado y el conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el Chrome "
-			"que genera los PDF.")
+		texto = reglas_rg.msg_rg_01(nombre, motivo)
 		datos.avisar(sorted(set(datos.administradores()) | set(datos.tecnicos())), f"[DTE-RG-01] DTE {nombre} sin PDF",
 			texto, DT, nombre)
 	frappe.db.commit()
@@ -177,8 +175,7 @@ def _fallo(d, motivo):
 	escribir(d.name, estado_entrega=ERROR, fecha_entrega=now_datetime())
 	bitacora.anotar("Entrega", empresa=d.empresa, dte=d.name, resultado="Error", usuario="Administrator",
 		detalle={"medio": "correo", "destinatario": d.correo_receptor, "error": motivo[:500]})
-	texto = (f"DTE-ENT-01: No se pudo enviar el DTE {d.name} a {d.correo_receptor}: {motivo[:300]}. El DTE sigue "
-		"Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».")
+	texto = reglas_rg.msg_ent_01(d.name, d.correo_receptor, motivo)
 	usuarios = set(datos.administradores())
 	quien = frappe.db.get_value(DT, d.name, "validado_por")
 	if quien and frappe.db.get_value("User", quien, "enabled") and quien not in ("Administrator", "Guest"):

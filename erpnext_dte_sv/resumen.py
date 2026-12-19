@@ -8,6 +8,7 @@ from markupsafe import escape
 
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
+from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
 from erpnext_dte_sv.reglas.estados import CONECTOR, ESTADOS
 
 EMISOR = "Emisor DTE"
@@ -68,8 +69,7 @@ def enviar_resumenes():
 		except Exception as error:
 			frappe.db.rollback()
 			if ahora.hour >= 23:
-				texto = (f"DTE-BIT-02: El resumen diario de integridad de {e.name} del {ayer:%d/%m/%Y} no se pudo enviar en "
-					f"todo el día ({str(error)[:200]}). Revise la cuenta de correo de salida de la empresa.")
+				texto = reglas_bitacora.msg_bit_02(e.name, ayer, error)
 				datos.avisar(datos.tecnicos(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
 				datos.avisar(datos.administradores(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
 				bitacora.anotar("Resumen diario", e.name, resultado="Error", usuario=CONECTOR,

@@ -42,7 +42,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import fe, validacion
+from erpnext_dte_sv.reglas import factura, fe, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, plural
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
@@ -76,8 +76,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 def desde_copia(copia, ident):
 	"""(documento, bytes) desde la copia tomada al validar la factura, con la identificación de la emisión."""
 	if not copia:
-		frappe.throw("DTE-JSON-01: El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
-			"y corrígela (amend) para que el conector tome una copia nueva.", lectura.FaltaDato, title="Facturación electrónica (MH)")
+		frappe.throw(fe.SIN_COPIA_AL_EMITIR, lectura.FaltaDato, title="Facturación electrónica (MH)")
 	documento = fe.leer(copia)
 	documento["identificacion"].update(ident)
 	contenido = fe.compacto(documento)
@@ -150,8 +149,7 @@ def poner_retencion(inv):
 	if monto:
 		cuenta = frappe.db.get_value("Emisor DTE", inv.company, "cuenta_iva_retenido")
 		if not cuenta:
-			frappe.throw("DTE-JSON-01: El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por "
-				"clientes» del Emisor DTE. Pide al técnico que la configure.", title="Facturación electrónica (MH)")
+			frappe.throw(fe.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
 		inv.append("taxes", {"charge_type": "Actual", "account_head": cuenta, "description": ROTULO_RETENCION,
 			"tax_amount": -monto, "cost_center": inv.get("cost_center") or frappe.get_cached_value("Company",
 				inv.company, "cost_center")})
@@ -227,7 +225,7 @@ def al_validar(inv):
 def _copia(inv):
 	copia = inv.flags.dte_documento_validado
 	if not copia:
-		frappe.throw("DTE-JSON-01: No se tomó la copia de los datos del DTE al validar la factura.", lectura.FaltaDato)
+		frappe.throw(fe.SIN_COPIA_AL_VALIDAR, lectura.FaltaDato)
 	return copia
 
 
@@ -267,14 +265,9 @@ def encolar(nombre):
 
 def antes_de_cancelar(inv):
 	estado = inv.get("dte") and frappe.db.get_value(DT, inv.dte, "estado")
-	if estado == TRANSMITIENDO:
-		frappe.throw("DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la respuesta o "
-			"pide a un administrador DTE que lo consulte en el MH.")
-	if estado == CONTINGENCIA:
-		frappe.throw("DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. No se "
-			"cancela: cuando tenga sello del MH, se invalida.")
-	if estado == PROCESADO:
-		frappe.throw("DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.")
+	error = factura.error_al_cancelar(estado)
+	if error:
+		frappe.throw(error)
 
 
 def al_cancelar(inv):
@@ -555,12 +548,12 @@ def revisar_cierre_de_caja(doc, method=None):
 	ventas = [("POS Invoice", r.pos_invoice) for r in doc.get("pos_invoices") or [] if r.get("pos_invoice")]
 	ventas += [("Sales Invoice", r.sales_invoice) for r in doc.get("sales_invoices") or [] if r.get("sales_invoice")]
 	bloquean, esperan = [], []
-	for tipo, factura in ventas:
-		dte = frappe.db.get_value(DT, {"documento_tipo": tipo, "documento": factura},
+	for tipo, venta in ventas:
+		dte = frappe.db.get_value(DT, {"documento_tipo": tipo, "documento": venta},
 			["estado", "motivo_espera", "descripcion_msg"], as_dict=True, order_by="creation desc")
 		if not dte:
 			continue
-		enlace = f'<a href="/app/{frappe.scrub(tipo).replace("_", "-")}/{factura}">{factura}</a>'
+		enlace = f'<a href="/app/{frappe.scrub(tipo).replace("_", "-")}/{venta}">{venta}</a>'
 		if dte.estado == RECHAZADO:
 			bloquean.append(f"{enlace} (Rechazado: {frappe.utils.escape_html(dte.descripcion_msg or 'ver el DTE')})")
 		elif dte.estado == PENDIENTE and dte.motivo_espera == "DTE-FECHA-02":
@@ -568,9 +561,7 @@ def revisar_cierre_de_caja(doc, method=None):
 		elif dte.estado in (PENDIENTE, TRANSMITIENDO, CONTINGENCIA):
 			esperan.append(enlace)
 	if bloquean:
-		frappe.throw("DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
-			f"{', '.join(bloquean)}. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a "
-			"registrarla. Después cierra la caja.", title="Cierre de caja")
+		frappe.throw(factura.msg_caja_05(bloquean), title="Cierre de caja")
 	if esperan:
 		datos.aviso(f"Estas ventas todavía esperan la respuesta del MH (algunas pueden estar en contingencia, con el DTE ya "
 			f"entregado sin sello): {', '.join(esperan)}. Se resolverán solas; si alguna termina rechazada, habrá que cancelar "

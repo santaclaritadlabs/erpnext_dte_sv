@@ -93,17 +93,7 @@ def test_los_modulos_no_se_importan_en_circulo():
 
 
 # (archivo, código) de los mensajes que todavía están fuera de reglas/
-MENSAJES_HEREDADOS = {
-	("bitacora", "DTE-BIT-01"),
-	("conservacion", "DTE-ARCH-01"), ("conservacion", "DTE-ARCH-02"), ("conservacion", "DTE-ARCH-03"),
-	("contingencia", "DTE-JSON-01"),
-	("dte_sv.doctype.emisor_dte.emisor_dte", "DTE-EMISOR-07"),
-	("emision", "DTE-CAJA-05"), ("emision", "DTE-JSON-01"), ("emision", "DTE-ORIGEN-01"), ("emision", "DTE-ORIGEN-02"),
-	("transmision", "DTE-TX-01"), ("transmision", "DTE-TX-02"),
-	("entrega", "DTE-ENT-01"), ("entrega", "DTE-RG-01"),
-	("lectura", "DTE-JSON-01"),
-	("resumen", "DTE-BIT-02"),
-}
+MENSAJES_HEREDADOS = set()
 
 
 def test_los_mensajes_con_codigo_estan_en_reglas():

@@ -13,7 +13,16 @@ from pathlib import Path
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, bitacora, fe, respuesta, validacion
+from erpnext_dte_sv.reglas import (
+	archivo,
+	bitacora,
+	configuracion,
+	estados,
+	factura,
+	fe,
+	respuesta,
+	validacion,
+)
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
@@ -161,6 +170,19 @@ def salidas():
 		"evento": [rc.ya_lo_tenia({"mensaje": "Ya existe envento para codigo generacion: ab-1"}, "AB-1"),
 			rc.ya_lo_tenia({"mensaje": "Ya existe", "observaciones": ["otro AB-2"]}, "AB-1"),
 			rc.observaciones_evento({"mensaje": "M", "observaciones": [" ", "O", 3]}), rc.observaciones_evento("texto")],
+	}
+	s["mensajes"] = {
+		"rg_01": rg.msg_rg_01("COD", "m" * 301), "ent_01": rg.msg_ent_01("COD", "a@b.c", "m"),
+		"bit_01": bitacora.msg_bit_01("EMPRESA", 7), "bit_02": bitacora.msg_bit_02("EMPRESA", HOY, "e" * 201),
+		"verificacion": [bitacora.msg_verificacion("EMPRESA", ["EMPRESA: desde la línea 7", "x"]),
+			bitacora.msg_verificacion("EMPRESA", [])],
+		"tx_01": respuesta.msg_tx_01("COD", "s"), "tx_02": respuesta.msg_tx_02("COD", "m", ahora),
+		"arch": [archivo.msg_arch_01(3, "EMPRESA"), archivo.msg_arch_02("a.json", "COD"), archivo.msg_arch_02_bitacora("clave"),
+			archivo.msg_arch_03("a.json", "COD")],
+		"json_01": [rc.msg_json_01_evento([(f"r{i}", "p") for i in range(6)]), fe.SIN_COPIA_AL_EMITIR, fe.SIN_COPIA_AL_VALIDAR,
+			fe.SIN_CUENTA_DE_RETENCION, fe.IVA_SOBRE_EL_NETO],
+		"cancelar": {e: factura.error_al_cancelar(e) for e in estados.ESTADOS},
+		"caja_05": factura.msg_caja_05(["A", "B"]), "emisor_07": configuracion.MSG_EMISOR_07,
 	}
 	return s
 

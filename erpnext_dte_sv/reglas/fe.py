@@ -504,3 +504,16 @@ def error_tope_fuera_de_rango(impresion, tope):
 	if impresion == TICKET and not 1 <= tope <= TOPE_TICKET_MAXIMO:
 		return f"El máximo de ítems por venta va de 1 a {TOPE_TICKET_MAXIMO}."
 	return None
+
+
+def msg_json_01(texto):
+	"""DTE-JSON-01: a la factura le falta un dato o tiene uno que el DTE no admite."""
+	return f"DTE-JSON-01: {texto}"
+
+
+SIN_COPIA_AL_EMITIR = msg_json_01("El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
+	"y corrígela (amend) para que el conector tome una copia nueva.")
+SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar la factura.")
+SIN_CUENTA_DE_RETENCION = msg_json_01("El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por "
+	"clientes» del Emisor DTE. Pide al técnico que la configure.")
+IVA_SOBRE_EL_NETO = msg_json_01("La fila de IVA tiene que calcularse sobre el total neto (On Net Total).")
