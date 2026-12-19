@@ -256,7 +256,7 @@ def crear(inv, ahora, documento=None, copia=None):
 
 def encolar(nombre):
 	frappe.enqueue("erpnext_dte_sv.emision.emitir", queue="default", job_id=f"dte-emitir-{nombre}", deduplicate=True,
-		timeout=300, nombre=nombre)
+		timeout=resp.TIEMPO_DE_EMISION, nombre=nombre)
 
 
 # --- Cancelar ---
