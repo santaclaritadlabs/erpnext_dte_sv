@@ -31,13 +31,13 @@ def _pdf(nombre, sufijo=""):
 
 
 def _tiene_pdf(nombre, sufijo=""):
-	return bool(conservacion._fila(nombre, _pdf(nombre, sufijo)))
+	return conservacion.existe(nombre, _pdf(nombre, sufijo))
 
 
 def _archivo_sin_sello(nombre, empresa):
 	"""<código>-sin-sello.json: el JSON firmado vigente con firmaElectronica y selloRecibido null."""
 	archivo = f"{nombre}{SIN_SELLO}.json"
-	if conservacion._fila(nombre, archivo):
+	if conservacion.existe(nombre, archivo):
 		return
 	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
 	contenido = json.dumps(resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
@@ -79,7 +79,7 @@ def _nota(dte):
 	if dte.estado == CONTINGENCIA:
 		return rc.NOTA_SIN_SELLO
 	if dte.contingencia:
-		vigente_original = dte.documento_vigente == "Original" and conservacion._fila(dte.name,
+		vigente_original = dte.documento_vigente == "Original" and conservacion.existe(dte.name,
 			f"{dte.name}-contingencia.jws")
 		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
 	anterior = frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
