@@ -17,7 +17,7 @@
 <p class="lead">Para firmar y transmitir DTE, el conector necesita credenciales que solo el Ministerio de Hacienda (MH) entrega. Esta página explica qué es cada una, dónde se obtiene en el portal del MH, quién la carga en ERPNext y qué hacer cuando cambia.</p>
 <p>Intervienen dos personas (ver <a href="instalacion.html#quien-configura">Quién configura</a>):</p>
 <ul>
-<li>El <strong>administrador DTE</strong> de la empresa, por ejemplo el contador, obtiene las credenciales en el portal del MH, porque se entra con el acceso de la empresa a los Servicios en Línea de la DGII. Después de la puesta en marcha, también carga en el conector el certificado renovado y la contraseña nueva de la API cuando cambian.</li>
+<li>El <strong>contador</strong> de la empresa, o quien tenga el acceso de la empresa a los Servicios en Línea de la DGII, obtiene las credenciales en el portal del MH, porque se entra con ese acceso. También tramita ahí el certificado renovado y la contraseña nueva de la API cuando cambian. Después de la puesta en marcha, quien tenga en ERPNext el rol Administrador DTE, a menudo el mismo contador, los carga en el conector. Administrador DTE es un rol del conector, no un puesto de la empresa.</li>
 <li>El <strong>técnico</strong> (rol System Manager) las carga en el Emisor DTE en la puesta en marcha, prueba la conexión y cambia el ambiente a producción.</li>
 </ul>
 <p>En una empresa pequeña, una misma persona puede hacer los dos papeles; entonces se salta la entrega de credenciales del paso 5. Los pasos sirven igual para una persona natural o jurídica, en cualquier tipo de despliegue de ERPNext.</p>
@@ -28,9 +28,9 @@
 <thead><tr><th>Dato en el conector</th><th>Qué es</th><th>De dónde sale</th></tr></thead>
 <tbody>
 <tr><td>Usuario de la API</td><td>El NIT de la empresa, sin guiones. Con él se identifica ante el servicio de transmisión del MH.</td><td>No se escribe: el conector lo toma del NIT de la empresa en ERPNext.</td></tr>
-<tr><td>Contraseña de la API</td><td>La contraseña con la que el conector inicia sesión en el servicio de transmisión. El MH responde con un permiso temporal (token) que el conector usa para enviar los DTE.</td><td>La crea el Administrador DTE en el paso 3 del acreditamiento, en el recuadro «Sistema integrado · Credenciales de acceso API» (ver <a href="#obtener">sección 3</a>).</td></tr>
+<tr><td>Contraseña de la API</td><td>La contraseña con la que el conector inicia sesión en el servicio de transmisión. El MH responde con un permiso temporal (token) que el conector usa para enviar los DTE.</td><td>La crea el contador en el paso 3 del acreditamiento, en el recuadro «Sistema integrado · Credenciales de acceso API» (ver <a href="#obtener">sección 3</a>).</td></tr>
 <tr><td>Certificado de firma (archivo <code>.crt</code>)</td><td>El archivo que el MH genera para el NIT de la empresa. Contiene la llave privada con la que el conector firma cada DTE; el MH comprueba esa firma al recibirlo. La llave va <strong>sin cifrar</strong> dentro del archivo: quien tenga el <code>.crt</code> puede firmar en nombre de la empresa.</td><td>Se descarga al final del acreditamiento con «Descargar Certificados». Se llama <code>Certificado_&lt;NIT&gt;.crt</code>.</td></tr>
-<tr><td>Contraseña de la llave privada</td><td>La contraseña que la empresa asignó al certificado al generarlo. El MH la llama «Clave privada certificado firma simple». No descifra la llave: el archivo guarda una huella de la contraseña, y el conector, igual que el firmador oficial del MH, se niega a firmar si la contraseña no corresponde.</td><td>La crea el Administrador DTE en el paso 2 del acreditamiento, al generar el certificado.</td></tr>
+<tr><td>Contraseña de la llave privada</td><td>La contraseña que la empresa asignó al certificado al generarlo. El MH la llama «Clave privada certificado firma simple». No descifra la llave: el archivo guarda una huella de la contraseña, y el conector, igual que el firmador oficial del MH, se niega a firmar si la contraseña no corresponde.</td><td>La crea el contador en el paso 2 del acreditamiento, al generar el certificado.</td></tr>
 </tbody>
 </table>
 
@@ -92,7 +92,7 @@
 <p>Con «Finalizar» termina el acreditamiento de pruebas.</p>
 
 <h3>Paso 5. Entregar las credenciales y cargarlas en el conector</h3>
-<p>En la puesta en marcha, el administrador DTE entrega al técnico el archivo <code>Certificado_&lt;NIT&gt;.crt</code>, la clave privada y la contraseña de la API, por un medio seguro: un gestor de contraseñas compartido o una carpeta con acceso restringido, nunca por correo ni por chat. El técnico, en el Emisor DTE de la empresa, sección «Credenciales de pruebas»:</p>
+<p>En la puesta en marcha, el contador entrega al técnico el archivo <code>Certificado_&lt;NIT&gt;.crt</code>, la clave privada y la contraseña de la API, por un medio seguro: un gestor de contraseñas compartido o una carpeta con acceso restringido, nunca por correo ni por chat. El técnico, en el Emisor DTE de la empresa, sección «Credenciales de pruebas»:</p>
 <ol>
 <li>En «Contraseña de la API del MH», la contraseña del paso 3.</li>
 <li>En «Certificado de firma», el archivo <code>.crt</code> del paso 4.</li>
@@ -103,9 +103,9 @@
 <p>El conector cifra las contraseñas y el certificado y borra el archivo subido. Después, nadie las puede leer en ERPNext, ni siquiera el System Manager: quien necesite consultarlas las busca donde la empresa las guardó. Detalle en <a href="instalacion.html#certificado">Qué se comprueba del certificado</a> y <a href="instalacion.html#probar-conexion">Probar conexión</a>.</p>
 
 <h2 id="produccion">4. Obtener las credenciales de producción</h2>
-<p>Cuando la empresa completa las pruebas mínimas, el administrador DTE pide la autorización como emisor desde el Sitio de Emisores DTE, en el ambiente de pruebas, con la opción «Solicitar Autorización». Con la autorización aprobada:</p>
+<p>Cuando la empresa completa las pruebas mínimas, el contador pide la autorización como emisor desde el Sitio de Emisores DTE, en el ambiente de pruebas, con la opción «Solicitar Autorización». Con la autorización aprobada:</p>
 <ol>
-<li>El administrador DTE entra al Sitio de Emisores DTE eligiendo <strong>«Ambiente productivo»</strong> y repite el acreditamiento completo (pasos 1 a 4 de la sección anterior). Se crean un certificado nuevo, sus dos claves y una contraseña de API nueva, propios de producción.</li>
+<li>El contador entra al Sitio de Emisores DTE eligiendo <strong>«Ambiente productivo»</strong> y repite el acreditamiento completo (pasos 1 a 4 de la sección anterior). Se crean un certificado nuevo, sus dos claves y una contraseña de API nueva, propios de producción.</li>
 <li>Los entrega al técnico como en el paso 5.</li>
 <li>El técnico los carga en la sección «Credenciales de producción» del Emisor DTE y guarda.</li>
 <li>Antes de cambiar el ambiente, pulsa «Probar conexión» y elige <strong>Producción</strong>. Así comprueba las credenciales de producción mientras la empresa sigue en pruebas.</li>
@@ -113,7 +113,7 @@
 </ol>
 
 <h2 id="cambios">5. Cuando una credencial cambia</h2>
-<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, el administrador DTE o el técnico escribe el dato nuevo en la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y pulsa «Probar conexión». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
+<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, escribe el dato nuevo en la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y pulsa «Probar conexión». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
 <table>
 <thead><tr><th>Situación</th><th>Qué hacer en el portal del MH</th><th>Qué actualizar en el conector</th></tr></thead>
 <tbody>
@@ -133,7 +133,7 @@
 <li><strong>El archivo <code>.crt</code> es tan delicado como una contraseña.</strong> La llave privada va sin cifrar dentro de él, y el archivo basta para firmar. Después de cargarlo en el conector, se guarda el original en un lugar con acceso restringido, fuera del sitio, porque se necesita si se pierde la llave de la protección adicional, y se borran las demás copias: correos, descargas y carpetas compartidas.</li>
 <li>Las contraseñas se anotan en un gestor de contraseñas de la empresa, no en hojas de cálculo ni en mensajes.</li>
 <li>El técnico que las recibe para la puesta en marcha maneja datos confidenciales de la empresa: conviene un acuerdo de confidencialidad.</li>
-<li>La contraseña de Servicios en Línea de la DGII no se entrega al técnico: el portal del MH lo usa el administrador DTE o quien tenga ese acceso en la empresa.</li>
+<li>La contraseña de Servicios en Línea de la DGII no se entrega al técnico: el portal del MH lo usa el contador o quien tenga ese acceso en la empresa.</li>
 <li>Si una persona que conocía las credenciales deja la empresa, se cambian (sección 5).</li>
 </ul>
 
