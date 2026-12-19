@@ -100,3 +100,23 @@ def error_color(color):
 def iniciales(nombre):
 	palabras = [p for p in re.split(r"\W+", nombre or "") if p]
 	return "".join(p[0] for p in palabras[:2]).upper() or "?"
+
+
+def msg_arch_01(cantidad, empresa):
+	return (f"DTE-ARCH-01: {cantidad} archivos de DTE de {empresa} llevan más de 24 horas sin poder copiarse al "
+		"archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE.")
+
+
+def msg_arch_02(archivo, dte):
+	return (f"DTE-ARCH-02: El archivo {archivo} del DTE {dte} no coincide con su copia o con su hash registrado. "
+		"Revise cuál de los dos cambió y restaure el original.")
+
+
+def msg_arch_02_bitacora(clave):
+	return (f"DTE-ARCH-02: La copia externa de la bitácora {clave} no coincide con la bitácora del sitio. "
+		"Revise cuál de las dos cambió.")
+
+
+def msg_arch_03(archivo, dte):
+	return (f"DTE-ARCH-03: El archivo {archivo} del DTE {dte} cambió después de guardarse y no se entrega, para no dar "
+		"un documento alterado. Pida al técnico que lo restaure desde la copia externa.")

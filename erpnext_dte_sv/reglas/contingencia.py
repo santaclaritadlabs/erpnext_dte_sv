@@ -432,3 +432,8 @@ def msg_cont_12(ultima):
 	cuando = f"desde el {fecha(ultima)}" if ultima else "nunca"
 	return (f"DTE-CONT-12: La revisión periódica no corre {cuando} y hay una contingencia abierta: nadie prueba la "
 		"conexión con el MH ni vigila los plazos. Revise que el programador de Frappe esté activo.")
+
+
+def msg_json_01_evento(problemas):
+	return "DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: " + "; ".join(
+		f"{r}: {p}" for r, p in problemas[:5])

@@ -88,3 +88,20 @@ def msg_bit_03(empresa, ultima_completa):
 	cuando = f"desde el {ultima_completa:%d/%m/%Y}" if ultima_completa else "nunca"
 	return (f"DTE-BIT-03: La bitácora de {empresa} no tiene una verificación completa {cuando}. La semanal se cortó o no "
 		"corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE.")
+
+
+def msg_bit_01(cadena, linea):
+	return (f"DTE-BIT-01: La bitácora de {cadena} no coincide desde la línea {linea}: una línea se cambió, se borró "
+		"o falta. Informe al técnico y a quien decide en la empresa.")
+
+
+def msg_verificacion(empresa, rotas):
+	"""Resultado de la verificación pedida a mano. rotas: textos de lo que no coincide, vacío si todo coincide."""
+	if rotas:
+		return f"DTE-BIT-01: la bitácora de {empresa} no coincide. {'; '.join(rotas)}"
+	return f"La bitácora de {empresa} coincide: ninguna línea se cambió ni se borró."
+
+
+def msg_bit_02(empresa, dia, error):
+	return (f"DTE-BIT-02: El resumen diario de integridad de {empresa} del {dia:%d/%m/%Y} no se pudo enviar en "
+		f"todo el día ({str(error)[:200]}). Revise la cuenta de correo de salida de la empresa.")

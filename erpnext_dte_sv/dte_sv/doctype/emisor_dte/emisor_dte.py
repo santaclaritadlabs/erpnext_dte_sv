@@ -135,8 +135,7 @@ class EmisorDTE(Document):
 			frappe.throw(f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo».")
 		probado = (self.archivo_probado or "").startswith(f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|")
 		if self.ambiente == "Producción" and (not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)):
-			frappe.throw("DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
-				"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».")
+			frappe.throw(reglas.MSG_EMISOR_07)
 		secreto = self.get("s3_secreto")
 		if _escrita(secreto):
 			conexion.guardar(self.name, "s3_secreto", secreto, self.flags.llave if self.flags.llave is not None else

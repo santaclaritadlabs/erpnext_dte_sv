@@ -123,8 +123,7 @@ def entregar(nombre, archivo, como="imprimir"):
 	if sha256(contenido) == registrado:
 		return contenido
 	empresa = frappe.db.get_value(DT, nombre, "empresa")
-	texto = (f"DTE-ARCH-03: El archivo {archivo} del DTE {nombre} cambió después de guardarse y no se entrega, para no dar "
-		"un documento alterado. Pida al técnico que lo restaure desde la copia externa.")
+	texto = reglas.msg_arch_03(archivo, nombre)
 
 	def avisar():
 		datos.avisar(datos.tecnicos(), f"[DTE-ARCH-03] Archivo alterado del DTE {nombre}", texto, DT, nombre)
@@ -346,8 +345,7 @@ def _contenido_bitacora(cadena, dia, de_sitio):
 
 
 def _avisar_bitacora_distinta(empresa, clave):
-	texto = (f"DTE-ARCH-02: La copia externa de la bitácora {clave} no coincide con la bitácora del sitio. "
-		"Revise cuál de las dos cambió.")
+	texto = reglas.msg_arch_02_bitacora(clave)
 	datos.avisar(datos.tecnicos(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
 	datos.avisar(datos.administradores(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
 
@@ -413,8 +411,7 @@ def comparar_bitacora(empresa, completa=False):
 
 
 def _avisar_arch_02(empresa, nombre, archivo):
-	texto = (f"DTE-ARCH-02: El archivo {archivo} del DTE {nombre} no coincide con su copia o con su hash registrado. "
-		"Revise cuál de los dos cambió y restaure el original.")
+	texto = reglas.msg_arch_02(archivo, nombre)
 	datos.avisar(datos.tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
 	datos.avisar(datos.administradores(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
 
@@ -441,8 +438,7 @@ def reintentar_copias():
 		viejos = frappe.db.count("DTE Archivo", {"parent": ["in", nombres], "copia": reglas.ERROR,
 			"intentos_desde": ["<", limite]})
 		if viejos:
-			texto = (f"DTE-ARCH-01: {viejos} archivos de DTE de {empresa} llevan más de 24 horas sin poder copiarse al "
-				"archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE.")
+			texto = reglas.msg_arch_01(viejos, empresa)
 			datos.avisar(datos.tecnicos(), "[DTE-ARCH-01] Copia externa detenida", texto, EMISOR, empresa)
 			datos.avisar(datos.administradores(), "[DTE-ARCH-01] Copia externa detenida", texto, EMISOR, empresa)
 			frappe.db.commit()

@@ -18,7 +18,7 @@ class FaltaDato(frappe.ValidationError):
 
 
 def falta(texto):
-	frappe.throw(f"DTE-JSON-01: {texto}", FaltaDato, title="Facturación electrónica (MH)")
+	frappe.throw(fe.msg_json_01(texto), FaltaDato, title="Facturación electrónica (MH)")
 
 
 def D(valor):
@@ -193,7 +193,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		frappe.throw(fe.error_impuestos(len(filas), None, None), FaltaDato)
 	iva = filas[0]
 	error = fe.error_impuestos(1, D(iva.rate), None) if iva.charge_type == "On Net Total" else (
-		"DTE-JSON-01: La fila de IVA tiene que calcularse sobre el total neto (On Net Total).")
+		fe.IVA_SOBRE_EL_NETO)
 	if error:
 		frappe.throw(error, FaltaDato)
 	(rec, avisos), agente = receptor(inv)

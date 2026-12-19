@@ -1,6 +1,7 @@
 """Sección «Facturación electrónica (MH)» del documento de origen: cuándo aplica, valores
 propuestos y validaciones."""
 
+from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.configuracion import FACTURA, documento, plural
 
 CONTADO = "1"
@@ -80,3 +81,21 @@ def error_inactivo(que, codigo, activo):
 	if not codigo or activo:
 		return None
 	return f"{que} {codigo} está inactivo. Elige otro."
+
+
+def error_al_cancelar(estado_del_dte):
+	"""Por qué no se cancela una factura según el estado de su DTE; None si se puede cancelar. Solo se cancela una
+	factura cuyo DTE el MH no tiene: en camino se espera, y con sello o entregado en contingencia se invalida."""
+	return {
+		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la "
+			"respuesta o pide a un administrador DTE que lo consulte en el MH.",
+		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. "
+			"No se cancela: cuando tenga sello del MH, se invalida.",
+		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
+	}.get(estado_del_dte)
+
+
+def msg_caja_05(ventas):
+	return ("DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
+		f"{', '.join(ventas)}. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a "
+		"registrarla. Después cierra la caja.")
