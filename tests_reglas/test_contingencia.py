@@ -75,6 +75,16 @@ def test_siguiente_paso_de_los_reintentos(consulta, envios, paso):
 	assert c.siguiente_paso(consulta, envios) == paso
 
 
+@pytest.mark.parametrize(("consulta", "envios", "no_lo_tiene", "paso"), [
+	("Procesado", 1, False, c.GUARDAR), ("Rechazado", 1, False, c.GUARDAR), ("Token", 1, False, c.DETENER),
+	("Sin respuesta", 1, False, c.CONTINGENCIA), ("Sin respuesta", 1, True, c.REENVIAR),
+	("Sin respuesta", 3, True, c.CONTINGENCIA),
+])
+def test_dte_en_vuelo_con_la_contingencia_activa(consulta, envios, no_lo_tiene, paso):
+	"""ESP-008 1.1: una sola consulta; si el MH no contesta, a contingencia; si dice que no lo tiene, un envío normal."""
+	assert c.siguiente_paso(consulta, envios, True, no_lo_tiene) == paso
+
+
 def test_nunca_mas_de_tres_envios():
 	envios, pasos = 1, []
 	while (p := c.siguiente_paso("Sin respuesta", envios)) == c.REENVIAR:
@@ -174,7 +184,7 @@ def test_reenvio_de_un_evento_que_el_mh_ya_tenia_pmh_20():
 	assert not c.ya_lo_tenia(cuerpo, "5A296208-6648-4E4E-80D8-646ABC77E1A1")
 	assert not c.ya_lo_tenia({"observaciones": [f"Otro error {codigo}"]}, codigo)
 	assert not c.ya_lo_tenia(None, codigo)
-	assert c.observaciones_evento(cuerpo) == ["Validaciones no superadas", cuerpo["observaciones"][0], "Error de validacion"]
+	assert c.observaciones_evento(cuerpo) == [cuerpo["observaciones"][0], "Error de validacion", "Validaciones no superadas"]
 	assert c.observaciones_evento({"mensaje": " ", "observaciones": None}) == []
 
 

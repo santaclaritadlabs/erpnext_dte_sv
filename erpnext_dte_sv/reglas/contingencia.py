@@ -24,6 +24,7 @@ REPETIR_PRUEBA = 30  # segundos
 RECORDATORIO = datetime.timedelta(hours=1)
 LOTE_PRIMERA_CONSULTA = datetime.timedelta(minutes=2)
 LOTE_CONSULTA_CADA = datetime.timedelta(minutes=5)
+LOTE_ENVIADO_CORTADO = datetime.timedelta(minutes=10)
 LOTE_SIN_RESULTADO = datetime.timedelta(minutes=60)
 PLAZO_EVENTO = datetime.timedelta(hours=24)
 PLAZO_CORRECCION = datetime.timedelta(hours=24)
@@ -105,14 +106,17 @@ def error_contingencia_manual(tipo, motivo, hasta, ahora):
 GUARDAR, REENVIAR, CONTINGENCIA, DETENER = "guardar", "reenviar", "contingencia", "detener"
 
 
-def siguiente_paso(consulta, envios):
+def siguiente_paso(consulta, envios, contingencia_activa=False, lo_tiene_no=False):
 	"""Después de una consulta: «guardar» si el MH tiene el DTE (sellado o rechazado), «detener» si rechazó las
-	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia»."""
+	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia».
+	Con la contingencia ya Activa (ESP-008 1.1, DTE en vuelo): reenvía solo si el MH contestó que no lo tiene."""
 	if consulta in ("Procesado", "Rechazado"):
 		return GUARDAR
 	if consulta == "Token":
 		return DETENER
-	return REENVIAR if envios < MAX_ENVIOS else CONTINGENCIA
+	if envios >= MAX_ENVIOS or (contingencia_activa and not lo_tiene_no):
+		return CONTINGENCIA
+	return REENVIAR
 
 
 def no_lo_tiene(cuerpo):
@@ -210,7 +214,8 @@ def ya_lo_tenia(cuerpo, codigo_evento):
 
 
 def observaciones_evento(cuerpo):
-	textos = [cuerpo.get("mensaje"), *(cuerpo.get("observaciones") or [])] if isinstance(cuerpo, dict) else []
+	"""Las observaciones primero: traen la causa; el mensaje («Error de validacion») va al final."""
+	textos = [*(cuerpo.get("observaciones") or []), cuerpo.get("mensaje")] if isinstance(cuerpo, dict) else []
 	return [t for t in textos if isinstance(t, str) and t.strip()]
 
 
@@ -316,10 +321,11 @@ def fecha(valor):
 	return valor.strftime("%d/%m/%Y %H:%M")
 
 
-def situacion_contingencia(estado, inicio):
+def situacion_contingencia(estado, inicio, manual=False):
 	minutos = int(PRUEBA_CADA.total_seconds() // 60)
+	causa = "la inició una persona" if manual else "el MH no responde"
 	textos = {
-		ACTIVA: f"Activa desde el {fecha(inicio)}: el MH no responde. Las ventas se siguen facturando y se entregan sin "
+		ACTIVA: f"Activa desde el {fecha(inicio)}: {causa}. Las ventas se siguen facturando y se entregan sin "
 			f"sello. El conector prueba la conexión cada {minutos} minutos.",
 		ESPERANDO_INFORME: "La contingencia terminó y duró más de tres días: presente el informe técnico al MH y pulse "
 			"«Confirmar informe presentado». El plazo de 24 horas del evento sigue corriendo.",

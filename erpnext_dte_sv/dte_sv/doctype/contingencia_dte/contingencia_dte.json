@@ -228,7 +228,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-19 18:00:00.000000",
+ "modified": "2026-12-19 13:00:00",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Contingencia DTE",
@@ -250,6 +250,5 @@
  "states": [],
  "autoname": "format:CONT-{YYYY}-{#####}",
  "in_create": 1,
- "track_changes": 0,
- "title_field": "name"
+ "track_changes": 0
 }

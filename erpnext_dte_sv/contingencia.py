@@ -89,7 +89,7 @@ def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, qui
 	doc = frappe.get_doc({"doctype": CT, "empresa": empresa, "ambiente": ambiente, "estado": rc.ACTIVA,
 		"como": "Manual" if quien else "Automática", "iniciada_por": quien, "inicio": inicio, "hasta": hasta,
 		"tipo_contingencia": _texto_tipo(tipo), "motivo": motivo if int(tipo) == rc.TIPO_OTRO else None,
-		"situacion": rc.situacion_contingencia(rc.ACTIVA, inicio), "avisos": "[]"})
+		"situacion": rc.situacion_contingencia(rc.ACTIVA, inicio, manual=bool(quien)), "avisos": "[]"})
 	if intento_fallido:
 		doc.append("intentos", {"hora": ahora_sv(), "servicio": intento_fallido[0], "error": intento_fallido[1][:500]})
 	_como_conector(doc.insert, ignore_permissions=True)
@@ -99,6 +99,17 @@ def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, qui
 		rc.msg_cont_01(doc.name, inicio, tipo, get_fullname(quien) if quien else None), CT, doc.name)
 	frappe.db.commit()
 	return doc.name
+
+
+def _anotar_error(tipo, empresa, dte, detalle):
+	"""Un error que se repite en cada revisión (credenciales rechazadas, MH sin responder) se anota al empezar, no cada
+	5 minutos: si la última línea del DTE ya es ese mismo error, no se agrega otra."""
+	ultima = frappe.get_all("Bitacora DTE", filters={"dte": dte}, fields=["tipo", "resultado"], order_by="numero desc",
+		limit=1)
+	if ultima and (ultima[0].tipo, ultima[0].resultado) == (tipo, "Error"):
+		return
+	bitacora.anotar(tipo, empresa, dte, "Error", detalle)
+	frappe.db.commit()
 
 
 def _intento(nombre, servicio, error):
@@ -143,12 +154,15 @@ def reintentar(nombre):
 	"""Trabajo de reintentos: pausa de 10 s y consulta; si el MH no lo tiene, reenvía el mismo archivo firmado, hasta tres
 	envíos en total; si aun así no hay respuesta, pasa a contingencia."""
 	for _ in range(2 * rc.MAX_ENVIOS):  # tope de vueltas: cada vuelta consulta y, como mucho, reenvía una vez
-		dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "envios", "rechazo_004", "clase"], as_dict=True)
+		dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "tipo_dte", "envios", "rechazo_004", "clase"],
+			as_dict=True)
 		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase == EVENTO:
 			return
+		# ESP-008 1.1: si otro DTE ya inició la contingencia, este no repite la política completa (DTE en vuelo).
+		en_vuelo = dte.tipo_dte in rc.ADMITEN and bool(activa(dte.empresa, dte.ambiente))
 		time.sleep(rc.PAUSA)
 		salida, http, cuerpo = emision.consultar(nombre)
-		paso = rc.siguiente_paso(salida, cint(dte.envios))
+		paso = rc.siguiente_paso(salida, cint(dte.envios), en_vuelo, rc.no_lo_tiene(cuerpo))
 		if paso == rc.GUARDAR:
 			emision.guardar_respuesta(nombre, http, cuerpo, usuario="Conector", consulta=True)
 			return
@@ -172,6 +186,9 @@ def reintentar(nombre):
 			"salida": "token" if token else "sin respuesta"})
 		frappe.db.commit()
 		if token:
+			return
+		if en_vuelo:  # el único envío del DTE en vuelo tampoco tuvo respuesta
+			_a_contingencia(nombre)
 			return
 
 
@@ -226,9 +243,11 @@ def despues_de_emitir(nombre):
 # --- Rechazo por repetido (004) y respuesta de una consulta ---
 
 
-def _en_lote_recibido(nombre):
-	lote = frappe.db.get_value(DT, nombre, "lote")
-	return bool(lote) and frappe.db.get_value(LT, lote, "estado") in ("Recibido por el MH", "Consultado")
+def _salio_en_lote(nombre):
+	"""True si la versión de contingencia salió hacia el MH en algún lote que no fue rechazado completo: entonces un
+	sello del MH puede ser de esa versión, no del original."""
+	lotes = frappe.get_all("DTE de Lote DTE", filters={"dte": nombre}, pluck="parent")
+	return bool(lotes) and bool(frappe.db.exists(LT, {"name": ["in", lotes], "estado": ["!=", "Rechazado completo"]}))
 
 
 def aplicar_consulta(nombre, salida, http, cuerpo, usuario="Conector"):
@@ -236,7 +255,7 @@ def aplicar_consulta(nombre, salida, http, cuerpo, usuario="Conector"):
 	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "documento_vigente", "consultar_antes_evento"],
 		as_dict=True)
-	if salida == resp.PROCESADO and dte.documento_vigente == "Contingencia" and not _en_lote_recibido(nombre):
+	if salida == resp.PROCESADO and dte.documento_vigente == "Contingencia" and not _salio_en_lote(nombre):
 		escribir(nombre, documento_vigente="Original")
 		datos.avisar(datos.administradores(), f"[DTE-CONT-07] DTE {nombre}", rc.msg_cont_07(nombre), DT, nombre)
 	if salida in (resp.PROCESADO, resp.RECHAZADO):
@@ -425,8 +444,9 @@ def _plazos(nombre):
 	c = frappe.db.get_value(CT, nombre, ["evento_hasta", "prorroga_hasta"], as_dict=True)
 	ahora, prorroga = ahora_sv(), _hora_sv(c.prorroga_hasta)
 	plazos = []  # (clave, qué, plazo, DTE afectados)
-	sellados = {e.name for e in _eventos(nombre, estado=PROCESADO)}
-	sin_evento_sellado = [d for d in _dtes(nombre) if frappe.db.get_value(DT, d, "evento") not in sellados]
+	# Un evento sellado o rechazado a tiempo tiene su propio plazo (lotes o corrección); el del evento ya no les aplica.
+	con_plazo_propio = {e.name for e in _eventos(nombre, estado=["in", (PROCESADO, RECHAZADO)])}
+	sin_evento_sellado = [d for d in _dtes(nombre) if frappe.db.get_value(DT, d, "evento") not in con_plazo_propio]
 	plazos.append(("evento", "el evento", _hora_sv(c.evento_hasta), sin_evento_sellado))
 	for e in _eventos(nombre):
 		suyos = _dtes(nombre, evento=e.name)
@@ -502,9 +522,8 @@ def _consulta_previa(nombre):
 		if salida in (resp.PROCESADO, resp.RECHAZADO) or rc.no_lo_tiene(cuerpo):
 			aplicar_consulta(d, salida, http, cuerpo)
 		else:
-			bitacora.anotar("Consulta en el MH", frappe.db.get_value(CT, nombre, "empresa"), d, "Error",
-				{"motivo": "consulta previa al evento sin respuesta", "http": http})
-			frappe.db.commit()
+			_anotar_error("Consulta en el MH", frappe.db.get_value(CT, nombre, "empresa"), d,
+				{"motivo": "consulta previa al evento sin respuesta", "salida": salida, "http": http})
 			return False
 	return True
 
@@ -631,7 +650,7 @@ def transmitir_evento(codigo):
 	else:
 		hasta = ahora + rc.PLAZO_CORRECCION
 		escribir(codigo, estado=RECHAZADO, corregir_hasta=hasta, situacion=f"Rechazado por el MH: "
-			f"{observaciones[0] if observaciones else 'sin motivo'}"[:140])
+			f"{'; '.join(observaciones) if observaciones else 'sin motivo'}"[:140])
 		emision._observaciones(codigo, [(t, None, None) for t in observaciones])
 		textos = [frappe.utils.escape_html(t) for t in observaciones] or ["sin motivo"]
 		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-CONT-03] Evento {codigo} rechazado",
@@ -706,6 +725,11 @@ def _escribir_lote(nombre, **valores):
 
 def _consultar_lotes(nombre):
 	ahora = now_datetime()
+	# Un lote que sigue «Enviado» a los 10 minutos: el trabajo se cortó antes de la respuesta (reinicio, despliegue).
+	for l in frappe.get_all(LT, filters={"contingencia": nombre, "estado": "Enviado",
+			"envio": ["<", ahora - rc.LOTE_ENVIADO_CORTADO]}, pluck="name"):
+		_escribir_lote(l, estado="Envío sin respuesta", proxima_consulta=ahora)
+	frappe.db.commit()
 	for l in frappe.get_all(LT, filters={"contingencia": nombre, "estado": ["in", ("Recibido por el MH",
 			"Envío sin respuesta")], "proxima_consulta": ["<=", ahora]}, fields=["name", "estado", "codigo_lote", "evento",
 			"envio", "recepcion"]):
@@ -773,8 +797,14 @@ def _actualizar_filas(lote):
 # --- Botones ---
 
 
-def _solo_roles():
+def _solo_roles(nombre=None, empresa=None):
+	"""El rol y, como en iniciar_contingencia, el permiso sobre la empresa (permisos de usuario por empresa)."""
 	frappe.only_for(ROLES)
+	empresa = empresa or (frappe.db.get_value(CT, nombre, "empresa") if nombre else None)
+	if nombre and not empresa:
+		frappe.throw("No existe esa contingencia.", frappe.DoesNotExistError)
+	if empresa:
+		frappe.has_permission(EMISOR, "read", empresa, throw=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -793,7 +823,7 @@ def iniciar_contingencia(empresa, tipo, motivo=None, hasta=None):
 
 @frappe.whitelist(methods=["POST"])
 def terminar_contingencia(nombre):
-	_solo_roles()
+	_solo_roles(nombre)
 	if frappe.db.get_value(CT, nombre, ["como", "estado"]) != ("Manual", rc.ACTIVA):
 		frappe.throw("Solo se termina a mano una contingencia manual Activa.")
 	terminar(nombre, frappe.session.user, "Contingencia terminada a mano")
@@ -801,7 +831,7 @@ def terminar_contingencia(nombre):
 
 @frappe.whitelist(methods=["POST"])
 def cambiar_hasta(nombre, hasta=None):
-	_solo_roles()
+	_solo_roles(nombre)
 	c = frappe.db.get_value(CT, nombre, ["como", "estado", "empresa", "hasta"], as_dict=True)
 	if (c.como, c.estado) != ("Manual", rc.ACTIVA):
 		frappe.throw("«Hasta» solo se cambia en una contingencia manual Activa.")
@@ -815,24 +845,27 @@ def cambiar_hasta(nombre, hasta=None):
 
 def _adjuntar(url, nombre):
 	"""El comprobante subido en el cuadro queda privado y adjunto al registro Contingencia DTE."""
-	archivo = frappe.db.get_value("File", {"file_url": url}, "name") if url else None
-	if not archivo:
+	f = frappe.db.get_value("File", {"file_url": url, "owner": frappe.session.user}, ["name", "is_private",
+		"attached_to_doctype", "attached_to_name"], as_dict=True) if url else None
+	if not f:
 		frappe.throw("Adjunta el comprobante.")
-	_como_conector(frappe.db.set_value, "File", archivo, {"attached_to_doctype": CT, "attached_to_name": nombre,
-		"is_private": 1})
+	if not f.is_private or (f.attached_to_doctype and (f.attached_to_doctype, f.attached_to_name) != (CT, nombre)):
+		frappe.throw("El comprobante tiene que ser un archivo privado que subiste en este cuadro.")
+	archivo = f.name
+	_como_conector(frappe.db.set_value, "File", archivo, {"attached_to_doctype": CT, "attached_to_name": nombre})
 	return url
 
 
 @frappe.whitelist(methods=["POST"])
 def confirmar_informe(nombre, fecha, comprobante):
-	_solo_roles()
-	c = frappe.db.get_value(CT, nombre, ["estado", "empresa"], as_dict=True)
+	_solo_roles(nombre)
+	c = frappe.db.get_value(CT, nombre, ["estado", "empresa", "inicio"], as_dict=True)
 	if c.estado != rc.ESPERANDO_INFORME:
 		frappe.throw("Esta contingencia no espera el informe técnico.")
 	if not fecha:
 		frappe.throw("Escribe la fecha de presentación del informe.")
 	_escribir_c(nombre, informe_fecha=getdate(fecha), informe_comprobante=_adjuntar(comprobante, nombre),
-		estado=rc.ENVIANDO, situacion=rc.situacion_contingencia(rc.ENVIANDO, ahora_sv()))
+		estado=rc.ENVIANDO, situacion=rc.situacion_contingencia(rc.ENVIANDO, get_datetime(c.inicio)))
 	bitacora.anotar("Informe técnico confirmado", c.empresa, detalle={"contingencia": nombre, "fecha": fecha,
 		"comprobante": comprobante})
 	frappe.db.commit()
@@ -842,9 +875,11 @@ def confirmar_informe(nombre, fecha, comprobante):
 @frappe.whitelist(methods=["POST"])
 def enviar_evento_de_nuevo(evento):
 	"""El dato corregido entra en el evento, con el mismo código de generación (NCT 10, PMH-28)."""
-	_solo_roles()
 	ev = frappe.db.get_value(DT, evento, ["clase", "estado", "documento", "punto_de_venta", "empresa", "corregir_hasta"],
 		as_dict=True)
+	if not ev:
+		frappe.throw("No existe ese evento.", frappe.DoesNotExistError)
+	_solo_roles(empresa=ev.empresa)
 	if (ev.clase, ev.estado) != (EVENTO, RECHAZADO):
 		frappe.throw("Solo se envía de nuevo un Evento de Contingencia rechazado.")
 	if rc.vencido(_hora_sv(ev.corregir_hasta), ahora_sv(), _hora_sv(frappe.db.get_value(CT, ev.documento, "prorroga_hasta"))):
@@ -874,7 +909,7 @@ def enviar_evento_de_nuevo(evento):
 
 @frappe.whitelist(methods=["POST"])
 def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
-	_solo_roles()
+	_solo_roles(nombre)
 	c = frappe.db.get_value(CT, nombre, ["estado", "empresa"], as_dict=True)
 	if c.estado != rc.DETENIDA:
 		frappe.throw("Solo se registra una prórroga en una contingencia detenida por plazo vencido.")
@@ -901,7 +936,7 @@ def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
 
 @frappe.whitelist(methods=["POST"])
 def enviar_lotes_pendientes(nombre):
-	_solo_roles()
+	_solo_roles(nombre)
 	if not cint(frappe.db.get_value(CT, nombre, "lotes_detenidos")):
 		frappe.throw("No hay lotes detenidos en esta contingencia.")
 	_escribir_c(nombre, lotes_detenidos=0)

@@ -202,8 +202,8 @@
    true,
    false,
    [
-    "M",
-    "O"
+    "O",
+    "M"
    ],
    []
   ],
@@ -265,7 +265,8 @@
    "Enviado en lote": "Emitido en contingencia, sin sello. Se envió al MH en un lote; se espera su resultado.",
    "Informado en evento": "Emitido en contingencia, sin sello. Ya se informó al MH; falta enviarlo en un lote.",
    "Sin informar": "Emitido en contingencia, sin sello. Se transmitirá al MH cuando vuelva el servicio."
-  }
+  },
+  "situacion_manual": "Activa desde el 18/12/2026 14:05: la inició una persona. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos."
  },
  "esquema": [
   [

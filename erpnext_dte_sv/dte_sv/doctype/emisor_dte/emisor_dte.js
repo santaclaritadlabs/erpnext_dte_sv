@@ -209,7 +209,7 @@ function dte_parte_d(frm) {
 							depends_on: "eval:(doc.tipo||'').startsWith('5')", mandatory_depends_on: "eval:(doc.tipo||'').startsWith('5')",
 							description: "Solo para «Otro»: qué pasó, hasta 500 caracteres." },
 						{ fieldname: "hasta", fieldtype: "Datetime", label: "Hasta",
-							description: "Opcional. A esta hora termina sola; si no, la termina usted con «Terminar contingencia»." },
+							description: "Opcional. Después de esta hora termina sola, en cuanto el MH responde. Vacío: la termina usted con «Terminar contingencia»." },
 					],
 					primary_action_label: "Iniciar",
 					primary_action(v) {
