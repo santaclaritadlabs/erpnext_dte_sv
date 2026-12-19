@@ -144,8 +144,10 @@ function dte_retencion_ya(frm) {
 		});
 }
 
-// --- Botones del DTE (RNF-098: cada botón una sola acción, solo cuando aplica) ---
+// --- Botones del DTE: los dibuja dte_acciones.js con las acciones que el servidor dice que aplican ---
 const DTE_GRUPO = "DTE";
+// El registro DTE tiene además las acciones sobre la representación gráfica y los eventos.
+const DTE_EN_LA_FACTURA = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
 
 async function dte_botones(frm) {
 	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
@@ -161,32 +163,6 @@ async function dte_botones(frm) {
 		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
 			d.etapa_contingencia || "")]));
 	}
-	if (["Procesado", "Contingencia"].includes(d.estado)) {
-		frm.add_custom_button(__("Imprimir DTE"), () => dte_imprimir(frm.doc.dte), DTE_GRUPO);
-		frm.add_custom_button(__("Reenviar DTE por correo"), () => dte_reenviar(frm.doc.dte, d.correo_receptor), DTE_GRUPO);
-	}
-	if (admin && d.estado === "Pendiente") {
-		frm.add_custom_button(__("Emitir DTE ahora"), () =>
-			frappe.xcall("erpnext_dte_sv.emision.emitir_ahora", { nombre: frm.doc.dte }).then(() =>
-				frappe.show_alert({ message: __("DTE en cola para emitir"), indicator: "blue" })), DTE_GRUPO);
-	}
-	if (admin && ["Transmitiendo", "Contingencia"].includes(d.estado)) {
-		frm.add_custom_button(__("Consultar DTE en el MH"), () =>
-			frappe.xcall("erpnext_dte_sv.emision.consultar_en_el_mh", { nombre: frm.doc.dte }).then(() => frm.reload_doc()),
-			DTE_GRUPO);
-	}
-}
-
-function dte_imprimir(nombre) {
-	const url = `/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(nombre)}`;
-	const w = window.open(url);
-	if (!w) frappe.msgprint(__("Permite las ventanas emergentes para imprimir el DTE."));
-}
-
-function dte_reenviar(nombre, correo) {
-	frappe.prompt(
-		{ fieldname: "correo", fieldtype: "Data", options: "Email", label: __("Correo"), default: correo || "", reqd: 1 },
-		(v) => frappe.xcall("erpnext_dte_sv.entrega.reenviar", { nombre, correo: v.correo }).then((a) =>
-			frappe.show_alert({ message: __("DTE en cola para {0}", [a]), indicator: "green" })),
-		__("Reenviar DTE por correo"), __("Enviar"));
+	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
+		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
 }

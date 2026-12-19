@@ -12,8 +12,9 @@ after_migrate = "erpnext_dte_sv.install.after_migrate"
 before_uninstall = "erpnext_dte_sv.install.before_uninstall"
 
 doctype_js = {
-	"Sales Invoice": "public/js/documento_de_origen.js",
-	"POS Invoice": "public/js/documento_de_origen.js",
+	"Sales Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
+	"POS Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
+	"DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
 	"Customer": "public/js/cliente.js",
 }
