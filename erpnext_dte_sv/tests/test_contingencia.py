@@ -231,7 +231,7 @@ class TestRegularizacion(PruebaContingencia):
 			c = frappe.get_doc(CT, nombre)
 			self.assertEqual(c.estado, rc.ENVIANDO)
 			# El evento y los lotes no esperan detrás de los trabajos largos (copias, verificación de la bitácora).
-			self.assertIn(("default", f"dte-regularizar-{nombre}"), [(kw.get("queue"), kw.get("job_id")) for _, kw in falso.cola])
+			self.assertIn(("short", f"dte-regularizar-{nombre}"), [(kw.get("queue"), kw.get("job_id")) for _, kw in falso.cola])
 			self.assertTrue(c.fin and c.evento_hasta)
 			contingencia.regularizar(nombre)
 
@@ -402,7 +402,7 @@ class TestCasosDeBorde(PruebaContingencia):
 			frappe.db.set_value("DTE", si.dte, "ultimo_envio", frappe.utils.add_to_date(None, minutes=-3))
 			frappe.db.commit()
 			contingencia.revisar()
-		self.assertIn(f"dte-reintentos-{si.dte}", [kw.get("job_id") for _, kw in falso.cola])
+		self.assertIn(("short", f"dte-reintentos-{si.dte}"), [(kw.get("queue"), kw.get("job_id")) for _, kw in falso.cola])
 
 	def test_consulta_previa_original_sellado_vale_el_original(self):
 		with mh() as falso:

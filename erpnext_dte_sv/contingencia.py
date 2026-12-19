@@ -136,8 +136,9 @@ def terminar(nombre, usuario="Conector", tipo_linea="Contingencia terminada"):
 
 
 def encolar_regularizacion(nombre):
-	# Cola default, como la emisión: en long esperaría detrás de las copias y de la verificación de la bitácora (hasta 1 h).
-	frappe.enqueue("erpnext_dte_sv.contingencia.regularizar", queue="default", job_id=f"dte-regularizar-{nombre}",
+	# Cola short: tiene su propio worker en producción; en long esperaría detrás de las copias y de la verificación de la
+	# bitácora (hasta 1 h), y en default frenaría la emisión.
+	frappe.enqueue("erpnext_dte_sv.contingencia.regularizar", queue="short", job_id=f"dte-regularizar-{nombre}",
 		deduplicate=True, timeout=rc.TIEMPO_DEL_TRABAJO, nombre=nombre)
 
 

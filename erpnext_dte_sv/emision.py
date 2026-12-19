@@ -687,8 +687,9 @@ def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario="Cone
 
 
 def encolar_reintentos(nombre):
-	"""Un solo trabajo de reintentos por DTE (RNF-007), en la cola long: casi todo su tiempo son pausas."""
-	frappe.enqueue("erpnext_dte_sv.contingencia.reintentar", queue="long", job_id=f"dte-reintentos-{nombre}",
+	"""Un solo trabajo de reintentos por DTE (RNF-007), en la cola short (ver encolar_regularizacion): casi todo su tiempo
+	son pausas, que en default frenarían la emisión."""
+	frappe.enqueue("erpnext_dte_sv.contingencia.reintentar", queue="short", job_id=f"dte-reintentos-{nombre}",
 		deduplicate=True, timeout=rc.TIEMPO_DEL_TRABAJO, nombre=nombre)
 
 
