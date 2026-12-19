@@ -159,11 +159,14 @@ def reintentar(nombre):
 			as_dict=True)
 		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase == EVENTO:
 			return
-		# ESP-008 1.1: si otro DTE ya inició la contingencia, este no repite la política completa (DTE en vuelo).
-		en_vuelo = dte.tipo_dte in rc.ADMITEN and bool(activa(dte.empresa, dte.ambiente))
+		# ESP-008 1.1, DTE en vuelo: si otro DTE ya inició la contingencia, este pasa directo, sin pausa ni consulta; la
+		# consulta previa al evento detecta si el MH selló el original.
+		if dte.tipo_dte in rc.ADMITEN and activa(dte.empresa, dte.ambiente):
+			_a_contingencia(nombre)
+			return
 		time.sleep(rc.PAUSA)
 		salida, http, cuerpo = emision.consultar(nombre)
-		paso = rc.siguiente_paso(salida, cint(dte.envios), en_vuelo, rc.no_lo_tiene(cuerpo))
+		paso = rc.siguiente_paso(salida, cint(dte.envios))
 		if paso == rc.GUARDAR:
 			emision.guardar_respuesta(nombre, http, cuerpo, usuario="Conector", consulta=True)
 			return
@@ -187,9 +190,6 @@ def reintentar(nombre):
 			"salida": "token" if token else "sin respuesta"})
 		frappe.db.commit()
 		if token:
-			return
-		if en_vuelo:  # el único envío del DTE en vuelo tampoco tuvo respuesta
-			_a_contingencia(nombre)
 			return
 
 

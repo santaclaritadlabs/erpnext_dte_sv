@@ -75,16 +75,6 @@ def test_siguiente_paso_de_los_reintentos(consulta, envios, paso):
 	assert c.siguiente_paso(consulta, envios) == paso
 
 
-@pytest.mark.parametrize(("consulta", "envios", "no_lo_tiene", "paso"), [
-	("Procesado", 1, False, c.GUARDAR), ("Rechazado", 1, False, c.GUARDAR), ("Token", 1, False, c.DETENER),
-	("Sin respuesta", 1, False, c.CONTINGENCIA), ("Sin respuesta", 1, True, c.REENVIAR),
-	("Sin respuesta", 3, True, c.CONTINGENCIA),
-])
-def test_dte_en_vuelo_con_la_contingencia_activa(consulta, envios, no_lo_tiene, paso):
-	"""ESP-008 1.1: una sola consulta; si el MH no contesta, a contingencia; si dice que no lo tiene, un envío normal."""
-	assert c.siguiente_paso(consulta, envios, True, no_lo_tiene) == paso
-
-
 def test_nunca_mas_de_tres_envios():
 	envios, pasos = 1, []
 	while (p := c.siguiente_paso("Sin respuesta", envios)) == c.REENVIAR:

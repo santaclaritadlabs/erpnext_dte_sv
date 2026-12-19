@@ -106,15 +106,14 @@ def error_contingencia_manual(tipo, motivo, hasta, ahora):
 GUARDAR, REENVIAR, CONTINGENCIA, DETENER = "guardar", "reenviar", "contingencia", "detener"
 
 
-def siguiente_paso(consulta, envios, contingencia_activa=False, lo_tiene_no=False):
+def siguiente_paso(consulta, envios):
 	"""Después de una consulta: «guardar» si el MH tiene el DTE (sellado o rechazado), «detener» si rechazó las
-	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia».
-	Con la contingencia ya Activa (ESP-008 1.1, DTE en vuelo): reenvía solo si el MH contestó que no lo tiene."""
+	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia»."""
 	if consulta in ("Procesado", "Rechazado"):
 		return GUARDAR
 	if consulta == "Token":
 		return DETENER
-	if envios >= MAX_ENVIOS or (contingencia_activa and not lo_tiene_no):
+	if envios >= MAX_ENVIOS:
 		return CONTINGENCIA
 	return REENVIAR
 

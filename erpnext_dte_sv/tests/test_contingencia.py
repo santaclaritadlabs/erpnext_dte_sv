@@ -530,8 +530,8 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 			contingencia.regularizar(nombre)
 		self.assertEqual(_dte(si.dte, "estado").estado, "Procesado")
 
-	def test_dte_en_vuelo_con_la_contingencia_activa_hace_una_sola_consulta(self):
-		"""M2, decisión del 19/12/2026."""
+	def test_dte_en_vuelo_con_la_contingencia_activa_pasa_directo(self):
+		"""Decisión del 19/12/2026: sin pausa ni consulta; la consulta previa al evento cubre un original sellado."""
 		with mh() as falso:
 			conexion.obtener_token(EMPRESA)
 			primera = self.contingencia_automatica(falso)
@@ -542,17 +542,11 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 				emision.emitir(en_vuelo.dte)
 			self.assertEqual(_dte(en_vuelo.dte, "estado").estado, "Transmitiendo")
 			antes = len(falso.rutas)
-			contingencia.reintentar(en_vuelo.dte)
-			self.assertEqual(falso.rutas[antes:], [emision.RUTA_CONSULTA])  # una consulta, sin reenvíos
-			self.assertEqual(_dte(en_vuelo.dte, "estado", "contingencia").contingencia, cont)
-
-			# El MH contesta que no lo tiene: está vivo; un envío normal y queda sellado.
-			otra = self.validada()
-			with patch.object(contingencia, "activa", return_value=None):
-				emision.emitir(otra.dte)
-			falso.caido = False
-			contingencia.reintentar(otra.dte)
-		self.assertEqual(_dte(otra.dte, "estado").estado, "Procesado")
+			with patch.object(contingencia.time, "sleep", side_effect=AssertionError("sin pausa")):
+				contingencia.reintentar(en_vuelo.dte)
+			self.assertEqual(falso.rutas[antes:], [])  # ni consulta ni reenvío
+			d = _dte(en_vuelo.dte, "estado", "contingencia")
+		self.assertEqual((d.estado, d.contingencia), (emision.CONTINGENCIA, cont))
 
 	def test_004_en_el_lote_sin_respuesta_de_la_consulta_queda_por_confirmar(self):
 		with mh() as falso:
