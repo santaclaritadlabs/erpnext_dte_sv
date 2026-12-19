@@ -82,10 +82,10 @@ scheduler_events = {
 			"erpnext_dte_sv.entrega.reintentar_representaciones", "erpnext_dte_sv.contingencia.revisar"],
 	},
 	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
-	"weekly": ["erpnext_dte_sv.bitacora.verificacion_semanal"],
+	"weekly": ["erpnext_dte_sv.verificacion.verificacion_semanal"],
 	"daily": [
 		"erpnext_dte_sv.conexion.revisar_certificados",
-		"erpnext_dte_sv.bitacora.verificacion_diaria",
+		"erpnext_dte_sv.verificacion.verificacion_diaria",
 		"erpnext_dte_sv.conservacion.verificacion_diaria",
 	],
 }

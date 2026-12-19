@@ -57,18 +57,10 @@ def test_reglas_no_importa_frappe():
 					f"{ruta.name} importa un módulo de la app que no es una regla")
 
 
-# (módulo, módulo que importa dentro de una función)
-IMPORTACIONES_HEREDADAS = {("bitacora", "conservacion")}
-
-
 def test_no_se_importa_la_app_dentro_de_una_funcion():
 	"""Una importación dentro de una función esconde que dos módulos se necesitan mutuamente."""
 	encontradas = {(_nombre(p), m) for p in ARCHIVOS for m, en_funcion in _importados(p) if en_funcion}
-	_comparar(encontradas, IMPORTACIONES_HEREDADAS, "Los módulos de la app se importan al inicio del archivo")
-
-
-# Importaciones que hoy cierran un círculo: (módulo, módulo importado)
-CIRCULOS_HEREDADOS = {("bitacora", "conservacion")}
+	assert not encontradas, f"Los módulos de la app se importan al inicio del archivo: {sorted(encontradas)}"
 
 
 def test_los_modulos_no_se_importan_en_circulo():
@@ -76,9 +68,6 @@ def test_los_modulos_no_se_importan_en_circulo():
 	for p in ARCHIVOS:
 		if _nombre(p):
 			grafo[_nombre(p)] |= {m for m, _ in _importados(p)}
-	for origen, destino in CIRCULOS_HEREDADOS:
-		assert destino in grafo[origen], f"{origen} ya no importa {destino}: bórralo de CIRCULOS_HEREDADOS"
-		grafo[origen].discard(destino)
 	terminados = set()
 
 	def recorrer(modulo, camino):

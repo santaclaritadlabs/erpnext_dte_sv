@@ -162,7 +162,7 @@ function dte_parte_c(frm) {
 	const admin = tecnico || frappe.user.has_role("Administrador DTE");
 	if (!admin) return;
 	frm.add_custom_button("Verificar bitácora", () =>
-		frappe.xcall("erpnext_dte_sv.bitacora.verificar_bitacora", { empresa: frm.doc.name }).then((texto) =>
+		frappe.xcall("erpnext_dte_sv.verificacion.verificar_bitacora", { empresa: frm.doc.name }).then((texto) =>
 			frappe.show_alert({ message: texto, indicator: "blue" }, 8)), "Archivo y bitácora");
 	if (frm.doc.copia_externa === "Almacenamiento compatible con S3") {
 		frm.add_custom_button("Probar archivo", () => {
