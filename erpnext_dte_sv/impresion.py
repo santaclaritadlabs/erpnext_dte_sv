@@ -14,8 +14,9 @@ from markupsafe import Markup, escape
 
 import erpnext_dte_sv
 from erpnext_dte_sv import bitacora, contingencia, datos
+from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
 from erpnext_dte_sv.contingencia import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
-from erpnext_dte_sv.reglas import autenticacion, fe, respuesta
+from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
@@ -97,8 +98,10 @@ def valores(empresa=None):
 		("Direcciones del MH", [*((f"{amb}: {servicio}", base + ruta) for amb, base in autenticacion.URLS.items()
 			for servicio, ruta in _servicios()), ("Consulta pública del código QR", rg.CONSULTA.split("?")[0])]),
 		("Tiempos y límites", [
-			("Espera de respuesta del MH", f"{espera or 8} s (campo «Espera de respuesta del MH»)"),
-			("Trabajo de emisión", "menos de 300 s"), ("Planificador", "cada 5 min"),
+			("Espera de respuesta del MH", f"{espera or ESPERA_POR_OMISION} s (campo «Espera de respuesta del MH», de {ESPERA_POR_OMISION} a "
+				f"{ESPERA_MAXIMA} s)"),
+			("Trabajo de emisión", f"menos de {respuesta.TIEMPO_DE_EMISION} s"),
+			("Planificador", f"cada {respuesta.REVISION_CADA} min"),
 			("Tolerancia de fecha", f"{fe.TOLERANCIA.days} día; {int(fe.TOLERANCIA_FIN_DE_PERIODO.seconds / 60)} min el último "
 				"día del período"),
 			("Corrección de un rechazo", f"{int(respuesta.PLAZO_CORRECCION.total_seconds() // 3600)} h"),
@@ -106,11 +109,11 @@ def valores(empresa=None):
 				f"de 1 a {fe.TOPE_TICKET_MAXIMO})"),
 			("Aviso de reloj desfasado (DTE-HORA-01)", f"{int(respuesta.DESFASE_RELOJ.total_seconds() // 60)} min"),
 			("Plazo máximo de un crédito", f"{fe.MAX_DIAS} días"),
-			("Espera del sello en la pantalla de punto de venta", "15 s"),
-			("Copia externa", "reintento cada hora, aviso a las 24 h"), ("Bitácora", "verificación diaria"),
+			("Espera del sello en la pantalla de punto de venta", f"{respuesta.ESPERA_DEL_SELLO_EN_CAJA} s"),
+			("Copia externa", f"reintento cada hora, aviso a las {int(archivo.AVISO_ARCH_01.total_seconds() // 3600)} h"), ("Bitácora", "verificación diaria"),
 			("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}")]),
 	]
-	grupos.append(("Contingencia", _contingencia(espera or 8)))
+	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
@@ -165,7 +168,7 @@ def _contingencia(espera):
 	ultima = contingencia.ultima_revision()
 	return [
 		("Tipos de DTE que admiten contingencia", ", ".join(rc.ADMITEN)),
-		("Valores fijos del DTE en contingencia", "tipoModelo 2, tipoOperacion 2"),
+		("Valores fijos del DTE en contingencia", f"tipoModelo {rc.MODELO_DIFERIDO}, tipoOperacion {rc.TRANSMISION_POR_CONTINGENCIA}"),
 		("Versión del lote", str(rc.VERSION_LOTE)),
 		("Reintentos", f"una consulta y {rc.MAX_ENVIOS - 1} reenvíos como máximo ({rc.MAX_ENVIOS} envíos), pausa fija de "
 			f"{rc.PAUSA} s entre intentos, trabajo de hasta {rc.TIEMPO_DEL_TRABAJO} s"),
@@ -203,7 +206,7 @@ def ficha_tecnica(doc):
 	hoy = bitacora.ahora_sv().date()
 	config = [
 		("Empresa", doc.name), ("Ambiente", doc.ambiente or ""),
-		("Espera de respuesta del MH", f"{doc.espera_mh or 8} s"),
+		("Espera de respuesta del MH", f"{doc.espera_mh or ESPERA_POR_OMISION} s"),
 		("Copia externa de los DTE", doc.copia_externa or "sin elegir"),
 	]
 	if doc.copia_externa == "Sin copia externa":

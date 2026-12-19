@@ -162,3 +162,10 @@ def test_la_funcion_que_hace_commit_lo_dice_en_su_docstring():
 			if confirma and "commit" not in (ast.get_docstring(f) or "").lower():
 				sin_decirlo.append(f"{_nombre(ruta)}.{f.name}")
 	assert not sin_decirlo, f"Hacen commit y su docstring no lo dice: {sin_decirlo}"
+
+
+def test_la_espera_del_sello_en_caja_es_la_que_muestra_formato_del_mh():
+	from erpnext_dte_sv.reglas.respuesta import ESPERA_DEL_SELLO_EN_CAJA
+
+	pantalla = (APP / "public" / "js" / "punto_de_venta.js").read_text(encoding="utf-8")
+	assert f"const ESPERA_SELLO = {ESPERA_DEL_SELLO_EN_CAJA * 1000};" in pantalla

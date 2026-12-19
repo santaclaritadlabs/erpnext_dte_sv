@@ -116,8 +116,9 @@ class EmisorDTE(Document):
 	def _entrega_c(self, antes):
 		"""Campos de la parte (c): color, espera, moneda, copia externa y resumen diario."""
 		datos.error(archivo.error_color(self.color_rg))
-		if not 8 <= (self.espera_mh or 8) <= 60:
-			frappe.throw("La espera de respuesta del MH va de 8 a 60 segundos.")
+		minima, maxima = conexion.ESPERA_POR_OMISION, conexion.ESPERA_MAXIMA
+		if not minima <= (self.espera_mh or minima) <= maxima:
+			frappe.throw(f"La espera de respuesta del MH va de {minima} a {maxima} segundos.")
 		if self.activo:
 			datos.error(fe.error_moneda(self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")))
 		datos.error(reglas.error_destinatarios_del_resumen(self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]))
