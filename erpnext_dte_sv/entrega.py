@@ -46,7 +46,7 @@ def _tiene_pdf(nombre, sufijo=""):
 
 
 def _archivo_sin_sello(nombre, empresa):
-	"""<código>-sin-sello.json: el JSON firmado vigente con firmaElectronica y selloRecibido null."""
+	"""<código>-sin-sello.json: el JSON firmado vigente con firmaElectronica y selloRecibido null. Hace commit."""
 	archivo = f"{nombre}{SIN_SELLO}.json"
 	if conservacion.existe(nombre, archivo):
 		return
@@ -60,7 +60,7 @@ def _archivo_sin_sello(nombre, empresa):
 
 def generar_y_entregar(nombre):
 	"""Trabajo después del sello (o de emitir en contingencia): genera y guarda la representación gráfica una sola vez
-	y la envía por correo."""
+	y la envía por correo. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True)
 	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
 		return
@@ -131,7 +131,7 @@ def enviar(nombre, correo):
 
 def revisar_constancias():
 	"""Cada 5 minutos: lee en la cola de correo el estado de los correos de DTE y deja la constancia en la bitácora,
-	porque Frappe cambia ese estado sin avisar y borra la cola antigua."""
+	porque Frappe cambia ese estado sin avisar y borra la cola antigua. Hace commit."""
 	for d in frappe.get_all(DT, filters={"estado_entrega": PENDIENTE_ENVIO, "correo_cola": ["is", "set"]},
 			fields=["name", "empresa", "correo_cola", "correo_receptor"]):
 		cola = frappe.db.get_value("Email Queue", d.correo_cola, ["status", "message_id", "error", "modified"],
@@ -149,7 +149,7 @@ def revisar_constancias():
 
 
 def _sin_representacion(dte, nombre, motivo):
-	"""El PDF no se pudo generar: queda a la vista, se anota y se avisa una vez; la revisión de cada 5 minutos reintenta."""
+	"""El PDF no se pudo generar: queda a la vista, se anota y se avisa una vez; la revisión de cada 5 minutos reintenta. Hace commit."""
 	escribir(nombre, estado_entrega=SIN_RG)
 	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario=CONECTOR,
 		detalle={"error": motivo[:500]})
@@ -200,7 +200,7 @@ def _respuesta_archivo(nombre, contenido, archivo):
 
 @frappe.whitelist()
 def imprimir(nombre):
-	"""PDF guardado del DTE, sin generarlo de nuevo. Sin correo de entrega, la anota como «Impresa»."""
+	"""PDF guardado del DTE, sin generarlo de nuevo. Sin correo de entrega, la anota como «Impresa». Hace commit."""
 	_puede_entregar(nombre)
 	_procesado(nombre, contingencia=True)
 	sufijo = _sufijo(nombre)
@@ -264,7 +264,7 @@ def reenviar(nombre, correo=None):
 
 @frappe.whitelist(methods=["POST"])
 def regenerar(nombre, motivo):
-	"""NCT 11.3.1: corrige un error de la representación gráfica. Conserva la anterior como <código>-anterior-N.pdf."""
+	"""NCT 11.3.1: corrige un error de la representación gráfica. Conserva la anterior como <código>-anterior-N.pdf. Hace commit."""
 	frappe.only_for(ROLES_ADMIN)
 	_procesado(nombre)
 	motivo = (motivo or "").strip()
@@ -304,7 +304,7 @@ def ajustes_cambiaron(nombre):
 
 @frappe.whitelist()
 def copia_con_ajustes_actuales(nombre):
-	"""Solo para imprimir: mismo contenido con los ajustes actuales del punto de venta. No se guarda ni se envía."""
+	"""Solo para imprimir: mismo contenido con los ajustes actuales del punto de venta. No se guarda ni se envía. Hace commit."""
 	frappe.only_for(ROLES_ADMIN)
 	_procesado(nombre)
 	if not _ajustes_cambiaron(nombre):

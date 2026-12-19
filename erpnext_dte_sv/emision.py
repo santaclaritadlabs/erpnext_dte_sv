@@ -325,7 +325,7 @@ def _esperar(nombre, empresa, texto, avisar_a=None):
 
 
 def emitir(nombre):
-	"""Pasos 1 a 11 del trabajo de emisión. Un solo trabajo por DTE a la vez (RNF-007)."""
+	"""Pasos 1 a 11 del trabajo de emisión. Un solo trabajo por DTE a la vez (RNF-007). Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True)
 	if not dte or dte.estado != PENDIENTE:
 		return
@@ -359,7 +359,7 @@ def emitir(nombre):
 
 def _pedir_token(dte, nombre):
 	"""None si hay token. Sin respuesta del MH, tres intentos con pausa de 10 s; si siguen sin respuesta y el tipo
-	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el texto del error."""
+	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el texto del error. Hace commit."""
 	inicio = ahora_sv()
 	for intento in range(1, rc.INTENTOS_TOKEN + 1):
 		try:
@@ -390,7 +390,7 @@ class _Fin(Exception):
 
 
 def _armar_firmar_y_guardar(nombre, usuario):
-	"""Devuelve True si el DTE se emitió en contingencia."""
+	"""Devuelve True si el DTE se emitió en contingencia. Hace commit."""
 	# 3. Bloqueo del DTE.
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "documento_tipo", "documento", "numero_control",
 		"fecha_emision", "hora_emision", "corregir_hasta", "establecimiento", "punto_de_venta", "envios", "tipo_dte",
@@ -500,7 +500,7 @@ def emitir_ahora(nombre):
 @frappe.whitelist(methods=["POST"])
 def consultar_en_el_mh(nombre):
 	"""RF-019: una sola consulta por código de generación; nunca reenvía ni inicia una contingencia. Si el MH lo tiene,
-	guarda el sello o el rechazo; en Contingencia, con las reglas de la consulta previa y del resultado del lote."""
+	guarda el sello o el rechazo; en Contingencia, con las reglas de la consulta previa y del resultado del lote. Hace commit."""
 	frappe.only_for(("System Manager", datos.ROL))
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa"], as_dict=True)
 	if dte.estado not in (TRANSMITIENDO, CONTINGENCIA):
@@ -523,7 +523,7 @@ def consultar_en_el_mh(nombre):
 
 
 def revisar_pendientes():
-	"""Cada 5 minutos: los Pendientes fuera de tolerancia pasan a DTE-FECHA-02; los demás se encolan."""
+	"""Cada 5 minutos: los Pendientes fuera de tolerancia pasan a DTE-FECHA-02; los demás se encolan. Hace commit."""
 	ahora = ahora_sv()
 	for d in frappe.get_all(DT, filters={"estado": PENDIENTE}, fields=["name", "empresa", "fecha_emision", "hora_emision",
 		"motivo_espera"]):

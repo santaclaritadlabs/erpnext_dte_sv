@@ -53,7 +53,7 @@ def anotar(tipo, empresa=None, dte=None, resultado="Correcto", detalle=None, usu
 
 
 def anotar_aparte(tipo, **kw):
-	"""Para un error que deshace la transacción: la línea se escribe después, en una transacción propia."""
+	"""Para un error que deshace la transacción: la línea se escribe después, en una transacción propia. Hace commit."""
 
 	def escribir_aparte():
 		anotar(tipo, **kw)
@@ -135,7 +135,8 @@ def verificar_todo(empresa, usuario=None, completa=False):
 	try:
 		distintas = conservacion.comparar_bitacora(empresa, completa)  # avisa DTE-ARCH-02 por cada día distinto
 	except Exception:
-		distintas = []  # sin acceso a la copia externa: lo informa la copia de cada hora
+		frappe.log_error(f"Bitácora de {empresa}: no se pudo comparar con la copia externa")
+		distintas = []  # sin acceso a la copia externa: también lo informa la copia de cada hora
 	if distintas:
 		resultado["copia_externa"] = distintas
 	anotar("Verificación de la bitácora", empresa, resultado="Error" if any(resultado.values()) else "Correcto",
@@ -160,6 +161,7 @@ def verificar_bitacora(empresa):
 
 
 def verificar_y_avisar(empresa, usuario):
+	"""Verificación completa pedida con el botón: anota el resultado y lo envía por correo a quien la pidió. Hace commit."""
 	resultado = verificar_todo(empresa, usuario=usuario, completa=True)
 	frappe.db.commit()
 	rotas = [f"{c}: desde la línea {n}" for c, n in resultado.items() if n and c != "copia_externa"]
@@ -177,6 +179,7 @@ def hash_del_dia(empresa, dia):
 
 
 def verificacion_diaria():
+	"""Cada día: verifica las líneas nuevas de cada emisor activo. Hace commit por emisor."""
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
 		verificar_todo(empresa, usuario=CONECTOR)
 		frappe.db.commit()
@@ -184,7 +187,7 @@ def verificacion_diaria():
 
 
 def _avisar_si_falta_completa(empresa):
-	"""Si la semanal se corta (tiempo máximo, worker caído), nadie lo vería: queda solo en el registro de errores."""
+	"""Si la semanal se corta (tiempo máximo, worker caído), nadie lo vería: queda solo en el registro de errores. Hace commit."""
 	ultima = frappe.db.get_value(DT, {"cadena": empresa, "tipo": "Verificación de la bitácora",
 		"detalle": ["like", '%"completa": true%']}, "fecha", order_by="numero desc")
 	primera = frappe.db.get_value(DT, {"cadena": empresa}, "fecha", order_by="numero asc")
@@ -205,6 +208,7 @@ def verificacion_semanal():
 
 
 def verificacion_completa(empresa):
+	"""Verificación completa de un emisor, para la tarea semanal. Hace commit."""
 	verificar_todo(empresa, usuario=CONECTOR, completa=True)
 	frappe.db.commit()
 

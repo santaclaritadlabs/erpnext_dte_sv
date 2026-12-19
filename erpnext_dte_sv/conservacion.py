@@ -114,7 +114,7 @@ def hash_en_bitacora(nombre, archivo):
 
 def entregar(nombre, archivo, como="imprimir"):
 	"""Contenido de un archivo para imprimirlo, descargarlo, adjuntarlo o copiarlo afuera, solo si su hash coincide
-	con el de la bitácora (DTE-ARCH-03). Si no coincide, no se entrega, se avisa y se anota."""
+	con el de la bitácora (DTE-ARCH-03). Si no coincide, no se entrega, se avisa y se anota. Hace commit."""
 	fila = _fila(nombre, archivo)
 	if not fila:
 		frappe.throw(f"El DTE {nombre} no tiene el archivo {archivo}.")
@@ -239,7 +239,7 @@ def encolar_copia(nombre=None, empresa=None):
 
 def copiar(nombre=None, empresa=None):
 	"""Copia los archivos Pendientes o en Error de un DTE (o de todos los DTE de la empresa), del más antiguo al
-	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión."""
+	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión. Hace commit."""
 	if nombre:
 		empresa = frappe.db.get_value(DT, nombre, "empresa")
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
@@ -310,6 +310,7 @@ def _clave_de_otro_archivo(nombre, fila, clave):
 
 
 def _error_general(empresa, codigo, detalle):
+	"""Deja a la vista en el Emisor DTE un error que impide toda la copia. Hace commit."""
 	contadores(empresa, f"{reglas.explicar_error(codigo, frappe.db.get_value(EMISOR, empresa, 's3_bucket'))} ({codigo})")
 	frappe.db.commit()
 
@@ -371,6 +372,7 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 				try:
 					resultado = subir(s3, bucket, clave, contenido, sha256(contenido))
 				except Exception:
+					frappe.log_error(f"Bitácora de {empresa}: no se pudo copiar {clave}")
 					break  # se reintenta en la próxima copia
 				if resultado == "distinto":
 					_avisar_bitacora_distinta(empresa, clave)
@@ -430,7 +432,7 @@ def copiar_pendientes_ahora(empresa):
 
 
 def reintentar_copias():
-	"""Cada hora: reintenta lo pendiente o en error; a las 24 horas en error, DTE-ARCH-01."""
+	"""Cada hora: reintenta lo pendiente o en error; a las 24 horas en error, DTE-ARCH-01. Hace commit."""
 	limite = now_datetime() - reglas.AVISO_ARCH_01
 	for empresa in frappe.get_all(EMISOR, filters={"copia_externa": reglas.S3}, pluck="name"):
 		copiar(empresa=empresa)
@@ -503,7 +505,7 @@ def comprobar_bloqueo(s3, bucket, clave):
 		if modo and hasta:
 			return reglas.texto_bloqueo(modo, getdate(hasta), hoy)
 	except Exception:
-		pass
+		frappe.log_error(f"Archivo externo: no se pudo leer la retención de {clave}")  # sigue con la regla del contenedor
 	try:
 		regla = s3.get_object_lock_configuration(Bucket=bucket)["ObjectLockConfiguration"].get("Rule", {}).get(
 			"DefaultRetention", {})
@@ -519,7 +521,7 @@ def comprobar_bloqueo(s3, bucket, clave):
 
 
 def verificacion_diaria():
-	"""Recalcula el hash de los archivos que no se verificaron en 30 días y lee una muestra de los copiados."""
+	"""Recalcula el hash de los archivos que no se verificaron en 30 días y lee una muestra de los copiados. Hace commit."""
 	limite = add_days(now_datetime(), -30)
 	filas = frappe.get_all("DTE Archivo", filters={"parenttype": DT}, or_filters=[["verificado", "is", "not set"],
 		["verificado", "<", limite]], fields=["name", "parent", "nombre", "archivo", "sha256", "copia"], limit=5000)
@@ -552,4 +554,4 @@ def _muestra_copiada(tamano=20):
 			if sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
 				_avisar_arch_02(empresa, f.parent, f.nombre)
 		except Exception:
-			continue
+			frappe.log_error(f"DTE {f.parent}: no se pudo leer {f.nombre} de la copia externa")  # la copia de cada hora avisa si no hay acceso
