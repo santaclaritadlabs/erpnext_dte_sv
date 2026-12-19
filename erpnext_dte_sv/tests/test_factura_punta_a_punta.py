@@ -10,70 +10,15 @@ import frappe
 
 from erpnext_dte_sv import bitacora, conservacion, emision, entrega, impresion
 from erpnext_dte_sv.reglas import fe
-from erpnext_dte_sv.tests.test_firma_y_autenticacion import MH, Prueba, listo
-from erpnext_dte_sv.tests.utils import EMPRESA, datos_mh, establecimiento, factura, mensaje, punto_de_venta
-from erpnext_dte_sv.tests.utils import limpiar as limpiar_configuracion
-
-SELLO = "2026AB12CD34EF56AB78CD90EF12AB34CD56EF78"
-
-
-def limpiar():
-	for dt in ("Bitacora DTE", "Cabeza Bitacora DTE"):
-		frappe.db.delete(dt)
-	limpiar_configuracion()
-
-
-class Recepcion:
-	"""Simula /fesv/recepciondte con la respuesta programada y guarda lo que recibe."""
-
-	def __init__(self, estado="PROCESADO", codigo="001", descripcion="RECIBIDO", observaciones=()):
-		self.estado, self.codigo, self.descripcion, self.observaciones = estado, codigo, descripcion, list(observaciones)
-		self.recibidos = []
-
-	def __call__(self, url, cuerpo, token, espera):
-		self.recibidos.append(cuerpo)
-		return 200, {"version": 2, "ambiente": "00", "versionApp": 2, "estado": self.estado,
-			"codigoGeneracion": cuerpo["codigoGeneracion"],
-			"selloRecibido": SELLO if self.estado == "PROCESADO" else None,
-			"fhProcesamiento": bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S"), "clasificaMsg": "10",
-			"codigoMsg": self.codigo, "descripcionMsg": self.descripcion, "observaciones": self.observaciones}
-
-
-@contextmanager
-def mh(recepcion=None):
-	from erpnext_dte_sv import conexion
-
-	recepcion = recepcion or Recepcion()
-	with patch.object(conexion, "_pedir", MH()), patch.object(emision, "_post", recepcion):
-		yield recepcion
-
-
-class PruebaFactura(Prueba):
-	def setUp(self):
-		limpiar()
-		super().setUp()
-		listo()
-		self.est = establecimiento()
-		self.pdv = punto_de_venta(self.est)
-		datos_mh()
-		if not frappe.db.exists("Email Account", "Facturas DTE Prueba"):
-			frappe.get_doc({"doctype": "Email Account", "email_account_name": "Facturas DTE Prueba",
-				"email_id": "facturas@example.com", "enable_outgoing": 1, "default_outgoing": 1, "smtp_server": "localhost",
-				"no_smtp_authentication": 1, "awaiting_password": 0}).insert(ignore_permissions=True)
-		frappe.db.set_value("Email Account", "Facturas DTE Prueba", {"enable_outgoing": 1, "default_outgoing": 1})
-
-	def tearDown(self):
-		limpiar()
-		super().tearDown()
-
-	def validada(self, **kw):
-		si = factura(**kw)
-		si.contact_email = kw.pop("correo", "cliente@example.com")
-		si.insert()
-		si.submit()
-		frappe.db.commit()
-		si.reload()
-		return si
+from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
+from erpnext_dte_sv.tests.utils import (
+	EMPRESA,
+	PruebaFactura,
+	establecimiento,
+	factura,
+	mensaje,
+	punto_de_venta,
+)
 
 
 class TestPuntaAPunta(PruebaFactura):
@@ -84,7 +29,7 @@ class TestPuntaAPunta(PruebaFactura):
 			emision.emitir(si.dte)
 		dte = frappe.get_doc("DTE", si.dte)
 		self.assertEqual(dte.estado, "Procesado")
-		self.assertEqual(dte.sello, SELLO)
+		self.assertEqual(dte.sello, recepcion.sellados[dte.name])
 		self.assertTrue(dte.numero_control.startswith("DTE-01-M001P001-"))
 		enviado = recepcion.recibidos[0]
 		self.assertEqual((enviado["ambiente"], enviado["tipoDte"], enviado["codigoGeneracion"]), ("00", "01", dte.name))
@@ -94,7 +39,7 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(archivos, {f"{dte.name}.jws", f"{dte.name}-respuesta.json", f"{dte.name}.json", f"{dte.name}.pdf"})
 		# El Archivo DTE lleva la firma y el sello (NCT Anexo I 4.1).
 		archivo_dte = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
-		self.assertEqual(archivo_dte["selloRecibido"], SELLO)
+		self.assertEqual(archivo_dte["selloRecibido"], recepcion.sellados[dte.name])
 		self.assertTrue(archivo_dte["firmaElectronica"].count(".") == 2)
 		pdf = conservacion.leer(dte.name, f"{dte.name}.pdf")
 		self.assertTrue(pdf.startswith(b"%PDF"))
@@ -145,7 +90,7 @@ class TestPuntaAPunta(PruebaFactura):
 
 	def test_rechazo_y_correccion_con_el_mismo_codigo(self):
 		si = self.validada()
-		rechazo = Recepcion("RECHAZADO", "020", "[resumen.totalPagar] CALCULO INCORRECTO")
+		rechazo = SimuladorMH().rechazar_recepcion("020", "[resumen.totalPagar] CALCULO INCORRECTO")
 		with mh(rechazo):
 			emision.emitir(si.dte)
 		dte = frappe.get_doc("DTE", si.dte)
@@ -173,7 +118,7 @@ class TestPuntaAPunta(PruebaFactura):
 
 	def test_rechazo_004_corrige_con_codigo_y_numero_nuevos(self):
 		si = self.validada()
-		with mh(Recepcion("RECHAZADO", "004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")):
+		with mh(SimuladorMH().rechazar_recepcion("004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")):
 			emision.emitir(si.dte)
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Rechazado")
 		corregida = self.corregir(si)
@@ -384,7 +329,7 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 	def test_correccion_y_bitacora_en_la_copia_externa(self):
 		with self.s3() as cliente:
 			si = self.validada()
-			with mh(Recepcion("RECHAZADO", "020", "[resumen.totalPagar] CALCULO INCORRECTO")):
+			with mh(SimuladorMH().rechazar_recepcion("020", "[resumen.totalPagar] CALCULO INCORRECTO")):
 				emision.emitir(si.dte)
 			conservacion.copiar(si.dte)
 			corregida = TestPuntaAPunta.corregir(self, si)

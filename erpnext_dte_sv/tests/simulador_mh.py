@@ -1,0 +1,160 @@
+"""El Ministerio de Hacienda simulado para las pruebas: ninguna prueba sale a la red."""
+
+import base64
+import json
+import threading
+import time
+import uuid
+from contextlib import ExitStack, contextmanager
+from unittest.mock import patch
+
+import frappe
+
+from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, emision
+
+
+def jwt(horas=24):
+	ahora = int(time.time())
+	contenido = base64.urlsafe_b64encode(json.dumps({"iat": ahora, "exp": ahora + horas * 3600}).encode())
+	return f"Bearer eyJhbGciOiJIUzUxMiJ9.{contenido.rstrip(b'=').decode()}.x"
+
+
+def rechazo(codigo, texto="ERROR CONTACTAR CON SOPORTE TÉCNICO"):
+	return {"status": "ERROR", "body": {"estado": "RECHAZADO", "codigoMsg": codigo, "descripcionMsg": texto}}
+
+
+def codigo_de(jws):
+	return json.loads(conservacion.contenido_firmado(jws))["identificacion"]["codigoGeneracion"]
+
+
+class SimuladorMH:
+	"""El MH en memoria: autenticación, recepción, consulta, evento de contingencia y lotes.
+	http, cuerpo y espera programan /seguridad/auth. caido: nada responde. perder: recibe pero la respuesta no llega
+	(la del primer envío). rechazar_recepcion: toda recepción responde con ese rechazo."""
+
+	def __init__(self, http=200, cuerpo=None, espera=0):
+		self.http, self.espera, self.llamadas, self.candado = http, espera, [], threading.Lock()
+		self.cuerpo = cuerpo if cuerpo is not None else {"status": "OK", "body": {"token": jwt(), "tokenType": "Bearer"}}
+		self.rechazo_recepcion, self.recibidos, self.cola = None, [], []
+		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
+		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
+		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
+
+	def _sello(self):
+		return uuid.uuid4().hex[:40].upper()
+
+	def _hora(self):
+		return bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S")
+
+	def _procesado(self, codigo):
+		return {"version": 2, "ambiente": "00", "versionApp": 2, "estado": "PROCESADO", "codigoGeneracion": codigo,
+			"selloRecibido": self.sellados[codigo], "fhProcesamiento": self._hora(), "clasificaMsg": "10",
+			"codigoMsg": "001", "descripcionMsg": "RECIBIDO", "observaciones": []}
+
+	def rechazar_recepcion(self, codigo, descripcion):
+		self.rechazo_recepcion = (codigo, descripcion)
+		return self
+
+	def pedir_token(self, ambiente, usuario, contrasena):
+		if self.caido:
+			return None, None
+		with self.candado:
+			self.llamadas.append((ambiente, usuario, contrasena))
+		time.sleep(self.espera)
+		return self.http, self.cuerpo
+
+	def post(self, url, cuerpo, token, espera):
+		ruta = url.split(".gob.sv", 1)[-1]
+		self.rutas.append(ruta)
+		if self.caido:
+			return None, None
+		if ruta == emision.RUTA_RECEPCION:
+			codigo = cuerpo["codigoGeneracion"]
+			self.recibidos.append(cuerpo)
+			if self.rechazo_recepcion:
+				return 200, {"version": 2, "ambiente": "00", "versionApp": 2, "estado": "RECHAZADO", "codigoGeneracion": codigo,
+					"selloRecibido": None, "fhProcesamiento": self._hora(), "clasificaMsg": "10",
+					"codigoMsg": self.rechazo_recepcion[0], "descripcionMsg": self.rechazo_recepcion[1], "observaciones": []}
+			if codigo in self.sellados:
+				return 400, {"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
+					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
+					"observaciones": [], "selloRecibido": None, "fhProcesamiento": self._hora()}
+			self.sellados[codigo] = self._sello()
+			if ("recepcion", codigo) in self.perder:
+				self.perder.discard(("recepcion", codigo))
+				return None, None
+			return 200, self._procesado(codigo)
+		if ruta == emision.RUTA_CONSULTA:
+			if self.consulta_caida:
+				return None, None
+			codigo = cuerpo["codigoGeneracion"]
+			if codigo in self.sellados:
+				return 200, self._procesado(codigo)
+			return 200, {"estado": None, "codigoMsg": "999", "descripcionMsg": "NO EXISTE"}
+		if ruta == contingencia.RUTA_EVENTO:
+			codigo = codigo_de(cuerpo["documento"])
+			if codigo in self.eventos:
+				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
+					"selloRecibido": None, "observaciones": [f"Ya existe envento de contingencia para codigo generacion: {codigo}"]}
+			if self.rechazar_evento:
+				texto, self.rechazar_evento = self.rechazar_evento, None
+				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
+					"selloRecibido": None, "observaciones": [texto]}
+			self.eventos[codigo] = self._sello()
+			if ("evento", codigo) in self.perder:
+				self.perder.discard(("evento", codigo))
+				return None, None
+			return 200, {"estado": "RECIBIDO", "fechaHora": self._hora(), "mensaje": "Evento recibido",
+				"selloRecibido": self.eventos[codigo], "observaciones": []}
+		if ruta == contingencia.RUTA_LOTE and self.rechazar_lote:
+			self.rechazar_lote = False
+			return 400, {"estado": "RECHAZADO", "idEnvio": cuerpo["idEnvio"], "codigoMsg": "020",
+				"descripcionMsg": "NIT DEL EMISOR NO COINCIDE"}
+		if ruta == contingencia.RUTA_LOTE:
+			codigo_lote = str(uuid.uuid4()).upper()
+			self.lotes[codigo_lote] = [codigo_de(d) for d in cuerpo["documentos"]]
+			self.ultimo_lote = cuerpo
+			if "lote" in self.perder:  # el MH lo procesa, la respuesta se pierde
+				self.perder.discard("lote")
+				for codigo in self.lotes[codigo_lote]:
+					self.sellados.setdefault(codigo, self._sello())
+				return None, None
+			return 200, {"version": 2, "ambiente": "00", "estado": "RECIBIDO", "idEnvio": cuerpo["idEnvio"],
+				"fhProcesamiento": self._hora(), "codigoLote": codigo_lote, "codigoMsg": "001", "descripcionMsg": "RECIBIDO"}
+		raise AssertionError(f"ruta inesperada {ruta}")
+
+	def get(self, url, token, espera):
+		ruta = url.split(".gob.sv", 1)[-1]
+		self.rutas.append(ruta)
+		if self.caido:
+			return None, None
+		codigo_lote = ruta.rsplit("/", 1)[-1]
+		procesados, rechazados = [], []
+		for codigo in self.lotes[codigo_lote]:
+			if codigo in self.duplicados_en_lote:
+				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
+					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
+					"selloRecibido": None, "fhProcesamiento": self._hora(), "observaciones": []})
+				continue
+			if codigo in self.invalidos_en_lote:
+				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "096", "clasificaMsg": "20",
+					"descripcionMsg": "DATO INVALIDO", "selloRecibido": None, "fhProcesamiento": self._hora(),
+					"observaciones": []})
+				continue
+			self.sellados.setdefault(codigo, self._sello())
+			procesados.append(self._procesado(codigo))
+		return 200, {"procesados": procesados, "rechazados": rechazados}
+
+
+@contextmanager
+def mh(simulador=None, *, sin_esperas=False):
+	"""Pone el simulador en lugar del MH. sin_esperas: las pausas no duermen y los trabajos encolados quedan en .cola."""
+	simulador = simulador or SimuladorMH()
+	with ExitStack() as pila:
+		pila.enter_context(patch.object(conexion, "_pedir", simulador.pedir_token))
+		pila.enter_context(patch.object(emision, "_post", simulador.post))
+		pila.enter_context(patch.object(emision, "_get", simulador.get))
+		if sin_esperas:
+			pila.enter_context(patch.object(time, "sleep", lambda s: None))
+			pila.enter_context(patch.object(frappe, "enqueue", lambda *a, **kw: simulador.cola.append((a, kw))))
+		yield simulador
