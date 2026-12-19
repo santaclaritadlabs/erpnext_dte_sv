@@ -110,3 +110,13 @@ def cuerpo_recepcion(ambiente, id_envio, tipo, documento, codigo):
 def archivo_dte(documento, firmado, sello):
 	"""El Archivo DTE que se entrega (NCT Anexo I 4.1): el documento con firmaElectronica y selloRecibido."""
 	return {**documento, "firmaElectronica": firmado, "selloRecibido": sello}
+
+
+def msg_tx_01(nombre, situacion):
+	return (f"DTE-TX-01: El DTE {nombre} se envió al MH y no hubo respuesta clara ({situacion}). Cuando las credenciales "
+		"estén corregidas, el conector lo consulta solo.")
+
+
+def msg_tx_02(nombre, motivo, hasta):
+	return (f"DTE-TX-02: El MH rechazó el DTE {nombre}. Motivo: {motivo}<br>Se puede corregir (cancelar, corregir y "
+		f"validar) hasta el {hasta:%d/%m/%Y %H:%M}.")

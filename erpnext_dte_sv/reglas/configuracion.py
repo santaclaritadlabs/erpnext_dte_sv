@@ -339,3 +339,7 @@ def campo_antes_de_la_seccion(campos):
 	# Frappe corre una sección nueva hasta la siguiente sección, saltando pestañas: se ancla antes de la última sección.
 	secciones = [i for i, (_, tipo) in enumerate(pestana) if tipo == "Section Break" and i > 1]
 	return pestana[secciones[-1] - 1][0] if secciones else pestana[-1][0]
+
+
+MSG_EMISOR_07 = ("DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
+	"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».")

@@ -358,6 +358,41 @@
  },
  "mensaje_10": "DTE-JSON-01: El DTE no pasa la revisión del formato del MH.<br>Dirección del establecimiento: p0. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p1. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p2. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p3. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p4. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p5. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p6. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p7. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p8. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p9. <small>(emisor.direccion.zzz.yyy)</small>",
  "mensaje_11": "DTE-JSON-01: El DTE no pasa la revisión del formato del MH.<br>Cantidad de la línea 1: p0. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p1. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p2. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p3. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p4. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p5. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p6. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p7. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p8. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p9. <small>(cuerpoDocumento.0.cantidad)</small><br>Y 1 problemas más.",
+ "mensajes": {
+  "arch": [
+   "DTE-ARCH-01: 3 archivos de DTE de EMPRESA llevan más de 24 horas sin poder copiarse al archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE.",
+   "DTE-ARCH-02: El archivo a.json del DTE COD no coincide con su copia o con su hash registrado. Revise cuál de los dos cambió y restaure el original.",
+   "DTE-ARCH-02: La copia externa de la bitácora clave no coincide con la bitácora del sitio. Revise cuál de las dos cambió.",
+   "DTE-ARCH-03: El archivo a.json del DTE COD cambió después de guardarse y no se entrega, para no dar un documento alterado. Pida al técnico que lo restaure desde la copia externa."
+  ],
+  "bit_01": "DTE-BIT-01: La bitácora de EMPRESA no coincide desde la línea 7: una línea se cambió, se borró o falta. Informe al técnico y a quien decide en la empresa.",
+  "bit_02": "DTE-BIT-02: El resumen diario de integridad de EMPRESA del 18/12/2026 no se pudo enviar en todo el día (eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee). Revise la cuenta de correo de salida de la empresa.",
+  "caja_05": "DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: A, B. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a registrarla. Después cierra la caja.",
+  "cancelar": {
+   "Contingencia": "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. No se cancela: cuando tenga sello del MH, se invalida.",
+   "Descartado": null,
+   "Pendiente": null,
+   "Procesado": "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
+   "Rechazado": null,
+   "Transmitiendo": "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la respuesta o pide a un administrador DTE que lo consulte en el MH."
+  },
+  "emisor_07": "DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».",
+  "ent_01": "DTE-ENT-01: No se pudo enviar el DTE COD a a@b.c: m. El DTE sigue Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».",
+  "json_01": [
+   "DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: r0: p; r1: p; r2: p; r3: p; r4: p",
+   "DTE-JSON-01: El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura y corrígela (amend) para que el conector tome una copia nueva.",
+   "DTE-JSON-01: No se tomó la copia de los datos del DTE al validar la factura.",
+   "DTE-JSON-01: El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por clientes» del Emisor DTE. Pide al técnico que la configure.",
+   "DTE-JSON-01: La fila de IVA tiene que calcularse sobre el total neto (On Net Total)."
+  ],
+  "rg_01": "DTE-RG-01: No se pudo generar la representación gráfica del DTE COD: mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm. El DTE sigue Procesado y el conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el Chrome que genera los PDF.",
+  "tx_01": "DTE-TX-01: El DTE COD se envió al MH y no hubo respuesta clara (s). Cuando las credenciales estén corregidas, el conector lo consulta solo.",
+  "tx_02": "DTE-TX-02: El MH rechazó el DTE COD. Motivo: m<br>Se puede corregir (cancelar, corregir y validar) hasta el 18/12/2026 14:05.",
+  "verificacion": [
+   "DTE-BIT-01: la bitácora de EMPRESA no coincide. EMPRESA: desde la línea 7; x",
+   "La bitácora de EMPRESA coincide: ninguna línea se cambió ni se borró."
+  ]
+ },
  "modelo": {
   "cargos": false,
   "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",

@@ -79,8 +79,7 @@ def _sin_respuesta_clara(nombre, http, salida, usuario):
 	situacion = "Sin confirmar: el MH no aceptó las credenciales o el token."
 	escribir(nombre, situacion=situacion)
 	bitacora.anotar("Respuesta del MH", empresa, nombre, "Error", {"http": http, "salida": salida}, usuario)
-	texto = (f"DTE-TX-01: El DTE {nombre} se envió al MH y no hubo respuesta clara ({situacion}). Cuando las credenciales "
-		"estén corregidas, el conector lo consulta solo.")
+	texto = resp.msg_tx_01(nombre, situacion)
 	datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-TX-01] DTE {nombre} sin confirmar", texto, DT, nombre)
 	frappe.db.commit()
 	return salida
@@ -150,8 +149,7 @@ def _rechazar(nombre, filas, comunes):
 	escribir(nombre, estado=RECHAZADO, corregir_hasta=hasta, situacion=resp.situacion_rechazo(filas[0] if filas else None,
 		hasta), **comunes)
 	motivo = "<br>".join(f"{t} — {c or ''} {e}" for t, c, e in filas)
-	texto = (f"DTE-TX-02: El MH rechazó el DTE {nombre}. Motivo: {motivo}<br>Se puede corregir (cancelar, corregir y "
-		f"validar) hasta el {hasta:%d/%m/%Y %H:%M}.")
+	texto = resp.msg_tx_02(nombre, motivo, hasta)
 	datos.avisar(destinatarios_con_quien_valido(nombre), f"[DTE-TX-02] DTE {nombre} rechazado", texto, DT, nombre)
 
 
