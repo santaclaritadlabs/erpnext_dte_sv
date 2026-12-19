@@ -1,0 +1,40 @@
+// Botones del DTE para la factura y para el registro DTE (RNF-098: cada botón una sola acción, solo cuando aplica).
+// Qué acciones aplican lo decide el servidor (reglas/acciones.py); aquí solo se dibujan.
+frappe.provide("erpnext_dte_sv");
+
+erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grupo }) {
+	const llamar = (metodo, args, aviso) =>
+		frappe.xcall(`erpnext_dte_sv.${metodo}`, args).then((r) => {
+			if (aviso) frappe.show_alert({ message: aviso(r), indicator: "green" });
+			frm.reload_doc();
+		});
+	const abrir = (metodo) => {
+		const w = window.open(`/api/method/erpnext_dte_sv.${metodo}?nombre=${encodeURIComponent(nombre)}`);
+		if (!w) frappe.msgprint(__("Permite las ventanas emergentes para imprimir el DTE."));
+	};
+	const botones = {
+		imprimir: [__("Imprimir DTE"), () => abrir("entrega.imprimir")],
+		reenviar: [__("Reenviar DTE por correo"), () =>
+			frappe.prompt(
+				{ fieldname: "correo", fieldtype: "Data", options: "Email", label: __("Correo"), default: correo || "", reqd: 1 },
+				(v) => llamar("entrega.reenviar", { nombre, correo: v.correo }, (a) => __("DTE en cola para {0}", [a])),
+				__("Reenviar DTE por correo"), __("Enviar"))],
+		emitir_ahora: [__("Emitir DTE ahora"), () =>
+			llamar("emision.emitir_ahora", { nombre }, () => __("DTE en cola para emitir"))],
+		consultar: [__("Consultar DTE en el MH"), () => llamar("emision.consultar_en_el_mh", { nombre })],
+		enviar_evento: [__("Enviar de nuevo el evento"), () =>
+			frappe.confirm(
+				__("Se vuelve a armar el evento con los datos corregidos y el mismo código de generación. ¿Enviarlo?"),
+				() => llamar("contingencia.enviar_evento_de_nuevo", { evento: nombre }))],
+		regenerar: [__("Regenerar representación gráfica"), () =>
+			frappe.prompt(
+				{ fieldname: "motivo", fieldtype: "Small Text", label: __("Motivo"), reqd: 1,
+					description: __("Qué dato mostró mal la representación. Queda en la bitácora; el PDF anterior se conserva.") },
+				(v) => llamar("entrega.regenerar", { nombre, motivo: v.motivo }, () => __("Representación gráfica regenerada")),
+				__("Regenerar representación gráfica"), __("Regenerar")), __("Representación gráfica")],
+	};
+	(acciones || []).forEach((a) => {
+		const [rotulo, accion, grupo_propio] = botones[a];
+		frm.add_custom_button(rotulo, accion, grupo_propio || grupo);
+	});
+};
