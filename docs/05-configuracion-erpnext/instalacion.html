@@ -12,7 +12,7 @@
 <main>
 <p class="overline">Configuración de ERPNext</p>
 <h1>Instalación y conexión con el MH</h1>
-<p class="nota"><strong>Diseño previsto.</strong> El conector está en desarrollo. Esta página describe la configuración que tendrá; se actualizará cuando exista la primera versión.</p>
+<p class="nota"><strong>En desarrollo.</strong> Lo que esta página describe para la configuración, la firma y la Factura (01) ya está construido; lo demás es diseño previsto. El conector aún no se usa en Producción.</p>
 <p class="nota"><strong>Alcance de esta guía.</strong> Indica <em>qué</em> debe existir en ERPNext y <em>por qué</em>, no en qué menú se configura. La interfaz de ERPNext cambia entre versiones; los datos que exige el Ministerio de Hacienda no.</p>
 
 <h2>1. Instalar la app</h2>
@@ -89,6 +89,7 @@
 <li>Mantiene activos los trabajadores en segundo plano y el planificador de Frappe, que transmiten los DTE.</li>
 <li>Prepara la protección adicional de las credenciales (ver abajo).</li>
 <li>Cifra las copias de respaldo del sitio y limita quién puede descargarlas.</li>
+<li>Conserva las copias de respaldo del servidor más de 7 días. La revisión completa de la bitácora corre una vez por semana: si encuentra una línea cambiada, hace falta un respaldo anterior al cambio para restaurar la original.</li>
 <li>Activa el segundo factor de autenticación para los usuarios con los roles Administrador DTE y System Manager.</li>
 <li>Cambia el documento de las ventas de caja en POS Settings y agrega la fila correspondiente en cada Emisor DTE (sección 5).</li>
 <li>Recibe los avisos de fallas que se resuelven en el servidor; los administradores DTE reciben copia.</li>
@@ -157,8 +158,20 @@
 <li><strong>Correo de salida.</strong> Cada empresa necesita una cuenta de correo de salida en ERPNext (Email Account): desde ella se envía el DTE al cliente y el resumen diario de integridad.</li>
 <li><strong>Logo y color.</strong> La representación gráfica usa el logo de la empresa en ERPNext y el «Color de la representación gráfica» del Emisor DTE, que debe tener un contraste de al menos 4.5:1 con el blanco (DTE-EMISOR-08). Ver la <a href="../specs/maqueta-representacion-grafica.html">maqueta</a>.</li>
 <li><strong>Carta o ticket.</strong> En cada Punto de venta DTE, el campo «Impresión del DTE» elige carta o ticket de 80 mm para la impresora térmica de la caja.</li>
-<li><strong>Chromium para los PDF.</strong> La representación gráfica se genera con Chromium, que Frappe descarga la primera vez (unos 113 MB, unos 280 MB en disco). Para no esperar en la primera factura, el técnico lo instala antes con <code>bench setup-chrome</code>; en un servidor sin salida a internet o en una imagen Docker, instala Chromium y pone su ruta en <code>chromium_path</code> de <code>common_site_config.json</code>. En Frappe Cloud no hace falta: la imagen de cada bench ya trae Chromium; basta comprobarlo generando la página de prueba de impresión.</li>
+<li id="chrome"><strong>Chrome para los PDF.</strong> La representación gráfica se genera con Chrome. El conector admite solo dos versiones, y el técnico elige una al instalar:
+<ul>
+<li><strong>133.0.6943.35</strong>, la que trae ERPNext. Es la predeterminada y la única en Frappe Cloud, donde no se puede cambiar. La FE de referencia pesa unos 150 KB.</li>
+<li><strong>158.0.8127.88</strong> de Chrome for Testing, donde el servidor deja instalarla (VPS, servidor propio, Docker). La FE de referencia pesa unos 55 KB. El técnico la instala y la declara en <code>chromium_path</code>; por ejemplo, desde la carpeta del bench:
+<pre><code>mkdir -p chrome-dte &amp;&amp; cd chrome-dte
+wget https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/chrome-headless-shell-linux64.zip
+unzip chrome-headless-shell-linux64.zip &amp;&amp; cd ..
+bench set-config -g chromium_path "$PWD/chrome-dte/chrome-headless-shell-linux64/chrome-headless-shell"
+bench restart</code></pre></li>
+</ul>
+Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB); para no esperar en la primera factura, el técnico la instala antes con <code>bench setup-chrome</code>. La sección «Formato del MH» del Emisor DTE muestra la versión que usa el sitio; cualquier otra aparece como «NO admitida», porque el PDF puede salir distinto o más pesado. Para admitir otra versión hay que esperar una versión del conector que la pruebe. Después de elegir, el técnico genera la página de prueba de impresión de un punto de venta para comprobarlo.</li>
+<li><strong>Ficha técnica.</strong> Al terminar, el técnico imprime desde el Emisor DTE el formato «Ficha técnica del conector»: reúne la versión, los documentos y archivos del MH con su hash, los valores fijos, las direcciones, los tiempos, la copia externa y los hashes de la bitácora, y sirve de evidencia para un auditor. La misma información está a la vista en la sección «Formato del MH».</li>
 <li><strong>Prueba en papel.</strong> En cada impresora que imprimirá DTE, el técnico pulsa «Imprimir página de prueba» en su Punto de venta DTE, la imprime y comprueba que no falta ningún borde, que la letra se lee y que un teléfono lee el QR. Si algo falla, cambia la sección «Ajustes de impresión» del punto de venta (márgenes, ancho, letra, QR, espacio para el corte) y repite, sin tocar código. Después imprime un DTE emitido en el ambiente de pruebas. Ver <a href="../specs/factura-punta-a-punta.html#ajustes-impresion">ajustes de impresión</a>.</li>
+<li><strong>Tope de ítems del ticket.</strong> En cada punto de venta con «Ticket 80 mm», el técnico revisa «Máximo de ítems por venta» (300 por omisión, de 1 a 1000). Al llegar a ese número, la caja no agrega otro ítem y pide cobrar la venta y seguir en una nueva (DTE-FE-09). Si una tienda en línea factura en un punto de venta con ticket, quien configura la tienda limita su carrito a ese tope, porque una factura con más ítems no se acepta. Con «Carta» no hace falta: el límite es el del MH, 2000 ítems. Ver <a href="../specs/factura-punta-a-punta.html#tope-ticket">tope de ítems del ticket</a>.</li>
 </ul>
 
 <h3 id="conservacion">Conservación de los DTE (10 años)</h3>
@@ -208,6 +221,7 @@
 <li>Un cierre de caja real con ventas en factura de punto de venta: la factura consolidada y su nota de crédito no generan un segundo DTE. Es la prueba crítica, porque un cambio de ERPNext en el cierre de caja podría duplicar documentos ante el MH.</li>
 <li>Los campos de ERPNext que usa el conector siguen existiendo.</li>
 <li>Los códigos de país del catálogo del MH existen en ERPNext.</li>
+<li>La representación gráfica se genera bien con las dos versiones de Chrome admitidas: la que trae la nueva versión de ERPNext y la 158.0.8127.88 (ver <a href="#chrome">Chrome para los PDF</a>).</li>
 </ul>
 <p>Un sitio que emite DTE no se actualiza a una versión de ERPNext o Frappe que el conector no haya declarado soportada. Esto le toca a quien opera el sitio: si el hosting aplica actualizaciones automáticas, se desactivan o se revisan antes de cada una (ver las <a href="../01-requisitos/no-funcionales.html#despliegues">notas por tipo de despliegue</a>).</p>
 

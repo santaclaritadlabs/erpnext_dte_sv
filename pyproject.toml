@@ -38,7 +38,7 @@ pythonpath = ["."]
 [tool.mutmut]
 source_paths = ["erpnext_dte_sv/reglas/"]
 pytest_add_cli_args_test_selection = ["tests_reglas/"]
-also_copy = ["erpnext_dte_sv/__init__.py", "erpnext_dte_sv/catalogos/", "erpnext_dte_sv/tests/", "tests_reglas/"]
+also_copy = ["erpnext_dte_sv/__init__.py", "erpnext_dte_sv/catalogos/", "erpnext_dte_sv/esquemas/", "erpnext_dte_sv/tests/", "tests_reglas/"]
 
 # These apt dependencies will be installed from Ubuntu repositories when you host your app on Frappe Cloud
 [tool.frappe-cloud]

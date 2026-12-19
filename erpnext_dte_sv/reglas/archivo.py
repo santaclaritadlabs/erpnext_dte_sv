@@ -1,0 +1,102 @@
+"""Archivos del DTE, copia externa compatible con S3 y color de la representación gráfica."""
+
+import datetime
+import re
+
+SIN_COPIA = "Sin copia externa"
+S3 = "Almacenamiento compatible con S3"
+PENDIENTE, COPIADO, ERROR = "Pendiente", "Copiado", "Error"
+AVISO_SIN_COPIA = ("Sin archivo externo: los DTE y la bitácora solo están en este servidor y en sus copias de respaldo. "
+	"Si el servidor se pierde, o alguien con acceso a la base de datos los altera, solo queda lo que tengan esas copias. "
+	"La empresa debe conservar los DTE 10 años.")
+DIEZ_ANOS = 10
+AVISO_ARCH_01 = datetime.timedelta(hours=24)
+
+# Errores del almacenamiento en palabras claras: qué pasó y qué hacer.
+ERRORES_S3 = {
+	"InvalidAccessKeyId": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial "
+		"en esta sección y pulse «Probar archivo».",
+	"SignatureDoesNotMatch": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la "
+		"credencial en esta sección y pulse «Probar archivo».",
+	"AccessDenied": "La credencial no tiene permiso para escribir o leer en el contenedor. Revise sus permisos en el "
+		"proveedor.",
+	"NoSuchBucket": "No existe el contenedor «{bucket}» en el servicio. Revise el nombre del contenedor.",
+	"Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet.",
+}
+
+
+def ruta(nit, ambiente, fecha, nombre):
+	"""<NIT>/<ambiente>/<aaaa>/<mm>/<archivo>, por el período de la fecha de emisión (NCT 12.1)."""
+	return f"{nit}/{ambiente}/{fecha:%Y}/{fecha:%m}/{nombre}"
+
+
+def ruta_bitacora(nit, dia, de_sitio=False):
+	return f"{nit}/{'bitacora-sitio' if de_sitio else 'bitacora'}/{dia:%Y}/{dia:%m}/{dia:%Y-%m-%d}.jsonl"
+
+
+def explicar_error(codigo, bucket):
+	return ERRORES_S3.get(codigo, "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle.").format(
+		bucket=bucket)
+
+
+def comparar_objeto(hash_registrado, hash_del_objeto):
+	"""Qué hacer con un objeto antes de subirlo: subir, ya copiado, o distinto (no se sobrescribe)."""
+	if hash_del_objeto is None:
+		return "subir"
+	return COPIADO if hash_del_objeto == hash_registrado else "distinto"
+
+
+def texto_bloqueo(modo, hasta, hoy):
+	"""Resultado de la comprobación del bloqueo de 10 años. hasta: fecha de retención o None."""
+	if modo is None and hasta is None:
+		return "No se pudo comprobar el bloqueo de 10 años; confírmelo en el proveedor."
+	minimo = hoy.replace(year=hoy.year + DIEZ_ANOS) if not (hoy.month == 2 and hoy.day == 29) else hoy.replace(
+		year=hoy.year + DIEZ_ANOS, day=28)
+	if not hasta or hasta < minimo:
+		limite = f"la retención llega hasta el {hasta:%d/%m/%Y}" if hasta else "no tiene bloqueo"
+		return (f"El almacenamiento no protege los archivos 10 años: {limite}. Configure en el proveedor una retención de "
+			"al menos 10 años.")
+	texto = f"Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el {hasta:%d/%m/%Y} (modo {modo})."
+	if modo == "GOVERNANCE":
+		texto += " En este modo, un usuario con permiso especial del almacenamiento puede quitar el bloqueo."
+	return texto
+
+
+def hasta_por_regla(dias=None, anos=None, hoy=None):
+	"""Fecha de retención de la regla por omisión del contenedor (GetObjectLockConfiguration)."""
+	if anos:
+		return hoy.replace(year=hoy.year + anos)
+	return hoy + datetime.timedelta(days=dias) if dias else None
+
+
+# --- Color de la representación gráfica (WCAG 2.2, 1.4.3) ---
+
+
+def _luminancia(color):
+	r, g, b = (int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+
+	def canal(c):
+		return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+	return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
+
+
+def contraste_con_blanco(color):
+	return 1.05 / (_luminancia(color) + 0.05)
+
+
+def error_color(color):
+	"""DTE-EMISOR-08: el título del DTE va en blanco sobre el color."""
+	if not color:
+		return None
+	if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+		return "Escribe el color como #RRGGBB, por ejemplo #2F3338."
+	if contraste_con_blanco(color) >= 4.5:
+		return None
+	return ("DTE-EMISOR-08: Este color es muy claro para el título del DTE, que va en letra blanca. Elige uno más oscuro "
+		"(contraste mínimo 4.5:1).")
+
+
+def iniciales(nombre):
+	palabras = [p for p in re.split(r"\W+", nombre or "") if p]
+	return "".join(p[0] for p in palabras[:2]).upper() or "?"

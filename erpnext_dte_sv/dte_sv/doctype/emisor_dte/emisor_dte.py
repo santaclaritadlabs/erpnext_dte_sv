@@ -7,9 +7,9 @@ from frappe.model.document import Document
 from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
-from erpnext_dte_sv import conexion, datos, llaves
+from erpnext_dte_sv import conexion, conservacion, datos, impresion, llaves, resumen
+from erpnext_dte_sv.reglas import archivo, fe, firma
 from erpnext_dte_sv.reglas import configuracion as reglas
-from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
 from erpnext_dte_sv.reglas.correlativo import ejercicio
 from erpnext_dte_sv.reglas.formatos import solo_digitos
@@ -35,6 +35,8 @@ class EmisorDTE(Document):
 		vence = self.get(f"certificado_vence_{conexion.amb(self.ambiente)}")
 		self.set_onload("aviso_vencimiento", firma.aviso_en_el_formulario(vence and getdate(vence), getdate(today())))
 		self.set_onload("sitio_actual", conexion.identidad_actual())
+		self.set_onload("formato_mh", impresion.formato_mh_html(self.name))
+		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
 
 	def validate_higher_perm_levels(self):
 		"""DTE-EMISOR-05 antes de que Frappe devuelva en silencio los campos de nivel 1 sin permiso (RNF-096)."""
@@ -55,8 +57,11 @@ class EmisorDTE(Document):
 
 	def _cambio(self, df, antes):
 		if df.fieldtype == "Table":
+			campos = [c.fieldname for c in frappe.get_meta(df.options).fields if c.fieldtype not in ("Column Break",
+				"Section Break")]
+
 			def filas(doc):
-				return [(r.tipo_documento, r.doctype_origen) for r in (doc.get(df.fieldname) or [])] if doc else []
+				return [tuple(r.get(c) for c in campos) for r in (doc.get(df.fieldname) or [])] if doc else []
 
 			return filas(self) != filas(antes)
 		valor = self.get(df.fieldname)
@@ -106,10 +111,49 @@ class EmisorDTE(Document):
 		self._credenciales(antes)
 		if self.ambiente != (antes.ambiente if antes else "Pruebas") and not self._completas(self.ambiente):
 			frappe.throw(reglas.error_ambiente_sin_credenciales(self.ambiente))
+		self._entrega_c(antes)
+
+	def _entrega_c(self, antes):
+		"""Campos de la parte (c): color, espera, moneda, copia externa y resumen diario."""
+		datos.error(archivo.error_color(self.color_rg))
+		if not 8 <= (self.espera_mh or 8) <= 60:
+			frappe.throw("La espera de respuesta del MH va de 8 a 60 segundos.")
+		if self.activo:
+			datos.error(fe.error_moneda(self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")))
+		datos.error(resumen.error_destinatarios(self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]))
+		if self.copia_externa != archivo.SIN_COPIA:
+			self.acepto_riesgo_copia = 0
+		if self.copia_externa == archivo.SIN_COPIA and self.acepto_riesgo_copia:
+			if not (antes and antes.copia_externa == archivo.SIN_COPIA and antes.acepto_riesgo_copia):
+				self.riesgo_copia_aceptado = f"Aceptado por {get_fullname()} el {firma.fecha(time.time())}"
+				datos.avisar(datos.administradores(), f"Riesgo aceptado: sin copia externa ({self.name})",
+					f"{get_fullname()} eligió «Sin copia externa» y aceptó el riesgo para {self.name}: los archivos de los DTE "
+					"quedan solo en este servidor. Si se pierde, se pierden.", "Emisor DTE", self.name)
+		else:
+			self.riesgo_copia_aceptado = None
+		if self.copia_externa == archivo.SIN_COPIA and not self.acepto_riesgo_copia:
+			frappe.throw(f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo».")
+		probado = (self.archivo_probado or "").startswith(f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|")
+		if self.ambiente == "Producción" and (not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)):
+			frappe.throw("DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
+				"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».")
+		secreto = self.get("s3_secreto")
+		if _escrita(secreto):
+			conexion.guardar(self.name, "s3_secreto", secreto, self.flags.llave if self.flags.llave is not None else
+				conexion.llave_de_datos(self))
+			self.s3_secreto = "*" * 10
+		anterior = antes.copia_externa if antes else None
+		destino = [self.s3_endpoint, self.s3_bucket]
+		cambiado = bool(antes) and destino != [antes.s3_endpoint, antes.s3_bucket]
+		if anterior != self.copia_externa or cambiado:
+			self.flags.cambio_de_copia = (anterior, self.copia_externa, cambiado)
 
 	def on_update(self):
 		for destinatarios, texto in self.flags.get("avisos") or []:
 			datos.avisar(destinatarios(), texto, texto, self.doctype, self.name)
+		resumen.destinatarios_cambiados(self)
+		if self.flags.get("cambio_de_copia"):
+			conservacion.cambio_de_opcion(self.empresa, *self.flags.cambio_de_copia)
 
 	def on_trash(self):
 		frappe.throw(reglas.MSG_BORRAR_EMISOR)
@@ -204,7 +248,7 @@ class EmisorDTE(Document):
 	def _volver_a_cifrar(self, antes):
 		"""Pasa las credenciales de la llave vieja a la nueva. Sin la llave vieja no se guarda el cambio
 		(DTE-LLAVE-04): si se perdió para siempre, el técnico descarta antes las credenciales guardadas."""
-		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")]
+		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")] + ["s3_secreto"]
 		valores = {}
 		if any(get_decrypted_password(self.doctype, self.name, c, raise_exception=False) for c in campos):
 			try:

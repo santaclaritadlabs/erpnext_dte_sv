@@ -30,16 +30,20 @@ function dte_proponer(frm, sobrescribir = []) {
 				}
 				frm.__dte_poniendo = true;
 				for (const campo of DTE_CAMPOS) {
-					const manual = campo === "dte_condicion_operacion" && frm.__dte_condicion_manual;
+					// La condición la propone el servidor al guardar, por lo cobrado (contado, crédito u otro).
+					if (campo === "dte_condicion_operacion") continue;
 					// Una caja siempre emite con su código: el punto de venta del perfil queda fijo.
 					const fijo = v.punto_de_venta_fijo && ["dte_establecimiento", "dte_punto_venta"].includes(campo);
-					if (!manual && (fijo || sobrescribir.includes(campo) || !frm.doc[campo])) {
+					if ((fijo || sobrescribir.includes(campo) || !frm.doc[campo])) {
 						await frm.set_value(campo, v[campo] || "");
 					}
 				}
 				frm.__dte_poniendo = false;
-				frm.set_df_property("dte_punto_venta", "read_only", v.punto_de_venta_fijo ? 1 : 0);
-				frm.set_df_property("dte_establecimiento", "read_only", v.punto_de_venta_fijo ? 1 : 0);
+				// Una corrección (amend) conserva el número de control del rechazado, que lleva dentro estos tres datos.
+				const correccion = frm.doc.amended_from ? 1 : 0;
+				frm.set_df_property("dte_punto_venta", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
+				frm.set_df_property("dte_establecimiento", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
+				frm.set_df_property("dte_tipo_dte", "read_only", correccion);
 			}
 			dte_mostrar(frm);
 		});
@@ -75,9 +79,16 @@ const dte_eventos = {
 			filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 },
 		}));
 	},
-	refresh: (frm) => dte_proponer(frm),
+	refresh(frm) {
+		dte_proponer(frm);
+		dte_botones(frm);
+	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
-	customer: (frm) => dte_proponer(frm, ["dte_tipo_dte"]),
+	customer(frm) {
+		dte_proponer(frm, ["dte_tipo_dte"]);
+		dte_retencion(frm);
+	},
+	before_save: (frm) => dte_retencion_ya(frm),
 	pos_profile: (frm) => dte_proponer(frm, ["dte_establecimiento", "dte_punto_venta"]),
 	// Al marcar «Incluir pago (POS)», ERPNext pone el perfil en el servidor sin disparar su evento
 	// y al terminar dispara update_stock.
@@ -98,3 +109,80 @@ const dte_eventos = {
 
 frappe.ui.form.on("Sales Invoice", dte_eventos);
 frappe.ui.form.on("POS Invoice", dte_eventos);
+for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
+	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: dte_retencion, items_remove: dte_retencion });
+}
+
+// --- Retención de IVA del 1 %: la misma regla del servidor, para ver el total antes de cobrar ---
+const DTE_ROTULO_RETENCION = "Retención IVA 1 % (art. 162 CT)";
+
+function dte_retencion(frm) {
+	frm = frm.doc ? frm : cur_frm;
+	if (!frm || frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica) return;
+	clearTimeout(frm.__dte_retencion);
+	frm.__dte_retencion = setTimeout(() => dte_retencion_ya(frm), 600);
+}
+
+function dte_retencion_ya(frm) {
+	if (frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica || !frm.doc.customer) return;
+	return frappe
+		.xcall("erpnext_dte_sv.emision.retencion_propuesta", { doc: frm.doc })
+		.then((r) => {
+			if (!r) return;
+			const filas = (frm.doc.taxes || []).filter((t) => t.description === r.rotulo && t.charge_type === "Actual");
+			const igual = filas.length === 1 && flt(filas[0].tax_amount, 2) === -flt(r.monto, 2);
+			if (igual || (!filas.length && !r.monto)) return;
+			filas.forEach((t) => frm.get_field("taxes").grid.grid_rows_by_docname[t.name]?.remove());
+			frm.doc.taxes = (frm.doc.taxes || []).filter((t) => !filas.includes(t));
+			if (r.monto) {
+				frm.add_child("taxes", {
+					charge_type: "Actual", account_head: r.cuenta, description: r.rotulo, tax_amount: -r.monto,
+				});
+			}
+			frm.refresh_field("taxes");
+			frm.trigger("calculate_taxes_and_totals");
+		});
+}
+
+// --- Botones del DTE (RNF-098: cada botón una sola acción, solo cuando aplica) ---
+const DTE_GRUPO = "DTE";
+
+async function dte_botones(frm) {
+	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
+	const d = (await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name })) || {};
+	const roles = frappe.user_roles;
+	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
+	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
+	if (["Transmitiendo", "Procesado"].includes(d.estado)) {
+		// Se cancela solo un DTE que el MH no tiene: con sello se invalida (otra parte); en camino, se espera.
+		frm.page.clear_secondary_action();
+	}
+	if (d.estado === "Procesado") {
+		frm.add_custom_button(__("Imprimir DTE"), () => dte_imprimir(frm.doc.dte), DTE_GRUPO);
+		frm.add_custom_button(__("Reenviar DTE por correo"), () => dte_reenviar(frm.doc.dte, d.correo_receptor), DTE_GRUPO);
+	}
+	if (admin && d.estado === "Pendiente") {
+		frm.add_custom_button(__("Emitir DTE ahora"), () =>
+			frappe.xcall("erpnext_dte_sv.emision.emitir_ahora", { nombre: frm.doc.dte }).then(() =>
+				frappe.show_alert({ message: __("DTE en cola para emitir"), indicator: "blue" })), DTE_GRUPO);
+	}
+	if (admin && d.estado === "Transmitiendo") {
+		frm.add_custom_button(__("Consultar DTE en el MH"), () =>
+			frappe.xcall("erpnext_dte_sv.emision.consultar_en_el_mh", { nombre: frm.doc.dte }).then(() => frm.reload_doc()),
+			DTE_GRUPO);
+	}
+}
+
+function dte_imprimir(nombre) {
+	const url = `/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(nombre)}`;
+	const w = window.open(url);
+	if (!w) frappe.msgprint(__("Permite las ventanas emergentes para imprimir el DTE."));
+}
+
+function dte_reenviar(nombre, correo) {
+	frappe.prompt(
+		{ fieldname: "correo", fieldtype: "Data", options: "Email", label: __("Correo"), default: correo || "", reqd: 1 },
+		(v) => frappe.xcall("erpnext_dte_sv.entrega.reenviar", { nombre, correo: v.correo }).then((a) =>
+			frappe.show_alert({ message: __("DTE en cola para {0}", [a]), indicator: "green" })),
+		__("Reenviar DTE por correo"), __("Enviar"));
+}

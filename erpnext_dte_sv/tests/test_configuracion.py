@@ -4,7 +4,17 @@ import frappe
 from frappe.utils.file_manager import save_file
 
 from erpnext_dte_sv.tests.utils import (
-	PruebaDTE, EMPRESA, EMPRESA_2, PI, SI, administrador_dte, configurado, credenciales, direccion, emisor, establecimiento,
+	EMPRESA,
+	EMPRESA_2,
+	PI,
+	SI,
+	PruebaDTE,
+	administrador_dte,
+	configurado,
+	credenciales,
+	direccion,
+	emisor,
+	establecimiento,
 	mensaje,
 	punto_de_venta,
 )
@@ -80,7 +90,7 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
 		for dt in (SI, PI):
-			self.assertEqual(frappe.get_meta(dt).get_field("dte_seccion").depends_on, "eval:doc.__dte_aplica", dt)
+			self.assertEqual(frappe.get_meta(dt).get_field("dte_seccion").depends_on, "eval:doc.__dte_aplica || doc.dte", dt)
 
 	def test_el_emisor_no_se_borra(self):
 		em = emisor()

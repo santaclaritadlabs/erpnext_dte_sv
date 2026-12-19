@@ -1,0 +1,120 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "cadena",
+  "numero",
+  "fecha",
+  "usuario",
+  "empresa",
+  "dte",
+  "tipo",
+  "resultado",
+  "detalle",
+  "hash_anterior",
+  "hash"
+ ],
+ "fields": [
+  {
+   "fieldname": "cadena",
+   "fieldtype": "Data",
+   "label": "Cadena",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "numero",
+   "fieldtype": "Int",
+   "label": "Número",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha",
+   "fieldtype": "Datetime",
+   "label": "Fecha",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Data",
+   "label": "Usuario",
+   "read_only": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "dte",
+   "fieldtype": "Link",
+   "label": "DTE",
+   "options": "DTE",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Data",
+   "label": "Tipo",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "resultado",
+   "fieldtype": "Data",
+   "label": "Resultado",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "detalle",
+   "fieldtype": "Code",
+   "label": "Detalle",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hash_anterior",
+   "fieldtype": "Data",
+   "label": "Hash anterior",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hash",
+   "fieldtype": "Data",
+   "label": "Hash",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Bitacora DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "allow_import": 0,
+ "in_create": 1
+}
