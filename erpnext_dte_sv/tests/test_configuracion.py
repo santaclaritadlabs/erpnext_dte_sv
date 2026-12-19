@@ -9,7 +9,6 @@ from erpnext_dte_sv.tests.utils import (
 	PI,
 	SI,
 	PruebaDTE,
-	administrador_dte,
 	configurado,
 	credenciales,
 	direccion,

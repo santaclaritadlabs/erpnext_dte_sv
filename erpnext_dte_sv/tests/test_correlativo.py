@@ -72,7 +72,7 @@ class TestCorrelativoTransacciones(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		import erpnext.tests.utils  # crea _Test Company
+		import erpnext.tests.utils  # noqa: F401  (importarlo crea _Test Company)
 
 		limpiar()
 		emisor()

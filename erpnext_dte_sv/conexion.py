@@ -33,7 +33,6 @@ from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
 from erpnext_dte_sv.reglas.configuracion import error_ambiente_sin_credenciales
-from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 DT = "Emisor DTE"
 AGENTE = f"erpnext_dte_sv/{__version__}"
@@ -67,7 +66,7 @@ def identidad_actual():
 	return prot.identidad(frappe.local.site, frappe.conf.db_name)
 
 
-def _texto_usuarios():
+def texto_usuarios():
 	return ", ".join(datos.administradores_y_tecnicos())
 
 
@@ -278,7 +277,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 		frappe.db.commit()
 		_fallar(texto)
 	texto = auth.mensaje_de_rechazo(
-		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")), doc.empresa, ambiente, fecha, mensaje, _texto_usuarios()
+		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")), doc.empresa, ambiente, fecha, mensaje, texto_usuarios()
 	)
 	borrar_token(doc.name, ambiente)  # el bloqueo vale también contra un token guardado
 	# El estado es un campo de 140 caracteres; el mensaje completo va en el bloqueo y en el aviso.

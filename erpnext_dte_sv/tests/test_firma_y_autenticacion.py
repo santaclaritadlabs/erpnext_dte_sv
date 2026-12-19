@@ -37,7 +37,6 @@ from erpnext_dte_sv.tests.utils import (
 	error_dte,
 	establecimiento,
 	listo,
-	mensaje,
 	punto_de_venta,
 )
 
