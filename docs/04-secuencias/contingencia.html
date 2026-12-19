@@ -19,7 +19,7 @@ main.ancho pre.mermaid svg{width:100%;height:auto}
 <main class="ancho">
 <p class="overline">Secuencias</p>
 <h1>Secuencia: contingencia</h1>
-<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app.</p>
+<p class="nota"><strong>Versión de trabajo.</strong> Los nombres de estados y componentes pueden cambiar al construir la app. Las reglas detalladas (estados de la contingencia, plazos, avisos, campos y pruebas) están en la especificación <a href="../specs/reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008).</p>
 
 <p class="lead">Qué hace el conector cuando no puede transmitir al MH: sigue emitiendo los DTE sin sello y, cuando vuelve el servicio, los regulariza con un Evento de Contingencia y lotes. El Manual Funcional (MF VIII) lo divide en dos momentos, y esta página tiene un diagrama para cada uno.</p>
 
@@ -59,9 +59,9 @@ sequenceDiagram
   else No admite contingencia
     Q->>BD: Queda Pendiente hasta<br>que vuelva el servicio
   end
-  loop Al menos cada 15 minutos
-    P->>Q: Encola un nuevo intento de conexión
-    Q->>MH: Prueba la conexión
+  loop Cada 5 minutos, aproximadamente (máximo 15)
+    P->>Q: Encola la prueba de conexión
+    Q->>MH: POST /fesv/recepcion/consultadte<br>(código fijo de prueba)
   end
   opt La contingencia supera tres días
     P->>A: Aviso: presentar el Informe<br>Técnico de Contingencia
@@ -70,11 +70,11 @@ sequenceDiagram
 
 <h3>Pasos</h3>
 <ol>
-<li><strong>Inicio.</strong> La contingencia empieza de forma automática cuando un DTE agota la política de reintentos (ver <a href="reintentos-y-consulta.html">Reintentos y consulta</a>), o la activa el administrador en casos que el conector no puede detectar. El conector la registra con su tipo (CAT-005) y motivo, y avisa al administrador (RF-130, RF-134). Cuando empieza por reintentos agotados, el inicio es la hora del primer envío fallido, y el DTE que los agotó se regenera una sola vez con los campos de contingencia, con el mismo número de control y código de generación (RNF-023). Ese DTE también se entrega al receptor sin sello.</li>
+<li><strong>Inicio.</strong> La contingencia empieza de forma automática cuando un DTE agota la política de reintentos (ver <a href="reintentos-y-consulta.html">Reintentos y consulta</a>), o la activa el administrador en casos que el conector no puede detectar. El conector la registra con su tipo (CAT-005) y motivo, y avisa al administrador (RF-130, RF-134). La automática usa siempre el tipo 1, «No disponibilidad de sistema del MH», y el tipo no se cambia después, porque cada DTE lo lleva firmado y el MH lo compara con el del evento (MF VIII, momento 3). Una contingencia manual puede llevar una hora «Hasta» opcional: pasada esa hora, termina sola en cuanto el MH responde; sin ella, la termina una persona. La contingencia es del emisor y el ambiente, no de cada caja: puede haber una sola <em>Activa</em> (la caída en curso), pero varias <em>abiertas</em> que todavía se están informando; si el MH vuelve a caer mientras la anterior se informa, empieza una nueva, con sus propios DTE, eventos y plazos. Cuando empieza por reintentos agotados, el inicio es la hora del primer envío fallido, y el DTE que los agotó se regenera una sola vez con los campos de contingencia, con el mismo número de control y código de generación (RNF-023). Ese DTE también se entrega al receptor sin sello.</li>
 <li><strong>Emisión.</strong> El usuario de facturación sigue validando documentos como siempre; no necesita saber que hay una contingencia. Mientras dure, cada DTE nuevo se genera y firma desde el principio con modelo de facturación diferido, tipo de transmisión 2 y el tipo y motivo de la contingencia (MF VIII, RF-130).</li>
 <li><strong>Entrega.</strong> El receptor recibe el JSON firmado y la representación gráfica sin sello, en estado transitorio (MF VIII, NCT 6.3, NCT 11.2). El emisor registra en su contabilidad los documentos en estado transitorio con su código de generación y fecha de generación (NCT 10.2).</li>
 <li><strong>Tipos que no admiten contingencia.</strong> Solo FE, CCFE, NRE, NCE, NDE, CRE, FEXE, FSEE y Evento de Retorno se emiten en contingencia. CLE, DCLE, CDE, invalidaciones y Evento de Operaciones Especiales quedan en cola hasta que vuelva el servicio y nunca se entregan sin sello (RF-136).</li>
-<li><strong>Reconexión.</strong> Mientras dure la contingencia, el planificador reinicia los intentos de transmisión al menos cada 15 minutos (NCT 13.2.1, RF-131). Ninguna fuente define qué llamada sirve de prueba; si se usa la autenticación, un fallo de conexión no debe contar como intento fallido de credenciales (RNF-017).</li>
+<li><strong>Reconexión.</strong> Mientras dure la contingencia, la revisión periódica del planificador prueba la conexión aproximadamente cada 5 minutos, dentro del máximo de 15 que pide la NCT 13.2.1 (RF-131). La prueba consulta un código de generación fijo que el MH nunca recibió: cualquier respuesta reconocible, también «no lo tiene», cuenta como servicio disponible. Para no terminar por una respuesta suelta, el conector repite la prueba 30 segundos después y termina solo si las dos responden. Un fallo de red al pedir el token no cuenta como intento fallido de credenciales (RNF-017), y un rechazo de credenciales no cuenta como «el MH responde».</li>
 <li><strong>Más de tres días.</strong> Si la contingencia supera tres días consecutivos, se avisa al administrador que debe presentar al MH un Informe Técnico de Contingencia antes de transmitir el evento (NCT 13.2.1.1, RF-134).</li>
 </ol>
 
@@ -95,7 +95,7 @@ sequenceDiagram
   opt La contingencia duró más de tres días
     A->>BD: Confirma que presentó el<br>Informe Técnico de Contingencia
   end
-  loop Cada DTE que llegó a Contingencia desde Transmitiendo
+  loop Cada DTE regenerado de esta contingencia
     Q->>MH: POST /fesv/recepcion/consultadte<br>(código de generación)
     opt El MH ya selló el envío original
       MH-->>Q: Sello del envío original
@@ -104,7 +104,7 @@ sequenceDiagram
       Q->>A: Aviso: el receptor tenía la<br>versión de contingencia
     end
   end
-  Q->>Q: Arma y firma el Evento de Contingencia<br>(hasta 1000 códigos de generación)
+  Q->>Q: Arma y firma un Evento de Contingencia<br>por punto de venta (hasta 1000 DTE)
   Q->>MH: POST /fesv/contingencia<br>(máximo 24 h desde el fin)
   break Evento rechazado
     MH-->>Q: estado RECHAZADO y observaciones<br>(HTTP 200, sin codigoMsg)
@@ -117,12 +117,12 @@ sequenceDiagram
     MH-->>Q: Lote recibido y código de lote
     Q->>BD: Guarda el código de lote,<br>los DTE quedan enviados en lote
   end
-  loop Cada pocos minutos, hasta que el lote esté procesado
+  loop A los 2 minutos y luego en cada revisión periódica, hasta tener resultado
     P->>Q: Encola la consulta del lote
     Q->>MH: GET /fesv/recepcion/consultadtelote/{codigoLote}
     MH-->>Q: DTE procesados y rechazados
   end
-  Q->>BD: Procesados: sello y Procesado.<br>Rechazados: Rechazado
+  Q->>BD: Procesados: sello y Procesado.<br>Rechazados con 004: se consultan.<br>Otros rechazados: Rechazado
   Q->>R: JSON con sello de cada DTE procesado
   opt Hay DTE rechazados
     Q->>A: Aviso: documentar la operación<br>con un DTE nuevo
@@ -132,15 +132,15 @@ sequenceDiagram
 
 <h3>Pasos</h3>
 <ol>
-<li><strong>Fin de la contingencia.</strong> Cuando un intento de conexión tiene respuesta, el conector registra el fin de la contingencia. Desde ese momento corre el plazo de 24 horas para el evento (NCT 13.2, cuadro 7; MF VIII).</li>
+<li><strong>Fin de la contingencia.</strong> Cuando la prueba de conexión responde dos veces seguidas, el conector registra el fin de la contingencia. Desde ese momento corre el plazo de 24 horas para el evento (NCT 13.2, cuadro 7; MF VIII). Las ventas nuevas no esperan la regularización: desde el fin, cada factura se transmite en línea y recibe su sello en segundos, mientras el evento y los lotes corren en segundo plano. Solo van por evento y lote los DTE emitidos mientras la contingencia estaba Activa (MF VIII, momento 3). Una contingencia sin DTE por informar se cierra sin evento.</li>
 <li><strong>Informe técnico.</strong> Si la contingencia duró más de tres días, el evento no se transmite hasta que el administrador confirme en el registro de la contingencia que presentó el informe (RF-134).</li>
 <li><strong>Consulta previa al evento.</strong> Antes de armar el evento, el conector consulta cada DTE que llegó a contingencia desde Transmitiendo, es decir, los que se regeneraron tras agotar los reintentos (ver <a href="reintentos-y-consulta.html">Reintentos y consulta</a>). Es obligatoria: si el evento informa un código que el MH ya selló, el MH rechaza el evento completo y detiene a todos los DTE que informa (<a href="../specs/pruebas-ambiente-mh.html#pmh-05">PMH-05</a>). Si el MH ya había sellado el envío original, ese DTE no se informa en el evento: queda Procesado con el sello del original, se entrega al receptor la versión sellada y se avisa al administrador, porque el receptor recibió antes la versión de contingencia. Si difieren, prevalece la recibida por el MH (NCT 10, NCT 11.2).</li>
-<li><strong>Evento de Contingencia.</strong> Se arma y firma un evento con los códigos de generación de los documentos emitidos en contingencia (de 1 a 1000 por evento), agrupados por establecimiento y punto de venta, y se transmite. La fecha de cada documento debe quedar dentro del período informado (RF-132). El MH responde el rechazo con HTTP 200, <code>estado</code> RECHAZADO, sin sello ni <code>codigoMsg</code> y con la causa solo como texto en <code>observaciones</code>, así que el conector lo reconoce por <code>estado</code>. Si el MH rechaza el evento, la secuencia se detiene: no se envía ningún lote hasta corregir el evento y obtener su sello, dentro de las 24 horas siguientes al rechazo (MF VIII; MT 4.2, código 012).</li>
-<li><strong>Lotes.</strong> Con el evento sellado, se transmiten solo los documentos informados en él, en lotes de hasta 100, cada uno con su identificador de envío, dentro de las 72 horas siguientes al sello del evento (NCT 13.2.2, RF-133, RF-135, RNF-024). Los documentos se envían sin cambiar el modelo, el tipo de transmisión ni el tipo y motivo de contingencia (RF-133). Van en orden lógico: un documento que ajusta o afecta a otro va después de él, por ejemplo una NCE después de su CCFE (NCT 9.2, RF-011). El MH responde que recibió el lote y entrega un código de lote (MT 3.2.1). Las fuentes también permiten transmitir estos documentos uno a uno (MT 4.4, NCT 6.3); el conector usa siempre lotes.</li>
-<li><strong>Consulta del lote.</strong> La respuesta no es inmediata: un lote de 100 DTE se procesa en 1 a 3 minutos. El conector consulta el lote cada pocos minutos con su código hasta tener el resultado de cada DTE (MT 3.2.1, 4.3.2).</li>
-<li><strong>Resultado.</strong> Los DTE procesados guardan su sello y se entregan al receptor con sello (RF-133). Un DTE rechazado no se altera: el administrador documenta la operación con un DTE nuevo que obtenga sello, avisa al receptor y hace el ajuste contable que corresponda (NCT 9.3, RF-137).</li>
+<li><strong>Evento de Contingencia.</strong> Se arma y firma un evento por punto de venta con los códigos de generación de los documentos emitidos en contingencia (de 1 a 1000 por evento; si un punto de venta tiene más, varios eventos con el mismo período, verificado en <a href="../specs/pruebas-ambiente-mh.html#pmh-27">PMH-27</a>), y se transmite. El período del evento empieza en la emisión más antigua de sus DTE o en el inicio de la contingencia, si es anterior, y puede cruzar la medianoche (<a href="../specs/pruebas-ambiente-mh.html#pmh-25">PMH-25</a>). Un DTE nunca se informa en dos eventos: el MH rechaza el evento completo. La fecha de cada documento debe quedar dentro del período informado (RF-132). El MH responde el rechazo con HTTP 200, <code>estado</code> RECHAZADO, sin sello ni <code>codigoMsg</code> y con la causa solo como texto en <code>observaciones</code>, así que el conector lo reconoce por <code>estado</code>. Si el MH rechaza el evento, no se envía ningún lote de ese evento hasta corregirlo y obtener su sello, dentro de las 24 horas siguientes al rechazo (MF VIII; MT 4.2, código 012); los eventos de los otros puntos de venta siguen. El evento corregido conserva su código de generación (NCT 10; <a href="../specs/pruebas-ambiente-mh.html#pmh-28">PMH-28</a>). Si un evento queda sin respuesta, se reenvía el mismo evento firmado; si el reenvío se rechaza con una observación que cita el código del propio evento, el MH ya lo tenía: el evento se da por recibido sin sello guardado, sus documentos quedan informados y el plazo de los lotes corre desde ese rechazo (<a href="../specs/pruebas-ambiente-mh.html#pmh-20">PMH-20</a>; <a href="../specs/reintentos-y-contingencia.html#evento-repetido">ESP-008</a>).</li>
+<li><strong>Lotes.</strong> Con el evento sellado, o dado por recibido, se transmiten solo los documentos informados en él, en lotes de hasta 100, cada uno con su identificador de envío, dentro de las 72 horas siguientes al sello del evento (NCT 13.2.2, RF-133, RF-135, RNF-024). Los documentos se envían sin cambiar el modelo, el tipo de transmisión ni el tipo y motivo de contingencia (RF-133). Van en orden lógico: un documento que ajusta o afecta a otro va después de él, por ejemplo una NCE después de su CCFE (NCT 9.2, RF-011). El MH responde que recibió el lote y entrega un código de lote (MT 3.2.1). Las fuentes también permiten transmitir estos documentos uno a uno (MT 4.4, NCT 6.3); el conector usa siempre lotes.</li>
+<li><strong>Consulta del lote.</strong> La respuesta no es inmediata: el MT da un promedio de 2 a 3 minutos para un lote de 100 DTE (MT 3.2.1); en el ambiente de pruebas el resultado llegó en 5 segundos. El conector consulta el lote a los 2 minutos y después en cada revisión periódica, hasta tener el resultado de cada DTE (MT 4.3.2).</li>
+<li><strong>Resultado.</strong> Los DTE procesados guardan su sello y se entregan al receptor con sello (RF-133). Un DTE rechazado con el código 004 se consulta antes de darlo por rechazado, porque el MH responde 004 cuando ya selló ese DTE en un envío anterior (<a href="../specs/pruebas-ambiente-mh.html#pmh-24">PMH-24</a>). Un DTE rechazado de verdad no se altera: el administrador documenta la operación con un DTE nuevo que obtenga sello, avisa al receptor y hace el ajuste contable que corresponda (NCT 9.3, RF-137).</li>
 <li><strong>Lo que esperaba un sello.</strong> Los documentos emitidos después de la contingencia que dependen de uno que aún no tenía sello, y las invalidaciones pedidas sobre DTE de contingencia, se transmiten en cuanto el documento del que dependen recibe su sello (RF-011; ver <a href="invalidacion.html">Invalidación</a>).</li>
-<li><strong>Plazos vencidos.</strong> Si vence el plazo de 24 horas para el evento o de 72 horas para los documentos, el conector detiene la transmisión y avisa al administrador, que debe justificarlo por escrito ante el MH y pedir prórroga; la transmisión se reanuda cuando el administrador registra la autorización (MF VIII, RF-138).</li>
+<li><strong>Plazos vencidos.</strong> Los plazos se cuentan por contingencia y, dentro de ella, por evento. Si vence el plazo de 24 horas para el evento, se detienen los DTE que no están en un evento sellado; si vence el de 72 horas de un evento, se detienen solo sus DTE. En los dos casos el conector detiene esa transmisión y avisa al administrador, que debe justificarlo por escrito ante el MH y pedir prórroga; la transmisión se reanuda cuando el administrador registra la autorización (MF VIII, RF-138).</li>
 </ol>
 <p class="pending"><strong>Por confirmar en el ambiente de pruebas del MH.</strong> El Manual Tecnológico solo muestra la respuesta de lote recibido: no documenta cómo rechaza un lote completo (PMH-08). Este punto puede cambiar esta secuencia.</p>
 </main>

@@ -23,22 +23,32 @@
 </ol>
 
 <h2>En la caja</h2>
-<p>En la pantalla de punto de venta, el resumen de cada venta muestra el estado del DTE. Cuando el MH lo sella, la pantalla ofrece «Imprimir DTE»; si el cliente no tiene correo, ese papel es su comprobante. El recibo que ERPNext imprime con su formato normal dice «Documento interno, no es comprobante fiscal» y no se entrega como factura. La caja no se puede cerrar mientras alguna venta tenga el DTE rechazado o pendiente fuera de fecha: primero se corrigen esas ventas.</p>
+<p>En la pantalla de punto de venta, el resumen de cada venta muestra el estado del DTE. Cuando el MH lo sella, la pantalla ofrece «Imprimir DTE»; si el cliente no tiene correo, ese papel es su comprobante. El recibo que ERPNext imprime con su formato normal dice «Documento interno, no es comprobante fiscal» y no se entrega como factura. Si el MH no responde, la venta se completa igual: la pantalla muestra «DTE emitido en contingencia, sin sello» y ofrece «Imprimir DTE», que entrega la versión sin sello. La caja no se puede cerrar mientras alguna venta tenga el DTE rechazado o pendiente fuera de fecha: primero se corrigen esas ventas.</p>
 
-<h2>Si el MH rechaza el DTE</h2>
-<p>El DTE queda <span class="badge error">Rechazado</span>, con el motivo del MH y una explicación de qué corregir, y la factura muestra hasta cuándo se puede corregir (24 horas). Se corrige el dato que causó el rechazo, se cancela la factura, se pulsa «Corregir» (Amend) y se valida la factura corregida: el conector la transmite con el mismo código de generación y el mismo número de control. Pasadas las 24 horas, el conector emite un DTE nuevo.</p>
+<h2 id="si-el-mh-rechaza">Si el MH rechaza el DTE</h2>
+<p>El DTE queda <span class="badge error">Rechazado</span>, con el motivo del MH y una explicación de qué corregir, y la factura muestra hasta cuándo se puede corregir (24 horas). Se corrige el dato que causó el rechazo, se cancela la factura, se pulsa «Corregir» (Amend) y se valida la factura corregida: el conector la transmite con el mismo código de generación y el mismo número de control. Pasadas las 24 horas, el conector emite un DTE nuevo. Un DTE emitido en contingencia que el MH rechaza en su lote siempre se corrige con un DTE nuevo, con código y número nuevos; si la caja de esa venta ya cerró, primero se cancela el cierre de caja, después se cancela y corrige la factura, se valida la corregida y se cierra la caja de nuevo.</p>
 
 <h2>Cancelar una factura</h2>
-<p>Una factura se puede cancelar mientras su DTE no tenga número de control o esté rechazado. Con el DTE enviado al MH y sin respuesta, o ya sellado, el botón «Cancelar» no aparece: un DTE sellado no se cancela, se invalida.</p>
+<p>Una factura se puede cancelar mientras su DTE no tenga número de control o esté rechazado. Con el DTE enviado al MH y sin respuesta, emitido en contingencia o ya sellado, el botón «Cancelar» no aparece: un DTE sellado no se cancela, se invalida, y uno emitido en contingencia se invalida cuando tenga su sello.</p>
 
 <h2>Consultar el estado</h2>
-<p>Si el MH no respondió a tiempo, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
+<p>Mientras el conector espera la respuesta del MH, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
 
 <h2>Invalidar un DTE (diseño previsto)</h2>
 <p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con el evento de invalidación, dentro de los plazos que fija la normativa. Se hace desde la factura indicando el motivo y, si corresponde, el DTE que la reemplaza. Al confirmarse, la factura se cancela en ERPNext.</p>
 
-<h2>Contingencia (diseño previsto)</h2>
-<p>Si el MH no responde después de los reintentos configurados, el conector marca el DTE como emitido en contingencia, se lo entrega al receptor y lo transmite en cuanto el servicio vuelve, junto con el evento de contingencia que exige el MH. Las facturas pendientes se ven en una lista para darles seguimiento.</p>
+<h2 id="mh-no-responde">Cuando el MH no responde</h2>
+<p>Esta sección es para los administradores DTE. El detalle de cada regla está en la <a href="../specs/reintentos-y-contingencia.html">especificación de reintentos y contingencia</a>.</p>
+<ul>
+<li><strong>Qué pasa solo.</strong> Si el MH no responde, el conector consulta y reenvía el DTE durante unos 70 segundos. Si sigue sin respuesta, inicia una <strong>contingencia</strong> (aviso DTE-CONT-01): las ventas se siguen facturando como siempre, quedan <span class="badge warn">Contingencia</span> y el cliente recibe el DTE sin sello, por correo o impreso. El conector prueba la conexión cada 5 minutos, aproximadamente; cuando el MH vuelve, termina la contingencia, envía el Evento de Contingencia de cada punto de venta y después los DTE en lotes. Cada DTE sellado se reenvía con su sello al cliente que tiene correo.</li>
+<li><strong>Qué ve la cajera.</strong> «DTE emitido en contingencia, sin sello» y el botón «Imprimir DTE». No hace nada distinto: entrega ese papel o el correo, y sigue vendiendo.</li>
+<li><strong>Contingencia manual.</strong> Si la empresa sabe que no podrá transmitir, por ejemplo por un mantenimiento anunciado por el MH de 22:00 a 02:00, un administrador DTE pulsa «Iniciar contingencia» en el Emisor DTE, elige el tipo y, si conoce la hora de fin, pone «Hasta». Con «Hasta», el conector la termina solo cuando pasa esa hora y el MH responde (DTE-CONT-11). Sin «Hasta», la termina una persona con «Terminar contingencia»; mientras tanto, el conector recuerda cada hora que el MH ya responde (DTE-CONT-08).</li>
+<li><strong>Más de tres días.</strong> Si la contingencia dura más de 72 horas (DTE-CONT-02), la empresa presenta un informe técnico al MH. El evento no sale hasta que alguien pulse «Confirmar informe presentado» con la fecha y el comprobante, y el plazo de 24 horas para el evento sigue corriendo.</li>
+<li><strong>Evento rechazado</strong> (DTE-CONT-03). Se corrige el dato que dice el MH, por ejemplo el responsable del establecimiento, y se pulsa «Enviar de nuevo el evento» dentro de las 24 horas.</li>
+<li><strong>Plazo a punto de vencer o vencido</strong> (DTE-CONT-04 y DTE-CONT-05). Hay 24 horas desde el fin de la contingencia para el evento y 72 horas desde el sello del evento para los lotes. Si un plazo vence, el conector deja de enviar lo que venció: la empresa justifica el atraso por escrito ante el MH, pide una prórroga y la registra con «Registrar prórroga».</li>
+<li><strong>DTE rechazado en el lote</strong> (DTE-CONT-06). Se cancela y corrige la factura, que recibe un DTE nuevo, y se avisa al cliente (ver <a href="#si-el-mh-rechaza">Si el MH rechaza el DTE</a>).</li>
+<li><strong>Revisión periódica detenida</strong> (DTE-CONT-12). Nadie está probando la conexión ni vigilando los plazos: se avisa al técnico para que revise el programador de tareas de Frappe.</li>
+</ul>
 
 <h2>Reenviar al receptor</h2>
 <p>Desde la factura, «Reenviar DTE por correo» vuelve a enviar al cliente los mismos archivos guardados, el JSON y el PDF, por ejemplo a otro correo.</p>
