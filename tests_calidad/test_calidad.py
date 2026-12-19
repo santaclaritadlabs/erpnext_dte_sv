@@ -137,3 +137,22 @@ def test_las_pruebas_comparten_utilidades_no_modulos_de_prueba():
 		if re.search(r"^from erpnext_dte_sv\.tests\.test_|^class \w*(Simulador|Falso)\w*MH", p.read_text(encoding="utf-8"), re.M)}
 	assert not prestadas, f"Mover lo compartido a tests/utils.py o tests/simulador_mh.py: {sorted(prestadas)}"
 
+
+def test_los_estados_se_escriben_una_sola_vez():
+	"""Los estados del DTE viven en reglas/estados.py y los de un lote en reglas/contingencia.py: el resto del código
+	usa esas constantes (un estado mal escrito no da error, deja un registro que nadie encuentra)."""
+	propios = {"reglas.estados": r'"(Transmitiendo|Procesado|Descartado)"',
+		"reglas.contingencia": r'"(Recibido por el MH|Envío sin respuesta|Rechazado completo|Consultado)"'}
+	sueltos = {(_nombre(p), texto) for p in ARCHIVOS for dueno, patron in propios.items() if _nombre(p) != dueno
+		for texto in re.findall(patron, p.read_text(encoding="utf-8"))}
+	assert not sueltos, f"Usar la constante en vez del texto: {sorted(sueltos)}"
+
+
+def test_los_tipos_de_linea_de_la_bitacora_estan_definidos():
+	"""Cada tipo que el código anota en la bitácora está en reglas.bitacora.TIPOS (anotar() rechaza los demás)."""
+	from erpnext_dte_sv.reglas.bitacora import TIPOS
+
+	patron = re.compile(r'(?:anotar|anotar_aparte|_anotar_error)\(\s*"([^"]+)"')
+	usados = {t for p in ARCHIVOS for t in patron.findall(p.read_text(encoding="utf-8"))}
+	assert usados and usados <= TIPOS, f"Agregar a reglas.bitacora.TIPOS: {sorted(usados - TIPOS)}"
+

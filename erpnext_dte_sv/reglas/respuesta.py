@@ -8,7 +8,10 @@ import json
 import re
 from pathlib import Path
 
-PROCESADO, RECHAZADO, SIN_RESPUESTA, TOKEN = "Procesado", "Rechazado", "Sin respuesta", "Token"
+from erpnext_dte_sv.reglas.estados import PROCESADO, RECHAZADO
+
+# Salidas de una respuesta del MH: las dos primeras son también el estado en que queda el DTE.
+SIN_RESPUESTA, TOKEN = "Sin respuesta", "Token"
 EXPLICACIONES = json.loads((Path(__file__).parent.parent / "esquemas" / "explicaciones-mh.json").read_text(encoding="utf-8"))
 SIN_EXPLICACION = "El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte."
 PLAZO_CORRECCION = datetime.timedelta(hours=24)

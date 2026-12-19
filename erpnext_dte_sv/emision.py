@@ -25,6 +25,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 from erpnext_dte_sv.registro import (
+	CONECTOR,
 	CONTINGENCIA,
 	DESCARTADO,
 	DT,
@@ -34,6 +35,7 @@ from erpnext_dte_sv.registro import (
 	PROCESADO,
 	RECHAZADO,
 	TRANSMITIENDO,
+	VIGENTE_ORIGINAL,
 	destinatarios_con_quien_valido,
 	escribir,
 	hora,
@@ -335,7 +337,7 @@ def emitir(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True)
 	if not dte or dte.estado != PENDIENTE:
 		return
-	usuario = dte.validado_por or "Conector"
+	usuario = dte.validado_por or CONECTOR
 	# 1 y 2. Sitio autorizado y token: pedirlo puede confirmar la transacción, por eso va antes de tocar el DTE.
 	# En contingencia no se pide el token (ESP-008): firmar no lo necesita.
 	if not (dte.tipo_dte in rc.ADMITEN and contingencia.activa(dte.empresa, dte.ambiente)):
@@ -459,7 +461,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	bitacora.anotar("Firma", dte.empresa, nombre, detalle={"numero_control": numero, "archivos": {jws: h}}, usuario=usuario)
 	if cont:
 		escribir(nombre, estado=CONTINGENCIA, etapa_contingencia=rc.SIN_INFORMAR, contingencia=cont,
-			situacion=rc.SITUACION_DTE[rc.SIN_INFORMAR], documento_vigente="Original", **comunes)
+			situacion=rc.SITUACION_DTE[rc.SIN_INFORMAR], documento_vigente=VIGENTE_ORIGINAL, **comunes)
 		bitacora.anotar("Emisión en contingencia", dte.empresa, nombre, detalle={"contingencia": cont}, usuario=usuario)
 		frappe.db.commit()
 		return True
