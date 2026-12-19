@@ -66,6 +66,7 @@ erDiagram
     data codigo_interno "opcional, 4 caracteres"
     link tipo_establecimiento "Catálogo"
     link direccion "Address"
+    data responsable "nombre, tipo y número de documento"
   }
   "Punto de venta DTE" {
     data codigo_mh "P + 3 dígitos, asignado por el MH"
@@ -96,12 +97,15 @@ erDiagram
   }
   "Contingencia DTE" {
     link tipo_contingencia "Catálogo"
+    select origen "automática o manual"
     datetime inicio
     datetime fin
+    datetime hasta "solo manual, opcional"
     select estado
-    data sello_evento
   }
   "Lote DTE" {
+    link evento "DTE de tipo Evento de Contingencia"
+    data id_envio "UUID"
     data codigo_lote "del MH"
     select estado
     int cantidad "hasta 100 DTE"
@@ -162,7 +166,7 @@ erDiagram
 <tbody>
 <tr><td>Emisor DTE</td><td>Uno por compañía de ERPNext (RF-176): ambiente; dos juegos de credenciales, uno por ambiente (contraseña de la API, certificado de firma y contraseña de su llave privada, cifrados, RNF-050; el archivo subido se borra); estado de la conexión por ambiente; protección adicional de las credenciales con la aceptación del riesgo y los datos del servicio de llaves (RNF-058); sitio autorizado (RNF-036); campos ocultos que escribe el conector, en un nivel de permiso que ningún rol tiene: por ambiente, el vencimiento del token (el token, como el certificado, va solo en la tabla cifrada de contraseñas de Frappe, sin campo), el bloqueo por credenciales rechazadas y el último aviso de vencimiento del certificado, y la huella de la llave de la variable de entorno y la llave de datos cifrada; alcance del correlativo (centralizado o por establecimiento, RF-003); cuenta de IVA retenido por clientes; color de la representación gráfica; espera de respuesta del MH; archivo de conservación (copia externa compatible con S3 o «Sin copia externa» con la aceptación del riesgo, datos del almacenamiento, estado de las copias y resultado de la comprobación del bloqueo); resumen diario de integridad con su tabla de destinatarios (nombre, cargo y correo); sección de solo lectura «Formato del MH» y avisos. NIT, NRC y nombre se toman de la compañía.</td><td>El técnico (System Manager), al instalar y cuando cambia algo; el técnico o un administrador DTE renuevan las credenciales. Las URLs del MH no se escriben: dependen del ambiente.</td></tr>
 <tr><td>Tipo de DTE del emisor</td><td>Tabla dentro del Emisor DTE: qué tipos de DTE emite y desde qué documento de ERPNext se emite cada uno (RF-175).</td><td>El técnico (System Manager), al instalar.</td></tr>
-<tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento y dirección.</td><td>El técnico o un administrador DTE, con los códigos que el MH le comunicó a la empresa.</td></tr>
+<tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento, dirección y responsable (nombre, tipo y número de documento), que el Evento de Contingencia exige.</td><td>El técnico o un administrador DTE, con los códigos que el MH le comunicó a la empresa.</td></tr>
 <tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional, si existe el perfil de punto de venta de ERPNext que le corresponde, los usuarios que facturan ahí por defecto, el tamaño de la representación gráfica de sus facturas («Impresión del DTE»: carta o ticket de 80 mm) y sus «Ajustes de impresión» (márgenes, ancho del ticket, letra, QR, espacio para el corte), que solo edita el System Manager. El DTE guarda una copia de los dos al crearse.</td><td>El técnico o un administrador DTE.</td></tr>
 <tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Lo crea y lo avanza el conector. Excepción: el técnico (System Manager) lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
 </tbody>
@@ -172,11 +176,11 @@ erDiagram
 <table>
 <thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
 <tbody>
-<tr><td>DTE</td><td>Un DTE o un evento (invalidación, retorno, operaciones especiales). Su identificador es el código de generación, que se asigna al crearlo y no cambia en los reenvíos (RNF-023). Guarda el tipo y la versión, el número de control, el documento de origen, el DTE afectado si es un evento o una nota, el estado, cuatro archivos privados con su hash (el documento firmado <code>&lt;código&gt;.jws</code>, la respuesta del MH, el Archivo DTE <code>&lt;código&gt;.json</code> que se entrega y la representación gráfica <code>&lt;código&gt;.pdf</code>) y el estado de su copia externa, el tamaño de la representación gráfica, la versión del conector que lo firmó, el sello de recepción, la fecha de procesamiento, la contingencia y el lote si los hubo, y los datos de entrega al receptor. En las listas se muestra por su título: tipo, número de control y receptor.</td><td>El conector, al validar el documento de origen. Una persona no lo edita: lo consulta, y desde él invalida o reintenta según su rol.</td></tr>
+<tr><td>DTE</td><td>Un DTE o un evento (contingencia, invalidación, retorno, operaciones especiales). El Evento de Contingencia es un DTE de tipo «Evento de Contingencia» con el punto de venta que informa. Su identificador es el código de generación, que se asigna al crearlo y no cambia en los reenvíos (RNF-023). Guarda el tipo y la versión, el número de control, el documento de origen, el DTE afectado si es un evento o una nota, el estado, cuatro archivos privados con su hash (el documento firmado <code>&lt;código&gt;.jws</code>, la respuesta del MH, el Archivo DTE <code>&lt;código&gt;.json</code> que se entrega y la representación gráfica <code>&lt;código&gt;.pdf</code>) y el estado de su copia externa, el tamaño de la representación gráfica, la versión del conector que lo firmó, el sello de recepción, la fecha de procesamiento, la contingencia, el evento y el último lote si los hubo, la etapa de contingencia, el documento firmado vigente (original o versión de contingencia), las marcas «Consultar antes del evento» y «Rechazo 004 por confirmar», y los datos de entrega al receptor. En las listas se muestra por su título: tipo, número de control y receptor.</td><td>El conector, al validar el documento de origen. Una persona no lo edita: lo consulta, y desde él invalida o reintenta según su rol.</td></tr>
 <tr><td>Observación MH</td><td>Tabla dentro del DTE: cada observación o motivo de rechazo del MH, con el código y el texto originales y una explicación en lenguaje claro de qué corregir (RNF-094).</td><td>El conector, con cada respuesta del MH.</td></tr>
 <tr><td>Bitácora DTE</td><td>Una línea por acción sobre un DTE (generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega) o por cambio de configuración del conector, que no tiene DTE. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado, y cada línea se encadena con la anterior por un hash (RNF-052). Hay una cadena por empresa y otra del sitio para lo que no es de una empresa, como la asignación de los roles Administrador DTE y System Manager.</td><td>El conector, en cada paso.</td></tr>
-<tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH: tipo y motivo, inicio y fin, plazos del evento (24 horas) y del lote (72 horas), estado, sello del evento y la confirmación de que se presentó el informe técnico cuando aplica.</td><td>El conector la abre al agotar los reintentos; el administrador puede abrirla a mano y debe confirmar el informe técnico.</td></tr>
-<tr><td>Lote DTE</td><td>Un envío por lote: código de lote del MH, hasta 100 DTE, estado y resultado de la consulta (RNF-024, RNF-025).</td><td>El conector.</td></tr>
+<tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH, de un emisor y un ambiente: cómo empezó (automática o manual), tipo y motivo, inicio, fin y la hora «Hasta» opcional de una manual, estado, intentos fallidos, plazos del evento (24 horas) y de los lotes (72 horas desde el sello de cada evento), prórrogas, sus Eventos de Contingencia y la confirmación de que se presentó el informe técnico cuando aplica. Puede haber una sola Activa por emisor y ambiente, y varias abiertas que todavía se informan.</td><td>El conector la abre al agotar los reintentos; el administrador DTE o el System Manager pueden abrirla a mano y confirman el informe técnico y las prórrogas.</td></tr>
+<tr><td>Lote DTE</td><td>Un envío por lote: contingencia y evento, identificador de envío, código de lote del MH, hasta 100 DTE con su resultado, estado y respuestas del MH (RNF-024, RNF-025).</td><td>El conector.</td></tr>
 </tbody>
 </table>
 
@@ -310,9 +314,9 @@ flowchart TB
 <table>
 <thead><tr><th>Registro</th><th>Estados</th></tr></thead>
 <tbody>
-<tr><td>DTE</td><td><span class="badge">Pendiente</span> <span class="badge">Descartado</span> <span class="badge info">Transmitiendo</span> <span class="badge ok">Procesado</span> <span class="badge error">Rechazado</span> <span class="badge warn">Contingencia</span> <span class="badge">Invalidado</span>; dentro de contingencia: sin informar, informado en evento, enviado en lote, transmisión detenida, evento rechazado.</td></tr>
-<tr><td>Contingencia DTE</td><td>Activa, evento sellado, regularizada, detenida por plazo vencido.</td></tr>
-<tr><td>Lote DTE</td><td>Enviado, recibido por el MH, consultado.</td></tr>
+<tr><td>DTE</td><td><span class="badge">Pendiente</span> <span class="badge">Descartado</span> <span class="badge info">Transmitiendo</span> <span class="badge ok">Procesado</span> <span class="badge error">Rechazado</span> <span class="badge warn">Contingencia</span> <span class="badge">Invalidado</span>; dentro de contingencia: sin informar, informado en evento, enviado en lote, con la marca «transmisión detenida» si su plazo venció.</td></tr>
+<tr><td>Contingencia DTE</td><td>Activa, esperando informe técnico, enviando al MH, evento rechazado, detenida por plazo vencido, cerrada: todo sellado.</td></tr>
+<tr><td>Lote DTE</td><td>Enviado, envío sin respuesta, recibido por el MH, consultado, rechazado completo.</td></tr>
 </tbody>
 </table>
 
