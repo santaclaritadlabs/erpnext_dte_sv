@@ -5,6 +5,7 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import campo_antes_de_la_seccion
 
@@ -147,8 +148,6 @@ def after_migrate():
 
 def anotar_version():
 	"""«Instalación del conector» en la bitácora, con la versión anterior y la nueva."""
-	from erpnext_dte_sv import __version__, bitacora
-
 	anterior = frappe.db.get_default("erpnext_dte_sv_version")
 	if anterior != __version__:
 		bitacora.instalacion(anterior, __version__)

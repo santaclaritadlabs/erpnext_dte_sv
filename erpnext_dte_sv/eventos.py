@@ -4,7 +4,7 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos
+from erpnext_dte_sv import datos, emision, lectura
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import factura, fe, formatos
@@ -94,29 +94,17 @@ def validar_pos_settings(doc, method=None):
 # --- Documento de origen ---
 
 
-def _sujeta(doc):
-	return factura.sujeta(datos.emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
-
-
-def _aplica(doc):
-	return factura.aplica(_sujeta(doc), _habilitados(doc.company, doc.doctype))
-
-
-def _habilitados(empresa, doctype):
-	return [tipo for tipo, origen in datos.filas(empresa) if origen == doctype]
-
-
 @frappe.whitelist()
 def valores_propuestos(doctype, company, customer=None, pos_profile=None, posting_date=None, due_date=None,
 	is_return=0, is_consolidated=0):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos."""
 	frappe.has_permission(doctype, "create", throw=True)
 	sujeta = factura.sujeta(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0))
-	if not factura.aplica(sujeta, _habilitados(company, doctype)):
+	if not factura.aplica(sujeta, datos.habilitados(company, doctype)):
 		return {"aplica": False}
 	return {
 		"aplica": True,
-		"habilitados": _habilitados(company, doctype),
+		"habilitados": datos.habilitados(company, doctype),
 		**_propuestos(doctype, company, customer, pos_profile, posting_date, due_date),
 	}
 
@@ -128,7 +116,7 @@ def _propuestos(doctype, company, customer, pos_profile, posting_date, due_date)
 		del_perfil, datos.punto_de_venta_del_usuario(company, frappe.session.user), datos.puntos_de_venta_activos(company)
 	)
 	return {
-		"dte_tipo_dte": factura.tipo_propuesto(habitual, _habilitados(company, doctype)),
+		"dte_tipo_dte": factura.tipo_propuesto(habitual, datos.habilitados(company, doctype)),
 		"dte_punto_venta": pdv,
 		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
 		"dte_condicion_operacion": factura.condicion_propuesta(getdate(posting_date), due_date and getdate(due_date)),
@@ -142,21 +130,19 @@ def validar_documento(doc, method=None):
 		# «Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector.
 		for campo in ("dte", "dte_estado", "dte_situacion", "dte_numero_control", "dte_codigo_generacion"):
 			doc.set(campo, None)
-	if not _aplica(doc):
+	if not datos.aplica(doc):
 		return
 	propuestos = _propuestos(doc.doctype, doc.company, doc.customer, doc.pos_profile, doc.posting_date, doc.due_date)
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	from erpnext_dte_sv import emision, lectura
-
 	emision.poner_retencion(doc)
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = fe.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
 
 	datos.error(factura.error_tipo_no_habilitado(
-		doc.company, doc.dte_tipo_dte, doc.doctype, _habilitados(doc.company, doc.doctype)
+		doc.company, doc.dte_tipo_dte, doc.doctype, datos.habilitados(doc.company, doc.doctype)
 	))
 	est = frappe.db.get_value(
 		"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
@@ -190,36 +176,28 @@ def tope_de_items(pos_profile):
 
 def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja y los cuatro campos obligatorios."""
-	if not _sujeta(doc):
+	if not datos.sujeta(doc):
 		return
 	bloqueo = conf.error_caja_04(doc.company, doc.doctype, doc.pos_profile, datos.filas(doc.company))
 	if bloqueo:
 		_avisar_bloqueo_de_caja(doc, bloqueo[1])
 		frappe.throw(f"{bloqueo[0]}<br><br>{bloqueo[1]}", title="Venta no completada")
-	if not _aplica(doc):
+	if not datos.aplica(doc):
 		return
 	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
-	from erpnext_dte_sv import emision
-
 	emision.antes_de_validar(doc)
 
 
 def al_validar_documento(doc, method=None):
-	if _aplica(doc):
-		from erpnext_dte_sv import emision
-
+	if datos.aplica(doc):
 		emision.al_validar(doc)
 
 
 def antes_de_cancelar_documento(doc, method=None):
-	from erpnext_dte_sv import emision
-
 	emision.antes_de_cancelar(doc)
 
 
 def al_cancelar_documento(doc, method=None):
-	from erpnext_dte_sv import emision
-
 	emision.al_cancelar(doc)
 
 

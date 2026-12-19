@@ -10,6 +10,7 @@ import frappe
 import jinja2
 from markupsafe import Markup
 
+from erpnext_dte_sv import conservacion
 from erpnext_dte_sv.reglas import representacion as reglas
 
 CARPETA = os.path.join(os.path.dirname(__file__), "plantillas")
@@ -117,8 +118,6 @@ def ajustes_del_punto_de_venta(pdv):
 def generar(nombre, ajustes=None, archivo=None):
 	"""PDF del DTE desde su Archivo DTE guardado (revisado contra la bitácora) y con los ajustes copiados al DTE.
 	archivo: otro Archivo DTE guardado, como <código>-sin-sello.json en contingencia."""
-	from erpnext_dte_sv import conservacion
-
 	dte = frappe.get_doc("DTE", nombre)
 	archivo_dte = json.loads(conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica"))
 	c = reglas.modelo(archivo_dte, nombres)

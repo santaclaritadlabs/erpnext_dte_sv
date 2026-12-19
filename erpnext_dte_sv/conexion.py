@@ -15,6 +15,7 @@ import frappe
 import requests
 from cryptography.hazmat.primitives import serialization
 from frappe.utils import (
+	cint,
 	escape_html,
 	format_datetime,
 	get_fullname,
@@ -423,3 +424,64 @@ def revisar_certificados():
 		frappe.db.set_value(DT, em.name, f"aviso_vencimiento_{a}", umbral, update_modified=False)
 		texto = firma.aviso_de_vencimiento(em.name, getdate(vence), getdate(today()))
 		datos.avisar(datos.administradores_y_tecnicos(), texto, texto, DT, em.name)
+
+
+# --- Servicios del MH con el token del emisor ---
+
+
+ESPERA_POR_OMISION = 8  # segundos
+
+
+def _sesion():
+	sesion = requests.Session()
+	sesion.mount("https://", _TLS12())
+	return sesion
+
+
+def _post(url, cuerpo, token, espera):
+	"""(código HTTP, JSON o None). (None, None) si no hubo respuesta."""
+	try:
+		r = _sesion().post(url, json=cuerpo, headers={"Authorization": token, "User-Agent": AGENTE,
+			"Content-Type": "application/json"}, timeout=espera)
+	except requests.RequestException:
+		return None, None
+	try:
+		return r.status_code, r.json()
+	except ValueError:
+		return r.status_code, None
+
+
+def _espera(empresa):
+	return cint(frappe.db.get_value("Emisor DTE", empresa, "espera_mh")) or ESPERA_POR_OMISION
+
+
+def _get(url, token, espera):
+	"""(código HTTP, JSON o None). (None, None) si no hubo respuesta."""
+	try:
+		r = _sesion().get(url, headers={"Authorization": token, "User-Agent": AGENTE,
+			"Content-Type": "application/json"}, timeout=espera)
+	except requests.RequestException:
+		return None, None
+	try:
+		return r.status_code, r.json()
+	except ValueError:
+		return r.status_code, None
+
+
+def llamar_mh(empresa, ambiente, ruta, cuerpo=None):
+	"""(http, JSON, token_rechazado) de un servicio del MH con el token del emisor: POST con cuerpo, GET sin él.
+	Sin respuesta al pedir el token = sin respuesta (None, None, False); credenciales rechazadas, llave o sitio = token
+	rechazado (el aviso lo envía ESP-006)."""
+	url = auth.URLS[ambiente] + ruta
+
+	def llamada(token):
+		http, r = _post(url, cuerpo, token, _espera(empresa)) if cuerpo is not None else _get(url, token, _espera(empresa))
+		return http, str(r.get("codigoMsg") or "") if isinstance(r, dict) else "", r
+
+	try:
+		http, codigo, r = con_token(empresa, llamada, ambiente)
+	except SinRespuestaMH:
+		return None, None, False
+	except (frappe.ValidationError, prot.LlaveNoDisponible):
+		return 401, None, True
+	return http, r, auth.es_error_de_token(http, codigo)
