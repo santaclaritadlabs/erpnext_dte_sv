@@ -1,0 +1,65 @@
+"""El registro DTE: sus estados y las escrituras que el conector hace en él. Lo usan la emisión, la transmisión, la
+contingencia y la entrega; no depende de ninguna de ellas."""
+
+import datetime
+
+import frappe
+
+from erpnext_dte_sv import datos
+
+DT = "DTE"
+PENDIENTE, TRANSMITIENDO, CONTINGENCIA, PROCESADO, RECHAZADO, DESCARTADO = (
+	"Pendiente", "Transmitiendo", "Contingencia", "Procesado", "Rechazado", "Descartado")
+EVENTO = "Evento de Contingencia"
+FACTURAS = ("Sales Invoice", "POS Invoice")
+CAMPOS_FACTURA = {"estado": "dte_estado", "situacion": "dte_situacion", "numero_control": "dte_numero_control"}
+
+
+def escribir(nombre, **valores):
+	"""Escribe el DTE (y los campos espejo de la factura) como conector."""
+	frappe.flags.dte_conector = True
+	try:
+		frappe.db.set_value(DT, nombre, valores, update_modified=True)
+	finally:
+		frappe.flags.dte_conector = False
+	espejo = {CAMPOS_FACTURA[k]: v for k, v in valores.items() if k in CAMPOS_FACTURA}
+	if espejo:
+		tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
+		if tipo in FACTURAS:  # un Evento de Contingencia tiene de origen la contingencia, sin campos espejo
+			frappe.db.set_value(tipo, doc, espejo, update_modified=False)
+
+
+def observaciones(nombre, filas):
+	frappe.flags.dte_conector = True
+	try:
+		doc = frappe.get_doc(DT, nombre)
+		doc.set("observaciones", [{"texto": t[:1000], "campo": c, "explicacion": e} for t, c, e in filas])
+		for fila in doc.observaciones:
+			fila.db_insert()
+		frappe.db.delete("DTE Observacion", {"parent": nombre, "name": ["not in", [f.name for f in doc.observaciones] or [""]]})
+	finally:
+		frappe.flags.dte_conector = False
+
+
+def hora(valor):
+	"""La hora de emisión guardada (Frappe la devuelve como duración, hora o texto) como datetime.time."""
+	if isinstance(valor, datetime.timedelta):
+		return (datetime.datetime.min + valor).time()
+	if isinstance(valor, datetime.time):
+		return valor
+	return datetime.datetime.strptime(str(valor).split(".")[0], "%H:%M:%S").time()
+
+
+def jws_vigente(nombre):
+	"""El documento firmado que vale: el original o, si se regeneró en contingencia, <código>-contingencia.jws."""
+	vigente = frappe.db.get_value(DT, nombre, "documento_vigente")
+	return f"{nombre}-contingencia.jws" if vigente == "Contingencia" else f"{nombre}.jws"
+
+
+def destinatarios_con_quien_valido(nombre):
+	"""Administradores DTE y técnicos, más quien validó la factura si sigue activo."""
+	usuario = frappe.db.get_value(DT, nombre, "validado_por")
+	activos = set(datos.administradores_y_tecnicos())
+	if usuario and frappe.db.get_value("User", usuario, "enabled") and usuario not in ("Administrator", "Guest"):
+		activos.add(usuario)
+	return sorted(activos)

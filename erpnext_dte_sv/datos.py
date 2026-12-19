@@ -2,6 +2,8 @@
 
 import frappe
 
+from erpnext_dte_sv.reglas import factura
+
 ROL = "Administrador DTE"
 
 
@@ -145,3 +147,17 @@ def aviso(mensaje):
 	"""Aviso que no impide guardar."""
 	if mensaje:
 		frappe.msgprint(mensaje, indicator="orange")
+
+
+def sujeta(doc):
+	"""Si el documento está sujeto a DTE: emisor activo, y no es devolución ni la factura consolidada del cierre."""
+	return factura.sujeta(emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
+
+
+def habilitados(empresa, doctype):
+	"""Tipos de DTE que el emisor emite desde ese tipo de documento."""
+	return [tipo for tipo, origen in filas(empresa) if origen == doctype]
+
+
+def aplica(doc):
+	return factura.aplica(sujeta(doc), habilitados(doc.company, doc.doctype))

@@ -7,10 +7,11 @@ import frappe
 from frappe.utils import now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
-from erpnext_dte_sv.emision import CONTINGENCIA, DT, EVENTO, PROCESADO, escribir
+from erpnext_dte_sv.registro import CONTINGENCIA, DT, EVENTO, PROCESADO, escribir, jws_vigente
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.fe import CORREO
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
 	"Pendiente de envío", "Sin representación gráfica")
@@ -38,8 +39,6 @@ def _archivo_sin_sello(nombre, empresa):
 	archivo = f"{nombre}{SIN_SELLO}.json"
 	if conservacion._fila(nombre, archivo):
 		return
-	from erpnext_dte_sv.emision import jws_vigente
-
 	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
 	contenido = json.dumps(resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
 		ensure_ascii=False, separators=(",", ":")).encode()
@@ -233,7 +232,6 @@ def reenviar(nombre, correo=None):
 	dte = frappe.db.get_value(DT, nombre, ["correo_receptor"], as_dict=True)
 	_procesado(nombre, contingencia=True)
 	correo = (correo or dte.correo_receptor or "").strip()
-	from erpnext_dte_sv.reglas.fe import CORREO
 	if not CORREO.match(correo):
 		frappe.throw("Escribe un correo válido para reenviar el DTE.")
 	enviar(nombre, correo)
