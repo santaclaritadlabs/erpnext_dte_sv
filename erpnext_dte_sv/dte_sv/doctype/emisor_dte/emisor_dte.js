@@ -220,10 +220,7 @@ function dte_parte_d(frm) {
 				d.show();
 			}, "Contingencia");
 		} else if (activa.como === "Manual") {
-			frm.add_custom_button("Terminar contingencia", () =>
-				frappe.confirm("Los DTE emitidos en contingencia se informarán al MH con el evento y los lotes. ¿Terminarla?",
-					() => frappe.xcall(`${M}.terminar_contingencia`, { nombre: activa.name }).then(() => frm.reload_doc())),
-			"Contingencia");
+			erpnext_dte_sv.boton_terminar_contingencia(frm, activa.name, "Contingencia");
 		}
 	});
 }

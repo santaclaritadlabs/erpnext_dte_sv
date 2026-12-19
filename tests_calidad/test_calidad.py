@@ -94,19 +94,12 @@ def test_los_mensajes_con_codigo_estan_en_reglas():
 
 
 # (archivo, nombre) que todavía cuenta cómo se construyó el conector
-NOMBRES_HEREDADOS = {
-	("erpnext_dte_sv/contingencia.py", "parte f"),
-	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "_entrega_c"),
-	("erpnext_dte_sv/dte_sv/doctype/emisor_dte/emisor_dte.py", "parte (c)"),
-}
-
-
 def test_los_nombres_no_cuentan_la_historia_de_la_construccion():
 	"""Un nombre dice qué hace el código, no en qué etapa se escribió."""
 	historia = re.compile(r"_entrega_[a-h]\b|\bparte \(?[a-h]\)?(?![\wáéíóú])|DeLaRevision")
 	encontradas = {(str(p.relative_to(RAIZ)), texto) for p in sorted(APP.rglob("*.py"))
 		for texto in historia.findall(p.read_text(encoding="utf-8"))}
-	_comparar(encontradas, NOMBRES_HEREDADOS, "Los nombres no mencionan entregas, partes ni revisiones")
+	assert not encontradas, f"Los nombres no mencionan entregas, partes ni revisiones: {sorted(encontradas)}"
 
 
 def test_las_pruebas_comparten_utilidades_no_modulos_de_prueba():

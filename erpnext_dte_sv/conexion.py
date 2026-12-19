@@ -252,7 +252,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 		if bloqueo:  # RNF-017: no se vuelve a intentar hasta que una persona actúe
 			frappe.db.commit()
 			_fallar(bloqueo)
-	usuario = solo_digitos(frappe.db.get_value("Company", doc.empresa, "tax_id"))
+	usuario = datos.nit(doc.empresa)
 	http, cuerpo = _pedir(ambiente, usuario, leer(doc.name, "contrasena_api" + sufijo(ambiente), llave, doc.empresa))
 	salida, token, codigo, mensaje = auth.clasificar(http, cuerpo)
 	mensaje = escape_html(mensaje)  # el texto del MH va a avisos y errores, que muestran HTML

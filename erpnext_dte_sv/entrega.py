@@ -15,6 +15,7 @@ from erpnext_dte_sv.registro import (
 	PROCESADO,
 	RECHAZADO,
 	VIGENTE_ORIGINAL,
+	encolar_entrega,
 	escribir,
 	jws_vigente,
 )
@@ -166,8 +167,7 @@ def reintentar_representaciones():
 		"clase": ["!=", EVENTO]}, or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]],
 		pluck="name"):
 		if not _tiene_pdf(nombre, _sufijo(nombre)):
-			frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
-				deduplicate=True, nombre=nombre)
+			encolar_entrega(nombre)
 
 
 def _fallo(d, motivo):

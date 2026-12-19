@@ -63,7 +63,6 @@ ENVIANDO = "Enviando al MH"
 EVENTO_RECHAZADO = "Evento rechazado"
 DETENIDA = "Detenida por plazo vencido"
 CERRADA = "Cerrada"
-GRAVEDAD = (DETENIDA, EVENTO_RECHAZADO, ENVIANDO)
 
 # Etapas de un DTE en Contingencia.
 SIN_INFORMAR, INFORMADO, EN_LOTE = "Sin informar", "Informado en evento", "Enviado en lote"

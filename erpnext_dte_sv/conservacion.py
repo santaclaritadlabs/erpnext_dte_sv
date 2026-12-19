@@ -12,7 +12,7 @@ from frappe.utils import add_days, getdate, now_datetime
 
 from erpnext_dte_sv import bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
-from erpnext_dte_sv.reglas.correlativo import ZONA_SV
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
 DT = "DTE"
@@ -243,7 +243,7 @@ def copiar(nombre=None, empresa=None):
 		empresa = frappe.db.get_value(DT, nombre, "empresa")
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		return
-	nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+	nit = datos.nit(empresa)
 	filtros = {"parenttype": DT, "copia": ["in", [reglas.PENDIENTE, reglas.ERROR]]}
 	if nombre:
 		filtros["parent"] = nombre
@@ -295,7 +295,7 @@ def copiar(nombre=None, empresa=None):
 
 def _clave(nit, nombre, archivo):
 	dte = frappe.db.get_value(DT, nombre, ["ambiente", "fecha_emision"], as_dict=True)
-	return reglas.ruta(nit, "00" if dte.ambiente == "Pruebas" else "01", getdate(dte.fecha_emision), archivo)
+	return reglas.ruta(nit, AMBIENTES[dte.ambiente], getdate(dte.fecha_emision), archivo)
 
 
 def _con_numero(clave, n):
@@ -351,7 +351,7 @@ def _avisar_bitacora_distinta(empresa, clave):
 
 def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 	"""La cadena de la empresa y la del sitio, una vez por día cerrado: solo los días que faltan copiar."""
-	ayer = hasta or (datetime.datetime.now(ZONA_SV) - datetime.timedelta(days=1)).date()
+	ayer = hasta or (bitacora.ahora_sv() - datetime.timedelta(days=1)).date()
 	estado = _bitacora_externa(empresa)
 	for cadena, de_sitio in ((empresa, False), (bitacora.SITIO, True)):
 		clave_estado = "sitio" if de_sitio else "empresa"
@@ -385,7 +385,7 @@ def comparar_bitacora(empresa, completa=False):
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		return []
 	estado = _bitacora_externa(empresa)
-	nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+	nit = datos.nit(empresa)
 	s3, bucket = cliente(empresa)
 	distintas = []
 	for cadena, de_sitio in ((empresa, False), (bitacora.SITIO, True)):
@@ -472,7 +472,7 @@ def probar_archivo(empresa, typed=None):
 	if datos.TECNICO not in frappe.get_roles():
 		typed = {}
 	typed = {k: v for k, v in typed.items() if v and not (k == "s3_secreto" and set(v) <= {"*"})}
-	nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+	nit = datos.nit(empresa)
 	clave = f"{nit}/prueba/{now_datetime():%Y%m%d%H%M%S}.txt"
 	contenido = f"Prueba del archivo de conservación {now_datetime().isoformat()}".encode()
 	try:
@@ -545,7 +545,7 @@ def _muestra_copiada(tamano=20):
 			continue
 		try:
 			s3, bucket = cliente(empresa)
-			nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+			nit = datos.nit(empresa)
 			clave = f.clave or _clave(nit, f.parent, f.nombre)
 			if sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
 				_avisar_arch_02(empresa, f.parent, f.nombre)

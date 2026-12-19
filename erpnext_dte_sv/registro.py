@@ -72,3 +72,9 @@ def destinatarios_con_quien_valido(nombre):
 	if usuario and frappe.db.get_value("User", usuario, "enabled") and usuario not in ("Administrator", "Guest"):
 		activos.add(usuario)
 	return sorted(activos)
+
+
+def encolar_entrega(nombre):
+	"""Un solo trabajo de entrega por DTE a la vez: genera el PDF y lo envía por correo."""
+	frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
+		deduplicate=True, nombre=nombre)

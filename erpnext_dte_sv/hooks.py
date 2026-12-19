@@ -17,6 +17,8 @@ doctype_js = {
 	"Sales Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
 	"POS Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
 	"DTE": "public/js/dte_acciones.js",
+	"Emisor DTE": "public/js/dte_acciones.js",
+	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
 	"Customer": "public/js/cliente.js",
 }

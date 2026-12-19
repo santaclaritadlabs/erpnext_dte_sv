@@ -17,6 +17,7 @@ from erpnext_dte_sv.registro import (
 	VIGENTE_CONTINGENCIA,
 	VIGENTE_ORIGINAL,
 	destinatarios_con_quien_valido,
+	encolar_entrega,
 	escribir,
 	jws_vigente,
 	observaciones,
@@ -42,7 +43,7 @@ def enviar(nombre):
 def consultar(nombre):
 	"""consultadte de un DTE. (salida, http, JSON): salida Procesado, Rechazado, Token o Sin respuesta (incluye 999)."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
-	nit = lectura.solo_digitos(frappe.db.get_value("Company", dte.empresa, "tax_id"))
+	nit = datos.nit(dte.empresa)
 	http, r, token = conexion.llamar_mh(dte.empresa, dte.ambiente, RUTA_CONSULTA,
 		{"nitEmisor": nit, "tdte": dte.tipo_dte, "codigoGeneracion": nombre})
 	return resp.clasificar(http, r, token)[0], http, r
@@ -208,8 +209,7 @@ def encolar_reintentos(nombre):
 def despues_del_sello(nombre):
 	"""Paso 11: representación gráfica y entrega, y copia externa, en trabajos aparte."""
 	try:
-		frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
-			deduplicate=True, nombre=nombre)
+		encolar_entrega(nombre)
 	except Exception:
 		frappe.log_error(f"DTE {nombre}: no se pudo encolar la entrega")  # la retoma entrega.reintentar_representaciones
 	tipo, doc, usuario = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento", "validado_por"])
