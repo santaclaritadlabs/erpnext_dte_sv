@@ -171,7 +171,7 @@ dos veces?"}
 <thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra y ayuda</th></tr></thead>
 <tbody>
 <tr><td class="c">Empresa, ambiente</td><td>Emisor DTE y ambiente afectados.</td><td>El conector, al crearla.</td><td>Enlace y texto.</td></tr>
-<tr><td class="c">Estado</td><td>Activa, Esperando informe técnico, Regularizando, Evento rechazado, Detenida por plazo vencido o Regularizada (ver <a href="#estados">Estados</a>).</td><td>El conector.</td><td>Indicador con texto y color (RNF-095).</td></tr>
+<tr><td class="c">Estado</td><td>Activa, Esperando informe técnico, Enviando al MH, Evento rechazado, Detenida por plazo vencido o Cerrada (ver <a href="#estados">Estados</a>).</td><td>El conector.</td><td>Indicador con texto y color (RNF-095).</td></tr>
 <tr><td class="c">Situación</td><td>Una frase para quien no es técnico. Ejemplo: «Activa desde el 18/12/2026 10:00: el MH no responde. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos.»</td><td>El conector.</td><td>Texto, arriba del formulario.</td></tr>
 <tr><td class="c">Cómo empezó</td><td>Automática o Manual, y quién la inició si fue manual.</td><td>El conector.</td><td>Texto.</td></tr>
 <tr><td class="c">Inicio, fin</td><td>Fecha y hora de El Salvador.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
@@ -305,7 +305,7 @@ dos veces?"}
 <tr><td>En <code>rechazados</code></td><td>El DTE pasa a Rechazado con las observaciones y su explicación. No se altera ni se corrige con el mismo código (NCT 9.3; RF-137): no tiene «Corregir hasta». Aviso DTE-CONT-06 a los administradores DTE, System Manager y quien validó la factura: cancelar y corregir la factura, que crea un DTE nuevo, con código y número nuevos, por el camino de ESP-007; avisar al cliente; y revisar el ajuste contable, que en ERPNext hace la propia cancelación. El correo del DTE nuevo agrega: «Este DTE reemplaza al DTE &lt;número de control&gt; del &lt;fecha&gt;, que el Ministerio de Hacienda rechazó.»</td></tr>
 </tbody>
 </table>
-<p>Cuando todos los DTE de todos los eventos tienen resultado, la contingencia pasa a <strong>Regularizada</strong> y se anota en la bitácora.</p>
+<p>Cuando todos los DTE de todos los eventos tienen resultado, la contingencia pasa a <strong>Cerrada</strong> y se anota en la bitácora.</p>
 
 <h2 id="plazos">Plazos</h2>
 <table>
@@ -317,7 +317,7 @@ dos veces?"}
 </tbody>
 </table>
 <p>Lo normal es que el conector termine en minutos y nunca se acerque a un plazo. Se acerca cuando falta el informe técnico, cuando el evento se rechazó o cuando el MH sigue fallando. El aviso de 6 horas es DTE-CONT-04 y se envía una vez por plazo.</p>
-<p><strong>Plazo vencido</strong> (RF-138). El conector no envía nada de esa contingencia fuera de plazo: la pasa a <strong>Detenida por plazo vencido</strong> y envía el aviso DTE-CONT-05 a los administradores DTE y System Manager: «Venció el plazo para transmitir el evento de la contingencia CONT-… La empresa debe justificar el atraso por escrito ante el MH y pedir una prórroga. Cuando la tenga, regístrela con "Registrar prórroga" y el conector reanudará la transmisión.» «Registrar prórroga» pide la fecha de la autorización, la referencia, el nuevo plazo y el comprobante adjunto, todos obligatorios. Con eso, la contingencia vuelve al estado anterior y sigue con el nuevo plazo. El DTE muestra la etapa «Transmisión detenida».</p>
+<p><strong>Plazo vencido</strong> (RF-138). El conector no envía nada de esa contingencia fuera de plazo: la pasa a <strong>Detenida por plazo vencido</strong> y envía el aviso DTE-CONT-05 a los administradores DTE y System Manager: «Venció el plazo para transmitir el evento de la contingencia CONT-… La empresa debe justificar el atraso por escrito ante el MH y pedir una prórroga. Cuando la tenga, regístrela con "Registrar prórroga" y el conector reanudará la transmisión.» «Registrar prórroga» pide la fecha de la autorización, la referencia, el nuevo plazo y el comprobante adjunto, todos obligatorios. Con eso, la contingencia vuelve a «Enviando al MH» y sigue con el nuevo plazo. El DTE muestra la etapa «Transmisión detenida».</p>
 
 <h2 id="estados">Estados</h2>
 <p>Los estados del DTE no cambian respecto de la página <a href="../04-secuencias/estados.html">Estados del DTE</a>. Esta parte construye los que faltaban: Contingencia, con sus etapas, y los pasos de Contingencia a Procesado o Rechazado. El registro Contingencia DTE tiene estos estados:</p>
@@ -325,21 +325,37 @@ dos veces?"}
 %%{init: {"state": {"useMaxWidth": false}}}%%
 stateDiagram-v2
   [*] --> Activa: Reintentos agotados o inicio manual
-  Activa --> Regularizando: El MH responde (o se termina a mano)
-  Activa --> EsperandoInforme: Termina tras más de 3 días
-  EsperandoInforme --> Regularizando: Informe confirmado
-  Regularizando --> EventoRechazado: El MH rechaza un evento
-  EventoRechazado --> Regularizando: Evento enviado de nuevo
-  Regularizando --> Detenida: Vence un plazo
+  Activa --> Enviando: Termina en 3 días o menos
+  Activa --> EsperandoInforme: Termina después de más de 3 días
+  EsperandoInforme --> Enviando: Informe confirmado
+  Enviando --> EventoRechazado: El MH rechaza un evento
+  EventoRechazado --> Enviando: Evento enviado de nuevo
+  Enviando --> Detenida: Vence un plazo
   EventoRechazado --> Detenida: Vence el plazo de corrección
   EsperandoInforme --> Detenida: Vence el plazo del evento
-  Detenida --> Regularizando: Prórroga registrada
-  Regularizando --> Regularizada: Todos los DTE con resultado
-  Regularizada --> [*]
+  Detenida --> Enviando: Prórroga registrada
+  Enviando --> Cerrada: Todos los DTE con resultado
+  Cerrada --> [*]
+  state "Enviando al MH" as Enviando
+  state "Cerrada: todo sellado" as Cerrada
   state "Esperando informe técnico" as EsperandoInforme
   state "Evento rechazado" as EventoRechazado
   state "Detenida por plazo vencido" as Detenida
 </pre>
+<p>Qué significa cada estado y qué hace cada quien. La contingencia <strong>termina</strong> cuando vuelve la conexión con el MH (o, si es manual, cuando alguien pulsa «Terminar contingencia»); después de terminar, todavía falta informarla y enviar los DTE, y eso es lo que muestran los estados siguientes.</p>
+<table>
+<thead><tr><th>Estado</th><th>Qué está pasando</th><th>Qué hace el conector</th><th>Qué hace el administrador DTE</th></tr></thead>
+<tbody>
+<tr><td class="c">Activa</td><td>No hay conexión con el MH. Las ventas se emiten en contingencia y se entregan sin sello.</td><td>Prueba la conexión cada 5 minutos. A las 72 horas avisa del informe técnico (DTE-CONT-02).</td><td>Nada mientras dure menos de tres días. Si pasa de tres días, prepara y presenta el informe técnico al MH.</td></tr>
+<tr><td class="c">Esperando informe técnico</td><td>La contingencia ya terminó, pero duró más de tres días. La Normativa pide presentar el informe antes de enviar el evento (NCT 13.2.1.1). Solo se llega aquí si duró más de tres días; si duró menos, se pasa directo a «Enviando al MH».</td><td>Espera. No envía el evento. El plazo de 24 horas del evento sigue corriendo.</td><td>Presenta el informe al MH y pulsa «Confirmar informe presentado», con la fecha y el comprobante.</td></tr>
+<tr><td class="c">Enviando al MH</td><td>Se está informando la contingencia: consulta previa, eventos, lotes y resultados. No es una prórroga: es el trabajo normal después de cada contingencia.</td><td>Todo, solo, en minutos (ver <a href="#regularizar">Regularización</a>).</td><td>Nada.</td></tr>
+<tr><td class="c">Evento rechazado</td><td>El MH rechazó un evento. Ningún lote de ese evento sale hasta que haya uno sellado.</td><td>Avisa con las observaciones del MH (DTE-CONT-03).</td><td>Corrige el dato que dice el MH (por ejemplo, el responsable del establecimiento) y pulsa «Enviar de nuevo el evento», en menos de 24 horas.</td></tr>
+<tr><td class="c">Detenida por plazo vencido</td><td>Venció el plazo de 24 horas del evento o de 72 horas de los lotes. La Normativa no permite seguir enviando sin autorización del MH (MF VIII; RF-138).</td><td>No envía nada más de esa contingencia. Avisa (DTE-CONT-05). Los DTE siguen entregados al cliente, sin sello.</td><td>Justifica por escrito ante el MH por qué no se transmitió a tiempo y pide una prórroga. Cuando el MH la autoriza, pulsa «Registrar prórroga» con la fecha, la referencia, el nuevo plazo y el comprobante; el conector vuelve a «Enviando al MH» con el nuevo plazo.</td></tr>
+<tr><td class="c">Cerrada: todo sellado</td><td>Todos los DTE de la contingencia tienen resultado: sellados o rechazados.</td><td>Nada más.</td><td>Solo atiende los DTE rechazados en el lote, si los hay (DTE-CONT-06).</td></tr>
+</tbody>
+</table>
+<p>Ejemplo. El MH cae el lunes a las 10:00 (Activa). Vuelve el jueves a las 12:00, después de 74 horas: la contingencia termina y pasa a Esperando informe técnico, y desde ese momento hay 24 horas para el evento. El jueves a las 16:00 el administrador presenta el informe y pulsa «Confirmar informe presentado»: Enviando al MH. A las 16:10 los eventos están sellados y los lotes enviados; a las 16:15 todos los DTE tienen sello: Cerrada. Si el informe se hubiera confirmado el viernes a las 13:00, ya vencido el plazo, la contingencia habría quedado Detenida por plazo vencido hasta registrar la prórroga.</p>
+<p><strong>Dónde se presenta el informe técnico.</strong> La Normativa dice solo que se presenta «en la forma y a través de los medios que esta [la Administración Tributaria] disponga» (NCT 13.2.1.1); ninguna fuente dice el medio. Va en la consulta por escrito al MH. Lo mismo aplica a la justificación y la prórroga de un plazo vencido. Cuando el MH responda, la guía de uso lo dirá.</p>
 <p>Las etapas de un DTE en Contingencia son: Sin informar, Informado en evento, Enviado en lote y Transmisión detenida. Un evento rechazado no cambia la etapa de sus DTE, que siguen Sin informar.</p>
 
 <h2 id="vista">Lo que se ve</h2>
