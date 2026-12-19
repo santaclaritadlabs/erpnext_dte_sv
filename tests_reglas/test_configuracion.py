@@ -204,8 +204,10 @@ def test_renombrar_y_borrar():
 		"No se puede fusionar A con B: una de las dos tiene configuración DTE."
 	)
 	assert c.error_borrar("El establecimiento", "M001", {"facturas": 0, "puntos de venta": 0}) is None
+	assert c.error_borrar("El establecimiento", "M001", {"DTE": 1250}) == (
+		"El establecimiento M001 lo usan 1,250 DTE. Desactívalo en lugar de borrarlo.")
 	assert c.error_borrar("El establecimiento", "M001", {"facturas": 2, "puntos de venta": 0, "correlativos": 1}) == (
-		"El establecimiento M001 ya se usó en facturas, correlativos. Desactívalo en lugar de borrarlo."
+		"El establecimiento M001 lo usan 2 facturas, 1 correlativos. Desactívalo en lugar de borrarlo."
 	)
 	assert c.MSG_BORRAR_EMISOR == "Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo»."
 
@@ -241,3 +243,12 @@ def test_campo_antes_de_la_seccion():
 	tres = [("a", "Data"), ("x", "Data"), ("s1", "Section Break"), ("b", "Data"), ("s2", "Section Break"), ("c", "Data"),
 		("s3", "Section Break"), ("d", "Data"), ("pagos", "Tab Break")]
 	assert c.campo_antes_de_la_seccion(tres) == "c"
+
+
+def test_nit_de_empresa_que_emitio():
+	from erpnext_dte_sv.reglas.configuracion import error_nit_de_empresa_que_emitio as e
+
+	assert e("E", "0614", False, True) is None
+	assert e("E", "0614", True, False) is None
+	assert e("Empresa X", "0614-010190-101-1", True, True) == ("DTE-EMISOR-06: La empresa Empresa X ya emitió DTE con "
+		"el NIT 0614-010190-101-1. El NIT de una empresa no cambia; si es otra empresa, créala aparte.")

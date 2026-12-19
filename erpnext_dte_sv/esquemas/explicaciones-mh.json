@@ -1,0 +1,7 @@
+{
+ "001": "El MH recibió el documento sin observaciones.",
+ "002": "El MH selló el documento, pero anotó observaciones. El DTE es válido; revisa el dato para las próximas facturas.",
+ "004": "El código de generación o el número de control ya existe en el MH. No se reutilizan: al corregir, el conector emite un DTE nuevo, con código y número nuevos.",
+ "020": "El MH calculó un valor distinto. Revisa precios, descuentos e impuestos de la factura.",
+ "096": "Un dato no tiene el formato o la combinación que pide el MH. Revisa el campo que indica el mensaje."
+}

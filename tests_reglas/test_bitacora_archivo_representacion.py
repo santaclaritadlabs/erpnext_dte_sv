@@ -1,0 +1,242 @@
+import datetime
+import hashlib
+from decimal import Decimal as D
+
+import pytest
+
+from erpnext_dte_sv.reglas import archivo, bitacora, fe, respuesta
+from erpnext_dte_sv.reglas import representacion as rg
+from tests_reglas.test_fe import doc, l
+
+# --- Bitácora ---
+
+
+def lineas(n):
+	return [{"fecha": f"2026-12-18 10:0{i}", "usuario": "u", "empresa": "E", "dte": None, "tipo": "Firma",
+		"resultado": "OK", "detalle": "{}", "cadena": "E"} for i in range(n)]
+
+
+def test_canonico_y_calcular():
+	linea = {"tipo": "Firma", "numero": 1, "otro": "no entra", "detalle": "ñ"}
+	texto = bitacora.canonico(linea)
+	assert b"otro" not in texto and "ñ".encode() in texto
+	assert texto.startswith(b'{"cadena":null,"detalle":"\xc3\xb1","dte":null')
+	assert bitacora.calcular(linea, None) == hashlib.sha256(texto + bitacora.CEROS.encode()).hexdigest()
+	assert bitacora.calcular(linea, "a") != bitacora.calcular(linea, "b")
+	assert b'"fecha":"2026-12-18 10:00:00"' in bitacora.canonico({"fecha": datetime.datetime(2026, 12, 18, 10, 0)})
+
+
+def test_encadenar_y_verificar():
+	ls = lineas(3)
+	numero, ultimo = bitacora.encadenar(ls, 0, bitacora.CEROS)
+	assert numero == 3 and ultimo == ls[-1]["hash"]
+	assert [x["numero"] for x in ls] == [1, 2, 3]
+	assert ls[0]["hash_anterior"] == bitacora.CEROS and ls[1]["hash_anterior"] == ls[0]["hash"]
+	assert bitacora.primera_rota(ls) is None
+	assert bitacora.primera_rota(ls[1:], 1, ls[0]["hash"]) is None
+	alterada = [dict(x) for x in ls]
+	alterada[1]["resultado"] = "Error"
+	assert bitacora.primera_rota(alterada) == 2
+	assert bitacora.primera_rota([ls[0], ls[2]]) == 2
+	falso = [dict(x) for x in ls]
+	falso[2]["hash_anterior"] = "x"
+	assert bitacora.primera_rota(falso) == 3
+	renumerada = [dict(x) for x in ls]
+	renumerada[0]["numero"] = 9
+	assert bitacora.primera_rota(renumerada) == 1
+
+
+def test_sin_secretos():
+	detalle = {"Contrasena_API": "x", "datos": [{"token": "t", "ok": 1}], "nombre": "n", "Llave_Privada": "k"}
+	assert bitacora.sin_secretos(detalle) == {"Contrasena_API": "cambiada", "datos": [{"token": "cambiada", "ok": 1}],
+		"nombre": "n", "Llave_Privada": "cambiada"}
+	assert bitacora.sin_secretos("texto") == "texto"
+
+
+def test_cambios_y_roles():
+	assert bitacora.cambios({"a": 1, "b": None, "c": 3}, {"a": 2, "b": "", "d": 4, "c": 3}, ocultos=("d",)) == {"a": [1, 2]}
+	assert bitacora.cambios({}, {"x": 1}) == {"x": [None, 1]}
+	assert bitacora.roles_cambiados(["A", "B", "Z"], ["B", "C", "Y"], ["A", "B", "C"]) == (["C"], ["A"])
+
+
+# --- Archivo ---
+
+
+def test_rutas():
+	f = datetime.date(2026, 3, 5)
+	assert archivo.ruta("0614", "00", f, "x.json") == "0614/00/2026/03/x.json"
+	assert archivo.ruta_bitacora("0614", f) == "0614/bitacora/2026/03/2026-03-05.jsonl"
+	assert archivo.ruta_bitacora("0614", f, True) == "0614/bitacora-sitio/2026/03/2026-03-05.jsonl"
+
+
+def test_explicar_error_y_comparar():
+	assert "«b1»" in archivo.explicar_error("NoSuchBucket", "b1")
+	assert archivo.explicar_error("AccessDenied", "b") == archivo.ERRORES_S3["AccessDenied"]
+	assert archivo.explicar_error("Otro", "b").startswith("El almacenamiento devolvió un error.")
+	assert archivo.comparar_objeto("h", None) == "subir"
+	assert archivo.comparar_objeto("h", "h") == archivo.COPIADO
+	assert archivo.comparar_objeto("h", "g") == "distinto"
+
+
+def test_texto_bloqueo():
+	hoy = datetime.date(2026, 12, 18)
+	assert archivo.texto_bloqueo(None, None, hoy).startswith("No se pudo comprobar")
+	assert "no tiene bloqueo" in archivo.texto_bloqueo("COMPLIANCE", None, hoy)
+	corto = archivo.texto_bloqueo("COMPLIANCE", datetime.date(2036, 12, 17), hoy)
+	assert "la retención llega hasta el 17/12/2036" in corto
+	ok = archivo.texto_bloqueo("COMPLIANCE", datetime.date(2036, 12, 18), hoy)
+	assert ok == "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 18/12/2036 (modo COMPLIANCE)."
+	assert archivo.texto_bloqueo("GOVERNANCE", datetime.date(2037, 1, 1), hoy).endswith("puede quitar el bloqueo.")
+	bisiesto = datetime.date(2028, 2, 29)
+	assert archivo.texto_bloqueo("COMPLIANCE", datetime.date(2038, 2, 28), bisiesto).startswith("Bloqueo comprobado")
+	assert "llega hasta" in archivo.texto_bloqueo("COMPLIANCE", datetime.date(2038, 2, 27), bisiesto)
+
+
+def test_hasta_por_regla():
+	hoy = datetime.date(2026, 12, 18)
+	assert archivo.hasta_por_regla(anos=10, hoy=hoy) == datetime.date(2036, 12, 18)
+	assert archivo.hasta_por_regla(dias=3650, hoy=hoy) == hoy + datetime.timedelta(days=3650)
+	assert archivo.hasta_por_regla(hoy=hoy) is None
+
+
+def test_color():
+	assert archivo.error_color(None) is None
+	assert archivo.error_color("#2F3338") is None
+	assert archivo.error_color("2F3338").startswith("Escribe el color")
+	assert archivo.error_color("#2F333") .startswith("Escribe el color")
+	assert archivo.error_color("#FFFF00").startswith("DTE-EMISOR-08")
+	assert archivo.contraste_con_blanco("#FFFFFF") == pytest.approx(1)
+	assert archivo.contraste_con_blanco("#000000") == pytest.approx(21)
+	assert archivo.contraste_con_blanco("#767676") == pytest.approx(4.54, abs=0.01)
+	assert archivo.error_color("#767676") is None
+	assert archivo.error_color("#777777") is not None
+
+
+def test_iniciales_archivo():
+	assert archivo.iniciales("empresa de prueba") == "ED"
+	assert archivo.iniciales("") == "?"
+
+
+# --- Representación gráfica ---
+
+NOMBRES = {("unidad", "59"): "Unidad", ("forma_pago", "01"): "Billetes y monedas", ("condicion", "1"): "Contado",
+	("condicion", "2"): "A crédito", ("documento", "13"): "DUI", ("distrito", "06-20-01"): "San Salvador Centro",
+	("municipio", "06-20"): "San Salvador Centro", ("departamento", "06"): "San Salvador", ("forma_pago", "13"): "Cuentas"}
+
+
+def nombres(catalogo, codigo):
+	return NOMBRES.get((catalogo, codigo))
+
+
+def archivo_dte(**kw):
+	return respuesta.archivo_dte(fe._a_json(doc([l(113)], **kw)), "a.b.c", "SELLO")
+
+
+def test_ayudas():
+	assert rg.url_consulta({"ambiente": "00", "codigoGeneracion": "C", "fecEmi": "2026-12-18"}) == (
+		"https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=C&fechaEmi=2026-12-18")
+	assert rg.codigo_y_nombre("01", "Factura") == "01 · Factura"
+	assert rg.codigo_y_nombre(5, None) == "5"
+	assert rg.fecha_dmy("2026-12-05") == "05/12/2026"
+	assert rg.codigos_mh("DTE-01-M001P002-000000000000001") == ("M001", "P002")
+	assert rg.documento_del_receptor("13", "012345678") == "01234567-8"
+	assert rg.documento_del_receptor("36", "06140101901011") == "06140101901011"
+	assert rg.documento_del_receptor("13", None) == rg.GUION
+
+
+@pytest.mark.parametrize("valor,con", [(None, False), ("", False), ("  ", False), ("x", True), (0, False),
+	(0.0, False), (D("0.00"), False), (D("0.01"), True), (5, True)])
+def test_con_dato(valor, con):
+	assert rg.con_dato(valor) is con
+
+
+def test_direccion():
+	d = {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Calle 1"}
+	assert rg.direccion(d, nombres) == ("Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, "
+		"departamento San Salvador")
+	assert rg.direccion(None, nombres) is None
+
+
+def test_resumen():
+	r = fe._a_json(doc([l(113)], agente_retencion=True))["resumen"]
+	filas = dict(rg.resumen(r))
+	assert filas["Total de operaciones gravadas"] == "113.00"
+	assert filas["Sub total"] == "113.00"
+	assert filas["IVA 13% (incluido en ventas gravadas)"] == "13.00"
+	assert filas["IVA retenido"] == "−1.00"
+	assert "Descuento global a ventas gravadas" not in filas
+	assert "Total cargos/abonos que no afectan la base imponible" not in filas
+	con_desc = fe._a_json(doc([l(113)], descuento=D(13)))["resumen"]
+	assert dict(rg.resumen(con_desc))["Descuento global a ventas gravadas"] == "−13.00"
+	assert "IVA retenido" not in dict(rg.resumen(con_desc))
+	extra = {**r, "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
+	filas = dict(rg.resumen(extra))
+	assert filas["Turismo"] == "3.00" and filas["Total cargos/abonos que no afectan la base imponible"] == "2.00"
+	orden = [f[0] for f in rg.resumen(r)]
+	assert orden.index("Suma de operaciones") < orden.index("Sub total") < orden.index("Monto total de la operación")
+
+
+def test_pagos_y_credito():
+	r = fe._a_json(doc([l(113)], cobros=[("01", D(113), "R1")]))["resumen"]
+	assert rg.pagos(r, nombres) == [{"forma": "01 · Billetes y monedas", "monto": "113.00", "referencia": "R1",
+		"plazo": rg.GUION}]
+	assert rg.credito(r) is None
+	credito = fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30))["resumen"]
+	assert rg.pagos(credito, nombres) == [{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION,
+		"plazo": "01 · Días · 30"}]
+	assert rg.credito(credito) == "A crédito: USD 113.00 a 30 días"
+	otro = fe._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))["resumen"]
+	assert rg.credito(otro) == "Saldo a crédito: USD 100.00 a 15 días"
+	assert rg.pagos({"pagos": None}, nombres) == []
+
+
+def test_item():
+	i = fe._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
+	it = rg.item(i, nombres)
+	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "59 · Unidad", "A1")
+	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == ("75.3333", "0.00", "113.00", "0.00")
+	assert it["no_gravado"] is None
+	assert rg.item({**i, "codigo": None, "noGravado": 2}, nombres)["codigo"] == rg.GUION
+	assert rg.item({**i, "noGravado": 2}, nombres)["no_gravado"] == "2.00"
+
+
+def test_iniciales():
+	assert rg.iniciales("EMPRESA PRUEBA, S.A. DE C.V.") == "EP"
+	assert rg.iniciales("la tienda") == "LA"
+
+
+def test_modelo():
+	a = archivo_dte(agente_retencion=False)
+	a["receptor"].update({"tipoDocumento": "13", "numDocumento": "012345678", "nrc": "123", "telefono": "22220000",
+		"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Col. X"}})
+	a["emisor"]["codEstable"] = "E1"
+	m = rg.modelo(a, nombres)
+	assert m["prueba"] is True
+	assert (m["tipo"], m["sello"], m["codigo"]) == ("01 · Factura", "SELLO", a["identificacion"]["codigoGeneracion"])
+	assert m["emisor"]["establecimiento"] == "M001 · punto de venta P001 (internos: E1)"
+	assert m["emisor"]["iniciales"] == "EP" and m["emisor"]["comercial"] is None
+	assert m["emisor"]["nrc"] == "1234567"
+	assert dict((k, v) for k, v, _ in m["receptor"]) == {"Nombre": "Cliente", "Tipo de documento de identificación":
+		"13 · DUI", "Número de documento de identificación": "01234567-8", "NRC": "123", "Teléfono": "22220000",
+		"Correo electrónico": "cliente@example.com", "Dirección": "Col. X. Distrito San Salvador Centro, municipio San "
+		"Salvador Centro, departamento San Salvador"}
+	assert dict(m["identificacion"])["Modelo de facturación"] == "1 · Modelo Facturación previo"
+	assert dict(m["identificacion"])["Tipo de transmisión"] == "1 · Transmisión normal"
+	assert dict(m["identificacion"])["Fecha de generación"] == "18/12/2026"
+	assert m["condicion"] == "1 · Contado"
+	assert (m["total"], m["letras"], m["cargos"]) == ("113.00", "CIENTO TRECE 00/100 USD", False)
+	assert m["url"].endswith("fechaEmi=2026-12-18")
+	assert len(m["items"]) == 1
+
+
+def test_modelo_receptor_minimo_y_produccion():
+	a = archivo_dte()
+	a["identificacion"]["ambiente"] = "01"
+	a["emisor"]["nombreComercial"] = "La Tienda"
+	m = rg.modelo(a, nombres)
+	assert m["prueba"] is False
+	assert m["emisor"]["comercial"] == "La Tienda" and m["emisor"]["iniciales"] == "LT"
+	assert m["emisor"]["establecimiento"] == "M001 · punto de venta P001"
+	assert [k for k, _, _ in m["receptor"]] == ["Nombre", "Tipo de documento de identificación",
+		"Número de documento de identificación", "Correo electrónico"]
+	assert dict((k, v) for k, v, _ in m["receptor"])["Tipo de documento de identificación"] == rg.GUION

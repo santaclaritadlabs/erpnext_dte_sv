@@ -1,0 +1,46 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "texto",
+  "campo",
+  "explicacion"
+ ],
+ "fields": [
+  {
+   "fieldname": "texto",
+   "fieldtype": "Small Text",
+   "label": "Texto del MH",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "campo",
+   "fieldtype": "Data",
+   "label": "Campo",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "explicacion",
+   "fieldtype": "Small Text",
+   "label": "Qué corregir",
+   "in_list_view": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "DTE Observacion",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0
+}

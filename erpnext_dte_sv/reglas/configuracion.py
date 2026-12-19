@@ -151,6 +151,14 @@ def error_nit_fijo(empresa, cambio, tiene_certificado):
 	)
 
 
+def error_nit_de_empresa_que_emitio(empresa, nit_anterior, cambio, emitio):
+	"""DTE-EMISOR-06: si la empresa ya emitió DTE con número de control, su NIT no cambia."""
+	if not (cambio and emitio):
+		return None
+	return (f"DTE-EMISOR-06: La empresa {empresa} ya emitió DTE con el NIT {nit_anterior}. El NIT de una empresa no "
+		"cambia; si es otra empresa, créala aparte.")
+
+
 def error_solo_tecnico(campo, tecnicos):
 	"""DTE-EMISOR-05."""
 	return f"[DTE-EMISOR-05] Solo el técnico (System Manager) puede cambiar {campo}. Pídeselo a {_usuarios(tecnicos)}."
@@ -164,10 +172,10 @@ def error_fusionar_empresas(fusionar, anterior, nuevo, alguna_tiene_emisor):
 
 def error_borrar(que, codigo, usos):
 	"""que: «El establecimiento» o «El punto de venta». usos: {«facturas»: cuántas, ...}."""
-	usados = [donde for donde, cuantos in usos.items() if cuantos]
+	usados = [f"{cuantos:,} {donde}" for donde, cuantos in usos.items() if cuantos]
 	if not usados:
 		return None
-	return f"{que} {codigo} ya se usó en {', '.join(usados)}. Desactívalo en lugar de borrarlo."
+	return f"{que} {codigo} lo usan {', '.join(usados)}. Desactívalo en lugar de borrarlo."
 
 
 def aviso_establecimiento_sin_puntos_de_venta(codigo, tiene_puntos_de_venta):

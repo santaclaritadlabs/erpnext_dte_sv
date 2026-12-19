@@ -1,0 +1,195 @@
+"""Impresión normal de ERPNext con la leyenda «Documento interno» y la sección «Formato del MH» del Emisor DTE
+(RNF-097): los valores del MH que usa esta versión del conector, a la vista y de solo lectura."""
+
+import datetime
+import hashlib
+import os
+import platform
+import re
+import shutil
+import subprocess
+
+import frappe
+from markupsafe import Markup, escape
+
+import erpnext_dte_sv
+from erpnext_dte_sv.reglas import autenticacion, fe, respuesta
+from erpnext_dte_sv.reglas import representacion as rg
+
+LEYENDA = ('<div style="border:3px solid #000;padding:8px;margin:0 0 12px;text-align:center;font-size:16px;'
+	'font-weight:700">Documento interno, no es comprobante fiscal. Use "Imprimir DTE"</div>')
+FACTURAS = ("Sales Invoice", "POS Invoice")
+ESTE_HOOK = "erpnext_dte_sv.impresion.pdf_body_html"
+CARPETA = os.path.dirname(__file__)
+
+# Documentos del MH con que se construyó esta versión (SHA-256 del archivo publicado en factura.gob.sv).
+DOCUMENTOS_MH = (
+	("Normativa de Cumplimiento de los DTE", "2.0", "89b275140f8090d9641925ad3c66951e91318d357cda6d42a7451529ab840abf"),
+	("Manual Tecnológico (MT)", "2.0", "fb98db437c6867db00149ce52ce0147a9e1c7a8f80ecd05325cf2ebc7cf7cbbb"),
+	("Manual Funcional (MF)", "2.0, archivo del 04/11/2026",
+		"48db018059138c9ed1bae70a736740f46eb0698e986fd768a4b20ea0cfbd9910"),
+	("Catálogos del sistema de transmisión (PDF)", "1.1", "aeb51e3983bb5ab9c6729c0944b5d88410018ee9b0e0af9f7d1b48ad3e013064"),
+	("Catálogos del sistema de transmisión (XLSX)", "1.1", "e86d7edc503d876564cd2bf9b251fb100f838199330c0c513048f4075669b2c6"),
+)
+PAGINA_MH = "https://factura.gob.sv"
+# Las dos versiones de Chrome que admite esta versión del conector para generar el PDF; el técnico elige una.
+# Admitir otra versión es sacar otra versión del conector.
+CHROME_ADMITIDOS = {
+	"133.0.6943.35": "la que trae ERPNext (la única en Frappe Cloud); la FE de referencia pesa unos 150 KB",
+	"158.0.8127.88": "Chrome for Testing declarado en chromium_path; la FE de referencia pesa unos 55 KB",
+}
+
+ARCHIVOS_APP = (("Esquema de la Factura", "fe-f-v2.json", "2", "esquemas/fe-f-v2.json"),
+	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"))
+
+
+def _anterior():
+	"""El hook pdf_body_html registrado antes que el del conector, o la función de Frappe."""
+	hooks = frappe.get_hooks("pdf_body_html")
+	i = hooks.index(ESTE_HOOK) if ESTE_HOOK in hooks else 0
+	return frappe.get_attr(hooks[i - 1]) if i > 0 else frappe.get_attr("frappe.utils.pdf.pdf_body_html")
+
+
+def lleva_leyenda(doc):
+	if not doc or doc.get("doctype") not in FACTURAS:
+		return False
+	from erpnext_dte_sv.emision import sujeta
+
+	return bool(sujeta(doc))
+
+
+def pdf_body_html(template, args, **kwargs):
+	html = _anterior()(template=template, args=args, **kwargs)
+	return LEYENDA + html if lleva_leyenda(args.get("doc")) else html
+
+
+def otra_app_controla_la_impresion():
+	hooks = frappe.get_hooks("pdf_body_html")
+	if hooks and hooks[-1] != ESTE_HOOK:
+		return hooks[-1].split(".")[0]
+	return None
+
+
+def _sha(ruta):
+	with open(os.path.join(CARPETA, ruta), "rb") as f:
+		return hashlib.sha256(f.read()).hexdigest()
+
+
+def valores(empresa=None):
+	"""Los grupos de la sección, armados con las mismas constantes que usa el conector."""
+	espera = frappe.db.get_value("Emisor DTE", empresa, "espera_mh") if empresa else None
+	instalado = frappe.db.get_value("Installed Application", {"app_name": "erpnext_dte_sv"}, "modified")
+	grupos = [
+		("Versión del conector", [(f"Conector {erpnext_dte_sv.__version__}",
+			f"instalado el {frappe.utils.formatdate(instalado, 'dd/MM/yyyy')}" if instalado else "")]),
+		("Archivos del MH que trae el conector", [(f"{n} · {a} · versión {v}", f"SHA-256 {_sha(r)}")
+			for n, a, v, r in ARCHIVOS_APP]),
+		("Documentos del MH en que se basa", [(f"{n} · versión {v}", f"SHA-256 {h} · {PAGINA_MH}")
+			for n, v, h in DOCUMENTOS_MH]),
+		("Valores fijos del JSON", [(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in fe.FIJOS.items()]),
+		("Impuestos", [(f"Tributo {fe.TRIBUTO_IVA} · IVA {fe.TASA_IVA} %", "incluido en el precio de la FE"),
+			("Retención de IVA 1 %", f"desde una base de USD {fe.UMBRAL_RETENCION} sin IVA (agente de retención)")]),
+		("Catálogos que la app no sincroniza", [("CAT-003 Modelo de facturación", _lista(rg.MODELOS)),
+			("CAT-004 Tipo de transmisión", _lista(rg.TRANSMISIONES)), ("CAT-018 Plazo", _lista(rg.PLAZOS))]),
+		("Direcciones del MH", [*((f"{amb}: {servicio}", base + ruta) for amb, base in autenticacion.URLS.items()
+			for servicio, ruta in _servicios()), ("Consulta pública del código QR", rg.CONSULTA.split("?")[0])]),
+		("Tiempos y límites", [
+			("Espera de respuesta del MH", f"{espera or 8} s (campo «Espera de respuesta del MH»)"),
+			("Trabajo de emisión", "menos de 300 s"), ("Planificador", "cada 5 min"),
+			("Tolerancia de fecha", f"{fe.TOLERANCIA.days} día; {int(fe.TOLERANCIA_FIN_DE_PERIODO.seconds / 60)} min el último "
+				"día del período"),
+			("Corrección de un rechazo", f"{int(respuesta.PLAZO_CORRECCION.total_seconds() // 3600)} h"),
+			("Máximo de ítems", f"{fe.MAX_ITEMS} en carta; en ticket, el de cada punto de venta ({fe.TOPE_TICKET} por omisión, "
+				f"de 1 a {fe.TOPE_TICKET_MAXIMO})"),
+			("Aviso de reloj desfasado (DTE-HORA-01)", f"{int(respuesta.DESFASE_RELOJ.total_seconds() // 60)} min"),
+			("Plazo máximo de un crédito", f"{fe.MAX_DIAS} días"),
+			("Espera del sello en la pantalla de punto de venta", "15 s"),
+			("Copia externa", "reintento cada hora, aviso a las 24 h"), ("Bitácora", "verificación diaria"),
+			("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}")]),
+	]
+	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
+	otra = otra_app_controla_la_impresion()
+	if otra:
+		impresion.append(("Leyenda de documento interno", f"Otra app ({otra}) controla la impresión: la "
+			"leyenda de documento interno no aparece. Reinstale el conector después de esa app."))
+	impresion += [(f"Formato «{n}»", "Este formato no lleva la leyenda de documento interno.") for n in sin_leyenda()]
+	grupos.append(("Impresión", impresion))
+	return grupos
+
+
+def version_chrome():
+	"""Versión del Chrome que usa Frappe para los PDF: el de chromium_path o el que descarga ERPNext en el bench."""
+	from frappe.utils.print_utils import EXECUTABLE_PATHS
+
+	ruta = shutil.which(frappe.get_common_site_config().get("chromium_path", "")) or os.path.join(
+		frappe.utils.get_bench_path(), "chromium", *EXECUTABLE_PATHS.get(platform.system().lower(), []))
+	try:
+		salida = subprocess.run([ruta, "--version"], capture_output=True, text=True, timeout=10).stdout
+	except (OSError, subprocess.SubprocessError):
+		return None
+	encontrada = re.search(r"\d+\.\d+\.\d+\.\d+", salida)
+	return encontrada.group() if encontrada else None
+
+
+def texto_chrome(version):
+	if not version:
+		return "No se encontró el Chrome que genera los PDF. Revise chromium_path en la configuración del bench."
+	if version in CHROME_ADMITIDOS:
+		return f"{version}: admitida, {CHROME_ADMITIDOS[version]}."
+	return (f"{version}: NO admitida por este conector; los PDF pueden salir distintos o más pesados. "
+		f"Use una de las dos admitidas: {' o '.join(CHROME_ADMITIDOS)}.")
+
+
+def sin_leyenda():
+	"""Formatos de factura que no pasan por pdf_body_html: constructor nuevo (beta) u otro generador de PDF."""
+	return frappe.get_all("Print Format", filters={"doc_type": ["in", FACTURAS], "disabled": 0},
+		or_filters={"print_format_builder_beta": 1, "pdf_generator": ["in", ("WeasyPrint", "Typst")]},
+		pluck="name", order_by="name")
+
+
+def _servicios():
+	from erpnext_dte_sv.emision import RUTA_CONSULTA, RUTA_RECEPCION
+
+	return (("autenticación", "/seguridad/auth"), ("recepción", RUTA_RECEPCION), ("consulta", RUTA_CONSULTA))
+
+
+def _lista(d):
+	return "; ".join(f"{k} · {v}" for k, v in d.items())
+
+
+def formato_mh_html(empresa=None):
+	filas = []
+	for grupo, items in valores(empresa):
+		filas.append(f'<tr><th colspan="2" style="padding-top:10px">{escape(grupo)}</th></tr>')
+		filas += [f"<tr><td>{escape(a)}</td><td style='word-break:break-all'>{escape(b)}</td></tr>" for a, b in items]
+	return f'<table class="table table-condensed table-bordered">{"".join(filas)}</table>'
+
+
+def ficha_tecnica(doc):
+	"""«Ficha técnica del conector» (ESP-007): lo de «Formato del MH» más la configuración del emisor y los hashes de
+	la bitácora de los últimos 7 días, para entregar a un auditor. Se llama desde el formato de impresión."""
+	from erpnext_dte_sv import bitacora
+
+	frappe.only_for(("System Manager", "Administrador DTE"))
+	hoy = bitacora.ahora_sv().date()
+	config = [
+		("Empresa", doc.name), ("Ambiente", doc.ambiente or ""),
+		("Espera de respuesta del MH", f"{doc.espera_mh or 8} s"),
+		("Copia externa de los DTE", doc.copia_externa or "sin elegir"),
+	]
+	if doc.copia_externa == "Sin copia externa":
+		config.append(("Aceptación del riesgo", doc.riesgo_copia_aceptado or "sin aceptación registrada"))
+	config.append(("Resumen diario de integridad", "se envía" if doc.resumen_diario else "no se envía"))
+	config += [(f"Destinatario: {d.nombre}", f"{d.cargo or ''} · {d.correo}") for d in doc.get("destinatarios_resumen")]
+	dias = [hoy - datetime.timedelta(days=n) for n in range(1, 8)]
+	cadena = [(f"{dia:%d/%m/%Y}", "línea {} · SHA-256 {}".format(*bitacora.ultima_del_dia(doc.name, dia))) for dia in dias]
+	grupos = [("Configuración del emisor", config), *valores(doc.name), ("Bitácora: última línea de cada día", cadena)]
+	filas = []
+	for grupo, items in grupos:
+		filas.append(f'<tr><th colspan="2" style="padding-top:10px;text-align:left">{escape(grupo)}</th></tr>')
+		filas += [f"<tr><td>{escape(str(a))}</td><td style='word-break:break-all'>{escape(str(b))}</td></tr>"
+			for a, b in items]
+	pie = (f"Impresa el {bitacora.ahora_sv():%d/%m/%Y %H:%M} (hora de El Salvador) por "
+		f"{escape(frappe.utils.get_fullname(frappe.session.user))} ({escape(frappe.session.user)}).")
+	return Markup(f"<h2>Ficha técnica del conector</h2><p>{pie}</p>"
+		f'<table class="table table-condensed table-bordered" style="font-size:11px">{"".join(filas)}</table>')

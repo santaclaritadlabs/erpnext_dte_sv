@@ -3,7 +3,14 @@ from frappe.utils import add_days, nowdate
 
 from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.tests.utils import (
-	EMPRESA, PI, PruebaDTE, configurado, establecimiento, factura, mensaje, punto_de_venta,
+	EMPRESA,
+	PI,
+	PruebaDTE,
+	configurado,
+	establecimiento,
+	factura,
+	mensaje,
+	punto_de_venta,
 )
 
 
@@ -56,7 +63,7 @@ class TestValidarDocumento(PruebaDTE):
 		si.insert()
 		self.assertEqual(
 			(si.dte_tipo_dte, si.dte_establecimiento, si.dte_punto_venta, si.dte_condicion_operacion),
-			("01", est.name, pdv.name, "1"),
+			("01", est.name, pdv.name, "2"),  # sin cobro: crédito (ESP-007)
 		)
 		si.submit()
 
@@ -145,14 +152,14 @@ class TestInactivosYBorrado(PruebaDTE):
 		si.insert()
 		si.submit()
 		si.cancel()
-		self.assertMensaje("El punto de venta P001 ya se usó en facturas. Desactívalo en lugar de borrarlo.", pdv.delete)
+		self.assertMensaje("El punto de venta P001 lo usan 1 facturas, 1 DTE. Desactívalo en lugar de borrarlo.", pdv.delete)
 
 	def test_con_punto_de_venta_o_correlativo_no_se_borra(self):
 		from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 
 		_, est, _ = configurado()
-		self.assertMensaje("El establecimiento M001 ya se usó en puntos de venta. Desactívalo en lugar de borrarlo.", est.delete)
+		self.assertMensaje("El establecimiento M001 lo usan 1 puntos de venta. Desactívalo en lugar de borrarlo.", est.delete)
 		otro = establecimiento(codigo="S001")
 		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", "Uno por establecimiento")
 		siguiente_numero(EMPRESA, otro.name, frappe.utils.getdate())
-		self.assertMensaje("El establecimiento S001 ya se usó en correlativos. Desactívalo en lugar de borrarlo.", otro.delete)
+		self.assertMensaje("El establecimiento S001 lo usan 1 correlativos. Desactívalo en lugar de borrarlo.", otro.delete)

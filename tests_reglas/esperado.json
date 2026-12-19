@@ -1,0 +1,771 @@
+{
+ "archivo": {
+  "bloqueo": [
+   "No se pudo comprobar el bloqueo de 10 años; confírmelo en el proveedor.",
+   "El almacenamiento no protege los archivos 10 años: no tiene bloqueo. Configure en el proveedor una retención de al menos 10 años.",
+   "El almacenamiento no protege los archivos 10 años: la retención llega hasta el 17/12/2036. Configure en el proveedor una retención de al menos 10 años.",
+   "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 18/12/2036 (modo COMPLIANCE).",
+   "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 01/01/2037 (modo GOVERNANCE). En este modo, un usuario con permiso especial del almacenamiento puede quitar el bloqueo.",
+   "El almacenamiento no protege los archivos 10 años: la retención llega hasta el 28/01/2036. Configure en el proveedor una retención de al menos 10 años.",
+   "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 28/02/2038 (modo COMPLIANCE)."
+  ],
+  "color": [
+   null,
+   "Escribe el color como #RRGGBB, por ejemplo #2F3338.",
+   "DTE-EMISOR-08: Este color es muy claro para el título del DTE, que va en letra blanca. Elige uno más oscuro (contraste mínimo 4.5:1).",
+   null
+  ],
+  "contraste": [
+   19.7981,
+   19.6826,
+   3.9494
+  ],
+  "errores": {
+   "AccessDenied": "La credencial no tiene permiso para escribir o leer en el contenedor. Revise sus permisos en el proveedor.",
+   "InvalidAccessKeyId": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial en esta sección y pulse «Probar archivo».",
+   "NoSuchBucket": "No existe el contenedor «b1» en el servicio. Revise el nombre del contenedor.",
+   "Otro": "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle.",
+   "SignatureDoesNotMatch": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial en esta sección y pulse «Probar archivo».",
+   "Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet."
+  }
+ },
+ "armado": {
+  "apendice": null,
+  "cuerpoDocumento": [
+   {
+    "cantidad": 2.125,
+    "codTributo": null,
+    "codigo": "G-1",
+    "descripcion": "Artículo",
+    "ivaItem": 26.0,
+    "montoDescu": 12.999,
+    "noGravado": 0,
+    "numItem": 1,
+    "numeroDocumento": null,
+    "precioUni": 112.47058824,
+    "psv": 0,
+    "tipoItem": 1,
+    "tributos": null,
+    "uniMedida": 59,
+    "ventaExenta": 0,
+    "ventaGravada": 226.0,
+    "ventaNoSuj": 0
+   },
+   {
+    "cantidad": 1.0,
+    "codTributo": null,
+    "codigo": "A1",
+    "descripcion": "Libro de texto",
+    "ivaItem": 0,
+    "montoDescu": 0.0,
+    "noGravado": 0,
+    "numItem": 2,
+    "numeroDocumento": null,
+    "precioUni": 50.0,
+    "psv": 0,
+    "tipoItem": 1,
+    "tributos": null,
+    "uniMedida": 59,
+    "ventaExenta": 50.0,
+    "ventaGravada": 0,
+    "ventaNoSuj": 0
+   },
+   {
+    "cantidad": 1.0,
+    "codTributo": null,
+    "codigo": "A1",
+    "descripcion": "Artículo",
+    "ivaItem": 0,
+    "montoDescu": 0.0,
+    "noGravado": 0,
+    "numItem": 3,
+    "numeroDocumento": null,
+    "precioUni": 50.0,
+    "psv": 0,
+    "tipoItem": 2,
+    "tributos": null,
+    "uniMedida": 99,
+    "ventaExenta": 0,
+    "ventaGravada": 0,
+    "ventaNoSuj": 50.0
+   }
+  ],
+  "documentoRelacionado": null,
+  "emisor": {
+   "codActividad": "62010",
+   "codEstable": "E001",
+   "codPuntoVenta": "C2",
+   "correo": "facturas@example.com",
+   "descActividad": "Programación informática",
+   "direccion": {
+    "complemento": "Calle 1",
+    "departamento": "06",
+    "distrito": "01",
+    "municipio": "20"
+   },
+   "nit": "06140101901011",
+   "nombre": "EMPRESA PRUEBA, S.A. DE C.V.",
+   "nombreComercial": "La Tienda",
+   "nrc": "1234567",
+   "telefono": "22220000"
+  },
+  "identificacion": {
+   "ambiente": "00",
+   "codigoGeneracion": "8B51B3B1-F731-465F-B301-1F5709EA7495",
+   "fecEmi": "2026-12-18",
+   "horEmi": "10:00:00",
+   "motivoContin": null,
+   "numeroControl": "DTE-01-M001P001-000000000000001",
+   "tipoContingencia": null,
+   "tipoDte": "01",
+   "tipoModelo": 1,
+   "tipoMoneda": "USD",
+   "tipoOperacion": 1,
+   "version": 2
+  },
+  "otrosDocumentos": null,
+  "receptor": {
+   "codActividad": "62010",
+   "correo": "cliente@example.com",
+   "descActividad": "Programación",
+   "direccion": {
+    "complemento": "Col. X",
+    "departamento": "06",
+    "distrito": "01",
+    "municipio": "20"
+   },
+   "nombre": "Cliente",
+   "nrc": "123",
+   "numDocumento": "012345678",
+   "telefono": "22220000",
+   "tipoDocumento": "13"
+  },
+  "resumen": {
+   "condicionOperacion": 3,
+   "descuExenta": 3.07,
+   "descuGravada": 13.86,
+   "descuNoSuj": 3.07,
+   "ivaRete": 1.88,
+   "montoTotalOperacion": 306.0,
+   "numPagoElectronico": null,
+   "observaciones": null,
+   "pagos": [
+    {
+     "codigo": "01",
+     "montoPago": 100.0,
+     "periodo": null,
+     "plazo": null,
+     "referencia": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR"
+    },
+    {
+     "codigo": "13",
+     "montoPago": 204.12,
+     "periodo": 15,
+     "plazo": "01",
+     "referencia": null
+    }
+   ],
+   "porcentajeDescuento": 6.06,
+   "saldoFavor": 0,
+   "subTotal": 306.0,
+   "subTotalVentas": 326.0,
+   "totalDescu": 33.0,
+   "totalExenta": 50.0,
+   "totalGravada": 226.0,
+   "totalIva": 24.41,
+   "totalLetras": "TRESCIENTOS CUATRO 12/100 USD",
+   "totalNoGravado": 0,
+   "totalNoSuj": 50.0,
+   "totalPagar": 304.12,
+   "tributos": null
+  },
+  "ventaTercero": null
+ },
+ "esquema": [
+  [
+   "cuerpoDocumento.0.cantidad",
+   "'1' is not of type 'number'"
+  ],
+  [
+   "receptor",
+   "'nombre' is a required property"
+  ]
+ ],
+ "etiquetas": {
+  "cuerpoDocumento.11.ivaItem": "IVA de la línea 12",
+  "emisor.direccion.zzz.yyy": "Dirección del establecimiento",
+  "receptor.nombre": "Nombre del cliente",
+  "resumen.totalPagar": "Total a pagar",
+  "zzz": null
+ },
+ "fe": {
+  "cifras": [
+   "3",
+   "3.00",
+   "0.12345678",
+   "1,500"
+  ],
+  "credito": [
+   "A crédito: USD 1,112.00 a 30 días",
+   "Saldo a crédito: USD 40.00 a 1 días"
+  ],
+  "cuadre": "DTE-JSON-01: El total a pagar del DTE (USD 100.00) no coincide con el total de la factura (USD 1,100.02). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte.",
+  "error_agente": "DTE-FE-06: El cliente Cliente X está marcado como agente de retención de IVA, pero no tiene NIT ni DUI. Complétalo en el cliente.",
+  "error_fecha": "DTE-FECHA-01: La factura tiene fecha 17/12/2026. Un DTE se emite con la fecha del día en que se transmite (hoy, 18/12/2026). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se documentó, consulta con tu contador cómo regularizarla.",
+  "error_moneda": "DTE-FE-02: La empresa Empresa lleva su contabilidad en INR. El MH solo acepta documentos en dólares (USD).",
+  "error_receptor": "DTE-FE-01: Esta factura es de USD 25,000.50. Desde USD 25,000 la ley exige el nombre y el NIT o DUI del cliente. Elige un cliente con esos datos o complétalos en el cliente Cliente X.",
+  "error_tipo": "DTE-FE-03: Esta versión del conector todavía no emite el Comprobante de crédito fiscal. Cambia el tipo de DTE a Factura o espera la actualización.",
+  "fecha_02": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy.",
+  "fecha_sv": "18/12/2026",
+  "impuestos": [
+   "DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la empresa.",
+   "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una.",
+   "DTE-JSON-01: La fila de IVA de la factura tiene una tasa de 15 %. El IVA es del 13 %.",
+   "DTE-JSON-01: La línea 3 tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos del artículo con el IVA al 13 % o al 0 %."
+  ],
+  "letras": [
+   "ONCE 99/100 USD",
+   "VEINTIUN MIL UNO 01/100 USD"
+  ],
+  "miles": [
+   "1,234.50",
+   "2",
+   "2.5"
+  ],
+  "pagos": [
+   "DTE-FE-07: Esta factura tiene un ajuste (write-off) de USD 0.50. El MH no tiene una forma de pago para ajustes: quita el ajuste y registra el cobro completo, o deja ese monto por cobrar.",
+   "DTE-FE-05: La condición es Contado, pero quedan USD 0.50 por cobrar. Cámbiala a Otro (cobro parcial) o registra el pago completo.",
+   "DTE-FE-05: La condición es A crédito, pero ya se cobraron USD 40.00. Cámbiala a Otro (cobro parcial) o a Contado si se cobró todo.",
+   "DTE-FE-05: La condición es Otro, pero no queda nada por cobrar. Cámbiala a Contado.",
+   "DTE-FE-05: La condición es A crédito, pero ya se cobraron USD 99.50. Cámbiala a Otro (cobro parcial) o a Contado si se cobró todo.",
+   "DTE-FE-04: Esta factura queda con USD 100.00 por cobrar y vence hoy. El MH pide el plazo del crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago.",
+   "DTE-FE-08: El crédito vence en 1,000 días. El MH acepta como máximo 999 días: pon una fecha de vencimiento más cercana.",
+   "DTE-FE-04: Esta factura queda con USD 0.50 por cobrar y vence hoy. El MH pide el plazo del crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago.",
+   "DTE-FE-08: El crédito vence en 1,000 días. El MH acepta como máximo 999 días: pon una fecha de vencimiento más cercana.",
+   null,
+   null
+  ],
+  "receptor": [
+   {
+    "codActividad": null,
+    "correo": null,
+    "descActividad": null,
+    "direccion": null,
+    "nombre": "C",
+    "nrc": null,
+    "numDocumento": "06140101901011",
+    "telefono": null,
+    "tipoDocumento": "36"
+   },
+   [
+    "El teléfono 123 del contacto no tiene el formato que pide el MH; el DTE se emite sin teléfono.",
+    "El correo malo del contacto no tiene el formato que pide el MH; el DTE se emite sin correo."
+   ]
+  ],
+  "tasa_de_linea": "DTE-JSON-01: El artículo Art queda con un IVA de 5 %. Cada línea va al 13 % o al 0 % por su plantilla de impuestos del artículo."
+ },
+ "mensaje_10": "DTE-JSON-01: El DTE no pasa la revisión del formato del MH.<br>Dirección del establecimiento: p0. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p1. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p2. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p3. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p4. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p5. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p6. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p7. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p8. <small>(emisor.direccion.zzz.yyy)</small><br>Dirección del establecimiento: p9. <small>(emisor.direccion.zzz.yyy)</small>",
+ "mensaje_11": "DTE-JSON-01: El DTE no pasa la revisión del formato del MH.<br>Cantidad de la línea 1: p0. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p1. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p2. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p3. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p4. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p5. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p6. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p7. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p8. <small>(cuerpoDocumento.0.cantidad)</small><br>Cantidad de la línea 1: p9. <small>(cuerpoDocumento.0.cantidad)</small><br>Y 1 problemas más.",
+ "modelo": {
+  "cargos": false,
+  "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
+  "condicion": "3",
+  "credito": "Saldo a crédito: USD 204.12 a 15 días",
+  "emisor": {
+   "actividad": "62010 · Programación informática",
+   "comercial": "La Tienda",
+   "correo": "facturas@example.com",
+   "direccion": "Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador",
+   "establecimiento": "M001 · punto de venta P001 (internos: E001 · C2)",
+   "iniciales": "LT",
+   "nit": "06140101901011",
+   "nombre": "EMPRESA PRUEBA, S.A. DE C.V.",
+   "nrc": "1234567",
+   "telefono": "22220000"
+  },
+  "identificacion": [
+   [
+    "Fecha de generación",
+    "18/12/2026"
+   ],
+   [
+    "Hora de generación",
+    "10:00:00"
+   ],
+   [
+    "Modelo de facturación",
+    "1 · Modelo Facturación previo"
+   ],
+   [
+    "Tipo de transmisión",
+    "1 · Transmisión normal"
+   ],
+   [
+    "Tipo de moneda",
+    "USD"
+   ],
+   [
+    "Versión",
+    "2"
+   ]
+  ],
+  "items": [
+   {
+    "cantidad": "2.125",
+    "codigo": "G-1",
+    "descripcion": "Artículo",
+    "descuento": "13.00",
+    "exenta": "0.00",
+    "gravada": "226.00",
+    "n": 1,
+    "no_gravado": null,
+    "no_sujeta": "0.00",
+    "precio": "112.47058824",
+    "unidad": "59 · Unidad"
+   },
+   {
+    "cantidad": "1",
+    "codigo": "A1",
+    "descripcion": "Libro de texto",
+    "descuento": "0.00",
+    "exenta": "50.00",
+    "gravada": "0.00",
+    "n": 2,
+    "no_gravado": null,
+    "no_sujeta": "0.00",
+    "precio": "50.00",
+    "unidad": "59 · Unidad"
+   },
+   {
+    "cantidad": "1",
+    "codigo": "A1",
+    "descripcion": "Artículo",
+    "descuento": "0.00",
+    "exenta": "0.00",
+    "gravada": "0.00",
+    "n": 3,
+    "no_gravado": null,
+    "no_sujeta": "50.00",
+    "precio": "50.00",
+    "unidad": "99"
+   }
+  ],
+  "letras": "TRESCIENTOS CUATRO 12/100 USD",
+  "numero_control": "DTE-01-M001P001-000000000000001",
+  "pagos": [
+   {
+    "forma": "01 · Billetes y monedas",
+    "monto": "100.00",
+    "plazo": "—",
+    "referencia": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR"
+   },
+   {
+    "forma": "13 · Cuentas",
+    "monto": "204.12",
+    "plazo": "01 · Días · 15",
+    "referencia": "—"
+   }
+  ],
+  "prueba": true,
+  "receptor": [
+   [
+    "Nombre",
+    "Cliente",
+    false
+   ],
+   [
+    "Tipo de documento de identificación",
+    "13 · DUI",
+    false
+   ],
+   [
+    "Número de documento de identificación",
+    "01234567-8",
+    false
+   ],
+   [
+    "NRC",
+    "123",
+    false
+   ],
+   [
+    "Teléfono",
+    "22220000",
+    false
+   ],
+   [
+    "Correo electrónico",
+    "cliente@example.com",
+    true
+   ],
+   [
+    "Dirección",
+    "Col. X. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador",
+    true
+   ]
+  ],
+  "resumen": [
+   [
+    "Total de operaciones no sujetas",
+    "50.00"
+   ],
+   [
+    "Total de operaciones exentas",
+    "50.00"
+   ],
+   [
+    "Total de operaciones gravadas",
+    "226.00"
+   ],
+   [
+    "Suma de operaciones",
+    "326.00"
+   ],
+   [
+    "Descuento global a ventas no sujetas",
+    "−3.07"
+   ],
+   [
+    "Descuento global a ventas exentas",
+    "−3.07"
+   ],
+   [
+    "Descuento global a ventas gravadas",
+    "−13.86"
+   ],
+   [
+    "Total de descuentos (informativo, ya restados)",
+    "33.00"
+   ],
+   [
+    "Sub total",
+    "306.00"
+   ],
+   [
+    "Monto total de la operación",
+    "306.00"
+   ],
+   [
+    "IVA 13% (incluido en ventas gravadas)",
+    "24.41"
+   ],
+   [
+    "IVA retenido",
+    "−1.88"
+   ]
+  ],
+  "sello": "SELLO",
+  "tipo": "01 · Factura",
+  "total": "304.12",
+  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
+ },
+ "modelo_minimo": {
+  "cargos": true,
+  "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
+  "condicion": "2 · A crédito",
+  "credito": "A crédito: USD 113.00 a 30 días",
+  "emisor": {
+   "actividad": "62010 · Programación informática",
+   "comercial": null,
+   "correo": "facturas@example.com",
+   "direccion": "Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador",
+   "establecimiento": "M001 · punto de venta P001",
+   "iniciales": "EP",
+   "nit": "06140101901011",
+   "nombre": "EMPRESA PRUEBA, S.A. DE C.V.",
+   "nrc": null,
+   "telefono": "22220000"
+  },
+  "identificacion": [
+   [
+    "Fecha de generación",
+    "18/12/2026"
+   ],
+   [
+    "Hora de generación",
+    "10:00:00"
+   ],
+   [
+    "Modelo de facturación",
+    "1 · Modelo Facturación previo"
+   ],
+   [
+    "Tipo de transmisión",
+    "1 · Transmisión normal"
+   ],
+   [
+    "Tipo de moneda",
+    "USD"
+   ],
+   [
+    "Versión",
+    "2"
+   ]
+  ],
+  "items": [
+   {
+    "cantidad": "1",
+    "codigo": "A1",
+    "descripcion": "Artículo",
+    "descuento": "0.00",
+    "exenta": "0.00",
+    "gravada": "113.00",
+    "n": 1,
+    "no_gravado": "2.00",
+    "no_sujeta": "0.00",
+    "precio": "113.00",
+    "unidad": "59 · Unidad"
+   }
+  ],
+  "letras": "CIENTO TRECE 00/100 USD",
+  "numero_control": "DTE-01-M001P001-000000000000001",
+  "pagos": [
+   {
+    "forma": "—",
+    "monto": "0.00",
+    "plazo": "01 · Días · 30",
+    "referencia": "—"
+   }
+  ],
+  "prueba": false,
+  "receptor": [
+   [
+    "Nombre",
+    "Cliente",
+    false
+   ],
+   [
+    "Tipo de documento de identificación",
+    "36",
+    false
+   ],
+   [
+    "Número de documento de identificación",
+    "012345678",
+    false
+   ]
+  ],
+  "resumen": [
+   [
+    "Total de operaciones no sujetas",
+    "0.00"
+   ],
+   [
+    "Total de operaciones exentas",
+    "0.00"
+   ],
+   [
+    "Total de operaciones gravadas",
+    "113.00"
+   ],
+   [
+    "Suma de operaciones",
+    "113.00"
+   ],
+   [
+    "Total de descuentos (informativo, ya restados)",
+    "0.00"
+   ],
+   [
+    "Sub total",
+    "113.00"
+   ],
+   [
+    "Monto total de la operación",
+    "113.00"
+   ],
+   [
+    "IVA 13% (incluido en ventas gravadas)",
+    "13.00"
+   ]
+  ],
+  "sello": "S",
+  "tipo": "01 · Factura",
+  "total": "113.00",
+  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=01&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
+ },
+ "respuesta": {
+  "hora_01": "DTE-HORA-01: La hora del servidor está desfasada 25 minutos respecto del MH. Si llega a 30, el MH rechazará los DTE del último día del período. Sincronice el reloj del servidor.",
+  "observaciones": [
+   [
+    [
+     "[receptor.numDocumento] MAL",
+     "Número de documento del cliente (identificación fiscal)",
+     "Un dato no tiene el formato o la combinación que pide el MH. Revisa el campo que indica el mensaje."
+    ],
+    [
+     "otra",
+     null,
+     "Un dato no tiene el formato o la combinación que pide el MH. Revisa el campo que indica el mensaje."
+    ]
+   ],
+   [],
+   [
+    [
+     "AVISO",
+     null,
+     "El MH selló el documento, pero anotó observaciones. El DTE es válido; revisa el dato para las próximas facturas."
+    ]
+   ]
+  ],
+  "situacion": [
+   "Rechazado por el MH: sin motivo. Se puede corregir hasta el 19/12/2026 15:20.",
+   "Rechazado por el MH: texto. Se puede corregir hasta el 19/12/2026 15:20."
+  ]
+ },
+ "resumen_con_todo": [
+  [
+   "Total de operaciones no sujetas",
+   "50.00"
+  ],
+  [
+   "Total de operaciones exentas",
+   "50.00"
+  ],
+  [
+   "Total de operaciones gravadas",
+   "226.00"
+  ],
+  [
+   "Suma de operaciones",
+   "326.00"
+  ],
+  [
+   "Descuento global a ventas no sujetas",
+   "−3.07"
+  ],
+  [
+   "Descuento global a ventas exentas",
+   "−3.07"
+  ],
+  [
+   "Descuento global a ventas gravadas",
+   "−13.86"
+  ],
+  [
+   "Total de descuentos (informativo, ya restados)",
+   "33.00"
+  ],
+  [
+   "Sub total",
+   "306.00"
+  ],
+  [
+   "Turismo",
+   "3.00"
+  ],
+  [
+   "Total cargos/abonos que no afectan la base imponible",
+   "2.00"
+  ],
+  [
+   "Monto total de la operación",
+   "306.00"
+  ],
+  [
+   "IVA 13% (incluido en ventas gravadas)",
+   "24.41"
+  ],
+  [
+   "IVA retenido",
+   "−1.88"
+  ]
+ ],
+ "revision_averiado": [
+  [
+   "receptor.nombre",
+   "tiene espacios al inicio o al final, o caracteres de control"
+  ],
+  [
+   "cuerpoDocumento.1.descripcion",
+   "tiene espacios al inicio o al final, o caracteres de control"
+  ],
+  [
+   "emisor.codActividad",
+   "el código 99999 no está en el catálogo de actividades"
+  ],
+  [
+   "receptor.codActividad",
+   "el código 11111 no está en el catálogo de actividades"
+  ],
+  [
+   "receptor.direccion.distrito",
+   "el distrito no pertenece al municipio o el municipio no pertenece al departamento"
+  ],
+  [
+   "receptor.tipoDocumento",
+   "el código 02 no está en el catálogo"
+  ],
+  [
+   "cuerpoDocumento.0.uniMedida",
+   "el código 1 no está en el catálogo de unidades"
+  ],
+  [
+   "cuerpoDocumento.0.precioUni",
+   "cantidad × precio − descuento no da la venta de la línea"
+  ],
+  [
+   "cuerpoDocumento.0.ivaItem",
+   "el IVA de la línea no es el 13 % incluido en la venta gravada"
+  ],
+  [
+   "cuerpoDocumento.1.ivaItem",
+   "el IVA de la línea no es el 13 % incluido en la venta gravada"
+  ],
+  [
+   "cuerpoDocumento.1.ivaItem",
+   "una venta exenta o no sujeta no lleva IVA"
+  ],
+  [
+   "resumen.totalNoSuj",
+   "no es la suma de las líneas"
+  ],
+  [
+   "resumen.totalExenta",
+   "no es la suma de las líneas"
+  ],
+  [
+   "resumen.totalGravada",
+   "no es la suma de las líneas"
+  ],
+  [
+   "resumen.subTotalVentas",
+   "no es la suma de los totales"
+  ],
+  [
+   "resumen.totalDescu",
+   "no suma los descuentos de las líneas y los de la factura"
+  ],
+  [
+   "resumen.subTotal",
+   "no es la suma de las ventas menos los descuentos de la factura"
+  ],
+  [
+   "resumen.totalIva",
+   "no es el IVA de las líneas menos el del descuento de la factura"
+  ],
+  [
+   "resumen.totalPagar",
+   "no es el monto total menos el IVA retenido"
+  ],
+  [
+   "resumen.pagos.0.codigo",
+   "el código 99 no está en el catálogo de formas de pago"
+  ],
+  [
+   "resumen.pagos",
+   "los pagos no suman el total a pagar"
+  ],
+  [
+   "receptor.numDocumento",
+   "desde USD 25,000 hace falta el NIT o DUI del cliente"
+  ]
+ ],
+ "revision_completo": [],
+ "revision_credito": [
+  [
+   "resumen.pagos",
+   "un crédito no lleva una forma de pago de contado"
+  ]
+ ]
+}

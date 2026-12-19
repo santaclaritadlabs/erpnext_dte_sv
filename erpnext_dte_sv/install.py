@@ -63,6 +63,10 @@ def campos_de_erpnext():
 			_link("dte_tipo_dte_habitual", "Tipo de DTE habitual", "Tipo de documento MH",
 				description="El documento que se propone al facturarle. Déjalo vacío para factura; elige crédito "
 				"fiscal si este cliente siempre lo pide."),
+			{"fieldname": "dte_agente_retencion", "fieldtype": "Check", "label": "Agente de retención de IVA (1 %)",
+				"default": "0", "description": "Márquela si este cliente le retiene el 1 % de IVA a esta empresa: un gran "
+				"contribuyente, cuando esta empresa no lo es, o un agente designado por el MH. El cliente lo indica y lo "
+				"respalda con su designación."},
 		]),
 		"Address": cadena("Address", [
 			{**_link("dte_departamento", "Departamento", "Departamento MH"), "depends_on": sv},
@@ -70,6 +74,14 @@ def campos_de_erpnext():
 				"description": "Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro."},
 			{**_link("dte_distrito", "Distrito", "Distrito MH"), "depends_on": sv,
 				"description": "El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca."},
+		]),
+		"Item Tax Template": cadena("Item Tax Template", [
+			{"fieldname": "dte_no_sujeta", "fieldtype": "Check", "label": "Venta no sujeta", "default": "0",
+				"description": "Solo cuenta si esta plantilla no cobra IVA. Márcala si la venta no está sujeta al IVA: la "
+				"ley no la grava, por ejemplo la venta de un terreno o de un local, que no son bienes muebles (Ley del IVA, "
+				"art. 4). Déjala sin marcar si la venta es exenta: la ley la grava pero la libera del impuesto, por ejemplo "
+				"el alquiler de una vivienda o la matrícula de un colegio autorizado (art. 46). Si no sabes cuál es, "
+				"consúltalo con tu contador."},
 		]),
 		"Item": cadena("Item", [
 			_link("dte_tipo_item", "Tipo de ítem", "Tipo de item MH",
@@ -104,7 +116,16 @@ def campos_de_documento(dt):
 		_link("dte_condicion_operacion", "Condición de la operación", "Condicion de la operacion MH",
 			description="Contado si se paga al emitir; a crédito si se paga después."),
 	]
-	return {dt: cadena(dt, [{**c, "no_copy": 1} for c in campos], depends_on="eval:doc.__dte_aplica",
+	campos += [
+		{"fieldname": "dte_columna_estado", "fieldtype": "Column Break"},
+		{"fieldname": "dte", "fieldtype": "Link", "label": "DTE", "options": "DTE", "read_only": 1},
+		{"fieldname": "dte_estado", "fieldtype": "Data", "label": "Estado del DTE", "read_only": 1, "in_list_view": 1,
+			"in_standard_filter": 1},
+		{"fieldname": "dte_situacion", "fieldtype": "Small Text", "label": "Situación", "read_only": 1},
+		{"fieldname": "dte_numero_control", "fieldtype": "Data", "label": "Número de control", "read_only": 1},
+		{"fieldname": "dte_codigo_generacion", "fieldtype": "Data", "label": "Código de generación", "read_only": 1},
+	]
+	return {dt: cadena(dt, [{**c, "no_copy": 1} for c in campos], depends_on="eval:doc.__dte_aplica || doc.dte",
 		# Abierta mientras falte un valor; plegada cuando están los cuatro.
 		collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
 		"&& doc.dte_condicion_operacion)")}
@@ -121,6 +142,18 @@ def after_migrate():
 	create_custom_fields(campos_de_erpnext())
 	for dt in DOCUMENTOS_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
+	anotar_version()
+
+
+def anotar_version():
+	"""«Instalación del conector» en la bitácora, con la versión anterior y la nueva."""
+	from erpnext_dte_sv import __version__, bitacora
+
+	anterior = frappe.db.get_default("erpnext_dte_sv_version")
+	if anterior != __version__:
+		bitacora.instalacion(anterior, __version__)
+		frappe.db.set_default("erpnext_dte_sv_version", __version__)
+		frappe.db.commit()
 
 
 def _campos_de_la_app():

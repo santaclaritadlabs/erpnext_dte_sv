@@ -1,0 +1,408 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "seccion_resumen",
+  "estado",
+  "situacion",
+  "empresa",
+  "tipo_dte",
+  "ambiente",
+  "documento_tipo",
+  "documento",
+  "facturas_anteriores",
+  "receptor",
+  "total_pagar",
+  "columna_resumen",
+  "numero_control",
+  "codigo_generacion",
+  "fecha_emision",
+  "hora_emision",
+  "sello",
+  "fecha_procesamiento",
+  "corregir_hasta",
+  "dte_nuevo",
+  "establecimiento",
+  "punto_de_venta",
+  "validado_por",
+  "seccion_respuesta",
+  "codigo_msg",
+  "descripcion_msg",
+  "clasifica_msg",
+  "observaciones",
+  "seccion_entrega",
+  "correo_receptor",
+  "estado_entrega",
+  "fecha_entrega",
+  "columna_entrega",
+  "correo_cola",
+  "seccion_archivos",
+  "archivos",
+  "copia_externa",
+  "columna_archivos",
+  "tamano_rg",
+  "margen_carta",
+  "ancho_ticket",
+  "letra_ticket",
+  "qr_ticket",
+  "corte_ticket",
+  "envios",
+  "ultimo_envio",
+  "version_conector",
+  "documento_validado",
+  "motivo_espera",
+  "titulo"
+ ],
+ "fields": [
+  {
+   "fieldname": "seccion_resumen",
+   "fieldtype": "Section Break",
+   "label": "Resumen"
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "options": "Pendiente\nTransmitiendo\nProcesado\nRechazado\nDescartado",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "situacion",
+   "fieldtype": "Small Text",
+   "label": "Situación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "tipo_dte",
+   "fieldtype": "Link",
+   "label": "Tipo de DTE",
+   "options": "Tipo de documento MH",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "label": "Ambiente",
+   "options": "Pruebas\nProducción",
+   "read_only": 1
+  },
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de documento de origen",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "label": "Documento de origen",
+   "options": "documento_tipo",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "facturas_anteriores",
+   "fieldtype": "Small Text",
+   "label": "Facturas anteriores",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receptor",
+   "fieldtype": "Data",
+   "label": "Receptor",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_pagar",
+   "fieldtype": "Currency",
+   "label": "Total a pagar",
+   "options": "USD",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_resumen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "numero_control",
+   "fieldtype": "Data",
+   "label": "Número de control",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "codigo_generacion",
+   "fieldtype": "Data",
+   "label": "Código de generación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha_emision",
+   "fieldtype": "Date",
+   "label": "Fecha de emisión",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hora_emision",
+   "fieldtype": "Time",
+   "label": "Hora de emisión",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sello",
+   "fieldtype": "Data",
+   "label": "Sello de recepción",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha_procesamiento",
+   "fieldtype": "Datetime",
+   "label": "Fecha de procesamiento",
+   "read_only": 1
+  },
+  {
+   "fieldname": "corregir_hasta",
+   "fieldtype": "Datetime",
+   "label": "Corregir hasta",
+   "depends_on": "eval:doc.estado=='Rechazado' && doc.corregir_hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dte_nuevo",
+   "fieldtype": "Link",
+   "label": "DTE nuevo",
+   "options": "DTE",
+   "depends_on": "dte_nuevo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "establecimiento",
+   "fieldtype": "Link",
+   "label": "Establecimiento",
+   "options": "Establecimiento DTE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "punto_de_venta",
+   "fieldtype": "Link",
+   "label": "Punto de venta",
+   "options": "Punto de Venta DTE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "validado_por",
+   "fieldtype": "Link",
+   "label": "Validado por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_respuesta",
+   "fieldtype": "Section Break",
+   "label": "Respuesta del MH",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "codigo_msg",
+   "fieldtype": "Data",
+   "label": "Código del mensaje",
+   "read_only": 1
+  },
+  {
+   "fieldname": "descripcion_msg",
+   "fieldtype": "Small Text",
+   "label": "Descripción del mensaje",
+   "read_only": 1
+  },
+  {
+   "fieldname": "clasifica_msg",
+   "fieldtype": "Data",
+   "label": "Clasificación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "observaciones",
+   "fieldtype": "Table",
+   "label": "Observaciones",
+   "options": "DTE Observacion",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_entrega",
+   "fieldtype": "Section Break",
+   "label": "Entrega"
+  },
+  {
+   "fieldname": "correo_receptor",
+   "fieldtype": "Data",
+   "label": "Correo del receptor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "estado_entrega",
+   "fieldtype": "Select",
+   "label": "Estado de la entrega",
+   "options": "\nPendiente de envío\nEnviado\nError al enviar\nSin correo\nImpresa\nSin representación gráfica",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha_entrega",
+   "fieldtype": "Datetime",
+   "label": "Fecha de la entrega",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_entrega",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "correo_cola",
+   "fieldtype": "Data",
+   "label": "Correo en la cola",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_archivos",
+   "fieldtype": "Section Break",
+   "label": "Archivos",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "archivos",
+   "fieldtype": "Table",
+   "label": "Archivos del DTE",
+   "options": "DTE Archivo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "copia_externa",
+   "fieldtype": "Select",
+   "label": "Copia en el archivo externo",
+   "options": "\nPendiente\nCopiado\nError\nSin copia externa",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_archivos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tamano_rg",
+   "fieldtype": "Select",
+   "label": "Tamaño de la representación gráfica",
+   "options": "Carta\nTicket 80 mm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "margen_carta",
+   "fieldtype": "Int",
+   "label": "Márgenes de la hoja carta (mm)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ancho_ticket",
+   "fieldtype": "Int",
+   "label": "Ancho imprimible del ticket (mm)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letra_ticket",
+   "fieldtype": "Int",
+   "label": "Tamaño de letra del ticket (%)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qr_ticket",
+   "fieldtype": "Int",
+   "label": "Tamaño del QR del ticket (mm)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "corte_ticket",
+   "fieldtype": "Int",
+   "label": "Espacio al final para el corte (mm)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "envios",
+   "fieldtype": "Int",
+   "label": "Envíos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ultimo_envio",
+   "fieldtype": "Datetime",
+   "label": "Último envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "version_conector",
+   "fieldtype": "Data",
+   "label": "Versión del conector",
+   "read_only": 1
+  },
+  {
+   "fieldname": "documento_validado",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Datos copiados al validar la factura",
+   "read_only": 1,
+   "description": "El JSON que el conector armó al validar la factura, con los datos de la empresa, el cliente, los artículos y la factura de ese momento. El DTE se firma con esta copia: solo cambian el número de control, el código de generación y la hora."
+  },
+  {
+   "fieldname": "motivo_espera",
+   "fieldtype": "Data",
+   "label": "Motivo de espera",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Título",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "titulo",
+ "show_title_field_in_link": 1,
+ "search_fields": "numero_control,receptor",
+ "track_changes": 0,
+ "allow_import": 0,
+ "in_create": 1,
+ "autoname": "field:codigo_generacion"
+}
