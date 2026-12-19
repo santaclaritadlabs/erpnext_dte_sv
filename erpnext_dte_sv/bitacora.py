@@ -115,6 +115,14 @@ def verificar_todo(empresa, usuario=None):
 				"o falta. Informe al técnico y a quien decide en la empresa.")
 			datos.avisar(datos.tecnicos(), texto, texto, "Emisor DTE", empresa)
 			datos.avisar(datos.administradores(), texto, texto, "Emisor DTE", empresa)
+	from erpnext_dte_sv import conservacion
+
+	try:
+		distintas = conservacion.comparar_bitacora(empresa)  # avisa DTE-ARCH-02 por cada día distinto
+	except Exception:
+		distintas = []  # sin acceso a la copia externa: lo informa la copia de cada hora
+	if distintas:
+		resultado["copia_externa"] = distintas
 	anotar("Verificación de la bitácora", empresa, resultado="Error" if any(resultado.values()) else "Correcto",
 		detalle={"primera_linea_rota": resultado}, usuario=usuario)
 	return resultado
@@ -152,7 +160,7 @@ CONFIGURACION = ("Emisor DTE", "Establecimiento DTE", "Punto de Venta DTE", "Cor
 OCULTOS = {
 	"Emisor DTE": {"sitio_autorizado", "riesgo_aceptado", "huella_llave", "llave_de_datos_cifrada", "copias_pendientes",
 		"copias_error", "ultima_copia", "ultimo_error", "archivo_probado", "resumen_enviado", "verificar_dia",
-		"bloqueo_10_anos", "riesgo_copia_aceptado", "confirmar_cambio",
+		"bloqueo_10_anos", "riesgo_copia_aceptado", "confirmar_cambio", "bitacora_externa",
 		*(f"{c}_{a}" for a in ("pruebas", "produccion") for c in ("estado", "token_vence", "bloqueo", "certificado_vence",
 			"aviso_vencimiento"))},
 }

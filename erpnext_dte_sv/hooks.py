@@ -71,9 +71,12 @@ pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
 
 page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
 
+before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
+
 scheduler_events = {
 	"cron": {
-		"*/5 * * * *": ["erpnext_dte_sv.emision.revisar_pendientes", "erpnext_dte_sv.entrega.revisar_constancias"],
+		"*/5 * * * *": ["erpnext_dte_sv.emision.revisar_pendientes", "erpnext_dte_sv.entrega.revisar_constancias",
+			"erpnext_dte_sv.entrega.reintentar_representaciones"],
 	},
 	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
 	"daily": [

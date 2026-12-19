@@ -9,6 +9,7 @@
   "sha256",
   "copia",
   "copia_fecha",
+  "clave",
   "copia_error",
   "intentos_desde",
   "verificado"
@@ -48,6 +49,13 @@
    "fieldtype": "Datetime",
    "label": "Fecha de la copia",
    "read_only": 1
+  },
+  {
+   "fieldname": "clave",
+   "fieldtype": "Data",
+   "label": "Nombre en la copia externa",
+   "read_only": 1,
+   "description": "Ruta del objeto en el almacenamiento externo. Un archivo renombrado (por ejemplo, el firmado de un rechazo) conserva la ruta con que se copió."
   },
   {
    "fieldname": "copia_error",

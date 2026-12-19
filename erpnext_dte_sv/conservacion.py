@@ -5,6 +5,7 @@ import base64
 import datetime
 import hashlib
 import json
+import random
 
 import frappe
 from frappe.utils import add_days, getdate, now_datetime
@@ -148,6 +149,19 @@ def proteger_archivo(doc, method=None):
 				frappe.PermissionError)
 
 
+def bloquear_descarga_directa():
+	"""Un archivo del DTE no se baja por su dirección directa (/private/files/…), que no revisa el hash: se entrega con
+	«Imprimir DTE», «Reenviar DTE por correo» o conservacion.descargar, que lo comparan con la bitácora (DTE-ARCH-03)."""
+	ruta = getattr(getattr(frappe.local, "request", None), "path", "") or ""
+	if not ruta.startswith("/private/files/"):
+		return
+	from urllib.parse import unquote
+
+	if frappe.db.exists("File", {"file_url": unquote(ruta), "attached_to_doctype": DT}):
+		frappe.throw("Los archivos de un DTE se descargan desde el DTE o la factura, que revisan que no hayan cambiado.",
+			frappe.PermissionError)
+
+
 # --- Copia externa ---
 
 
@@ -224,7 +238,7 @@ def copiar(nombre=None, empresa=None):
 	else:
 		filtros["parent"] = ["in", frappe.get_all(DT, filters={"empresa": empresa}, pluck="name") or [""]]
 	filas = frappe.get_all("DTE Archivo", filters=filtros, fields=["name", "parent", "nombre", "sha256", "copia",
-		"intentos_desde"], order_by="creation asc")
+		"intentos_desde", "clave"], order_by="creation asc")
 	copiados = fallidos = 0
 	try:
 		s3, bucket = cliente(empresa)
@@ -233,11 +247,15 @@ def copiar(nombre=None, empresa=None):
 		return
 	ultimo_error = None
 	for f in filas:
-		dte = frappe.db.get_value(DT, f.parent, ["ambiente", "fecha_emision"], as_dict=True)
-		clave = reglas.ruta(nit, "00" if dte.ambiente == "Pruebas" else "01", getdate(dte.fecha_emision), f.nombre)
+		clave = f.clave or _clave(nit, f.parent, f.nombre)
 		try:
 			contenido = entregar(f.parent, f.nombre, "copiar")
 			resultado = subir(s3, bucket, clave, contenido, f.sha256)
+			n = 2
+			while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
+				# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
+				clave = _con_numero(_clave(nit, f.parent, f.nombre), n)
+				resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 		except Exception as e:
 			frappe.db.rollback()
 			resultado, ultimo_error = reglas.ERROR, (_codigo_error(e), str(e)[:300])
@@ -246,7 +264,7 @@ def copiar(nombre=None, empresa=None):
 			_avisar_arch_02(empresa, f.parent, f.nombre)
 		valores = {"copia": resultado}
 		if resultado == reglas.COPIADO:
-			valores.update(copia_fecha=now_datetime(), copia_error=None, intentos_desde=None)
+			valores.update(copia_fecha=now_datetime(), copia_error=None, intentos_desde=None, clave=clave)
 			copiados += 1
 		else:
 			valores.update(copia_error=reglas.explicar_error(ultimo_error[0], bucket) + f" ({ultimo_error[0]})",
@@ -263,6 +281,21 @@ def copiar(nombre=None, empresa=None):
 	frappe.db.commit()
 
 
+def _clave(nit, nombre, archivo):
+	dte = frappe.db.get_value(DT, nombre, ["ambiente", "fecha_emision"], as_dict=True)
+	return reglas.ruta(nit, "00" if dte.ambiente == "Pruebas" else "01", getdate(dte.fecha_emision), archivo)
+
+
+def _con_numero(clave, n):
+	"""<código>.jws → <código>-2.jws"""
+	base, _, ext = clave.rpartition(".")
+	return f"{base}-{n}.{ext}"
+
+
+def _clave_de_otro_archivo(nombre, fila, clave):
+	return frappe.db.exists("DTE Archivo", {"parenttype": DT, "parent": nombre, "name": ["!=", fila], "clave": clave})
+
+
 def _error_general(empresa, codigo, detalle):
 	contadores(empresa, f"{reglas.explicar_error(codigo, frappe.db.get_value(EMISOR, empresa, 's3_bucket'))} ({codigo})")
 	frappe.db.commit()
@@ -275,7 +308,8 @@ def contadores(empresa, error=None):
 	valores = {
 		"copias_pendientes": frappe.db.count("DTE Archivo", {**base, "copia": reglas.PENDIENTE}),
 		"copias_error": frappe.db.count("DTE Archivo", {**base, "copia": reglas.ERROR}),
-		"ultima_copia": frappe.db.get_value("DTE Archivo", {**base, "copia": reglas.COPIADO}, "max(copia_fecha)"),
+		"ultima_copia": next(iter(frappe.get_all("DTE Archivo", filters={**base, "copia": reglas.COPIADO},
+			pluck="copia_fecha", order_by="copia_fecha desc", limit=1)), None),
 	}
 	if error:
 		valores["ultimo_error"] = f"{now_datetime():%d/%m/%Y %H:%M}: {error}"
@@ -284,28 +318,83 @@ def contadores(empresa, error=None):
 	frappe.db.set_value(EMISOR, empresa, valores, update_modified=False)
 
 
-def copiar_bitacora(empresa, s3, bucket, nit):
-	"""La cadena de la empresa y la del sitio, una vez al día, por día cerrado."""
-	ayer = (datetime.datetime.now(ZONA_SV) - datetime.timedelta(days=1)).date()
+def _bitacora_externa(empresa):
+	return json.loads(frappe.db.get_value(EMISOR, empresa, "bitacora_externa") or "{}")
+
+
+def _contenido_bitacora(cadena, dia, de_sitio):
+	lineas = frappe.get_all("Bitacora DTE", filters={"cadena": cadena, "fecha": ["between", [dia, dia]]},
+		fields=["numero", "hash_anterior", "hash", "cadena", "fecha", "usuario", "empresa", "dte", "tipo",
+			"resultado", "detalle"], order_by="numero asc")
+	if de_sitio:  # la del sitio no lleva datos de clientes
+		lineas = [{k: v for k, v in l.items() if k != "dte"} for l in lineas]
+	return "".join(json.dumps(l, ensure_ascii=False, default=str, sort_keys=True) + "\n" for l in lineas).encode()
+
+
+def _avisar_bitacora_distinta(empresa, clave):
+	texto = (f"DTE-ARCH-02: La copia externa de la bitácora {clave} no coincide con la bitácora del sitio. "
+		"Revise cuál de las dos cambió.")
+	datos.avisar(datos.tecnicos(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
+	datos.avisar(datos.administradores(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
+
+
+def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
+	"""La cadena de la empresa y la del sitio, una vez por día cerrado: solo los días que faltan copiar."""
+	ayer = hasta or (datetime.datetime.now(ZONA_SV) - datetime.timedelta(days=1)).date()
+	estado = _bitacora_externa(empresa)
 	for cadena, de_sitio in ((empresa, False), (bitacora.SITIO, True)):
-		primera = frappe.db.get_value("Bitacora DTE", {"cadena": cadena}, "min(fecha)")
-		if not primera:
-			continue
-		dia = getdate(primera)
+		clave_estado = "sitio" if de_sitio else "empresa"
+		hecho = (estado.get(clave_estado) or {}).get("copiada")
+		if hecho:
+			dia = add_days(getdate(hecho), 1)
+		else:
+			primera = frappe.get_all("Bitacora DTE", filters={"cadena": cadena}, pluck="fecha", order_by="numero asc", limit=1)
+			if not primera:
+				continue
+			dia = getdate(primera[0])
 		while dia <= ayer:
-			clave = reglas.ruta_bitacora(nit, dia, de_sitio)
-			lineas = frappe.get_all("Bitacora DTE", filters={"cadena": cadena, "fecha": ["between", [dia, dia]]},
-				fields=["numero", "hash_anterior", "hash", "cadena", "fecha", "usuario", "empresa", "dte", "tipo",
-					"resultado", "detalle"], order_by="numero asc")
-			if de_sitio:  # la del sitio no lleva datos de clientes
-				lineas = [{k: v for k, v in l.items() if k != "dte"} for l in lineas]
-			contenido = "".join(json.dumps(l, ensure_ascii=False, default=str, sort_keys=True) + "\n" for l in lineas).encode()
-			if lineas:
+			contenido = _contenido_bitacora(cadena, dia, de_sitio)
+			if contenido:
+				clave = reglas.ruta_bitacora(nit, dia, de_sitio)
 				try:
-					subir(s3, bucket, clave, contenido, sha256(contenido))
+					resultado = subir(s3, bucket, clave, contenido, sha256(contenido))
 				except Exception:
-					pass
+					break  # se reintenta en la próxima copia
+				if resultado == "distinto":
+					_avisar_bitacora_distinta(empresa, clave)
+			estado.setdefault(clave_estado, {})["copiada"] = str(dia)
 			dia = add_days(dia, 1)
+	frappe.db.set_value(EMISOR, empresa, "bitacora_externa", json.dumps(estado), update_modified=False)
+
+
+def comparar_bitacora(empresa):
+	"""Compara con su copia externa los días copiados que todavía no se compararon. Devuelve las claves distintas."""
+	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
+		return []
+	estado = _bitacora_externa(empresa)
+	nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
+	s3, bucket = cliente(empresa)
+	distintas = []
+	for cadena, de_sitio in ((empresa, False), (bitacora.SITIO, True)):
+		e = estado.get("sitio" if de_sitio else "empresa") or {}
+		if not e.get("copiada"):
+			continue
+		if e.get("comparada"):
+			dia = add_days(getdate(e["comparada"]), 1)
+		else:
+			primera = frappe.get_all("Bitacora DTE", filters={"cadena": cadena}, pluck="fecha", order_by="numero asc", limit=1)
+			dia = getdate(primera[0])
+		while dia <= getdate(e["copiada"]):
+			contenido = _contenido_bitacora(cadena, dia, de_sitio)
+			if contenido:
+				clave = reglas.ruta_bitacora(nit, dia, de_sitio)
+				if _hash_del_objeto(s3, bucket, clave) != sha256(contenido):
+					distintas.append(clave)
+					_avisar_bitacora_distinta(empresa, clave)
+			e["comparada"] = str(dia)
+			dia = add_days(dia, 1)
+	frappe.db.set_value(EMISOR, empresa, "bitacora_externa", json.dumps(estado), update_modified=False)
+	return distintas
 
 
 def _avisar_arch_02(empresa, nombre, archivo):
@@ -388,7 +477,8 @@ def probar_archivo(empresa, typed=None):
 		return {"ok": False, "texto": f"{reglas.explicar_error(codigo, typed.get('s3_bucket') or '')} ({codigo})"}
 	bloqueo = comprobar_bloqueo(s3, bucket, clave)
 	frappe.db.set_value(EMISOR, empresa, {"bloqueo_10_anos": f"{bloqueo} (prueba del {now_datetime():%d/%m/%Y})",
-		"archivo_probado": f"{typed.get('s3_endpoint') or ''}|{typed.get('s3_bucket') or ''}|{now_datetime()}"},
+		"archivo_probado": f"{typed.get('s3_endpoint') or frappe.db.get_value(EMISOR, empresa, 's3_endpoint') or ''}|{bucket or ''}|"
+			f"{now_datetime()}"},
 		update_modified=False)
 	return {"ok": True, "texto": f"Archivo correcto: se escribió, leyó y comparó un objeto de prueba. {bloqueo}"}
 
@@ -436,19 +526,19 @@ def verificacion_diaria():
 
 
 def _muestra_copiada(tamano=20):
-	filas = frappe.get_all("DTE Archivo", filters={"parenttype": DT, "copia": reglas.COPIADO},
-		fields=["parent", "nombre", "sha256"], order_by="rand()", limit=tamano)
-	for f in filas:
+	filtros = {"parenttype": DT, "copia": reglas.COPIADO}
+	total = frappe.db.count("DTE Archivo", filtros)
+	for inicio in random.sample(range(total), min(tamano, total)):
+		f = frappe.get_all("DTE Archivo", filters=filtros, fields=["parent", "nombre", "sha256", "clave"],
+			order_by="name asc", limit_start=inicio, limit=1)[0]
 		empresa = frappe.db.get_value(DT, f.parent, "empresa")
 		if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 			continue
 		try:
 			s3, bucket = cliente(empresa)
 			nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
-			dte = frappe.db.get_value(DT, f.parent, ["ambiente", "fecha_emision"], as_dict=True)
-			clave = reglas.ruta(nit, "00" if dte.ambiente == "Pruebas" else "01", getdate(dte.fecha_emision), f.nombre)
+			clave = f.clave or _clave(nit, f.parent, f.nombre)
 			if sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
 				_avisar_arch_02(empresa, f.parent, f.nombre)
 		except Exception:
 			continue
-
