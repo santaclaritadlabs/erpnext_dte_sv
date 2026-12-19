@@ -181,6 +181,94 @@
   },
   "ventaTercero": null
  },
+ "contingencia": {
+  "agrupar": [
+   [
+    "P1",
+    [
+     "Z",
+     "A",
+     "B"
+    ]
+   ],
+   [
+    "P2",
+    [
+     "C"
+    ]
+   ]
+  ],
+  "evento": [
+   true,
+   false,
+   [
+    "O",
+    "M"
+   ],
+   []
+  ],
+  "manual": [
+   "Elige el tipo de contingencia.",
+   "Elige el tipo de contingencia.",
+   "Con el tipo «5 · Otro» escribe el motivo: el MH lo lee en el evento.",
+   null,
+   "El motivo tiene 501 caracteres; el máximo es 500.",
+   null,
+   "«Hasta» debe ser posterior a ahora.",
+   null
+  ],
+  "mensajes": [
+   "DTE-CONT-01: El MH no responde desde las 14:05 del 18/12/2026. Se inició la contingencia CONT-1 con tipo «1 · No disponibilidad de sistema del MH». Las ventas se siguen facturando y se entregan sin sello.",
+   "DTE-CONT-01: Ana inició a las 14:05 del 18/12/2026 la contingencia CONT-1 con tipo «5 · Otro (deberá digitar un máximo de 500 caracteres explicando el motivo)». Las ventas se siguen facturando y se entregan sin sello.",
+   "DTE-CONT-02: La contingencia CONT-1 cumple 72 horas. Antes de transmitir el evento, la empresa debe presentar al MH un Informe Técnico de Contingencia con las causas, por qué no se superó, el plan de acción y las medidas de control (NCT 13.2.1.1). El formato «Informe de contingencia» del registro sirve de base.",
+   "DTE-CONT-03: El MH rechazó el evento EV de la contingencia CONT-1: a; b. Corrija el dato y pulse «Enviar de nuevo el evento» antes del 18/12/2026 14:05.",
+   "DTE-CONT-04: Faltan menos de 6 horas para el plazo de el evento de la contingencia CONT-1 (vence el 18/12/2026 14:05). Resuelva lo que detiene la transmisión.",
+   "DTE-CONT-05: Venció el plazo para transmitir el evento de la contingencia CONT-1. La empresa debe justificar el atraso por escrito ante el MH y pedir una prórroga. Cuando la tenga, regístrela con «Registrar prórroga» y el conector reanudará la transmisión.",
+   "DTE-CONT-06: El MH rechazó en el lote el DTE COD emitido en contingencia: m. No se corrige con el mismo código. Cancele y corrija la factura, que crea un DTE nuevo, y avise al cliente. Si la caja de esa venta ya cerró: cancele el cierre de caja, cancele y corrija la factura, valide la corregida y cierre la caja de nuevo. Revise el ajuste contable, que hace la propia cancelación.",
+   "DTE-CONT-06: El MH rechazó en el lote el DTE NUM emitido en contingencia: m. No se corrige con el mismo código. Cancele y corrija la factura, que crea un DTE nuevo, y avise al cliente. Si la caja de esa venta ya cerró: cancele el cierre de caja, cancele y corrija la factura, valide la corregida y cierre la caja de nuevo. Revise el ajuste contable, que hace la propia cancelación.",
+   "DTE-CONT-07: La consulta previa encontró sellado el envío original del DTE COD. Vale el original; se envió al cliente la versión con sello.",
+   "DTE-CONT-08: El MH responde. Si la causa de la contingencia CONT-1 pasó, pulse «Terminar contingencia».",
+   "DTE-CONT-09: Estos establecimientos no tienen responsable, que el Evento de Contingencia exige: E1, E2. Complete el responsable; el conector reintenta en la siguiente revisión.",
+   "DTE-CONT-10: El MH rechazó completo el lote L: m. Es un error del conector. Revise el error y pulse «Enviar lotes pendientes» en la contingencia.",
+   "DTE-CONT-11: La contingencia manual CONT-1 terminó: pasó la hora indicada y el MH responde.",
+   "DTE-CONT-12: La revisión periódica no corre desde el 18/12/2026 14:05 y hay una contingencia abierta: nadie prueba la conexión con el MH ni vigila los plazos. Revise que el programador de Frappe esté activo.",
+   "DTE-CONT-12: La revisión periódica no corre nunca y hay una contingencia abierta: nadie prueba la conexión con el MH ni vigila los plazos. Revise que el programador de Frappe esté activo."
+  ],
+  "notas": [
+   "Este DTE se emitió en contingencia, porque no fue posible transmitirlo al Ministerio de Hacienda en este momento. Todavía no tiene sello de recepción. Cuando lo tenga, le enviaremos la versión con sello.",
+   "Este es el DTE con sello de recepción del Ministerio de Hacienda que le enviamos sin sello el 18/12/2026. Reemplaza al anterior.",
+   "Este es el DTE con sello de recepción del Ministerio de Hacienda. Le enviamos antes una versión emitida en contingencia; vale esta, que es la que recibió el Ministerio."
+  ],
+  "numero": [
+   "P 123",
+   ""
+  ],
+  "responsable": [
+   "Escribe el número de documento del responsable.",
+   "Escribe el número de documento del responsable.",
+   "El DUI son 9 números sin guion, por ejemplo 012345678.",
+   null,
+   "El NIT son 14 números sin guiones, por ejemplo 06140101001234.",
+   null,
+   "El número de documento tiene 26 caracteres; el máximo es 25.",
+   null
+  ],
+  "situacion": {
+   "Activa": "Activa desde el 18/12/2026 14:05: el MH no responde. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos.",
+   "Cerrada": "Todos los DTE de esta contingencia tienen resultado del MH.",
+   "Detenida por plazo vencido": "Venció un plazo y la transmisión se detuvo: justifique el atraso ante el MH, pida una prórroga y regístrela con «Registrar prórroga».",
+   "Enviando al MH": "Se está informando al MH: consulta previa, eventos, lotes y resultados. No hace falta hacer nada.",
+   "Esperando informe técnico": "La contingencia terminó y duró más de tres días: presente el informe técnico al MH y pulse «Confirmar informe presentado». El plazo de 24 horas del evento sigue corriendo.",
+   "Evento rechazado": "El MH rechazó un evento: corrija el dato que indica y pulse «Enviar de nuevo el evento» antes de 24 horas."
+  },
+  "situacion_cerrada_con_rechazos": "Todos los DTE de esta contingencia tienen resultado del MH. 2 fueron rechazados: atiéndalos según el aviso DTE-CONT-06.",
+  "situacion_dte": {
+   "Enviado en lote": "Emitido en contingencia, sin sello. Se envió al MH en un lote; se espera su resultado.",
+   "Informado en evento": "Emitido en contingencia, sin sello. Ya se informó al MH; falta enviarlo en un lote.",
+   "Sin informar": "Emitido en contingencia, sin sello. Se transmitirá al MH cuando vuelva el servicio."
+  },
+  "situacion_manual": "Activa desde el 18/12/2026 14:05: la inició una persona. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos."
+ },
  "esquema": [
   [
    "cuerpoDocumento.0.cantidad",

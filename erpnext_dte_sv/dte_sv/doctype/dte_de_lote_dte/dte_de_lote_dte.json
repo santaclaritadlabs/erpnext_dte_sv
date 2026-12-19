@@ -1,0 +1,48 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "dte",
+  "posicion",
+  "resultado"
+ ],
+ "fields": [
+  {
+   "fieldname": "dte",
+   "fieldtype": "Link",
+   "options": "DTE",
+   "label": "DTE",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "posicion",
+   "fieldtype": "Int",
+   "label": "Posición",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "resultado",
+   "fieldtype": "Select",
+   "options": "Pendiente\nProcesado\nRechazado\nSin resultado",
+   "label": "Resultado",
+   "read_only": 1,
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "DTE de Lote DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0
+}

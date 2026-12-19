@@ -7,37 +7,66 @@ import frappe
 from frappe.utils import now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
-from erpnext_dte_sv.emision import DT, PROCESADO, escribir
+from erpnext_dte_sv.emision import CONTINGENCIA, DT, EVENTO, PROCESADO, escribir
+from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as reglas_rg
+from erpnext_dte_sv.reglas import respuesta as resp
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
 	"Pendiente de envío", "Sin representación gráfica")
 ROLES_ADMIN = ("System Manager", datos.ROL)
 
 
-def _pdf(nombre):
-	return f"{nombre}.pdf"
+SIN_SELLO = "-sin-sello"
 
 
-def _tiene_pdf(nombre):
-	return bool(conservacion._fila(nombre, _pdf(nombre)))
+def _sufijo(nombre):
+	"""En Contingencia se entregan <código>-sin-sello.json y .pdf (NCT 6.3 y 11.2); con sello, <código>.json y .pdf."""
+	return SIN_SELLO if frappe.db.get_value(DT, nombre, "estado") == CONTINGENCIA else ""
+
+
+def _pdf(nombre, sufijo=""):
+	return f"{nombre}{sufijo}.pdf"
+
+
+def _tiene_pdf(nombre, sufijo=""):
+	return bool(conservacion._fila(nombre, _pdf(nombre, sufijo)))
+
+
+def _archivo_sin_sello(nombre, empresa):
+	"""<código>-sin-sello.json: el JSON firmado vigente con firmaElectronica y selloRecibido null."""
+	archivo = f"{nombre}{SIN_SELLO}.json"
+	if conservacion._fila(nombre, archivo):
+		return
+	from erpnext_dte_sv.emision import jws_vigente
+
+	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
+	contenido = json.dumps(resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
+		ensure_ascii=False, separators=(",", ":")).encode()
+	h = conservacion.guardar(nombre, archivo, contenido)
+	bitacora.anotar("Entrega sin sello", empresa=empresa, dte=nombre, detalle={"archivos": {archivo: h}})
+	frappe.db.commit()
 
 
 def generar_y_entregar(nombre):
-	"""Trabajo después del sello: genera y guarda la representación gráfica una sola vez y la envía por correo."""
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega"], as_dict=True)
-	if not dte or dte.estado != PROCESADO:
+	"""Trabajo después del sello (o de emitir en contingencia): genera y guarda la representación gráfica una sola vez
+	y la envía por correo."""
+	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True)
+	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
 		return
-	if not _tiene_pdf(nombre):
+	sufijo = SIN_SELLO if dte.estado == CONTINGENCIA else ""
+	if sufijo:
+		_archivo_sin_sello(nombre, dte.empresa)
+	if not _tiene_pdf(nombre, sufijo):
 		try:
-			contenido = representacion.generar(nombre)
+			contenido = representacion.generar(nombre, archivo=f"{nombre}{sufijo}.json")
 		except Exception as e:
 			frappe.db.rollback()
 			_sin_representacion(dte, nombre, str(e) or type(e).__name__)
 			return
-		h = conservacion.guardar(nombre, _pdf(nombre), contenido)
+		h = conservacion.guardar(nombre, _pdf(nombre, sufijo), contenido)
 		bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre,
-			detalle={"archivos": {_pdf(nombre): h}, "bytes": len(contenido)})
+			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)})
 		frappe.db.commit()
 	if dte.correo_receptor:
 		enviar(nombre, dte.correo_receptor)
@@ -46,18 +75,37 @@ def generar_y_entregar(nombre):
 	frappe.db.commit()
 
 
+def _nota(dte):
+	"""Texto que el correo agrega en contingencia (ESP-008) o al reemplazar un DTE rechazado en el lote."""
+	if dte.estado == CONTINGENCIA:
+		return rc.NOTA_SIN_SELLO
+	if dte.contingencia:
+		vigente_original = dte.documento_vigente == "Original" and conservacion._fila(dte.name,
+			f"{dte.name}-contingencia.jws")
+		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
+	anterior = frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
+	previo = anterior and frappe.db.get_value(DT, {"documento_tipo": dte.documento_tipo, "documento": anterior,
+		"estado": "Rechazado", "contingencia": ["is", "set"]}, ["numero_control", "fecha_emision"], as_dict=True)
+	if previo:
+		return (f"Este DTE reemplaza al DTE {previo.numero_control} del {previo.fecha_emision:%d/%m/%Y}, que el Ministerio "
+			"de Hacienda rechazó.")
+	return None
+
+
 def enviar(nombre, correo):
-	"""Encola el correo con los archivos guardados, revisados contra la bitácora. La constancia llega después."""
+	"""Encola el correo con los archivos guardados, revisados contra la bitácora. La constancia llega después.
+	Los adjuntos se llaman siempre <código>.json y <código>.pdf (RF-014); el sufijo solo existe en la conservación."""
 	dte = frappe.get_doc(DT, nombre)
-	adjuntos = [{"fname": f"{nombre}.json", "fcontent": conservacion.entregar(nombre, f"{nombre}.json", "correo")},
-		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre), "correo")}]
+	sufijo = _sufijo(nombre)
+	adjuntos = [{"fname": f"{nombre}.json", "fcontent": conservacion.entregar(nombre, f"{nombre}{sufijo}.json", "correo")},
+		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre, sufijo), "correo")}]
 	empresa = frappe.db.get_value("Company", dte.empresa, "company_name")
 	ident = json.loads(adjuntos[0]["fcontent"])["identificacion"]
 	asunto = f"Factura electrónica {dte.numero_control} de {empresa}"
 	cuerpo = representacion.entorno.get_template("correo_dte.html").render({
 		"empresa": empresa, "codigo": dte.codigo_generacion, "numero": dte.numero_control,
 		"fecha": reglas_rg.fecha_dmy(ident["fecEmi"]), "total": f"{dte.total_pagar:,.2f}",
-		"url": reglas_rg.url_consulta(ident)})
+		"url": reglas_rg.url_consulta(ident), "nota": _nota(dte), "sello": not sufijo})
 	cuenta = frappe.db.get_value("Email Account", {"company": dte.empresa, "enable_outgoing": 1}, "email_id")
 	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
 		# Sin cuenta de correo saliente el correo nunca saldría: el DTE sigue Procesado y el aviso dice qué falta.
@@ -105,11 +153,12 @@ def _sin_representacion(dte, nombre, motivo):
 
 
 def reintentar_representaciones():
-	"""Cada 5 minutos: los DTE Procesado sin PDF (falló Chrome o no se pudo encolar la entrega)."""
+	"""Cada 5 minutos: los DTE Procesado o Contingencia sin PDF (falló Chrome o no se pudo encolar la entrega)."""
 	limite = frappe.utils.add_to_date(now_datetime(), minutes=-2)
-	for nombre in frappe.get_all(DT, filters={"estado": PROCESADO, "modified": ["<", limite]},
-		or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]], pluck="name"):
-		if not _tiene_pdf(nombre):
+	for nombre in frappe.get_all(DT, filters={"estado": ["in", (PROCESADO, CONTINGENCIA)], "modified": ["<", limite],
+		"clase": ["!=", EVENTO]}, or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]],
+		pluck="name"):
+		if not _tiene_pdf(nombre, _sufijo(nombre)):
 			frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
 				deduplicate=True, nombre=nombre)
 
@@ -130,9 +179,10 @@ def _fallo(d, motivo):
 # --- Botones ---
 
 
-def _procesado(nombre):
-	if frappe.db.get_value(DT, nombre, "estado") != PROCESADO:
-		frappe.throw("Solo un DTE Procesado tiene representación gráfica para entregar.")
+def _procesado(nombre, contingencia=False):
+	estados = (PROCESADO, CONTINGENCIA) if contingencia else (PROCESADO,)
+	if frappe.db.get_value(DT, nombre, "estado") not in estados:
+		frappe.throw("Solo un DTE Procesado (o emitido en contingencia) tiene representación gráfica para entregar.")
 
 
 def _respuesta_archivo(nombre, contenido, archivo):
@@ -145,12 +195,14 @@ def _respuesta_archivo(nombre, contenido, archivo):
 def imprimir(nombre):
 	"""PDF guardado del DTE, sin generarlo de nuevo. Sin correo de entrega, la anota como «Impresa»."""
 	_puede_entregar(nombre)
-	_procesado(nombre)
-	contenido = conservacion.entregar(nombre, _pdf(nombre), "imprimir")
+	_procesado(nombre, contingencia=True)
+	sufijo = _sufijo(nombre)
+	contenido = conservacion.entregar(nombre, _pdf(nombre, sufijo), "imprimir")
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "correo_receptor"], as_dict=True)
 	if not dte.correo_receptor:
 		escribir(nombre, estado_entrega=IMPRESA, fecha_entrega=now_datetime())
-	bitacora.anotar("Entrega", empresa=dte.empresa, dte=nombre, detalle={"medio": "impresión", "archivo": _pdf(nombre)})
+	bitacora.anotar("Entrega", empresa=dte.empresa, dte=nombre, detalle={"medio": "impresión",
+		"archivo": _pdf(nombre, sufijo)})
 	frappe.db.commit()
 	_respuesta_archivo(nombre, contenido, _pdf(nombre))
 
@@ -171,7 +223,7 @@ def del_documento(doctype, name):
 	"""Estado del DTE de una factura para quien puede leer la factura (pantalla de la factura y punto de venta)."""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	return frappe.db.get_value(DT, {"documento_tipo": doctype, "documento": name}, ["name", "estado", "situacion",
-		"correo_receptor", "descripcion_msg", "estado_entrega"], as_dict=True)
+		"correo_receptor", "descripcion_msg", "estado_entrega", "etapa_contingencia"], as_dict=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -179,7 +231,7 @@ def reenviar(nombre, correo=None):
 	"""Envía otra vez los mismos archivos guardados al correo de la factura o a otro que escribe la persona."""
 	_puede_entregar(nombre)
 	dte = frappe.db.get_value(DT, nombre, ["correo_receptor"], as_dict=True)
-	_procesado(nombre)
+	_procesado(nombre, contingencia=True)
 	correo = (correo or dte.correo_receptor or "").strip()
 	from erpnext_dte_sv.reglas.fe import CORREO
 	if not CORREO.match(correo):

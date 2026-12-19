@@ -30,6 +30,21 @@
 		d.show();
 	};
 
+	// Venta en contingencia (ESP-008): el DTE firmado sin sello se entrega ya; el sello llega después.
+	const LISTO = ["Procesado", "Contingencia"];
+	frappe.realtime.on("dte_contingencia", async (r) => {
+		if (frappe.get_route()[0] !== "point-of-sale") return;
+		const dte = await del_documento(r.doctype, r.factura);
+		if (!dte) return;
+		if (resumen && resumen.doc && resumen.doc.name === r.factura) boton(resumen, dte.name);
+		const d = new frappe.ui.Dialog({ title: __("Venta en contingencia"), primary_action_label: __("Imprimir DTE"),
+			primary_action: () => { imprimir(dte.name); d.hide(); } });
+		d.$body.html(`<p>${__("El MH no responde: el DTE de {0} se emitió en contingencia, sin sello. Es válido; el " +
+			"conector lo informará al MH cuando vuelva.", [r.factura])} ${dte.correo_receptor ?
+			__("Se envió al correo del cliente.") : __("La venta no tiene correo: imprímelo y entrégaselo al cliente.")}</p>`);
+		d.show();
+	});
+
 	frappe.realtime.on("dte_sellado", async (r) => {
 		if (frappe.get_route()[0] !== "point-of-sale") return;
 		const dte = await del_documento(r.doctype, r.factura);
@@ -41,7 +56,7 @@
 	const esperar = (doc) => {
 		setTimeout(async () => {
 			const dte = await del_documento(doc.doctype, doc.name);
-			if (!dte || dte.estado === "Procesado") return;
+			if (!dte || LISTO.includes(dte.estado)) return;
 			if (dte.estado === "Rechazado") {
 				return frappe.msgprint({ indicator: "red", title: __("DTE rechazado"), message: __(
 					"DTE-TX-02: El MH rechazó el DTE de {0}: {1}. Ábrelo en «Ventas recientes» y corrígelo (cancelar y corregir).",
@@ -65,7 +80,7 @@
 			if (doc.docstatus === 1) {
 				if (after_submission) esperar(doc);
 				del_documento(doc.doctype, doc.name).then((dte) => {
-					if (!dte || dte.estado !== "Procesado" || this.doc !== doc) return;
+					if (!dte || !LISTO.includes(dte.estado) || this.doc !== doc) return;
 					boton(this, dte.name);
 				});
 			}

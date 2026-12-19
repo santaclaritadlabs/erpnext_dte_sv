@@ -167,7 +167,7 @@ def modelo(archivo_dte, nombres):
 		"tipo": codigo_y_nombre(ident["tipoDte"], TIPOS_DTE.get(ident["tipoDte"])),
 		"codigo": ident["codigoGeneracion"],
 		"numero_control": ident["numeroControl"],
-		"sello": archivo_dte["selloRecibido"],
+		"sello": archivo_dte["selloRecibido"] or GUION,  # sin sello en contingencia (Anexo II: guion)
 		"identificacion": [
 			("Fecha de generación", fecha_dmy(ident["fecEmi"])),
 			("Hora de generación", ident["horEmi"]),

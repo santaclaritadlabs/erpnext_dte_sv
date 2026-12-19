@@ -28,13 +28,16 @@ def contenido(empresa, dia, verificacion):
 	for cadena, titulo in ((empresa, "empresa"), (SITIO, "sitio")):
 		n, h = bitacora.ultima_del_dia(cadena, dia)
 		filas.append((f"Última línea del día, cadena de la {titulo}", f"número {n} · SHA-256 {h}"))
-	estados = frappe.db.sql("select estado, count(*) from `tabDTE` where empresa=%s and fecha_emision=%s group by estado",
-		(empresa, dia))
+	estados = frappe.db.sql("select estado, count(*) from `tabDTE` where empresa=%s and fecha_emision=%s and "
+		"clase='Documento' group by estado", (empresa, dia))
 	conteo = dict(estados)
 	filas.append(("DTE del día por estado", ", ".join(f"{e} {conteo.get(e, 0)}" for e in
-		("Procesado", "Rechazado", "Transmitiendo", "Pendiente", "Descartado"))))
+		("Procesado", "Rechazado", "Contingencia", "Transmitiendo", "Pendiente", "Descartado"))))
+	eventos = frappe.db.sql("select count(*) from `tabDTE` where empresa=%s and fecha_emision=%s and clase<>'Documento'",
+		(empresa, dia))[0][0]
+	filas.append(("Eventos de contingencia del día", str(eventos)))
 	numeros = frappe.db.sql("select min(numero_control), max(numero_control) from `tabDTE` where empresa=%s and "
-		"fecha_emision=%s and numero_control is not null", (empresa, dia))[0]
+		"fecha_emision=%s and numero_control is not null and clase='Documento'", (empresa, dia))[0]
 	filas.append(("Primer y último número de control", f"{numeros[0] or '—'} · {numeros[1] or '—'}"))
 	rotas = [f"{c}: desde la línea {n}" for c, n in verificacion.items() if n]
 	filas.append(("Verificación de la bitácora", "; ".join(rotas) if rotas else "Correcta"))

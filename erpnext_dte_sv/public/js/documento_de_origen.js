@@ -153,11 +153,15 @@ async function dte_botones(frm) {
 	const roles = frappe.user_roles;
 	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
 	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
-	if (["Transmitiendo", "Procesado"].includes(d.estado)) {
+	if (["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado)) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida (otra parte); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}
-	if (d.estado === "Procesado") {
+	if (d.estado === "Contingencia") {
+		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
+			d.etapa_contingencia || "")]));
+	}
+	if (["Procesado", "Contingencia"].includes(d.estado)) {
 		frm.add_custom_button(__("Imprimir DTE"), () => dte_imprimir(frm.doc.dte), DTE_GRUPO);
 		frm.add_custom_button(__("Reenviar DTE por correo"), () => dte_reenviar(frm.doc.dte, d.correo_receptor), DTE_GRUPO);
 	}
@@ -166,7 +170,7 @@ async function dte_botones(frm) {
 			frappe.xcall("erpnext_dte_sv.emision.emitir_ahora", { nombre: frm.doc.dte }).then(() =>
 				frappe.show_alert({ message: __("DTE en cola para emitir"), indicator: "blue" })), DTE_GRUPO);
 	}
-	if (admin && d.estado === "Transmitiendo") {
+	if (admin && ["Transmitiendo", "Contingencia"].includes(d.estado)) {
 		frm.add_custom_button(__("Consultar DTE en el MH"), () =>
 			frappe.xcall("erpnext_dte_sv.emision.consultar_en_el_mh", { nombre: frm.doc.dte }).then(() => frm.reload_doc()),
 			DTE_GRUPO);

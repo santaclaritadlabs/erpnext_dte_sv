@@ -1,0 +1,254 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "situacion",
+  "seccion_resumen",
+  "estado",
+  "empresa",
+  "ambiente",
+  "como",
+  "iniciada_por",
+  "columna_resumen",
+  "inicio",
+  "fin",
+  "hasta",
+  "tipo_contingencia",
+  "motivo",
+  "seccion_dte",
+  "dte_afectados",
+  "eventos",
+  "seccion_plazos",
+  "evento_hasta",
+  "prorroga_hasta",
+  "prorrogas",
+  "seccion_informe",
+  "informe_requerido",
+  "informe_fecha",
+  "informe_comprobante",
+  "seccion_intentos",
+  "intentos",
+  "lotes_detenidos",
+  "ultimo_recordatorio",
+  "avisos"
+ ],
+ "fields": [
+  {
+   "fieldname": "situacion",
+   "fieldtype": "Small Text",
+   "label": "Situación",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_resumen",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Activa\nEsperando informe técnico\nEnviando al MH\nEvento rechazado\nDetenida por plazo vencido\nCerrada",
+   "read_only": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "options": "Emisor DTE",
+   "label": "Empresa",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "options": "Pruebas\nProducción",
+   "label": "Ambiente",
+   "read_only": 1
+  },
+  {
+   "fieldname": "como",
+   "fieldtype": "Select",
+   "options": "Automática\nManual",
+   "label": "Cómo empezó",
+   "read_only": 1
+  },
+  {
+   "fieldname": "iniciada_por",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Iniciada por",
+   "depends_on": "eval:doc.como=='Manual'",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_resumen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "inicio",
+   "fieldtype": "Datetime",
+   "label": "Inicio",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fin",
+   "fieldtype": "Datetime",
+   "label": "Fin",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hasta",
+   "fieldtype": "Datetime",
+   "label": "Hasta",
+   "depends_on": "eval:doc.como=='Manual'",
+   "description": "Si sabes hasta cuándo dura la causa, ponlo: pasada esa hora, el conector la termina solo cuando el MH responda.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tipo_contingencia",
+   "fieldtype": "Select",
+   "options": "1 · No disponibilidad de sistema del MH\n2 · No disponibilidad de sistema del emisor\n3 · Falla en el suministro de servicio de Internet del Emisor\n4 · Falla en el suministro de servicio de energía eléctrica del emisor que impida la transmisión de los DTE\n5 · Otro (deberá digitar un máximo de 500 caracteres explicando el motivo)",
+   "label": "Tipo de contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "motivo",
+   "fieldtype": "Small Text",
+   "label": "Motivo",
+   "depends_on": "eval:(doc.tipo_contingencia||'').startsWith('5')",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_dte",
+   "fieldtype": "Section Break",
+   "label": "DTE y eventos"
+  },
+  {
+   "fieldname": "dte_afectados",
+   "fieldtype": "HTML",
+   "label": "DTE afectados",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eventos",
+   "fieldtype": "HTML",
+   "label": "Eventos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_plazos",
+   "fieldtype": "Section Break",
+   "label": "Plazos"
+  },
+  {
+   "fieldname": "evento_hasta",
+   "fieldtype": "Datetime",
+   "label": "Evento hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prorroga_hasta",
+   "fieldtype": "Datetime",
+   "label": "Prórroga hasta",
+   "depends_on": "prorroga_hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prorrogas",
+   "fieldtype": "Table",
+   "options": "Prorroga Contingencia DTE",
+   "label": "Prórrogas",
+   "depends_on": "eval:(doc.prorrogas||[]).length",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_informe",
+   "fieldtype": "Section Break",
+   "label": "Informe técnico",
+   "depends_on": "informe_requerido"
+  },
+  {
+   "fieldname": "informe_requerido",
+   "fieldtype": "Check",
+   "label": "Informe técnico requerido",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "informe_fecha",
+   "fieldtype": "Date",
+   "label": "Fecha de presentación del informe",
+   "read_only": 1
+  },
+  {
+   "fieldname": "informe_comprobante",
+   "fieldtype": "Attach",
+   "label": "Comprobante del informe",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_intentos",
+   "fieldtype": "Section Break",
+   "label": "Intentos fallidos",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "intentos",
+   "fieldtype": "Table",
+   "options": "Intento Contingencia DTE",
+   "label": "Intentos fallidos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lotes_detenidos",
+   "fieldtype": "Check",
+   "label": "Lotes detenidos tras un lote rechazado",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ultimo_recordatorio",
+   "fieldtype": "Datetime",
+   "label": "Último recordatorio",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "avisos",
+   "fieldtype": "Small Text",
+   "label": "Avisos enviados",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 14:00:00",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Contingencia DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "print": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "print": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:CONT-{YYYY}-{#####}",
+ "in_create": 1,
+ "track_changes": 0
+}

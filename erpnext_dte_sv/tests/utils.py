@@ -64,6 +64,9 @@ def establecimiento(empresa=EMPRESA, codigo="M001", **kw):
 		"tipo_establecimiento": "02",
 		"codigo_mh": codigo,
 		"direccion": kw.pop("direccion", None) or direccion(empresa).name,
+		"responsable_nombre": "Responsable de prueba",
+		"responsable_tipo_documento": "13",
+		"responsable_documento": "012345678",
 		**kw,
 	}).insert()
 
@@ -117,9 +120,10 @@ def limpiar():
 	frappe.db.delete("__Auth", {"doctype": "Emisor DTE"})
 	# Los avisos se envían una vez por causa en 24 horas: cada prueba empieza sin los de la anterior.
 	frappe.db.delete("Notification Log", {"type": "Alert"})
-	for dt in ("DTE Archivo", "DTE Observacion", "DTE"):
+	for dt in ("DTE Archivo", "DTE Observacion", "DTE", "Intento Contingencia DTE", "Prorroga Contingencia DTE",
+		"Contingencia DTE", "DTE de Lote DTE", "Lote DTE"):
 		frappe.db.delete(dt)
-	frappe.db.delete("File", {"attached_to_doctype": "DTE"})
+	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in ("Sales Invoice", "POS Invoice"):
 		facturas = frappe.get_all(dt, filters={"dte_establecimiento": ["is", "set"]}, pluck="name")
