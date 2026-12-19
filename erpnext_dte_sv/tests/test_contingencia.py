@@ -28,7 +28,7 @@ class FalsoMH:
 
 	def __init__(self):
 		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
-		self.consulta_caida, self.duplicados_en_lote = False, set()
+		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
 		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
 		self.auth = MH()
 
@@ -113,6 +113,11 @@ class FalsoMH:
 				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
 					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
 					"selloRecibido": None, "fhProcesamiento": self._hora(), "observaciones": []})
+				continue
+			if codigo in self.invalidos_en_lote:
+				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "096", "clasificaMsg": "20",
+					"descripcionMsg": "DATO INVALIDO", "selloRecibido": None, "fhProcesamiento": self._hora(),
+					"observaciones": []})
 				continue
 			self.sellados.setdefault(codigo, self._sello())
 			procesados.append(self._procesado(codigo))
@@ -565,6 +570,20 @@ class TestCorreccionesDeLaRevision(PruebaContingencia):
 			contingencia.revisar()
 		d = _dte(si.dte, "estado", "sello", "rechazo_004")
 		self.assertEqual((d.estado, d.sello, d.rechazo_004), ("Procesado", "SELLO" + "4" * 35, 0))
+
+	def test_contingencia_cerrada_cuenta_los_rechazados_en_la_situacion(self):
+		with mh() as falso:
+			si, nombre = self.informado(falso)
+			falso.invalidos_en_lote.add(si.dte)
+			contingencia.regularizar(nombre)
+			lote = frappe.get_all("Lote DTE", filters={"contingencia": nombre}, pluck="name")[0]
+			frappe.db.set_value("Lote DTE", lote, "proxima_consulta", frappe.utils.add_to_date(None, minutes=-1))
+			frappe.db.commit()
+			contingencia.regularizar(nombre)
+		self.assertEqual(_dte(si.dte, "estado").estado, "Rechazado")
+		c = frappe.db.get_value(CT, nombre, ["estado", "situacion"], as_dict=True)
+		self.assertEqual(c.estado, rc.CERRADA)
+		self.assertIn("1 fue rechazado", c.situacion)
 
 	def test_credenciales_rechazadas_en_la_regularizacion_detienen_sin_llenar_la_bitacora(self):
 		with mh() as falso:

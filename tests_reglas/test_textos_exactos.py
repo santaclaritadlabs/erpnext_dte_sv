@@ -141,6 +141,7 @@ def salidas():
 		"situacion": {e: rc.situacion_contingencia(e, ahora) for e in (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO,
 			rc.EVENTO_RECHAZADO, rc.DETENIDA, rc.CERRADA)},
 		"situacion_manual": rc.situacion_contingencia(rc.ACTIVA, ahora, manual=True),
+		"situacion_cerrada_con_rechazos": rc.situacion_contingencia(rc.CERRADA, ahora, rechazados=2),
 		"situacion_dte": rc.SITUACION_DTE,
 		"notas": [rc.NOTA_SIN_SELLO, rc.nota_con_sello(HOY), rc.NOTA_ORIGINAL_VALIDO],
 		"mensajes": [rc.msg_cont_01("CONT-1", ahora, 1), rc.msg_cont_01("CONT-1", ahora, 5, "Ana"), rc.msg_cont_02("CONT-1"),

@@ -59,7 +59,7 @@ ESPERANDO_INFORME = "Esperando informe técnico"
 ENVIANDO = "Enviando al MH"
 EVENTO_RECHAZADO = "Evento rechazado"
 DETENIDA = "Detenida por plazo vencido"
-CERRADA = "Cerrada: todo sellado"
+CERRADA = "Cerrada"
 GRAVEDAD = (DETENIDA, EVENTO_RECHAZADO, ENVIANDO)
 
 # Etapas de un DTE en Contingencia.
@@ -321,7 +321,7 @@ def fecha(valor):
 	return valor.strftime("%d/%m/%Y %H:%M")
 
 
-def situacion_contingencia(estado, inicio, manual=False):
+def situacion_contingencia(estado, inicio, manual=False, rechazados=0):
 	minutos = int(PRUEBA_CADA.total_seconds() // 60)
 	causa = "la inició una persona" if manual else "el MH no responde"
 	textos = {
@@ -334,7 +334,9 @@ def situacion_contingencia(estado, inicio, manual=False):
 			"de 24 horas.",
 		DETENIDA: "Venció un plazo y la transmisión se detuvo: justifique el atraso ante el MH, pida una prórroga y "
 			"regístrela con «Registrar prórroga».",
-		CERRADA: "Todos los DTE de esta contingencia tienen resultado del MH.",
+		CERRADA: "Todos los DTE de esta contingencia tienen resultado del MH." + (
+			(" 1 fue rechazado: atiéndalo" if rechazados == 1 else f" {rechazados} fueron rechazados: atiéndalos")
+			+ " según el aviso DTE-CONT-06." if rechazados else ""),
 	}
 	return textos[estado]
 

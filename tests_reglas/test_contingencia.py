@@ -280,3 +280,9 @@ def test_textos_de_los_avisos():
 	assert "cada 5 minutos" in c.situacion_contingencia(c.ACTIVA, T)
 	for estado in (c.ESPERANDO_INFORME, c.ENVIANDO, c.EVENTO_RECHAZADO, c.DETENIDA, c.CERRADA):
 		assert c.situacion_contingencia(estado, T)
+
+
+def test_situacion_cerrada_cuenta_rechazados():
+	assert c.situacion_contingencia(c.CERRADA, T) == "Todos los DTE de esta contingencia tienen resultado del MH."
+	assert c.situacion_contingencia(c.CERRADA, T, rechazados=1).endswith(" 1 fue rechazado: atiéndalo según el aviso DTE-CONT-06.")
+	assert " 3 fueron rechazados: atiéndalos según" in c.situacion_contingencia(c.CERRADA, T, rechazados=3)

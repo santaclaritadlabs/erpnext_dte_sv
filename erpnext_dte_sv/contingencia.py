@@ -483,7 +483,9 @@ def _actualizar_estado(nombre, detenida=None):
 		return
 	if not _dtes(nombre):
 		eventos = _eventos(nombre)
-		_escribir_c(nombre, estado=rc.CERRADA, situacion=rc.situacion_contingencia(rc.CERRADA, get_datetime(c.inicio)))
+		rechazados = frappe.db.count(DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": ["!=", EVENTO]})
+		_escribir_c(nombre, estado=rc.CERRADA,
+			situacion=rc.situacion_contingencia(rc.CERRADA, get_datetime(c.inicio), rechazados=rechazados))
 		bitacora.anotar("Contingencia cerrada" if eventos else "Contingencia cerrada sin evento", c.empresa,
 			detalle={"contingencia": nombre, "eventos": [e.name for e in eventos]})
 		return
