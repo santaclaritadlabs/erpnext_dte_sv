@@ -371,9 +371,13 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			filas = frappe.get_all("DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "copia", "clave"])
 			self.assertEqual({f.copia for f in filas}, {"Copiado"}, filas)
 			claves = {f.nombre: f.clave for f in filas}
-			# El firmado rechazado ya estaba copiado con el nombre original: conserva esa ruta; el nuevo usa otra.
+			# El firmado rechazado ya estaba copiado con el nombre original: conserva esa ruta. El nuevo usa otra, salvo
+			# que se haya firmado en el mismo segundo: entonces es idéntico y reutiliza la misma ruta.
+			hashes = {f.nombre: f.sha256 for f in frappe.get_all("DTE Archivo", filters={"parent": corregida.dte},
+				fields=["nombre", "sha256"])}
+			igual = hashes[f"{corregida.dte}-rechazado-1.jws"] == hashes[f"{corregida.dte}.jws"]
 			self.assertTrue(claves[f"{corregida.dte}-rechazado-1.jws"].endswith(f"/{corregida.dte}.jws"))
-			self.assertTrue(claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}-2.jws"))
+			self.assertTrue(claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}{'' if igual else '-2'}.jws"))
 			for f in filas:
 				cliente.head_object(Bucket="dte-prueba", Key=f.clave)
 			self.assertTrue(frappe.db.get_value("Emisor DTE", EMPRESA, "ultima_copia"))
@@ -499,7 +503,11 @@ class TestTopeTicket(PruebaFactura):
 
 	def test_viene_en_300_y_va_de_1_a_1000(self):
 		self.assertEqual(self.pdv.maximo_items_ticket, 300)
-		for valor in (0, 1001):
+		pdv = frappe.get_doc("Punto de Venta DTE", self.pdv.name)
+		pdv.update({"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": None})  # vacío, como por la API
+		pdv.save()
+		self.assertEqual(pdv.maximo_items_ticket, 300)
+		for valor in (-1, 1001):
 			pdv = frappe.get_doc("Punto de Venta DTE", self.pdv.name)
 			pdv.update({"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": valor})
 			with self.assertRaises(frappe.ValidationError) as cm:
