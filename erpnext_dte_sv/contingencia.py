@@ -178,7 +178,7 @@ def reintentar(nombre):
 		salida, http, cuerpo = transmision.consultar(nombre)
 		paso = rc.siguiente_paso(salida, cint(dte.envios))
 		if paso == rc.GUARDAR:
-			transmision.guardar_respuesta(nombre, http, cuerpo, usuario="Conector", consulta=True)
+			transmision.guardar_resultado(nombre, salida, cuerpo, de_consulta=True)
 			return
 		bitacora.anotar("Consulta en el MH", dte.empresa, nombre, "Error", {"http": http, "salida": salida,
 			"codigoMsg": cuerpo.get("codigoMsg") if isinstance(cuerpo, dict) else None, "envios": cint(dte.envios)})
@@ -217,7 +217,7 @@ def regenerar(nombre, cont):
 	"""RNF-023: una sola vez, desde el documento firmado original, cambiando solo los cuatro campos de contingencia.
 	El original se conserva: puede que el MH sí lo haya recibido."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente"], as_dict=True, for_update=True)
-	if dte.estado != TRANSMITIENDO or conservacion._fila(nombre, f"{nombre}-contingencia.jws"):
+	if dte.estado != TRANSMITIENDO or conservacion.existe(nombre, f"{nombre}-contingencia.jws"):
 		return
 	tipo, motivo = tipo_y_motivo(cont)
 	original = conservacion.leer(nombre, f"{nombre}.jws").decode()
@@ -306,15 +306,16 @@ def _confirmar_004(nombre):
 		return
 	escribir(nombre, rechazo_004=0)
 	if decision == "real":
-		r = json.loads(conservacion.leer(nombre, f"{nombre}-respuesta.json")) if conservacion._fila(
+		r = json.loads(conservacion.leer(nombre, f"{nombre}-respuesta.json")) if conservacion.existe(
 			nombre, f"{nombre}-respuesta.json") else None
 		if r and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
-			transmision.guardar_respuesta(nombre, 400, r, consulta=True)
+			transmision.guardar_resultado(nombre, resp.RECHAZADO, r, de_consulta=True)
 			return
 		# El 004 llegó en un lote y no se guardó aparte: se guarda la consulta (999) junto al rechazo.
-		transmision.guardar_respuesta(nombre, 400, {**(cuerpo or {}), "estado": "RECHAZADO", "codigoMsg": resp.CODIGO_DUPLICADO,
+		transmision.guardar_resultado(nombre, resp.RECHAZADO, {**(cuerpo or {}), "estado": "RECHAZADO",
+			"codigoMsg": resp.CODIGO_DUPLICADO,
 			"descripcionMsg": "YA EXISTE UN REGISTRO CON ESE VALOR (004 confirmado: el MH no tiene este código)"},
-			consulta=True)
+			de_consulta=True)
 		return
 	transmision.resolver_004(nombre, {"descripcionMsg": "004 por confirmar"})
 
@@ -601,9 +602,8 @@ def transmitir_evento(codigo):
 		frappe.db.commit()
 		return salida
 	archivo = f"{codigo}-respuesta.json"
-	if conservacion._fila(codigo, archivo):
-		conservacion.renombrar_anterior(codigo, archivo, "respuesta")
-	hashes = {archivo: conservacion.guardar(codigo, archivo, json.dumps(r, ensure_ascii=False).encode())}
+	hashes = {archivo: conservacion.guardar_conservando_el_anterior(codigo, archivo,
+		json.dumps(r, ensure_ascii=False).encode(), "respuesta")}
 	observaciones = rc.observaciones_evento(r)
 	repetido = salida == rc.RECHAZADO and cint(ev.envios) > 1 and rc.ya_lo_tenia(r, codigo)
 	if salida == rc.RECIBIDO or repetido:
@@ -720,9 +720,8 @@ def consultar_lote(lote):
 		http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_CONSULTA_LOTE + l.codigo_lote)
 		if isinstance(r, dict) and not token and http and http < 500:
 			archivo = f"lote-{l.id_envio}-consulta.json"
-			if conservacion._fila(l.evento, archivo):
-				conservacion.renombrar_anterior(l.evento, archivo, "anterior")
-			h = conservacion.guardar(l.evento, archivo, json.dumps(r, ensure_ascii=False).encode())
+			h = conservacion.guardar_conservando_el_anterior(l.evento, archivo, json.dumps(r, ensure_ascii=False).encode(),
+				"anterior")
 			bitacora.anotar("Lote", c.empresa, l.evento, detalle={"lote": l.id_envio, "consulta": True,
 				"archivos": {archivo: h}})
 			resultados = rc.resultados_lote(r)

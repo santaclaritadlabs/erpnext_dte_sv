@@ -61,6 +61,11 @@ def _fila(nombre, archivo):
 		["name", "archivo", "sha256"], as_dict=True)
 
 
+def existe(nombre, archivo):
+	"""Si el DTE tiene guardado un archivo con ese nombre."""
+	return bool(_fila(nombre, archivo))
+
+
 def _leer_disco(url):
 	f = frappe.get_doc("File", {"file_url": url})
 	contenido = f.get_content()
@@ -87,6 +92,12 @@ def renombrar_anterior(nombre, archivo, sufijo):
 	frappe.db.set_value("DTE Archivo", fila.name, "nombre", nuevo, update_modified=False)
 	frappe.db.set_value("File", {"file_url": fila.archivo, "attached_to_name": nombre}, "file_name", nuevo,
 		update_modified=False)
+
+
+def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
+	"""Guarda el archivo; si ya había uno con ese nombre, el anterior se conserva con el sufijo. Devuelve el hash."""
+	renombrar_anterior(nombre, archivo, sufijo)
+	return guardar(nombre, archivo, contenido)
 
 
 def hash_en_bitacora(nombre, archivo):
