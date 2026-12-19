@@ -26,7 +26,6 @@ from erpnext_dte_sv.reglas.fe import CORREO
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
 	"Pendiente de envío", "Sin representación gráfica")
-ROLES_ADMIN = ("System Manager", datos.ROL)
 
 
 SIN_SELLO = "-sin-sello"
@@ -155,7 +154,7 @@ def _sin_representacion(dte, nombre, motivo):
 		detalle={"error": motivo[:500]})
 	if dte.estado_entrega != SIN_RG:
 		texto = reglas_rg.msg_rg_01(nombre, motivo)
-		datos.avisar(sorted(set(datos.administradores()) | set(datos.tecnicos())), f"[DTE-RG-01] DTE {nombre} sin PDF",
+		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-RG-01] DTE {nombre} sin PDF",
 			texto, DT, nombre)
 	frappe.db.commit()
 
@@ -226,7 +225,7 @@ def _puede_entregar(nombre):
 
 
 def _acciones(dte):
-	es_administrador = bool(set(ROLES_ADMIN) & set(frappe.get_roles()))
+	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
 	return acciones.del_dte(dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador)
 
 
@@ -265,7 +264,7 @@ def reenviar(nombre, correo=None):
 @frappe.whitelist(methods=["POST"])
 def regenerar(nombre, motivo):
 	"""NCT 11.3.1: corrige un error de la representación gráfica. Conserva la anterior como <código>-anterior-N.pdf. Hace commit."""
-	frappe.only_for(ROLES_ADMIN)
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	_procesado(nombre)
 	motivo = (motivo or "").strip()
 	if not motivo:
@@ -305,7 +304,7 @@ def ajustes_cambiaron(nombre):
 @frappe.whitelist()
 def copia_con_ajustes_actuales(nombre):
 	"""Solo para imprimir: mismo contenido con los ajustes actuales del punto de venta. No se guarda ni se envía. Hace commit."""
-	frappe.only_for(ROLES_ADMIN)
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	_procesado(nombre)
 	if not _ajustes_cambiaron(nombre):
 		frappe.throw("Los ajustes del punto de venta son los mismos del DTE: usa «Imprimir DTE».")
@@ -319,5 +318,5 @@ def copia_con_ajustes_actuales(nombre):
 
 @frappe.whitelist()
 def pagina_de_prueba(punto_de_venta):
-	frappe.only_for(ROLES_ADMIN)
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	_respuesta_archivo(None, representacion.pagina_de_prueba(punto_de_venta), "pagina-de-prueba.pdf")

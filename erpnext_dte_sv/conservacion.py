@@ -126,8 +126,7 @@ def entregar(nombre, archivo, como="imprimir"):
 	texto = reglas.msg_arch_03(archivo, nombre)
 
 	def avisar():
-		datos.avisar(datos.tecnicos(), f"[DTE-ARCH-03] Archivo alterado del DTE {nombre}", texto, DT, nombre)
-		datos.avisar(datos.administradores(), f"[DTE-ARCH-03] Archivo alterado del DTE {nombre}", texto, DT, nombre)
+		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-ARCH-03] Archivo alterado del DTE {nombre}", texto, DT, nombre)
 
 	frappe.db.after_rollback.add(lambda: (avisar(), frappe.db.commit()))
 	bitacora.anotar_aparte("Entrega", empresa=empresa, dte=nombre, resultado="Error",
@@ -347,8 +346,7 @@ def _contenido_bitacora(cadena, dia, de_sitio):
 
 def _avisar_bitacora_distinta(empresa, clave):
 	texto = reglas.msg_arch_02_bitacora(clave)
-	datos.avisar(datos.tecnicos(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
-	datos.avisar(datos.administradores(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
+	datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-ARCH-02] {clave}", texto, EMISOR, empresa)
 
 
 def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
@@ -414,13 +412,12 @@ def comparar_bitacora(empresa, completa=False):
 
 def _avisar_arch_02(empresa, nombre, archivo):
 	texto = reglas.msg_arch_02(archivo, nombre)
-	datos.avisar(datos.tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
-	datos.avisar(datos.administradores(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
+	datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
 
 
 @frappe.whitelist(methods=["POST"])
 def copiar_pendientes_ahora(empresa):
-	frappe.only_for("System Manager")
+	frappe.only_for(datos.TECNICO)
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		frappe.throw("La empresa no tiene copia externa.")
 	from frappe.utils.background_jobs import is_job_enqueued
@@ -441,8 +438,7 @@ def reintentar_copias():
 			"intentos_desde": ["<", limite]})
 		if viejos:
 			texto = reglas.msg_arch_01(viejos, empresa)
-			datos.avisar(datos.tecnicos(), "[DTE-ARCH-01] Copia externa detenida", texto, EMISOR, empresa)
-			datos.avisar(datos.administradores(), "[DTE-ARCH-01] Copia externa detenida", texto, EMISOR, empresa)
+			datos.avisar(datos.administradores_y_tecnicos(), "[DTE-ARCH-01] Copia externa detenida", texto, EMISOR, empresa)
 			frappe.db.commit()
 
 
@@ -471,9 +467,9 @@ def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 @frappe.whitelist(methods=["POST"])
 def probar_archivo(empresa, typed=None):
 	"""Escribe, lee y compara un objeto de prueba; después intenta comprobar el bloqueo de 10 años."""
-	frappe.only_for(("System Manager", datos.ROL))
+	frappe.only_for(datos.ROLES_DE_GESTION)
 	typed = json.loads(typed) if isinstance(typed, str) else (typed or {})
-	if "System Manager" not in frappe.get_roles():
+	if datos.TECNICO not in frappe.get_roles():
 		typed = {}
 	typed = {k: v for k, v in typed.items() if v and not (k == "s3_secreto" and set(v) <= {"*"})}
 	nit = conexion.solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))

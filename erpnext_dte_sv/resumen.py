@@ -70,8 +70,7 @@ def enviar_resumenes():
 			frappe.db.rollback()
 			if ahora.hour >= 23:
 				texto = reglas_bitacora.msg_bit_02(e.name, ayer, error)
-				datos.avisar(datos.tecnicos(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
-				datos.avisar(datos.administradores(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
+				datos.avisar(datos.administradores_y_tecnicos(), "[DTE-BIT-02] Resumen diario sin enviar", texto, EMISOR, e.name)
 				bitacora.anotar("Resumen diario", e.name, resultado="Error", usuario=CONECTOR,
 					detalle={"dia": str(ayer), "error": str(error)[:500]})
 				frappe.db.set_value(EMISOR, e.name, "resumen_enviado", ayer, update_modified=False)
