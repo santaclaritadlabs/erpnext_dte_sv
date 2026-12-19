@@ -240,3 +240,15 @@ def test_modelo_receptor_minimo_y_produccion():
 	assert [k for k, _, _ in m["receptor"]] == ["Nombre", "Tipo de documento de identificación",
 		"Número de documento de identificación", "Correo electrónico"]
 	assert dict((k, v) for k, v, _ in m["receptor"])["Tipo de documento de identificación"] == rg.GUION
+
+
+def test_falta_verificacion_completa():
+	ahora = datetime.datetime(2026, 12, 19, 6, 0)
+	dias = lambda n: ahora - datetime.timedelta(days=n)  # noqa: E731
+	assert not bitacora.falta_completa(dias(8), dias(400), ahora)  # justo 8 días: todavía no
+	assert bitacora.falta_completa(dias(8) - datetime.timedelta(seconds=1), dias(400), ahora)
+	assert bitacora.falta_completa(None, dias(9), ahora)  # nunca hubo una completa
+	assert not bitacora.falta_completa(None, dias(3), ahora)  # cadena nueva
+	assert not bitacora.falta_completa(None, None, ahora)  # sin líneas
+	assert "verificación completa desde el 10/12/2026." in bitacora.msg_bit_03("E", dias(9))
+	assert "verificación completa nunca." in bitacora.msg_bit_03("E", None)

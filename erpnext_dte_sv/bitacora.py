@@ -179,6 +179,20 @@ def verificacion_diaria():
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
 		verificar_todo(empresa, usuario="Conector")
 		frappe.db.commit()
+		_avisar_si_falta_completa(empresa)
+
+
+def _avisar_si_falta_completa(empresa):
+	"""Si la semanal se corta (tiempo máximo, worker caído), nadie lo vería: queda solo en el registro de errores."""
+	ultima = frappe.db.get_value(DT, {"cadena": empresa, "tipo": "Verificación de la bitácora",
+		"detalle": ["like", '%"completa": true%']}, "fecha", order_by="numero desc")
+	primera = frappe.db.get_value(DT, {"cadena": empresa}, "fecha", order_by="numero asc")
+	if reglas.falta_completa(ultima, primera, ahora_sv()):
+		texto = reglas.msg_bit_03(empresa, ultima)
+		datos.avisar(datos.tecnicos(), "[DTE-BIT-03] Bitácora sin verificación completa", texto, "Emisor DTE", empresa)
+		datos.avisar(datos.administradores(), "[DTE-BIT-03] Bitácora sin verificación completa", texto, "Emisor DTE",
+			empresa)
+		frappe.db.commit()
 
 
 def verificacion_semanal():

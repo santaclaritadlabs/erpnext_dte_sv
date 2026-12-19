@@ -1,5 +1,6 @@
 """Cadena de hash de la bitácora (RNF-052): cada línea lleva el SHA-256 de su contenido más el de la anterior."""
 
+import datetime
 import hashlib
 import json
 
@@ -61,3 +62,18 @@ def roles_cambiados(antes, despues, vigilados):
 	"""(asignados, retirados) de los roles vigilados."""
 	antes, despues = set(antes) & set(vigilados), set(despues) & set(vigilados)
 	return sorted(despues - antes), sorted(antes - despues)
+
+
+SIN_COMPLETA = datetime.timedelta(days=8)  # la completa es semanal: un día de margen
+
+
+def falta_completa(ultima_completa, primera_linea, ahora):
+	"""DTE-BIT-03: más de 8 días sin una verificación completa. Una cadena más nueva que eso todavía no la necesita."""
+	desde = ultima_completa or primera_linea
+	return desde is not None and ahora - desde > SIN_COMPLETA
+
+
+def msg_bit_03(empresa, ultima_completa):
+	cuando = f"desde el {ultima_completa:%d/%m/%Y}" if ultima_completa else "nunca"
+	return (f"DTE-BIT-03: La bitácora de {empresa} no tiene una verificación completa {cuando}. La semanal se cortó o no "
+		"corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE.")

@@ -181,6 +181,10 @@
   },
   "ventaTercero": null
  },
+ "bitacora": [
+  "DTE-BIT-03: La bitácora de EMPRESA no tiene una verificación completa desde el 10/12/2026. La semanal se cortó o no corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE.",
+  "DTE-BIT-03: La bitácora de EMPRESA no tiene una verificación completa nunca. La semanal se cortó o no corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE."
+ ],
  "contingencia": {
   "agrupar": [
    [

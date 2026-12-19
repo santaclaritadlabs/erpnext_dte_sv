@@ -605,6 +605,7 @@ Ninguno de los tres resultados impide guardar el Emisor DTE ni pasar a Producci�
 </table>
 <p>La revisión completa lee la bitácora por partes (por ejemplo, de 5,000 líneas), sin cargarla entera en memoria, porque en 10 años puede tener millones de líneas. Así una línea cambiada o borrada después de su primera verificación se detecta a más tardar en una semana. Ejemplo: alguien cambia el lunes una línea del mes pasado; la revisión diaria no la vuelve a mirar, la semanal del domingo sí. Para poder restaurar la bitácora original, los respaldos del servidor deben conservarse más de 7 días (lo dice la guía de instalación).</p>
 <p>Sin archivo externo solo se recalcula la cadena: detecta una línea cambiada o borrada, pero no una cadena reescrita entera por alguien con acceso a la base de datos; ese es parte del riesgo que se acepta, y lo cubre el <a href="#resumen-diario">resumen diario de integridad</a>, si se activa. Si un hash no coincide, falta un número o la copia es distinta, aviso DTE-BIT-01 al System Manager con copia a los administradores DTE, con el número de la primera línea afectada. Cada revisión queda como una línea más.</p>
+<p><strong>Si la semanal no termina.</strong> La semanal corre en la cola <code>long</code> de Frappe, con una hora como tiempo máximo. Si se corta o no corre (por ejemplo, porque el worker de esa cola está detenido), la verificación diaria lo nota: cuando pasan más de 8 días sin una verificación completa, avisa DTE-BIT-03 al System Manager con copia a los administradores DTE. Una cadena con menos de 8 días todavía no la necesita y no avisa.</p>
 <p>«Verificar bitácora» tiene además un campo «Día»: al elegir una fecha, muestra el número y el hash de la última línea de ese día, para compararlos con el resumen diario guardado de esa fecha. La Ficha técnica del conector muestra los de los últimos 7 días.</p>
 
 <h3 id="resumen-diario">Resumen diario de integridad (opcional)</h3>
@@ -660,7 +661,7 @@ Ninguno de los tres resultados impide guardar el Emisor DTE ni pasar a Producci�
 <tr><td>DTE-JSON-01 en el trabajo de emisión, DTE-FECHA-02</td><td>Administradores DTE, System Manager y quien validó la factura.</td></tr>
 <tr><td>DTE-ENT-01 error al enviar el correo</td><td>Quien validó la factura y administradores DTE.</td></tr>
 <tr><td>DTE-RG-01 no se pudo generar la representación gráfica</td><td>Administradores DTE y System Manager.</td></tr>
-<tr><td>DTE-ARCH-01, DTE-ARCH-02, DTE-ARCH-03, DTE-BIT-01, DTE-BIT-02, DTE-HORA-01</td><td>System Manager, con copia a los administradores DTE.</td></tr>
+<tr><td>DTE-ARCH-01, DTE-ARCH-02, DTE-ARCH-03, DTE-BIT-01, DTE-BIT-02, DTE-BIT-03, DTE-HORA-01</td><td>System Manager, con copia a los administradores DTE.</td></tr>
 </tbody>
 </table>
 
@@ -691,6 +692,7 @@ Ninguno de los tres resultados impide guardar el Emisor DTE ni pasar a Producci�
 <tr><td class="c">DTE-ARCH-03</td><td>Un archivo del DTE cambió después de guardarse: no se imprime, descarga ni reenvía.</td><td>Técnico, que lo restaura desde la copia externa.</td></tr>
 <tr><td class="c">DTE-BIT-01</td><td>Cadena de la bitácora rota.</td><td>Técnico y quien decide en la empresa.</td></tr>
 <tr><td class="c">DTE-BIT-02</td><td>El resumen diario de integridad no se pudo enviar en todo el día.</td><td>Técnico.</td></tr>
+<tr><td class="c">DTE-BIT-03</td><td>Pasaron más de 8 días sin una verificación completa de la bitácora: la semanal se cortó o no corrió.</td><td>Técnico.</td></tr>
 <tr><td class="c">DTE-EMISOR-06</td><td>Cambiar el NIT de una empresa que ya emitió.</td><td>—</td></tr>
 <tr><td class="c">DTE-EMISOR-08</td><td>Color de la representación gráfica con contraste menor de 4.5:1 con el blanco. Mensaje: «Este color es muy claro para el título del DTE, que va en letra blanca. Elige uno más oscuro (contraste mínimo 4.5:1)».</td><td>Técnico.</td></tr>
 <tr><td class="c">DTE-EMISOR-07</td><td>Pasar a Producción con «Copia externa de los DTE» vacío; hay que elegir o un almacenamiento probado, o «Sin copia externa» con «Acepto este riesgo».</td><td>Técnico.</td></tr>

@@ -1,6 +1,7 @@
 """ESP-007: una factura de venta validada llega a DTE Procesado, con sus archivos, su representación gráfica, su correo y
 una bitácora que pasa la verificación. El MH se simula: ninguna prueba sale a la red."""
 
+import datetime
 import json
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -246,6 +247,18 @@ class TestPuntaAPunta(PruebaFactura):
 			order_by="creation desc, numero desc", limit=1)[0]
 		self.assertTrue(json.loads(ultima.detalle)["completa"])
 
+
+	def test_aviso_si_pasan_mas_de_8_dias_sin_verificacion_completa(self):
+		bitacora.verificacion_completa(EMPRESA)
+		asunto = {"subject": "[DTE-BIT-03] Bitácora sin verificación completa", "document_name": EMPRESA}
+		frappe.db.delete("Notification Log", asunto)
+		ahora = bitacora.ahora_sv()
+		with patch.object(bitacora, "ahora_sv", return_value=ahora + datetime.timedelta(days=7)):
+			bitacora._avisar_si_falta_completa(EMPRESA)
+		self.assertFalse(frappe.db.exists("Notification Log", asunto))
+		with patch.object(bitacora, "ahora_sv", return_value=ahora + datetime.timedelta(days=9)):
+			bitacora._avisar_si_falta_completa(EMPRESA)
+		self.assertTrue(frappe.db.exists("Notification Log", {**asunto, "email_content": ["like", "DTE-BIT-03%"]}))
 
 	def test_sin_cuenta_de_correo_saliente(self):
 		si = self.validada()
