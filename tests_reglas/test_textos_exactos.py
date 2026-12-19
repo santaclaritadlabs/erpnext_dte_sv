@@ -262,3 +262,8 @@ def test_iniciales_y_documento():
 	assert rg.iniciales("A1 Tienda, Central") == "AT"
 	assert rg.iniciales("Una,Dos") == "UD"
 	assert rg.documento_del_receptor("36", "012345678") == "012345678"
+
+
+def test_ent_01_recorta_el_motivo_a_300_caracteres():
+	texto = rg.msg_ent_01("COD", "a@b.c", "m" * 301)
+	assert "m" * 300 + "." in texto and "m" * 301 not in texto

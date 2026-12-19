@@ -20,3 +20,16 @@ jobs:
       - run: pip install ruff==0.16.9 "pytest~=9.0" cryptography jsonschema
       - run: ruff check .
       - run: python -m pytest
+
+  # Pruebas de mutación de reglas/: cada cambio pequeño al código de las reglas debe hacer fallar alguna prueba.
+  mutacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install "mutmut~=3.10" "pytest~=9.0" cryptography jsonschema
+      - run: mutmut run
+      - run: python tests_calidad/revisar_mutantes.py
