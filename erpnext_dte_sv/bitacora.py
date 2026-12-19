@@ -182,10 +182,16 @@ def verificacion_diaria():
 
 
 def verificacion_semanal():
-	"""La cadena completa: detecta una línea cambiada después de su primera verificación."""
+	"""La cadena completa: detecta una línea cambiada después de su primera verificación. El programador la corre en la
+	cola default con 300 s; cada empresa va a su propio trabajo en la cola long, como la revisión pedida a mano."""
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
-		verificar_todo(empresa, usuario="Conector", completa=True)
-		frappe.db.commit()
+		frappe.enqueue("erpnext_dte_sv.bitacora.verificacion_completa", queue="long", timeout=3600,
+			job_id=f"dte-verificar-semanal-{empresa}", deduplicate=True, empresa=empresa)
+
+
+def verificacion_completa(empresa):
+	verificar_todo(empresa, usuario="Conector", completa=True)
+	frappe.db.commit()
 
 
 # --- Lo que se anota sin que lo pida el trabajo de emisión ---
