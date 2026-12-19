@@ -36,6 +36,8 @@ SIN_REVISION = datetime.timedelta(minutes=15)
 MAX_POR_EVENTO = 1000  # Anexo V, campo 34
 MAX_POR_LOTE = 100  # MT 3.4
 VERSION_EVENTO = 4
+MODELO_DIFERIDO = 2  # CAT-003
+TRANSMISION_POR_CONTINGENCIA = 2  # CAT-004
 VERSION_LOTE = 2
 # Código que el MH nunca recibió: la prueba de conexión lo consulta; cualquier respuesta reconocible = el MH responde.
 CODIGO_DE_PRUEBA = "5A0C0C0E-0000-4000-8000-00000000C0DE"
@@ -74,7 +76,7 @@ def tiempo_hasta_contingencia(espera):
 
 def campos(tipo, motivo):
 	"""Los cuatro campos de un DTE en contingencia (Anexo IV): motivoContin solo con el tipo 5."""
-	return {"tipoModelo": 2, "tipoOperacion": 2, "tipoContingencia": int(tipo),
+	return {"tipoModelo": MODELO_DIFERIDO, "tipoOperacion": TRANSMISION_POR_CONTINGENCIA, "tipoContingencia": int(tipo),
 		"motivoContin": motivo if int(tipo) == TIPO_OTRO else None}
 
 

@@ -16,6 +16,9 @@ EXPLICACIONES = json.loads((Path(__file__).parent.parent / "esquemas" / "explica
 SIN_EXPLICACION = "El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte."
 PLAZO_CORRECCION = datetime.timedelta(hours=24)
 DESFASE_RELOJ = datetime.timedelta(minutes=20)
+TIEMPO_DE_EMISION = 300  # segundos que puede durar el trabajo de emisión de un DTE
+REVISION_CADA = 5  # minutos entre revisiones del planificador (hooks.py)
+ESPERA_DEL_SELLO_EN_CAJA = 15  # segundos; el mismo valor está en public/js/punto_de_venta.js
 CODIGO_DUPLICADO = "004"
 
 

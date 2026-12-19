@@ -430,7 +430,8 @@ def revisar_certificados():
 # --- Servicios del MH con el token del emisor ---
 
 
-ESPERA_POR_OMISION = 8  # segundos
+ESPERA_POR_OMISION = 8  # segundos; también es la mínima
+ESPERA_MAXIMA = 60
 
 
 def _sesion():
