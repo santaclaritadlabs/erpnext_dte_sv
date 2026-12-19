@@ -90,7 +90,7 @@ def tipo_y_motivo(nombre):
 
 def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, quien=None, hasta=None,
 	intento_fallido=None):
-	"""Inicia la contingencia, o devuelve la Activa si ya hay una: solo una por emisor y ambiente."""
+	"""Inicia la contingencia, o devuelve la Activa si ya hay una: solo una por emisor y ambiente. Hace commit."""
 	frappe.db.get_value(EMISOR, empresa, "name", for_update=True)  # una sola a la vez
 	existente = activa(empresa, ambiente)
 	if existente:
@@ -112,7 +112,7 @@ def iniciar(empresa, ambiente, inicio, tipo=rc.TIPO_AUTOMATICO, motivo=None, qui
 
 def _anotar_error(tipo, empresa, dte, detalle):
 	"""Un error que se repite en cada revisión (credenciales rechazadas, MH sin responder) se anota al empezar, no cada
-	5 minutos: si la última línea del DTE ya es ese mismo error, no se agrega otra."""
+	5 minutos: si la última línea del DTE ya es ese mismo error, no se agrega otra. Hace commit."""
 	ultima = frappe.get_all("Bitacora DTE", filters={"dte": dte}, fields=["tipo", "resultado"], order_by="numero desc",
 		limit=1)
 	if ultima and (ultima[0].tipo, ultima[0].resultado) == (tipo, "Error"):
@@ -128,7 +128,7 @@ def _intento(nombre, servicio, error):
 
 
 def terminar(nombre, usuario=registro.CONECTOR, tipo_linea="Contingencia terminada"):
-	"""Registra el fin bajo el mismo bloqueo que la emisión: desde aquí ninguna venta se emite en contingencia."""
+	"""Registra el fin bajo el mismo bloqueo que la emisión: desde aquí ninguna venta se emite en contingencia. Hace commit."""
 	c = frappe.db.get_value(CT, {"name": nombre, "estado": rc.ACTIVA}, ["name", "empresa", "inicio"], as_dict=True,
 		for_update=True)
 	if not c:
@@ -163,7 +163,7 @@ def _primer_envio(nombre):
 
 def reintentar(nombre):
 	"""Trabajo de reintentos: pausa de 10 s y consulta; si el MH no lo tiene, reenvía el mismo archivo firmado, hasta tres
-	envíos en total; si aun así no hay respuesta, pasa a contingencia."""
+	envíos en total; si aun así no hay respuesta, pasa a contingencia. Hace commit."""
 	for _ in range(2 * rc.MAX_ENVIOS):  # tope de vueltas: cada vuelta consulta y, como mucho, reenvía una vez
 		dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "tipo_dte", "envios", "rechazo_004", "clase"],
 			as_dict=True)
@@ -215,7 +215,7 @@ def _a_contingencia(nombre):
 
 def regenerar(nombre, cont):
 	"""RNF-023: una sola vez, desde el documento firmado original, cambiando solo los cuatro campos de contingencia.
-	El original se conserva: puede que el MH sí lo haya recibido."""
+	El original se conserva: puede que el MH sí lo haya recibido. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente"], as_dict=True, for_update=True)
 	if dte.estado != TRANSMITIENDO or conservacion.existe(nombre, f"{nombre}-contingencia.jws"):
 		return
@@ -277,7 +277,7 @@ def avisar_sin_responsable():
 
 def revisar():
 	"""Cada 5 minutos (entre 4 y 8 por el programador de Frappe): envíos interrumpidos, 004 por confirmar, prueba de
-	conexión, plazos y regularización de cada contingencia abierta."""
+	conexión, plazos y regularización de cada contingencia abierta. Hace commit."""
 	frappe.db.set_global(ULTIMA_REVISION, str(ahora_sv()))
 	frappe.db.commit()
 	limite = now_datetime() - rc.INTERRUMPIDO
@@ -349,7 +349,7 @@ def _prueba(empresa, ambiente):
 
 
 def _probar(nombre):
-	"""Prueba de conexión de una contingencia Activa (NCT 13.2.1; RF-131)."""
+	"""Prueba de conexión de una contingencia Activa (NCT 13.2.1; RF-131). Hace commit."""
 	c = frappe.db.get_value(CT, nombre, ["empresa", "ambiente", "como", "hasta", "inicio", "ultimo_recordatorio", "avisos"],
 		as_dict=True)
 	ahora = ahora_sv()
@@ -407,7 +407,7 @@ def _dtes(nombre, **filtros):
 
 def _plazos(nombre):
 	"""Avisos a las 6 horas y detención al vencer: por contingencia para los DTE sin evento sellado, por evento para la
-	corrección y los lotes. Nada se envía fuera de plazo; los DTE detenidos llevan la marca «Transmisión detenida»."""
+	corrección y los lotes. Nada se envía fuera de plazo; los DTE detenidos llevan la marca «Transmisión detenida». Hace commit."""
 	c = frappe.db.get_value(CT, nombre, ["evento_hasta", "prorroga_hasta"], as_dict=True)
 	ahora, prorroga = ahora_sv(), _hora_sv(c.prorroga_hasta)
 	eventos = [(e.name, e.estado, _hora_sv(e.corregir_hasta), _hora_sv(e.lotes_hasta)) for e in _eventos(nombre)]
@@ -460,7 +460,7 @@ def _actualizar_estado(nombre, detenida=None):
 
 
 def regularizar(nombre):
-	"""Consulta previa, eventos, lotes y su consulta, en ese orden. La revisión periódica lo retoma si se interrumpe."""
+	"""Consulta previa, eventos, lotes y su consulta, en ese orden. La revisión periódica lo retoma si se interrumpe. Hace commit."""
 	c = frappe.db.get_value(CT, nombre, ["estado", "informe_requerido", "informe_fecha"], as_dict=True)
 	if c.estado not in (rc.ENVIANDO, rc.EVENTO_RECHAZADO, rc.DETENIDA):
 		return
@@ -489,6 +489,7 @@ def _consulta_previa(nombre):
 
 
 def _enviar_eventos(nombre, detenidos):
+	"""Reenvía los eventos sin respuesta y crea los que faltan. Hace commit antes de cada envío."""
 	for e in _eventos(nombre, estado=TRANSMITIENDO):  # sin respuesta: se reenvía el mismo evento firmado
 		if not rc.vencido(_hora_sv(frappe.db.get_value(CT, nombre, "evento_hasta")),
 				ahora_sv(), _hora_sv(frappe.db.get_value(CT, nombre, "prorroga_hasta"))):
@@ -550,7 +551,7 @@ def _armar_evento(nombre, pdv, codigos, codigo):
 
 
 def crear_evento(nombre, pdv, codigos):
-	"""Un evento por punto de venta (RF-132), guardado como registro DTE de tipo «Evento de Contingencia» (D2)."""
+	"""Un evento por punto de venta (RF-132), guardado como registro DTE de tipo «Evento de Contingencia» (D2). Hace commit."""
 	codigo = str(uuid.uuid4()).upper()
 	try:
 		c, establecimiento, documento = _armar_evento(nombre, pdv, codigos, codigo)
@@ -578,7 +579,7 @@ def crear_evento(nombre, pdv, codigos):
 
 def transmitir_evento(codigo):
 	"""POST /fesv/contingencia (MT 4.4). Se clasifica por estado, no por HTTP. Un evento sin respuesta nunca se consulta,
-	nunca inicia una contingencia y nunca se regenera: la revisión lo reenvía."""
+	nunca inicia una contingencia y nunca se regenera: la revisión lo reenvía. Hace commit."""
 	ev = frappe.db.get_value(DT, codigo, ["empresa", "ambiente", "documento", "envios"], as_dict=True)
 	nit = lectura.solo_digitos(frappe.db.get_value("Company", ev.empresa, "tax_id"))
 	firmado = conservacion.leer(codigo, f"{codigo}.jws").decode()
@@ -637,6 +638,7 @@ def _enviar_lotes(nombre, detenidos):
 
 
 def enviar_lote(nombre, evento, codigos):
+	"""Envía al MH un lote con los DTE de un evento sellado y guarda su respuesta. Hace commit antes y después del envío."""
 	c = frappe.db.get_value(CT, nombre, ["empresa", "ambiente"], as_dict=True)
 	id_envio = str(uuid.uuid4()).upper()
 	documentos = [conservacion.leer(d, registro.jws_vigente(d)).decode() for d in codigos]
@@ -682,6 +684,7 @@ def _escribir_lote(nombre, **valores):
 
 
 def _consultar_lotes(nombre):
+	"""Marca como sin respuesta los lotes que se quedaron en «Enviado» y consulta los que toca. Hace commit."""
 	ahora = now_datetime()
 	# Un lote que sigue «Enviado» a los 10 minutos: el trabajo se cortó antes de la respuesta (reinicio, despliegue).
 	for l in frappe.get_all(LT, filters={"contingencia": nombre, "estado": rc.LOTE_ENVIADO,
@@ -702,6 +705,7 @@ def _resultado(d, r):
 
 
 def consultar_lote(lote):
+	"""Consulta un lote en el MH, o cada DTE si el lote no tuvo respuesta, y guarda los resultados. Hace commit."""
 	l = frappe.db.get_value(LT, lote, ["name", "estado", "codigo_lote", "evento", "envio", "contingencia", "id_envio"],
 		as_dict=True)
 	c = frappe.db.get_value(CT, l.contingencia, ["empresa", "ambiente"], as_dict=True)
@@ -788,6 +792,7 @@ def terminar_contingencia(nombre):
 
 @frappe.whitelist(methods=["POST"])
 def cambiar_hasta(nombre, hasta=None):
+	"""Botón «Cambiar hasta» de una contingencia manual Activa. Hace commit."""
 	_solo_roles(nombre)
 	c = frappe.db.get_value(CT, nombre, ["como", "estado", "empresa", "hasta"], as_dict=True)
 	if (c.como, c.estado) != ("Manual", rc.ACTIVA):
@@ -815,6 +820,7 @@ def _adjuntar(url, nombre):
 
 @frappe.whitelist(methods=["POST"])
 def confirmar_informe(nombre, fecha, comprobante):
+	"""Botón que registra la presentación del informe técnico y reanuda la regularización. Hace commit."""
 	_solo_roles(nombre)
 	c = frappe.db.get_value(CT, nombre, ["estado", "empresa", "inicio"], as_dict=True)
 	if c.estado != rc.ESPERANDO_INFORME:
@@ -831,7 +837,7 @@ def confirmar_informe(nombre, fecha, comprobante):
 
 @frappe.whitelist(methods=["POST"])
 def enviar_evento_de_nuevo(evento):
-	"""El dato corregido entra en el evento, con el mismo código de generación (NCT 10, PMH-28)."""
+	"""El dato corregido entra en el evento, con el mismo código de generación (NCT 10, PMH-28). Hace commit."""
 	ev = frappe.db.get_value(DT, evento, ["clase", "estado", "documento", "punto_de_venta", "empresa", "corregir_hasta"],
 		as_dict=True)
 	if not ev:
@@ -866,6 +872,7 @@ def enviar_evento_de_nuevo(evento):
 
 @frappe.whitelist(methods=["POST"])
 def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
+	"""Botón que registra la prórroga concedida y reanuda la regularización. Hace commit."""
 	_solo_roles(nombre)
 	c = frappe.db.get_value(CT, nombre, ["estado", "empresa"], as_dict=True)
 	if c.estado != rc.DETENIDA:
@@ -893,6 +900,7 @@ def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
 
 @frappe.whitelist(methods=["POST"])
 def enviar_lotes_pendientes(nombre):
+	"""Botón que reanuda el envío de los lotes detenidos. Hace commit."""
 	_solo_roles(nombre)
 	if not cint(frappe.db.get_value(CT, nombre, "lotes_detenidos")):
 		frappe.throw("No hay lotes detenidos en esta contingencia.")

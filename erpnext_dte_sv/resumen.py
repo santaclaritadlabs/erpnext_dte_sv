@@ -51,7 +51,7 @@ def contenido(empresa, dia, verificacion):
 
 def enviar_resumenes():
 	"""Cada hora: desde las 06:00 (hora de El Salvador), envía el resumen del día anterior a cada emisor que lo tiene
-	activo y aún no lo envió. Si a las 23:00 no salió, avisa DTE-BIT-02."""
+	activo y aún no lo envió. Si a las 23:00 no salió, avisa DTE-BIT-02. Hace commit."""
 	ahora = ahora_sv()
 	if ahora.hour < HORA:
 		return
