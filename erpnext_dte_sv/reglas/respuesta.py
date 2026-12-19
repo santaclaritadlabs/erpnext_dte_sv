@@ -63,6 +63,12 @@ def _rutas(texto):
 	return rutas or ([inicio.group(1)] if inicio else [])
 
 
+def se_puede_reutilizar(codigo_msg, descripcion):
+	"""Una corrección conserva el código y el número del rechazado, salvo que el MH ya tenga uno de los dos (004)."""
+	texto = (descripcion or "").upper()
+	return str(codigo_msg) != CODIGO_DUPLICADO and not ("EXISTE" in texto and ("CODIGO" in texto or "NUMEROCONTROL" in texto))
+
+
 def explicar(texto, codigo, etiqueta):
 	"""(campo en palabras de quien factura, explicación). etiqueta(ruta) traduce la ruta."""
 	rutas = _rutas(texto)

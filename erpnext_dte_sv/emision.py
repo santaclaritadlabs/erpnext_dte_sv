@@ -100,6 +100,11 @@ def antes_de_validar(inv):
 	dias = fe.dias_de_plazo(getdate(inv.posting_date), lectura.vencimiento(inv))
 	datos.error(fe.error_pagos(condicion, lectura.total_factura(inv), lectura.saldo(inv), dias,
 		lectura.D(inv.get("base_write_off_amount"))))
+	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06).
+	(receptor, _), agente = lectura.receptor(inv)
+	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if _es_fila_de_retencion(t))
+	datos.error(fe.error_receptor(lectura.total_factura(inv) + retenido, receptor, inv.customer_name))
+	datos.error(fe.error_agente_sin_documento(agente, receptor, inv.customer_name))
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	documento, contenido, avisos = armar(inv, identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
 		inv.company, inv.dte_establecimiento, inv.dte_punto_venta)
@@ -107,8 +112,6 @@ def antes_de_validar(inv):
 	inv.flags.dte_documento_validado = contenido.decode()
 	r = documento["resumen"]
 	datos.error(fe.error_receptor(r["montoTotalOperacion"], documento["receptor"], inv.customer_name))
-	agente = frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")
-	datos.error(fe.error_agente_sin_documento(agente, documento["receptor"], inv.customer_name))
 	for aviso in avisos:
 		datos.aviso(aviso)
 
@@ -122,8 +125,9 @@ def _es_fila_de_retencion(t):
 
 def poner_retencion(inv):
 	"""Fila de retención del 1 % (RF-031): la pone, cambia o quita el conector al guardar, con la misma regla pura
-	del JSON, y ERPNext recalcula los totales con la fila ya puesta. No se toca en una factura ya registrada."""
-	if inv.docstatus != 0:
+	del JSON, y ERPNext recalcula los totales con la fila ya puesta. No se toca en una factura ya registrada; sí en una
+	que llega validada en un solo paso por la API (nueva con docstatus 1)."""
+	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	if not inv.get("taxes"):
 		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
@@ -194,8 +198,8 @@ def _rechazado_reutilizable(inv, ahora):
 		inv.dte_tipo_dte, inv.dte_establecimiento, inv.dte_punto_venta)
 	vigente = previo.corregir_hasta and get_datetime(previo.corregir_hasta) >= ahora
 	mismo_ano = getdate(previo.fecha_emision).year == getdate(inv.posting_date).year
-	codigo_existe = "CODIGO" in (previo.descripcion_msg or "").upper() and "EXISTE" in (previo.descripcion_msg or "").upper()
-	return (previo if mismos and vigente and mismo_ano and not codigo_existe else None), previo
+	unico = resp.se_puede_reutilizar(previo.codigo_msg, previo.descripcion_msg)
+	return (previo if mismos and vigente and mismo_ano and unico else None), previo
 
 
 def al_validar(inv):
@@ -207,7 +211,8 @@ def al_validar(inv):
 		anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
 		escribir(nombre, estado=PENDIENTE, documento=inv.name, facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
 			fecha_emision=getdate(inv.posting_date), hora_emision=ahora.strftime("%H:%M:%S"), validado_por=frappe.session.user,
-			situacion="Corrección pendiente de transmitir.", motivo_espera=None, documento_validado=_copia(inv))
+			situacion="Corrección pendiente de transmitir.", motivo_espera=None, documento_validado=_copia(inv),
+			correo_receptor=inv.get("contact_email"), receptor=inv.customer_name)
 		bitacora.anotar("Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from})
 	else:
 		nombre = crear(inv, ahora)
@@ -578,8 +583,11 @@ def _observaciones(nombre, filas):
 
 def despues_del_sello(nombre):
 	"""Paso 11: representación gráfica y entrega, y copia externa, en trabajos aparte."""
-	frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
-		deduplicate=True, nombre=nombre)
+	try:
+		frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
+			deduplicate=True, nombre=nombre)
+	except Exception:
+		frappe.log_error(f"DTE {nombre}: no se pudo encolar la entrega")  # la retoma entrega.reintentar_representaciones
 	tipo, doc, usuario = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento", "validado_por"])
 	frappe.publish_realtime("dte_sellado", {"dte": nombre, "factura": doc, "doctype": tipo}, user=usuario)
 

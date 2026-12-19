@@ -191,3 +191,13 @@ def test_copia_no_altera_el_documento():
 	antes = copy.deepcopy(d)
 	problemas(d)
 	assert d == antes
+
+
+def test_correccion_no_reutiliza_si_el_mh_ya_tiene_el_codigo_o_el_numero():
+	assert respuesta.se_puede_reutilizar("096", "[receptor.numDocumento] VALOR NO VALIDO")
+	assert not respuesta.se_puede_reutilizar("004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")
+	assert respuesta.se_puede_reutilizar(None, None)
+	assert not respuesta.se_puede_reutilizar("020", "[identificacion.codigoGeneracion] CODIGO YA EXISTE")
+	assert not respuesta.se_puede_reutilizar("020", "NUMEROCONTROL YA EXISTE")
+	assert respuesta.se_puede_reutilizar("020", "CODIGO DE ACTIVIDAD INVALIDO")
+	assert respuesta.se_puede_reutilizar("020", "YA EXISTE")
