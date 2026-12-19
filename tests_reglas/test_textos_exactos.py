@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from erpnext_dte_sv.reglas import archivo, fe, respuesta, validacion
+from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import doc, l
@@ -134,6 +135,29 @@ def salidas():
 			("COMPLIANCE", datetime.date(2038, 2, 28), datetime.date(2028, 2, 29)))],
 		"color": [archivo.error_color(c) for c in ("#2f3338", "#2F333", "#FFFF00", "#767676")],
 		"contraste": [round(archivo.contraste_con_blanco(c), 4) for c in ("#0A0A0A", "#0B0B0B", "#808080")],
+	}
+	ahora = datetime.datetime(2026, 12, 18, 14, 5)
+	s["contingencia"] = {
+		"situacion": {e: rc.situacion_contingencia(e, ahora) for e in (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO,
+			rc.EVENTO_RECHAZADO, rc.DETENIDA, rc.CERRADA)},
+		"situacion_dte": rc.SITUACION_DTE,
+		"notas": [rc.NOTA_SIN_SELLO, rc.nota_con_sello(HOY), rc.NOTA_ORIGINAL_VALIDO],
+		"mensajes": [rc.msg_cont_01("CONT-1", ahora, 1), rc.msg_cont_01("CONT-1", ahora, 5, "Ana"), rc.msg_cont_02("CONT-1"),
+			rc.msg_cont_03("CONT-1", "EV", ["a", "b"], ahora), rc.msg_cont_04("CONT-1", "el evento", ahora),
+			rc.msg_cont_05("CONT-1", "el evento"), rc.msg_cont_06("COD", None, "m"), rc.msg_cont_06("COD", "NUM", "m"),
+			rc.msg_cont_07("COD"), rc.msg_cont_08("CONT-1"), rc.msg_cont_09(["E1", "E2"]), rc.msg_cont_10("L", "m"),
+			rc.msg_cont_11("CONT-1"), rc.msg_cont_12(ahora), rc.msg_cont_12(None)],
+		"manual": [rc.error_contingencia_manual(*x) for x in ((None, None, None, ahora), (9, None, None, ahora),
+			(5, None, None, ahora), (5, "  corto  ", None, ahora), (5, "x" * 501, None, ahora), (5, "x" * 10, None, ahora),
+			(2, None, ahora, ahora), (2, None, ahora + datetime.timedelta(minutes=1), ahora))],
+		"responsable": [rc.error_responsable(*x) for x in (("13", None), ("13", " "), ("13", "01234567-8"),
+			("13", "012345678"), ("36", "0614-010100-123-4"), ("36", "06140101001234"), ("03", "A" * 26), ("03", "A" * 25))],
+		"numero": [rc.numero_responsable(x) for x in ("  P 123  ", None)],
+		"agrupar": rc.agrupar([("P2", ahora, "C"), ("P1", ahora, "B"), ("P1", ahora - datetime.timedelta(1), "Z"),
+			("P1", ahora, "A")]),
+		"evento": [rc.ya_lo_tenia({"mensaje": "Ya existe envento para codigo generacion: ab-1"}, "AB-1"),
+			rc.ya_lo_tenia({"mensaje": "Ya existe", "observaciones": ["otro AB-2"]}, "AB-1"),
+			rc.observaciones_evento({"mensaje": "M", "observaciones": [" ", "O", 3]}), rc.observaciones_evento("texto")],
 	}
 	return s
 
