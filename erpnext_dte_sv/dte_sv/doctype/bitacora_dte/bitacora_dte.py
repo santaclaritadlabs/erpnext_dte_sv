@@ -10,3 +10,8 @@ class BitacoraDTE(Document):
 
 	def on_trash(self):
 		frappe.throw(MSG, frappe.PermissionError)
+
+
+def on_doctype_update():
+	# La verificación lee la cadena por número en partes: sin este índice, cada parte recorre toda la tabla.
+	frappe.db.add_index("Bitacora DTE", ["cadena", "numero"])
