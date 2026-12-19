@@ -83,11 +83,20 @@ def reglas(documento, catalogos):
 	for parte in ("emisor", "receptor"):
 		d = documento.get(parte) or {}
 		if d.get("codActividad") and d["codActividad"] not in catalogos["actividades"]:
-			p.append((f"{parte}.codActividad", f"el código {d['codActividad']} no está en el catálogo de actividades"))
+			p.append(
+				(
+					f"{parte}.codActividad",
+					f"el código {d['codActividad']} no está en el catálogo de actividades",
+				)
+			)
 		dir_ = d.get("direccion")
 		if dir_ and (dir_["departamento"], dir_["municipio"], dir_["distrito"]) not in catalogos["distritos"]:
-			p.append((f"{parte}.direccion.distrito", "el distrito no pertenece al municipio o el municipio no pertenece "
-				"al departamento"))
+			p.append(
+				(
+					f"{parte}.direccion.distrito",
+					"el distrito no pertenece al municipio o el municipio no pertenece al departamento",
+				)
+			)
 	rec = documento.get("receptor") or {}
 	if rec.get("tipoDocumento") and rec["tipoDocumento"] not in catalogos["documentos"]:
 		p.append(("receptor.tipoDocumento", f"el código {rec['tipoDocumento']} no está en el catálogo"))
@@ -106,7 +115,11 @@ def reglas(documento, catalogos):
 
 	r = documento["resumen"]
 	cuerpo = documento["cuerpoDocumento"]
-	for total, campo in (("totalNoSuj", "ventaNoSuj"), ("totalExenta", "ventaExenta"), ("totalGravada", "ventaGravada")):
+	for total, campo in (
+		("totalNoSuj", "ventaNoSuj"),
+		("totalExenta", "ventaExenta"),
+		("totalGravada", "ventaGravada"),
+	):
 		if not _cerca(r[total], sum(c[campo] for c in cuerpo)):
 			p.append((f"resumen.{total}", "no es la suma de las líneas"))
 	if not _cerca(r["subTotalVentas"], r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"]):
@@ -125,7 +138,12 @@ def reglas(documento, catalogos):
 	condicion = str(r["condicionOperacion"])
 	for i, pago in enumerate(r.get("pagos") or []):
 		if pago["codigo"] and pago["codigo"] not in catalogos["formas_pago"]:
-			p.append((f"resumen.pagos.{i}.codigo", f"el código {pago['codigo']} no está en el catálogo de formas de pago"))
+			p.append(
+				(
+					f"resumen.pagos.{i}.codigo",
+					f"el código {pago['codigo']} no está en el catálogo de formas de pago",
+				)
+			)
 	if condicion in (CONTADO, OTRO) and r.get("pagos") is not None:
 		if not _cerca(sum(x["montoPago"] for x in r["pagos"]), r["totalPagar"]):
 			p.append(("resumen.pagos", "los pagos no suman el total a pagar"))

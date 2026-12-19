@@ -44,7 +44,11 @@ class TestCMP02Campos(PruebaDTE):
 		self.assertEqual(set(opciones) & {"Sales Invoice", "POS Invoice"}, {"Sales Invoice", "POS Invoice"})
 
 	def test_campos_agregados_instalados(self):
-		esperados = {**campos_de_erpnext(), **campos_de_documento("Sales Invoice"), **campos_de_documento("POS Invoice")}
+		esperados = {
+			**campos_de_erpnext(),
+			**campos_de_documento("Sales Invoice"),
+			**campos_de_documento("POS Invoice"),
+		}
 		for dt, campos in esperados.items():
 			for c in campos:
 				self.assertTrue(frappe.get_meta(dt).has_field(c["fieldname"]), f"{dt}.{c['fieldname']}")

@@ -5,7 +5,13 @@ from erpnext_dte_sv.reglas.estados import CONTINGENCIA, PENDIENTE, PROCESADO, RE
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 
 IMPRIMIR, REENVIAR, EMITIR_AHORA, CONSULTAR, ENVIAR_EVENTO, REGENERAR = (
-	"imprimir", "reenviar", "emitir_ahora", "consultar", "enviar_evento", "regenerar")
+	"imprimir",
+	"reenviar",
+	"emitir_ahora",
+	"consultar",
+	"enviar_evento",
+	"regenerar",
+)
 
 
 def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False):

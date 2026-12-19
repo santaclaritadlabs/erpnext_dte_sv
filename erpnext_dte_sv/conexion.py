@@ -92,8 +92,12 @@ def llave_de_datos(doc, cfg=None):
 	if doc.proteccion == prot.VARIABLE:
 		return prot.llave_de_variable(os.environ.get(prot.VARIABLE_DE_ENTORNO), doc.huella_llave, doc.empresa)
 	if not doc.llave_de_datos_cifrada:
-		raise prot.LlaveNoDisponible(prot.msg_llave_03(doc.proteccion, doc.empresa, "falta la llave de datos cifrada"))
-	return llaves.descifrar(doc.proteccion, cfg or config_servicio(doc), doc.empresa, doc.llave_de_datos_cifrada)
+		raise prot.LlaveNoDisponible(
+			prot.msg_llave_03(doc.proteccion, doc.empresa, "falta la llave de datos cifrada")
+		)
+	return llaves.descifrar(
+		doc.proteccion, cfg or config_servicio(doc), doc.empresa, doc.llave_de_datos_cifrada
+	)
 
 
 def leer(nombre, campo, llave, empresa):
@@ -113,7 +117,9 @@ def borrar_token(nombre, ambiente):
 # --- Estado y avisos ---
 
 
-def _registrar(nombre, ambiente, estado, aviso=None, destinatarios=datos.administradores_y_tecnicos, **valores):
+def _registrar(
+	nombre, ambiente, estado, aviso=None, destinatarios=datos.administradores_y_tecnicos, **valores
+):
 	"""Escribe el estado de la conexión y avisa una vez por cada cambio de estado. Si la transacción de quien
 	llama se deshace, se vuelve a escribir y se confirma: el estado y el aviso no se pierden. Hace commit."""
 
@@ -252,7 +258,9 @@ def _token(doc, ambiente, llave, nuevo=False):
 			frappe.db.commit()
 			_fallar(bloqueo)
 	usuario = datos.nit(doc.empresa)
-	http, cuerpo = _pedir(ambiente, usuario, leer(doc.name, "contrasena_api" + sufijo(ambiente), llave, doc.empresa))
+	http, cuerpo = _pedir(
+		ambiente, usuario, leer(doc.name, "contrasena_api" + sufijo(ambiente), llave, doc.empresa)
+	)
 	salida, token, codigo, mensaje = auth.clasificar(http, cuerpo)
 	mensaje = escape_html(mensaje)  # el texto del MH va a avisos y errores, que muestran HTML
 	fecha = _ahora_texto()
@@ -262,8 +270,12 @@ def _token(doc, ambiente, llave, nuevo=False):
 		local = datetime.datetime.fromtimestamp(vence, ZoneInfo(get_system_timezone())).replace(tzinfo=None)
 		guardar(doc.name, f"token_{a}", token, llave)
 		estado = f"Conectado: token vigente hasta {format_datetime(local, 'dd/MM/yyyy HH:mm')}"
-		frappe.db.set_value(DT, doc.name, {f"token_vence_{a}": local, f"bloqueo_{a}": None, f"estado_{a}": estado},
-			update_modified=False)
+		frappe.db.set_value(
+			DT,
+			doc.name,
+			{f"token_vence_{a}": local, f"bloqueo_{a}": None, f"estado_{a}": estado},
+			update_modified=False,
+		)
 		frappe.db.commit()
 		return token
 	if salida == auth.SIN_RESPUESTA:
@@ -273,11 +285,21 @@ def _token(doc, ambiente, llave, nuevo=False):
 		_fallar(auth.mensaje_sin_respuesta(doc.empresa), SinRespuestaMH)
 	if salida == auth.PETICION_INVALIDA:
 		texto = auth.mensaje_peticion_invalida(codigo, mensaje)
-		_registrar(doc.name, ambiente, f"Petición rechazada por el MH el {fecha}: error del conector (DTE-MH-05)", texto)
+		_registrar(
+			doc.name,
+			ambiente,
+			f"Petición rechazada por el MH el {fecha}: error del conector (DTE-MH-05)",
+			texto,
+		)
 		frappe.db.commit()
 		_fallar(texto)
 	texto = auth.mensaje_de_rechazo(
-		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")), doc.empresa, ambiente, fecha, mensaje, texto_usuarios()
+		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")),
+		doc.empresa,
+		ambiente,
+		fecha,
+		mensaje,
+		texto_usuarios(),
 	)
 	borrar_token(doc.name, ambiente)  # el bloqueo vale también contra un token guardado
 	# El estado es un campo de 140 caracteres; el mensaje completo va en el bloqueo y en el aviso.
@@ -302,8 +324,12 @@ def _pedir(ambiente, usuario, contrasena):
 	sesion = requests.Session()
 	sesion.mount("https://", _TLS12())
 	try:
-		r = sesion.post(auth.url(ambiente), data={"user": usuario, "pwd": contrasena or ""},
-			headers={"User-Agent": AGENTE}, timeout=ESPERA_MH)
+		r = sesion.post(
+			auth.url(ambiente),
+			data={"user": usuario, "pwd": contrasena or ""},
+			headers={"User-Agent": AGENTE},
+			timeout=ESPERA_MH,
+		)
 	except requests.RequestException:
 		return None, None
 	try:
@@ -322,12 +348,16 @@ def probar_conexion(empresa, ambiente):
 	frappe.has_permission(DT, "read", empresa, throw=True)
 	if ambiente not in auth.URLS:
 		frappe.throw("Elige Pruebas o Producción.")
-	frappe.enqueue(_probar_y_publicar, queue="short", empresa=empresa, ambiente=ambiente, usuario=frappe.session.user)
+	frappe.enqueue(
+		_probar_y_publicar, queue="short", empresa=empresa, ambiente=ambiente, usuario=frappe.session.user
+	)
 
 
 def _probar_y_publicar(empresa, ambiente, usuario):
 	pasos = probar(empresa, ambiente)
-	frappe.publish_realtime("dte_prueba_conexion", {"empresa": empresa, "ambiente": ambiente, "pasos": pasos}, user=usuario)
+	frappe.publish_realtime(
+		"dte_prueba_conexion", {"empresa": empresa, "ambiente": ambiente, "pasos": pasos}, user=usuario
+	)
 
 
 def probar(empresa, ambiente):
@@ -339,8 +369,11 @@ def probar(empresa, ambiente):
 		valores["cert"], valores["privada"] = _certificado(doc, ambiente, valores["llave"])
 
 	def firma_de_prueba():
-		publica = serialization.load_der_public_key(valores["cert"].llave_publica) if valores["cert"].llave_publica \
+		publica = (
+			serialization.load_der_public_key(valores["cert"].llave_publica)
+			if valores["cert"].llave_publica
 			else valores["privada"].public_key()
+		)
 		if not firma.verificar(publica, firma.firmar(valores["privada"], DOCUMENTO_DE_PRUEBA)):
 			_fallar(firma.MSG_CERT_03)
 
@@ -389,9 +422,17 @@ def descartar_credenciales(empresa):
 		for campo in ("contrasena_api", "contrasena_llave", "certificado"):
 			remove_encrypted_password(DT, doc.name, campo + s)
 		borrar_token(doc.name, ambiente)
-		valores.update({"contrasena_api" + s: None, "contrasena_llave" + s: None, "certificado_cargado" + s: None,
-			f"certificado_vence_{a}": None, f"aviso_vencimiento_{a}": None, f"bloqueo_{a}": None,
-			f"estado_{a}": ESTADO_SIN_PROBAR})
+		valores.update(
+			{
+				"contrasena_api" + s: None,
+				"contrasena_llave" + s: None,
+				"certificado_cargado" + s: None,
+				f"certificado_vence_{a}": None,
+				f"aviso_vencimiento_{a}": None,
+				f"bloqueo_{a}": None,
+				f"estado_{a}": ESTADO_SIN_PROBAR,
+			}
+		)
 	frappe.db.set_value(DT, doc.name, valores, update_modified=False)
 	texto = prot.aviso_credenciales_descartadas(get_fullname(), doc.empresa)
 	doc.add_comment("Info", texto)
@@ -412,13 +453,26 @@ def get_password(doctype, name, fieldname="password"):
 def revisar_certificados():
 	"""Trabajo diario: avisa a los 30, 15, 7 y 1 días, una vez en cada umbral, y al vencer."""
 	for doc in frappe.get_all(DT, filters={"activo": 1}, pluck="name"):
-		em = frappe.db.get_value(DT, doc, ["name", "ambiente", "certificado_vence_pruebas",
-			"certificado_vence_produccion", "aviso_vencimiento_pruebas", "aviso_vencimiento_produccion"], as_dict=True)
+		em = frappe.db.get_value(
+			DT,
+			doc,
+			[
+				"name",
+				"ambiente",
+				"certificado_vence_pruebas",
+				"certificado_vence_produccion",
+				"aviso_vencimiento_pruebas",
+				"aviso_vencimiento_produccion",
+			],
+			as_dict=True,
+		)
 		a = amb(em.ambiente)
 		vence = em.get(f"certificado_vence_{a}")
 		if not vence:
 			continue
-		umbral = firma.umbral_de_aviso((getdate(vence) - getdate(today())).days, em.get(f"aviso_vencimiento_{a}"))
+		umbral = firma.umbral_de_aviso(
+			(getdate(vence) - getdate(today())).days, em.get(f"aviso_vencimiento_{a}")
+		)
 		if not umbral:
 			continue
 		frappe.db.set_value(DT, em.name, f"aviso_vencimiento_{a}", umbral, update_modified=False)
@@ -442,8 +496,12 @@ def _sesion():
 def _post(url, cuerpo, token, espera):
 	"""(código HTTP, JSON o None). (None, None) si no hubo respuesta."""
 	try:
-		r = _sesion().post(url, json=cuerpo, headers={"Authorization": token, "User-Agent": AGENTE,
-			"Content-Type": "application/json"}, timeout=espera)
+		r = _sesion().post(
+			url,
+			json=cuerpo,
+			headers={"Authorization": token, "User-Agent": AGENTE, "Content-Type": "application/json"},
+			timeout=espera,
+		)
 	except requests.RequestException:
 		return None, None
 	try:
@@ -459,8 +517,11 @@ def _espera(empresa):
 def _get(url, token, espera):
 	"""(código HTTP, JSON o None). (None, None) si no hubo respuesta."""
 	try:
-		r = _sesion().get(url, headers={"Authorization": token, "User-Agent": AGENTE,
-			"Content-Type": "application/json"}, timeout=espera)
+		r = _sesion().get(
+			url,
+			headers={"Authorization": token, "User-Agent": AGENTE, "Content-Type": "application/json"},
+			timeout=espera,
+		)
 	except requests.RequestException:
 		return None, None
 	try:
@@ -476,13 +537,17 @@ def llamar_mh(empresa, ambiente, ruta, cuerpo=None):
 	url = auth.URLS[ambiente] + ruta
 
 	def llamada(token):
-		http, r = _post(url, cuerpo, token, _espera(empresa)) if cuerpo is not None else _get(url, token, _espera(empresa))
+		http, r = (
+			_post(url, cuerpo, token, _espera(empresa))
+			if cuerpo is not None
+			else _get(url, token, _espera(empresa))
+		)
 		return http, str(r.get("codigoMsg") or "") if isinstance(r, dict) else "", r
 
 	try:
 		http, codigo, r = con_token(empresa, llamada, ambiente)
 	except SinRespuestaMH:
 		return None, None, False
-	except (frappe.ValidationError, prot.LlaveNoDisponible):
+	except frappe.ValidationError, prot.LlaveNoDisponible:
 		return 401, None, True
 	return http, r, auth.es_error_de_token(http, codigo)

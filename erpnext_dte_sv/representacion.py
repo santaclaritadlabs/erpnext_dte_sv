@@ -17,15 +17,32 @@ CARPETA = os.path.join(os.path.dirname(__file__), "plantillas")
 COLOR = "#2F3338"
 MM = 96 / 25.4
 PAPEL_TICKET = 80
-FUENTES = (("IBM Plex Sans", 400, "ibm-plex-sans-regular"), ("IBM Plex Sans", 500, "ibm-plex-sans-medium"),
-	("IBM Plex Sans", 600, "ibm-plex-sans-semibold"), ("IBM Plex Sans", 700, "ibm-plex-sans-bold"),
-	("IBM Plex Mono", 400, "ibm-plex-mono-400"), ("IBM Plex Mono", "500 700", "ibm-plex-mono-500"))
-CATALOGOS = {"distrito": "Distrito MH", "municipio": "Municipio MH", "departamento": "Departamento MH",
-	"unidad": "Unidad de medida MH", "forma_pago": "Forma de pago MH", "documento": "Tipo de documento de identificacion MH",
-	"condicion": "Condicion de la operacion MH"}
+FUENTES = (
+	("IBM Plex Sans", 400, "ibm-plex-sans-regular"),
+	("IBM Plex Sans", 500, "ibm-plex-sans-medium"),
+	("IBM Plex Sans", 600, "ibm-plex-sans-semibold"),
+	("IBM Plex Sans", 700, "ibm-plex-sans-bold"),
+	("IBM Plex Mono", 400, "ibm-plex-mono-400"),
+	("IBM Plex Mono", "500 700", "ibm-plex-mono-500"),
+)
+CATALOGOS = {
+	"distrito": "Distrito MH",
+	"municipio": "Municipio MH",
+	"departamento": "Departamento MH",
+	"unidad": "Unidad de medida MH",
+	"forma_pago": "Forma de pago MH",
+	"documento": "Tipo de documento de identificacion MH",
+	"condicion": "Condicion de la operacion MH",
+}
 AJUSTES = ("margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")
-POR_OMISION = {"tamano_rg": "Carta", "margen_carta": "10", "ancho_ticket": "72", "letra_ticket": "100",
-	"qr_ticket": "35", "corte_ticket": "10"}
+POR_OMISION = {
+	"tamano_rg": "Carta",
+	"margen_carta": "10",
+	"ancho_ticket": "72",
+	"letra_ticket": "100",
+	"qr_ticket": "35",
+	"corte_ticket": "10",
+}
 
 entorno = jinja2.Environment(loader=jinja2.FileSystemLoader(CARPETA), autoescape=True, trim_blocks=False)
 
@@ -42,8 +59,10 @@ def _fuentes():
 	for familia, peso, archivo in FUENTES:
 		with open(os.path.join(CARPETA, "fuentes", f"{archivo}.woff2"), "rb") as f:
 			datos = base64.b64encode(f.read()).decode()
-		css.append(f'@font-face{{font-family:"{familia}";src:url(data:font/woff2;base64,{datos}) format("woff2");'
-			f"font-weight:{peso};font-display:block}}")
+		css.append(
+			f'@font-face{{font-family:"{familia}";src:url(data:font/woff2;base64,{datos}) format("woff2");'
+			f"font-weight:{peso};font-display:block}}"
+		)
 	return Markup("\n".join(css))
 
 
@@ -54,9 +73,11 @@ def qr_svg(texto):
 	matriz = pyqrcode.create(texto, error="M").code  # ya trae el margen de 4 módulos
 	lado = len(matriz)
 	trazos = "".join(f"M{x} {y}h1v1h-1z" for y, fila in enumerate(matriz) for x, v in enumerate(fila) if v)
-	return Markup(f'<svg class="qr" viewBox="0 0 {lado} {lado}" shape-rendering="crispEdges" role="img" '
+	return Markup(
+		f'<svg class="qr" viewBox="0 0 {lado} {lado}" shape-rendering="crispEdges" role="img" '
 		f'aria-label="Código QR de consulta pública"><rect width="{lado}" height="{lado}" fill="#fff"/>'
-		f'<path d="{trazos}" fill="#000"/></svg>')
+		f'<path d="{trazos}" fill="#000"/></svg>'
+	)
 
 
 def logo(empresa):
@@ -88,10 +109,20 @@ def html(c, ajustes, empresa, color=None, regla=False):
 	ancho = int(ajustes["ancho_ticket"])
 	escala = int(ajustes["letra_ticket"]) / 100
 	return entorno.get_template("representacion.html").render(
-		c=c, tamano=tamano, fuentes=_fuentes(), qr=qr_svg(c["url"]), logo_uri=logo(empresa), color=color or COLOR,
-		margen_px=round(int(ajustes["margen_carta"]) * MM, 2), lado_px=round((PAPEL_TICKET - ancho) / 2 * MM, 2),
-		fin_px=round(int(ajustes["corte_ticket"]) * MM, 2), qr_mm=int(ajustes["qr_ticket"]), escala=escala,
-		angosto=ancho * MM / escala < 270, regla=(ancho // 10 + 1 if tamano != "Carta" else 20) if regla else 0)
+		c=c,
+		tamano=tamano,
+		fuentes=_fuentes(),
+		qr=qr_svg(c["url"]),
+		logo_uri=logo(empresa),
+		color=color or COLOR,
+		margen_px=round(int(ajustes["margen_carta"]) * MM, 2),
+		lado_px=round((PAPEL_TICKET - ancho) / 2 * MM, 2),
+		fin_px=round(int(ajustes["corte_ticket"]) * MM, 2),
+		qr_mm=int(ajustes["qr_ticket"]),
+		escala=escala,
+		angosto=ancho * MM / escala < 270,
+		regla=(ancho // 10 + 1 if tamano != "Carta" else 20) if regla else 0,
+	)
 
 
 def pdf(contenido_html, tamano):
@@ -110,7 +141,11 @@ def ajustes_de(origen):
 
 
 def ajustes_del_punto_de_venta(pdv):
-	v = frappe.db.get_value("Punto de Venta DTE", pdv, ["impresion_dte", *AJUSTES], as_dict=True) if pdv else None
+	v = (
+		frappe.db.get_value("Punto de Venta DTE", pdv, ["impresion_dte", *AJUSTES], as_dict=True)
+		if pdv
+		else None
+	)
 	v = v or {}
 	return ajustes_de({"tamano_rg": v.get("impresion_dte"), **{k: v.get(k) for k in AJUSTES}})
 
@@ -119,7 +154,9 @@ def generar(nombre, ajustes=None, archivo=None):
 	"""PDF del DTE desde su Archivo DTE guardado (revisado contra la bitácora) y con los ajustes copiados al DTE.
 	archivo: otro Archivo DTE guardado, como <código>-sin-sello.json en contingencia."""
 	dte = frappe.get_doc("DTE", nombre)
-	archivo_dte = json.loads(conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica"))
+	archivo_dte = json.loads(
+		conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica")
+	)
 	c = reglas.modelo(archivo_dte, nombres)
 	c["leyenda"] = reglas.LEYENDA_PRUEBAS if c["prueba"] else None
 	ajustes = ajustes or ajustes_de(dte.as_dict())
@@ -139,22 +176,69 @@ def pagina_de_prueba(pdv):
 
 def ficticio(empresa):
 	nombre = frappe.db.get_value("Company", empresa, "company_name")
-	item = lambda n, desc, precio: {"numItem": n, "tipoItem": 1, "cantidad": 1, "codigo": f"PRUEBA-{n}",
-		"uniMedida": 59, "descripcion": desc, "precioUni": precio, "montoDescu": 0, "ventaNoSuj": 0, "ventaExenta": 0,
-		"ventaGravada": precio, "noGravado": 0}
+	item = lambda n, desc, precio: {
+		"numItem": n,
+		"tipoItem": 1,
+		"cantidad": 1,
+		"codigo": f"PRUEBA-{n}",
+		"uniMedida": 59,
+		"descripcion": desc,
+		"precioUni": precio,
+		"montoDescu": 0,
+		"ventaNoSuj": 0,
+		"ventaExenta": 0,
+		"ventaGravada": precio,
+		"noGravado": 0,
+	}
 	return {
-		"identificacion": {"version": 2, "ambiente": "00", "tipoDte": "01", "numeroControl": "DTE-01-M000P000-000000000000000",
-			"codigoGeneracion": "00000000-0000-0000-0000-000000000000", "tipoModelo": 1, "tipoOperacion": 1,
-			"fecEmi": frappe.utils.today(), "horEmi": "00:00:00", "tipoMoneda": "USD"},
-		"emisor": {"nit": "00000000000000", "nrc": None, "nombre": nombre, "codActividad": "00000",
-			"descActividad": "Actividad de ejemplo", "nombreComercial": None,
-			"direccion": None, "telefono": "0000-0000", "correo": "correo@ejemplo.com"},
+		"identificacion": {
+			"version": 2,
+			"ambiente": "00",
+			"tipoDte": "01",
+			"numeroControl": "DTE-01-M000P000-000000000000000",
+			"codigoGeneracion": "00000000-0000-0000-0000-000000000000",
+			"tipoModelo": 1,
+			"tipoOperacion": 1,
+			"fecEmi": frappe.utils.today(),
+			"horEmi": "00:00:00",
+			"tipoMoneda": "USD",
+		},
+		"emisor": {
+			"nit": "00000000000000",
+			"nrc": None,
+			"nombre": nombre,
+			"codActividad": "00000",
+			"descActividad": "Actividad de ejemplo",
+			"nombreComercial": None,
+			"direccion": None,
+			"telefono": "0000-0000",
+			"correo": "correo@ejemplo.com",
+		},
 		"receptor": {"nombre": "Cliente de prueba", "tipoDocumento": None, "numDocumento": None},
-		"cuerpoDocumento": [item(1, "Artículo de prueba con una descripción larga para ver el corte de renglón", 1.13),
-			item(2, "Segundo artículo", 2.26), item(3, "Tercer artículo", 3.39)],
-		"resumen": {"totalNoSuj": 0, "totalExenta": 0, "totalGravada": 6.78, "subTotalVentas": 6.78, "descuNoSuj": 0,
-			"descuExenta": 0, "descuGravada": 0, "totalDescu": 0, "subTotal": 6.78, "montoTotalOperacion": 6.78,
-			"totalIva": 0.78, "ivaRete1": 0, "totalPagar": 6.78, "totalLetras": "SEIS 78/100 USD", "condicionOperacion": 1,
-			"pagos": [{"codigo": "05", "montoPago": 6.78, "referencia": None, "plazo": None, "periodo": None}]},
+		"cuerpoDocumento": [
+			item(1, "Artículo de prueba con una descripción larga para ver el corte de renglón", 1.13),
+			item(2, "Segundo artículo", 2.26),
+			item(3, "Tercer artículo", 3.39),
+		],
+		"resumen": {
+			"totalNoSuj": 0,
+			"totalExenta": 0,
+			"totalGravada": 6.78,
+			"subTotalVentas": 6.78,
+			"descuNoSuj": 0,
+			"descuExenta": 0,
+			"descuGravada": 0,
+			"totalDescu": 0,
+			"subTotal": 6.78,
+			"montoTotalOperacion": 6.78,
+			"totalIva": 0.78,
+			"ivaRete1": 0,
+			"totalPagar": 6.78,
+			"totalLetras": "SEIS 78/100 USD",
+			"condicionOperacion": 1,
+			"pagos": [
+				{"codigo": "05", "montoPago": 6.78, "referencia": None, "plazo": None, "periodo": None}
+			],
+		},
 		"selloRecibido": "PAGINADEPRUEBASINSELLO0000000000000000000",
 	}

@@ -29,58 +29,77 @@ def datos_mh(empresa=EMPRESA):
 
 def emisor(empresa=EMPRESA, filas=(("01", SI),), **kw):
 	# El MH solo acepta USD (DTE-FE-02): las empresas de prueba de ERPNext llevan INR.
-	frappe.db.set_value("Company", empresa, {"tax_id": NIT, "dte_nrc": "123456-7", "dte_actividad_economica": "62020",
-		"default_currency": "USD", "reporting_currency": "USD", "phone_no": "2222-0000", "email": "facturas@example.com"})
+	frappe.db.set_value(
+		"Company",
+		empresa,
+		{
+			"tax_id": NIT,
+			"dte_nrc": "123456-7",
+			"dte_actividad_economica": "62020",
+			"default_currency": "USD",
+			"reporting_currency": "USD",
+			"phone_no": "2222-0000",
+			"email": "facturas@example.com",
+		},
+	)
 	frappe.clear_document_cache("Company", empresa)
-	return frappe.get_doc({
-		"doctype": "Emisor DTE",
-		"empresa": empresa,
-		"tipos_dte": [{"tipo_documento": t, "doctype_origen": d} for t, d in filas],
-		"acepto_riesgo": 1,
-		"copia_externa": "Sin copia externa",
-		"acepto_riesgo_copia": 1,
-		**kw,
-	}).insert()
+	return frappe.get_doc(
+		{
+			"doctype": "Emisor DTE",
+			"empresa": empresa,
+			"tipos_dte": [{"tipo_documento": t, "doctype_origen": d} for t, d in filas],
+			"acepto_riesgo": 1,
+			"copia_externa": "Sin copia externa",
+			"acepto_riesgo_copia": 1,
+			**kw,
+		}
+	).insert()
 
 
 def direccion(empresa=EMPRESA, distrito="01-14-02", **kw):
-	return frappe.get_doc({
-		"doctype": "Address",
-		"address_title": f"Casa matriz {empresa}",
-		"address_type": "Billing",
-		"address_line1": "Calle 1",
-		"city": "Apaneca",
-		"country": "El Salvador",
-		"dte_distrito": distrito,
-		"links": [{"link_doctype": "Company", "link_name": empresa}],
-		"is_your_company_address": 1,
-		**kw,
-	}).insert()
+	return frappe.get_doc(
+		{
+			"doctype": "Address",
+			"address_title": f"Casa matriz {empresa}",
+			"address_type": "Billing",
+			"address_line1": "Calle 1",
+			"city": "Apaneca",
+			"country": "El Salvador",
+			"dte_distrito": distrito,
+			"links": [{"link_doctype": "Company", "link_name": empresa}],
+			"is_your_company_address": 1,
+			**kw,
+		}
+	).insert()
 
 
 def establecimiento(empresa=EMPRESA, codigo="M001", **kw):
-	return frappe.get_doc({
-		"doctype": "Establecimiento DTE",
-		"emisor": empresa,
-		"nombre": "Casa matriz",
-		"tipo_establecimiento": "02",
-		"codigo_mh": codigo,
-		"direccion": kw.pop("direccion", None) or direccion(empresa).name,
-		"responsable_nombre": "Responsable de prueba",
-		"responsable_tipo_documento": "13",
-		"responsable_documento": "012345678",
-		**kw,
-	}).insert()
+	return frappe.get_doc(
+		{
+			"doctype": "Establecimiento DTE",
+			"emisor": empresa,
+			"nombre": "Casa matriz",
+			"tipo_establecimiento": "02",
+			"codigo_mh": codigo,
+			"direccion": kw.pop("direccion", None) or direccion(empresa).name,
+			"responsable_nombre": "Responsable de prueba",
+			"responsable_tipo_documento": "13",
+			"responsable_documento": "012345678",
+			**kw,
+		}
+	).insert()
 
 
 def punto_de_venta(est, codigo="P001", **kw):
-	return frappe.get_doc({
-		"doctype": "Punto de Venta DTE",
-		"establecimiento": est.name,
-		"nombre": f"Caja {codigo}",
-		"codigo_mh": codigo,
-		**kw,
-	}).insert()
+	return frappe.get_doc(
+		{
+			"doctype": "Punto de Venta DTE",
+			"establecimiento": est.name,
+			"nombre": f"Caja {codigo}",
+			"codigo_mh": codigo,
+			**kw,
+		}
+	).insert()
 
 
 def configurado(empresa=EMPRESA, filas=(("01", SI),), **kw):
@@ -94,17 +113,34 @@ def factura(empresa=EMPRESA, **kw):
 	from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice
 
 	abbr = frappe.get_cached_value("Company", empresa, "abbr")
-	cuentas = {} if empresa == EMPRESA else {
-		"debit_to": f"Debtors - {abbr}", "income_account": f"Sales - {abbr}",
-		"cost_center": f"Main - {abbr}", "warehouse": f"Stores - {abbr}", "expense_account": f"Cost of Goods Sold - {abbr}",
-	}
-	si = create_sales_invoice(company=empresa, do_not_save=1,
-		**{"posting_date": bitacora.ahora_sv().date(), **cuentas, **kw})
+	cuentas = (
+		{}
+		if empresa == EMPRESA
+		else {
+			"debit_to": f"Debtors - {abbr}",
+			"income_account": f"Sales - {abbr}",
+			"cost_center": f"Main - {abbr}",
+			"warehouse": f"Stores - {abbr}",
+			"expense_account": f"Cost of Goods Sold - {abbr}",
+		}
+	)
+	si = create_sales_invoice(
+		company=empresa, do_not_save=1, **{"posting_date": bitacora.ahora_sv().date(), **cuentas, **kw}
+	)
 	si.due_date = frappe.utils.add_days(si.posting_date, 30)  # sin cobro: crédito a 30 días
 	si.set_posting_time = 1
 	if not kw.get("is_return"):
-		si.append("taxes", {"charge_type": "On Net Total", "account_head": datos_mh(empresa), "rate": 13,
-			"included_in_print_rate": 1, "description": "IVA 13 %", "cost_center": si.items[0].cost_center})
+		si.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": datos_mh(empresa),
+				"rate": 13,
+				"included_in_print_rate": 1,
+				"description": "IVA 13 %",
+				"cost_center": si.items[0].cost_center,
+			},
+		)
 	return si
 
 
@@ -116,21 +152,40 @@ def mensaje(cm):
 def limpiar():
 	"""Borra la configuración DTE. Agregar o quitar campos de ERPNext hace un commit implícito (ALTER TABLE),
 	así que los datos de una prueba pueden quedar confirmados; cada clase empieza limpia."""
-	for dt in ("Usuario Punto de Venta DTE", "Punto de Venta DTE", "Establecimiento DTE", "Correlativo DTE",
-		"Tipo DTE Emisor", "Emisor DTE"):
+	for dt in (
+		"Usuario Punto de Venta DTE",
+		"Punto de Venta DTE",
+		"Establecimiento DTE",
+		"Correlativo DTE",
+		"Tipo DTE Emisor",
+		"Emisor DTE",
+	):
 		frappe.db.delete(dt)
 	frappe.db.delete("__Auth", {"doctype": "Emisor DTE"})
 	# Los avisos se envían una vez por causa en 24 horas: cada prueba empieza sin los de la anterior.
 	frappe.db.delete("Notification Log", {"type": "Alert"})
-	for dt in ("DTE Archivo", "DTE Observacion", "DTE", "Intento Contingencia DTE", "Prorroga Contingencia DTE",
-		"Contingencia DTE", "DTE de Lote DTE", "Lote DTE"):
+	for dt in (
+		"DTE Archivo",
+		"DTE Observacion",
+		"DTE",
+		"Intento Contingencia DTE",
+		"Prorroga Contingencia DTE",
+		"Contingencia DTE",
+		"DTE de Lote DTE",
+		"Lote DTE",
+	):
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in ("Sales Invoice", "POS Invoice"):
 		facturas = frappe.get_all(dt, filters={"dte_establecimiento": ["is", "set"]}, pluck="name")
 		if facturas:
-			for hija in ("Sales Invoice Item", "Sales Taxes and Charges", "Sales Invoice Payment", "POS Invoice Item"):
+			for hija in (
+				"Sales Invoice Item",
+				"Sales Taxes and Charges",
+				"Sales Invoice Payment",
+				"POS Invoice Item",
+			):
 				frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
 			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
 				frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
@@ -150,15 +205,24 @@ class PruebaDTE(ERPNextTestSuite):
 def administrador_dte(correo="admin.dte@example.com"):
 	"""Un usuario con solo el rol Administrador DTE, como lo pide ESP-005."""
 	if not frappe.db.exists("User", correo):
-		frappe.get_doc({"doctype": "User", "email": correo, "first_name": "Admin DTE", "send_welcome_email": 0}).insert()
+		frappe.get_doc(
+			{"doctype": "User", "email": correo, "first_name": "Admin DTE", "send_welcome_email": 0}
+		).insert()
 	usuario = frappe.get_doc("User", correo)
 	usuario.set("roles", [{"role": "Administrador DTE"}])
 	usuario.save()
 	return correo
 
 
-def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="clave-api", llave=None, guardar=True,
-	nombre=None):
+def credenciales(
+	empresa=EMPRESA,
+	ambiente="Pruebas",
+	certificado=None,
+	api="clave-api",
+	llave=None,
+	guardar=True,
+	nombre=None,
+):
 	"""Carga el certificado sintético y las contraseñas de un ambiente, como lo hace el técnico."""
 	from frappe.utils.file_manager import save_file
 
@@ -166,8 +230,13 @@ def credenciales(empresa=EMPRESA, ambiente="Pruebas", certificado=None, api="cla
 
 	s = "" if ambiente == "Pruebas" else "_produccion"
 	em = frappe.get_doc("Emisor DTE", empresa)
-	archivo = save_file(nombre or f"Certificado_{empresa}{s}.crt", certificado or sintetico.certificado(), "Emisor DTE", em.name,
-		is_private=1)
+	archivo = save_file(
+		nombre or f"Certificado_{empresa}{s}.crt",
+		certificado or sintetico.certificado(),
+		"Emisor DTE",
+		em.name,
+		is_private=1,
+	)
 	em.set("certificado_archivo" + s, archivo.file_url)
 	em.set("contrasena_llave" + s, llave or sintetico.CONTRASENA)
 	if api:
@@ -197,8 +266,11 @@ def listo(**kw):
 
 def avisos(texto):
 	"""Destinatarios de los avisos de esta prueba que contienen el texto."""
-	return frappe.get_all("Notification Log", filters={"subject": ["like", f"%{texto}%"], "creation": [">=", DESDE[0]]},
-		pluck="for_user")
+	return frappe.get_all(
+		"Notification Log",
+		filters={"subject": ["like", f"%{texto}%"], "creation": [">=", DESDE[0]]},
+		pluck="for_user",
+	)
 
 
 class Prueba(PruebaDTE):
@@ -238,10 +310,21 @@ class PruebaFactura(Prueba):
 		self.pdv = punto_de_venta(self.est)
 		datos_mh()
 		if not frappe.db.exists("Email Account", "Facturas DTE Prueba"):
-			frappe.get_doc({"doctype": "Email Account", "email_account_name": "Facturas DTE Prueba",
-				"email_id": "facturas@example.com", "enable_outgoing": 1, "default_outgoing": 1, "smtp_server": "localhost",
-				"no_smtp_authentication": 1, "awaiting_password": 0}).insert(ignore_permissions=True)
-		frappe.db.set_value("Email Account", "Facturas DTE Prueba", {"enable_outgoing": 1, "default_outgoing": 1})
+			frappe.get_doc(
+				{
+					"doctype": "Email Account",
+					"email_account_name": "Facturas DTE Prueba",
+					"email_id": "facturas@example.com",
+					"enable_outgoing": 1,
+					"default_outgoing": 1,
+					"smtp_server": "localhost",
+					"no_smtp_authentication": 1,
+					"awaiting_password": 0,
+				}
+			).insert(ignore_permissions=True)
+		frappe.db.set_value(
+			"Email Account", "Facturas DTE Prueba", {"enable_outgoing": 1, "default_outgoing": 1}
+		)
 
 	def tearDown(self):
 		limpiar_con_bitacora()

@@ -51,8 +51,13 @@ NUMERO_DE_MUESTRA = "DTE-01-M001P001-000000000000001"
 
 
 def identificacion_de_muestra(ambiente, fecha, hora):
-	return {"ambiente": ambiente, "numeroControl": NUMERO_DE_MUESTRA, "codigoGeneracion": CODIGO_DE_MUESTRA,
-		"fecEmi": str(fecha), "horEmi": hora}
+	return {
+		"ambiente": ambiente,
+		"numeroControl": NUMERO_DE_MUESTRA,
+		"codigoGeneracion": CODIGO_DE_MUESTRA,
+		"fecEmi": str(fecha),
+		"horEmi": hora,
+	}
 
 
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
@@ -90,16 +95,28 @@ def antes_de_validar(inv):
 	# Los pagos se revisan antes del formato: su mensaje dice qué corregir en la factura (DTE-FE-04 a 08).
 	condicion = lectura.codigo_de_condicion(inv)
 	dias = fe.dias_de_plazo(getdate(inv.posting_date), lectura.vencimiento(inv))
-	datos.error(fe.error_pagos(condicion, lectura.total_factura(inv), lectura.saldo(inv), dias,
-		lectura.D(inv.get("base_write_off_amount"))))
+	datos.error(
+		fe.error_pagos(
+			condicion,
+			lectura.total_factura(inv),
+			lectura.saldo(inv),
+			dias,
+			lectura.D(inv.get("base_write_off_amount")),
+		)
+	)
 	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06).
 	(receptor, _), agente = lectura.receptor(inv)
 	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if _es_fila_de_retencion(t))
 	datos.error(fe.error_receptor(lectura.total_factura(inv) + retenido, receptor, inv.customer_name))
 	datos.error(fe.error_agente_sin_documento(agente, receptor, inv.customer_name))
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
-	documento, contenido, avisos = armar(inv, identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
-		inv.company, inv.dte_establecimiento, inv.dte_punto_venta)
+	documento, contenido, avisos = armar(
+		inv,
+		identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
+		inv.company,
+		inv.dte_establecimiento,
+		inv.dte_punto_venta,
+	)
 	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
 	inv.flags.dte_documento_validado = contenido.decode()
 	r = documento["resumen"]
@@ -136,9 +153,17 @@ def poner_retencion(inv):
 		cuenta = frappe.db.get_value("Emisor DTE", inv.company, "cuenta_iva_retenido")
 		if not cuenta:
 			frappe.throw(fe.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
-		inv.append("taxes", {"charge_type": "Actual", "account_head": cuenta, "description": ROTULO_RETENCION,
-			"tax_amount": -monto, "cost_center": inv.get("cost_center") or frappe.get_cached_value("Company",
-				inv.company, "cost_center")})
+		inv.append(
+			"taxes",
+			{
+				"charge_type": "Actual",
+				"account_head": cuenta,
+				"description": ROTULO_RETENCION,
+				"tax_amount": -monto,
+				"cost_center": inv.get("cost_center")
+				or frappe.get_cached_value("Company", inv.company, "cost_center"),
+			},
+		)
 	if monto or actuales:
 		inv.calculate_taxes_and_totals()
 
@@ -150,9 +175,13 @@ def _retencion_calculada(inv):
 	filas = lectura.filas_de_iva(inv)
 	if len(filas) != 1:
 		return fe.CERO
-	resumen = fe.calcular(lectura.lineas(inv, filas[0]), bool(filas[0].included_in_print_rate),
-		lectura.D(inv.base_discount_amount), inv.apply_discount_on == "Grand Total",
-		lectura.D(inv.additional_discount_percentage))[1]
+	resumen = fe.calcular(
+		lectura.lineas(inv, filas[0]),
+		bool(filas[0].included_in_print_rate),
+		lectura.D(inv.base_discount_amount),
+		inv.apply_discount_on == "Grand Total",
+		lectura.D(inv.additional_discount_percentage),
+	)[1]
 	return fe.retencion(resumen, True)
 
 
@@ -167,33 +196,65 @@ def retencion_propuesta(doc):
 	inv.calculate_taxes_and_totals()
 	poner_retencion(inv)
 	fila = next((t for t in inv.taxes if _es_fila_de_retencion(t)), None)
-	return {"monto": float(-lectura.D(fila.tax_amount)) if fila else 0, "cuenta": fila.account_head if fila else None,
-		"rotulo": ROTULO_RETENCION}
+	return {
+		"monto": float(-lectura.D(fila.tax_amount)) if fila else 0,
+		"cuenta": fila.account_head if fila else None,
+		"rotulo": ROTULO_RETENCION,
+	}
 
 
 def _ajustes(punto_de_venta):
 	"""Tamaño y ajustes de impresión del punto de venta, que se copian al DTE."""
 	campos = ("impresion_dte", "margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")
-	pdv = frappe.db.get_value("Punto de Venta DTE", punto_de_venta, campos, as_dict=True) if punto_de_venta else None
+	pdv = (
+		frappe.db.get_value("Punto de Venta DTE", punto_de_venta, campos, as_dict=True)
+		if punto_de_venta
+		else None
+	)
 	pdv = pdv or {}
-	return {"tamano_rg": pdv.get("impresion_dte") or "Carta", "margen_carta": cint(pdv.get("margen_carta") or 10),
-		"ancho_ticket": cint(pdv.get("ancho_ticket") or 72), "letra_ticket": cint(pdv.get("letra_ticket") or 100),
-		"qr_ticket": cint(pdv.get("qr_ticket") or 35), "corte_ticket": cint(pdv.get("corte_ticket") or 10)}
+	return {
+		"tamano_rg": pdv.get("impresion_dte") or "Carta",
+		"margen_carta": cint(pdv.get("margen_carta") or 10),
+		"ancho_ticket": cint(pdv.get("ancho_ticket") or 72),
+		"letra_ticket": cint(pdv.get("letra_ticket") or 100),
+		"qr_ticket": cint(pdv.get("qr_ticket") or 35),
+		"corte_ticket": cint(pdv.get("corte_ticket") or 10),
+	}
 
 
 def _rechazado_reutilizable(inv, ahora):
 	"""El DTE rechazado de la factura anterior, si la corrección puede conservar su código y número."""
 	if not inv.amended_from:
 		return None, None
-	previo = frappe.db.get_value(DT, {"documento_tipo": inv.doctype, "documento": inv.amended_from},
-		["name", "estado", "corregir_hasta", "tipo_dte", "establecimiento", "punto_de_venta", "fecha_emision",
-			"descripcion_msg", "codigo_msg"], as_dict=True)
+	previo = frappe.db.get_value(
+		DT,
+		{"documento_tipo": inv.doctype, "documento": inv.amended_from},
+		[
+			"name",
+			"estado",
+			"corregir_hasta",
+			"tipo_dte",
+			"establecimiento",
+			"punto_de_venta",
+			"fecha_emision",
+			"descripcion_msg",
+			"codigo_msg",
+		],
+		as_dict=True,
+	)
 	if not previo or previo.estado != RECHAZADO:
 		return None, previo
-	rechazado = {**previo, "ano": getdate(previo.fecha_emision).year,
-		"corregir_hasta": previo.corregir_hasta and get_datetime(previo.corregir_hasta)}
-	correccion = {"tipo_dte": inv.dte_tipo_dte, "establecimiento": inv.dte_establecimiento,
-		"punto_de_venta": inv.dte_punto_venta, "ano": getdate(inv.posting_date).year}
+	rechazado = {
+		**previo,
+		"ano": getdate(previo.fecha_emision).year,
+		"corregir_hasta": previo.corregir_hasta and get_datetime(previo.corregir_hasta),
+	}
+	correccion = {
+		"tipo_dte": inv.dte_tipo_dte,
+		"establecimiento": inv.dte_establecimiento,
+		"punto_de_venta": inv.dte_punto_venta,
+		"ano": getdate(inv.posting_date).year,
+	}
 	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
 
@@ -204,19 +265,36 @@ def al_validar(inv):
 	if reutilizable:
 		nombre = reutilizable.name
 		anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
-		escribir(nombre, estado=PENDIENTE, documento=inv.name, facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
-			fecha_emision=getdate(inv.posting_date), hora_emision=ahora.strftime("%H:%M:%S"), validado_por=frappe.session.user,
-			situacion="Corrección pendiente de transmitir.", motivo_espera=None, documento_validado=_copia(inv),
-			correo_receptor=inv.get("contact_email"), receptor=inv.customer_name)
-		bitacora.anotar("Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from})
+		escribir(
+			nombre,
+			estado=PENDIENTE,
+			documento=inv.name,
+			facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
+			fecha_emision=getdate(inv.posting_date),
+			hora_emision=ahora.strftime("%H:%M:%S"),
+			validado_por=frappe.session.user,
+			situacion="Corrección pendiente de transmitir.",
+			motivo_espera=None,
+			documento_validado=_copia(inv),
+			correo_receptor=inv.get("contact_email"),
+			receptor=inv.customer_name,
+		)
+		bitacora.anotar(
+			"Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from}
+		)
 	else:
 		nombre = crear(inv, ahora)
 		if previo and previo.estado == RECHAZADO:
 			escribir(previo.name, dte_nuevo=nombre)
-			datos.aviso(f"El plazo para corregir con el mismo código venció el {get_datetime(previo.corregir_hasta):%d/%m/%Y %H:%M}"
-				"; se emite un DTE nuevo." if previo.corregir_hasta and get_datetime(previo.corregir_hasta) < ahora else
-				"No se puede conservar el código del DTE rechazado; se emite un DTE nuevo.")
-	frappe.db.set_value(inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False)
+			datos.aviso(
+				f"El plazo para corregir con el mismo código venció el {get_datetime(previo.corregir_hasta):%d/%m/%Y %H:%M}"
+				"; se emite un DTE nuevo."
+				if previo.corregir_hasta and get_datetime(previo.corregir_hasta) < ahora
+				else "No se puede conservar el código del DTE rechazado; se emite un DTE nuevo."
+			)
+	frappe.db.set_value(
+		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
+	)
 	frappe.db.after_commit.add(lambda: encolar(nombre))
 
 
@@ -234,28 +312,61 @@ def crear(inv, ahora, documento=None, copia=None):
 	emisor = frappe.db.get_value("Emisor DTE", inv.company, ["ambiente"], as_dict=True)
 	frappe.flags.dte_conector = True
 	try:
-		frappe.get_doc({
-			"doctype": DT, "codigo_generacion": codigo, "estado": PENDIENTE, "empresa": inv.company,
-			"tipo_dte": inv.dte_tipo_dte, "ambiente": emisor.ambiente, "documento_tipo": inv.doctype,
-			"documento": documento or inv.name, "receptor": inv.customer_name, "total_pagar": lectura.total_factura(inv),
-			"fecha_emision": getdate(inv.posting_date), "hora_emision": ahora.strftime("%H:%M:%S"),
-			"establecimiento": inv.dte_establecimiento, "punto_de_venta": inv.dte_punto_venta,
-			"validado_por": frappe.session.user, "correo_receptor": inv.get("contact_email"), "envios": 0,
-			"copia_externa": None, "situacion": "Pendiente de transmitir.",
-			"titulo": f"FE · Pendiente · {inv.customer_name}", "documento_validado": copia, **_ajustes(inv.dte_punto_venta),
-		}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": DT,
+				"codigo_generacion": codigo,
+				"estado": PENDIENTE,
+				"empresa": inv.company,
+				"tipo_dte": inv.dte_tipo_dte,
+				"ambiente": emisor.ambiente,
+				"documento_tipo": inv.doctype,
+				"documento": documento or inv.name,
+				"receptor": inv.customer_name,
+				"total_pagar": lectura.total_factura(inv),
+				"fecha_emision": getdate(inv.posting_date),
+				"hora_emision": ahora.strftime("%H:%M:%S"),
+				"establecimiento": inv.dte_establecimiento,
+				"punto_de_venta": inv.dte_punto_venta,
+				"validado_por": frappe.session.user,
+				"correo_receptor": inv.get("contact_email"),
+				"envios": 0,
+				"copia_externa": None,
+				"situacion": "Pendiente de transmitir.",
+				"titulo": f"FE · Pendiente · {inv.customer_name}",
+				"documento_validado": copia,
+				**_ajustes(inv.dte_punto_venta),
+			}
+		).insert(ignore_permissions=True)
 	finally:
 		frappe.flags.dte_conector = False
-	frappe.db.set_value(inv.doctype, inv.name, {"dte_estado": PENDIENTE, "dte_situacion": "Pendiente de transmitir."},
-		update_modified=False)
-	bitacora.anotar("Generación", inv.company, codigo, detalle={"factura": [inv.doctype, inv.name],
-		"copia_sha256": hashlib.sha256(copia.encode()).hexdigest()})
+	frappe.db.set_value(
+		inv.doctype,
+		inv.name,
+		{"dte_estado": PENDIENTE, "dte_situacion": "Pendiente de transmitir."},
+		update_modified=False,
+	)
+	bitacora.anotar(
+		"Generación",
+		inv.company,
+		codigo,
+		detalle={
+			"factura": [inv.doctype, inv.name],
+			"copia_sha256": hashlib.sha256(copia.encode()).hexdigest(),
+		},
+	)
 	return codigo
 
 
 def encolar(nombre):
-	frappe.enqueue("erpnext_dte_sv.emision.emitir", queue="default", job_id=f"dte-emitir-{nombre}", deduplicate=True,
-		timeout=resp.TIEMPO_DE_EMISION, nombre=nombre)
+	frappe.enqueue(
+		"erpnext_dte_sv.emision.emitir",
+		queue="default",
+		job_id=f"dte-emitir-{nombre}",
+		deduplicate=True,
+		timeout=resp.TIEMPO_DE_EMISION,
+		nombre=nombre,
+	)
 
 
 # --- Cancelar ---
@@ -275,13 +386,22 @@ def al_cancelar(inv):
 	if dte.estado != PENDIENTE:
 		return
 	if dte.numero_control:
-		situacion = (f"Rechazado por el MH. Se puede corregir hasta el {get_datetime(dte.corregir_hasta):%d/%m/%Y %H:%M}."
-			if dte.corregir_hasta else "Rechazado por el MH.")
+		situacion = (
+			f"Rechazado por el MH. Se puede corregir hasta el {get_datetime(dte.corregir_hasta):%d/%m/%Y %H:%M}."
+			if dte.corregir_hasta
+			else "Rechazado por el MH."
+		)
 		escribir(inv.dte, estado=RECHAZADO, situacion=situacion, motivo_espera=None)
 	else:
-		escribir(inv.dte, estado=DESCARTADO, situacion="Descartado: la factura se canceló antes de transmitir.",
-			motivo_espera=None)
-		bitacora.anotar("Descarte", inv.company, inv.dte, detalle={"factura": inv.name, "motivo": "factura cancelada"})
+		escribir(
+			inv.dte,
+			estado=DESCARTADO,
+			situacion="Descartado: la factura se canceló antes de transmitir.",
+			motivo_espera=None,
+		)
+		bitacora.anotar(
+			"Descarte", inv.company, inv.dte, detalle={"factura": inv.name, "motivo": "factura cancelada"}
+		)
 
 
 # --- Trabajo de emisión ---
@@ -325,7 +445,9 @@ def _esperar(nombre, empresa, texto, avisar_a=None):
 
 def emitir(nombre):
 	"""Pasos 1 a 11 del trabajo de emisión. Un solo trabajo por DTE a la vez (RNF-007). Hace commit."""
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True)
+	dte = frappe.db.get_value(
+		DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True
+	)
 	if not dte or dte.estado != PENDIENTE:
 		return
 	usuario = dte.validado_por or CONECTOR
@@ -344,7 +466,9 @@ def emitir(nombre):
 		frappe.db.rollback()
 		_esperar(nombre, dte.empresa, e.texto, e.avisar_a)
 		if e.anotar:
-			bitacora.anotar(e.anotar, dte.empresa, nombre, "Error", {"mensaje": frappe.utils.strip_html(e.texto)}, usuario)
+			bitacora.anotar(
+				e.anotar, dte.empresa, nombre, "Error", {"mensaje": frappe.utils.strip_html(e.texto)}, usuario
+			)
 		frappe.db.commit()
 		return
 	except _Fin:
@@ -365,13 +489,20 @@ def _pedir_token(dte, nombre):
 			conexion.obtener_token(dte.empresa, dte.ambiente)
 			return None
 		except conexion.SinRespuestaMH as e:
-			bitacora.anotar("Consulta en el MH", dte.empresa, nombre, "Error", {"servicio": "autenticación",
-				"intento": intento, "error": "sin respuesta"})
+			bitacora.anotar(
+				"Consulta en el MH",
+				dte.empresa,
+				nombre,
+				"Error",
+				{"servicio": "autenticación", "intento": intento, "error": "sin respuesta"},
+			)
 			frappe.db.commit()
 			if intento == rc.INTENTOS_TOKEN:
 				if dte.tipo_dte not in rc.ADMITEN:
 					return str(e)
-				contingencia.iniciar(dte.empresa, dte.ambiente, inicio, intento_fallido=("autenticación", str(e)))
+				contingencia.iniciar(
+					dte.empresa, dte.ambiente, inicio, intento_fallido=("autenticación", str(e))
+				)
 				return None
 			time.sleep(rc.PAUSA)
 		except (frappe.ValidationError, LlaveNoDisponible) as e:
@@ -391,10 +522,28 @@ class _Fin(Exception):
 def _armar_firmar_y_guardar(nombre, usuario):
 	"""Devuelve True si el DTE se emitió en contingencia. Hace commit."""
 	# 3. Bloqueo del DTE.
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente", "documento_tipo", "documento", "numero_control",
-		"fecha_emision", "hora_emision", "corregir_hasta", "establecimiento", "punto_de_venta", "envios", "tipo_dte",
-		"documento_validado"],
-		as_dict=True, for_update=True)
+	dte = frappe.db.get_value(
+		DT,
+		nombre,
+		[
+			"estado",
+			"empresa",
+			"ambiente",
+			"documento_tipo",
+			"documento",
+			"numero_control",
+			"fecha_emision",
+			"hora_emision",
+			"corregir_hasta",
+			"establecimiento",
+			"punto_de_venta",
+			"envios",
+			"tipo_dte",
+			"documento_validado",
+		],
+		as_dict=True,
+		for_update=True,
+	)
 	if dte.estado != PENDIENTE:
 		raise _Fin
 	# Y la contingencia, con el mismo bloqueo que usa quien la termina: si terminó mientras esto esperaba, camino normal.
@@ -413,17 +562,44 @@ def _armar_firmar_y_guardar(nombre, usuario):
 		conservacion.renombrar_anterior(nombre, jws, "rechazado")
 	h = conservacion.guardar(nombre, jws, firmado.encode())
 	resumen = documento["resumen"]
-	comunes = dict(numero_control=numero, total_pagar=resumen["totalPagar"], receptor=documento["receptor"]["nombre"],
-		version_conector=__version__, motivo_espera=None, titulo=f"FE · {numero} · {documento['receptor']['nombre']}"[:140])
-	bitacora.anotar("Firma", dte.empresa, nombre, detalle={"numero_control": numero, "archivos": {jws: h}}, usuario=usuario)
+	comunes = dict(
+		numero_control=numero,
+		total_pagar=resumen["totalPagar"],
+		receptor=documento["receptor"]["nombre"],
+		version_conector=__version__,
+		motivo_espera=None,
+		titulo=f"FE · {numero} · {documento['receptor']['nombre']}"[:140],
+	)
+	bitacora.anotar(
+		"Firma",
+		dte.empresa,
+		nombre,
+		detalle={"numero_control": numero, "archivos": {jws: h}},
+		usuario=usuario,
+	)
 	if cont:
-		escribir(nombre, estado=CONTINGENCIA, etapa_contingencia=rc.SIN_INFORMAR, contingencia=cont,
-			situacion=rc.SITUACION_DTE[rc.SIN_INFORMAR], documento_vigente=VIGENTE_ORIGINAL, **comunes)
-		bitacora.anotar("Emisión en contingencia", dte.empresa, nombre, detalle={"contingencia": cont}, usuario=usuario)
+		escribir(
+			nombre,
+			estado=CONTINGENCIA,
+			etapa_contingencia=rc.SIN_INFORMAR,
+			contingencia=cont,
+			situacion=rc.SITUACION_DTE[rc.SIN_INFORMAR],
+			documento_vigente=VIGENTE_ORIGINAL,
+			**comunes,
+		)
+		bitacora.anotar(
+			"Emisión en contingencia", dte.empresa, nombre, detalle={"contingencia": cont}, usuario=usuario
+		)
 		frappe.db.commit()
 		return True
-	escribir(nombre, estado=TRANSMITIENDO, envios=envios + 1, ultimo_envio=now_datetime(),
-		situacion="Enviado al MH, esperando su respuesta.", **comunes)
+	escribir(
+		nombre,
+		estado=TRANSMITIENDO,
+		envios=envios + 1,
+		ultimo_envio=now_datetime(),
+		situacion="Enviado al MH, esperando su respuesta.",
+		**comunes,
+	)
 	bitacora.anotar("Transmisión", dte.empresa, nombre, detalle={"envio": envios + 1}, usuario=usuario)
 	frappe.db.commit()
 	return False
@@ -433,8 +609,13 @@ def _revisar(nombre, dte, usuario):
 	"""Descarte por cierre de caja y pasos 4 y 6: corta con _Fin o _Espera el DTE que ya no se debe transmitir."""
 	if _en_consolidacion(dte):
 		escribir(nombre, estado=DESCARTADO, situacion="Descartado: la venta quedó en el cierre de caja.")
-		bitacora.anotar("Descarte", dte.empresa, nombre, detalle={"motivo": "factura en un registro de consolidación"},
-			usuario=usuario)
+		bitacora.anotar(
+			"Descarte",
+			dte.empresa,
+			nombre,
+			detalle={"motivo": "factura en un registro de consolidación"},
+			usuario=usuario,
+		)
 		raise _Fin
 	# 4. Fecha.
 	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
@@ -452,8 +633,12 @@ def _armar(nombre, dte, cont):
 	codigo_amb = AMBIENTES[dte.ambiente]
 	# 5. Armado y validación desde la copia tomada al validar la factura, con el número que corresponda.
 	try:
-		desde_copia(dte.documento_validado, identificacion_de_muestra(codigo_amb, str(getdate(dte.fecha_emision)),
-			hora(dte.hora_emision).strftime("%H:%M:%S")))
+		desde_copia(
+			dte.documento_validado,
+			identificacion_de_muestra(
+				codigo_amb, str(getdate(dte.fecha_emision)), hora(dte.hora_emision).strftime("%H:%M:%S")
+			),
+		)
 	except frappe.ValidationError as e:
 		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
 	numero = dte.numero_control
@@ -462,8 +647,13 @@ def _armar(nombre, dte, cont):
 		est = frappe.db.get_value("Establecimiento DTE", dte.establecimiento, "codigo_mh")
 		pdv = frappe.db.get_value("Punto de Venta DTE", dte.punto_de_venta, "codigo_mh")
 		numero = numero_de_control(dte.tipo_dte, est, pdv, n)
-	ident = {"ambiente": codigo_amb, "numeroControl": numero, "codigoGeneracion": nombre,
-		"fecEmi": str(getdate(dte.fecha_emision)), "horEmi": hora(dte.hora_emision).strftime("%H:%M:%S")}
+	ident = {
+		"ambiente": codigo_amb,
+		"numeroControl": numero,
+		"codigoGeneracion": nombre,
+		"fecEmi": str(getdate(dte.fecha_emision)),
+		"horEmi": hora(dte.hora_emision).strftime("%H:%M:%S"),
+	}
 	if cont:
 		tipo, motivo = contingencia.tipo_y_motivo(cont)
 		ident.update(rc.campos(tipo, motivo))
@@ -483,11 +673,17 @@ def _en_consolidacion(dte):
 
 def _corregida_vencida(nombre, inv, dte):
 	"""El rechazo corregido llegó al trabajo después de «Corregir hasta»: vuelve a Rechazado y se emite uno nuevo."""
-	escribir(nombre, estado=RECHAZADO, situacion="Rechazado por el MH. El plazo para corregirlo con el mismo código venció.",
-		corregir_hasta=None)
+	escribir(
+		nombre,
+		estado=RECHAZADO,
+		situacion="Rechazado por el MH. El plazo para corregirlo con el mismo código venció.",
+		corregir_hasta=None,
+	)
 	nuevo = crear(inv, ahora_sv(), copia=dte.documento_validado)
 	escribir(nombre, dte_nuevo=nuevo)
-	frappe.db.set_value(inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False)
+	frappe.db.set_value(
+		inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False
+	)
 	frappe.db.after_commit.add(lambda: encolar(nuevo))
 
 
@@ -500,7 +696,9 @@ def emitir_ahora(nombre):
 	if frappe.db.get_value(DT, nombre, "estado") != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
 	if frappe.db.get_value(DT, nombre, "motivo_espera") == factura.FUERA_DE_TOLERANCIA:
-		frappe.throw("Este DTE salió de la tolerancia de fecha: cancela la factura y emítela de nuevo con la fecha de hoy.")
+		frappe.throw(
+			"Este DTE salió de la tolerancia de fecha: cancela la factura y emítela de nuevo con la fecha de hoy."
+		)
 	encolar(nombre)
 
 
@@ -514,13 +712,25 @@ def consultar_en_el_mh(nombre):
 		frappe.throw("Solo se consulta un DTE en Transmitiendo o en Contingencia.")
 	salida, http, cuerpo = consultar(nombre)
 	if salida in (resp.SIN_RESPUESTA, resp.TOKEN):
-		bitacora.anotar("Consulta en el MH", dte.empresa, nombre, "Error", {"http": http, "salida": salida,
-			"codigoMsg": cuerpo.get("codigoMsg") if isinstance(cuerpo, dict) else None})
+		bitacora.anotar(
+			"Consulta en el MH",
+			dte.empresa,
+			nombre,
+			"Error",
+			{
+				"http": http,
+				"salida": salida,
+				"codigoMsg": cuerpo.get("codigoMsg") if isinstance(cuerpo, dict) else None,
+			},
+		)
 		if dte.estado == CONTINGENCIA and rc.no_lo_tiene(cuerpo):
 			transmision.aplicar_consulta(nombre, salida, http, cuerpo, frappe.session.user)
 		frappe.db.commit()
-		sigue = ("Sigue en Contingencia: se informará al MH con el evento y el lote." if dte.estado == CONTINGENCIA else
-			"Sigue en Transmitiendo: el conector lo consulta y lo reenvía solo.")
+		sigue = (
+			"Sigue en Contingencia: se informará al MH con el evento y el lote."
+			if dte.estado == CONTINGENCIA
+			else "Sigue en Transmitiendo: el conector lo consulta y lo reenvía solo."
+		)
 		return {"estado": dte.estado, "texto": f"El MH no tiene este DTE o no respondió. {sigue}"}
 	transmision.aplicar_consulta(nombre, salida, http, cuerpo, frappe.session.user)
 	return {"estado": frappe.db.get_value(DT, nombre, "estado")}
@@ -532,8 +742,11 @@ def consultar_en_el_mh(nombre):
 def revisar_pendientes():
 	"""Cada 5 minutos: los Pendientes fuera de tolerancia pasan a DTE-FECHA-02; los demás se encolan. Hace commit."""
 	ahora = ahora_sv()
-	for d in frappe.get_all(DT, filters={"estado": PENDIENTE}, fields=["name", "empresa", "fecha_emision", "hora_emision",
-		"motivo_espera"]):
+	for d in frappe.get_all(
+		DT,
+		filters={"estado": PENDIENTE},
+		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera"],
+	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 			continue
 		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
@@ -552,17 +765,26 @@ def revisar_cierre_de_caja(doc, method=None):
 	if not datos.emisor_activo(doc.company):
 		return
 	ventas = [("POS Invoice", r.pos_invoice) for r in doc.get("pos_invoices") or [] if r.get("pos_invoice")]
-	ventas += [("Sales Invoice", r.sales_invoice) for r in doc.get("sales_invoices") or [] if r.get("sales_invoice")]
+	ventas += [
+		("Sales Invoice", r.sales_invoice) for r in doc.get("sales_invoices") or [] if r.get("sales_invoice")
+	]
 	bloquean, esperan = [], []
 	for tipo, venta in ventas:
-		dte = frappe.db.get_value(DT, {"documento_tipo": tipo, "documento": venta},
-			["estado", "motivo_espera", "descripcion_msg"], as_dict=True, order_by="creation desc")
+		dte = frappe.db.get_value(
+			DT,
+			{"documento_tipo": tipo, "documento": venta},
+			["estado", "motivo_espera", "descripcion_msg"],
+			as_dict=True,
+			order_by="creation desc",
+		)
 		if not dte:
 			continue
 		enlace = f'<a href="/app/{frappe.scrub(tipo).replace("_", "-")}/{venta}">{venta}</a>'
 		efecto = factura.en_el_cierre_de_caja(dte.estado, dte.motivo_espera)
 		if efecto == factura.BLOQUEA_EL_CIERRE and dte.estado == RECHAZADO:
-			bloquean.append(f"{enlace} (Rechazado: {frappe.utils.escape_html(dte.descripcion_msg or 'ver el DTE')})")
+			bloquean.append(
+				f"{enlace} (Rechazado: {frappe.utils.escape_html(dte.descripcion_msg or 'ver el DTE')})"
+			)
 		elif efecto == factura.BLOQUEA_EL_CIERRE:
 			bloquean.append(f"{enlace} (Pendiente, fuera de fecha)")
 		elif efecto == factura.ESPERA_AL_MH:
@@ -570,6 +792,8 @@ def revisar_cierre_de_caja(doc, method=None):
 	if bloquean:
 		frappe.throw(factura.msg_caja_05(bloquean), title="Cierre de caja")
 	if esperan:
-		datos.aviso(f"Estas ventas todavía esperan la respuesta del MH (algunas pueden estar en contingencia, con el DTE ya "
+		datos.aviso(
+			f"Estas ventas todavía esperan la respuesta del MH (algunas pueden estar en contingencia, con el DTE ya "
 			f"entregado sin sello): {', '.join(esperan)}. Se resolverán solas; si alguna termina rechazada, habrá que cancelar "
-			"el cierre para corregirla.")
+			"el cierre para corregirla."
+		)

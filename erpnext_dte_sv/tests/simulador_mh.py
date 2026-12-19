@@ -34,7 +34,11 @@ class SimuladorMH:
 
 	def __init__(self, http=200, cuerpo=None, espera=0):
 		self.http, self.espera, self.llamadas, self.candado = http, espera, [], threading.Lock()
-		self.cuerpo = cuerpo if cuerpo is not None else {"status": "OK", "body": {"token": jwt(), "tokenType": "Bearer"}}
+		self.cuerpo = (
+			cuerpo
+			if cuerpo is not None
+			else {"status": "OK", "body": {"token": jwt(), "tokenType": "Bearer"}}
+		)
 		self.rechazo_recepcion, self.recibidos, self.cola = None, [], []
 		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
 		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
@@ -47,9 +51,19 @@ class SimuladorMH:
 		return bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S")
 
 	def _procesado(self, codigo):
-		return {"version": 2, "ambiente": "00", "versionApp": 2, "estado": "PROCESADO", "codigoGeneracion": codigo,
-			"selloRecibido": self.sellados[codigo], "fhProcesamiento": self._hora(), "clasificaMsg": "10",
-			"codigoMsg": "001", "descripcionMsg": "RECIBIDO", "observaciones": []}
+		return {
+			"version": 2,
+			"ambiente": "00",
+			"versionApp": 2,
+			"estado": "PROCESADO",
+			"codigoGeneracion": codigo,
+			"selloRecibido": self.sellados[codigo],
+			"fhProcesamiento": self._hora(),
+			"clasificaMsg": "10",
+			"codigoMsg": "001",
+			"descripcionMsg": "RECIBIDO",
+			"observaciones": [],
+		}
 
 	def rechazar_recepcion(self, codigo, descripcion):
 		self.rechazo_recepcion = (codigo, descripcion)
@@ -72,13 +86,30 @@ class SimuladorMH:
 			codigo = cuerpo["codigoGeneracion"]
 			self.recibidos.append(cuerpo)
 			if self.rechazo_recepcion:
-				return 200, {"version": 2, "ambiente": "00", "versionApp": 2, "estado": "RECHAZADO", "codigoGeneracion": codigo,
-					"selloRecibido": None, "fhProcesamiento": self._hora(), "clasificaMsg": "10",
-					"codigoMsg": self.rechazo_recepcion[0], "descripcionMsg": self.rechazo_recepcion[1], "observaciones": []}
+				return 200, {
+					"version": 2,
+					"ambiente": "00",
+					"versionApp": 2,
+					"estado": "RECHAZADO",
+					"codigoGeneracion": codigo,
+					"selloRecibido": None,
+					"fhProcesamiento": self._hora(),
+					"clasificaMsg": "10",
+					"codigoMsg": self.rechazo_recepcion[0],
+					"descripcionMsg": self.rechazo_recepcion[1],
+					"observaciones": [],
+				}
 			if codigo in self.sellados:
-				return 400, {"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
+				return 400, {
+					"estado": "RECHAZADO",
+					"codigoGeneracion": codigo,
+					"codigoMsg": "004",
+					"clasificaMsg": "11",
 					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-					"observaciones": [], "selloRecibido": None, "fhProcesamiento": self._hora()}
+					"observaciones": [],
+					"selloRecibido": None,
+					"fhProcesamiento": self._hora(),
+				}
 			self.sellados[codigo] = self._sello()
 			if ("recepcion", codigo) in self.perder:
 				self.perder.discard(("recepcion", codigo))
@@ -94,22 +125,41 @@ class SimuladorMH:
 		if ruta == regularizacion.RUTA_EVENTO:
 			codigo = codigo_de(cuerpo["documento"])
 			if codigo in self.eventos:
-				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
-					"selloRecibido": None, "observaciones": [f"Ya existe envento de contingencia para codigo generacion: {codigo}"]}
+				return 200, {
+					"estado": "RECHAZADO",
+					"fechaHora": self._hora(),
+					"mensaje": "Error de validacion",
+					"selloRecibido": None,
+					"observaciones": [f"Ya existe envento de contingencia para codigo generacion: {codigo}"],
+				}
 			if self.rechazar_evento:
 				texto, self.rechazar_evento = self.rechazar_evento, None
-				return 200, {"estado": "RECHAZADO", "fechaHora": self._hora(), "mensaje": "Error de validacion",
-					"selloRecibido": None, "observaciones": [texto]}
+				return 200, {
+					"estado": "RECHAZADO",
+					"fechaHora": self._hora(),
+					"mensaje": "Error de validacion",
+					"selloRecibido": None,
+					"observaciones": [texto],
+				}
 			self.eventos[codigo] = self._sello()
 			if ("evento", codigo) in self.perder:
 				self.perder.discard(("evento", codigo))
 				return None, None
-			return 200, {"estado": "RECIBIDO", "fechaHora": self._hora(), "mensaje": "Evento recibido",
-				"selloRecibido": self.eventos[codigo], "observaciones": []}
+			return 200, {
+				"estado": "RECIBIDO",
+				"fechaHora": self._hora(),
+				"mensaje": "Evento recibido",
+				"selloRecibido": self.eventos[codigo],
+				"observaciones": [],
+			}
 		if ruta == regularizacion.RUTA_LOTE and self.rechazar_lote:
 			self.rechazar_lote = False
-			return 400, {"estado": "RECHAZADO", "idEnvio": cuerpo["idEnvio"], "codigoMsg": "020",
-				"descripcionMsg": "NIT DEL EMISOR NO COINCIDE"}
+			return 400, {
+				"estado": "RECHAZADO",
+				"idEnvio": cuerpo["idEnvio"],
+				"codigoMsg": "020",
+				"descripcionMsg": "NIT DEL EMISOR NO COINCIDE",
+			}
 		if ruta == regularizacion.RUTA_LOTE:
 			codigo_lote = str(uuid.uuid4()).upper()
 			self.lotes[codigo_lote] = [codigo_de(d) for d in cuerpo["documentos"]]
@@ -119,8 +169,16 @@ class SimuladorMH:
 				for codigo in self.lotes[codigo_lote]:
 					self.sellados.setdefault(codigo, self._sello())
 				return None, None
-			return 200, {"version": 2, "ambiente": "00", "estado": "RECIBIDO", "idEnvio": cuerpo["idEnvio"],
-				"fhProcesamiento": self._hora(), "codigoLote": codigo_lote, "codigoMsg": "001", "descripcionMsg": "RECIBIDO"}
+			return 200, {
+				"version": 2,
+				"ambiente": "00",
+				"estado": "RECIBIDO",
+				"idEnvio": cuerpo["idEnvio"],
+				"fhProcesamiento": self._hora(),
+				"codigoLote": codigo_lote,
+				"codigoMsg": "001",
+				"descripcionMsg": "RECIBIDO",
+			}
 		raise AssertionError(f"ruta inesperada {ruta}")
 
 	def get(self, url, token, espera):
@@ -132,14 +190,32 @@ class SimuladorMH:
 		procesados, rechazados = [], []
 		for codigo in self.lotes[codigo_lote]:
 			if codigo in self.duplicados_en_lote:
-				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "004", "clasificaMsg": "11",
-					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-					"selloRecibido": None, "fhProcesamiento": self._hora(), "observaciones": []})
+				rechazados.append(
+					{
+						"estado": "RECHAZADO",
+						"codigoGeneracion": codigo,
+						"codigoMsg": "004",
+						"clasificaMsg": "11",
+						"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
+						"selloRecibido": None,
+						"fhProcesamiento": self._hora(),
+						"observaciones": [],
+					}
+				)
 				continue
 			if codigo in self.invalidos_en_lote:
-				rechazados.append({"estado": "RECHAZADO", "codigoGeneracion": codigo, "codigoMsg": "096", "clasificaMsg": "20",
-					"descripcionMsg": "DATO INVALIDO", "selloRecibido": None, "fhProcesamiento": self._hora(),
-					"observaciones": []})
+				rechazados.append(
+					{
+						"estado": "RECHAZADO",
+						"codigoGeneracion": codigo,
+						"codigoMsg": "096",
+						"clasificaMsg": "20",
+						"descripcionMsg": "DATO INVALIDO",
+						"selloRecibido": None,
+						"fhProcesamiento": self._hora(),
+						"observaciones": [],
+					}
+				)
 				continue
 			self.sellados.setdefault(codigo, self._sello())
 			procesados.append(self._procesado(codigo))
@@ -156,5 +232,7 @@ def mh(simulador=None, *, sin_esperas=False):
 		pila.enter_context(patch.object(conexion, "_get", simulador.get))
 		if sin_esperas:
 			pila.enter_context(patch.object(time, "sleep", lambda s: None))
-			pila.enter_context(patch.object(frappe, "enqueue", lambda *a, **kw: simulador.cola.append((a, kw))))
+			pila.enter_context(
+				patch.object(frappe, "enqueue", lambda *a, **kw: simulador.cola.append((a, kw)))
+			)
 		yield simulador

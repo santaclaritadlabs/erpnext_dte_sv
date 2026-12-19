@@ -6,20 +6,22 @@ import re
 SIN_COPIA = "Sin copia externa"
 S3 = "Almacenamiento compatible con S3"
 PENDIENTE, COPIADO, ERROR = "Pendiente", "Copiado", "Error"
-AVISO_SIN_COPIA = ("Sin archivo externo: los DTE y la bitácora solo están en este servidor y en sus copias de respaldo. "
+AVISO_SIN_COPIA = (
+	"Sin archivo externo: los DTE y la bitácora solo están en este servidor y en sus copias de respaldo. "
 	"Si el servidor se pierde, o alguien con acceso a la base de datos los altera, solo queda lo que tengan esas copias. "
-	"La empresa debe conservar los DTE 10 años.")
+	"La empresa debe conservar los DTE 10 años."
+)
 DIEZ_ANOS = 10
 AVISO_ARCH_01 = datetime.timedelta(hours=24)
 
 # Errores del almacenamiento en palabras claras: qué pasó y qué hacer.
 ERRORES_S3 = {
 	"InvalidAccessKeyId": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial "
-		"en esta sección y pulse «Probar archivo».",
+	"en esta sección y pulse «Probar archivo».",
 	"SignatureDoesNotMatch": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la "
-		"credencial en esta sección y pulse «Probar archivo».",
+	"credencial en esta sección y pulse «Probar archivo».",
 	"AccessDenied": "La credencial no tiene permiso para escribir o leer en el contenedor. Revise sus permisos en el "
-		"proveedor.",
+	"proveedor.",
 	"NoSuchBucket": "No existe el contenedor «{bucket}» en el servicio. Revise el nombre del contenedor.",
 	"Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet.",
 }
@@ -35,8 +37,9 @@ def ruta_bitacora(nit, dia, de_sitio=False):
 
 
 def explicar_error(codigo, bucket):
-	return ERRORES_S3.get(codigo, "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle.").format(
-		bucket=bucket)
+	return ERRORES_S3.get(
+		codigo, "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle."
+	).format(bucket=bucket)
 
 
 def comparar_objeto(hash_registrado, hash_del_objeto):
@@ -50,13 +53,20 @@ def texto_bloqueo(modo, hasta, hoy):
 	"""Resultado de la comprobación del bloqueo de 10 años. hasta: fecha de retención o None."""
 	if modo is None and hasta is None:
 		return "No se pudo comprobar el bloqueo de 10 años; confírmelo en el proveedor."
-	minimo = hoy.replace(year=hoy.year + DIEZ_ANOS) if not (hoy.month == 2 and hoy.day == 29) else hoy.replace(
-		year=hoy.year + DIEZ_ANOS, day=28)
+	minimo = (
+		hoy.replace(year=hoy.year + DIEZ_ANOS)
+		if not (hoy.month == 2 and hoy.day == 29)
+		else hoy.replace(year=hoy.year + DIEZ_ANOS, day=28)
+	)
 	if not hasta or hasta < minimo:
 		limite = f"la retención llega hasta el {hasta:%d/%m/%Y}" if hasta else "no tiene bloqueo"
-		return (f"El almacenamiento no protege los archivos 10 años: {limite}. Configure en el proveedor una retención de "
-			"al menos 10 años.")
-	texto = f"Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el {hasta:%d/%m/%Y} (modo {modo})."
+		return (
+			f"El almacenamiento no protege los archivos 10 años: {limite}. Configure en el proveedor una retención de "
+			"al menos 10 años."
+		)
+	texto = (
+		f"Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el {hasta:%d/%m/%Y} (modo {modo})."
+	)
 	if modo == "GOVERNANCE":
 		texto += " En este modo, un usuario con permiso especial del almacenamiento puede quitar el bloqueo."
 	return texto
@@ -93,8 +103,10 @@ def error_color(color):
 		return "Escribe el color como #RRGGBB, por ejemplo #2F3338."
 	if contraste_con_blanco(color) >= 4.5:
 		return None
-	return ("DTE-EMISOR-08: Este color es muy claro para el título del DTE, que va en letra blanca. Elige uno más oscuro "
-		"(contraste mínimo 4.5:1).")
+	return (
+		"DTE-EMISOR-08: Este color es muy claro para el título del DTE, que va en letra blanca. Elige uno más oscuro "
+		"(contraste mínimo 4.5:1)."
+	)
 
 
 def iniciales(nombre):
@@ -103,20 +115,28 @@ def iniciales(nombre):
 
 
 def msg_arch_01(cantidad, empresa):
-	return (f"DTE-ARCH-01: {cantidad} archivos de DTE de {empresa} llevan más de 24 horas sin poder copiarse al "
-		"archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE.")
+	return (
+		f"DTE-ARCH-01: {cantidad} archivos de DTE de {empresa} llevan más de 24 horas sin poder copiarse al "
+		"archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE."
+	)
 
 
 def msg_arch_02(archivo, dte):
-	return (f"DTE-ARCH-02: El archivo {archivo} del DTE {dte} no coincide con su copia o con su hash registrado. "
-		"Revise cuál de los dos cambió y restaure el original.")
+	return (
+		f"DTE-ARCH-02: El archivo {archivo} del DTE {dte} no coincide con su copia o con su hash registrado. "
+		"Revise cuál de los dos cambió y restaure el original."
+	)
 
 
 def msg_arch_02_bitacora(clave):
-	return (f"DTE-ARCH-02: La copia externa de la bitácora {clave} no coincide con la bitácora del sitio. "
-		"Revise cuál de las dos cambió.")
+	return (
+		f"DTE-ARCH-02: La copia externa de la bitácora {clave} no coincide con la bitácora del sitio. "
+		"Revise cuál de las dos cambió."
+	)
 
 
 def msg_arch_03(archivo, dte):
-	return (f"DTE-ARCH-03: El archivo {archivo} del DTE {dte} cambió después de guardarse y no se entrega, para no dar "
-		"un documento alterado. Pida al técnico que lo restaure desde la copia externa.")
+	return (
+		f"DTE-ARCH-03: El archivo {archivo} del DTE {dte} cambió después de guardarse y no se entrega, para no dar "
+		"un documento alterado. Pida al técnico que lo restaure desde la copia externa."
+	)

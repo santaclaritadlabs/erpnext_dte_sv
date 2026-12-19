@@ -154,8 +154,10 @@ def error_nit_de_empresa_que_emitio(empresa, nit_anterior, cambio, emitio):
 	"""DTE-EMISOR-06: si la empresa ya emitió DTE con número de control, su NIT no cambia."""
 	if not (cambio and emitio):
 		return None
-	return (f"DTE-EMISOR-06: La empresa {empresa} ya emitió DTE con el NIT {nit_anterior}. El NIT de una empresa no "
-		"cambia; si es otra empresa, créala aparte.")
+	return (
+		f"DTE-EMISOR-06: La empresa {empresa} ya emitió DTE con el NIT {nit_anterior}. El NIT de una empresa no "
+		"cambia; si es otra empresa, créala aparte."
+	)
 
 
 def error_solo_tecnico(campo, tecnicos):
@@ -340,8 +342,10 @@ def campo_antes_de_la_seccion(campos):
 	return pestana[secciones[-1] - 1][0] if secciones else pestana[-1][0]
 
 
-MSG_EMISOR_07 = ("DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
-	"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».")
+MSG_EMISOR_07 = (
+	"DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
+	"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo»."
+)
 
 
 def error_destinatarios_del_resumen(activo, filas):

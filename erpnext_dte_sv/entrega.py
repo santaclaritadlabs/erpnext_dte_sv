@@ -25,8 +25,14 @@ from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.fe import CORREO
 
-ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
-	"Pendiente de envío", "Sin representación gráfica")
+ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
+	"Enviado",
+	"Error al enviar",
+	"Sin correo",
+	"Impresa",
+	"Pendiente de envío",
+	"Sin representación gráfica",
+)
 
 
 SIN_SELLO = "-sin-sello"
@@ -51,8 +57,11 @@ def _archivo_sin_sello(nombre, empresa):
 	if conservacion.existe(nombre, archivo):
 		return
 	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
-	contenido = json.dumps(resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
-		ensure_ascii=False, separators=(",", ":")).encode()
+	contenido = json.dumps(
+		resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
+		ensure_ascii=False,
+		separators=(",", ":"),
+	).encode()
 	h = conservacion.guardar(nombre, archivo, contenido)
 	bitacora.anotar("Entrega sin sello", empresa=empresa, dte=nombre, detalle={"archivos": {archivo: h}})
 	frappe.db.commit()
@@ -61,7 +70,9 @@ def _archivo_sin_sello(nombre, empresa):
 def generar_y_entregar(nombre):
 	"""Trabajo después del sello (o de emitir en contingencia): genera y guarda la representación gráfica una sola vez
 	y la envía por correo. Hace commit."""
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True)
+	dte = frappe.db.get_value(
+		DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True
+	)
 	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
 		return
 	sufijo = SIN_SELLO if dte.estado == CONTINGENCIA else ""
@@ -75,8 +86,12 @@ def generar_y_entregar(nombre):
 			_sin_representacion(dte, nombre, str(e) or type(e).__name__)
 			return
 		h = conservacion.guardar(nombre, _pdf(nombre, sufijo), contenido)
-		bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre,
-			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)})
+		bitacora.anotar(
+			"Representación gráfica",
+			empresa=dte.empresa,
+			dte=nombre,
+			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)},
+		)
 		frappe.db.commit()
 	if dte.correo_receptor:
 		enviar(nombre, dte.correo_receptor)
@@ -90,15 +105,29 @@ def _nota(dte):
 	if dte.estado == CONTINGENCIA:
 		return rc.NOTA_SIN_SELLO
 	if dte.contingencia:
-		vigente_original = dte.documento_vigente == VIGENTE_ORIGINAL and conservacion.existe(dte.name,
-			f"{dte.name}-contingencia.jws")
+		vigente_original = dte.documento_vigente == VIGENTE_ORIGINAL and conservacion.existe(
+			dte.name, f"{dte.name}-contingencia.jws"
+		)
 		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
-	anterior = frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
-	previo = anterior and frappe.db.get_value(DT, {"documento_tipo": dte.documento_tipo, "documento": anterior,
-		"estado": RECHAZADO, "contingencia": ["is", "set"]}, ["numero_control", "fecha_emision"], as_dict=True)
+	anterior = (
+		frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
+	)
+	previo = anterior and frappe.db.get_value(
+		DT,
+		{
+			"documento_tipo": dte.documento_tipo,
+			"documento": anterior,
+			"estado": RECHAZADO,
+			"contingencia": ["is", "set"],
+		},
+		["numero_control", "fecha_emision"],
+		as_dict=True,
+	)
 	if previo:
-		return (f"Este DTE reemplaza al DTE {previo.numero_control} del {previo.fecha_emision:%d/%m/%Y}, que el Ministerio "
-			"de Hacienda rechazó.")
+		return (
+			f"Este DTE reemplaza al DTE {previo.numero_control} del {previo.fecha_emision:%d/%m/%Y}, que el Ministerio "
+			"de Hacienda rechazó."
+		)
 	return None
 
 
@@ -107,73 +136,141 @@ def enviar(nombre, correo):
 	Los adjuntos se llaman siempre <código>.json y <código>.pdf (RF-014); el sufijo solo existe en la conservación."""
 	dte = frappe.get_doc(DT, nombre)
 	sufijo = _sufijo(nombre)
-	adjuntos = [{"fname": f"{nombre}.json", "fcontent": conservacion.entregar(nombre, f"{nombre}{sufijo}.json", "correo")},
-		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre, sufijo), "correo")}]
+	adjuntos = [
+		{
+			"fname": f"{nombre}.json",
+			"fcontent": conservacion.entregar(nombre, f"{nombre}{sufijo}.json", "correo"),
+		},
+		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre, sufijo), "correo")},
+	]
 	empresa = frappe.db.get_value("Company", dte.empresa, "company_name")
 	ident = json.loads(adjuntos[0]["fcontent"])["identificacion"]
 	asunto = f"Factura electrónica {dte.numero_control} de {empresa}"
-	cuerpo = representacion.entorno.get_template("correo_dte.html").render({
-		"empresa": empresa, "codigo": dte.codigo_generacion, "numero": dte.numero_control,
-		"fecha": reglas_rg.fecha_dmy(ident["fecEmi"]), "total": f"{dte.total_pagar:,.2f}",
-		"url": reglas_rg.url_consulta(ident), "nota": _nota(dte), "sello": not sufijo})
+	cuerpo = representacion.entorno.get_template("correo_dte.html").render(
+		{
+			"empresa": empresa,
+			"codigo": dte.codigo_generacion,
+			"numero": dte.numero_control,
+			"fecha": reglas_rg.fecha_dmy(ident["fecEmi"]),
+			"total": f"{dte.total_pagar:,.2f}",
+			"url": reglas_rg.url_consulta(ident),
+			"nota": _nota(dte),
+			"sello": not sufijo,
+		}
+	)
 	cuenta = frappe.db.get_value("Email Account", {"company": dte.empresa, "enable_outgoing": 1}, "email_id")
 	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
 		# Sin cuenta de correo saliente el correo nunca saldría: el DTE sigue Procesado y el aviso dice qué falta.
 		escribir(nombre, correo_receptor=correo)
-		_fallo(frappe._dict(name=nombre, empresa=dte.empresa, correo_receptor=correo),
-			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión")
+		_fallo(
+			frappe._dict(name=nombre, empresa=dte.empresa, correo_receptor=correo),
+			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión",
+		)
 		return
-	cola = frappe.sendmail(recipients=[correo], sender=cuenta or None, subject=asunto, message=cuerpo,
-		attachments=adjuntos, reference_doctype=DT, reference_name=nombre, add_unsubscribe_link=0, now=False)
-	escribir(nombre, correo_receptor=correo, estado_entrega=PENDIENTE_ENVIO, correo_cola=cola.name if cola else None,
-		fecha_entrega=None)
+	cola = frappe.sendmail(
+		recipients=[correo],
+		sender=cuenta or None,
+		subject=asunto,
+		message=cuerpo,
+		attachments=adjuntos,
+		reference_doctype=DT,
+		reference_name=nombre,
+		add_unsubscribe_link=0,
+		now=False,
+	)
+	escribir(
+		nombre,
+		correo_receptor=correo,
+		estado_entrega=PENDIENTE_ENVIO,
+		correo_cola=cola.name if cola else None,
+		fecha_entrega=None,
+	)
 
 
 def revisar_constancias():
 	"""Cada 5 minutos: lee en la cola de correo el estado de los correos de DTE y deja la constancia en la bitácora,
 	porque Frappe cambia ese estado sin avisar y borra la cola antigua. Hace commit."""
-	for d in frappe.get_all(DT, filters={"estado_entrega": PENDIENTE_ENVIO, "correo_cola": ["is", "set"]},
-			fields=["name", "empresa", "correo_cola", "correo_receptor"]):
-		cola = frappe.db.get_value("Email Queue", d.correo_cola, ["status", "message_id", "error", "modified"],
-			as_dict=True)
+	for d in frappe.get_all(
+		DT,
+		filters={"estado_entrega": PENDIENTE_ENVIO, "correo_cola": ["is", "set"]},
+		fields=["name", "empresa", "correo_cola", "correo_receptor"],
+	):
+		cola = frappe.db.get_value(
+			"Email Queue", d.correo_cola, ["status", "message_id", "error", "modified"], as_dict=True
+		)
 		if not cola:
 			_fallo(d, "La cola de correo ya no tiene el mensaje.")
 		elif cola.status == "Sent":
 			escribir(d.name, estado_entrega=ENVIADO, fecha_entrega=cola.modified)
-			bitacora.anotar("Entrega", empresa=d.empresa, dte=d.name, usuario="Administrator", detalle={
-				"medio": "correo", "destinatario": d.correo_receptor, "fecha": str(cola.modified),
-				"message_id": cola.message_id, "archivos": [f"{d.name}.json", _pdf(d.name)]})
+			bitacora.anotar(
+				"Entrega",
+				empresa=d.empresa,
+				dte=d.name,
+				usuario="Administrator",
+				detalle={
+					"medio": "correo",
+					"destinatario": d.correo_receptor,
+					"fecha": str(cola.modified),
+					"message_id": cola.message_id,
+					"archivos": [f"{d.name}.json", _pdf(d.name)],
+				},
+			)
 		elif cola.status == "Error":
-			_fallo(d, cola.error.strip().splitlines()[-1] if (cola.error or "").strip() else "Error del servidor de correo")
+			_fallo(
+				d,
+				cola.error.strip().splitlines()[-1]
+				if (cola.error or "").strip()
+				else "Error del servidor de correo",
+			)
 		frappe.db.commit()
 
 
 def _sin_representacion(dte, nombre, motivo):
 	"""El PDF no se pudo generar: queda a la vista, se anota y se avisa una vez; la revisión de cada 5 minutos reintenta. Hace commit."""
 	escribir(nombre, estado_entrega=SIN_RG)
-	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario=CONECTOR,
-		detalle={"error": motivo[:500]})
+	bitacora.anotar(
+		"Representación gráfica",
+		empresa=dte.empresa,
+		dte=nombre,
+		resultado="Error",
+		usuario=CONECTOR,
+		detalle={"error": motivo[:500]},
+	)
 	if dte.estado_entrega != SIN_RG:
 		texto = reglas_rg.msg_rg_01(nombre, motivo)
-		datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-RG-01] DTE {nombre} sin PDF",
-			texto, DT, nombre)
+		datos.avisar(
+			datos.administradores_y_tecnicos(), f"[DTE-RG-01] DTE {nombre} sin PDF", texto, DT, nombre
+		)
 	frappe.db.commit()
 
 
 def reintentar_representaciones():
 	"""Cada 5 minutos: los DTE Procesado o Contingencia sin PDF (falló Chrome o no se pudo encolar la entrega)."""
 	limite = frappe.utils.add_to_date(now_datetime(), minutes=-2)
-	for nombre in frappe.get_all(DT, filters={"estado": ["in", (PROCESADO, CONTINGENCIA)], "modified": ["<", limite],
-		"clase": ["!=", EVENTO]}, or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]],
-		pluck="name"):
+	for nombre in frappe.get_all(
+		DT,
+		filters={
+			"estado": ["in", (PROCESADO, CONTINGENCIA)],
+			"modified": ["<", limite],
+			"clase": ["!=", EVENTO],
+		},
+		or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]],
+		pluck="name",
+	):
 		if not _tiene_pdf(nombre, _sufijo(nombre)):
 			encolar_entrega(nombre)
 
 
 def _fallo(d, motivo):
 	escribir(d.name, estado_entrega=ERROR, fecha_entrega=now_datetime())
-	bitacora.anotar("Entrega", empresa=d.empresa, dte=d.name, resultado="Error", usuario="Administrator",
-		detalle={"medio": "correo", "destinatario": d.correo_receptor, "error": motivo[:500]})
+	bitacora.anotar(
+		"Entrega",
+		empresa=d.empresa,
+		dte=d.name,
+		resultado="Error",
+		usuario="Administrator",
+		detalle={"medio": "correo", "destinatario": d.correo_receptor, "error": motivo[:500]},
+	)
 	texto = reglas_rg.msg_ent_01(d.name, d.correo_receptor, motivo)
 	usuarios = set(datos.administradores())
 	quien = frappe.db.get_value(DT, d.name, "validado_por")
@@ -188,7 +285,9 @@ def _fallo(d, motivo):
 def _procesado(nombre, contingencia=False):
 	estados = (PROCESADO, CONTINGENCIA) if contingencia else (PROCESADO,)
 	if frappe.db.get_value(DT, nombre, "estado") not in estados:
-		frappe.throw("Solo un DTE Procesado (o emitido en contingencia) tiene representación gráfica para entregar.")
+		frappe.throw(
+			"Solo un DTE Procesado (o emitido en contingencia) tiene representación gráfica para entregar."
+		)
 
 
 def _respuesta_archivo(nombre, contenido, archivo):
@@ -207,8 +306,12 @@ def imprimir(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "correo_receptor"], as_dict=True)
 	if not dte.correo_receptor:
 		escribir(nombre, estado_entrega=IMPRESA, fecha_entrega=now_datetime())
-	bitacora.anotar("Entrega", empresa=dte.empresa, dte=nombre, detalle={"medio": "impresión",
-		"archivo": _pdf(nombre, sufijo)})
+	bitacora.anotar(
+		"Entrega",
+		empresa=dte.empresa,
+		dte=nombre,
+		detalle={"medio": "impresión", "archivo": _pdf(nombre, sufijo)},
+	)
 	frappe.db.commit()
 	_respuesta_archivo(nombre, contenido, _pdf(nombre))
 
@@ -226,7 +329,9 @@ def _puede_entregar(nombre):
 
 def _acciones(dte):
 	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
-	return acciones.del_dte(dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador)
+	return acciones.del_dte(
+		dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador
+	)
 
 
 @frappe.whitelist()
@@ -234,8 +339,22 @@ def del_documento(doctype, name):
 	"""Estado del DTE de una factura y las acciones que aplican, para quien puede leer la factura (pantalla de la
 	factura y punto de venta)."""
 	frappe.has_permission(doctype, "read", name, throw=True)
-	dte = frappe.db.get_value(DT, {"documento_tipo": doctype, "documento": name}, ["name", "estado", "situacion",
-		"correo_receptor", "descripcion_msg", "estado_entrega", "etapa_contingencia", "motivo_espera", "clase"], as_dict=True)
+	dte = frappe.db.get_value(
+		DT,
+		{"documento_tipo": doctype, "documento": name},
+		[
+			"name",
+			"estado",
+			"situacion",
+			"correo_receptor",
+			"descripcion_msg",
+			"estado_entrega",
+			"etapa_contingencia",
+			"motivo_espera",
+			"clase",
+		],
+		as_dict=True,
+	)
 	if dte:
 		dte.acciones = _acciones(dte)
 	return dte
@@ -271,25 +390,40 @@ def regenerar(nombre, motivo):
 		frappe.throw("Escribe el motivo: queda en la bitácora.")
 	anterior = conservacion.entregar(nombre, _pdf(nombre), "regenerar") if _tiene_pdf(nombre) else None
 	# Con los ajustes actuales del punto de venta, para poder corregir un ticket que salió cortado (NCT 11.3.1).
-	dte = frappe.db.get_value(DT, nombre, ["empresa", "punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True)
+	dte = frappe.db.get_value(
+		DT, nombre, ["empresa", "punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True
+	)
 	ajustes_antes = representacion.ajustes_de(dte)
-	ajustes = representacion.ajustes_del_punto_de_venta(dte.punto_de_venta) if dte.punto_de_venta else ajustes_antes
+	ajustes = (
+		representacion.ajustes_del_punto_de_venta(dte.punto_de_venta) if dte.punto_de_venta else ajustes_antes
+	)
 	contenido = representacion.generar(nombre, ajustes)
 	if anterior is not None:
 		conservacion.renombrar_anterior(nombre, _pdf(nombre), "anterior")
 	h = conservacion.guardar(nombre, _pdf(nombre), contenido)
 	if ajustes != ajustes_antes:
 		escribir(nombre, **ajustes)
-	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, detalle={
-		"motivo": motivo, "hash_anterior": anterior and conservacion.sha256(anterior), "archivos": {_pdf(nombre): h},
-		"ajustes_anteriores": ajustes_antes, "ajustes": ajustes})
+	bitacora.anotar(
+		"Representación gráfica",
+		empresa=dte.empresa,
+		dte=nombre,
+		detalle={
+			"motivo": motivo,
+			"hash_anterior": anterior and conservacion.sha256(anterior),
+			"archivos": {_pdf(nombre): h},
+			"ajustes_anteriores": ajustes_antes,
+			"ajustes": ajustes,
+		},
+	)
 	if anterior is None:
 		frappe.db.commit()
 		generar_y_entregar(nombre)  # primera representación: también se entrega
 
 
 def _ajustes_cambiaron(nombre):
-	dte = frappe.db.get_value(DT, nombre, ["punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True)
+	dte = frappe.db.get_value(
+		DT, nombre, ["punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True
+	)
 	if not dte.punto_de_venta:
 		return False
 	return representacion.ajustes_de(dte) != representacion.ajustes_del_punto_de_venta(dte.punto_de_venta)
@@ -311,7 +445,12 @@ def copia_con_ajustes_actuales(nombre):
 	pdv = frappe.db.get_value(DT, nombre, "punto_de_venta")
 	ajustes = representacion.ajustes_del_punto_de_venta(pdv)
 	contenido = representacion.generar(nombre, ajustes)
-	bitacora.anotar("Copia de impresión", empresa=frappe.db.get_value(DT, nombre, "empresa"), dte=nombre, detalle={ "ajustes": ajustes, "hash_copia": conservacion.sha256(contenido)})
+	bitacora.anotar(
+		"Copia de impresión",
+		empresa=frappe.db.get_value(DT, nombre, "empresa"),
+		dte=nombre,
+		detalle={"ajustes": ajustes, "hash_copia": conservacion.sha256(contenido)},
+	)
 	frappe.db.commit()
 	_respuesta_archivo(nombre, contenido, f"{nombre}-copia.pdf")
 

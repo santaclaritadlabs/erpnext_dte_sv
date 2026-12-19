@@ -8,25 +8,56 @@ import pytest
 from erpnext_dte_sv.reglas import fe
 
 EMISOR = {
-	"nit": "06140101901011", "nrc": "1234567", "nombre": "EMPRESA PRUEBA, S.A. DE C.V.", "codActividad": "62010",
-	"descActividad": "Programación informática", "nombreComercial": None,
+	"nit": "06140101901011",
+	"nrc": "1234567",
+	"nombre": "EMPRESA PRUEBA, S.A. DE C.V.",
+	"codActividad": "62010",
+	"descActividad": "Programación informática",
+	"nombreComercial": None,
 	"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Calle 1"},
-	"telefono": "22220000", "correo": "facturas@example.com", "codEstable": None, "codPuntoVenta": None,
+	"telefono": "22220000",
+	"correo": "facturas@example.com",
+	"codEstable": None,
+	"codPuntoVenta": None,
 }
-IDENT = {"ambiente": "00", "numeroControl": "DTE-01-M001P001-000000000000001",
-	"codigoGeneracion": "8B51B3B1-F731-465F-B301-1F5709EA7495", "fecEmi": "2026-12-18", "horEmi": "10:00:00"}
+IDENT = {
+	"ambiente": "00",
+	"numeroControl": "DTE-01-M001P001-000000000000001",
+	"codigoGeneracion": "8B51B3B1-F731-465F-B301-1F5709EA7495",
+	"fecEmi": "2026-12-18",
+	"horEmi": "10:00:00",
+}
 
 
 def l(importe, cantidad=1, precio=None, descuento=0, tasa=13, tipo=1, **kw):
-	return {"codigo": "A1", "descripcion": "Artículo", "cantidad": D(cantidad), "unidad": 59, "tipo": tipo,
-		"precio": D(str(precio if precio is not None else importe)), "descuento": D(str(descuento)),
-		"importe": D(str(importe)), "tasa": D(tasa), **kw}
+	return {
+		"codigo": "A1",
+		"descripcion": "Artículo",
+		"cantidad": D(cantidad),
+		"unidad": 59,
+		"tipo": tipo,
+		"precio": D(str(precio if precio is not None else importe)),
+		"descuento": D(str(descuento)),
+		"importe": D(str(importe)),
+		"tasa": D(tasa),
+		**kw,
+	}
 
 
 def doc(lineas, condicion="1", **kw):
 	receptor, _ = fe.receptor({"nombre": "Cliente", "correo": "cliente@example.com"})
-	return fe.armar({"identificacion": IDENT, "emisor": copy.deepcopy(EMISOR), "receptor": receptor, "lineas": lineas,
-		"iva_incluido": True, "condicion": condicion, "cobros": [("01", D("113.00"), None)], **kw})
+	return fe.armar(
+		{
+			"identificacion": IDENT,
+			"emisor": copy.deepcopy(EMISOR),
+			"receptor": receptor,
+			"lineas": lineas,
+			"iva_incluido": True,
+			"condicion": condicion,
+			"cobros": [("01", D("113.00"), None)],
+			**kw,
+		}
+	)
 
 
 def test_r_redondea_mitad_hacia_arriba():
@@ -89,7 +120,9 @@ def test_calcular_sin_descuento():
 
 
 def test_calcular_reparte_el_descuento_de_la_factura():
-	_, r = fe.calcular([l(100), l(50, tasa=0), l(50, tasa=0, no_sujeta=1)], True, descuento=D("20"), porcentaje=10)
+	_, r = fe.calcular(
+		[l(100), l(50, tasa=0), l(50, tasa=0, no_sujeta=1)], True, descuento=D("20"), porcentaje=10
+	)
 	assert (r["descuNoSuj"], r["descuExenta"], r["descuGravada"]) == (D("5.00"), D("5.00"), D("10.00"))
 	assert r["subTotal"] == D("180.00")
 	assert r["totalDescu"] == D("20.00")
@@ -127,13 +160,21 @@ def test_condicion_propuesta():
 def test_pagos():
 	cobros = [("01", D("60"), " ref  1 "), ("02", D(0), None)]
 	assert fe.pagos(fe.CONTADO, cobros, 0, 0) == [
-		{"codigo": "01", "montoPago": D("60.00"), "referencia": "ref 1", "plazo": None, "periodo": None}]
+		{"codigo": "01", "montoPago": D("60.00"), "referencia": "ref 1", "plazo": None, "periodo": None}
+	]
 	assert fe.pagos(fe.CONTADO, [], 0, 0) is None
 	assert fe.pagos(fe.CONTADO, [("01", D(5), "")], 0, 0)[0]["referencia"] is None
 	assert fe.pagos(fe.CREDITO, cobros, D(100), 30) == [
-		{"codigo": None, "montoPago": 0, "referencia": None, "plazo": "01", "periodo": 30}]
+		{"codigo": None, "montoPago": 0, "referencia": None, "plazo": "01", "periodo": 30}
+	]
 	otro = fe.pagos(fe.OTRO, cobros, D("40"), 15)
-	assert otro[1] == {"codigo": "13", "montoPago": D("40.00"), "referencia": None, "plazo": "01", "periodo": 15}
+	assert otro[1] == {
+		"codigo": "13",
+		"montoPago": D("40.00"),
+		"referencia": None,
+		"plazo": "01",
+		"periodo": 15,
+	}
 	assert len(otro) == 2
 
 
@@ -153,37 +194,80 @@ def test_documento_del_receptor():
 
 
 def test_receptor_quita_telefono_y_correo_invalidos_con_aviso():
-	rec, avisos = fe.receptor({"nombre": " Cliente ", "telefono": "123", "correo": "malo", "nrc": "123-4",
-		"cod_actividad": "", "direccion": None})
+	rec, avisos = fe.receptor(
+		{
+			"nombre": " Cliente ",
+			"telefono": "123",
+			"correo": "malo",
+			"nrc": "123-4",
+			"cod_actividad": "",
+			"direccion": None,
+		}
+	)
 	assert (rec["telefono"], rec["correo"], rec["nrc"], rec["nombre"]) == (None, None, "1234", "Cliente")
 	assert (rec["codActividad"], rec["descActividad"], rec["direccion"]) == (None, None, None)
 	assert len(avisos) == 2 and "123" in avisos[0] and "malo" in avisos[1]
-	rec, avisos = fe.receptor({"nombre": "C", "telefono": "2222-0000", "correo": "a@b.co", "cod_actividad": "1",
-		"desc_actividad": "x", "direccion": {"a": 1}})
+	rec, avisos = fe.receptor(
+		{
+			"nombre": "C",
+			"telefono": "2222-0000",
+			"correo": "a@b.co",
+			"cod_actividad": "1",
+			"desc_actividad": "x",
+			"direccion": {"a": 1},
+		}
+	)
 	assert (rec["telefono"], rec["correo"], avisos) == ("2222-0000", "a@b.co", [])
 	assert (rec["codActividad"], rec["descActividad"], rec["direccion"]) == ("1", "x", {"a": 1})
 
 
-@pytest.mark.parametrize("telefono,valido", [("1234567", False), ("12345678", True), ("1" * 30, True), ("1" * 31, False)])
+@pytest.mark.parametrize(
+	"telefono,valido", [("1234567", False), ("12345678", True), ("1" * 30, True), ("1" * 31, False)]
+)
 def test_receptor_largo_del_telefono(telefono, valido):
 	rec, _ = fe.receptor({"nombre": "C", "telefono": telefono})
 	assert (rec["telefono"] is not None) == valido
 
 
-@pytest.mark.parametrize("correo,valido", [("a@b.c", False), ("ab@c.de", True), ("a" * 95 + "@b.co", True),
-	("a" * 96 + "@b.co", False), ("a b@c.de", False)])
+@pytest.mark.parametrize(
+	"correo,valido",
+	[
+		("a@b.c", False),
+		("ab@c.de", True),
+		("a" * 95 + "@b.co", True),
+		("a" * 96 + "@b.co", False),
+		("a b@c.de", False),
+	],
+)
 def test_receptor_largo_del_correo(correo, valido):
 	rec, _ = fe.receptor({"nombre": "C", "correo": correo})
 	assert (rec["correo"] is not None) == valido
 
 
-@pytest.mark.parametrize("n,letras", [
-	(0, "CERO"), (1, "UNO"), (15, "QUINCE"), (21, "VEINTIUNO"), (29, "VEINTINUEVE"), (30, "TREINTA"),
-	(31, "TREINTA Y UNO"), (100, "CIEN"), (101, "CIENTO UNO"), (999, "NOVECIENTOS NOVENTA Y NUEVE"),
-	(1000, "MIL"), (1001, "MIL UNO"), (21000, "VEINTIUN MIL"), (31000, "TREINTA Y UN MIL"), (100000, "CIEN MIL"),
-	(1_000_000, "UN MILLON"), (2_000_000, "DOS MILLONES"), (21_000_000, "VEINTIUN MILLONES"),
-	(1_234_567, "UN MILLON DOSCIENTOS TREINTA Y CUATRO MIL QUINIENTOS SESENTA Y SIETE"),
-])
+@pytest.mark.parametrize(
+	"n,letras",
+	[
+		(0, "CERO"),
+		(1, "UNO"),
+		(15, "QUINCE"),
+		(21, "VEINTIUNO"),
+		(29, "VEINTINUEVE"),
+		(30, "TREINTA"),
+		(31, "TREINTA Y UNO"),
+		(100, "CIEN"),
+		(101, "CIENTO UNO"),
+		(999, "NOVECIENTOS NOVENTA Y NUEVE"),
+		(1000, "MIL"),
+		(1001, "MIL UNO"),
+		(21000, "VEINTIUN MIL"),
+		(31000, "TREINTA Y UN MIL"),
+		(100000, "CIEN MIL"),
+		(1_000_000, "UN MILLON"),
+		(2_000_000, "DOS MILLONES"),
+		(21_000_000, "VEINTIUN MILLONES"),
+		(1_234_567, "UN MILLON DOSCIENTOS TREINTA Y CUATRO MIL QUINIENTOS SESENTA Y SIETE"),
+	],
+)
 def test_en_letras(n, letras):
 	assert fe.en_letras(n) == letras
 
@@ -209,8 +293,16 @@ def test_formatos_de_cifras():
 
 def test_armar_y_compacto():
 	d = doc([l(113)], agente_retencion=True)
-	assert d["identificacion"] == {**IDENT, "version": 2, "tipoDte": "01", "tipoModelo": 1, "tipoOperacion": 1,
-		"tipoContingencia": None, "motivoContin": None, "tipoMoneda": "USD"}
+	assert d["identificacion"] == {
+		**IDENT,
+		"version": 2,
+		"tipoDte": "01",
+		"tipoModelo": 1,
+		"tipoOperacion": 1,
+		"tipoContingencia": None,
+		"motivoContin": None,
+		"tipoMoneda": "USD",
+	}
 	for k in ("documentoRelacionado", "otrosDocumentos", "ventaTercero", "apendice"):
 		assert d[k] is None
 	assert d["emisor"] == EMISOR
@@ -226,8 +318,16 @@ def test_armar_y_compacto():
 
 def test_armar_sin_opcionales():
 	receptor, _ = fe.receptor({"nombre": "C"})
-	d = fe.armar({"identificacion": IDENT, "emisor": EMISOR, "receptor": receptor, "lineas": [l(10)],
-		"iva_incluido": True, "condicion": "1"})
+	d = fe.armar(
+		{
+			"identificacion": IDENT,
+			"emisor": EMISOR,
+			"receptor": receptor,
+			"lineas": [l(10)],
+			"iva_incluido": True,
+			"condicion": "1",
+		}
+	)
 	assert d["resumen"]["pagos"] is None
 	assert d["resumen"]["ivaRete"] == 0
 
@@ -252,8 +352,9 @@ def test_error_moneda_y_tipo():
 	assert fe.error_moneda("E", "USD") is None
 	assert "DTE-FE-02" in fe.error_moneda("E", "INR") and "INR" in fe.error_moneda("E", "INR")
 	assert fe.error_tipo("01", "Factura") is None
-	assert fe.error_tipo("03", "el Comprobante de crédito fiscal").startswith("DTE-FE-03: Esta versión del conector "
-		"todavía no emite el Comprobante")
+	assert fe.error_tipo("03", "el Comprobante de crédito fiscal").startswith(
+		"DTE-FE-03: Esta versión del conector todavía no emite el Comprobante"
+	)
 
 
 def test_identificado():
@@ -279,18 +380,24 @@ def test_error_agente_sin_documento():
 
 
 def test_error_pagos():
-	assert fe.error_pagos("1", D(100), D(0), 0, D("0.5")).startswith("DTE-FE-07") and "0.50" in fe.error_pagos(
-		"1", D(100), D(0), 0, D("0.5"))
+	assert fe.error_pagos("1", D(100), D(0), 0, D("0.5")).startswith(
+		"DTE-FE-07"
+	) and "0.50" in fe.error_pagos("1", D(100), D(0), 0, D("0.5"))
 	assert fe.error_pagos("1", D(100), D(0), 0, 0) is None
-	assert fe.error_pagos("1", D(100), D("10"), 30, 0).startswith("DTE-FE-05: La condición es Contado, pero quedan USD 10")
+	assert fe.error_pagos("1", D(100), D("10"), 30, 0).startswith(
+		"DTE-FE-05: La condición es Contado, pero quedan USD 10"
+	)
 	assert fe.error_pagos("2", D(100), D(100), 30, 0) is None
-	assert fe.error_pagos("2", D(100), D(60), 30, 0).startswith("DTE-FE-05: La condición es A crédito, pero ya se "
-		"cobraron USD 40.00")
+	assert fe.error_pagos("2", D(100), D(60), 30, 0).startswith(
+		"DTE-FE-05: La condición es A crédito, pero ya se cobraron USD 40.00"
+	)
 	assert fe.error_pagos("3", D(100), D(0), 30, 0).startswith("DTE-FE-05: La condición es Otro")
 	assert fe.error_pagos("3", D(100), D(40), 30, 0) is None
 	assert fe.error_pagos("2", D(100), D(100), 0, 0).startswith("DTE-FE-04")
 	assert fe.error_pagos("2", D(100), D(100), 999, 0) is None
-	assert fe.error_pagos("2", D(100), D(100), 1000, 0).startswith("DTE-FE-08: El crédito vence en 1,000 días")
+	assert fe.error_pagos("2", D(100), D(100), 1000, 0).startswith(
+		"DTE-FE-08: El crédito vence en 1,000 días"
+	)
 	assert fe.error_pagos("2", D(100), D(100), 1, 0) is None
 
 
@@ -305,7 +412,9 @@ def test_error_impuestos():
 def test_error_tasa_de_linea():
 	assert fe.error_tasa_de_linea("A", D(13)) is None
 	assert fe.error_tasa_de_linea("A", D(0)) is None
-	assert fe.error_tasa_de_linea("Art", D(5)).startswith("DTE-JSON-01: El artículo Art queda con un IVA de 5 %")
+	assert fe.error_tasa_de_linea("Art", D(5)).startswith(
+		"DTE-JSON-01: El artículo Art queda con un IVA de 5 %"
+	)
 
 
 def test_error_cuadre():
@@ -330,7 +439,8 @@ def test_dentro_de_tolerancia():
 
 def test_msg_fecha_02_y_plazo():
 	assert fe.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5)).startswith(
-		"DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05")
+		"DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05"
+	)
 	assert fe.dias_de_plazo(datetime.date(2026, 12, 18), datetime.date(2027, 1, 17)) == 30
 	assert fe.dias_de_plazo(datetime.date(2026, 12, 18), None) == 0
 
@@ -357,7 +467,8 @@ def test_tope_de_items_del_ticket():
 	assert fe.tope_de_items("Carta", 5) == 2000
 	assert fe.error_tope_ticket("Ticket 80 mm", 3, 3) is None
 	assert fe.error_tope_ticket("Ticket 80 mm", 3, 4) == (
-		"DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva.")
+		"DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva."
+	)
 	assert fe.error_tope_ticket("Ticket 80 mm", None, 301).startswith("DTE-FE-09: Esta venta llegó a 300 ")
 	assert fe.error_tope_ticket("Ticket 80 mm", None, 300) is None
 	assert fe.error_tope_ticket("Carta", 3, 2000) is None
@@ -368,5 +479,8 @@ def test_tope_fuera_de_rango():
 	for tope in (1, 1000):
 		assert fe.error_tope_fuera_de_rango("Ticket 80 mm", tope) is None
 	for tope in (0, 1001):
-		assert fe.error_tope_fuera_de_rango("Ticket 80 mm", tope) == "El máximo de ítems por venta va de 1 a 1000."
+		assert (
+			fe.error_tope_fuera_de_rango("Ticket 80 mm", tope)
+			== "El máximo de ítems por venta va de 1 a 1000."
+		)
 	assert fe.error_tope_fuera_de_rango("Carta", 0) is None

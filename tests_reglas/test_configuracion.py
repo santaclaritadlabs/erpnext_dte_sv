@@ -10,13 +10,19 @@ def test_ambiente_y_textos():
 	assert c.plural("99") == "documentos de tipo 99"
 	assert c.documento(PI) == "factura de punto de venta"
 	assert c.documento("Delivery Note") == "Delivery Note"
-	assert c.error_empresa_con_emisor("X", True) == "La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra."
+	assert (
+		c.error_empresa_con_emisor("X", True)
+		== "La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra."
+	)
 	assert c.error_empresa_con_emisor("X", False) is None
 
 
 def test_datos_de_empresa():
 	assert c.aviso_datos_de_empresa("X", "1", "2", "3", "4") is None
-	assert c.aviso_datos_de_empresa("X", "", "2", None, "4") == "A la empresa X le falta: NIT, nombre. Complétalo en la empresa."
+	assert (
+		c.aviso_datos_de_empresa("X", "", "2", None, "4")
+		== "A la empresa X le falta: NIT, nombre. Complétalo en la empresa."
+	)
 	assert c.aviso_datos_de_empresa("X", "1", None, "3", "") == (
 		"A la empresa X le falta: NRC, actividad económica. Complétalo en la empresa."
 	)
@@ -44,7 +50,10 @@ def test_confirmaciones():
 
 def test_tipos_y_filas():
 	assert c.error_tipo_no_soportado("01") is None
-	assert c.error_tipo_no_soportado("03") == "Esta versión del conector todavía no emite comprobantes de crédito fiscal."
+	assert (
+		c.error_tipo_no_soportado("03")
+		== "Esta versión del conector todavía no emite comprobantes de crédito fiscal."
+	)
 	assert c.error_filas_repetidas([("01", SI), ("01", PI)]) is None
 	assert c.error_filas_repetidas([("01", SI), ("01", PI), ("01", SI)]) == (
 		"La fila «01 desde factura de venta» está repetida en Tipos de DTE."
@@ -92,9 +101,15 @@ def test_avisos_y_mensajes():
 	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", False) == (
 		"El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él."
 	)
-	assert c.error_codigo_repetido("M001", "la empresa X", True) == "El código M001 ya está en uso en la empresa X."
+	assert (
+		c.error_codigo_repetido("M001", "la empresa X", True)
+		== "El código M001 ya está en uso en la empresa X."
+	)
 	assert c.error_codigo_repetido("M001", "la empresa X", None) is None
-	assert c.error_perfil_en_otro_punto_de_venta("Caja", "P001") == "El perfil Caja ya está ligado al punto de venta P001."
+	assert (
+		c.error_perfil_en_otro_punto_de_venta("Caja", "P001")
+		== "El perfil Caja ya está ligado al punto de venta P001."
+	)
 	assert c.error_perfil_en_otro_punto_de_venta("Caja", None) is None
 	assert c.error_perfil_de_otra_empresa("Caja", "Y", "X") == "El perfil Caja no es de la empresa X."
 	assert c.error_perfil_de_otra_empresa("Caja", "X", "X") is None
@@ -115,7 +130,9 @@ def test_caja_01():
 	assert c.error_caja_01(1, 1, PI, [("01", SI), ("01", PI)]) is None
 	assert c.error_caja_01(0, 1, PI, [("01", SI)]) is None
 	assert c.error_caja_01(1, 0, PI, [("01", SI)]) is None
-	assert c.error_caja_01(1, 1, SI, [("01", PI)]).startswith("[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de venta.")
+	assert c.error_caja_01(1, 1, SI, [("01", PI)]).startswith(
+		"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de venta."
+	)
 
 
 def test_caja_02():
@@ -205,10 +222,11 @@ def test_renombrar_y_borrar():
 	)
 	assert c.error_borrar("El establecimiento", "M001", {"facturas": 0, "puntos de venta": 0}) is None
 	assert c.error_borrar("El establecimiento", "M001", {"DTE": 1250}) == (
-		"El establecimiento M001 lo usan 1,250 DTE. Desactívalo en lugar de borrarlo.")
-	assert c.error_borrar("El establecimiento", "M001", {"facturas": 2, "puntos de venta": 0, "correlativos": 1}) == (
-		"El establecimiento M001 lo usan 2 facturas, 1 correlativos. Desactívalo en lugar de borrarlo."
+		"El establecimiento M001 lo usan 1,250 DTE. Desactívalo en lugar de borrarlo."
 	)
+	assert c.error_borrar(
+		"El establecimiento", "M001", {"facturas": 2, "puntos de venta": 0, "correlativos": 1}
+	) == ("El establecimiento M001 lo usan 2 facturas, 1 correlativos. Desactívalo en lugar de borrarlo.")
 	assert c.MSG_BORRAR_EMISOR == "Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo»."
 
 
@@ -226,9 +244,16 @@ def test_campo_antes_de_la_seccion():
 	assert c.campo_antes_de_la_seccion(sin_pestanas) == "b"
 	# la pestaña de resumen (sin datos) se salta; la sección se ancla antes de la última sección de la pestaña
 	con_pestanas = [
-		("resumen", "Tab Break"), ("html", "HTML"),
-		("detalles", "Tab Break"), ("a", "Data"), ("s1", "Section Break"), ("b", "Data"), ("s2", "Section Break"),
-		("c", "Data"), ("pagos", "Tab Break"), ("d", "Data"),
+		("resumen", "Tab Break"),
+		("html", "HTML"),
+		("detalles", "Tab Break"),
+		("a", "Data"),
+		("s1", "Section Break"),
+		("b", "Data"),
+		("s2", "Section Break"),
+		("c", "Data"),
+		("pagos", "Tab Break"),
+		("d", "Data"),
 	]
 	assert c.campo_antes_de_la_seccion(con_pestanas) == "b"
 	# primera pestaña con datos sin secciones propias: al final de ella
@@ -236,12 +261,33 @@ def test_campo_antes_de_la_seccion():
 	# una sección al inicio de la pestaña no cuenta
 	inicio = [("s0", "Section Break"), ("a", "Data"), ("b", "Data"), ("pagos", "Tab Break"), ("d", "Data")]
 	assert c.campo_antes_de_la_seccion(inicio) == "b"
-	tras_la_pestana = [("t", "Tab Break"), ("s0", "Section Break"), ("a", "Data"), ("pagos", "Tab Break"), ("d", "Data")]
+	tras_la_pestana = [
+		("t", "Tab Break"),
+		("s0", "Section Break"),
+		("a", "Data"),
+		("pagos", "Tab Break"),
+		("d", "Data"),
+	]
 	assert c.campo_antes_de_la_seccion(tras_la_pestana) == "a"
-	segunda = [("t", "Tab Break"), ("a", "Data"), ("s1", "Section Break"), ("b", "Data"), ("pagos", "Tab Break")]
+	segunda = [
+		("t", "Tab Break"),
+		("a", "Data"),
+		("s1", "Section Break"),
+		("b", "Data"),
+		("pagos", "Tab Break"),
+	]
 	assert c.campo_antes_de_la_seccion(segunda) == "a"
-	tres = [("a", "Data"), ("x", "Data"), ("s1", "Section Break"), ("b", "Data"), ("s2", "Section Break"), ("c", "Data"),
-		("s3", "Section Break"), ("d", "Data"), ("pagos", "Tab Break")]
+	tres = [
+		("a", "Data"),
+		("x", "Data"),
+		("s1", "Section Break"),
+		("b", "Data"),
+		("s2", "Section Break"),
+		("c", "Data"),
+		("s3", "Section Break"),
+		("d", "Data"),
+		("pagos", "Tab Break"),
+	]
 	assert c.campo_antes_de_la_seccion(tres) == "c"
 
 
@@ -250,5 +296,7 @@ def test_nit_de_empresa_que_emitio():
 
 	assert e("E", "0614", False, True) is None
 	assert e("E", "0614", True, False) is None
-	assert e("Empresa X", "0614-010190-101-1", True, True) == ("DTE-EMISOR-06: La empresa Empresa X ya emitió DTE con "
-		"el NIT 0614-010190-101-1. El NIT de una empresa no cambia; si es otra empresa, créala aparte.")
+	assert e("Empresa X", "0614-010190-101-1", True, True) == (
+		"DTE-EMISOR-06: La empresa Empresa X ya emitió DTE con "
+		"el NIT 0614-010190-101-1. El NIT de una empresa no cambia; si es otra empresa, créala aparte."
+	)

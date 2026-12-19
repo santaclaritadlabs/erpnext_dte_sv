@@ -30,11 +30,15 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(dte.sello, recepcion.sellados[dte.name])
 		self.assertTrue(dte.numero_control.startswith("DTE-01-M001P001-"))
 		enviado = recepcion.recibidos[0]
-		self.assertEqual((enviado["ambiente"], enviado["tipoDte"], enviado["codigoGeneracion"]), ("00", "01", dte.name))
+		self.assertEqual(
+			(enviado["ambiente"], enviado["tipoDte"], enviado["codigoGeneracion"]), ("00", "01", dte.name)
+		)
 
 		entrega.generar_y_entregar(dte.name)
 		archivos = {a.nombre for a in frappe.get_doc("DTE", dte.name).archivos}
-		self.assertEqual(archivos, {f"{dte.name}.jws", f"{dte.name}-respuesta.json", f"{dte.name}.json", f"{dte.name}.pdf"})
+		self.assertEqual(
+			archivos, {f"{dte.name}.jws", f"{dte.name}-respuesta.json", f"{dte.name}.json", f"{dte.name}.pdf"}
+		)
 		# El Archivo DTE lleva la firma y el sello (NCT Anexo I 4.1).
 		archivo_dte = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(archivo_dte["selloRecibido"], recepcion.sellados[dte.name])
@@ -56,8 +60,10 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(frappe.db.get_value("DTE", dte.name, "estado_entrega"), "Enviado")
 
 		tipos = frappe.get_all("Bitacora DTE", filters={"dte": dte.name}, pluck="tipo", order_by="numero asc")
-		self.assertEqual(tipos, ["Generación", "Firma", "Transmisión", "Respuesta del MH", "Representación gráfica",
-			"Entrega"])
+		self.assertEqual(
+			tipos,
+			["Generación", "Firma", "Transmisión", "Respuesta del MH", "Representación gráfica", "Entrega"],
+		)
 		self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 		si.reload()
 		self.assertEqual((si.dte_estado, si.dte_numero_control), ("Procesado", dte.numero_control))
@@ -85,8 +91,12 @@ class TestPuntaAPunta(PruebaFactura):
 		for parte in ("emisor", "receptor", "cuerpoDocumento", "resumen"):
 			self.assertEqual(fe.compacto(firmado[parte]), fe.compacto(copia[parte]))
 		self.assertEqual(firmado["identificacion"]["numeroControl"], dte.numero_control)
-		self.assertTrue(frappe.get_all("Bitacora DTE", filters={"dte": dte.name, "tipo": "Generación",
-			"detalle": ["like", "%copia_sha256%"]}))
+		self.assertTrue(
+			frappe.get_all(
+				"Bitacora DTE",
+				filters={"dte": dte.name, "tipo": "Generación", "detalle": ["like", "%copia_sha256%"]},
+			)
+		)
 
 	def test_rechazo_y_correccion_con_el_mismo_codigo(self):
 		si = self.validada()
@@ -118,7 +128,11 @@ class TestPuntaAPunta(PruebaFactura):
 
 	def test_rechazo_004_corrige_con_codigo_y_numero_nuevos(self):
 		si = self.validada()
-		with mh(SimuladorMH().rechazar_recepcion("004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")):
+		with mh(
+			SimuladorMH().rechazar_recepcion(
+				"004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"
+			)
+		):
 			emision.emitir(si.dte)
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Rechazado")
 		corregida = self.corregir(si)
@@ -162,7 +176,9 @@ class TestPuntaAPunta(PruebaFactura):
 		si = self.validada()
 		with mh():
 			emision.emitir(si.dte)
-		linea = frappe.get_all("Bitacora DTE", filters={"dte": si.dte, "tipo": "Firma"}, fields=["name", "numero"])[0]
+		linea = frappe.get_all(
+			"Bitacora DTE", filters={"dte": si.dte, "tipo": "Firma"}, fields=["name", "numero"]
+		)[0]
 		frappe.db.set_value("Bitacora DTE", linea.name, "resultado", "Error", update_modified=False)
 		self.assertEqual(bitacora.verificar(EMPRESA), linea.numero)
 
@@ -172,26 +188,42 @@ class TestPuntaAPunta(PruebaFactura):
 			emision.emitir(si.dte)
 		frappe.db.commit()
 		self.assertIsNone(bitacora.verificar(EMPRESA))  # diaria: deja todo verificado
-		linea = frappe.get_all("Bitacora DTE", filters={"dte": si.dte, "tipo": "Firma"}, fields=["name", "numero"])[0]
+		linea = frappe.get_all(
+			"Bitacora DTE", filters={"dte": si.dte, "tipo": "Firma"}, fields=["name", "numero"]
+		)[0]
 		frappe.db.set_value("Bitacora DTE", linea.name, "resultado", "Error", update_modified=False)
 		self.assertIsNone(bitacora.verificar(EMPRESA))  # la diaria ya no mira atrás
 		with patch.object(bitacora, "PARTE", 2):  # por partes, cruzando el límite entre partes
 			self.assertEqual(bitacora.verificar(EMPRESA, completa=True), linea.numero)
 		verificacion.verificar_y_avisar(EMPRESA, "Administrator")
-		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": "Administrator",
-			"subject": ["like", "Verificación de la bitácora%"], "email_content": ["like", "DTE-BIT-01%"]}))
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log",
+				{
+					"for_user": "Administrator",
+					"subject": ["like", "Verificación de la bitácora%"],
+					"email_content": ["like", "DTE-BIT-01%"],
+				},
+			)
+		)
 		# La semanal no corre en el trabajo del programador (cola default, 300 s): encola una completa por empresa en long.
 		encolados = []
 		with patch.object(bitacora.frappe, "enqueue", lambda *a, **kw: encolados.append((a, kw))):
 			verificacion.verificacion_semanal()
-		(a, kw), = encolados
-		self.assertEqual((a[0], kw["queue"], kw["timeout"], kw["empresa"]),
-			("erpnext_dte_sv.verificacion.verificacion_completa", "long", 3600, EMPRESA))
+		((a, kw),) = encolados
+		self.assertEqual(
+			(a[0], kw["queue"], kw["timeout"], kw["empresa"]),
+			("erpnext_dte_sv.verificacion.verificacion_completa", "long", 3600, EMPRESA),
+		)
 		verificacion.verificacion_completa(EMPRESA)
-		ultima = frappe.get_all("Bitacora DTE", filters={"tipo": "Verificación de la bitácora"}, fields=["detalle"],
-			order_by="creation desc, numero desc", limit=1)[0]
+		ultima = frappe.get_all(
+			"Bitacora DTE",
+			filters={"tipo": "Verificación de la bitácora"},
+			fields=["detalle"],
+			order_by="creation desc, numero desc",
+			limit=1,
+		)[0]
 		self.assertTrue(json.loads(ultima.detalle)["completa"])
-
 
 	def test_aviso_si_pasan_mas_de_8_dias_sin_verificacion_completa(self):
 		verificacion.verificacion_completa(EMPRESA)
@@ -203,37 +235,55 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertFalse(frappe.db.exists("Notification Log", asunto))
 		with patch.object(bitacora, "ahora_sv", return_value=ahora + datetime.timedelta(days=9)):
 			verificacion._avisar_si_falta_completa(EMPRESA)
-		self.assertTrue(frappe.db.exists("Notification Log", {**asunto, "email_content": ["like", "DTE-BIT-03%"]}))
+		self.assertTrue(
+			frappe.db.exists("Notification Log", {**asunto, "email_content": ["like", "DTE-BIT-03%"]})
+		)
 
 	def test_resumen_diario_enviado_y_anotado(self):
-		antes = frappe.db.get_value("Emisor DTE", EMPRESA, ["resumen_diario", "resumen_enviado"], as_dict=True)
+		antes = frappe.db.get_value(
+			"Emisor DTE", EMPRESA, ["resumen_diario", "resumen_enviado"], as_dict=True
+		)
 		self.addCleanup(frappe.db.set_value, "Emisor DTE", EMPRESA, antes, update_modified=False)
-		frappe.db.set_value("Emisor DTE", EMPRESA, {"resumen_diario": 1, "resumen_enviado": None}, update_modified=False)
+		frappe.db.set_value(
+			"Emisor DTE", EMPRESA, {"resumen_diario": 1, "resumen_enviado": None}, update_modified=False
+		)
 		mediodia, enviados = bitacora.ahora_sv().replace(hour=12), []
-		with patch.object(resumen, "ahora_sv", return_value=mediodia), patch.object(resumen, "_cuenta", return_value=None), \
-				patch.object(resumen.frappe, "sendmail", lambda **kw: enviados.append(kw)):
+		with (
+			patch.object(resumen, "ahora_sv", return_value=mediodia),
+			patch.object(resumen, "_cuenta", return_value=None),
+			patch.object(resumen.frappe, "sendmail", lambda **kw: enviados.append(kw)),
+		):
 			resumen.enviar_resumenes()
 		self.assertIn("Resumen de integridad DTE", enviados[0]["subject"])
 		self.assertIn("Verificación de la bitácora", enviados[0]["message"])
 		ayer = mediodia.date() - datetime.timedelta(days=1)
 		self.assertEqual(frappe.db.get_value("Emisor DTE", EMPRESA, "resumen_enviado"), ayer)
-		self.assertTrue(frappe.db.exists("Bitacora DTE", {"cadena": EMPRESA, "tipo": "Resumen diario", "resultado": "Correcto"}))
+		self.assertTrue(
+			frappe.db.exists(
+				"Bitacora DTE", {"cadena": EMPRESA, "tipo": "Resumen diario", "resultado": "Correcto"}
+			)
+		)
 
 	def test_sin_cuenta_de_correo_saliente(self):
 		si = self.validada()
 		with mh():
 			emision.emitir(si.dte)
-		frappe.db.set_value("Email Account", "Facturas DTE Prueba", {"enable_outgoing": 0, "default_outgoing": 0})
+		frappe.db.set_value(
+			"Email Account", "Facturas DTE Prueba", {"enable_outgoing": 0, "default_outgoing": 0}
+		)
 		entrega.generar_y_entregar(si.dte)
-		self.assertEqual(frappe.db.get_value("DTE", si.dte, ["estado", "estado_entrega"]), ("Procesado", "Error al enviar"))
-
+		self.assertEqual(
+			frappe.db.get_value("DTE", si.dte, ["estado", "estado_entrega"]), ("Procesado", "Error al enviar")
+		)
 
 	def test_nit_fijo_cuando_la_empresa_ya_emitio(self):
 		si = self.validada()
 		with mh():
 			emision.emitir(si.dte)
 		# Sin certificado cargado, para que no responda antes DTE-EMISOR-04.
-		frappe.db.set_value("Emisor DTE", EMPRESA, {"certificado_cargado": None, "certificado_cargado_produccion": None})
+		frappe.db.set_value(
+			"Emisor DTE", EMPRESA, {"certificado_cargado": None, "certificado_cargado_produccion": None}
+		)
 		empresa = frappe.get_doc("Company", EMPRESA)
 		empresa.tax_id = "0614-010190-101-2"
 		with self.assertRaises(frappe.ValidationError) as cm:
@@ -245,22 +295,36 @@ class TestPuntaAPunta(PruebaFactura):
 		with mh():
 			emision.emitir(si.dte)
 		html = frappe.get_print("Emisor DTE", EMPRESA, "Ficha técnica del conector")
-		for texto in ("Ficha técnica del conector", "Configuración del emisor", "Sin copia externa", "tipoModelo",
-				"Bitácora: última línea de cada día", "Impresa el"):
+		for texto in (
+			"Ficha técnica del conector",
+			"Configuración del emisor",
+			"Sin copia externa",
+			"tipoModelo",
+			"Bitácora: última línea de cada día",
+			"Impresa el",
+		):
 			self.assertIn(texto, html)
-
 
 	def test_formato_sin_leyenda_se_avisa(self):
 		nombre = "Factura beta de prueba DTE"
 		if not frappe.db.exists("Print Format", nombre):
-			frappe.get_doc({"doctype": "Print Format", "name": nombre, "doc_type": "Sales Invoice", "module": "DTE SV",
-				"standard": "No", "custom_format": 1, "print_format_type": "Jinja", "html": "<p>x</p>",
-				"pdf_generator": "WeasyPrint"}).db_insert()  # un formato antiguo: v16 ya no deja crearlo así
+			frappe.get_doc(
+				{
+					"doctype": "Print Format",
+					"name": nombre,
+					"doc_type": "Sales Invoice",
+					"module": "DTE SV",
+					"standard": "No",
+					"custom_format": 1,
+					"print_format_type": "Jinja",
+					"html": "<p>x</p>",
+					"pdf_generator": "WeasyPrint",
+				}
+			).db_insert()  # un formato antiguo: v16 ya no deja crearlo así
 		try:
 			self.assertIn(f"Formato «{nombre}»", impresion.formato_mh_html(EMPRESA))
 		finally:
 			frappe.delete_doc("Print Format", nombre, ignore_permissions=True, force=True)
-
 
 	def test_rol_asignado_y_retirado_queda_en_la_cadena_del_sitio(self):
 		from erpnext_dte_sv.tests.utils import administrador_dte
@@ -272,8 +336,13 @@ class TestPuntaAPunta(PruebaFactura):
 		usuario.append("roles", {"role": "Administrador DTE"})
 		usuario.save()
 		frappe.db.commit()
-		lineas = frappe.get_all("Bitacora DTE", filters={"cadena": bitacora.SITIO, "tipo": ["in", ["Rol asignado",
-			"Rol retirado"]]}, fields=["tipo", "detalle"], order_by="numero desc", limit=2)
+		lineas = frappe.get_all(
+			"Bitacora DTE",
+			filters={"cadena": bitacora.SITIO, "tipo": ["in", ["Rol asignado", "Rol retirado"]]},
+			fields=["tipo", "detalle"],
+			order_by="numero desc",
+			limit=2,
+		)
 		self.assertEqual([x.tipo for x in lineas], ["Rol asignado", "Rol retirado"])
 		self.assertEqual(json.loads(lineas[0].detalle)["rol"], "Administrador DTE")
 
@@ -295,11 +364,22 @@ class TestAlValidar(PruebaFactura):
 		self.assertIn("DTE-FE-04", mensaje(cm))
 
 	def test_retencion_del_uno_por_ciento(self):
-		cuenta = frappe.get_all("Account", filters={"company": EMPRESA, "is_group": 0, "root_type": "Asset"}, pluck="name",
-			limit=1)[0]
+		cuenta = frappe.get_all(
+			"Account",
+			filters={"company": EMPRESA, "is_group": 0, "root_type": "Asset"},
+			pluck="name",
+			limit=1,
+		)[0]
 		frappe.db.set_value("Emisor DTE", EMPRESA, "cuenta_iva_retenido", cuenta)
-		frappe.db.set_value("Customer", "_Test Customer", {"dte_agente_retencion": 1, "tax_id": "06140101901011",
-			"dte_tipo_documento_identificacion": "36"})
+		frappe.db.set_value(
+			"Customer",
+			"_Test Customer",
+			{
+				"dte_agente_retencion": 1,
+				"tax_id": "06140101901011",
+				"dte_tipo_documento_identificacion": "36",
+			},
+		)
 		try:
 			si = factura(rate=113, qty=1)
 			si.insert()
@@ -335,8 +415,15 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		with mock_aws():
 			cliente = boto3.client("s3", region_name="us-east-1")
 			cliente.create_bucket(Bucket="dte-prueba")
-			frappe.db.set_value("Emisor DTE", EMPRESA, {"copia_externa": "Almacenamiento compatible con S3",
-				"s3_bucket": "dte-prueba", "bitacora_externa": None})
+			frappe.db.set_value(
+				"Emisor DTE",
+				EMPRESA,
+				{
+					"copia_externa": "Almacenamiento compatible con S3",
+					"s3_bucket": "dte-prueba",
+					"bitacora_externa": None,
+				},
+			)
 			with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
 				yield cliente
 
@@ -351,16 +438,24 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 				emision.emitir(corregida.dte)
 			entrega.generar_y_entregar(corregida.dte)
 			conservacion.copiar(corregida.dte)
-			filas = frappe.get_all("DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "copia", "clave"])
+			filas = frappe.get_all(
+				"DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "copia", "clave"]
+			)
 			self.assertEqual({f.copia for f in filas}, {"Copiado"}, filas)
 			claves = {f.nombre: f.clave for f in filas}
 			# El firmado rechazado ya estaba copiado con el nombre original: conserva esa ruta. El nuevo usa otra, salvo
 			# que se haya firmado en el mismo segundo: entonces es idéntico y reutiliza la misma ruta.
-			hashes = {f.nombre: f.sha256 for f in frappe.get_all("DTE Archivo", filters={"parent": corregida.dte},
-				fields=["nombre", "sha256"])}
+			hashes = {
+				f.nombre: f.sha256
+				for f in frappe.get_all(
+					"DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "sha256"]
+				)
+			}
 			igual = hashes[f"{corregida.dte}-rechazado-1.jws"] == hashes[f"{corregida.dte}.jws"]
 			self.assertTrue(claves[f"{corregida.dte}-rechazado-1.jws"].endswith(f"/{corregida.dte}.jws"))
-			self.assertTrue(claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}{'' if igual else '-2'}.jws"))
+			self.assertTrue(
+				claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}{'' if igual else '-2'}.jws")
+			)
 			for f in filas:
 				cliente.head_object(Bucket="dte-prueba", Key=f.clave)
 			self.assertTrue(frappe.db.get_value("Emisor DTE", EMPRESA, "ultima_copia"))
@@ -371,11 +466,19 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy)
 			clave = conservacion.reglas.ruta_bitacora(nit, hoy)
 			cliente.head_object(Bucket="dte-prueba", Key=clave)
-			self.assertEqual(json.loads(frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa"))["empresa"]["copiada"],
-				str(hoy))
+			self.assertEqual(
+				json.loads(frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa"))["empresa"][
+					"copiada"
+				],
+				str(hoy),
+			)
 			self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
-			cliente.put_object(Bucket="dte-prueba", Key=clave, Body=b"alterada", Metadata={"sha256": "0" * 64})
-			frappe.db.set_value("Emisor DTE", EMPRESA, "bitacora_externa", json.dumps({"empresa": {"copiada": str(hoy)}}))
+			cliente.put_object(
+				Bucket="dte-prueba", Key=clave, Body=b"alterada", Metadata={"sha256": "0" * 64}
+			)
+			frappe.db.set_value(
+				"Emisor DTE", EMPRESA, "bitacora_externa", json.dumps({"empresa": {"copiada": str(hoy)}})
+			)
 			self.assertEqual(verificacion.verificar_todo(EMPRESA).get("copia_externa"), [clave])
 			conservacion.verificacion_diaria()  # con archivos copiados: lee una muestra sin caerse
 
@@ -387,11 +490,15 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			entrega.generar_y_entregar(si.dte)
 			entrega.generar_y_entregar(si.dte)
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado_entrega"), "Sin representación gráfica")
-		avisos = frappe.get_all("Notification Log", filters={"subject": ["like", "[DTE-RG-01]%"]}, pluck="for_user")
+		avisos = frappe.get_all(
+			"Notification Log", filters={"subject": ["like", "[DTE-RG-01]%"]}, pluck="for_user"
+		)
 		self.assertEqual(len(avisos), len(set(avisos)))  # una vez por persona
 		self.assertTrue(avisos)
 		encolados = []
-		frappe.db.set_value("DTE", si.dte, "modified", frappe.utils.add_to_date(None, minutes=-10), update_modified=False)
+		frappe.db.set_value(
+			"DTE", si.dte, "modified", frappe.utils.add_to_date(None, minutes=-10), update_modified=False
+		)
 		with patch.object(entrega.frappe, "enqueue", lambda *a, **kw: encolados.append(kw["nombre"])):
 			entrega.reintentar_representaciones()
 		self.assertEqual(encolados, [si.dte])
@@ -406,11 +513,14 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		entrega.generar_y_entregar(si.dte)
 		cajero = "cajero.dte@example.com"
 		if not frappe.db.exists("User", cajero):
-			frappe.get_doc({"doctype": "User", "email": cajero, "first_name": "Cajero", "send_welcome_email": 0}).insert()
+			frappe.get_doc(
+				{"doctype": "User", "email": cajero, "first_name": "Cajero", "send_welcome_email": 0}
+			).insert()
 		frappe.get_doc("User", cajero).add_roles("Accounts User", "Sales User", "Stock User")
 		frappe.db.commit()
-		archivo = frappe.get_doc("File", {"attached_to_doctype": "DTE", "attached_to_name": si.dte,
-			"file_name": f"{si.dte}.pdf"})
+		archivo = frappe.get_doc(
+			"File", {"attached_to_doctype": "DTE", "attached_to_name": si.dte, "file_name": f"{si.dte}.pdf"}
+		)
 		self.assertEqual(entrega.acciones_del_dte(si.dte), ["imprimir", "reenviar", "regenerar"])
 		frappe.set_user(cajero)
 		try:
@@ -427,10 +537,13 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 
 		with patch.object(frappe.local, "request", SimpleNamespace(path=archivo.file_url), create=True):
 			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
-		with patch.object(frappe.local, "request", SimpleNamespace(path="/api/method/download_file"), create=True), \
-			patch.object(frappe.local, "form_dict", frappe._dict(file_url=archivo.file_url)):
+		with (
+			patch.object(
+				frappe.local, "request", SimpleNamespace(path="/api/method/download_file"), create=True
+			),
+			patch.object(frappe.local, "form_dict", frappe._dict(file_url=archivo.file_url)),
+		):
 			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
-
 
 	def test_regenerar_usa_los_ajustes_actuales_del_punto_de_venta(self):
 		si = self.validada()
@@ -445,9 +558,19 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		self.assertFalse(entrega.ajustes_cambiaron(si.dte))
 		archivos = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
 		self.assertIn(f"{si.dte}-anterior-1.pdf", archivos)
-		detalle = json.loads(frappe.get_all("Bitacora DTE", filters={"dte": si.dte, "tipo": "Representación gráfica"},
-			fields=["detalle"], order_by="numero desc", limit=1)[0].detalle)
-		self.assertEqual((detalle["ajustes_anteriores"]["margen_carta"], detalle["ajustes"]["margen_carta"]), ("10", "15"))
+		detalle = json.loads(
+			frappe.get_all(
+				"Bitacora DTE",
+				filters={"dte": si.dte, "tipo": "Representación gráfica"},
+				fields=["detalle"],
+				order_by="numero desc",
+				limit=1,
+			)[0].detalle
+		)
+		self.assertEqual(
+			(detalle["ajustes_anteriores"]["margen_carta"], detalle["ajustes"]["margen_carta"]), ("10", "15")
+		)
+
 
 class TestPreciosSinIva(PruebaFactura):
 	"""Precios sin IVA con ERPNext de fábrica: la línea conserva sus decimales y el DTE cuadra con la factura
@@ -470,7 +593,9 @@ class TestPreciosSinIva(PruebaFactura):
 			with self.subTest(lineas=lineas, precio=precio):
 				si = factura(rate=float(precio), qty=1)
 				si.items[0].price_list_rate = float(precio)
-				si.disable_rounded_total = 1  # el sitio de pruebas redondea a enteros; el total es el de la factura
+				si.disable_rounded_total = (
+					1  # el sitio de pruebas redondea a enteros; el total es el de la factura
+				)
 				for _ in range(lineas - 1):
 					si.append("items", frappe.copy_doc(si.items[0]).as_dict())
 				si.taxes[0].included_in_print_rate = 0
@@ -522,19 +647,28 @@ class TestTopeTicket(PruebaFactura):
 
 	def test_solo_el_system_manager_lo_cambia(self):
 		campo = frappe.get_meta("Punto de Venta DTE").get_field("maximo_items_ticket")
-		escriben = {p.role for p in frappe.get_meta("Punto de Venta DTE").permissions
-			if p.permlevel == campo.permlevel and p.write}
+		escriben = {
+			p.role
+			for p in frappe.get_meta("Punto de Venta DTE").permissions
+			if p.permlevel == campo.permlevel and p.write
+		}
 		self.assertEqual(escriben, {"System Manager"})
 
 	def test_ticket_con_mas_items_que_el_tope_no_se_acepta(self):
-		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 3})
+		frappe.db.set_value(
+			"Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 3}
+		)
 		self.con_items(3).insert()
 		with self.assertRaises(frappe.ValidationError) as cm:
 			self.con_items(4).insert()
-		self.assertIn("DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva.", mensaje(cm))
+		self.assertIn(
+			"DTE-FE-09: Esta venta llegó a 3 ítems. Cobra esta venta y continúa con una nueva.", mensaje(cm)
+		)
 
 	def test_carta_no_tiene_tope_de_ticket(self):
-		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Carta", "maximo_items_ticket": 3})
+		frappe.db.set_value(
+			"Punto de Venta DTE", self.pdv.name, {"impresion_dte": "Carta", "maximo_items_ticket": 3}
+		)
 		self.con_items(4).insert()
 
 	def test_la_caja_conoce_su_tope(self):
@@ -544,8 +678,11 @@ class TestTopeTicket(PruebaFactura):
 
 		perfil = make_pos_profile().name
 		self.addCleanup(lambda: (frappe.delete_doc("POS Profile", perfil, force=1), frappe.db.commit()))
-		frappe.db.set_value("Punto de Venta DTE", self.pdv.name,
-			{"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 5, "pos_profile": perfil})
+		frappe.db.set_value(
+			"Punto de Venta DTE",
+			self.pdv.name,
+			{"impresion_dte": "Ticket 80 mm", "maximo_items_ticket": 5, "pos_profile": perfil},
+		)
 		self.assertEqual(eventos.tope_de_items(perfil), 5)
 		frappe.db.set_value("Punto de Venta DTE", self.pdv.name, "impresion_dte", "Carta")
 		self.assertEqual(eventos.tope_de_items(perfil), 0)

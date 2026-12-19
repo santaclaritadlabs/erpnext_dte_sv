@@ -5,8 +5,13 @@ from decimal import Decimal as D
 from erpnext_dte_sv.reglas import fe, respuesta, validacion
 from tests_reglas.test_fe import doc, l
 
-CATALOGOS = {"unidades": {59, 99}, "formas_pago": {"01", "13"}, "actividades": {"62010"}, "documentos": {"13", "36"},
-	"distritos": {("06", "20", "01")}}
+CATALOGOS = {
+	"unidades": {59, 99},
+	"formas_pago": {"01", "13"},
+	"actividades": {"62010"},
+	"documentos": {"13", "36"},
+	"distritos": {("06", "20", "01")},
+}
 
 
 def problemas(d):
@@ -18,7 +23,10 @@ def rutas(d):
 
 
 def test_documento_armado_pasa_las_dos_revisiones():
-	assert problemas(doc([l(113), l(50, tasa=0), l(20, tasa=0, no_sujeta=1)], cobros=[("01", D(183), None)])) == []
+	assert (
+		problemas(doc([l(113), l(50, tasa=0), l(20, tasa=0, no_sujeta=1)], cobros=[("01", D(183), None)]))
+		== []
+	)
 
 
 def test_esquema_detecta_campo_faltante():
@@ -48,8 +56,14 @@ def test_reglas_textos_y_catalogos():
 	d["cuerpoDocumento"][0]["uniMedida"] = 1
 	d["resumen"]["pagos"][0]["codigo"] = "99"
 	r = rutas(d)
-	for esperado in ("receptor.nombre", "emisor.codActividad", "emisor.direccion.distrito", "receptor.tipoDocumento",
-		"cuerpoDocumento.0.uniMedida", "resumen.pagos.0.codigo"):
+	for esperado in (
+		"receptor.nombre",
+		"emisor.codActividad",
+		"emisor.direccion.distrito",
+		"receptor.tipoDocumento",
+		"cuerpoDocumento.0.uniMedida",
+		"resumen.pagos.0.codigo",
+	):
 		assert esperado in r
 	assert "receptor.codActividad" not in r
 
@@ -74,8 +88,16 @@ def test_reglas_aritmetica_de_linea():
 
 
 def test_reglas_resumen():
-	for campo in ("totalGravada", "totalExenta", "totalNoSuj", "subTotalVentas", "totalDescu", "subTotal", "totalIva",
-			"totalPagar"):
+	for campo in (
+		"totalGravada",
+		"totalExenta",
+		"totalNoSuj",
+		"subTotalVentas",
+		"totalDescu",
+		"subTotal",
+		"totalIva",
+		"totalPagar",
+	):
 		d = doc([l(113)])
 		d["resumen"][campo] = d["resumen"][campo] + D("0.02")
 		assert f"resumen.{campo}" in rutas(d), campo
@@ -126,7 +148,10 @@ def test_clasificar():
 	sellado = {"estado": "PROCESADO", "selloRecibido": "S"}
 	assert respuesta.clasificar(200, sellado) == (respuesta.PROCESADO, sellado)
 	assert respuesta.clasificar(200, {"estado": "procesado", "selloRecibido": "S"})[0] == respuesta.PROCESADO
-	assert respuesta.clasificar(200, {"estado": "PROCESADO", "selloRecibido": None})[0] == respuesta.SIN_RESPUESTA
+	assert (
+		respuesta.clasificar(200, {"estado": "PROCESADO", "selloRecibido": None})[0]
+		== respuesta.SIN_RESPUESTA
+	)
 	assert respuesta.clasificar(400, {"estado": "RECHAZADO"})[0] == respuesta.RECHAZADO
 	assert respuesta.clasificar(None, sellado) == (respuesta.SIN_RESPUESTA, None)
 	assert respuesta.clasificar(500, "<html>") == (respuesta.SIN_RESPUESTA, None)
@@ -158,20 +183,31 @@ def test_explicar():
 	assert respuesta._rutas("SIN RUTA") == []
 	campo, explicacion = respuesta.explicar("[resumen.totalPagar] X", "020", etiqueta)
 	assert campo == "Total a pagar"
-	assert explicacion == respuesta.EXPLICACIONES.get("020", "Revisa ese dato en la factura o en el registro de donde sale.")
+	assert explicacion == respuesta.EXPLICACIONES.get(
+		"020", "Revisa ese dato en la factura o en el registro de donde sale."
+	)
 	assert respuesta.explicar("nada", "zzz", etiqueta) == (None, respuesta.SIN_EXPLICACION)
 	assert respuesta.explicar("[resumen.totalPagar] X", "zzz", etiqueta)[1] == (
-		"Revisa ese dato en la factura o en el registro de donde sale.")
+		"Revisa ese dato en la factura o en el registro de donde sale."
+	)
 
 
 def test_observaciones():
-	rechazo = {"estado": "RECHAZADO", "codigoMsg": "020", "descripcionMsg": "[resumen.totalPagar] MAL",
-		"observaciones": ["otra", " ", 5]}
+	rechazo = {
+		"estado": "RECHAZADO",
+		"codigoMsg": "020",
+		"descripcionMsg": "[resumen.totalPagar] MAL",
+		"observaciones": ["otra", " ", 5],
+	}
 	filas = respuesta.observaciones(rechazo, etiqueta)
 	assert [f[0] for f in filas] == ["[resumen.totalPagar] MAL", "otra"]
 	assert filas[0][1] == "Total a pagar"
-	sellado = {"estado": "PROCESADO", "codigoMsg": "002", "descripcionMsg": "RECIBIDO CON OBSERVACIONES",
-		"observaciones": ["obs 1"]}
+	sellado = {
+		"estado": "PROCESADO",
+		"codigoMsg": "002",
+		"descripcionMsg": "RECIBIDO CON OBSERVACIONES",
+		"observaciones": ["obs 1"],
+	}
 	assert [f[0] for f in respuesta.observaciones(sellado, etiqueta)] == ["obs 1"]
 	sin_obs = {"estado": "PROCESADO", "codigoMsg": "002", "descripcionMsg": "AVISO", "observaciones": None}
 	assert [f[0] for f in respuesta.observaciones(sin_obs, etiqueta)] == ["AVISO"]
@@ -182,12 +218,19 @@ def test_observaciones():
 def test_situacion_y_cuerpos():
 	hasta = datetime.datetime(2026, 12, 19, 15, 20)
 	assert respuesta.situacion_rechazo(("t", "Total a pagar", "e"), hasta) == (
-		"Rechazado por el MH: Total a pagar. Se puede corregir hasta el 19/12/2026 15:20.")
+		"Rechazado por el MH: Total a pagar. Se puede corregir hasta el 19/12/2026 15:20."
+	)
 	assert "por el MH: t." in respuesta.situacion_rechazo(("t", None, "e"), hasta)
 	assert "sin motivo" in respuesta.situacion_rechazo(None, hasta)
 	assert len(respuesta.situacion_rechazo(("x" * 300, None, ""), hasta)) == 140
-	assert respuesta.cuerpo_recepcion("00", 7, "01", "jws", "C") == {"ambiente": "00", "idEnvio": 7, "version": 2,
-		"tipoDte": "01", "documento": "jws", "codigoGeneracion": "C"}
+	assert respuesta.cuerpo_recepcion("00", 7, "01", "jws", "C") == {
+		"ambiente": "00",
+		"idEnvio": 7,
+		"version": 2,
+		"tipoDte": "01",
+		"documento": "jws",
+		"codigoGeneracion": "C",
+	}
 	d = {"a": 1}
 	assert respuesta.archivo_dte(d, "f", "s") == {"a": 1, "firmaElectronica": "f", "selloRecibido": "s"}
 	assert d == {"a": 1}
@@ -202,7 +245,9 @@ def test_copia_no_altera_el_documento():
 
 def test_correccion_no_reutiliza_si_el_mh_ya_tiene_el_codigo_o_el_numero():
 	assert respuesta.se_puede_reutilizar("096", "[receptor.numDocumento] VALOR NO VALIDO")
-	assert not respuesta.se_puede_reutilizar("004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR")
+	assert not respuesta.se_puede_reutilizar(
+		"004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"
+	)
 	assert respuesta.se_puede_reutilizar(None, None)
 	assert not respuesta.se_puede_reutilizar("004", "REGISTRO DUPLICADO")
 	assert not respuesta.se_puede_reutilizar("020", "[identificacion.codigoGeneracion] CODIGO YA EXISTE")

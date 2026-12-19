@@ -12,8 +12,19 @@ from tests_reglas.test_fe import doc, l
 
 
 def lineas(n):
-	return [{"fecha": f"2026-12-18 10:0{i}", "usuario": "u", "empresa": "E", "dte": None, "tipo": "Firma",
-		"resultado": "OK", "detalle": "{}", "cadena": "E"} for i in range(n)]
+	return [
+		{
+			"fecha": f"2026-12-18 10:0{i}",
+			"usuario": "u",
+			"empresa": "E",
+			"dte": None,
+			"tipo": "Firma",
+			"resultado": "OK",
+			"detalle": "{}",
+			"cadena": "E",
+		}
+		for i in range(n)
+	]
 
 
 def test_canonico_y_calcular():
@@ -23,7 +34,9 @@ def test_canonico_y_calcular():
 	assert texto.startswith(b'{"cadena":null,"detalle":"\xc3\xb1","dte":null')
 	assert bitacora.calcular(linea, None) == hashlib.sha256(texto + bitacora.CEROS.encode()).hexdigest()
 	assert bitacora.calcular(linea, "a") != bitacora.calcular(linea, "b")
-	assert b'"fecha":"2026-12-18 10:00:00"' in bitacora.canonico({"fecha": datetime.datetime(2026, 12, 18, 10, 0)})
+	assert b'"fecha":"2026-12-18 10:00:00"' in bitacora.canonico(
+		{"fecha": datetime.datetime(2026, 12, 18, 10, 0)}
+	)
 
 
 def test_encadenar_y_verificar():
@@ -48,13 +61,19 @@ def test_encadenar_y_verificar():
 
 def test_sin_secretos():
 	detalle = {"Contrasena_API": "x", "datos": [{"token": "t", "ok": 1}], "nombre": "n", "Llave_Privada": "k"}
-	assert bitacora.sin_secretos(detalle) == {"Contrasena_API": "cambiada", "datos": [{"token": "cambiada", "ok": 1}],
-		"nombre": "n", "Llave_Privada": "cambiada"}
+	assert bitacora.sin_secretos(detalle) == {
+		"Contrasena_API": "cambiada",
+		"datos": [{"token": "cambiada", "ok": 1}],
+		"nombre": "n",
+		"Llave_Privada": "cambiada",
+	}
 	assert bitacora.sin_secretos("texto") == "texto"
 
 
 def test_cambios_y_roles():
-	assert bitacora.cambios({"a": 1, "b": None, "c": 3}, {"a": 2, "b": "", "d": 4, "c": 3}, ocultos=("d",)) == {"a": [1, 2]}
+	assert bitacora.cambios(
+		{"a": 1, "b": None, "c": 3}, {"a": 2, "b": "", "d": 4, "c": 3}, ocultos=("d",)
+	) == {"a": [1, 2]}
 	assert bitacora.cambios({}, {"x": 1}) == {"x": [None, 1]}
 	assert bitacora.roles_cambiados(["A", "B", "Z"], ["B", "C", "Y"], ["A", "B", "C"]) == (["C"], ["A"])
 
@@ -85,10 +104,17 @@ def test_texto_bloqueo():
 	corto = archivo.texto_bloqueo("COMPLIANCE", datetime.date(2036, 12, 17), hoy)
 	assert "la retención llega hasta el 17/12/2036" in corto
 	ok = archivo.texto_bloqueo("COMPLIANCE", datetime.date(2036, 12, 18), hoy)
-	assert ok == "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 18/12/2036 (modo COMPLIANCE)."
-	assert archivo.texto_bloqueo("GOVERNANCE", datetime.date(2037, 1, 1), hoy).endswith("puede quitar el bloqueo.")
+	assert (
+		ok
+		== "Bloqueo comprobado: los archivos nuevos quedan protegidos hasta el 18/12/2036 (modo COMPLIANCE)."
+	)
+	assert archivo.texto_bloqueo("GOVERNANCE", datetime.date(2037, 1, 1), hoy).endswith(
+		"puede quitar el bloqueo."
+	)
 	bisiesto = datetime.date(2028, 2, 29)
-	assert archivo.texto_bloqueo("COMPLIANCE", datetime.date(2038, 2, 28), bisiesto).startswith("Bloqueo comprobado")
+	assert archivo.texto_bloqueo("COMPLIANCE", datetime.date(2038, 2, 28), bisiesto).startswith(
+		"Bloqueo comprobado"
+	)
 	assert "llega hasta" in archivo.texto_bloqueo("COMPLIANCE", datetime.date(2038, 2, 27), bisiesto)
 
 
@@ -103,7 +129,7 @@ def test_color():
 	assert archivo.error_color(None) is None
 	assert archivo.error_color("#2F3338") is None
 	assert archivo.error_color("2F3338").startswith("Escribe el color")
-	assert archivo.error_color("#2F333") .startswith("Escribe el color")
+	assert archivo.error_color("#2F333").startswith("Escribe el color")
 	assert archivo.error_color("#FFFF00").startswith("DTE-EMISOR-08")
 	assert archivo.contraste_con_blanco("#FFFFFF") == pytest.approx(1)
 	assert archivo.contraste_con_blanco("#000000") == pytest.approx(21)
@@ -119,9 +145,17 @@ def test_iniciales_archivo():
 
 # --- Representación gráfica ---
 
-NOMBRES = {("unidad", "59"): "Unidad", ("forma_pago", "01"): "Billetes y monedas", ("condicion", "1"): "Contado",
-	("condicion", "2"): "A crédito", ("documento", "13"): "DUI", ("distrito", "06-20-01"): "San Salvador Centro",
-	("municipio", "06-20"): "San Salvador Centro", ("departamento", "06"): "San Salvador", ("forma_pago", "13"): "Cuentas"}
+NOMBRES = {
+	("unidad", "59"): "Unidad",
+	("forma_pago", "01"): "Billetes y monedas",
+	("condicion", "1"): "Contado",
+	("condicion", "2"): "A crédito",
+	("documento", "13"): "DUI",
+	("distrito", "06-20-01"): "San Salvador Centro",
+	("municipio", "06-20"): "San Salvador Centro",
+	("departamento", "06"): "San Salvador",
+	("forma_pago", "13"): "Cuentas",
+}
 
 
 def nombres(catalogo, codigo):
@@ -134,7 +168,8 @@ def archivo_dte(**kw):
 
 def test_ayudas():
 	assert rg.url_consulta({"ambiente": "00", "codigoGeneracion": "C", "fecEmi": "2026-12-18"}) == (
-		"https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=C&fechaEmi=2026-12-18")
+		"https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=C&fechaEmi=2026-12-18"
+	)
 	assert rg.codigo_y_nombre("01", "Factura") == "01 · Factura"
 	assert rg.codigo_y_nombre(5, None) == "5"
 	assert rg.fecha_dmy("2026-12-05") == "05/12/2026"
@@ -144,16 +179,29 @@ def test_ayudas():
 	assert rg.documento_del_receptor("13", None) == rg.GUION
 
 
-@pytest.mark.parametrize("valor,con", [(None, False), ("", False), ("  ", False), ("x", True), (0, False),
-	(0.0, False), (D("0.00"), False), (D("0.01"), True), (5, True)])
+@pytest.mark.parametrize(
+	"valor,con",
+	[
+		(None, False),
+		("", False),
+		("  ", False),
+		("x", True),
+		(0, False),
+		(0.0, False),
+		(D("0.00"), False),
+		(D("0.01"), True),
+		(5, True),
+	],
+)
 def test_con_dato(valor, con):
 	assert rg.con_dato(valor) is con
 
 
 def test_direccion():
 	d = {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Calle 1"}
-	assert rg.direccion(d, nombres) == ("Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, "
-		"departamento San Salvador")
+	assert rg.direccion(d, nombres) == (
+		"Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador"
+	)
 	assert rg.direccion(None, nombres) is None
 
 
@@ -171,21 +219,31 @@ def test_resumen():
 	assert "IVA retenido" not in dict(rg.resumen(con_desc))
 	extra = {**r, "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
 	filas = dict(rg.resumen(extra))
-	assert filas["Turismo"] == "3.00" and filas["Total cargos/abonos que no afectan la base imponible"] == "2.00"
+	assert (
+		filas["Turismo"] == "3.00" and filas["Total cargos/abonos que no afectan la base imponible"] == "2.00"
+	)
 	orden = [f[0] for f in rg.resumen(r)]
-	assert orden.index("Suma de operaciones") < orden.index("Sub total") < orden.index("Monto total de la operación")
+	assert (
+		orden.index("Suma de operaciones")
+		< orden.index("Sub total")
+		< orden.index("Monto total de la operación")
+	)
 
 
 def test_pagos_y_credito():
 	r = fe._a_json(doc([l(113)], cobros=[("01", D(113), "R1")]))["resumen"]
-	assert rg.pagos(r, nombres) == [{"forma": "01 · Billetes y monedas", "monto": "113.00", "referencia": "R1",
-		"plazo": rg.GUION}]
+	assert rg.pagos(r, nombres) == [
+		{"forma": "01 · Billetes y monedas", "monto": "113.00", "referencia": "R1", "plazo": rg.GUION}
+	]
 	assert rg.credito(r) is None
 	credito = fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30))["resumen"]
-	assert rg.pagos(credito, nombres) == [{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION,
-		"plazo": "01 · Días · 30"}]
+	assert rg.pagos(credito, nombres) == [
+		{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION, "plazo": "01 · Días · 30"}
+	]
 	assert rg.credito(credito) == "A crédito: USD 113.00 a 30 días"
-	otro = fe._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))["resumen"]
+	otro = fe._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))[
+		"resumen"
+	]
 	assert rg.credito(otro) == "Saldo a crédito: USD 100.00 a 15 días"
 	assert rg.pagos({"pagos": None}, nombres) == []
 
@@ -194,7 +252,12 @@ def test_item():
 	i = fe._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
 	it = rg.item(i, nombres)
 	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "59 · Unidad", "A1")
-	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == ("75.3333", "0.00", "113.00", "0.00")
+	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == (
+		"75.3333",
+		"0.00",
+		"113.00",
+		"0.00",
+	)
 	assert it["no_gravado"] is None
 	assert rg.item({**i, "codigo": None, "noGravado": 2}, nombres)["codigo"] == rg.GUION
 	assert rg.item({**i, "noGravado": 2}, nombres)["no_gravado"] == "2.00"
@@ -207,19 +270,36 @@ def test_iniciales():
 
 def test_modelo():
 	a = archivo_dte(agente_retencion=False)
-	a["receptor"].update({"tipoDocumento": "13", "numDocumento": "012345678", "nrc": "123", "telefono": "22220000",
-		"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Col. X"}})
+	a["receptor"].update(
+		{
+			"tipoDocumento": "13",
+			"numDocumento": "012345678",
+			"nrc": "123",
+			"telefono": "22220000",
+			"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Col. X"},
+		}
+	)
 	a["emisor"]["codEstable"] = "E1"
 	m = rg.modelo(a, nombres)
 	assert m["prueba"] is True
-	assert (m["tipo"], m["sello"], m["codigo"]) == ("01 · Factura", "SELLO", a["identificacion"]["codigoGeneracion"])
+	assert (m["tipo"], m["sello"], m["codigo"]) == (
+		"01 · Factura",
+		"SELLO",
+		a["identificacion"]["codigoGeneracion"],
+	)
 	assert m["emisor"]["establecimiento"] == "M001 · punto de venta P001 (internos: E1)"
 	assert m["emisor"]["iniciales"] == "EP" and m["emisor"]["comercial"] is None
 	assert m["emisor"]["nrc"] == "1234567"
-	assert dict((k, v) for k, v, _ in m["receptor"]) == {"Nombre": "Cliente", "Tipo de documento de identificación":
-		"13 · DUI", "Número de documento de identificación": "01234567-8", "NRC": "123", "Teléfono": "22220000",
-		"Correo electrónico": "cliente@example.com", "Dirección": "Col. X. Distrito San Salvador Centro, municipio San "
-		"Salvador Centro, departamento San Salvador"}
+	assert dict((k, v) for k, v, _ in m["receptor"]) == {
+		"Nombre": "Cliente",
+		"Tipo de documento de identificación": "13 · DUI",
+		"Número de documento de identificación": "01234567-8",
+		"NRC": "123",
+		"Teléfono": "22220000",
+		"Correo electrónico": "cliente@example.com",
+		"Dirección": "Col. X. Distrito San Salvador Centro, municipio San "
+		"Salvador Centro, departamento San Salvador",
+	}
 	assert dict(m["identificacion"])["Modelo de facturación"] == "1 · Modelo Facturación previo"
 	assert dict(m["identificacion"])["Tipo de transmisión"] == "1 · Transmisión normal"
 	assert dict(m["identificacion"])["Fecha de generación"] == "18/12/2026"
@@ -237,8 +317,12 @@ def test_modelo_receptor_minimo_y_produccion():
 	assert m["prueba"] is False
 	assert m["emisor"]["comercial"] == "La Tienda" and m["emisor"]["iniciales"] == "LT"
 	assert m["emisor"]["establecimiento"] == "M001 · punto de venta P001"
-	assert [k for k, _, _ in m["receptor"]] == ["Nombre", "Tipo de documento de identificación",
-		"Número de documento de identificación", "Correo electrónico"]
+	assert [k for k, _, _ in m["receptor"]] == [
+		"Nombre",
+		"Tipo de documento de identificación",
+		"Número de documento de identificación",
+		"Correo electrónico",
+	]
 	assert dict((k, v) for k, v, _ in m["receptor"])["Tipo de documento de identificación"] == rg.GUION
 
 

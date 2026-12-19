@@ -168,14 +168,29 @@ def condicion_propuesta(total, saldo):
 def pagos(condicion, cobros, saldo, dias):
 	"""cobros: [(código de forma de pago, monto aplicado, referencia)]. Lista de pagos del resumen."""
 	contado = [
-		{"codigo": c, "montoPago": r(m), "referencia": texto(ref, MAX_REFERENCIA) or None, "plazo": None, "periodo": None}
-		for c, m, ref in cobros if m
+		{
+			"codigo": c,
+			"montoPago": r(m),
+			"referencia": texto(ref, MAX_REFERENCIA) or None,
+			"plazo": None,
+			"periodo": None,
+		}
+		for c, m, ref in cobros
+		if m
 	]
 	if condicion == CREDITO:
 		return [{"codigo": None, "montoPago": CERO, "referencia": None, "plazo": PLAZO_DIAS, "periodo": dias}]
 	if condicion == OTRO:
-		return [*contado, {"codigo": CUENTAS_POR_PAGAR, "montoPago": r(saldo), "referencia": None,
-			"plazo": PLAZO_DIAS, "periodo": dias}]
+		return [
+			*contado,
+			{
+				"codigo": CUENTAS_POR_PAGAR,
+				"montoPago": r(saldo),
+				"referencia": None,
+				"plazo": PLAZO_DIAS,
+				"periodo": dias,
+			},
+		]
 	return contado or None
 
 
@@ -208,11 +223,15 @@ def receptor(c):
 	avisos = []
 	telefono = texto(c.get("telefono")) or None
 	if telefono and not 8 <= len(telefono) <= 30:
-		avisos.append(f"El teléfono {telefono} del contacto no tiene el formato que pide el MH; el DTE se emite sin teléfono.")
+		avisos.append(
+			f"El teléfono {telefono} del contacto no tiene el formato que pide el MH; el DTE se emite sin teléfono."
+		)
 		telefono = None
 	correo = texto(c.get("correo")) or None
 	if correo and not (6 <= len(correo) <= 100 and CORREO.match(correo)):
-		avisos.append(f"El correo {correo} del contacto no tiene el formato que pide el MH; el DTE se emite sin correo.")
+		avisos.append(
+			f"El correo {correo} del contacto no tiene el formato que pide el MH; el DTE se emite sin correo."
+		)
 		correo = None
 	tipo, numero = documento_del_receptor(c.get("tipo_documento"), c.get("numero"))
 	return {
@@ -230,12 +249,51 @@ def receptor(c):
 
 # --- Total en letras ---
 
-UNIDADES = ("", "UNO", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ", "ONCE", "DOCE",
-	"TRECE", "CATORCE", "QUINCE", "DIECISEIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE", "VEINTE", "VEINTIUNO",
-	"VEINTIDOS", "VEINTITRES", "VEINTICUATRO", "VEINTICINCO", "VEINTISEIS", "VEINTISIETE", "VEINTIOCHO", "VEINTINUEVE")
+UNIDADES = (
+	"",
+	"UNO",
+	"DOS",
+	"TRES",
+	"CUATRO",
+	"CINCO",
+	"SEIS",
+	"SIETE",
+	"OCHO",
+	"NUEVE",
+	"DIEZ",
+	"ONCE",
+	"DOCE",
+	"TRECE",
+	"CATORCE",
+	"QUINCE",
+	"DIECISEIS",
+	"DIECISIETE",
+	"DIECIOCHO",
+	"DIECINUEVE",
+	"VEINTE",
+	"VEINTIUNO",
+	"VEINTIDOS",
+	"VEINTITRES",
+	"VEINTICUATRO",
+	"VEINTICINCO",
+	"VEINTISEIS",
+	"VEINTISIETE",
+	"VEINTIOCHO",
+	"VEINTINUEVE",
+)
 DECENAS = ("", "", "", "TREINTA", "CUARENTA", "CINCUENTA", "SESENTA", "SETENTA", "OCHENTA", "NOVENTA")
-CENTENAS = ("", "CIENTO", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS", "SEISCIENTOS", "SETECIENTOS",
-	"OCHOCIENTOS", "NOVECIENTOS")
+CENTENAS = (
+	"",
+	"CIENTO",
+	"DOSCIENTOS",
+	"TRESCIENTOS",
+	"CUATROCIENTOS",
+	"QUINIENTOS",
+	"SEISCIENTOS",
+	"SETECIENTOS",
+	"OCHOCIENTOS",
+	"NOVECIENTOS",
+)
 
 
 def _hasta_999(n):
@@ -303,8 +361,13 @@ def armar(d):
 	"""d: {identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi}, emisor, receptor,
 	lineas, iva_incluido, descuento, descuento_con_iva, porcentaje, agente_retencion, condicion, cobros,
 	saldo, dias}. Devuelve el documento de la FE v2 como diccionario."""
-	cuerpo, resumen = calcular(d["lineas"], d["iva_incluido"], d.get("descuento"), d.get("descuento_con_iva", True),
-		d.get("porcentaje"))
+	cuerpo, resumen = calcular(
+		d["lineas"],
+		d["iva_incluido"],
+		d.get("descuento"),
+		d.get("descuento_con_iva", True),
+		d.get("porcentaje"),
+	)
 	resumen["ivaRete"] = retencion(resumen, d.get("agente_retencion"))
 	resumen["totalPagar"] = resumen["montoTotalOperacion"] - resumen["ivaRete"]
 	resumen["totalLetras"] = total_en_letras(resumen["totalPagar"])
@@ -340,7 +403,11 @@ def armar(d):
 def _numero(valor):
 	"""Decimal a número JSON. Con a lo sumo 8 decimales y menos de 1e11, el float conserva el valor exacto."""
 	if isinstance(valor, Decimal):
-		return int(valor) if valor == valor.to_integral_value() and valor.as_tuple().exponent >= 0 else float(valor)
+		return (
+			int(valor)
+			if valor == valor.to_integral_value() and valor.as_tuple().exponent >= 0
+			else float(valor)
+		)
 	raise TypeError(type(valor))
 
 
@@ -375,9 +442,11 @@ def error_fecha(fecha, hoy):
 	"""DTE-FECHA-01: el DTE se emite con la fecha del día (RF-170)."""
 	if fecha == hoy:
 		return None
-	return (f"DTE-FECHA-01: La factura tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
+	return (
+		f"DTE-FECHA-01: La factura tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
 		f"transmite (hoy, {fecha_sv(hoy)}). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se "
-		"documentó, consulta con tu contador cómo regularizarla.")
+		"documentó, consulta con tu contador cómo regularizarla."
+	)
 
 
 def error_moneda(empresa, moneda):
@@ -389,8 +458,10 @@ def error_moneda(empresa, moneda):
 def error_tipo(tipo, nombre):
 	if tipo == FIJOS["tipoDte"][0]:
 		return None
-	return (f"DTE-FE-03: Esta versión del conector todavía no emite {nombre}. Cambia el tipo de DTE a Factura o espera "
-		"la actualización.")
+	return (
+		f"DTE-FE-03: Esta versión del conector todavía no emite {nombre}. Cambia el tipo de DTE a Factura o espera "
+		"la actualización."
+	)
 
 
 def identificado(receptor_):
@@ -401,47 +472,67 @@ def error_receptor(total, receptor_, cliente):
 	"""DTE-FE-01: desde USD 25,000 la ley exige nombre y NIT o DUI."""
 	if total < UMBRAL_IDENTIFICACION or identificado(receptor_):
 		return None
-	return (f"DTE-FE-01: Esta factura es de USD {miles(total)}. Desde USD 25,000 la ley exige el nombre y el NIT o DUI "
-		f"del cliente. Elige un cliente con esos datos o complétalos en el cliente {cliente}.")
+	return (
+		f"DTE-FE-01: Esta factura es de USD {miles(total)}. Desde USD 25,000 la ley exige el nombre y el NIT o DUI "
+		f"del cliente. Elige un cliente con esos datos o complétalos en el cliente {cliente}."
+	)
 
 
 def error_agente_sin_documento(agente, receptor_, cliente):
 	if not agente or identificado(receptor_):
 		return None
-	return (f"DTE-FE-06: El cliente {cliente} está marcado como agente de retención de IVA, pero no tiene NIT ni DUI. "
-		"Complétalo en el cliente.")
+	return (
+		f"DTE-FE-06: El cliente {cliente} está marcado como agente de retención de IVA, pero no tiene NIT ni DUI. "
+		"Complétalo en el cliente."
+	)
 
 
 def error_pagos(condicion, total, saldo, dias, ajuste):
 	"""DTE-FE-04, 05, 07 y 08: la condición tiene que coincidir con lo cobrado y el plazo caber en el MH."""
 	if ajuste:
-		return (f"DTE-FE-07: Esta factura tiene un ajuste (write-off) de USD {miles(ajuste)}. El MH no tiene una forma de "
-			"pago para ajustes: quita el ajuste y registra el cobro completo, o deja ese monto por cobrar.")
+		return (
+			f"DTE-FE-07: Esta factura tiene un ajuste (write-off) de USD {miles(ajuste)}. El MH no tiene una forma de "
+			"pago para ajustes: quita el ajuste y registra el cobro completo, o deja ese monto por cobrar."
+		)
 	if condicion == CONTADO and saldo > 0:
-		return (f"DTE-FE-05: La condición es Contado, pero quedan USD {miles(saldo)} por cobrar. Cámbiala a Otro (cobro "
-			"parcial) o registra el pago completo.")
+		return (
+			f"DTE-FE-05: La condición es Contado, pero quedan USD {miles(saldo)} por cobrar. Cámbiala a Otro (cobro "
+			"parcial) o registra el pago completo."
+		)
 	if condicion == CREDITO and saldo < total:
-		return (f"DTE-FE-05: La condición es A crédito, pero ya se cobraron USD {miles(total - saldo)}. Cámbiala a Otro "
-			"(cobro parcial) o a Contado si se cobró todo.")
+		return (
+			f"DTE-FE-05: La condición es A crédito, pero ya se cobraron USD {miles(total - saldo)}. Cámbiala a Otro "
+			"(cobro parcial) o a Contado si se cobró todo."
+		)
 	if condicion == OTRO and saldo <= 0:
-		return ("DTE-FE-05: La condición es Otro, pero no queda nada por cobrar. Cámbiala a Contado.")
+		return "DTE-FE-05: La condición es Otro, pero no queda nada por cobrar. Cámbiala a Contado."
 	if saldo > 0 and dias <= 0:
-		return (f"DTE-FE-04: Esta factura queda con USD {miles(saldo)} por cobrar y vence hoy. El MH pide el plazo del "
-			"crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago.")
+		return (
+			f"DTE-FE-04: Esta factura queda con USD {miles(saldo)} por cobrar y vence hoy. El MH pide el plazo del "
+			"crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago."
+		)
 	if saldo > 0 and dias > MAX_DIAS:
-		return (f"DTE-FE-08: El crédito vence en {dias:,} días. El MH acepta como máximo {MAX_DIAS} días: pon una fecha "
-			"de vencimiento más cercana.")
+		return (
+			f"DTE-FE-08: El crédito vence en {dias:,} días. El MH acepta como máximo {MAX_DIAS} días: pon una fecha "
+			"de vencimiento más cercana."
+		)
 	return None
 
 
 def error_impuestos(filas_iva, tasa, no_aplica):
 	"""Exactamente una fila de IVA 13 % sobre el total neto; ninguna línea con «no aplica»."""
 	if no_aplica:
-		return (f"DTE-JSON-01: La línea {no_aplica} tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
-			"del artículo con el IVA al 13 % o al 0 %.")
+		return (
+			f"DTE-JSON-01: La línea {no_aplica} tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
+			"del artículo con el IVA al 13 % o al 0 %."
+		)
 	if filas_iva != 1:
-		return ("DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
-			"empresa." if not filas_iva else "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una.")
+		return (
+			"DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
+			"empresa."
+			if not filas_iva
+			else "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una."
+		)
 	if tasa != TASA_IVA:
 		return f"DTE-JSON-01: La fila de IVA de la factura tiene una tasa de {tasa} %. El IVA es del 13 %."
 	return None
@@ -450,15 +541,19 @@ def error_impuestos(filas_iva, tasa, no_aplica):
 def error_tasa_de_linea(articulo, tasa):
 	if tasa in (TASA_IVA, CERO):
 		return None
-	return (f"DTE-JSON-01: El artículo {articulo} queda con un IVA de {tasa} %. Cada línea va al 13 % o al 0 % por su "
-		"plantilla de impuestos del artículo.")
+	return (
+		f"DTE-JSON-01: El artículo {articulo} queda con un IVA de {tasa} %. Cada línea va al 13 % o al 0 % por su "
+		"plantilla de impuestos del artículo."
+	)
 
 
 def error_cuadre(total_dte, total_factura):
 	if abs(total_dte - total_factura) <= DOS:
 		return None
-	return (f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total de la factura (USD "
-		f"{miles(total_factura)}). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte.")
+	return (
+		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total de la factura (USD "
+		f"{miles(total_factura)}). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte."
+	)
 
 
 # --- Fecha y hora de emisión ---
@@ -479,8 +574,10 @@ def dentro_de_tolerancia(emision, ahora):
 
 
 def msg_fecha_02(emision):
-	return (f"DTE-FECHA-02: El DTE se validó el {emision:%d/%m/%Y %H:%M} y ya no se puede transmitir con esa fecha (el MH "
-		"acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy.")
+	return (
+		f"DTE-FECHA-02: El DTE se validó el {emision:%d/%m/%Y %H:%M} y ya no se puede transmitir con esa fecha (el MH "
+		"acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy."
+	)
 
 
 def dias_de_plazo(fecha, vencimiento):
@@ -511,9 +608,13 @@ def msg_json_01(texto):
 	return f"DTE-JSON-01: {texto}"
 
 
-SIN_COPIA_AL_EMITIR = msg_json_01("El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
-	"y corrígela (amend) para que el conector tome una copia nueva.")
+SIN_COPIA_AL_EMITIR = msg_json_01(
+	"El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
+	"y corrígela (amend) para que el conector tome una copia nueva."
+)
 SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar la factura.")
-SIN_CUENTA_DE_RETENCION = msg_json_01("El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por "
-	"clientes» del Emisor DTE. Pide al técnico que la configure.")
+SIN_CUENTA_DE_RETENCION = msg_json_01(
+	"El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por "
+	"clientes» del Emisor DTE. Pide al técnico que la configure."
+)
 IVA_SOBRE_EL_NETO = msg_json_01("La fila de IVA tiene que calcularse sobre el total neto (On Net Total).")

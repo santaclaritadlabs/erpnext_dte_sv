@@ -72,19 +72,40 @@ def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 	"""Notificación dentro de ERPNext a cada usuario y una entrada en el registro de errores de Frappe. Una vez por causa:
 	el mismo aviso (asunto y documento) no se repite a la misma persona en 24 horas."""
 	desde = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-24)
-	nuevos = [u for u in dict.fromkeys(usuarios) if not frappe.db.exists("Notification Log", {"for_user": u,
-		"subject": asunto, "document_type": doctype, "document_name": nombre, "creation": [">", desde]})]
+	nuevos = [
+		u
+		for u in dict.fromkeys(usuarios)
+		if not frappe.db.exists(
+			"Notification Log",
+			{
+				"for_user": u,
+				"subject": asunto,
+				"document_type": doctype,
+				"document_name": nombre,
+				"creation": [">", desde],
+			},
+		)
+	]
 	for usuario in nuevos:
-		frappe.get_doc({
-			"doctype": "Notification Log", "for_user": usuario, "type": "Alert", "subject": asunto,
-			"email_content": texto, "document_type": doctype, "document_name": nombre,
-		}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"for_user": usuario,
+				"type": "Alert",
+				"subject": asunto,
+				"email_content": texto,
+				"document_type": doctype,
+				"document_name": nombre,
+			}
+		).insert(ignore_permissions=True)
 	if nuevos or not usuarios:
 		frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
 def hay_numeros_en_el_ano(empresa, ano):
-	return bool(frappe.db.exists("Correlativo DTE", {"empresa": empresa, "ejercicio": ano, "ultimo_numero": [">", 0]}))
+	return bool(
+		frappe.db.exists("Correlativo DTE", {"empresa": empresa, "ejercicio": ano, "ultimo_numero": [">", 0]})
+	)
 
 
 def puntos_de_venta_activos(empresa):
@@ -102,7 +123,9 @@ def puntos_de_venta_activos(empresa):
 
 
 def punto_de_venta_del_perfil(pos_profile):
-	return pos_profile and frappe.db.get_value("Punto de Venta DTE", {"pos_profile": pos_profile, "activo": 1})
+	return pos_profile and frappe.db.get_value(
+		"Punto de Venta DTE", {"pos_profile": pos_profile, "activo": 1}
+	)
 
 
 def punto_de_venta_del_usuario(empresa, usuario, excluir=None):
@@ -142,7 +165,10 @@ def usos_de_establecimiento(nombre):
 
 
 def usos_de_punto_de_venta(nombre):
-	return {"facturas": _facturas("dte_punto_venta", nombre), "DTE": frappe.db.count("DTE", {"punto_de_venta": nombre})}
+	return {
+		"facturas": _facturas("dte_punto_venta", nombre),
+		"DTE": frappe.db.count("DTE", {"punto_de_venta": nombre}),
+	}
 
 
 def error(mensaje, titulo=None):

@@ -29,7 +29,9 @@ def descifrar(servicio, cfg, empresa, cifrada):
 
 def _usar(servicio, cfg, empresa, operacion, valor):
 	try:
-		return {AWS: _aws, GOOGLE: _google, ORACLE: _oracle, OPENBAO: _openbao}[servicio](cfg, operacion, valor)
+		return {AWS: _aws, GOOGLE: _google, ORACLE: _oracle, OPENBAO: _openbao}[servicio](
+			cfg, operacion, valor
+		)
 	except Exception as e:  # cualquier falla del servicio detiene la firma igual: DTE-LLAVE-03
 		raise LlaveNoDisponible(msg_llave_03(servicio, empresa, _error(e)))
 
@@ -53,11 +55,15 @@ def _json(r, *ruta):
 	if not r.ok:
 		error = cuerpo.get("error") if isinstance(cuerpo, dict) else None
 		detalle = (
-			(error.get("status") if isinstance(error, dict) else None)  # Google
-			or cuerpo.get("code")  # Oracle
-			or "; ".join(cuerpo.get("errors") or [])  # OpenBao
-			or f"HTTP {r.status_code}"
-		) if isinstance(cuerpo, dict) else f"HTTP {r.status_code}"
+			(
+				(error.get("status") if isinstance(error, dict) else None)  # Google
+				or cuerpo.get("code")  # Oracle
+				or "; ".join(cuerpo.get("errors") or [])  # OpenBao
+				or f"HTTP {r.status_code}"
+			)
+			if isinstance(cuerpo, dict)
+			else f"HTTP {r.status_code}"
+		)
 		raise ErrorDelServicio(detalle)
 	for clave in ruta:
 		cuerpo = cuerpo[clave]
@@ -68,13 +74,20 @@ def _aws(cfg, operacion, valor):
 	import boto3
 	from botocore.config import Config
 
-	kw = {"region_name": cfg["aws_region"], "config": Config(connect_timeout=ESPERA, read_timeout=ESPERA,
-		retries={"max_attempts": 1})}
+	kw = {
+		"region_name": cfg["aws_region"],
+		"config": Config(connect_timeout=ESPERA, read_timeout=ESPERA, retries={"max_attempts": 1}),
+	}
 	if cfg.get("aws_id_llave_acceso"):
-		kw |= {"aws_access_key_id": cfg["aws_id_llave_acceso"], "aws_secret_access_key": cfg.get("aws_clave_secreta")}
+		kw |= {
+			"aws_access_key_id": cfg["aws_id_llave_acceso"],
+			"aws_secret_access_key": cfg.get("aws_clave_secreta"),
+		}
 	kms = boto3.client("kms", **kw)
 	if operacion == "cifrar":
-		return base64.b64encode(kms.encrypt(KeyId=cfg["aws_llave"], Plaintext=valor)["CiphertextBlob"]).decode()
+		return base64.b64encode(
+			kms.encrypt(KeyId=cfg["aws_llave"], Plaintext=valor)["CiphertextBlob"]
+		).decode()
 	return kms.decrypt(KeyId=cfg["aws_llave"], CiphertextBlob=base64.b64decode(valor))["Plaintext"]
 
 
@@ -85,28 +98,51 @@ def _google(cfg, operacion, valor):
 
 	alcance = ["https://www.googleapis.com/auth/cloudkms"]
 	if cfg.get("google_cuenta_servicio"):
-		cred = service_account.Credentials.from_service_account_info(json.loads(cfg["google_cuenta_servicio"]), scopes=alcance)
+		cred = service_account.Credentials.from_service_account_info(
+			json.loads(cfg["google_cuenta_servicio"]), scopes=alcance
+		)
 	else:
 		cred = google.auth.default(scopes=alcance)[0]
 	pedir = Request()
 	cred.refresh(lambda *a, **k: pedir(*a, **{**k, "timeout": ESPERA}))  # la biblioteca espera 120 s
-	accion, clave, respuesta = ("encrypt", "plaintext", "ciphertext") if operacion == "cifrar" else (
-		"decrypt", "ciphertext", "plaintext")
-	r = requests.post(f"https://cloudkms.googleapis.com/v1/{cfg['google_llave']}:{accion}",
+	accion, clave, respuesta = (
+		("encrypt", "plaintext", "ciphertext")
+		if operacion == "cifrar"
+		else ("decrypt", "ciphertext", "plaintext")
+	)
+	r = requests.post(
+		f"https://cloudkms.googleapis.com/v1/{cfg['google_llave']}:{accion}",
 		json={clave: valor if operacion == "descifrar" else base64.b64encode(valor).decode()},
-		headers={"Authorization": f"Bearer {cred.token}"}, timeout=ESPERA)
+		headers={"Authorization": f"Bearer {cred.token}"},
+		timeout=ESPERA,
+	)
 	resultado = _json(r, respuesta)
 	return resultado if operacion == "cifrar" else base64.b64decode(resultado)
 
 
 def _oracle(cfg, operacion, valor):
-	accion, clave, respuesta = ("encrypt", "plaintext", "ciphertext") if operacion == "cifrar" else (
-		"decrypt", "ciphertext", "plaintext")
+	accion, clave, respuesta = (
+		("encrypt", "plaintext", "ciphertext")
+		if operacion == "cifrar"
+		else ("decrypt", "ciphertext", "plaintext")
+	)
 	url = f"{cfg['oracle_direccion'].rstrip('/')}/20180608/{accion}"
-	cuerpo = json.dumps({"keyId": cfg["oracle_llave"],
-		clave: valor if operacion == "descifrar" else base64.b64encode(valor).decode()}).encode()
-	encabezados = oracle.encabezados("POST", url, formatdate(usegmt=True), cuerpo, cfg["oracle_tenancy"],
-		cfg["oracle_usuario"], cfg["oracle_huella"], cfg["oracle_llave_privada"])
+	cuerpo = json.dumps(
+		{
+			"keyId": cfg["oracle_llave"],
+			clave: valor if operacion == "descifrar" else base64.b64encode(valor).decode(),
+		}
+	).encode()
+	encabezados = oracle.encabezados(
+		"POST",
+		url,
+		formatdate(usegmt=True),
+		cuerpo,
+		cfg["oracle_tenancy"],
+		cfg["oracle_usuario"],
+		cfg["oracle_huella"],
+		cfg["oracle_llave_privada"],
+	)
 	resultado = _json(requests.post(url, data=cuerpo, headers=encabezados, timeout=ESPERA), respuesta)
 	return resultado if operacion == "cifrar" else base64.b64decode(resultado)
 
@@ -121,13 +157,32 @@ def _openbao(cfg, operacion, valor):
 				f.write(cfg["openbao_ca"])
 			ca = f.name
 		verificar = ca or True
-		token = _json(requests.post(f"{base}/v1/auth/approle/login", json={"role_id": cfg["openbao_role_id"],
-			"secret_id": cfg["openbao_secret_id"]}, verify=verificar, timeout=ESPERA), "auth", "client_token")
-		accion, clave, respuesta = ("encrypt", "plaintext", "ciphertext") if operacion == "cifrar" else (
-			"decrypt", "ciphertext", "plaintext")
-		resultado = _json(requests.post(f"{base}/v1/transit/{accion}/{cfg['openbao_llave']}",
-			json={clave: valor if operacion == "descifrar" else base64.b64encode(valor).decode()},
-			headers={"X-Vault-Token": token}, verify=verificar, timeout=ESPERA), "data", respuesta)
+		token = _json(
+			requests.post(
+				f"{base}/v1/auth/approle/login",
+				json={"role_id": cfg["openbao_role_id"], "secret_id": cfg["openbao_secret_id"]},
+				verify=verificar,
+				timeout=ESPERA,
+			),
+			"auth",
+			"client_token",
+		)
+		accion, clave, respuesta = (
+			("encrypt", "plaintext", "ciphertext")
+			if operacion == "cifrar"
+			else ("decrypt", "ciphertext", "plaintext")
+		)
+		resultado = _json(
+			requests.post(
+				f"{base}/v1/transit/{accion}/{cfg['openbao_llave']}",
+				json={clave: valor if operacion == "descifrar" else base64.b64encode(valor).decode()},
+				headers={"X-Vault-Token": token},
+				verify=verificar,
+				timeout=ESPERA,
+			),
+			"data",
+			respuesta,
+		)
 		return resultado if operacion == "cifrar" else base64.b64decode(resultado)
 	finally:
 		if ca:
