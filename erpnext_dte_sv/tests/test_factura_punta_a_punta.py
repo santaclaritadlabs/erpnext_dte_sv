@@ -234,6 +234,17 @@ class TestPuntaAPunta(PruebaFactura):
 		bitacora.verificar_y_avisar(EMPRESA, "Administrator")
 		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": "Administrator",
 			"subject": ["like", "Verificación de la bitácora%"], "email_content": ["like", "DTE-BIT-01%"]}))
+		# La semanal no corre en el trabajo del programador (cola default, 300 s): encola una completa por empresa en long.
+		encolados = []
+		with patch.object(bitacora.frappe, "enqueue", lambda *a, **kw: encolados.append((a, kw))):
+			bitacora.verificacion_semanal()
+		(a, kw), = encolados
+		self.assertEqual((a[0], kw["queue"], kw["timeout"], kw["empresa"]),
+			("erpnext_dte_sv.bitacora.verificacion_completa", "long", 3600, EMPRESA))
+		bitacora.verificacion_completa(EMPRESA)
+		ultima = frappe.get_all("Bitacora DTE", filters={"tipo": "Verificación de la bitácora"}, fields=["detalle"],
+			order_by="creation desc, numero desc", limit=1)[0]
+		self.assertTrue(json.loads(ultima.detalle)["completa"])
 
 
 	def test_sin_cuenta_de_correo_saliente(self):
