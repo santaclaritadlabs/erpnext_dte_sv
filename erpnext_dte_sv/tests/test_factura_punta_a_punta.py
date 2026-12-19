@@ -415,6 +415,22 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
 
 
+	def test_regenerar_usa_los_ajustes_actuales_del_punto_de_venta(self):
+		si = self.validada()
+		with mh():
+			emision.emitir(si.dte)
+		entrega.generar_y_entregar(si.dte)
+		pdv = frappe.db.get_value("DTE", si.dte, "punto_de_venta")
+		frappe.db.set_value("Punto de Venta DTE", pdv, "margen_carta", 15)
+		entrega.regenerar(si.dte, "La impresora cortaba el borde")
+		self.assertEqual(str(frappe.db.get_value("DTE", si.dte, "margen_carta")), "15")
+		self.assertFalse(entrega.ajustes_cambiaron(si.dte))
+		archivos = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
+		self.assertIn(f"{si.dte}-anterior-1.pdf", archivos)
+		detalle = json.loads(frappe.get_all("Bitacora DTE", filters={"dte": si.dte, "tipo": "Representación gráfica"},
+			fields=["detalle"], order_by="numero desc", limit=1)[0].detalle)
+		self.assertEqual((detalle["ajustes_anteriores"]["margen_carta"], detalle["ajustes"]["margen_carta"]), ("10", "15"))
+
 class TestPreciosSinIva(PruebaFactura):
 	"""Precios sin IVA con ERPNext de fábrica: la línea conserva sus decimales y el DTE cuadra con la factura
 	(Manual Funcional XXI; Normativa 7.2 y 7.3)."""
