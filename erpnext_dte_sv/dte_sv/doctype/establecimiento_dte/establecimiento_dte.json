@@ -12,7 +12,11 @@
   "codigo_interno",
   "direccion",
   "activo",
-  "titulo"
+  "titulo",
+  "seccion_responsable",
+  "responsable_nombre",
+  "responsable_tipo_documento",
+  "responsable_documento"
  ],
  "fields": [
   {
@@ -85,6 +89,38 @@
    "hidden": 1,
    "label": "Título",
    "read_only": 1
+  },
+  {
+   "fieldname": "seccion_responsable",
+   "fieldtype": "Section Break",
+   "label": "Responsable del establecimiento",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "responsable_nombre",
+   "fieldtype": "Data",
+   "label": "Responsable del establecimiento",
+   "length": 100,
+   "reqd": 1,
+   "permlevel": 1,
+   "description": "La persona a cargo de este establecimiento. Va en el Evento de Contingencia que se envía al MH después de una caída."
+  },
+  {
+   "fieldname": "responsable_tipo_documento",
+   "fieldtype": "Link",
+   "options": "Tipo de documento de identificacion MH",
+   "label": "Tipo de documento del responsable",
+   "default": "13",
+   "reqd": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "responsable_documento",
+   "fieldtype": "Data",
+   "label": "Número de documento del responsable",
+   "reqd": 1,
+   "permlevel": 1,
+   "description": "DUI de 9 números sin guion, o NIT de 14 números sin guiones."
   }
  ],
  "links": [
@@ -94,7 +130,7 @@
    "link_fieldname": "establecimiento"
   }
  ],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Establecimiento DTE",
@@ -121,6 +157,18 @@
   {
    "read": 1,
    "role": "Sales User"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "write": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "write": 1,
+   "role": "System Manager"
   }
  ],
  "search_fields": "nombre",

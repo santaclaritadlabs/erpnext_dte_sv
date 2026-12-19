@@ -6,7 +6,11 @@
  "field_order": [
   "seccion_resumen",
   "estado",
+  "etapa_contingencia",
+  "transmision_detenida",
+  "rechazo_004",
   "situacion",
+  "clase",
   "empresa",
   "tipo_dte",
   "ambiente",
@@ -27,6 +31,14 @@
   "establecimiento",
   "punto_de_venta",
   "validado_por",
+  "seccion_contingencia",
+  "contingencia",
+  "evento",
+  "lote",
+  "columna_contingencia",
+  "consultar_antes_evento",
+  "documento_vigente",
+  "lotes_hasta",
   "seccion_respuesta",
   "codigo_msg",
   "descripcion_msg",
@@ -65,16 +77,49 @@
    "fieldname": "estado",
    "fieldtype": "Select",
    "label": "Estado",
-   "options": "Pendiente\nTransmitiendo\nProcesado\nRechazado\nDescartado",
+   "options": "Pendiente\nTransmitiendo\nContingencia\nProcesado\nRechazado\nDescartado",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "etapa_contingencia",
+   "fieldtype": "Select",
+   "label": "Etapa de contingencia",
+   "options": "\nSin informar\nInformado en evento\nEnviado en lote",
+   "read_only": 1,
+   "depends_on": "eval:doc.estado=='Contingencia'",
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "transmision_detenida",
+   "fieldtype": "Check",
+   "label": "Transmisión detenida (plazo vencido)",
+   "read_only": 1,
+   "depends_on": "transmision_detenida"
+  },
+  {
+   "fieldname": "rechazo_004",
+   "fieldtype": "Check",
+   "label": "Rechazo 004 por confirmar",
+   "read_only": 1,
+   "depends_on": "rechazo_004",
+   "description": "El MH respondió «ya existe» (004) y la consulta todavía no confirmó si lo tiene sellado. No se reenvía; el conector lo consulta en cada revisión."
   },
   {
    "fieldname": "situacion",
    "fieldtype": "Small Text",
    "label": "Situación",
    "read_only": 1
+  },
+  {
+   "fieldname": "clase",
+   "fieldtype": "Select",
+   "label": "Clase de registro",
+   "options": "Documento\nEvento de Contingencia",
+   "default": "Documento",
+   "read_only": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "empresa",
@@ -89,7 +134,8 @@
    "fieldtype": "Link",
    "label": "Tipo de DTE",
    "options": "Tipo de documento MH",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.clase!='Evento de Contingencia'"
   },
   {
    "fieldname": "ambiente",
@@ -210,6 +256,59 @@
    "label": "Validado por",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "seccion_contingencia",
+   "fieldtype": "Section Break",
+   "label": "Contingencia",
+   "collapsible": 1,
+   "depends_on": "eval:doc.contingencia"
+  },
+  {
+   "fieldname": "contingencia",
+   "fieldtype": "Link",
+   "options": "Contingencia DTE",
+   "label": "Contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "evento",
+   "fieldtype": "Link",
+   "options": "DTE",
+   "label": "Evento de Contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lote",
+   "fieldtype": "Link",
+   "options": "Lote DTE",
+   "label": "Último lote",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_contingencia",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "consultar_antes_evento",
+   "fieldtype": "Check",
+   "label": "Consultar antes del evento",
+   "read_only": 1
+  },
+  {
+   "fieldname": "documento_vigente",
+   "fieldtype": "Select",
+   "label": "Documento firmado vigente",
+   "options": "\nOriginal\nContingencia",
+   "read_only": 1,
+   "description": "Original: <código>.jws. Contingencia: <código>-contingencia.jws, la versión regenerada al iniciar la contingencia."
+  },
+  {
+   "fieldname": "lotes_hasta",
+   "fieldtype": "Datetime",
+   "label": "Lotes hasta",
+   "read_only": 1,
+   "depends_on": "eval:doc.clase=='Evento de Contingencia'"
   },
   {
    "fieldname": "seccion_respuesta",
@@ -380,7 +479,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-19 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

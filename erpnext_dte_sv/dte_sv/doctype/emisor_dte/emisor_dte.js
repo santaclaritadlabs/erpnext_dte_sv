@@ -106,6 +106,7 @@ frappe.ui.form.on("Emisor DTE", {
 			});
 		}
 		dte_parte_c(frm);
+		dte_parte_d(frm);
 		const actual = frm.doc.__onload && frm.doc.__onload.sitio_actual;
 		if (actual && actual !== frm.doc.sitio_autorizado && frappe.user.has_role("System Manager")) {
 			frm.add_custom_button("Autorizar este sitio", () => {
@@ -177,4 +178,52 @@ function dte_parte_c(frm) {
 					.then((r) => frappe.show_alert({ message: r || "Copia en cola", indicator: "blue" })), "Archivo y bitácora");
 		}
 	}
+}
+
+// Parte (d): contingencia.
+function dte_parte_d(frm) {
+	const admin = frappe.user.has_role(["System Manager", "Administrador DTE"]);
+	if (!admin) return;
+	const M = "erpnext_dte_sv.contingencia";
+	const e = frappe.utils.escape_html;
+	frappe.xcall(`${M}.resumen_emisor`, { empresa: frm.doc.name }).then((r) => {
+		const avisos = [];
+		if (r.sin_revision) avisos.push(e(r.sin_revision));
+		if (r.sin_responsable.length) {
+			avisos.push(`Establecimientos sin responsable del evento de contingencia: ${r.sin_responsable.map((n) =>
+				`<a href="/app/establecimiento-dte/${encodeURIComponent(n)}">${e(n)}</a>`).join(", ")}.`);
+		}
+		r.abiertas.forEach((c) => avisos.push(`<a href="/app/contingencia-dte/${encodeURIComponent(c.name)}">${e(c.name)}</a>` +
+			` · ${e(c.estado)}: ${e(c.situacion || "")}`));
+		if (avisos.length) frm.dashboard.set_headline_alert(avisos.join("<br>"), "orange");
+		const activa = r.abiertas.find((c) => c.estado === "Activa");
+		if (!activa) {
+			frm.add_custom_button("Iniciar contingencia", () => {
+				const d = new frappe.ui.Dialog({
+					title: "Iniciar contingencia",
+					fields: [
+						{ fieldname: "tipo", fieldtype: "Select", label: "Tipo de contingencia", reqd: 1,
+							options: r.tipos.join("\n"),
+							description: "Por qué la empresa no podrá transmitir. Queda fijo durante la contingencia." },
+						{ fieldname: "motivo", fieldtype: "Small Text", label: "Motivo",
+							depends_on: "eval:(doc.tipo||'').startsWith('5')", mandatory_depends_on: "eval:(doc.tipo||'').startsWith('5')",
+							description: "Solo para «Otro»: qué pasó, hasta 500 caracteres." },
+						{ fieldname: "hasta", fieldtype: "Datetime", label: "Hasta",
+							description: "Opcional. A esta hora termina sola; si no, la termina usted con «Terminar contingencia»." },
+					],
+					primary_action_label: "Iniciar",
+					primary_action(v) {
+						frappe.xcall(`${M}.iniciar_contingencia`, { empresa: frm.doc.name, tipo: parseInt(v.tipo, 10),
+							motivo: v.motivo, hasta: v.hasta }).then(() => { d.hide(); frm.reload_doc(); });
+					},
+				});
+				d.show();
+			}, "Contingencia");
+		} else if (activa.como === "Manual") {
+			frm.add_custom_button("Terminar contingencia", () =>
+				frappe.confirm("Los DTE emitidos en contingencia se informarán al MH con el evento y los lotes. ¿Terminarla?",
+					() => frappe.xcall(`${M}.terminar_contingencia`, { nombre: activa.name }).then(() => frm.reload_doc())),
+			"Contingencia");
+		}
+	});
 }

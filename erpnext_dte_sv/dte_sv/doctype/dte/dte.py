@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
-MSG = "Un DTE no se crea, modifica ni borra a mano: lo escribe el conector."
+MSG = "Este registro no se crea, modifica ni borra a mano: lo escribe el conector."
 
 
 def del_conector():

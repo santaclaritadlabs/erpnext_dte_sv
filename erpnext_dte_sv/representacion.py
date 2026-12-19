@@ -114,12 +114,13 @@ def ajustes_del_punto_de_venta(pdv):
 	return ajustes_de({"tamano_rg": v.get("impresion_dte"), **{k: v.get(k) for k in AJUSTES}})
 
 
-def generar(nombre, ajustes=None):
-	"""PDF del DTE desde su Archivo DTE guardado (revisado contra la bitácora) y con los ajustes copiados al DTE."""
+def generar(nombre, ajustes=None, archivo=None):
+	"""PDF del DTE desde su Archivo DTE guardado (revisado contra la bitácora) y con los ajustes copiados al DTE.
+	archivo: otro Archivo DTE guardado, como <código>-sin-sello.json en contingencia."""
 	from erpnext_dte_sv import conservacion
 
 	dte = frappe.get_doc("DTE", nombre)
-	archivo_dte = json.loads(conservacion.entregar(nombre, f"{nombre}.json", "representación gráfica"))
+	archivo_dte = json.loads(conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica"))
 	c = reglas.modelo(archivo_dte, nombres)
 	c["leyenda"] = reglas.LEYENDA_PRUEBAS if c["prueba"] else None
 	ajustes = ajustes or ajustes_de(dte.as_dict())

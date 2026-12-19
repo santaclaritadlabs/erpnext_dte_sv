@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "fecha_autorizacion",
+  "referencia",
+  "nuevo_plazo",
+  "comprobante",
+  "registrada_por"
+ ],
+ "fields": [
+  {
+   "fieldname": "fecha_autorizacion",
+   "fieldtype": "Date",
+   "label": "Fecha de la autorización del MH",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "referencia",
+   "fieldtype": "Data",
+   "label": "Referencia del documento",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "nuevo_plazo",
+   "fieldtype": "Datetime",
+   "label": "Nuevo plazo",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "comprobante",
+   "fieldtype": "Attach",
+   "label": "Comprobante",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "registrada_por",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Registrada por",
+   "read_only": 1,
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Prorroga Contingencia DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0
+}

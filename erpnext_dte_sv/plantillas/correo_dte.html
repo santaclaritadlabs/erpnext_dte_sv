@@ -1,9 +1,10 @@
 <p>{{ empresa }} le envía su Documento Tributario Electrónico.</p>
+{% if nota %}<p><b>{{ nota }}</b></p>{% endif %}
 <table>
 <tr><td>Código de generación</td><td><b>{{ codigo }}</b></td></tr>
 <tr><td>Número de control</td><td>{{ numero }}</td></tr>
 <tr><td>Fecha de emisión</td><td>{{ fecha }}</td></tr>
 <tr><td>Total</td><td>USD {{ total }}</td></tr>
 </table>
-<p>Se adjuntan el documento con firma y sello (<code>{{ codigo }}.json</code>) y su representación gráfica (<code>{{ codigo }}.pdf</code>).</p>
+<p>Se adjuntan el documento con firma{% if sello %} y sello{% endif %} (<code>{{ codigo }}.json</code>) y su representación gráfica (<code>{{ codigo }}.pdf</code>).</p>
 <p>Puede verificarlo en la consulta pública del Ministerio de Hacienda: <a href="{{ url }}">{{ url }}</a></p>

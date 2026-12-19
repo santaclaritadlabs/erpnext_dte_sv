@@ -40,7 +40,8 @@ CHROME_ADMITIDOS = {
 }
 
 ARCHIVOS_APP = (("Esquema de la Factura", "fe-f-v2.json", "2", "esquemas/fe-f-v2.json"),
-	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"))
+	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"),
+	("Esquema del Evento de Contingencia", "contingencia-schema-v4.json", "4", "esquemas/contingencia-schema-v4.json"))
 
 
 def _anterior():
@@ -107,6 +108,7 @@ def valores(empresa=None):
 			("Copia externa", "reintento cada hora, aviso a las 24 h"), ("Bitácora", "verificación diaria"),
 			("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}")]),
 	]
+	grupos.append(("Contingencia", _contingencia(espera or 8)))
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
@@ -148,9 +150,42 @@ def sin_leyenda():
 
 
 def _servicios():
+	from erpnext_dte_sv.contingencia import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 	from erpnext_dte_sv.emision import RUTA_CONSULTA, RUTA_RECEPCION
 
-	return (("autenticación", "/seguridad/auth"), ("recepción", RUTA_RECEPCION), ("consulta", RUTA_CONSULTA))
+	return (("autenticación", "/seguridad/auth"), ("recepción", RUTA_RECEPCION), ("consulta", RUTA_CONSULTA),
+		("evento de contingencia", RUTA_EVENTO), ("recepción de lote", RUTA_LOTE), ("consulta de lote", RUTA_CONSULTA_LOTE))
+
+
+def _contingencia(espera):
+	"""ESP-008, valores del MH a la vista: las mismas constantes de reglas/contingencia."""
+	from frappe.utils.scheduler import is_scheduler_inactive
+
+	from erpnext_dte_sv import contingencia
+	from erpnext_dte_sv.reglas import contingencia as rc
+
+	h = lambda t: int(t.total_seconds() // 3600)  # noqa: E731
+	m = lambda t: int(t.total_seconds() // 60)  # noqa: E731
+	ultima = contingencia.ultima_revision()
+	return [
+		("Tipos de DTE que admiten contingencia", ", ".join(rc.ADMITEN)),
+		("Valores fijos del DTE en contingencia", "tipoModelo 2, tipoOperacion 2"),
+		("Versión del lote", str(rc.VERSION_LOTE)),
+		("Reintentos", f"una consulta y {rc.MAX_ENVIOS - 1} reenvíos como máximo ({rc.MAX_ENVIOS} envíos), pausa fija de "
+			f"{rc.PAUSA} s entre intentos, trabajo de hasta {rc.TIEMPO_DEL_TRABAJO} s"),
+		("Tiempo hasta entrar en contingencia", f"unos {rc.tiempo_hasta_contingencia(espera)} s con la espera de {espera} s"),
+		("Revisión de envíos interrumpidos", f"a los {m(rc.INTERRUMPIDO)} min"),
+		("Prueba de conexión en una contingencia Activa", f"cada {m(rc.PRUEBA_CADA)} min"),
+		("Recordatorio DTE-CONT-08", f"cada {h(rc.RECORDATORIO)} h"),
+		("Lotes", f"primera consulta a los {m(rc.LOTE_PRIMERA_CONSULTA)} min y luego cada {m(rc.LOTE_CONSULTA_CADA)}; "
+			f"consulta de un DTE sin resultado a los {m(rc.LOTE_SIN_RESULTADO)} min"),
+		("Plazos", f"{h(rc.PLAZO_EVENTO)} h para el evento, {h(rc.PLAZO_CORRECCION)} h para corregir un evento rechazado, "
+			f"{h(rc.PLAZO_LOTES)} h para los lotes; aviso {h(rc.AVISO_ANTES)} h antes; informe técnico si pasa de "
+			f"{h(rc.INFORME_TECNICO)} h"),
+		("Límites", f"hasta {rc.MAX_POR_EVENTO} DTE por evento y {rc.MAX_POR_LOTE} por lote"),
+		("Revisión periódica", f"programador de Frappe {'detenido' if is_scheduler_inactive() else 'activo'}; última "
+			f"revisión: {ultima or 'nunca'}. Los tiempos que dependen de ella tienen unos minutos de holgura."),
+	]
 
 
 def _lista(d):
