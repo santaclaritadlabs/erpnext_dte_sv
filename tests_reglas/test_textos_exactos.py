@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, fe, respuesta, validacion
+from erpnext_dte_sv.reglas import archivo, bitacora, fe, respuesta, validacion
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
@@ -137,6 +137,7 @@ def salidas():
 		"contraste": [round(archivo.contraste_con_blanco(c), 4) for c in ("#0A0A0A", "#0B0B0B", "#808080")],
 	}
 	ahora = datetime.datetime(2026, 12, 18, 14, 5)
+	s["bitacora"] = [bitacora.msg_bit_03("EMPRESA", datetime.datetime(2026, 12, 10, 6, 0)), bitacora.msg_bit_03("EMPRESA", None)]
 	s["contingencia"] = {
 		"situacion": {e: rc.situacion_contingencia(e, ahora) for e in (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO,
 			rc.EVENTO_RECHAZADO, rc.DETENIDA, rc.CERRADA)},
