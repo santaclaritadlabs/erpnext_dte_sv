@@ -141,13 +141,8 @@ dos veces?"}
 <tr><td>3</td><td>Límite</td><td>Después del segundo reenvío sin respuesta (tres envíos en total), hace la consulta final del paso 1. Si tampoco hay respuesta, pasa a contingencia (ver <a href="#inicio">Inicio de la contingencia</a>).</td></tr>
 </tbody>
 </table>
-<p id="en-vuelo"><strong>DTE en vuelo cuando la contingencia ya está Activa (decidido el 19/12/2026).</strong> Si otro DTE ya inició la contingencia, un DTE que estaba en Transmitiendo no repite la política completa: hace la pausa de 10 segundos y una sola consulta.</p>
-<ul>
-<li>Si el MH no contesta, pasa a contingencia de inmediato y se regenera como en el paso 3.</li>
-<li>Si el MH lo tiene sellado o rechazado, guarda esa respuesta, como en el paso 1.</li>
-<li>Si el MH contesta que no lo tiene (999), el MH está respondiendo: lo envía de nuevo una vez, sin regenerar. Si ese envío no tiene respuesta, pasa a contingencia.</li>
-</ul>
-<p>Así, con 50 ventas en vuelo cuando el MH cae, todas quedan en Contingencia en alrededor de un minuto, en vez de unos 70 segundos cada una en fila.</p>
+<p id="en-vuelo"><strong>DTE en vuelo cuando la contingencia ya está Activa (decidido el 19/12/2026).</strong> Si otro DTE ya inició la contingencia, un DTE que estaba en Transmitiendo pasa directo a contingencia, sin pausa ni consulta, y se regenera como en el paso 3. Si el MH sí había sellado el original, la consulta previa al evento lo detecta y vale el original (ver <a href="#regularizar">Regularización</a>).</p>
+<p>Así, con 50 ventas en vuelo cuando el MH cae, la última queda en Contingencia en cerca de minuto y medio, en vez de esperar en fila la pausa y la consulta de cada una (unos 18 segundos por DTE).</p>
 <p id="repetido"><strong>Rechazo por repetido (código 004).</strong> Cuando el MH rechaza un DTE con el código 004, el conector no lo da por rechazado todavía: primero lo consulta en /fesv/recepcion/consultadte. La regla vale para el envío en línea, para cada reenvío y para el resultado de cada DTE en un lote.</p>
 <ul>
 <li>Si la consulta responde PROCESADO con sello, el MH ya tenía el DTE sellado de un envío anterior. El DTE pasa a Procesado con <strong>ese</strong> sello, se guarda la respuesta de la consulta y no se envía aviso de rechazo. La bitácora anota «Envío repetido: el MH ya lo tenía sellado». Si es un DTE regenerado en contingencia cuya versión de contingencia nunca salió en un lote (o solo en lotes rechazados completos), ese sello es del envío original: se aplica la fila «El MH lo tiene sellado» de la <a href="#consulta-previa">consulta previa</a> (vale el original <code>&lt;código&gt;.jws</code> y se envía el aviso DTE-CONT-07).</li>
