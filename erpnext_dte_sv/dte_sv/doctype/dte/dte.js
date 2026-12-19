@@ -14,7 +14,9 @@ frappe.ui.form.on("DTE", {
 		(d.archivos || []).forEach((a) =>
 			frm.add_custom_button(a.nombre, () => window.open(`/api/method/erpnext_dte_sv.conservacion.descargar?nombre=` +
 				`${encodeURIComponent(d.name)}&archivo=${encodeURIComponent(a.nombre)}`), "Descargar"));
-		if (d.estado === "Procesado") {
+		if (d.estado === "Contingencia" && d.etapa_contingencia) frm.dashboard.set_headline(
+			`Contingencia: ${frappe.utils.escape_html(d.etapa_contingencia)}`);
+		if (["Procesado", "Contingencia"].includes(d.estado) && d.clase !== "Evento de Contingencia") {
 			frm.add_custom_button("Imprimir DTE", () =>
 				window.open(`/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(d.name)}`));
 			frm.add_custom_button("Reenviar DTE por correo", () =>
@@ -27,7 +29,13 @@ frappe.ui.form.on("DTE", {
 		if (d.estado === "Pendiente" && d.motivo_espera !== "DTE-FECHA-02") {
 			frm.add_custom_button("Emitir DTE ahora", () => llamar("emision.emitir_ahora", {}, "DTE en cola para emitir"));
 		}
-		if (d.estado === "Transmitiendo") {
+		if (d.clase === "Evento de Contingencia" && d.estado === "Rechazado") {
+			frm.add_custom_button("Enviar de nuevo el evento", () =>
+				frappe.confirm("Se vuelve a armar el evento con los datos corregidos y el mismo código de generación. ¿Enviarlo?",
+					() => frappe.xcall("erpnext_dte_sv.contingencia.enviar_evento_de_nuevo", { evento: d.name })
+						.then(() => frm.reload_doc())));
+		}
+		if (["Transmitiendo", "Contingencia"].includes(d.estado) && d.clase !== "Evento de Contingencia") {
 			frm.add_custom_button("Consultar DTE en el MH", () => llamar("emision.consultar_en_el_mh", {}));
 		}
 		if (d.estado === "Procesado") {

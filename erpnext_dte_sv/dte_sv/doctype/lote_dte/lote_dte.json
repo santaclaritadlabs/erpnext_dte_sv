@@ -1,0 +1,122 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "contingencia",
+  "evento",
+  "estado",
+  "columna",
+  "id_envio",
+  "codigo_lote",
+  "envio",
+  "recepcion",
+  "proxima_consulta",
+  "seccion_dte",
+  "dtes",
+  "respuestas"
+ ],
+ "fields": [
+  {
+   "fieldname": "contingencia",
+   "fieldtype": "Link",
+   "options": "Contingencia DTE",
+   "label": "Contingencia",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "evento",
+   "fieldtype": "Link",
+   "options": "DTE",
+   "label": "Evento de Contingencia",
+   "read_only": 1
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "in_list_view": 1,
+   "options": "Enviado\nEnvío sin respuesta\nRecibido por el MH\nConsultado\nRechazado completo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "id_envio",
+   "fieldtype": "Data",
+   "label": "Identificador de envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "codigo_lote",
+   "fieldtype": "Data",
+   "label": "Código de lote",
+   "read_only": 1
+  },
+  {
+   "fieldname": "envio",
+   "fieldtype": "Datetime",
+   "label": "Envío",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recepcion",
+   "fieldtype": "Datetime",
+   "label": "Recepción",
+   "read_only": 1
+  },
+  {
+   "fieldname": "proxima_consulta",
+   "fieldtype": "Datetime",
+   "label": "Próxima consulta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_dte",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "dtes",
+   "fieldtype": "Table",
+   "options": "DTE de Lote DTE",
+   "label": "DTE del lote",
+   "read_only": 1
+  },
+  {
+   "fieldname": "respuestas",
+   "fieldtype": "Small Text",
+   "label": "Respuestas del MH",
+   "description": "Archivos guardados en el Evento de Contingencia, con su hash y su copia externa.",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Lote DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "print": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "print": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:id_envio",
+ "in_create": 1,
+ "track_changes": 0
+}
