@@ -10,8 +10,8 @@ from erpnext_dte_sv import bitacora, conservacion, datos, representacion
 from erpnext_dte_sv.emision import DT, PROCESADO, escribir
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 
-ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
-	"Pendiente de envío")
+ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = ("Enviado", "Error al enviar", "Sin correo", "Impresa",
+	"Pendiente de envío", "Sin representación gráfica")
 ROLES_ADMIN = ("System Manager", datos.ROL)
 
 
@@ -25,11 +25,16 @@ def _tiene_pdf(nombre):
 
 def generar_y_entregar(nombre):
 	"""Trabajo después del sello: genera y guarda la representación gráfica una sola vez y la envía por correo."""
-	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor"], as_dict=True)
+	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega"], as_dict=True)
 	if not dte or dte.estado != PROCESADO:
 		return
 	if not _tiene_pdf(nombre):
-		contenido = representacion.generar(nombre)
+		try:
+			contenido = representacion.generar(nombre)
+		except Exception as e:
+			frappe.db.rollback()
+			_sin_representacion(dte, nombre, str(e) or type(e).__name__)
+			return
 		h = conservacion.guardar(nombre, _pdf(nombre), contenido)
 		bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre,
 			detalle={"archivos": {_pdf(nombre): h}, "bytes": len(contenido)})
@@ -85,6 +90,30 @@ def revisar_constancias():
 		frappe.db.commit()
 
 
+def _sin_representacion(dte, nombre, motivo):
+	"""El PDF no se pudo generar: queda a la vista, se anota y se avisa una vez; la revisión de cada 5 minutos reintenta."""
+	escribir(nombre, estado_entrega=SIN_RG)
+	bitacora.anotar("Representación gráfica", empresa=dte.empresa, dte=nombre, resultado="Error", usuario="Conector",
+		detalle={"error": motivo[:500]})
+	if dte.estado_entrega != SIN_RG:
+		texto = (f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
+			"Procesado y el conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el Chrome "
+			"que genera los PDF.")
+		datos.avisar(sorted(set(datos.administradores()) | set(datos.tecnicos())), f"[DTE-RG-01] DTE {nombre} sin PDF",
+			texto, DT, nombre)
+	frappe.db.commit()
+
+
+def reintentar_representaciones():
+	"""Cada 5 minutos: los DTE Procesado sin PDF (falló Chrome o no se pudo encolar la entrega)."""
+	limite = frappe.utils.add_to_date(now_datetime(), minutes=-2)
+	for nombre in frappe.get_all(DT, filters={"estado": PROCESADO, "modified": ["<", limite]},
+		or_filters=[["estado_entrega", "is", "not set"], ["estado_entrega", "=", SIN_RG]], pluck="name"):
+		if not _tiene_pdf(nombre):
+			frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
+				deduplicate=True, nombre=nombre)
+
+
 def _fallo(d, motivo):
 	escribir(d.name, estado_entrega=ERROR, fecha_entrega=now_datetime())
 	bitacora.anotar("Entrega", empresa=d.empresa, dte=d.name, resultado="Error", usuario="Administrator",
@@ -115,7 +144,7 @@ def _respuesta_archivo(nombre, contenido, archivo):
 @frappe.whitelist()
 def imprimir(nombre):
 	"""PDF guardado del DTE, sin generarlo de nuevo. Sin correo de entrega, la anota como «Impresa»."""
-	frappe.has_permission(DT, "read", nombre, throw=True)
+	_puede_entregar(nombre)
 	_procesado(nombre)
 	contenido = conservacion.entregar(nombre, _pdf(nombre), "imprimir")
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "correo_receptor"], as_dict=True)
@@ -127,19 +156,29 @@ def imprimir(nombre):
 
 
 def puede_leer_factura(nombre):
-	tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
-	return frappe.has_permission(tipo, "read", doc)
+	tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"]) or (None, None)
+	return bool(tipo) and frappe.has_permission(tipo, "read", doc)
+
+
+def _puede_entregar(nombre):
+	"""Imprimir y reenviar: quien puede leer la factura (el cajero), aunque no pueda abrir el registro DTE."""
+	if not (frappe.has_permission(DT, "read", nombre) or puede_leer_factura(nombre)):
+		frappe.throw("No puedes leer la factura de este DTE.", frappe.PermissionError)
+
+
+@frappe.whitelist()
+def del_documento(doctype, name):
+	"""Estado del DTE de una factura para quien puede leer la factura (pantalla de la factura y punto de venta)."""
+	frappe.has_permission(doctype, "read", name, throw=True)
+	return frappe.db.get_value(DT, {"documento_tipo": doctype, "documento": name}, ["name", "estado", "situacion",
+		"correo_receptor", "descripcion_msg", "estado_entrega"], as_dict=True)
 
 
 @frappe.whitelist(methods=["POST"])
 def reenviar(nombre, correo=None):
 	"""Envía otra vez los mismos archivos guardados al correo de la factura o a otro que escribe la persona."""
-	dte = frappe.db.get_value(DT, nombre, ["correo_receptor", "validado_por", "owner", "documento_tipo", "documento"],
-		as_dict=True)
-	creador = frappe.db.get_value(dte.documento_tipo, dte.documento, "owner")
-	if not (set(frappe.get_roles()) & set(ROLES_ADMIN) or frappe.session.user == creador):
-		frappe.throw("Reenvían el DTE el administrador DTE, el System Manager y quien creó la factura.",
-			frappe.PermissionError)
+	_puede_entregar(nombre)
+	dte = frappe.db.get_value(DT, nombre, ["correo_receptor"], as_dict=True)
 	_procesado(nombre)
 	correo = (correo or dte.correo_receptor or "").strip()
 	from erpnext_dte_sv.reglas.fe import CORREO
@@ -157,13 +196,17 @@ def regenerar(nombre, motivo):
 	motivo = (motivo or "").strip()
 	if not motivo:
 		frappe.throw("Escribe el motivo: queda en la bitácora.")
-	anterior = conservacion.entregar(nombre, _pdf(nombre), "regenerar")
+	anterior = conservacion.entregar(nombre, _pdf(nombre), "regenerar") if _tiene_pdf(nombre) else None
 	contenido = representacion.generar(nombre)
-	conservacion.renombrar_anterior(nombre, _pdf(nombre), "anterior")
+	if anterior is not None:
+		conservacion.renombrar_anterior(nombre, _pdf(nombre), "anterior")
 	h = conservacion.guardar(nombre, _pdf(nombre), contenido)
 	empresa = frappe.db.get_value(DT, nombre, "empresa")
 	bitacora.anotar("Representación gráfica", empresa=empresa, dte=nombre, detalle={
-		"motivo": motivo, "hash_anterior": conservacion.sha256(anterior), "archivos": {_pdf(nombre): h}})
+		"motivo": motivo, "hash_anterior": anterior and conservacion.sha256(anterior), "archivos": {_pdf(nombre): h}})
+	if anterior is None:
+		frappe.db.commit()
+		generar_y_entregar(nombre)  # primera representación: también se entrega
 
 
 def _ajustes_cambiaron(nombre):

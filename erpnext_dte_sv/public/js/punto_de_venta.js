@@ -8,8 +8,13 @@
 		}
 	};
 	const del_documento = (doctype, name) =>
-		frappe.db.get_value("DTE", { documento_tipo: doctype, documento: name }, ["name", "estado", "correo_receptor",
-			"descripcion_msg"]).then((r) => (r.message && r.message.name ? r.message : null));
+		frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype, name }).then((r) => (r && r.name ? r : null));
+	let resumen = null; // el resumen de venta que está a la vista
+	const boton = (r, dte) => {
+		if (r.$summary_btns.find(".dte-btn").length) return;
+		$(`<div class="summary-btn btn btn-default dte-btn">${__("Imprimir DTE")}</div>`)
+			.appendTo(r.$summary_btns).on("click", () => imprimir(dte));
+	};
 
 	const aviso_sellado = (factura, dte, sin_correo) => {
 		const d = new frappe.ui.Dialog({
@@ -28,7 +33,9 @@
 	frappe.realtime.on("dte_sellado", async (r) => {
 		if (frappe.get_route()[0] !== "point-of-sale") return;
 		const dte = await del_documento(r.doctype, r.factura);
-		if (dte) aviso_sellado(r.factura, dte.name, !dte.correo_receptor);
+		if (!dte) return;
+		if (resumen && resumen.doc && resumen.doc.name === r.factura) boton(resumen, dte.name);
+		aviso_sellado(r.factura, dte.name, !dte.correo_receptor);
 	});
 
 	const esperar = (doc) => {
@@ -54,12 +61,12 @@
 		Resumen.prototype.__dte = true;
 		Resumen.prototype.load_summary_of = function (doc, after_submission = false) {
 			const r = original.call(this, doc, after_submission);
+			resumen = this;
 			if (doc.docstatus === 1) {
 				if (after_submission) esperar(doc);
 				del_documento(doc.doctype, doc.name).then((dte) => {
 					if (!dte || dte.estado !== "Procesado" || this.doc !== doc) return;
-					$(`<div class="summary-btn btn btn-default dte-btn">${__("Imprimir DTE")}</div>`)
-						.appendTo(this.$summary_btns).on("click", () => imprimir(dte.name));
+					boton(this, dte.name);
 				});
 			}
 			return r;

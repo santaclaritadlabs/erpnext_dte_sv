@@ -257,7 +257,7 @@
    "fieldname": "estado_entrega",
    "fieldtype": "Select",
    "label": "Estado de la entrega",
-   "options": "\nPendiente de envío\nEnviado\nError al enviar\nSin correo\nImpresa",
+   "options": "\nPendiente de envío\nEnviado\nError al enviar\nSin correo\nImpresa\nSin representación gráfica",
    "read_only": 1
   },
   {

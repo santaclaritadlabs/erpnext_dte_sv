@@ -39,8 +39,11 @@ function dte_proponer(frm, sobrescribir = []) {
 					}
 				}
 				frm.__dte_poniendo = false;
-				frm.set_df_property("dte_punto_venta", "read_only", v.punto_de_venta_fijo ? 1 : 0);
-				frm.set_df_property("dte_establecimiento", "read_only", v.punto_de_venta_fijo ? 1 : 0);
+				// Una corrección (amend) conserva el número de control del rechazado, que lleva dentro estos tres datos.
+				const correccion = frm.doc.amended_from ? 1 : 0;
+				frm.set_df_property("dte_punto_venta", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
+				frm.set_df_property("dte_establecimiento", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
+				frm.set_df_property("dte_tipo_dte", "read_only", correccion);
 			}
 			dte_mostrar(frm);
 		});
@@ -146,10 +149,10 @@ const DTE_GRUPO = "DTE";
 
 async function dte_botones(frm) {
 	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
-	const d = await frappe.db.get_value("DTE", frm.doc.dte, ["estado", "correo_receptor"]).then((r) => r.message || {});
+	const d = (await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name })) || {};
 	const roles = frappe.user_roles;
 	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
-	frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
+	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
 	if (["Transmitiendo", "Procesado"].includes(d.estado)) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida (otra parte); en camino, se espera.
 		frm.page.clear_secondary_action();
@@ -159,12 +162,12 @@ async function dte_botones(frm) {
 		frm.add_custom_button(__("Reenviar DTE por correo"), () => dte_reenviar(frm.doc.dte, d.correo_receptor), DTE_GRUPO);
 	}
 	if (admin && d.estado === "Pendiente") {
-		frm.add_custom_button(__("Emitir ahora"), () =>
+		frm.add_custom_button(__("Emitir DTE ahora"), () =>
 			frappe.xcall("erpnext_dte_sv.emision.emitir_ahora", { nombre: frm.doc.dte }).then(() =>
 				frappe.show_alert({ message: __("DTE en cola para emitir"), indicator: "blue" })), DTE_GRUPO);
 	}
 	if (admin && d.estado === "Transmitiendo") {
-		frm.add_custom_button(__("Consultar en el MH"), () =>
+		frm.add_custom_button(__("Consultar DTE en el MH"), () =>
 			frappe.xcall("erpnext_dte_sv.emision.consultar_en_el_mh", { nombre: frm.doc.dte }).then(() => frm.reload_doc()),
 			DTE_GRUPO);
 	}

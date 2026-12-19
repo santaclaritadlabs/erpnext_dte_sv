@@ -25,10 +25,10 @@ frappe.ui.form.on("DTE", {
 		}
 		if (!admin) return;
 		if (d.estado === "Pendiente" && d.motivo_espera !== "DTE-FECHA-02") {
-			frm.add_custom_button("Emitir ahora", () => llamar("emision.emitir_ahora", {}, "DTE en cola para emitir"));
+			frm.add_custom_button("Emitir DTE ahora", () => llamar("emision.emitir_ahora", {}, "DTE en cola para emitir"));
 		}
 		if (d.estado === "Transmitiendo") {
-			frm.add_custom_button("Consultar en el MH", () => llamar("emision.consultar_en_el_mh", {}));
+			frm.add_custom_button("Consultar DTE en el MH", () => llamar("emision.consultar_en_el_mh", {}));
 		}
 		if (d.estado === "Procesado") {
 			frm.add_custom_button("Regenerar representación gráfica", () =>
