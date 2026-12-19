@@ -410,19 +410,10 @@ def _plazos(nombre):
 	corrección y los lotes. Nada se envía fuera de plazo; los DTE detenidos llevan la marca «Transmisión detenida»."""
 	c = frappe.db.get_value(CT, nombre, ["evento_hasta", "prorroga_hasta"], as_dict=True)
 	ahora, prorroga = ahora_sv(), _hora_sv(c.prorroga_hasta)
-	plazos = []  # (clave, qué, plazo, DTE afectados)
-	# Un evento sellado o rechazado a tiempo tiene su propio plazo (lotes o corrección); el del evento ya no les aplica.
-	con_plazo_propio = {e.name for e in _eventos(nombre, estado=["in", (PROCESADO, RECHAZADO)])}
-	sin_evento_sellado = [d for d in _dtes(nombre) if frappe.db.get_value(DT, d, "evento") not in con_plazo_propio]
-	plazos.append(("evento", "el evento", _hora_sv(c.evento_hasta), sin_evento_sellado))
-	for e in _eventos(nombre):
-		suyos = _dtes(nombre, evento=e.name)
-		if e.estado == RECHAZADO:
-			plazos.append((f"corregir-{e.name}", f"el evento corregido {e.name}", _hora_sv(e.corregir_hasta), suyos))
-		elif e.estado == PROCESADO:
-			plazos.append((f"lotes-{e.name}", f"los lotes del evento {e.name}", _hora_sv(e.lotes_hasta), suyos))
+	eventos = [(e.name, e.estado, _hora_sv(e.corregir_hasta), _hora_sv(e.lotes_hasta)) for e in _eventos(nombre)]
+	evento_de = {d: frappe.db.get_value(DT, d, "evento") for d in _dtes(nombre)}
 	detenidos = set()
-	for clave, que, plazo, afectados in plazos:
+	for clave, que, plazo, afectados in rc.plazos(_hora_sv(c.evento_hasta), eventos, evento_de):
 		if not afectados or not plazo:
 			continue
 		if rc.vencido(plazo, ahora, prorroga):

@@ -269,6 +269,22 @@ def toca_aviso(plazo, ahora, prorroga=None):
 	return bool(limite) and limite - AVISO_ANTES <= ahora <= limite
 
 
+def plazos(evento_hasta, eventos, evento_de):
+	"""Qué plazo corre para cada DTE en contingencia: [(clave, qué, plazo, DTE afectados)].
+	eventos: (nombre, estado, corregir_hasta, lotes_hasta) de cada Evento de Contingencia; evento_de: {DTE: su evento o
+	None}. Un evento sellado tiene el plazo de sus lotes y uno rechazado el de su corrección; a sus DTE ya no les
+	aplica el plazo para informar el evento, que queda para los DTE sin evento o con el evento sin respuesta."""
+	con_plazo_propio = {nombre for nombre, estado, _, _ in eventos if estado in (estados.PROCESADO, estados.RECHAZADO)}
+	lista = [("evento", "el evento", evento_hasta, [d for d, e in evento_de.items() if e not in con_plazo_propio])]
+	for nombre, estado, corregir_hasta, lotes_hasta in eventos:
+		suyos = [d for d, e in evento_de.items() if e == nombre]
+		if estado == estados.RECHAZADO:
+			lista.append((f"corregir-{nombre}", f"el evento corregido {nombre}", corregir_hasta, suyos))
+		elif estado == estados.PROCESADO:
+			lista.append((f"lotes-{nombre}", f"los lotes del evento {nombre}", lotes_hasta, suyos))
+	return lista
+
+
 def necesita_informe(inicio, fin):
 	"""Más de tres días consecutivos (NCT 13.2.1.1)."""
 	return fin - inicio > INFORME_TECNICO
