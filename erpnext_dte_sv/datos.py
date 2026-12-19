@@ -59,13 +59,18 @@ def administradores_y_tecnicos():
 
 
 def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
-	"""Notificación dentro de ERPNext a cada usuario y una entrada en el registro de errores de Frappe."""
-	for usuario in usuarios:
+	"""Notificación dentro de ERPNext a cada usuario y una entrada en el registro de errores de Frappe. Una vez por causa:
+	el mismo aviso (asunto y documento) no se repite a la misma persona en 24 horas."""
+	desde = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-24)
+	nuevos = [u for u in dict.fromkeys(usuarios) if not frappe.db.exists("Notification Log", {"for_user": u,
+		"subject": asunto, "document_type": doctype, "document_name": nombre, "creation": [">", desde]})]
+	for usuario in nuevos:
 		frappe.get_doc({
 			"doctype": "Notification Log", "for_user": usuario, "type": "Alert", "subject": asunto,
 			"email_content": texto, "document_type": doctype, "document_name": nombre,
 		}).insert(ignore_permissions=True)
-	frappe.log_error(asunto[:140], texto, doctype, nombre)
+	if nuevos or not usuarios:
+		frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
 def hay_numeros_en_el_ano(empresa, ano):

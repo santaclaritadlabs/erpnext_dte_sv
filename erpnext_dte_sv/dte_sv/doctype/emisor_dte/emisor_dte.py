@@ -126,11 +126,15 @@ class EmisorDTE(Document):
 		if self.copia_externa == archivo.SIN_COPIA and self.acepto_riesgo_copia:
 			if not (antes and antes.copia_externa == archivo.SIN_COPIA and antes.acepto_riesgo_copia):
 				self.riesgo_copia_aceptado = f"Aceptado por {get_fullname()} el {firma.fecha(time.time())}"
+				datos.avisar(datos.administradores(), f"Riesgo aceptado: sin copia externa ({self.name})",
+					f"{get_fullname()} eligió «Sin copia externa» y aceptó el riesgo para {self.name}: los archivos de los DTE "
+					"quedan solo en este servidor. Si se pierde, se pierden.", "Emisor DTE", self.name)
 		else:
 			self.riesgo_copia_aceptado = None
 		if self.copia_externa == archivo.SIN_COPIA and not self.acepto_riesgo_copia:
 			frappe.throw(f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo».")
-		if self.ambiente == "Producción" and not self.copia_externa:
+		probado = (self.archivo_probado or "").startswith(f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|")
+		if self.ambiente == "Producción" and (not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)):
 			frappe.throw("DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
 				"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».")
 		secreto = self.get("s3_secreto")
