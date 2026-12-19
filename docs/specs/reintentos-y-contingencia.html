@@ -166,25 +166,7 @@ dos veces?"}
 <p>Al empezar, el conector crea el registro Contingencia DTE en estado <strong>Activa</strong>, anota «Contingencia iniciada» en la bitácora y envía el aviso DTE-CONT-01. El Emisor DTE y cada factura afectada muestran la contingencia (ver <a href="#vista">Lo que se ve</a>).</p>
 
 <h3 id="registro">El registro Contingencia DTE</h3>
-<p>Nadie lo crea ni lo borra a mano: lo crea el conector o el botón «Iniciar contingencia». Las respuestas a las cinco preguntas (RNF-090): casi todos los campos los escribe el conector y son de solo lectura; la tabla anota quién llena los demás.</p>
-<table>
-<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra y ayuda</th></tr></thead>
-<tbody>
-<tr><td class="c">Empresa, ambiente</td><td>Emisor DTE y ambiente afectados.</td><td>El conector, al crearla.</td><td>Enlace y texto.</td></tr>
-<tr><td class="c">Estado</td><td>Activa, Esperando informe técnico, Enviando al MH, Evento rechazado, Detenida por plazo vencido o Cerrada (ver <a href="#estados">Estados</a>).</td><td>El conector.</td><td>Indicador con texto y color (RNF-095).</td></tr>
-<tr><td class="c">Situación</td><td>Una frase para quien no es técnico. Ejemplo: «Activa desde el 18/12/2026 10:00: el MH no responde. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos.»</td><td>El conector.</td><td>Texto, arriba del formulario.</td></tr>
-<tr><td class="c">Cómo empezó</td><td>Automática o Manual, y quién la inició si fue manual.</td><td>El conector.</td><td>Texto.</td></tr>
-<tr><td class="c">Inicio, fin</td><td>Fecha y hora de El Salvador.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
-<tr><td class="c">Tipo de contingencia</td><td>Código del CAT-005, «1 · No disponibilidad de sistema del MH».</td><td>El conector, al empezar una contingencia automática; quien la inicia, en una manual. No se cambia después: cada DTE de la contingencia lo lleva firmado, y el MH compara esos campos del DTE con los del evento (MF VIII, notas del momento 3; ver <a href="#decisiones">D4</a>).</td><td>Lista «código · nombre», de solo lectura.</td></tr>
-<tr><td class="c">Motivo</td><td>Texto de hasta 500 caracteres.</td><td>Quien inicia una contingencia manual con «5 · Otro».</td><td>Solo aparece y es obligatorio con el tipo 5. Ayuda: «Explica en pocas palabras qué pasó. El MH lo lee en el evento.»</td></tr>
-<tr><td class="c">Intentos fallidos</td><td>Tabla de solo lectura: hora, servicio del MH y error, de cada intento sin respuesta y cada prueba de conexión fallida.</td><td>El conector.</td><td>Tabla plegada. Es la «bitácora de intentos fallidos» que pide el RF-134.</td></tr>
-<tr><td class="c">DTE afectados</td><td>Cuántos DTE se emitieron en esta contingencia, por estado.</td><td>El conector.</td><td>Contadores con enlace a la lista filtrada.</td></tr>
-<tr><td class="c">Informe técnico</td><td>Fecha de presentación y comprobante adjunto.</td><td>Un administrador DTE o System Manager, con «Confirmar informe presentado» (ver <a href="#informe">Más de tres días</a>).</td><td>Solo aparece si la contingencia dura más de tres días.</td></tr>
-<tr><td class="c">Plazos</td><td>«Evento hasta», «Corregir evento hasta» y, por cada evento sellado, «Lotes hasta» (ver <a href="#plazos">Plazos</a>).</td><td>El conector.</td><td>Fecha y hora; en rojo si faltan menos de 6 horas.</td></tr>
-<tr><td class="c">Prórrogas</td><td>Tabla: fecha de autorización del MH, referencia del documento, nuevo plazo, comprobante.</td><td>Un administrador DTE o System Manager, con «Registrar prórroga».</td><td>Solo aparece si algún plazo venció.</td></tr>
-<tr><td class="c">Eventos</td><td>Los Eventos de Contingencia de esta contingencia, con su estado.</td><td>El conector.</td><td>Tabla con enlaces.</td></tr>
-</tbody>
-</table>
+<p>Cada contingencia queda en un registro Contingencia DTE: cuándo empezó y terminó, su tipo, los intentos fallidos, los DTE afectados, los eventos, los plazos y, si hacen falta, el informe técnico y las prórrogas. Nadie lo crea ni lo borra a mano: lo crea el conector o el botón «Iniciar contingencia». Sus campos están en <a href="#campos-contingencia">Campos nuevos y cambiados</a>.</p>
 
 <h3 id="emitir">Emitir durante la contingencia</h3>
 <p>Mientras la contingencia está Activa, quien factura no hace nada distinto: valida la factura como siempre. El trabajo de emisión de ESP-007 cambia así para los tipos que admiten contingencia (por ahora, la factura):</p>
@@ -369,7 +351,13 @@ stateDiagram-v2
 </tbody>
 </table>
 
-<h2 id="responsable">Responsable del establecimiento</h2>
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<p>Todos los campos que esta parte agrega o cambia, por DocType, con las respuestas a las cinco preguntas del RNF-090 (¿lo llena una persona?, ¿cuándo?, ¿conoce el término?, ¿es fácil?, ¿se puede confundir?). Los campos que escribe el conector son de solo lectura para todos: nadie los llena, por eso la tabla dice qué guardan, quién los escribe y cómo se muestran, como en ESP-007.</p>
+
+<h3 id="campos-erpnext">DocTypes de ERPNext</h3>
+<p><strong>Ninguno.</strong> Esta parte no agrega campos a la factura de venta, la factura de punto de venta, el cliente ni ningún otro DocType de ERPNext. La factura muestra el estado Contingencia y su situación en la sección «Facturación electrónica (MH)» que ya crearon ESP-005 y ESP-007, que lee esos datos del registro DTE.</p>
+
+<h3 id="responsable">Establecimiento DTE (cambia): responsable del establecimiento</h3>
 <p>El evento exige el nombre y el documento de identificación del responsable del establecimiento (Anexo V, campos 20 a 22). El Establecimiento DTE de ESP-005 no los tiene; se agregan:</p>
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
@@ -380,6 +368,60 @@ stateDiagram-v2
 </tbody>
 </table>
 <p>Los tres campos son datos personales: solo los leen el administrador DTE y el System Manager, y solo salen hacia el MH (RNF-053). En una instalación nueva, el técnico los llena al crear cada establecimiento, porque son obligatorios. En una instalación que se actualiza, los establecimientos existentes quedan sin responsable, y para que eso no se descubra en medio de una contingencia: al instalar esta versión, el conector envía una vez el aviso DTE-CONT-09 a los administradores DTE y System Manager con la lista de establecimientos sin responsable, y el Emisor DTE muestra esa lista hasta que se completen. Si aun así llega una contingencia, el evento de un establecimiento sin responsable no se arma y se repite el mismo aviso.</p>
+
+
+<h3 id="campos-contingencia">Contingencia DTE (nuevo)</h3>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra y ayuda</th></tr></thead>
+<tbody>
+<tr><td class="c">Empresa, ambiente</td><td>Emisor DTE y ambiente afectados.</td><td>El conector, al crearla.</td><td>Enlace y texto.</td></tr>
+<tr><td class="c">Estado</td><td>Activa, Esperando informe técnico, Enviando al MH, Evento rechazado, Detenida por plazo vencido o Cerrada (ver <a href="#estados">Estados</a>).</td><td>El conector.</td><td>Indicador con texto y color (RNF-095).</td></tr>
+<tr><td class="c">Situación</td><td>Una frase para quien no es técnico. Ejemplo: «Activa desde el 18/12/2026 10:00: el MH no responde. Las ventas se siguen facturando y se entregan sin sello. El conector prueba la conexión cada 5 minutos.»</td><td>El conector.</td><td>Texto, arriba del formulario.</td></tr>
+<tr><td class="c">Cómo empezó</td><td>Automática o Manual, y quién la inició si fue manual.</td><td>El conector.</td><td>Texto.</td></tr>
+<tr><td class="c">Inicio, fin</td><td>Fecha y hora de El Salvador.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
+<tr><td class="c">Tipo de contingencia</td><td>Código del CAT-005, «1 · No disponibilidad de sistema del MH».</td><td>El conector, al empezar una contingencia automática; quien la inicia, en una manual. No se cambia después: cada DTE de la contingencia lo lleva firmado, y el MH compara esos campos del DTE con los del evento (MF VIII, notas del momento 3; ver <a href="#decisiones">D4</a>).</td><td>Lista «código · nombre», de solo lectura.</td></tr>
+<tr><td class="c">Motivo</td><td>Texto de hasta 500 caracteres.</td><td>Quien inicia una contingencia manual con «5 · Otro».</td><td>Solo aparece y es obligatorio con el tipo 5. Ayuda: «Explica en pocas palabras qué pasó. El MH lo lee en el evento.»</td></tr>
+<tr><td class="c">Intentos fallidos</td><td>Tabla de solo lectura: hora, servicio del MH y error, de cada intento sin respuesta y cada prueba de conexión fallida.</td><td>El conector.</td><td>Tabla plegada. Es la «bitácora de intentos fallidos» que pide el RF-134.</td></tr>
+<tr><td class="c">DTE afectados</td><td>Cuántos DTE se emitieron en esta contingencia, por estado.</td><td>El conector.</td><td>Contadores con enlace a la lista filtrada.</td></tr>
+<tr><td class="c">Informe técnico</td><td>Fecha de presentación y comprobante adjunto.</td><td>Un administrador DTE o System Manager, con «Confirmar informe presentado» (ver <a href="#informe">Más de tres días</a>).</td><td>Solo aparece si la contingencia dura más de tres días.</td></tr>
+<tr><td class="c">Plazos</td><td>«Evento hasta», «Corregir evento hasta» y, por cada evento sellado, «Lotes hasta» (ver <a href="#plazos">Plazos</a>).</td><td>El conector.</td><td>Fecha y hora; en rojo si faltan menos de 6 horas.</td></tr>
+<tr><td class="c">Prórrogas</td><td>Tabla: fecha de autorización del MH, referencia del documento, nuevo plazo, comprobante.</td><td>Un administrador DTE o System Manager, con «Registrar prórroga».</td><td>Solo aparece si algún plazo venció.</td></tr>
+<tr><td class="c">Eventos</td><td>Los Eventos de Contingencia de esta contingencia, con su estado.</td><td>El conector.</td><td>Tabla con enlaces.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-lote">Lote DTE (nuevo)</h3>
+<p>Un envío por lote. Lo crea y lo actualiza solo el conector; el administrador DTE y el System Manager lo leen.</p>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra</th></tr></thead>
+<tbody>
+<tr><td class="c">Contingencia, evento</td><td>La contingencia y el Evento de Contingencia cuyos DTE lleva.</td><td>El conector, al crearlo.</td><td>Enlaces.</td></tr>
+<tr><td class="c">Estado</td><td>Enviado, Recibido por el MH, Consultado (todos sus DTE con resultado) o Rechazado completo.</td><td>El conector.</td><td>Indicador con texto y color.</td></tr>
+<tr><td class="c">Identificador de envío</td><td><code>idEnvio</code>, UUID v4 en mayúsculas.</td><td>El conector, al enviarlo.</td><td>Texto copiable.</td></tr>
+<tr><td class="c">Código de lote</td><td><code>codigoLote</code> que asigna el MH.</td><td>El conector, con la respuesta.</td><td>Texto copiable.</td></tr>
+<tr><td class="c">Envío, recepción, próxima consulta</td><td>Fecha y hora del envío, la <code>fhProcesamiento</code> del MH y cuándo se consulta otra vez.</td><td>El conector.</td><td>dd/mm/aaaa hh:mm:ss.</td></tr>
+<tr><td class="c">DTE del lote (tabla)</td><td>Una fila por DTE: enlace, posición en el lote y resultado (Pendiente, Procesado o Rechazado).</td><td>El conector.</td><td>Tabla de solo lectura, hasta 100 filas.</td></tr>
+<tr><td class="c">Respuestas del MH</td><td>La respuesta al envío y la última respuesta de la consulta del lote, como archivos privados con su hash y su copia externa.</td><td>El conector.</td><td>Enlaces de descarga y hash.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-dte">DTE (cambia)</h3>
+<p>El registro DTE de ESP-007 suma estos campos, todos escritos por el conector y de solo lectura. Van en la sección técnica plegada, salvo la etapa, que va junto al estado.</p>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th><th>Cómo se muestra</th></tr></thead>
+<tbody>
+<tr><td class="c">Estado</td><td>El valor Contingencia, que ESP-007 dejó previsto, ahora se usa.</td><td>El conector.</td><td>Como en ESP-007.</td></tr>
+<tr><td class="c">Etapa de contingencia</td><td>Sin informar, Informado en evento, Enviado en lote o Transmisión detenida.</td><td>El conector, en cada paso de la regularización.</td><td>Texto junto al estado, solo con el DTE en Contingencia.</td></tr>
+<tr><td class="c">Contingencia, evento, lote</td><td>Enlaces al registro Contingencia DTE, al Evento de Contingencia que lo informó y al Lote DTE que lo llevó.</td><td>El conector.</td><td>Enlaces.</td></tr>
+<tr><td class="c">Consultar antes del evento</td><td>Marca de los DTE regenerados, que se consultan antes de informarlos.</td><td>El conector, al regenerar.</td><td>Casilla de solo lectura.</td></tr>
+<tr><td class="c">Documento firmado vigente</td><td>Cuál de los documentos firmados es el que vale: el original (<code>&lt;código&gt;.jws</code>) o la versión de contingencia (<code>&lt;código&gt;-contingencia.jws</code>).</td><td>El conector, al regenerar y después de la consulta previa.</td><td>Texto.</td></tr>
+<tr><td class="c">Archivos del DTE</td><td>Se suman <code>&lt;código&gt;-contingencia.jws</code>, <code>&lt;código&gt;-sin-sello.json</code> y <code>&lt;código&gt;-sin-sello.pdf</code>, cada uno con su hash y su copia externa.</td><td>El conector.</td><td>Como en ESP-007.</td></tr>
+<tr><td class="c">Tipo de DTE</td><td>Nuevo valor «Evento de Contingencia», para los eventos (ver <a href="#decisiones">D2</a>). Un evento usa los campos generales del DTE (código de generación, estado, sello, archivos) y además el punto de venta que informa.</td><td>El conector.</td><td>Texto.</td></tr>
+</tbody>
+</table>
+
+<h3 id="campos-emisor">Emisor DTE (sin campos nuevos)</h3>
+<p>No guarda datos nuevos. Suma el aviso de contingencia abierta, la lista de establecimientos sin responsable, los botones «Iniciar contingencia» y «Terminar contingencia» (ver <a href="#vista">Lo que se ve</a>) y los valores nuevos de la sección de solo lectura «Formato del MH» (ver <a href="#valores">Valores del MH a la vista</a>). El tipo y el motivo de una contingencia manual se piden en el cuadro del botón y se guardan en el registro Contingencia DTE.</p>
 
 <h2 id="valores">Valores del MH a la vista</h2>
 <p>Como pide el RNF-097, la sección «Formato del MH» del Emisor DTE y la Ficha técnica del conector suman, de solo lectura:</p>
