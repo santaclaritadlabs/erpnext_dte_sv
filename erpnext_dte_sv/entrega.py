@@ -8,6 +8,7 @@ from frappe.utils import now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
 from erpnext_dte_sv.registro import CONTINGENCIA, DT, EVENTO, PROCESADO, escribir, jws_vigente
+from erpnext_dte_sv.reglas import acciones
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
@@ -217,12 +218,28 @@ def _puede_entregar(nombre):
 		frappe.throw("No puedes leer la factura de este DTE.", frappe.PermissionError)
 
 
+def _acciones(dte):
+	es_administrador = bool(set(ROLES_ADMIN) & set(frappe.get_roles()))
+	return acciones.del_dte(dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador)
+
+
 @frappe.whitelist()
 def del_documento(doctype, name):
-	"""Estado del DTE de una factura para quien puede leer la factura (pantalla de la factura y punto de venta)."""
+	"""Estado del DTE de una factura y las acciones que aplican, para quien puede leer la factura (pantalla de la
+	factura y punto de venta)."""
 	frappe.has_permission(doctype, "read", name, throw=True)
-	return frappe.db.get_value(DT, {"documento_tipo": doctype, "documento": name}, ["name", "estado", "situacion",
-		"correo_receptor", "descripcion_msg", "estado_entrega", "etapa_contingencia"], as_dict=True)
+	dte = frappe.db.get_value(DT, {"documento_tipo": doctype, "documento": name}, ["name", "estado", "situacion",
+		"correo_receptor", "descripcion_msg", "estado_entrega", "etapa_contingencia", "motivo_espera", "clase"], as_dict=True)
+	if dte:
+		dte.acciones = _acciones(dte)
+	return dte
+
+
+@frappe.whitelist()
+def acciones_del_dte(nombre):
+	"""Las acciones que aplican a un registro DTE, para su formulario."""
+	frappe.has_permission(DT, "read", nombre, throw=True)
+	return _acciones(frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "clase"], as_dict=True))
 
 
 @frappe.whitelist(methods=["POST"])
