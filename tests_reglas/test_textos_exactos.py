@@ -324,6 +324,7 @@ def salidas():
 				{"puede_cancelar": False},
 				{"tipo": "03"},
 				{"estado": estados.RECHAZADO},
+				{"estado": estados.INVALIDADO},
 				{"en_curso": "X"},
 				{"ahora": ahora + datetime.timedelta(days=9)},
 				{"devolucion": "SINV-RET-1"},
@@ -331,8 +332,8 @@ def salidas():
 			)
 		],
 		"solicitud": [
-			ri.error_solicitud(ri.ERROR, "", []),
-			ri.error_solicitud(ri.ERROR, "x" * 201, []),
+			ri.error_solicitud("01", ri.ERROR, "", []),
+			ri.error_solicitud("01", ri.ERROR, "x" * 201, []),
 			ri.error_persona("Quién la realiza", "n" * 101, "13", "012345678"),
 			ri.error_persona("Quién la realiza", "Ana", "13", "1"),
 		],
@@ -380,9 +381,13 @@ def salidas():
 			ri.por_que_no_cancela(m) for m in ("Cannot cancel: POS Closing Entry X", "raro")
 		],
 		"pago_sin_asignar": ri.pago_sin_asignar("SINV-1", "SINV-2", 1234.5),
+		"situacion_reemplazo": ri.situacion(estados.PENDIENTE, ri.ESPERA_REEMPLAZO, reemplazo="SINV-2"),
 		"sin_sello": ri.SIN_SELLO,
 		"mensajes": [
 			ri.msg_inv_01("texto"),
+			ri.msg_inv_01(ri.NO_PUEDES),
+			ri.msg_inv_01(ri.no_se_puede_cambiar("Transmitiendo")),
+			ri.msg_inv_02(ri.no_existe("SINV-9")),
 			ri.msg_inv_02("texto"),
 			ri.msg_inv_03(ahora),
 			ri.msg_inv_04("NUM", "motivo", ahora),
@@ -392,11 +397,20 @@ def salidas():
 			ri.msg_inv_06("NUM", ahora, vencido=True),
 			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked"),
 			ri.msg_inv_07("SINV-1", "raro", despues_del_sello=True),
+			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked", despues_del_sello=True),
+			ri.msg_inv_07_por_vencer("SINV-1", ahora),
 			ri.msg_inv_08("NUM"),
 			ri.msg_inv_09("NUM"),
 			*(
 				ri.msg_inv_10("NUM", c)
-				for c in (ri.RECHAZADO_EN_LOTE, ri.REEMPLAZO_BORRADO, ri.VENCIO, ri.REEMPLAZO_SIN_CORRECCION)
+				for c in (
+					ri.RECHAZADO_EN_LOTE,
+					ri.REEMPLAZO_BORRADO,
+					ri.VENCIO,
+					ri.REEMPLAZO_SIN_CORRECCION,
+					ri.REEMPLAZO_DESCARTADO,
+					ri.YA_INVALIDADO_POR_OTRA,
+				)
 			),
 			ri.msg_inv_11("SINV-2", "SINV-1", ahora),
 			ri.msg_json_01([(f"r{i}", "p") for i in range(6)]),

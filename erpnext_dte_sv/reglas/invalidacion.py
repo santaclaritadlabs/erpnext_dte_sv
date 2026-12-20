@@ -37,6 +37,9 @@ PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el f
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
 REENVIOS = 2  # reenvíos seguidos en el mismo trabajo cuando el MH no responde
 REENVIAR_DESPUES = datetime.timedelta(minutes=2)  # un envío sin respuesta se repite en la revisión periódica
+RETOMAR_DESPUES = datetime.timedelta(
+	minutes=10
+)  # una cancelación interrumpida se retoma en la revisión periódica
 MAX_DESCRIPCION = 200
 MAX_NOMBRE = 100
 CODIGO_YA_EXISTE, CODIGO_YA_INVALIDADO, CODIGO_FUERA_DE_PLAZO = "004", "015", "018"
@@ -48,6 +51,8 @@ ESPERA_REEMPLAZO = "Esperando la factura de reemplazo"
 ESPERA_SELLO_REEMPLAZO = "Esperando el sello del reemplazo"
 ESPERA_CANCELAR = "Esperando que ERPNext deje cancelar la factura"
 DESCARTAR = "descartar"
+# Qué hace el trabajo de envío con el evento (que_hacer).
+ESPERAR, ENVIAR, REENVIAR = "esperar", "enviar", "reenviar"
 
 # Salidas de una respuesta del MH al evento. TOKEN: el MH no aceptó las credenciales; el evento no llegó.
 PROCESADO, YA_LO_TENIA, YA_INVALIDADO, RECHAZADO, SIN_RESPUESTA, TOKEN = (
@@ -73,12 +78,18 @@ def mas_meses(fecha, meses):
 def plazos(tipo, fec_emi, sello, actividad):
 	"""(fecha del evento hasta, transmitir hasta, invalidar hasta) de un DTE del tipo dado, según REGLAS: en la factura,
 	tres meses desde la emisión para la fecha del evento; tres meses (dos años con actividad de medicamentos) desde el
-	sello para transmitir, hasta las 23:59:59; e «Invalidar hasta», el más próximo de los dos."""
+	sello para transmitir, hasta las 23:59:59; e «Invalidar hasta», el más próximo de los dos. Con medicamentos, «Invalidar hasta» es el plazo de
+	transmisión: el conector deja pedirla y firma la fecha real; si el MH responde 018, sale DTE-INV-04 (ESP-009,
+	«Facturas de medicamentos»)."""
 	r = REGLAS[tipo]
 	evento_hasta = mas_meses(fec_emi, r["meses_evento"])
-	meses = r["meses_medicamentos"] if actividad in MEDICAMENTOS else r["meses_transmitir"]
+	medicamentos = actividad in MEDICAMENTOS
+	meses = r["meses_medicamentos"] if medicamentos else r["meses_transmitir"]
 	transmitir = datetime.datetime.combine(mas_meses(sello.date(), meses), FIN_DEL_DIA)
-	return evento_hasta, transmitir, min(datetime.datetime.combine(evento_hasta, FIN_DEL_DIA), transmitir)
+	invalidar = (
+		transmitir if medicamentos else min(datetime.datetime.combine(evento_hasta, FIN_DEL_DIA), transmitir)
+	)
+	return evento_hasta, transmitir, invalidar
 
 
 def periodo(fecha):
@@ -100,10 +111,12 @@ def por_que_no(c):
 		return msg_inv_01(SIN_PERMISO_DE_CANCELAR)
 	if c["tipo"] not in TIPOS:
 		return msg_inv_01("Esta versión del conector solo invalida facturas (01).")
+	if c["estado"] == estados.INVALIDADO:
+		return msg_inv_01("Este DTE ya está invalidado.")
 	if c["estado"] not in (estados.PROCESADO, estados.CONTINGENCIA):
 		return msg_inv_01("Este DTE no tiene sello del MH: no se puede invalidar.")
 	if c["en_curso"]:
-		return msg_inv_01("Ya hay una invalidación en curso para este DTE.")
+		return msg_inv_01(EN_CURSO)
 	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
 		return msg_inv_03(c["invalidar_hasta"])
 	if c["devolucion"]:
@@ -115,12 +128,25 @@ def por_que_no(c):
 	return None
 
 
+EN_CURSO = "Ya hay una invalidación en curso para este DTE."
+NO_PUEDES = "No puedes invalidar este DTE."
+
+
+def no_existe(factura):
+	return f"La factura {factura} no existe."
+
+
+def no_se_puede_cambiar(estado):
+	return f"Esta invalidación está {estado}: no se puede cambiar."
+
+
 SIN_PERMISO_DE_CANCELAR = "Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager."
 
 
-def error_solicitud(motivo, descripcion, personas):
-	"""Mensaje del primer dato que falta o está mal en el cuadro, o None. personas: [(rótulo, nombre, tipo, número)]."""
-	if motivo not in (ERROR, RESCINDIR, OTRO):
+def error_solicitud(tipo, motivo, descripcion, personas):
+	"""Mensaje del primer dato que falta o está mal en el cuadro, o None. tipo: tipo de DTE (sus motivos salen de
+	REGLAS). personas: [(rótulo, nombre, tipo, número)]."""
+	if motivo not in REGLAS[tipo]["motivos"]:
 		return "Elige el motivo de la invalidación."
 	if not (descripcion or "").strip():
 		return "Escribe la descripción: qué dato está mal o qué pasó. El MH la lee en el evento."
@@ -231,6 +257,8 @@ def evento(codigo, momento, dte, sello, s):
 	reemplazo (código de generación o None), realiza y solicita ((nombre, tipo, número))."""
 	ident, emisor, receptor = dte["identificacion"], dte["emisor"], dte.get("receptor") or {}
 	(nr, tr, dr), (ns, ts, ds) = s["realiza"], s["solicita"]
+	# La FE no lleva los códigos del MH del establecimiento y del punto de venta: van en su número de control.
+	establecimiento, punto_de_venta = codigos_mh(ident["numeroControl"])
 	return {
 		"identificacion": {
 			"version": VERSION,
@@ -240,9 +268,8 @@ def evento(codigo, momento, dte, sello, s):
 			"horEmi": momento.strftime("%H:%M:%S"),
 			"fusion": None,
 		},
-		# La FE no lleva los códigos del MH del establecimiento y del punto de venta: van en su número de control.
 		"emisor": {k: emisor.get(k) for k in EMISOR}
-		| dict(zip(("codEstableMH", "codPuntoVentaMH"), codigos_mh(ident["numeroControl"]), strict=True)),
+		| {"codEstableMH": establecimiento, "codPuntoVentaMH": punto_de_venta},
 		"documento": {
 			"tipoDte": ident["tipoDte"],
 			"codigoGeneracion": ident["codigoGeneracion"],
@@ -295,7 +322,7 @@ def jws(codigo, version):
 # --- Respuesta del MH ---
 
 
-def clasificar(http, r, token_rechazado, hubo_sin_respuesta):
+def clasificar(http, r, *, token_rechazado, hubo_sin_respuesta):
 	"""Por estado y sello, como la recepción. Un 004 después de un envío sin respuesta = el MH lo registró en ese
 	envío (PMH-11); un 015 = otro evento ya invalidó el DTE (PMH-11b)."""
 	salida, r = resp.clasificar(http, r, token_rechazado)
@@ -309,47 +336,80 @@ def clasificar(http, r, token_rechazado, hubo_sin_respuesta):
 	return RECHAZADO
 
 
+def rechazo_de_medicamentos(codigo_msg, actividad, fecha_evento, evento_hasta):
+	"""Si un rechazo es el 018 de una factura de medicamentos pedida después de los tres meses de la fecha del evento:
+	la duda que ESP-009 deja abierta, con su propio texto de DTE-INV-04."""
+	return (
+		str(codigo_msg) == CODIGO_FUERA_DE_PLAZO and actividad in MEDICAMENTOS and fecha_evento > evento_hasta
+	)
+
+
 # --- Cuando ERPNext no deja cancelar ---
 
-# (parte del mensaje de ERPNext, qué hacer), en el orden de la tabla de ESP-009.
+# (partes del mensaje de ERPNext, qué hacer antes de pedir la invalidación, qué hacer después del sello), en el orden de
+# la tabla de ESP-009. Cada mensaje va en inglés y en la traducción al español de ERPNext 16 (es.po), porque ERPNext lo
+# escribe en el idioma del usuario y no da otro dato del caso. En otro idioma sale el texto general.
 PASOS = (
 	(
-		"POS Closing Entry",
+		("POS Closing Entry", "cierre de TPV", "cierre de POS"),
+		"cancela el cierre de caja; créalo y valídalo de nuevo después de invalidar. El conector no toca el cierre: "
+		"cambia los arqueos de la caja",
 		"cancela el cierre de caja, cancela la factura y crea y valida de nuevo el cierre. El conector no toca el "
 		"cierre: cambia los arqueos de la caja",
 	),
-	("Delivery Note", "cancela la nota de entrega (devuelve el inventario) y después la factura"),
 	(
-		"status is",
+		("Delivery Note", "Nota de entrega"),
+		"cancela la nota de entrega (devuelve el inventario)",
+		"cancela la nota de entrega (devuelve el inventario) y después la factura",
+	),
+	(
+		("status is Closed", "status is On Hold", "el estado es"),
+		"reabre o reanuda el pedido de venta; después de invalidar, vuelve a cerrarlo o ponerlo en espera si "
+		"corresponde",
 		"reabre o reanuda el pedido de venta, cancela la factura y vuelve a cerrar o poner en espera el pedido si "
 		"corresponde",
 	),
-	("Payment Entry", "desenlaza o cancela el pago y después cancela la factura"),
 	(
-		"not authorized to add or update entries before",
+		("Payment Entry", "Entrada de pago"),
+		"desenlaza o cancela el pago",
+		"desenlaza o cancela el pago y después cancela la factura",
+	),
+	(
+		("not authorized to add or update entries before", "No tiene permisos para agregar o actualizar"),
+		"pide la invalidación una persona con el rol permitido para asientos congelados, o el contador mueve la "
+		"fecha de congelamiento de la empresa («Accounts Frozen Till Date»)",
 		"el contador cancela la factura con el rol permitido para asientos congelados, o mueve la fecha de "
 		"congelamiento de la empresa («Accounts Frozen Till Date»)",
 	),
 	(
-		"closed Accounting Period",
+		("closed Accounting Period", "período contable cerrado"),
+		"el contador reabre el período contable o quita Sales Invoice de sus documentos cerrados",
 		"el contador reabre el período contable o quita Sales Invoice de sus documentos cerrados",
 	),
 	(
-		"Books have been closed",
+		("Books have been closed", "libros estarán cerrados"),
+		"el contador resuelve el cierre del ejercicio (Period Closing Voucher); con «Enable Immutable Ledger» "
+		"activado en Accounts Settings, ERPNext sí cancela la factura",
 		"el contador resuelve el cierre del ejercicio (Period Closing Voucher); con «Enable Immutable Ledger» "
 		"activado en Accounts Settings, ERPNext sí cancela la factura",
 	),
 	(
-		"Stock transactions before",
+		("Stock transactions before", "operaciones de inventario antes de"),
+		"pide la invalidación una persona con el rol autorizado de Stock Settings, o el contador o el encargado de "
+		"inventario mueve la fecha «Stock Frozen Upto»",
 		"el contador o el encargado de inventario cancela la factura con el rol autorizado de Stock Settings, o "
 		"mueve la fecha «Stock Frozen Upto»",
 	),
 )
 
 
-def pasos(mensaje):
-	"""Qué hacer para que ERPNext deje cancelar la factura, según su mensaje; None si el caso no está en la tabla."""
-	return next((que for clave, que in PASOS if clave in mensaje), None)
+def pasos(mensaje, *, despues_del_sello=False):
+	"""Qué hacer para que ERPNext deje cancelar la factura, según su mensaje; None si el caso no está en la tabla.
+	Antes del sello la factura la cancela el conector; después, una persona."""
+	for claves, antes, despues in PASOS:
+		if any(c in mensaje for c in claves):
+			return despues if despues_del_sello else antes
+	return None
 
 
 def por_que_no_cancela(mensaje):
@@ -359,11 +419,39 @@ def por_que_no_cancela(mensaje):
 	return f"Para invalidar este DTE, {hacer}. ERPNext dice: «{mensaje}». Después vuelve aquí."
 
 
+def cobrado(total, pendiente, *, es_pos):
+	"""Lo cobrado que ERPNext desenlaza al cancelar la factura y queda como anticipo. En una venta de caja el cobro se
+	revierte con la factura: no queda nada."""
+	return 0 if es_pos else max(total - pendiente, 0)
+
+
+def que_hacer(estado, motivo, *, en_plazo):
+	"""Qué hace el trabajo de envío con un evento Pendiente o Transmitiendo según su espera (motivo, DESCARTAR o None).
+	Transmitiendo no se descarta, porque el MH puede tenerlo: se reenvía mientras siga el plazo de transmisión, salvo
+	con el MH caído; vencido el plazo, ya no."""
+	if estado == estados.PENDIENTE:
+		return DESCARTAR if motivo == DESCARTAR else ESPERAR if motivo else ENVIAR
+	if not en_plazo or motivo in (ESPERA_MH, ESPERA_SELLO_DTE):
+		return ESPERAR
+	return REENVIAR
+
+
+def toca_revisar(estado, desde_el_envio, *, en_plazo):
+	"""Si la revisión periódica encola el evento: Pendiente siempre; Transmitiendo, dentro del plazo de transmisión y
+	pasados unos minutos del último envío sin respuesta."""
+	if estado == estados.PENDIENTE:
+		return True
+	return en_plazo and bool(desde_el_envio) and desde_el_envio >= REENVIAR_DESPUES
+
+
 # --- Textos ---
 
 
-def situacion(estado, motivo_espera=None, fecha=None):
-	"""Lo que la factura y el registro del evento muestran en palabras (tabla «Estados» de ESP-009)."""
+def situacion(estado, motivo_espera=None, fecha=None, reemplazo=None):
+	"""Lo que la factura y el registro del evento muestran en palabras (tabla «Estados» de ESP-009). reemplazo: la
+	factura de reemplazo en borrador, que una persona tiene que validar."""
+	if estado == estados.PENDIENTE and motivo_espera == ESPERA_REEMPLAZO and reemplazo:
+		return f"Invalidación pendiente: falta validar la factura de reemplazo {reemplazo}."
 	if estado == estados.PENDIENTE and motivo_espera:
 		return f"Invalidación en espera: {motivo_espera[0].lower()}{motivo_espera[1:]}. Saldrá sola."
 	return {
@@ -388,7 +476,8 @@ def pago_sin_asignar(factura, reemplazo, monto):
 
 
 def correo(numero, fecha, reemplazo=None):
-	"""Texto del correo al receptor. reemplazo: (número de control, fecha) de la factura que la reemplaza."""
+	"""Texto del correo al receptor. reemplazo: (número de control, fecha) de la factura que la reemplaza, solo si es
+	del mismo receptor (al cliente no se le muestra el documento de otro)."""
 	texto = (
 		f"El Ministerio de Hacienda registró la invalidación del DTE {numero} del {fecha_dmy(fecha)}. Ese documento "
 		"ya no tiene validez."
@@ -421,8 +510,7 @@ def msg_inv_04(numero, motivo, hasta, *, medicamentos=False):
 	if medicamentos:
 		return (
 			f"DTE-INV-04: El MH rechazó por plazo ({CODIGO_FUERA_DE_PLAZO}) la invalidación de una factura de "
-			f"medicamentos con más de tres meses (DTE {numero}). La factura sigue vigente. Consulta al MH cómo "
-			"invalidarla."
+			"medicamentos con más de tres meses. La factura sigue vigente. Consulta al MH cómo invalidarla."
 		)
 	return (
 		f"DTE-INV-04: El MH rechazó la invalidación del DTE {numero}: {motivo}. El DTE sigue válido. Corrígela y "
@@ -450,16 +538,23 @@ def msg_inv_06(numero, limite, *, vencido=False):
 
 
 def msg_inv_07(factura, mensaje, *, despues_del_sello=False):
-	que = pasos(mensaje)
+	que = pasos(mensaje, despues_del_sello=despues_del_sello)
 	hacer = f" Para resolverlo, {que}." if que else ""
 	if despues_del_sello:
 		return (
 			f"DTE-INV-07: El MH invalidó el DTE de {factura}, pero ERPNext no dejó cancelar la factura: «{mensaje}»."
-			f"{hacer} Después cancela la factura a mano."
+			f"{hacer or ' Resuelve lo que dice ERPNext y después cancela la factura a mano.'}"
 		)
 	return (
 		f"DTE-INV-07: La invalidación de {factura} no se envió: ERPNext ya no deja cancelar la factura: «{mensaje}»."
 		f"{hacer} La invalidación saldrá sola."
+	)
+
+
+def msg_inv_07_por_vencer(factura, hasta):
+	return (
+		f"DTE-INV-07: Faltan menos de 6 horas para «Invalidar hasta» ({hasta:%d/%m/%Y %H:%M}) y ERPNext todavía no "
+		f"deja cancelar la factura {factura}. Resuelve lo que la detiene o la invalidación se descartará."
 	)
 
 
@@ -483,6 +578,8 @@ RECHAZADO_EN_LOTE = "el MH rechazó el DTE en su lote de contingencia"
 REEMPLAZO_BORRADO = "la factura de reemplazo se borró o se canceló sin sello"
 VENCIO = "venció «Invalidar hasta» antes de poder enviarla"
 REEMPLAZO_SIN_CORRECCION = "el DTE de la factura de reemplazo se rechazó y ya no se puede corregir"
+REEMPLAZO_DESCARTADO = "el DTE de la factura de reemplazo se descartó"
+YA_INVALIDADO_POR_OTRA = "el DTE ya quedó invalidado por otra solicitud"
 
 
 def msg_inv_10(numero, causa):

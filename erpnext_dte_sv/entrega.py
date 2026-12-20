@@ -4,9 +4,10 @@
 import json
 
 import frappe
-from frappe.utils import now_datetime
+from frappe.utils import get_datetime, now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
+from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -196,8 +197,11 @@ def enviar(nombre, correo):
 def _correo_de_invalidacion(dte, archivo, empresa):
 	"""(asunto, cuerpo) del correo que avisa al receptor que su DTE ya no vale (ESP-009, «Con el sello»)."""
 	doc = archivo["documento"]
-	b = dte.dte_reemplazo and frappe.db.get_value(DT, dte.dte_reemplazo, ["numero_control", "fecha_emision"])
-	reemplazo = (b[0], str(b[1])) if b else None
+	b = dte.dte_reemplazo and frappe.db.get_value(
+		DT, dte.dte_reemplazo, ["numero_control", "fecha_emision", "receptor"], as_dict=True
+	)
+	mismo_cliente = b and b.receptor == frappe.db.get_value(DT, dte.dte_invalidado, "receptor")
+	reemplazo = (b.numero_control, str(b.fecha_emision)) if mismo_cliente else None
 	cuerpo = representacion.entorno.get_template("correo_invalidacion.html").render(
 		{
 			"empresa": empresa,
@@ -232,7 +236,7 @@ def revisar_constancias():
 		elif cola.status == "Sent":
 			escribir(d.name, estado_entrega=ENVIADO, fecha_entrega=cola.modified)
 			bitacora.anotar(
-				"Entrega",
+				_linea_de_entrega(d.name),
 				empresa=d.empresa,
 				dte=d.name,
 				usuario="Administrator",
@@ -290,10 +294,19 @@ def reintentar_representaciones():
 			encolar_entrega(nombre)
 
 
+def _linea_de_entrega(nombre):
+	"""El tipo de línea de la bitácora: la entrega de un Evento de Invalidación tiene el suyo."""
+	return (
+		"Entrega de la invalidación"
+		if frappe.db.get_value(DT, nombre, "clase") == INVALIDACION
+		else "Entrega"
+	)
+
+
 def _fallo(d, motivo):
 	escribir(d.name, estado_entrega=ERROR, fecha_entrega=now_datetime())
 	bitacora.anotar(
-		"Entrega",
+		_linea_de_entrega(d.name),
 		empresa=d.empresa,
 		dte=d.name,
 		resultado="Error",
@@ -336,7 +349,7 @@ def imprimir(nombre):
 	if not dte.correo_receptor:
 		escribir(nombre, estado_entrega=IMPRESA, fecha_entrega=now_datetime())
 	bitacora.anotar(
-		"Entrega",
+		_linea_de_entrega(nombre),
 		empresa=dte.empresa,
 		dte=nombre,
 		detalle={"medio": "impresión", "archivo": _pdf(nombre, sufijo)},
@@ -359,9 +372,21 @@ def _puede_entregar(nombre):
 def _acciones(dte):
 	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
 	if dte.clase == INVALIDACION:
-		con_correo = bool(dte.get("correo_receptor"))
+		a = frappe.db.get_value(
+			DT,
+			dte.dte_invalidado,
+			["documento_tipo", "documento", "transmitir_invalidacion_hasta"],
+			as_dict=True,
+		)
+		hasta = a.transmitir_invalidacion_hasta
 		return acciones.de_la_invalidacion(
-			dte.estado, es_administrador=es_administrador, con_correo=con_correo
+			dte.estado,
+			{
+				"es_administrador": es_administrador,
+				"puede_cancelar": frappe.has_permission(a.documento_tipo, "cancel", a.documento),
+				"en_plazo": not hasta or ahora_sv() <= get_datetime(hasta),
+				"con_correo": bool(dte.get("correo_receptor")),
+			},
 		)
 	return acciones.del_dte(
 		dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador
@@ -399,7 +424,12 @@ def acciones_del_dte(nombre):
 	"""Las acciones que aplican a un registro DTE, para su formulario."""
 	frappe.has_permission(DT, "read", nombre, throw=True)
 	return _acciones(
-		frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "clase", "correo_receptor"], as_dict=True)
+		frappe.db.get_value(
+			DT,
+			nombre,
+			["estado", "motivo_espera", "clase", "correo_receptor", "dte_invalidado"],
+			as_dict=True,
+		)
 	)
 
 

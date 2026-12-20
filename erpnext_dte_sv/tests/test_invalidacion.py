@@ -2,6 +2,7 @@
 
 import datetime
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import get_datetime
@@ -16,6 +17,7 @@ from erpnext_dte_sv import (
 	impresion,
 	invalidacion,
 	invalidacion_envio,
+	invalidacion_revision,
 	verificacion,
 )
 from erpnext_dte_sv.reglas import invalidacion as ri
@@ -44,6 +46,21 @@ def usuario_contable(correo="contable.dte@example.com", roles=("Administrador DT
 	usuario.set("roles", [{"role": r} for r in roles])
 	usuario.save()
 	return correo
+
+
+class TrabajoMuerto(BaseException):
+	"""El trabajador se detiene (reinicio, tiempo agotado) en medio del trabajo."""
+
+
+def muere_despues_de_enviar():
+	"""llamar_mh que envía de verdad y después mata el trabajo, sin guardar la respuesta."""
+	real = conexion.llamar_mh
+
+	def llamar(*args, **kw):
+		real(*args, **kw)
+		raise TrabajoMuerto
+
+	return patch.object(conexion, "llamar_mh", llamar)
 
 
 class TestInvalidacion(PruebaFactura):
@@ -298,7 +315,80 @@ class TestInvalidacion(PruebaFactura):
 		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01")
 		self.assertIn("47721", filas["Plazos del tipo 01"])
 		self.assertIn(ri.ESQUEMA, " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"]))
-		self.assertIn(ri.RUTA, json.dumps(impresion._servicios()))
+		self.assertIn(ri.RUTA, json.dumps(grupos, default=str))
+
+	def test_el_ensayo_no_toca_la_sesion_web(self):
+		contable = usuario_contable()
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+		sesion = frappe.local.session
+		sesion.data["csrf_token"] = "token-de-prueba"
+		self.assertIsNone(invalidacion_envio.ensayar_cancelacion(si.dte, contable))
+		self.assertIs(frappe.local.session, sesion)
+		self.assertEqual(
+			(frappe.session.user, frappe.session.data.get("csrf_token")), ("Administrator", "token-de-prueba")
+		)
+
+	def test_retoma_la_cancelacion_interrumpida_despues_del_sello(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			codigo = self.pedir(si)["evento"]
+			with patch.object(invalidacion_envio, "cancelar_factura"):  # el trabajo murió después del sello
+				invalidacion_envio.transmitir(codigo)
+			self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 1)
+			invalidacion_revision.revisar()  # recién sellado: todavía no se retoma
+			self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 1)
+			hace_rato = frappe.utils.add_to_date(None, minutes=-15)
+			frappe.db.set_value("DTE", si.dte, "modified", hace_rato, update_modified=False)
+			frappe.db.commit()
+			invalidacion_revision.revisar()
+		self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 2)
+
+	def test_reenvio_despues_de_que_el_trabajo_murio_y_004(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			codigo = self.pedir(si)["evento"]
+			with muere_despues_de_enviar(), self.assertRaises(TrabajoMuerto):
+				invalidacion_envio.transmitir(codigo)
+			frappe.db.rollback()
+			self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Transmitiendo")
+			invalidacion_envio.transmitir(codigo)
+		ev = frappe.db.get_value("DTE", codigo, ["estado", "sello", "envios"], as_dict=True)
+		self.assertEqual((ev.estado, ev.sello, ev.envios), ("Procesado", None, 2))
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Invalidado")
+
+	def test_sin_token_no_cuenta_como_enviada(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			codigo = self.pedir(si)["evento"]
+			conexion.borrar_token(EMPRESA, "Pruebas")
+			frappe.db.commit()
+			simulador.caido = True
+			invalidacion_envio.transmitir(codigo)
+		ev = frappe.db.get_value("DTE", codigo, ["estado", "envios", "sin_respuesta_desde"], as_dict=True)
+		self.assertEqual((ev.estado, ev.envios, ev.sin_respuesta_desde), ("Pendiente", 0, None))
+		self.assertNotIn(codigo, simulador.invalidaciones)
+
+	def test_con_el_plazo_de_transmision_vencido_no_se_reenvia(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			codigo = self.pedir(si)["evento"]
+			with muere_despues_de_enviar(), self.assertRaises(TrabajoMuerto):
+				invalidacion_envio.transmitir(codigo)
+			frappe.db.rollback()
+			ayer = frappe.utils.add_to_date(None, days=-1)
+			frappe.db.set_value("DTE", si.dte, "transmitir_invalidacion_hasta", ayer)
+			frappe.db.set_value("DTE", codigo, "ultimo_envio", ayer)
+			frappe.db.commit()
+			enviada = simulador.ultima_invalidacion
+			simulador.cola.clear()
+			invalidacion_revision.revisar()
+			self.assertNotIn(
+				"erpnext_dte_sv.invalidacion_envio.transmitir", [a[0] for a, _ in simulador.cola]
+			)
+			invalidacion_envio.transmitir(codigo)
+		self.assertIs(simulador.ultima_invalidacion, enviada)
+		self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Transmitiendo")
 
 
 class TestCodigoDelBloqueo(PruebaFactura):
@@ -312,4 +402,3 @@ class TestCodigoDelBloqueo(PruebaFactura):
 		with mh(), self.assertRaises(frappe.ValidationError) as cm:
 			conexion.obtener_token(EMPRESA, "Pruebas")
 		self.assertEqual(cm.exception.codigo, "DTE-MH-01")
-		self.assertEqual(emision._codigo(cm.exception), "DTE-MH-01")

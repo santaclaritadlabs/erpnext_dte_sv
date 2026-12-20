@@ -40,18 +40,19 @@ def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=Fal
 	return acciones
 
 
-def de_la_invalidacion(estado, *, es_administrador=False, en_la_factura=False, con_correo=True):
-	"""Acciones del registro de un Evento de Invalidación (ESP-009, «Lo que se ve»): corregir y descartar si se rechazó,
-	descartar si espera, imprimir y reenviar si se selló. En la factura, solo «Imprimir invalidación» y solo sin correo."""
-	if not es_administrador:
+def de_la_invalidacion(estado, c):
+	"""Acciones del registro de un Evento de Invalidación (ESP-009, «Lo que se ve»): corregir (dentro del plazo de
+	transmisión) y descartar si se rechazó, descartar si espera, imprimir y reenviar si se selló. Corregir y descartar,
+	solo con permiso de cancelar la factura (D5). En la factura, solo «Imprimir invalidación» y solo sin correo.
+	c: es_administrador, puede_cancelar, en_plazo, en_la_factura, con_correo."""
+	if not c.get("es_administrador"):
 		return []
 	if estado == PROCESADO:
-		if en_la_factura:
-			return [] if con_correo else [IMPRIMIR_INVALIDACION]
+		if c.get("en_la_factura"):
+			return [] if c.get("con_correo", True) else [IMPRIMIR_INVALIDACION]
 		return [IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION]
-	if en_la_factura:
+	if c.get("en_la_factura") or not c.get("puede_cancelar"):
 		return []
-	return {
-		RECHAZADO: [CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION],
-		PENDIENTE: [DESCARTAR_INVALIDACION],
-	}.get(estado, [])
+	if estado == RECHAZADO:
+		return ([CORREGIR_INVALIDACION] if c.get("en_plazo", True) else []) + [DESCARTAR_INVALIDACION]
+	return [DESCARTAR_INVALIDACION] if estado == PENDIENTE else []

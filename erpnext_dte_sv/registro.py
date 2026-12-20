@@ -101,7 +101,7 @@ def revisar_invalidaciones():
 	"""Después de un sello, un rechazo o el fin de una contingencia: una invalidación puede estar esperando."""
 	if frappe.db.exists(DT, {"clase": INVALIDACION, "estado": PENDIENTE}):
 		frappe.enqueue(
-			"erpnext_dte_sv.invalidacion_envio.revisar",
+			"erpnext_dte_sv.invalidacion_revision.revisar",
 			queue="short",
 			job_id="dte-invalidaciones",
 			deduplicate=True,

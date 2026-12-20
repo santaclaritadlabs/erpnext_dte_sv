@@ -23,9 +23,16 @@ def execute():
 		},
 		fields=["name", "fecha_procesamiento"],
 	):
-		documento = json.loads(
-			conservacion.contenido_firmado(conservacion.leer(d.name, jws_vigente(d.name)).decode())
-		)
+		try:
+			documento = json.loads(
+				conservacion.contenido_firmado(conservacion.leer(d.name, jws_vigente(d.name)).decode())
+			)
+		except ValueError, KeyError, OSError, frappe.ValidationError:
+			# un archivo ilegible no detiene la actualización: ese DTE queda sin plazos y se revisa a mano
+			frappe.log_error(
+				"Plazos de invalidación", f"No se pudo leer el documento firmado de {d.name}", DT, d.name
+			)
+			continue
 		escribir(d.name, **plazos_de_invalidacion(documento, d.fecha_procesamiento))
 	for e in frappe.get_all("Emisor DTE", fields=["name", "bloqueo_pruebas", "bloqueo_produccion"]):
 		for a in ("pruebas", "produccion"):

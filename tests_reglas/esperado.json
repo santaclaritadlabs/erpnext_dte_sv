@@ -364,21 +364,28 @@
   ],
   "mensajes": [
    "DTE-INV-01: texto",
+   "DTE-INV-01: No puedes invalidar este DTE.",
+   "DTE-INV-01: Esta invalidación está Transmitiendo: no se puede cambiar.",
+   "DTE-INV-02: La factura SINV-9 no existe.",
    "DTE-INV-02: texto",
    "DTE-INV-03: El plazo para invalidar este DTE venció el 18/12/2026.",
    "DTE-INV-04: El MH rechazó la invalidación del DTE NUM: motivo. El DTE sigue válido. Corrígela y envíala de nuevo, o descártala, antes del 18/12/2026 14:05.",
-   "DTE-INV-04: El MH rechazó por plazo (018) la invalidación de una factura de medicamentos con más de tres meses (DTE NUM). La factura sigue vigente. Consulta al MH cómo invalidarla.",
+   "DTE-INV-04: El MH rechazó por plazo (018) la invalidación de una factura de medicamentos con más de tres meses. La factura sigue vigente. Consulta al MH cómo invalidarla.",
    "DTE-INV-05: Faltan menos de 6 horas para el plazo de transmisión (18/12/2026 14:05) de la invalidación del DTE NUM, que todavía no sale o no tiene respuesta. Resuelve lo que la detiene.",
    "DTE-INV-06: Faltan menos de 6 horas para las 24 horas desde el fin de la contingencia (18/12/2026 14:05) y la invalidación del DTE NUM no ha salido. Resuelve lo que la detiene.",
    "DTE-INV-06: Pasaron las 24 horas desde el fin de la contingencia (18/12/2026 14:05) y la invalidación del DTE NUM no ha salido. El conector la envía igual en cuanto pueda.",
-   "DTE-INV-07: La invalidación de SINV-1 no se envió: ERPNext ya no deja cancelar la factura: «Payment Entry PE-1 is linked». Para resolverlo, desenlaza o cancela el pago y después cancela la factura. La invalidación saldrá sola.",
-   "DTE-INV-07: El MH invalidó el DTE de SINV-1, pero ERPNext no dejó cancelar la factura: «raro». Después cancela la factura a mano.",
+   "DTE-INV-07: La invalidación de SINV-1 no se envió: ERPNext ya no deja cancelar la factura: «Payment Entry PE-1 is linked». Para resolverlo, desenlaza o cancela el pago. La invalidación saldrá sola.",
+   "DTE-INV-07: El MH invalidó el DTE de SINV-1, pero ERPNext no dejó cancelar la factura: «raro». Resuelve lo que dice ERPNext y después cancela la factura a mano.",
+   "DTE-INV-07: El MH invalidó el DTE de SINV-1, pero ERPNext no dejó cancelar la factura: «Payment Entry PE-1 is linked». Para resolverlo, desenlaza o cancela el pago y después cancela la factura.",
+   "DTE-INV-07: Faltan menos de 6 horas para «Invalidar hasta» (18/12/2026 14:05) y ERPNext todavía no deja cancelar la factura SINV-1. Resuelve lo que la detiene o la invalidación se descartará.",
    "DTE-INV-08: El MH dice que el DTE NUM ya estaba invalidado por un evento que el conector no envió. Averigua quién lo invalidó (por ejemplo, en el Sitio de Emisores del MH) y guarda ese evento fuera del conector: el conector no tiene sus archivos.",
    "DTE-INV-09: La invalidación del DTE NUM se envió y el MH no ha respondido. El conector sigue intentando. No la pidas de nuevo.",
    "DTE-INV-10: Se descartó la invalidación del DTE NUM: el MH rechazó el DTE en su lote de contingencia. La factura sigue vigente. Si hace falta, pide otra invalidación.",
    "DTE-INV-10: Se descartó la invalidación del DTE NUM: la factura de reemplazo se borró o se canceló sin sello. La factura sigue vigente. Si hace falta, pide otra invalidación.",
    "DTE-INV-10: Se descartó la invalidación del DTE NUM: venció «Invalidar hasta» antes de poder enviarla. La factura sigue vigente. Si hace falta, pide otra invalidación.",
    "DTE-INV-10: Se descartó la invalidación del DTE NUM: el DTE de la factura de reemplazo se rechazó y ya no se puede corregir. La factura sigue vigente. Si hace falta, pide otra invalidación.",
+   "DTE-INV-10: Se descartó la invalidación del DTE NUM: el DTE de la factura de reemplazo se descartó. La factura sigue vigente. Si hace falta, pide otra invalidación.",
+   "DTE-INV-10: Se descartó la invalidación del DTE NUM: el DTE ya quedó invalidado por otra solicitud. La factura sigue vigente. Si hace falta, pide otra invalidación.",
    "DTE-INV-11: Valida la factura de reemplazo SINV-2 antes del 18/12/2026 a las 14:05:00, o la factura SINV-1 no se podrá invalidar.",
    "DTE-JSON-01: El Evento de Invalidación no pasa el esquema del MH: r0: p; r1: p; r2: p; r3: p; r4: p"
   ],
@@ -824,13 +831,14 @@
    "DTE-INV-01: Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager.",
    "DTE-INV-01: Esta versión del conector solo invalida facturas (01).",
    "DTE-INV-01: Este DTE no tiene sello del MH: no se puede invalidar.",
+   "DTE-INV-01: Este DTE ya está invalidado.",
    "DTE-INV-01: Ya hay una invalidación en curso para este DTE.",
    "DTE-INV-03: El plazo para invalidar este DTE venció el 20/12/2026.",
    "DTE-INV-01: Esta factura tiene la devolución SINV-RET-1 validada; no se puede invalidar.",
    "DTE-INV-01: Este sitio no está autorizado para emitir: desde aquí no se invalida."
   ],
   "por_que_no_cancela": [
-   "Para invalidar este DTE, primero cancela el cierre de caja, cancela la factura y crea y valida de nuevo el cierre. El conector no toca el cierre: cambia los arqueos de la caja. ERPNext dice: «Cannot cancel: POS Closing Entry X». Después vuelve aquí.",
+   "Para invalidar este DTE, primero cancela el cierre de caja; créalo y valídalo de nuevo después de invalidar. El conector no toca el cierre: cambia los arqueos de la caja. ERPNext dice: «Cannot cancel: POS Closing Entry X». Después vuelve aquí.",
    "Para invalidar este DTE, primero resuelve lo que dice ERPNext. ERPNext dice: «raro». Después vuelve aquí."
   ],
   "reemplazo": [
@@ -855,6 +863,7 @@
    "El MH rechazó la invalidación; el DTE sigue válido.",
    "Invalidación descartada; el DTE sigue válido."
   ],
+  "situacion_reemplazo": "Invalidación pendiente: falta validar la factura de reemplazo SINV-2.",
   "situacion_sin_fecha": "DTE invalidado.",
   "solicitud": [
    "Escribe la descripción: qué dato está mal o qué pasó. El MH la lee en el evento.",

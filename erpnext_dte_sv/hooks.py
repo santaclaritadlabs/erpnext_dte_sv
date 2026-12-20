@@ -95,7 +95,7 @@ scheduler_events = {
 			"erpnext_dte_sv.entrega.revisar_constancias",
 			"erpnext_dte_sv.entrega.reintentar_representaciones",
 			"erpnext_dte_sv.contingencia.revisar",
-			"erpnext_dte_sv.invalidacion_envio.revisar",
+			"erpnext_dte_sv.invalidacion_revision.revisar",
 		],
 	},
 	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],

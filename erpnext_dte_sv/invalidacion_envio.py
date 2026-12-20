@@ -2,10 +2,12 @@
 evento, la respuesta del MH, la cancelación de la factura y la revisión periódica. Las decisiones están en
 reglas/invalidacion.py; aquí se lee, se llama a la regla y se guarda."""
 
+import contextlib
 import json
 import time
 
 import frappe
+from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos
@@ -95,10 +97,14 @@ def leer_dte(nombre):
 	)
 
 
-def en_curso(nombre):
-	"""La invalidación Pendiente, Transmitiendo o Rechazada sin descartar del DTE, o None (un evento por DTE)."""
+def en_curso(nombre, *, bloquear=False):
+	"""La invalidación Pendiente, Transmitiendo o Rechazada sin descartar del DTE, o None (un evento por DTE). Con
+	bloquear, la lectura ve lo último confirmado aunque la transacción ya haya leído antes (REPEATABLE-READ)."""
 	return frappe.db.get_value(
-		DT, {"clase": INVALIDACION, "dte_invalidado": nombre, "estado": ["in", EN_CURSO]}, "name"
+		DT,
+		{"clase": INVALIDACION, "dte_invalidado": nombre, "estado": ["in", EN_CURSO]},
+		"name",
+		for_update=bloquear,
 	)
 
 
@@ -120,17 +126,34 @@ def quien_pidio_y(ev, usuarios):
 	return sorted(activos - {"Administrator", "Guest"})
 
 
+@contextlib.contextmanager
+def como(usuario):
+	"""Corre el bloque con los permisos de usuario sin tocar la sesión web: frappe.set_user vacía session.data
+	(csrf_token, session_expiry…) y Frappe la guardaría vacía al terminar la petición."""
+	if usuario == frappe.session.user:
+		yield
+		return
+	local = frappe.local
+	guardado = (local.session, local.role_permissions, local.user_perms, local.cache)
+	local.session = _dict(user=usuario, sid=usuario, data=_dict())
+	local.role_permissions, local.user_perms, local.cache = {}, None, {}
+	try:
+		yield
+	finally:
+		local.session, local.role_permissions, local.user_perms, local.cache = guardado
+
+
 def ensayar_cancelacion(nombre, usuario):
 	"""None si ERPNext deja cancelar la factura del DTE con ese usuario; si no, su mensaje. ERPNext cancela de verdad
 	dentro de un punto de guardado que se deshace enseguida: no queda nada escrito. Los trabajos y avisos que la
 	cancelación dejó para después de confirmar se descartan, así que se llama sin nada pendiente en la transacción."""
 	doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"], as_dict=True)
-	quien, mensajes = frappe.session.user, len(frappe.local.message_log)
+	mensajes = len(frappe.local.message_log)
 	frappe.db.savepoint(ENSAYO)
 	try:
-		frappe.set_user(usuario)
-		escribir(nombre, estado=INVALIDADO)  # como estará al cancelar de verdad, después del sello
-		frappe.get_doc(doc.documento_tipo, doc.documento).cancel()
+		with como(usuario):
+			escribir(nombre, estado=INVALIDADO)  # como estará al cancelar de verdad, después del sello
+			frappe.get_doc(doc.documento_tipo, doc.documento).cancel()
 		return None
 	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
 		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
@@ -144,7 +167,10 @@ def ensayar_cancelacion(nombre, usuario):
 		):
 			callbacks.reset()
 		del frappe.local.message_log[mensajes:]
-		frappe.set_user(quien)
+		if frappe.db.get_value(doc.documento_tipo, doc.documento, "docstatus") != 1:
+			frappe.log_error(
+				"Ensayo de cancelación", f"{doc.documento} no volvió a quedar validada", DT, nombre
+			)
 
 
 def soltar_reemplazo(ev):
@@ -210,6 +236,8 @@ def _espera_del_reemplazo(ev):
 			"ahora": ahora_sv(),
 		}
 	)
+	if espera == ri.DESCARTAR and b and b.estado == DESCARTADO:
+		return espera, ri.REEMPLAZO_DESCARTADO
 	if espera == ri.DESCARTAR:
 		return espera, ri.REEMPLAZO_SIN_CORRECCION if b else ri.REEMPLAZO_BORRADO
 	return espera, None
@@ -218,6 +246,8 @@ def _espera_del_reemplazo(ev):
 def espera(ev, a):
 	"""(motivo de espera o DESCARTAR, causa del descarte), o (None, None) si nada detiene el envío. En el orden de la
 	tabla «En cola»; el ensayo de cancelación lo hace el trabajo de envío."""
+	if a.estado == INVALIDADO:
+		return ri.DESCARTAR, ri.YA_INVALIDADO_POR_OTRA
 	if a.estado == RECHAZADO:
 		return ri.DESCARTAR, ri.RECHAZADO_EN_LOTE
 	if a.estado == CONTINGENCIA:
@@ -260,7 +290,11 @@ def _plazo_de_contingencia(ev):
 def _poner_en_espera(ev, motivo):
 	if ev.motivo_espera == motivo:
 		return
-	escribir(ev.name, motivo_espera=motivo, situacion=ri.situacion(PENDIENTE, motivo))
+	escribir(
+		ev.name,
+		motivo_espera=motivo,
+		situacion=ri.situacion(PENDIENTE, motivo, reemplazo=ev.factura_reemplazo),
+	)
 	bitacora.anotar(
 		"Invalidación en espera", ev.empresa, ev.name, detalle={"motivo": motivo}, usuario="Conector"
 	)
@@ -288,26 +322,57 @@ def transmitir(codigo):
 	a = leer_dte(ev.dte_invalidado)
 	motivo, causa = espera(ev, a)
 	_plazo_de_contingencia(ev)
-	if motivo == ri.DESCARTAR and ev.estado == PENDIENTE:
+	que_hacer = ri.que_hacer(ev.estado, motivo, en_plazo=not transmision_vencida(a))
+	if que_hacer == ri.DESCARTAR:
 		descartar_evento(ev, causa)
-		frappe.db.commit()
-		return
-	if motivo in (ri.ESPERA_MH, ri.ESPERA_SELLO_DTE) or (motivo and ev.estado == PENDIENTE):
-		if ev.estado == PENDIENTE:
-			_poner_en_espera(ev, motivo)
-		frappe.db.commit()
-		return
+	elif que_hacer == ri.ESPERAR and ev.estado == PENDIENTE:
+		_poner_en_espera(ev, motivo)
 	frappe.db.commit()
-	if ev.estado == TRANSMITIENDO:
-		_enviar(codigo, frappe.db.get_value(DT, codigo, "envios"))
+	if que_hacer == ri.REENVIAR:  # sigue Transmitiendo: el envío anterior quedó sin respuesta registrada
+		_enviar(codigo, cint(frappe.db.get_value(DT, codigo, "envios")) + 1, reenvio=True)
+	if que_hacer != ri.ENVIAR:
 		return
 	mensaje = _ensayo_al_enviar(ev)
 	if mensaje:
 		_no_deja_cancelar(ev, a, mensaje)
 		frappe.db.commit()
 		return
-	if _firmar(codigo):
+	if _pedir_token(ev) and _firmar(codigo):
 		_enviar(codigo, frappe.db.get_value(DT, codigo, "envios"))
+
+
+def transmision_vencida(a):
+	return bool(a.transmitir_invalidacion_hasta) and ahora_sv() > get_datetime(
+		a.transmitir_invalidacion_hasta
+	)
+
+
+def _pedir_token(ev):
+	"""El token antes de firmar (ESP-009, «El envío»): sin él, el evento sigue Pendiente y no cuenta como enviado.
+	Hace commit."""
+	try:
+		conexion.obtener_token(ev.empresa, ev.ambiente)
+	except (frappe.ValidationError, LlaveNoDisponible) as e:
+		frappe.db.rollback()
+		_sin_enviar(ev, e)
+		return False
+	return True
+
+
+def _sin_enviar(ev, e):
+	"""El evento sigue Pendiente con la causa a la vista; la revisión periódica lo intenta de nuevo. Una causa que no
+	se arregla sola (esquema, certificado, credenciales) se avisa una vez al día. Hace commit."""
+	texto = frappe.utils.strip_html(str(e))
+	escribir(ev.name, situacion=f"Invalidación en espera: {texto}"[:500], motivo_espera=None)
+	if not isinstance(e, conexion.SinRespuestaMH):
+		datos.avisar(
+			quien_pidio_y(ev, datos.administradores_y_tecnicos()),
+			f"Invalidación {ev.name} sin enviar",
+			frappe.utils.escape_html(texto),
+			DT,
+			ev.name,
+		)
+	frappe.db.commit()
 
 
 def _ensayo_al_enviar(ev):
@@ -379,10 +444,7 @@ def _firmar(codigo):
 		firmado = conexion.firmar(ev.empresa, fe.compacto(documento), ev.ambiente)
 	except (frappe.ValidationError, LlaveNoDisponible) as e:
 		frappe.db.rollback()
-		texto = frappe.utils.strip_html(str(e))
-		escribir(codigo, situacion=f"Invalidación en espera: {texto}"[:500], motivo_espera=None)
-		frappe.log_error(f"Invalidación {codigo} sin firmar", texto, DT, codigo)
-		frappe.db.commit()
+		_sin_enviar(ev, e)
 		return False
 	archivo = ri.jws(codigo, _version(codigo))
 	h = conservacion.guardar(codigo, archivo, firmado.encode())
@@ -406,15 +468,17 @@ def _firmar(codigo):
 	return True
 
 
-def _enviar(codigo, envios):
+def _enviar(codigo, envios, *, reenvio=False):
 	"""Envía el mismo archivo firmado; sin respuesta, hasta dos reenvíos seguidos con pausa de 10 s. Nunca consulta,
-	nunca inicia una contingencia, nunca cambia el código ni la fecha. Hace commit."""
+	nunca inicia una contingencia, nunca cambia el código ni la fecha. reenvio: el evento ya estaba Transmitiendo, así
+	que un envío anterior quedó sin respuesta registrada (aunque el trabajo muriera antes de anotarlo). Hace commit."""
 	ev = leer_evento(codigo)
 	firmado = conservacion.leer(codigo, _jws_actual(codigo)).decode()
 	for intento in range(ri.REENVIOS + 1):
-		if intento:
-			time.sleep(rc.PAUSA)
-			envios = cint(envios) + 1
+		if intento or reenvio:
+			if intento:
+				time.sleep(rc.PAUSA)
+				envios = cint(envios) + 1
 			escribir(codigo, envios=envios, ultimo_envio=now_datetime())
 			bitacora.anotar(
 				"Envío de invalidación",
@@ -427,24 +491,30 @@ def _enviar(codigo, envios):
 		http, r, token = conexion.llamar_mh(
 			ev.empresa, ev.ambiente, ri.RUTA, ri.cuerpo(AMBIENTES[ev.ambiente], cint(envios), firmado)
 		)
-		salida = ri.clasificar(http, r, token, bool(ev.sin_respuesta_desde))
+		salida = ri.clasificar(
+			http, r, token_rechazado=token, hubo_sin_respuesta=reenvio or bool(ev.sin_respuesta_desde)
+		)
 		if salida != ri.SIN_RESPUESTA:
 			break
 		if not ev.sin_respuesta_desde:
 			ev.sin_respuesta_desde = now_datetime()
 		escribir(codigo, sin_respuesta_desde=ev.sin_respuesta_desde, situacion=ri.situacion(TRANSMITIENDO))
-		bitacora.anotar(
-			"Respuesta a la invalidación",
-			ev.empresa,
-			codigo,
-			"Error",
-			{"http": http, "salida": salida},
-			"Conector",
-		)
+		_anotar_fallo(ev, http, salida)
 		frappe.db.commit()
 	else:
 		return
 	_guardar_respuesta(ev, salida, r, http)
+
+
+def _anotar_fallo(ev, http, salida):
+	bitacora.anotar(
+		"Respuesta a la invalidación",
+		ev.empresa,
+		ev.name,
+		"Error",
+		{"http": http, "salida": salida},
+		"Conector",
+	)
 
 
 def _guardar_respuesta(ev, salida, r, http):
@@ -454,14 +524,7 @@ def _guardar_respuesta(ev, salida, r, http):
 			ev.name,
 			situacion="Invalidación sin enviar: el MH no aceptó las credenciales. Saldrá cuando se corrijan.",
 		)
-		bitacora.anotar(
-			"Respuesta a la invalidación",
-			ev.empresa,
-			ev.name,
-			"Error",
-			{"http": http, "salida": salida},
-			"Conector",
-		)
+		_anotar_fallo(ev, http, salida)
 		frappe.db.commit()
 		return
 	archivo = f"{ev.name}-respuesta.json"
@@ -485,7 +548,7 @@ def _guardar_respuesta(ev, salida, r, http):
 	)
 	{
 		ri.PROCESADO: _sellado,
-		ri.YA_LO_TENIA: _sellado,
+		ri.YA_LO_TENIA: _ya_lo_tenia,
 		ri.YA_INVALIDADO: _invalidado_fuera,
 		ri.RECHAZADO: _rechazado,
 	}[salida](ev, r)
@@ -500,10 +563,14 @@ def _comunes(r):
 	}
 
 
-def _sellado(ev, r):
+def _ya_lo_tenia(ev, r):
+	_sellado(ev, r, con_sello=False)
+
+
+def _sellado(ev, r, *, con_sello=True):
 	"""El evento queda Procesado (con sello, o confirmado sin él por un 004 después de un envío sin respuesta); el DTE pasa
 	a Invalidado y se cancela la factura (D2). La representación gráfica y la entrega van en otro trabajo. Hace commit."""
-	sello = r.get("selloRecibido") if str(r.get("estado")).upper() == "PROCESADO" else None
+	sello = r.get("selloRecibido") if con_sello else None
 	firmado = conservacion.leer(ev.name, _jws_actual(ev.name)).decode()
 	contenido = json.dumps(
 		ri.archivo(json.loads(conservacion.contenido_firmado(firmado)), firmado, sello),
@@ -548,12 +615,15 @@ def cancelar_factura(codigo):
 	a = leer_dte(ev.dte_invalidado)
 	if frappe.db.get_value(a.documento_tipo, a.documento, "docstatus") != 1:
 		return
-	quien = frappe.session.user
 	try:
-		frappe.set_user(ev.validado_por)
-		factura = frappe.get_doc(a.documento_tipo, a.documento)
-		cobrado = factura.get("grand_total", 0) - factura.get("outstanding_amount", 0)
-		factura.cancel()
+		with como(ev.validado_por):
+			factura = frappe.get_doc(a.documento_tipo, a.documento)
+			cobrado = ri.cobrado(
+				factura.get("rounded_total") or factura.get("grand_total") or 0,
+				factura.get("outstanding_amount") or 0,
+				es_pos=bool(factura.get("is_pos")),
+			)
+			factura.cancel()
 		bitacora.anotar(
 			"Factura cancelada por invalidación",
 			a.empresa,
@@ -575,9 +645,7 @@ def cancelar_factura(codigo):
 		)
 		frappe.db.commit()
 		return
-	finally:
-		frappe.set_user(quien)
-	if cobrado > 0 and ev.factura_reemplazo:
+	if cobrado and ev.factura_reemplazo:
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores() + datos.contadores()),
 			f"Pago de {a.documento} sin asignar",
@@ -598,10 +666,11 @@ def _rechazado(ev, r):
 	)
 	a = leer_dte(ev.dte_invalidado)
 	documento = firmado_vigente(a.name)
-	medicamentos = (
-		str(r.get("codigoMsg")) == ri.CODIGO_FUERA_DE_PLAZO
-		and documento["emisor"].get("codActividad") in ri.MEDICAMENTOS
-		and getdate(ev.fecha_emision) > getdate(a.fecha_evento_hasta)
+	medicamentos = ri.rechazo_de_medicamentos(
+		r.get("codigoMsg"),
+		documento["emisor"].get("codActividad"),
+		getdate(ev.fecha_emision),
+		getdate(a.fecha_evento_hasta),
 	)
 	hasta = get_datetime(a.transmitir_invalidacion_hasta) if a.transmitir_invalidacion_hasta else ahora_sv()
 	datos.avisar(
@@ -645,60 +714,3 @@ def _invalidado_fuera(ev, r):
 		ev.dte_invalidado,
 	)
 	frappe.db.commit()
-
-
-def revisar():
-	"""Cada 5 minutos y después de cada sello o fin de contingencia: encola cada invalidación que espera o que quedó sin
-	respuesta, y manda los avisos de plazo. Hace commit."""
-	ahora = ahora_sv()
-	for ev in frappe.get_all(
-		DT,
-		filters={"clase": INVALIDACION, "estado": ["in", (PENDIENTE, TRANSMITIENDO)]},
-		fields=CAMPOS_EVENTO,
-	):
-		try:
-			_avisos_de_plazo(ev, leer_dte(ev.dte_invalidado), ahora)
-			frappe.db.commit()
-			reenviar = ev.estado == PENDIENTE or (
-				ev.ultimo_envio and now_datetime() - get_datetime(ev.ultimo_envio) >= ri.REENVIAR_DESPUES
-			)
-			if reenviar:
-				encolar(ev.name)
-		except Exception:
-			frappe.db.rollback()
-			frappe.log_error(
-				f"Revisión de la invalidación {ev.name}", reference_doctype=DT, reference_name=ev.name
-			)
-
-
-def _avisos_de_plazo(ev, a, ahora):
-	"""DTE-INV-05, 06, 09 y 11, y DTE-INV-07 otra vez 6 horas antes de «Invalidar hasta»; una vez por causa."""
-	numero = a.numero_control
-	pidio_y_admins = quien_pidio_y(ev, datos.administradores())
-	transmitir = a.transmitir_invalidacion_hasta and get_datetime(a.transmitir_invalidacion_hasta)
-	invalidar = a.invalidar_hasta and get_datetime(a.invalidar_hasta)
-	avisos = []
-	if rc.toca_aviso(transmitir, ahora):
-		avisos.append(
-			(
-				"DTE-INV-05",
-				ri.msg_inv_05(numero, transmitir),
-				quien_pidio_y(ev, datos.administradores_y_tecnicos()),
-			)
-		)
-	antes = ev.transmitir_antes and get_datetime(ev.transmitir_antes)
-	if antes and ev.estado == PENDIENTE and (rc.toca_aviso(antes, ahora) or ahora > antes):
-		avisos.append(("DTE-INV-06", ri.msg_inv_06(numero, antes, vencido=ahora > antes), pidio_y_admins))
-	sin_respuesta = ev.sin_respuesta_desde and get_datetime(ev.sin_respuesta_desde)
-	if (
-		ev.estado == TRANSMITIENDO
-		and sin_respuesta
-		and now_datetime() - sin_respuesta >= ri.AVISO_SIN_RESPUESTA
-	):
-		avisos.append(("DTE-INV-09", ri.msg_inv_09(numero), pidio_y_admins))
-	if ev.motivo_espera == ri.ESPERA_REEMPLAZO and rc.toca_aviso(invalidar, ahora):
-		avisos.append(
-			("DTE-INV-11", ri.msg_inv_11(ev.factura_reemplazo, a.documento, invalidar), pidio_y_admins)
-		)
-	for codigo, texto, usuarios in avisos:
-		datos.avisar(usuarios, f"[{codigo}] Invalidación {ev.name}", texto, DT, ev.name)

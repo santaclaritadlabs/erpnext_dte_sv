@@ -75,7 +75,8 @@ def test_plazos_de_la_factura():
 def test_plazos_de_medicamentos():
 	evento_hasta, transmitir, invalidar = ri.plazos("01", d(2027, 1, 15), dt(2027, 1, 15, 8), "47721")
 	assert transmitir == dt(2029, 1, 15, 23, 59, 59)
-	assert (evento_hasta, invalidar) == (d(2027, 4, 15), dt(2027, 4, 15, 23, 59, 59))
+	# Se puede pedir después de los tres meses de la fecha del evento: la fecha real va firmada y el MH decide.
+	assert (evento_hasta, invalidar) == (d(2027, 4, 15), dt(2029, 1, 15, 23, 59, 59))
 	assert set(ri.MEDICAMENTOS) == {"21001", "21008", "46482", "46484", "46491", "47721"}
 
 
@@ -116,7 +117,7 @@ def condiciones(**kw):
 		({"puede_cancelar": False}, "Accounts Manager"),
 		({"tipo": "03"}, "solo invalida facturas"),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
-		({"estado": estados.INVALIDADO}, "no tiene sello"),
+		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),
 		({"ahora": AHORA + datetime.timedelta(seconds=1)}, "DTE-INV-03"),
 		({"devolucion": "SINV-RET-1"}, "SINV-RET-1"),
@@ -130,16 +131,18 @@ def test_por_que_no(cambio, contiene):
 
 def test_error_solicitud():
 	bien = [("Quién la solicita", "María", "13", "012345678")]
-	assert ri.error_solicitud(ri.OTRO, " Cambio de precio ", bien) is None
-	assert ri.error_solicitud(9, "x", bien) == "Elige el motivo de la invalidación."
-	assert "descripción" in ri.error_solicitud(ri.ERROR, "  ", bien)
-	assert "200" in ri.error_solicitud(ri.ERROR, "x" * 201, bien)
-	assert ri.error_solicitud(ri.ERROR, "x" * 200, bien) is None
-	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "", "13", "1")]).startswith("Quién:")
-	assert "100" in ri.error_solicitud(ri.ERROR, "x", [("Quién", "n" * 101, "13", "012345678")])
-	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "Ana", "13", "01234567-8")]).startswith("Quién: ")
-	assert "descripción" in ri.error_solicitud(ri.ERROR, None, bien)
-	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "n" * 100, "13", "012345678")]) is None
+	assert ri.error_solicitud("01", ri.OTRO, " Cambio de precio ", bien) is None
+	assert ri.error_solicitud("01", 9, "x", bien) == "Elige el motivo de la invalidación."
+	assert "descripción" in ri.error_solicitud("01", ri.ERROR, "  ", bien)
+	assert "200" in ri.error_solicitud("01", ri.ERROR, "x" * 201, bien)
+	assert ri.error_solicitud("01", ri.ERROR, "x" * 200, bien) is None
+	assert ri.error_solicitud("01", ri.ERROR, "x", [("Quién", "", "13", "1")]).startswith("Quién:")
+	assert "100" in ri.error_solicitud("01", ri.ERROR, "x", [("Quién", "n" * 101, "13", "012345678")])
+	assert ri.error_solicitud("01", ri.ERROR, "x", [("Quién", "Ana", "13", "01234567-8")]).startswith(
+		"Quién: "
+	)
+	assert "descripción" in ri.error_solicitud("01", ri.ERROR, None, bien)
+	assert ri.error_solicitud("01", ri.ERROR, "x", [("Quién", "n" * 100, "13", "012345678")]) is None
 	for nombre, tipo in (("", "13"), (None, "13"), ("Ana", None)):
 		assert (
 			ri.error_persona("Quién", nombre, tipo, "012345678")
@@ -327,7 +330,7 @@ def test_cuerpo_y_archivos():
 	],
 )
 def test_clasificar(http, r, token, sin_respuesta, salida):
-	assert ri.clasificar(http, r, token, sin_respuesta) == salida
+	assert ri.clasificar(http, r, token_rechazado=token, hubo_sin_respuesta=sin_respuesta) == salida
 
 
 # --- Cuando ERPNext no deja cancelar ---
@@ -339,6 +342,14 @@ def test_pasos_segun_el_mensaje_de_erpnext():
 	)
 	assert "pago" in ri.pasos("Cannot cancel because submitted Payment Entry PE-1 exists")
 	assert ri.pasos("algo raro") is None
+	assert "cancela la factura" not in ri.pasos("Payment Entry PE-1")
+	assert "cancela la factura" in ri.pasos("Payment Entry PE-1", despues_del_sello=True)
+	# El mismo caso con el mensaje traducido por ERPNext al español.
+	assert "cierre de caja" in ri.pasos(
+		"Para cancelar esta factura de venta debe cancelar el cierre de TPV X."
+	)
+	assert "pedido" in ri.pasos("Orden de venta (OV) SO-1 el estado es Cerrado.")
+	assert "pedido" in ri.pasos("Sales Order SO-1 status is On Hold.")
 	assert ri.por_que_no_cancela("algo raro").startswith(
 		"Para invalidar este DTE, primero resuelve lo que dice ERPNext"
 	)
@@ -361,12 +372,83 @@ def test_pasos_segun_el_mensaje_de_erpnext():
 	],
 )
 def test_acciones_de_la_invalidacion(estado, kw, esperado):
-	assert acciones.de_la_invalidacion(estado, es_administrador=True, **kw) == esperado
-	assert acciones.de_la_invalidacion(estado, es_administrador=False, **kw) == []
+	c = {"puede_cancelar": True, **kw}
+	assert acciones.de_la_invalidacion(estado, {"es_administrador": True, **c}) == esperado
+	assert acciones.de_la_invalidacion(estado, {"es_administrador": False, **c}) == []
 
 
 def test_sin_rol_no_hay_acciones():
-	assert acciones.de_la_invalidacion(estados.RECHAZADO) == []
+	assert acciones.de_la_invalidacion(estados.RECHAZADO, {}) == []
+
+
+def test_sin_permiso_de_cancelar_no_corrige_ni_descarta():
+	admin = {"es_administrador": True}
+	assert acciones.de_la_invalidacion(estados.RECHAZADO, admin) == []
+	assert acciones.de_la_invalidacion(estados.PENDIENTE, admin) == []
+	assert acciones.de_la_invalidacion(estados.PROCESADO, admin) == [
+		acciones.IMPRIMIR_INVALIDACION,
+		acciones.REENVIAR_INVALIDACION,
+	]
+
+
+def test_con_el_plazo_vencido_no_se_corrige():
+	c = {"es_administrador": True, "puede_cancelar": True, "en_plazo": False}
+	assert acciones.de_la_invalidacion(estados.RECHAZADO, c) == [acciones.DESCARTAR_INVALIDACION]
+
+
+# --- El trabajo de envío y la revisión ---
+
+
+@pytest.mark.parametrize(
+	"estado,motivo,en_plazo,esperado",
+	[
+		(estados.PENDIENTE, None, True, ri.ENVIAR),
+		(estados.PENDIENTE, ri.ESPERA_MH, True, ri.ESPERAR),
+		(estados.PENDIENTE, ri.DESCARTAR, True, ri.DESCARTAR),
+		(estados.PENDIENTE, ri.DESCARTAR, False, ri.DESCARTAR),
+		(estados.TRANSMITIENDO, None, True, ri.REENVIAR),
+		(estados.TRANSMITIENDO, ri.DESCARTAR, True, ri.REENVIAR),  # el MH puede tenerlo: no se descarta
+		(estados.TRANSMITIENDO, ri.ESPERA_REEMPLAZO, True, ri.REENVIAR),
+		(estados.TRANSMITIENDO, ri.ESPERA_MH, True, ri.ESPERAR),
+		(estados.TRANSMITIENDO, ri.ESPERA_SELLO_DTE, True, ri.ESPERAR),
+		(estados.TRANSMITIENDO, None, False, ri.ESPERAR),
+	],
+)
+def test_que_hacer(estado, motivo, en_plazo, esperado):
+	assert ri.que_hacer(estado, motivo, en_plazo=en_plazo) == esperado
+
+
+def test_toca_revisar():
+	minuto = datetime.timedelta(minutes=1)
+	assert ri.toca_revisar(estados.PENDIENTE, None, en_plazo=False)
+	assert ri.toca_revisar(estados.TRANSMITIENDO, 2 * minuto, en_plazo=True)
+	assert not ri.toca_revisar(estados.TRANSMITIENDO, minuto, en_plazo=True)
+	assert not ri.toca_revisar(estados.TRANSMITIENDO, None, en_plazo=True)
+	assert not ri.toca_revisar(estados.TRANSMITIENDO, 10 * minuto, en_plazo=False)
+
+
+def test_cobrado():
+	assert ri.cobrado(113, 13, es_pos=False) == 100
+	assert ri.cobrado(113, 113, es_pos=False) == 0
+	assert ri.cobrado(113, 120, es_pos=False) == 0
+	assert ri.cobrado(113, 0, es_pos=True) == 0
+
+
+def test_rechazo_de_medicamentos():
+	assert ri.rechazo_de_medicamentos("018", "47721", d(2028, 1, 15), d(2027, 4, 15))
+	assert not ri.rechazo_de_medicamentos(18, "47721", d(2028, 1, 15), d(2027, 4, 15))
+	assert not ri.rechazo_de_medicamentos("018", "62010", d(2028, 1, 15), d(2027, 4, 15))
+	assert not ri.rechazo_de_medicamentos("018", "47721", d(2027, 4, 15), d(2027, 4, 15))
+	assert not ri.rechazo_de_medicamentos("027", "47721", d(2028, 1, 15), d(2027, 4, 15))
+
+
+def test_situacion_con_el_reemplazo_en_borrador():
+	assert ri.situacion(estados.PENDIENTE, ri.ESPERA_REEMPLAZO, reemplazo="ACC-SINV-1") == (
+		"Invalidación pendiente: falta validar la factura de reemplazo ACC-SINV-1."
+	)
+	assert ri.situacion(estados.PENDIENTE, ri.ESPERA_MH, reemplazo="ACC-SINV-1").startswith(
+		"Invalidación en espera"
+	)
 
 
 def test_el_dte_invalidado_no_tiene_acciones():

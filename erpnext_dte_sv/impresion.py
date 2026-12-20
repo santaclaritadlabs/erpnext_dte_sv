@@ -274,12 +274,18 @@ def _servicios():
 	)
 
 
+def _horas(t):
+	return int(t.total_seconds() // 3600)
+
+
+def _minutos(t):
+	return int(t.total_seconds() // 60)
+
+
 def _contingencia(espera):
 	"""ESP-008, valores del MH a la vista: las mismas constantes de reglas/contingencia."""
 	from frappe.utils.scheduler import is_scheduler_inactive
 
-	h = lambda t: int(t.total_seconds() // 3600)  # noqa: E731
-	m = lambda t: int(t.total_seconds() // 60)  # noqa: E731
 	ultima = contingencia.ultima_revision()
 	return [
 		("Tipos de DTE que admiten contingencia", ", ".join(rc.ADMITEN)),
@@ -297,19 +303,19 @@ def _contingencia(espera):
 			"Tiempo hasta entrar en contingencia",
 			f"unos {rc.tiempo_hasta_contingencia(espera)} s con la espera de {espera} s",
 		),
-		("Revisión de envíos interrumpidos", f"a los {m(rc.INTERRUMPIDO)} min"),
-		("Prueba de conexión en una contingencia Activa", f"cada {m(rc.PRUEBA_CADA)} min"),
-		("Recordatorio DTE-CONT-08", f"cada {h(rc.RECORDATORIO)} h"),
+		("Revisión de envíos interrumpidos", f"a los {_minutos(rc.INTERRUMPIDO)} min"),
+		("Prueba de conexión en una contingencia Activa", f"cada {_minutos(rc.PRUEBA_CADA)} min"),
+		("Recordatorio DTE-CONT-08", f"cada {_horas(rc.RECORDATORIO)} h"),
 		(
 			"Lotes",
-			f"primera consulta a los {m(rc.LOTE_PRIMERA_CONSULTA)} min y luego cada {m(rc.LOTE_CONSULTA_CADA)}; "
-			f"consulta de un DTE sin resultado a los {m(rc.LOTE_SIN_RESULTADO)} min",
+			f"primera consulta a los {_minutos(rc.LOTE_PRIMERA_CONSULTA)} min y luego cada {_minutos(rc.LOTE_CONSULTA_CADA)}; "
+			f"consulta de un DTE sin resultado a los {_minutos(rc.LOTE_SIN_RESULTADO)} min",
 		),
 		(
 			"Plazos",
-			f"{h(rc.PLAZO_EVENTO)} h para el evento, {h(rc.PLAZO_CORRECCION)} h para corregir un evento rechazado, "
-			f"{h(rc.PLAZO_LOTES)} h para los lotes; aviso {h(rc.AVISO_ANTES)} h antes; informe técnico si pasa de "
-			f"{h(rc.INFORME_TECNICO)} h",
+			f"{_horas(rc.PLAZO_EVENTO)} h para el evento, {_horas(rc.PLAZO_CORRECCION)} h para corregir un evento rechazado, "
+			f"{_horas(rc.PLAZO_LOTES)} h para los lotes; aviso {_horas(rc.AVISO_ANTES)} h antes; informe técnico si pasa de "
+			f"{_horas(rc.INFORME_TECNICO)} h",
 		),
 		("Límites", f"hasta {rc.MAX_POR_EVENTO} DTE por evento y {rc.MAX_POR_LOTE} por lote"),
 		(
@@ -322,7 +328,6 @@ def _contingencia(espera):
 
 def _invalidacion():
 	"""ESP-009, «Valores del MH a la vista»: la tabla de plazos por tipo y los valores fijos, de reglas/invalidacion."""
-	h = lambda t: int(t.total_seconds() // 3600)  # noqa: E731
 	motivos = frappe.get_all("Motivo de invalidacion MH", fields=["codigo", "nombre"], order_by="codigo")
 	filas = [
 		("Tipos de DTE que el conector invalida", ", ".join(ri.TIPOS)),
@@ -342,7 +347,7 @@ def _invalidacion():
 		*filas,
 		(
 			"Después de una contingencia",
-			f"{h(ri.PLAZO_CONTINGENCIA)} h desde su fin para las que esperaron por ella",
+			f"{_horas(ri.PLAZO_CONTINGENCIA)} h desde su fin para las que esperaron por ella",
 		),
 		(
 			"Valores fijos del evento",
@@ -355,7 +360,7 @@ def _invalidacion():
 		),
 		(
 			"Avisos",
-			f"a la {h(ri.AVISO_SIN_RESPUESTA)} h sin respuesta y {h(rc.AVISO_ANTES)} h antes de cada plazo",
+			f"a la {_horas(ri.AVISO_SIN_RESPUESTA)} h sin respuesta y {_horas(rc.AVISO_ANTES)} h antes de cada plazo",
 		),
 	]
 
