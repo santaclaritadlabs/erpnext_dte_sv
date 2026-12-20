@@ -15,6 +15,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
+	DOCUMENTO,
 	DT,
 	EVENTO,
 	RECHAZADO,
@@ -283,7 +284,7 @@ def resumen_contingencia(nombre):
 	from collections import Counter
 
 	por_estado = Counter(
-		frappe.get_all(DT, filters={"contingencia": nombre, "clase": ["!=", EVENTO]}, pluck="estado")
+		frappe.get_all(DT, filters={"contingencia": nombre, "clase": DOCUMENTO}, pluck="estado")
 	)
 	eventos = frappe.get_all(
 		DT,
@@ -320,7 +321,7 @@ def informe_de_contingencia(doc):
 	intentos = [(f(i.hora), f"{i.servicio}: {i.error}") for i in doc.get("intentos")]
 	dtes = frappe.get_all(
 		DT,
-		filters={"contingencia": doc.name, "clase": ["!=", EVENTO]},
+		filters={"contingencia": doc.name, "clase": DOCUMENTO},
 		fields=["name", "numero_control", "fecha_emision", "estado"],
 		order_by="fecha_emision asc, name asc",
 	)

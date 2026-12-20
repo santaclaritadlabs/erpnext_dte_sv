@@ -13,7 +13,15 @@ from email.utils import formatdate
 import requests
 
 from erpnext_dte_sv.reglas import oracle
-from erpnext_dte_sv.reglas.proteccion import AWS, GOOGLE, OPENBAO, ORACLE, LlaveNoDisponible, msg_llave_03
+from erpnext_dte_sv.reglas.proteccion import (
+	AWS,
+	GOOGLE,
+	LLAVE_03,
+	OPENBAO,
+	ORACLE,
+	LlaveNoDisponible,
+	msg_llave_03,
+)
 
 ESPERA = 10  # segundos
 
@@ -33,7 +41,7 @@ def _usar(servicio, cfg, empresa, operacion, valor):
 			cfg, operacion, valor
 		)
 	except Exception as e:  # cualquier falla del servicio detiene la firma igual: DTE-LLAVE-03
-		raise LlaveNoDisponible(msg_llave_03(servicio, empresa, _error(e)))
+		raise LlaveNoDisponible(LLAVE_03, msg_llave_03(servicio, empresa, _error(e)))
 
 
 def _error(e):

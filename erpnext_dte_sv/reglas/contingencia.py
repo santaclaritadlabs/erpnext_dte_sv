@@ -4,14 +4,9 @@ Todas las horas son de El Salvador, sin zona.
 """
 
 import datetime
-import json
 import re
-from functools import cache
-from pathlib import Path
 
-import jsonschema
-
-from erpnext_dte_sv.reglas import estados
+from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -211,21 +206,12 @@ def evento(ambiente, codigo, transmision, emisor, detalle, inicio, fin, tipo, mo
 	}
 
 
-ESQUEMA_EVENTO = Path(__file__).parent.parent / "esquemas" / "contingencia-schema-v4.json"
-
-
-@cache
-def _validador():
-	esquema = json.loads(ESQUEMA_EVENTO.read_text(encoding="utf-8"))
-	return jsonschema.Draft7Validator(esquema, format_checker=jsonschema.Draft7Validator.FORMAT_CHECKER)
+ESQUEMA_EVENTO = "contingencia-schema-v4.json"
 
 
 def problemas_evento(documento):
 	"""[(ruta, problema)] del evento contra contingencia-schema-v4.json."""
-	return [
-		(".".join(map(str, e.absolute_path)), e.message)
-		for e in sorted(_validador().iter_errors(documento), key=lambda e: list(map(str, e.absolute_path)))
-	]
+	return validacion.contra_esquema(ESQUEMA_EVENTO, documento)
 
 
 RECIBIDO, RECHAZADO, SIN_RESPUESTA = "Recibido", "Rechazado", "Sin respuesta"

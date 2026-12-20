@@ -44,6 +44,17 @@ TIPOS = frozenset(
 		"Cambio de «Hasta»",
 		"Prórroga registrada",
 		"Informe técnico confirmado",
+		"Invalidación solicitada",
+		"Invalidación en espera",
+		"Envío de invalidación",
+		"Respuesta a la invalidación",
+		"Invalidación corregida",
+		"Invalidación descartada",
+		"DTE invalidado",
+		"DTE invalidado fuera del conector",
+		"Factura cancelada por invalidación",
+		"Entrega de la invalidación",
+		"Cambio en responsables de invalidación",
 	)
 )
 SECRETOS = (

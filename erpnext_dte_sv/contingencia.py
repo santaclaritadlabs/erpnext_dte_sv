@@ -22,6 +22,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
+	DOCUMENTO,
 	DT,
 	EVENTO,
 	RECHAZADO,
@@ -185,6 +186,7 @@ def terminar(nombre, usuario=registro.CONECTOR, tipo_linea="Contingencia termina
 	bitacora.anotar(tipo_linea, c.empresa, detalle={"contingencia": nombre, "fin": fin}, usuario=usuario)
 	frappe.db.commit()
 	encolar_regularizacion(nombre)
+	registro.revisar_invalidaciones()  # empiezan a correr las 24 horas para las que esperaban (NCT 9, cuadro 5)
 	return True
 
 
@@ -226,7 +228,7 @@ def reintentar(nombre):
 			["estado", "empresa", "ambiente", "tipo_dte", "envios", "rechazo_004", "clase"],
 			as_dict=True,
 		)
-		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase == EVENTO:
+		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase != DOCUMENTO:
 			return
 		# ESP-008 1.1, DTE en vuelo: si otro DTE ya inició la contingencia, este pasa directo, sin pausa ni consulta; la
 		# consulta previa al evento detecta si el MH selló el original.
@@ -391,7 +393,7 @@ def revisar():
 		DT,
 		filters={
 			"estado": TRANSMITIENDO,
-			"clase": ["!=", EVENTO],
+			"clase": DOCUMENTO,
 			"rechazo_004": 0,
 			"ultimo_envio": ["<", limite],
 		},
@@ -562,7 +564,7 @@ def eventos_de(nombre, **filtros):
 def dtes_de(nombre, **filtros):
 	return frappe.get_all(
 		DT,
-		filters={"contingencia": nombre, "estado": CONTINGENCIA, "clase": ["!=", EVENTO], **filtros},
+		filters={"contingencia": nombre, "estado": CONTINGENCIA, "clase": DOCUMENTO, **filtros},
 		pluck="name",
 	)
 
@@ -616,9 +618,7 @@ def actualizar_estado(nombre, detenida=None):
 		return
 	if not dtes_de(nombre):
 		eventos = eventos_de(nombre)
-		rechazados = frappe.db.count(
-			DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": ["!=", EVENTO]}
-		)
+		rechazados = frappe.db.count(DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": DOCUMENTO})
 		escribir_contingencia(
 			nombre,
 			estado=rc.CERRADA,

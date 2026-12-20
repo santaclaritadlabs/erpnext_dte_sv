@@ -251,7 +251,20 @@ def campos_de_documento(dt):
 	return {
 		dt: cadena(
 			dt,
-			[{**c, "no_copy": 1} for c in campos],
+			[
+				{**c, "no_copy": 1}
+				for c in [
+					*campos,
+					{
+						# Texto y no enlace: un enlace desde una factura validada impediría cancelar la reemplazada.
+						"fieldname": "dte_reemplaza_a",
+						"fieldtype": "Data",
+						"label": "Reemplaza a",
+						"read_only": 1,
+						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
+					},
+				]
+			],
 			depends_on="eval:doc.__dte_aplica || doc.dte",
 			# Abierta mientras falte un valor; plegada cuando están los cuatro.
 			collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "

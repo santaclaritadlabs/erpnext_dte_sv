@@ -4,7 +4,7 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos, emision, lectura
+from erpnext_dte_sv import datos, emision, lectura, retencion
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import factura, fe, formatos
@@ -180,7 +180,7 @@ def validar_documento(doc, method=None):
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	emision.poner_retencion(doc)
+	retencion.poner_retencion(doc)
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = fe.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))

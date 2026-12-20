@@ -31,6 +31,31 @@
   "establecimiento",
   "punto_de_venta",
   "validado_por",
+  "seccion_invalidacion",
+  "invalidar_hasta",
+  "fecha_evento_hasta",
+  "transmitir_invalidacion_hasta",
+  "columna_invalidacion",
+  "invalidado_por",
+  "invalidado_fuera",
+  "factura_sin_cancelar",
+  "seccion_evento_invalidacion",
+  "dte_invalidado",
+  "motivo_invalidacion",
+  "descripcion_invalidacion",
+  "reemplazo_tipo",
+  "factura_reemplazo",
+  "dte_reemplazo",
+  "columna_evento_invalidacion",
+  "solicita_nombre",
+  "solicita_tipo",
+  "solicita_numero",
+  "realiza_nombre",
+  "realiza_tipo",
+  "realiza_numero",
+  "transmitir_antes",
+  "contingencia_espera",
+  "sin_respuesta_desde",
   "seccion_contingencia",
   "contingencia",
   "evento",
@@ -77,7 +102,7 @@
    "fieldname": "estado",
    "fieldtype": "Select",
    "label": "Estado",
-   "options": "Pendiente\nTransmitiendo\nContingencia\nProcesado\nRechazado\nDescartado",
+   "options": "Pendiente\nTransmitiendo\nContingencia\nProcesado\nRechazado\nDescartado\nInvalidado",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
@@ -116,7 +141,7 @@
    "fieldname": "clase",
    "fieldtype": "Select",
    "label": "Clase de registro",
-   "options": "Documento\nEvento de Contingencia",
+   "options": "Documento\nEvento de Contingencia\nEvento de Invalidación",
    "default": "Documento",
    "read_only": 1,
    "in_standard_filter": 1
@@ -135,7 +160,7 @@
    "label": "Tipo de DTE",
    "options": "Tipo de documento MH",
    "read_only": 1,
-   "depends_on": "eval:doc.clase!='Evento de Contingencia'"
+   "depends_on": "eval:doc.clase=='Documento'"
   },
   {
    "fieldname": "ambiente",
@@ -256,6 +281,172 @@
    "label": "Validado por",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "seccion_invalidacion",
+   "fieldtype": "Section Break",
+   "label": "Invalidación",
+   "depends_on": "eval:doc.invalidar_hasta || doc.invalidado_por || doc.invalidado_fuera",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "invalidar_hasta",
+   "fieldtype": "Datetime",
+   "label": "Invalidar hasta",
+   "read_only": 1,
+   "description": "El más próximo de los dos plazos: hasta aquí se puede pedir la invalidación."
+  },
+  {
+   "fieldname": "fecha_evento_hasta",
+   "fieldtype": "Date",
+   "label": "Fecha del evento hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transmitir_invalidacion_hasta",
+   "fieldtype": "Datetime",
+   "label": "Transmitir invalidación hasta",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_invalidacion",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "invalidado_por",
+   "fieldtype": "Link",
+   "label": "Invalidado por",
+   "options": "DTE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invalidado_fuera",
+   "fieldtype": "Check",
+   "label": "Invalidado fuera del conector",
+   "read_only": 1,
+   "depends_on": "invalidado_fuera"
+  },
+  {
+   "fieldname": "factura_sin_cancelar",
+   "fieldtype": "Check",
+   "label": "Invalidado con la factura sin cancelar",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "depends_on": "factura_sin_cancelar"
+  },
+  {
+   "fieldname": "seccion_evento_invalidacion",
+   "fieldtype": "Section Break",
+   "label": "Evento de Invalidación",
+   "depends_on": "eval:doc.clase=='Evento de Invalidación'"
+  },
+  {
+   "fieldname": "dte_invalidado",
+   "fieldtype": "Link",
+   "label": "DTE invalidado",
+   "options": "DTE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "motivo_invalidacion",
+   "fieldtype": "Link",
+   "label": "Motivo de la invalidación",
+   "options": "Motivo de invalidacion MH",
+   "read_only": 1
+  },
+  {
+   "fieldname": "descripcion_invalidacion",
+   "fieldtype": "Small Text",
+   "label": "Descripción",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reemplazo_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de la factura de reemplazo",
+   "options": "DocType",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "factura_reemplazo",
+   "fieldtype": "Data",
+   "label": "Factura de reemplazo",
+   "read_only": 1,
+   "description": "Nombre de la factura de reemplazo. Va como texto: un enlace impediría borrar el borrador."
+  },
+  {
+   "fieldname": "dte_reemplazo",
+   "fieldtype": "Link",
+   "label": "DTE de reemplazo",
+   "options": "DTE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_evento_invalidacion",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "solicita_nombre",
+   "fieldtype": "Data",
+   "label": "Quién la solicita",
+   "read_only": 1,
+   "permlevel": 0
+  },
+  {
+   "fieldname": "solicita_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de documento de quien la solicita",
+   "options": "Tipo de documento de identificacion MH",
+   "read_only": 1
+  },
+  {
+   "fieldname": "solicita_numero",
+   "fieldtype": "Data",
+   "label": "Documento de quien la solicita",
+   "read_only": 1
+  },
+  {
+   "fieldname": "realiza_nombre",
+   "fieldtype": "Data",
+   "label": "Quién la realiza",
+   "read_only": 1
+  },
+  {
+   "fieldname": "realiza_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de documento de quien la realiza",
+   "options": "Tipo de documento de identificacion MH",
+   "read_only": 1
+  },
+  {
+   "fieldname": "realiza_numero",
+   "fieldtype": "Data",
+   "label": "Documento de quien la realiza",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transmitir_antes",
+   "fieldtype": "Datetime",
+   "label": "Transmitir antes de (contingencia)",
+   "read_only": 1,
+   "depends_on": "transmitir_antes"
+  },
+  {
+   "fieldname": "contingencia_espera",
+   "fieldtype": "Link",
+   "label": "Contingencia que la detuvo",
+   "options": "Contingencia DTE",
+   "read_only": 1,
+   "depends_on": "contingencia_espera"
+  },
+  {
+   "fieldname": "sin_respuesta_desde",
+   "fieldtype": "Datetime",
+   "label": "Sin respuesta del MH desde",
+   "read_only": 1,
+   "hidden": 0,
+   "depends_on": "sin_respuesta_desde"
   },
   {
    "fieldname": "seccion_contingencia",
@@ -479,7 +670,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-19 18:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",
