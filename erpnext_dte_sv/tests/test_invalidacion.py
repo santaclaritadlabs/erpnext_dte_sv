@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import quopri
 from unittest.mock import patch
 
 import frappe
@@ -234,7 +235,19 @@ class TestInvalidacion(PruebaFactura):
 			# Ya reemplaza a otra: no aparece más en la lista ni se puede elegir otra vez.
 			self.assertEqual(invalidacion.facturas_de_reemplazo(b.dte), [])
 			invalidacion_envio.transmitir(codigo)
-		self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
+			self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
+			numero_b = frappe.db.get_value("DTE", b.dte, "numero_control")
+			entrega.generar_y_entregar(codigo)
+			self.assertIn(numero_b, self.correo(codigo))
+			# Si la factura de reemplazo es de otro cliente de ERPNext, el correo no la menciona.
+			frappe.db.set_value("Sales Invoice", b.name, "customer", "_Test Customer 1")
+			frappe.db.commit()
+			entrega.reenviar(codigo)
+		self.assertNotIn(numero_b, self.correo(codigo))
+
+	def correo(self, codigo):
+		cola = frappe.get_doc("Email Queue", frappe.db.get_value("DTE", codigo, "correo_cola"))
+		return quopri.decodestring(cola.message.encode()).decode("utf-8", "replace")
 
 	def test_rechazo_se_corrige_con_el_mismo_codigo(self):
 		simulador = SimuladorMH()

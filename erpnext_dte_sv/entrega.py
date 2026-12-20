@@ -198,9 +198,16 @@ def _correo_de_invalidacion(dte, archivo, empresa):
 	"""(asunto, cuerpo) del correo que avisa al receptor que su DTE ya no vale (ESP-009, «Con el sello»)."""
 	doc = archivo["documento"]
 	b = dte.dte_reemplazo and frappe.db.get_value(
-		DT, dte.dte_reemplazo, ["numero_control", "fecha_emision", "receptor"], as_dict=True
+		DT,
+		dte.dte_reemplazo,
+		["numero_control", "fecha_emision", "documento_tipo", "documento"],
+		as_dict=True,
 	)
-	mismo_cliente = b and b.receptor == frappe.db.get_value(DT, dte.dte_invalidado, "receptor")
+	a = frappe.db.get_value(DT, dte.dte_invalidado, ["documento_tipo", "documento"], as_dict=True)
+	# El mismo cliente de ERPNext (su código, no el nombre): al cliente no se le muestra la factura de otro.
+	mismo_cliente = b and frappe.db.get_value(
+		b.documento_tipo, b.documento, "customer"
+	) == frappe.db.get_value(a.documento_tipo, a.documento, "customer")
 	reemplazo = (b.numero_control, str(b.fecha_emision)) if mismo_cliente else None
 	cuerpo = representacion.entorno.get_template("correo_invalidacion.html").render(
 		{
