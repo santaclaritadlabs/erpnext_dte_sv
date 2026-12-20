@@ -81,6 +81,13 @@ def test_reglas_resumen():
 		assert f"resumen.{campo}" in rutas(d), campo
 
 
+def test_reglas_iva_con_descuento_de_la_factura():
+	"""El IVA del descuento de la factura se resta con la tasa exacta (13/113): con un descuento grande, otra tasa se nota."""
+	d = doc([l(11300)], descuento=D("1130"), porcentaje=10)
+	assert d["resumen"]["descuGravada"] == D("1130.00")
+	assert "resumen.totalIva" not in rutas(d)
+
+
 def test_reglas_pagos():
 	d = doc([l(113)], cobros=[("01", D(100), None)])
 	assert "resumen.pagos" in rutas(d)

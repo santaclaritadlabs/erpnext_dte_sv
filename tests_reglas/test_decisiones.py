@@ -32,6 +32,8 @@ def test_la_correccion_conserva_el_codigo():
 	for campo, otro in (("tipo_dte", "03"), ("establecimiento", "M002"), ("punto_de_venta", "P002"), ("ano", 2027)):
 		assert not respuesta.conserva_codigo(rechazado, {**correccion, campo: otro}, AHORA), campo
 	assert not respuesta.conserva_codigo({**rechazado, "codigo_msg": "004"}, correccion, AHORA)
+	ya_existe = {**rechazado, "descripcion_msg": "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"}
+	assert not respuesta.conserva_codigo(ya_existe, correccion, AHORA)
 
 
 def test_efecto_de_una_venta_en_el_cierre_de_caja():
