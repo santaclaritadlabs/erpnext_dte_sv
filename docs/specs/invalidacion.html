@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: invalidación · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-009</p>
+<h1>Invalidación</h1>
+<p class="nota"><strong>Versión 1.0, del 20 de diciembre de 2026.</strong> Es la quinta parte del conector que se construye. Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005), la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006), la <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007) y los <a href="reintentos-y-contingencia.html">reintentos y la contingencia</a> (ESP-008). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Con esta parte, una factura con DTE sellado que tiene un error, o cuya venta se deshizo, se deja sin efecto ante el MH con un Evento de Invalidación. El administrador DTE pulsa «Invalidar DTE», elige el motivo y, si hace falta, la factura que la reemplaza. El conector revisa los plazos, arma y firma el evento, lo transmite, guarda el sello, marca el DTE como Invalidado, cancela la factura en ERPNext y entrega el evento sellado al cliente. Si el MH no responde o hay una contingencia, la invalidación espera en cola y sale en cuanto se puede, dentro de plazo.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-005, RF-007, RF-012 (representación gráfica del evento), RF-013, RF-014, RF-016 (plazos de invalidación de la factura), RF-021 (invalidar una factura sin receptor identificado), RF-024, RF-120 a RF-124, RF-136 (invalidaciones en cola durante una contingencia), RNF-004, RNF-023, RNF-051, RNF-052, RNF-097, RNF-098.</dd>
+<dt>Se basa en</dt><dd><a href="app-y-configuracion.html">ESP-005</a> (Emisor DTE, establecimientos, puntos de venta, rol Administrador DTE), <a href="firma-y-autenticacion.html">ESP-006</a> (firma, token, bloqueo por credenciales, sitio autorizado), <a href="factura-punta-a-punta.html">ESP-007</a> (registro DTE, trabajo de emisión, archivos, bitácora, representación gráfica, entrega, avisos, corrección de un rechazo), <a href="reintentos-y-contingencia.html">ESP-008</a> (definición de «sin respuesta», rechazo por repetido, registro Contingencia DTE y su fin, revisión periódica), la secuencia de <a href="../04-secuencias/invalidacion.html">invalidación</a> y las pruebas en el MH de <a href="pruebas-ambiente-mh.html">ESP-001</a>.</dd>
+<dt>Fuentes del MH</dt><dd>Normativa de Cumplimiento v2.0 (NCT) 6, 9.2, 9 cuadro 5, 10, 10.1, 11, 13.1 (cuadro 6, 13.1.1, 13.1.1.1, 13.1.1.2, 13.1.2), 13.3.2.2, Anexo III (estructura del evento, columna de representación gráfica) y Anexo V (validaciones, campos 9 a 11 y 43 a 55 y 110 a 117); Manual Tecnológico v2.0 (MT) 4.3.1 (consulta) y 4.5 (servicio de invalidación); Manual Funcional v2.0, revisión del 4 de noviembre de 2026 (MF), VII; esquema <code>invalidacion-schema-v3.json</code>; Catálogos v1.1 (CAT-022 tipo de documento de identificación, CAT-024 motivo del evento).</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>PMH-10, 11, 12, 14, 15, 16 y 29 a 35, el 19/12/2026 (ver <a href="#verificado">Verificado en el ambiente de pruebas del MH</a>). Falta el borde exacto del límite de tres meses.</dd>
+<dt>Verificado en ERPNext</dt><dd>Cuándo ERPNext no deja cancelar la factura invalidada (entre otros casos: caja cerrada, devolución, nota de entrega, pedido cerrado, pago, cuentas o períodos cerrados, inventario congelado y permisos) y el ensayo de cancelación con vuelta atrás, en un bench de ERPNext 16.64.0 y Frappe 16.67.1 el 19/12/2026 (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>).</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16, como las partes anteriores.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: en el ambiente de pruebas, una factura sellada se invalida por rescisión y otra por error con su reemplazo; las dos quedan Invalidadas con sello, sus facturas canceladas en ERPNext y el cliente recibe el evento; una invalidación pedida durante una contingencia sale sola al terminar la contingencia.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte</th></tr></thead>
+<tbody>
+<tr><td>Invalidar una Factura Electrónica (01) sellada con los tres motivos del CAT-024: error en la información, rescisión de la operación y otro (que incluye el cambio de bienes o servicios). Un evento por DTE (MF VII).</td><td>Invalidar los demás tipos y los eventos (CCFE, NCE, NDE, NRE, CRE, CLE, DCLE, CDE, FEXE, FSEE, Evento de Retorno y Evento de Operaciones Especiales): llega con cada tipo (parte f). Sus plazos se cuentan en días hábiles y las fuentes no coinciden (RF-122); ver <a href="#otros-tipos">Otros tipos</a>.</td></tr>
+<tr><td>El botón «Invalidar DTE», propio y separado de la nota de crédito y del retorno, visible solo cuando la invalidación procede (RNF-098).</td><td>Los botones «Nota de crédito» y «Retorno»: llegan con esos documentos (parte f).</td></tr>
+<tr><td>Los dos plazos de la factura: fecha del evento frente a la fecha de emisión del DTE, y fecha de transmisión frente a la del sello (MF VII), con los dos años de las facturas de medicamentos (NCT cuadro 6, fila 3).</td><td>—</td></tr>
+<tr><td>El orden que pide el MH: con motivo error u otro, la factura que reemplaza a la invalidada se emite y se sella antes del evento (NCT 13.1.1).</td><td>—</td></tr>
+<tr><td>Envío, respuesta, evento sin respuesta y evento rechazado; corrección con el mismo código de generación (NCT 10).</td><td>—</td></tr>
+<tr><td>Invalidaciones en cola: mientras hay una contingencia Activa y mientras el DTE o su reemplazo esperan su sello en un lote, con el plazo de 24 horas desde el fin de la contingencia (NCT 9, cuadro 5; RF-136).</td><td>—</td></tr>
+<tr><td>Al sellarse el evento: DTE Invalidado, factura cancelada en ERPNext, representación gráfica del evento, entrega al cliente por correo o impresa, archivos con hash y copia externa, bitácora.</td><td>Entrega por WhatsApp Business o enlace de descarga (parte posterior), como en ESP-007.</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción.</strong> El ambiente Producción se usa cuando estén construidos también los demás tipos de DTE y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>El mapa sigue una invalidación por error. Ejemplo: el 18/12/2026 una cajera emitió la factura A a nombre de «Juan Pérez» y el cliente era «Juana Pérez». El 19/12 el administrador DTE pulsa «Invalidar DTE» en la factura A, elige «1 · Error en la información», escribe el motivo y pulsa «Crear la factura de reemplazo». El conector abre una factura nueva, B, copiada de A; el administrador corrige el nombre y la valida, y el DTE de B se sella en segundos. Con ese sello, el conector transmite la invalidación de A, el MH lo sella, el DTE de A pasa a Invalidado, la factura A se cancela en ERPNext y la clienta recibe el evento por correo. Cada caja del mapa lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. El administrador pulsa «Invalidar DTE» en una factura con DTE sellado"] --> B["2. Elige el motivo y quién lo solicita; si es error o renegociación, crea o elige la factura de reemplazo"]
+  B --> C{"3. ¿Hay que esperar algo?"}
+  C -- "No" --> E["5. El conector arma, firma y transmite el evento"]
+  C -- "Sí: contingencia, la factura de reemplazo o un sello pendiente" --> D["4. La invalidación espera en cola y sale sola"]
+  D --> E
+  E --> F{"6. ¿Qué respondió el MH?"}
+  F -- "Sello" --> G["7. DTE Invalidado, factura cancelada en ERPNext, evento entregado al cliente"]
+  F -- "Rechazo" --> H["El administrador corrige y la envía de nuevo, o la descarta"]
+  F -- "Nada" --> I["El conector confirma y reenvía, sin contingencia"]
+  click A "#cuando"
+  click B "#cuadro"
+  click C "#cola"
+  click D "#cola"
+  click E "#evento"
+  click F "#respuesta"
+  click G "#resultado"
+  click H "#respuesta"
+  click I "#sin-respuesta"
+</pre>
+<p>Los plazos están en <a href="#plazos">Los dos plazos</a>. Cada paso queda anotado en la bitácora.</p>
+
+<h2 id="verificado">Verificado en el ambiente de pruebas del MH</h2>
+<p>Pruebas hechas el 19/12/2026 (hora de El Salvador) con facturas del emisor de prueba: la mayoría entre las 06:36 y las 06:39, PMH-12 con la factura antigua a las 10:24, y PMH-34 y 35 entre las 11:45 y las 11:46. Cada evento se validó contra <code>invalidacion-schema-v3.json</code> antes de enviarlo.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envió</th><th>Respuesta del MH</th><th>Qué decide en esta especificación</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-29</td><td>Factura A, motivo 2 (rescisión), sin reemplazo, con el esquema v3, <code>version</code> 3 e <code>idEnvio</code> entero, como dice el MT 4.5.</td><td>PROCESADO 001 «Invalidación Recibida y Procesada», con sello.</td><td>La forma de <a href="#evento">El evento</a> queda confirmada.</td></tr>
+<tr><td class="c">PMH-10</td><td>Consulta de A con consultadte después de invalidarla.</td><td>PROCESADO 001 «RECIBIDO» con el sello de la factura, sin mención de la invalidación. Con el código del evento, 999.</td><td>La consulta no sirve para confirmar un evento sin respuesta (ver <a href="#sin-respuesta">Evento sin respuesta</a>).</td></tr>
+<tr><td class="c">PMH-11</td><td>El mismo evento firmado de PMH-29, otra vez.</td><td>RECHAZADO 004 «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR», sin observaciones. No devuelve el sello del primer envío.</td><td>Un 004 en el reenvío de un evento sin respuesta = el MH ya lo tenía (ver <a href="#respuesta">Respuesta del MH</a>).</td></tr>
+<tr><td class="c">PMH-11b</td><td>Otro evento, con otro código, sobre A ya invalidada.</td><td>RECHAZADO 015 «DOCUMENTO SE ENCUENTRA INVALIDADO».</td><td>015 en el primer envío = el DTE lo invalidó otro evento (DTE-INV-08).</td></tr>
+<tr><td class="c">PMH-30</td><td>Factura C, motivo 1, primero con un reemplazo que el MH no tiene y después con la factura D sellada como reemplazo.</td><td>Sin reemplazo en el MH: RECHAZADO 014 «[documento.codigoGeneracionR] NO EXISTE UN REGISTRO CON ESTE DATO» (no el 112 de la tabla del MT). Con D: PROCESADO 001.</td><td>Confirma <a href="#reemplazo">El reemplazo primero</a>.</td></tr>
+<tr><td class="c">PMH-12</td><td>Fecha del evento igual a la de emisión; fecha del evento anterior a la de emisión; factura de 4 días.</td><td>Igual: PROCESADO. Anterior: RECHAZADO 018 «[documento.fecEmi] FECHA FUERA DE PLAZO PERMITIDO». De 4 días: PROCESADO.</td><td>Límite de tres meses, probado el 19/12/2026 con una factura de prueba emitida y sellada el 06/08/2026: fecha del evento de hoy, del 07/11/2026 (un día después de los tres meses desde la emisión) y del 06/11/2026 (dentro del plazo 1, pero transmitida más de tres meses después del sello): las tres, RECHAZADO 018 «[documento.fecEmi] FECHA FUERA DE PLAZO PERMITIDO». El MH sí aplica el plazo 2, y responde lo mismo para los dos plazos y para una fecha anterior a la emisión: la respuesta no dice cuál falló. No se probó el borde exacto (si el último día cuenta).</td></tr>
+<tr><td class="c">PMH-31</td><td>Evento con hora una hora antes del envío; evento con fecha de ayer enviado hoy; evento con hora anterior a la de emisión del mismo día.</td><td>Los tres PROCESADO. El MH compara la fecha, no la hora.</td><td>Confirma D1: la fecha y hora del evento son las de la solicitud.</td></tr>
+<tr><td class="c">PMH-32</td><td>Evento con el número de control de otra factura; después el mismo evento corregido, con el mismo código de generación.</td><td>RECHAZADO 027 «[documento.numeroControl] DATO NO COINCIDE CON DTE»; el corregido, PROCESADO.</td><td>La corrección conserva el código (ver <a href="#respuesta">Respuesta del MH</a>).</td></tr>
+<tr><td class="c">PMH-34</td><td>Factura A a una persona identificada con DUI, correo y teléfono; factura B al mismo cliente como reemplazo. Invalidación de A con motivo 3, el reemplazo B y los datos del receptor copiados de A; quien solicita, otra persona. Variante: otra factura C invalidada con motivo 3 y <code>codigoGeneracionR</code> null.</td><td>Con B: PROCESADO 001, con sello. Sin reemplazo: RECHAZADO 096 «DOCUMENTO NO CUMPLE CON NORMATIVA DE CUMPLIMIENTO», con la observación «#/documento/codigoGeneracionR contiene un valor inválido» (no el 014 de PMH-30): lo rechaza el validador de esquema del MH. Nuestra copia de <code>invalidacion-schema-v3.json</code> no exige el reemplazo y dejó pasar el evento.</td><td>El motivo 3 funciona igual que el 1. El conector exige el reemplazo con motivo 1 y 3 por su cuenta (DTE-INV-02), porque el esquema publicado no lo hace (ver <a href="#evento">El evento</a>). Un 096 se trata como cualquier rechazo.</td></tr>
+<tr><td class="c">PMH-35</td><td>Factura D a una empresa identificada con NIT. Invalidación con motivo 2 y el número de documento del receptor con un dígito distinto; después, con un evento nuevo, el número correcto y otro nombre de la empresa.</td><td>Número distinto: RECHAZADO 027 «[documento.numDocumento] DATO NO COINCIDE CON DTE». Nombre distinto: PROCESADO 001, con sello. Después de las dos invalidaciones, consultadte sigue mostrando A y D como PROCESADO, sin la invalidación (igual que PMH-10).</td><td>El MH compara el número de documento del receptor, no el nombre (no se probaron teléfono, correo ni tipo de documento). El conector copia todos los datos del receptor del documento firmado, así que ninguno puede diferir.</td></tr>
+<tr><td class="c">PMH-16</td><td>Invalidación de una factura de contingencia antes de su lote.</td><td>RECHAZADO 014 «[documento] NO EXISTE UN REGISTRO CON ESTE DATO» (no el 033 «sin sello»).</td><td>El conector no usa ese camino: espera el sello (NCT 13.1.1).</td></tr>
+<tr><td class="c">PMH-14</td><td>La misma factura con su evento de contingencia y su lote, e invalidada al tener sello, 36 horas después de emitida.</td><td>PROCESADO 001.</td><td>Confirma <a href="#cola">En cola</a>.</td></tr>
+<tr><td class="c">PMH-15</td><td>Contingencia con fin declarado hace 25 horas: evento, lote e invalidación.</td><td>El evento de contingencia entró RECIBIDO con la observación «EVENTO CONTINGENCIA FUERA DE PLAZO PERMITIDO»; el lote, PROCESADO; la invalidación, PROCESADO 001.</td><td>El MH no aplica las 24 horas a la invalidación. Confirma D3.</td></tr>
+<tr><td class="c">PMH-33</td><td>Consulta pública de A, en la dirección del código QR.</td><td>«Estado del DTE: Invalidado … no es deducible fiscalmente». La página necesita JavaScript.</td><td>El código QR de la representación gráfica lleva a la consulta pública del DTE invalidado.</td></tr>
+</tbody>
+</table>
+<p>Falta probar en el MH: el borde exacto del límite de tres meses (si el último día cuenta; PMH-12). Se hará con facturas de prueba, todas con motivo 2:</p>
+<ul>
+<li>16/03/2027: una factura emitida y sellada el 16/12/2026. Es el último día de los dos plazos: se espera PROCESADO.</li>
+<li>17/03/2027: otra factura emitida y sellada el 16/12/2026, con los dos plazos vencidos: se espera 018.</li>
+<li>17/03/2027: una factura emitida el 16/12/2026 y sellada el 18/12/2026, que separa los dos plazos. Con 018, el MH aplica el plazo desde la emisión (plazo 1); con PROCESADO, solo el plazo desde el sello (plazo 2).</li>
+<li>17/03/2027: una factura emitida el 17/12/2026 y sellada el 18/12/2026, en el último día del plazo 1: se espera PROCESADO.</li>
+</ul>
+<p>Los demás tipos de DTE van con la parte f.</p>
+
+<h2 id="cuando">Cuándo se puede invalidar</h2>
+<p>Invalidar deja sin efecto un DTE sellado, como si no hubiera existido; no es un ajuste (NCT 13.1.2). El DTE no desaparece del MH: queda con estado «INVALIDADO» en la consulta pública (MF VII). Por eso el botón «Invalidar DTE» aparece en la factura y en el registro DTE solo cuando se cumple todo esto, y en cualquier otro caso no aparece (RNF-098):</p>
+<p><strong>Invalidar o retornar.</strong> La invalidación y el Evento de Retorno sirven para cosas distintas. Se invalida una factura en tres casos: por un error en los datos que no afecta la operación, por ejemplo el nombre del cliente o un precio distinto del convenido (Código Tributario, art. 119-E, inciso 1; NCT 13.1.1.2); cuando se rescinde totalmente la operación, es decir, el negocio se deshace; y cuando la operación se modifica por una nueva negociación con el cliente, por ejemplo una rebaja del precio, otra cantidad o el cambio por otro producto (NCT 13.1, cuadro 6, fila 2; art. 119-E, inciso 2). El Evento de Retorno, en cambio, reporta que algo vuelve sin que cambie lo negociado: el cliente devuelve bienes que se le entregaron, se le reembolsa por defectos ocultos, se recuperan depósitos de envases (NCT 13.3, cuadro 8). La factura sigue vigente con su retorno, aunque el retorno cubra su valor total (NCT 13.3.2.2), y el retorno no puede ser un descuento (NCT 13.3.1). Ejemplos con una factura de dos sillas:</p>
+<table>
+<thead><tr><th>Qué pasa</th><th>Qué corresponde</th></tr></thead>
+<tbody>
+<tr><td class="c">Se escribió mal el nombre del cliente</td><td>Factura nueva correcta e invalidación con motivo 1.</td></tr>
+<tr><td>El cliente y la empresa dejan sin efecto la venta, por ejemplo se cancela antes de entregar</td><td>Invalidación con motivo 2, sin reemplazo.</td></tr>
+<tr><td>Se renegocia: una silla en lugar de dos, un precio menor, o una mesa en lugar de las sillas</td><td>Factura nueva por lo renegociado e invalidación con motivo 3.</td></tr>
+<tr><td>El cliente devuelve una silla, o las dos, por un defecto o porque no la quiso, y se le reembolsa</td><td>Evento de Retorno por lo devuelto; la factura sigue vigente. No se invalida. Llega en la parte f; hasta entonces el conector no tiene camino para esta devolución.</td></tr>
+</tbody>
+</table>
+<p>El conector no puede saber la causa real: la elige quien pide la invalidación, con la ayuda del motivo (ver <a href="#cuadro">El cuadro</a>). El Manual Funcional mezcla los dos casos: cuenta «por devolución de los bienes» entre las razones para invalidar y su ejemplo de rescisión es un cliente que devuelve dos sillas y pide su dinero (MF VII); esta especificación sigue la Normativa (D4, decidido), y la diferencia va en la consulta por escrito al MH. Pasados los tres meses no hay invalidación ni retorno de la factura (salvo las facturas de medicamentos, ver <a href="#medicamentos">dos años</a>).</p>
+<table>
+<thead><tr><th>Condición</th><th>Qué se exige</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td class="c">Quién</td><td>La persona tiene el rol Administrador DTE o System Manager, y además permiso de cancelar la factura en ERPNext (de fábrica, el rol Accounts Manager).</td><td>Decisión del proyecto (RNF-051): invalidar es operación del administrador DTE, y el System Manager puede todo lo que puede el administrador DTE. Invalidar termina cancelando la factura con los permisos de quien la pide (D5), así que una acción que la persona no puede completar no se le ofrece. Por eso el administrador DTE debe tener también Accounts Manager.</td></tr>
+<tr><td class="c">ERPNext deja cancelar</td><td>El ensayo de cancelación pasa (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>).</td><td>Si ERPNext no dejaría cancelar la factura, la invalidación no se ofrece: primero se resuelve lo que la bloquea, en el orden de los pasos del caso.</td></tr>
+<tr><td class="c">Tipo</td><td>El DTE es una Factura Electrónica (01).</td><td>Es el único tipo que emite el conector. Los demás llegan con la parte f.</td></tr>
+<tr><td class="c">Estado</td><td>El DTE está Procesado, o en Contingencia (todavía sin sello; la invalidación espera su sello, ver <a href="#cola">En cola</a>).</td><td>Solo se invalida un documento con sello (NCT 13.1.1). Un DTE de contingencia no se puede dejar de transmitir ni cancelar (ESP-008), así que la única forma de dejarlo sin efecto es esperar su sello e invalidarlo.</td></tr>
+<tr><td class="c">Sin otra invalidación</td><td>El DTE no tiene otra invalidación Pendiente, Transmitiendo o Rechazada sin descartar.</td><td>Un evento por DTE (MF VII).</td></tr>
+<tr><td class="c">Plazo</td><td>Hoy está dentro del campo «Invalidar hasta» del DTE (ver <a href="#plazos">Los dos plazos</a>).</td><td>Fuera de plazo el MH no da sello y el DTE conserva su validez (MF VII).</td></tr>
+<tr><td class="c">Sin devolución</td><td>La factura no tiene una devolución (Sales Invoice de devolución) validada.</td><td>Una devolución validada en ERPNext ya registró la operación de otra forma (en la parte f, con un Evento de Retorno), y el MH no deja invalidar un DTE con un retorno vigente (Anexo V, campo 44). Además, ERPNext no deja cancelar la factura (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>).</td></tr>
+<tr><td class="c">Sitio</td><td>El sitio es el autorizado del emisor (ESP-006).</td><td>Una copia del sitio no firma.</td></tr>
+</tbody>
+</table>
+<p>Si el plazo venció, la sección «Facturación electrónica (MH)» de la factura dice: «El plazo para invalidar este DTE venció el 12/01/2027.» Si se intenta invalidar por la API sin cumplir una condición, el conector responde con el código de la tabla de <a href="#avisos">Avisos y códigos</a> y no registra nada. Cuando existan el Evento de Retorno y las notas (parte f), se agrega una condición: el DTE no tiene un retorno vigente (MF VII, nota 3 de la factura).</p>
+
+<h2 id="plazos">Los dos plazos</h2>
+<p>El MH valida dos plazos distintos, y los dos deben cumplirse (MF VII):</p>
+<table>
+<thead><tr><th>N.º</th><th>Plazo</th><th>Qué compara el MH</th><th>Para la factura (FE)</th><th>Fuente</th></tr></thead>
+<tbody>
+<tr><td class="c">1</td><td>Fecha del evento</td><td>La fecha del evento de invalidación con la fecha de emisión (<code>fecEmi</code>) del DTE.</td><td>Desde la fecha de emisión hasta tres meses después. Ejemplo del MF: factura del 09/01/2026, fecha del evento del 09/01/2026 al 09/04/2026.</td><td>MF VII, p. 11 y 12; Anexo V, campo 9, regla 5; NCT 13.1.1.1.</td></tr>
+<tr><td class="c">2</td><td>Transmisión</td><td>El momento en que se transmite el evento con el momento del sello del DTE.</td><td>Hasta tres meses desde el sello, hasta las 23:59:59 de ese día. Ejemplo del MF: sello del 11/11/2025 a las 07:30, envío hasta el 11/02/2026 a las 23:59:59.</td><td>MF VII, p. 10; NCT 13.1, cuadro 6, fila 2; Anexo V, campo 9, regla 6, y campo 47, regla 5.</td></tr>
+</tbody>
+</table>
+<p id="medicamentos"><strong>Facturas de medicamentos: dos años.</strong> La NCT 13.1, cuadro 6, fila 3, da dos años desde el sello para invalidar una factura «cuando se rescinda totalmente la venta de medicamentos y especialidades farmacéuticas perecederos para uso y consumo humano o se afecten las operaciones realizadas». El MH la reconoce por la actividad económica del emisor que lleva el DTE: el Anexo V, campo 9, regla 7, admite la transmisión hasta dos años después del sello si el campo «Código de Actividad Económica (emisor)» del DTE es 21001, 21008, 46482, 46484, 46491 o 47721. El conector aplica esa misma regla: si el <code>codActividad</code> del emisor en el JSON firmado del DTE es uno de esos códigos, «Transmitir invalidación hasta» es dos años desde el sello en lugar de tres meses (misma forma de contar). Los seis códigos están en la tabla de plazos de «Formato del MH», que se puede ver pero no editar (RNF-097). Ejemplo: una farmacia con actividad 47721 que vendió con sello el 15/01/2027 puede transmitir la invalidación hasta el 15/01/2029 a las 23:59:59.</p>
+<p><strong>La duda que queda con los medicamentos.</strong> El plazo de dos años es para <em>transmitir</em> el evento (plazo 2). Las fuentes no dicen qué pasa con la <em>fecha del evento</em> (plazo 1), que la regla 5 del Anexo V, campo 9, limita a tres meses desde la emisión, sin excepción para medicamentos (Normativa, Anexo V, p. 123; la regla 7, p. 124, amplía solo la transmisión). El MF VII tampoco la menciona para la invalidación, aunque para el Evento de Retorno sí admite la fecha del evento hasta dos años desde la fecha de generación. Un indicio de que la excepción sí cubre la fecha del evento: la regla 7 dice «podrá ingresar fecha de transmisión del evento», pero esa fecha no se ingresa en ningún campo (es el <code>fhProcesamiento</code> que pone el MH al recibir el evento); el único campo de fecha que el emisor ingresa es la fecha del evento (<code>identificacion.fecEmi</code>). Ejemplo: una farmacia emite una factura el 15/01/2027, sellada ese día, y pide invalidarla el 15/01/2028.</p>
+<ul>
+<li>Por el plazo 2 todavía está a tiempo: puede transmitir hasta el 15/01/2029.</li>
+<li>Por el plazo 1 la fecha del evento tendría que ser, como tarde, el 15/04/2027, y la fecha real de la solicitud es el 15/01/2028.</li>
+<li>Poner una fecha del evento anterior, como el 15/04/2027, no sirve: la NCT 13.1.2 pide declarar la invalidación en el período de esa fecha, y abril de 2027 ya está declarado y cerrado. Además, la fecha no sería la verdadera.</li>
+</ul>
+<p>El conector firma la fecha real de la solicitud (D1), en el ejemplo el 15/01/2028, y no la retrocede. Si el MH la acepta, la duda queda resuelta. Si la rechaza con 018 «FECHA FUERA DE PLAZO PERMITIDO» (el mismo código que da para el plazo 1, el plazo 2 y una fecha anterior a la emisión, según PMH-12), el evento queda Rechazado y la factura sigue vigente y sin cancelar, porque el conector solo la cancela después del sello (D2). El aviso DTE-INV-04 lo explica: «El MH rechazó por plazo (018) la invalidación de una factura de medicamentos con más de tres meses. La factura sigue vigente. Consulta al MH cómo invalidarla.» La pregunta va en la consulta por escrito al MH. No se puede probar con las credenciales de pruebas actuales, porque su emisor no tiene una de esas seis actividades.</p>
+<h3 id="tabla-plazos">Tabla de plazos por tipo de documento</h3>
+<p>Los plazos no se escriben en el código de cada tipo: viven en una tabla de reglas por tipo de documento que el conector consulta, y que la sección «Formato del MH» del Emisor DTE muestra sin poder editarse (RNF-097), para que el técnico o un auditor la revisen. La parte e llena las filas de la factura; la parte f llena las demás filas con los valores que confirmen sus pruebas en el MH y la consulta por escrito, sin cambiar las reglas de esta especificación. Así queda hoy, con las fuentes de cada valor:</p>
+<table>
+<thead><tr><th>Documento</th><th>Motivos que admite (CAT-024)</th><th>Fecha del evento</th><th>Transmitir el evento hasta</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td class="c">Factura (FE)</td><td>1, 2 y 3</td><td>Desde la fecha de emisión hasta tres meses después (Anexo V, campo 9, regla 5).</td><td>Tres meses desde el sello, hasta las 23:59:59 (NCT cuadro 6, fila 2).</td><td>Parte e.</td></tr>
+<tr><td>Factura (FE) de un emisor con actividad 21001, 21008, 46482, 46484, 46491 o 47721 en el DTE</td><td>1, 2 y 3</td><td>Como la fila anterior (ver <a href="#medicamentos">medicamentos</a>).</td><td>Dos años desde el sello (NCT cuadro 6, fila 3; Anexo V, campo 9, regla 7).</td><td>Parte e.</td></tr>
+<tr><td>FEXE y FSEE (la FEXE con la misma excepción de medicamentos)</td><td>1, 2 y 3</td><td>Como la factura.</td><td>Como la factura.</td><td>Parte f.</td></tr>
+<tr><td>CCFE, NRE, NCE, NDE, CLE, CRE, DCLE y CDE</td><td>1 y 2 (NCT cuadro 6, fila 1); sin reemplazo para NCE y CLE</td><td>La misma fecha de emisión (MF VII; Anexo V, campo 9, regla 4); la NCT 13.1.1 admite hasta el día siguiente.</td><td>Las fuentes no coinciden: décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 1; Anexo V, campo 9, regla 8), o 10 días hábiles desde la transmisión (ejemplo del MF VII); el Anexo V, campo 47, da otros plazos por tipo (RF-122).</td><td>Parte f, después de PMH-12 para esos tipos.</td></tr>
+<tr><td>Evento de Retorno y Evento de Operaciones Especiales</td><td>Por errores en su contenido (NCT cuadro 6, fila 4); sin reemplazo</td><td>La misma fecha del evento que se invalida (MF VII).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 4).</td><td>Parte f.</td></tr>
+</tbody>
+</table>
+<p>Los días hábiles se cuentan con una lista de asuetos de ERPNext que elige el Emisor DTE (RF-016; ver <a href="#calculo">Cómo se calcula cada plazo</a>). Una fila «Parte f» no se usa hasta que el conector emita ese tipo: el botón «Invalidar DTE» solo aparece en tipos con fila activa.</p>
+<h3 id="calculo">Cómo se calcula cada plazo</h3>
+<p>Reglas comunes a todos los plazos: las fechas y horas son de El Salvador (<code>America/El_Salvador</code>); la fecha del sello es la del <code>fhProcesamiento</code> que devolvió el MH al sellar el DTE, que ya viene en esa hora; y un plazo que vence un día dura hasta las 23:59:59 de ese día. El conector calcula las fechas una sola vez, al sellarse el DTE, y las guarda en el DTE; solo las recalcula si cambia la lista de asuetos (plazos en días hábiles).</p>
+<table>
+<thead><tr><th>Plazo</th><th>Desde</th><th>Cómo se cuenta</th><th>Ejemplos</th></tr></thead>
+<tbody>
+<tr><td>Tres meses para la fecha del evento (plazo 1; FE en la parte e)</td><td>La fecha de emisión del DTE (<code>fecEmi</code>).</td><td>El mismo día del mes, tres meses después. Si ese día no existe en ese mes, el último día del mes. La fecha del evento puede ser ese día.</td><td>Emitida el 09/01/2026: fecha del evento hasta el 09/04/2026 (MF VII). Emitida el 30/11/2025: hasta el 28/02/2026 (MF VII). Emitida el 31/08/2026: hasta el 30/11/2026.</td></tr>
+<tr><td>Tres meses para transmitir (plazo 2; FE en la parte e)</td><td>La fecha del sello del DTE.</td><td>Igual que el anterior, hasta las 23:59:59 de ese día.</td><td>Sello del 11/11/2025 a las 07:30: transmitir hasta el 11/02/2026 a las 23:59:59 (MF VII). PMH-12 confirmó que el MH rechaza con 018 un evento transmitido después.</td></tr>
+<tr><td>Dos años para transmitir (medicamentos; FE en la parte e, FEXE en la parte f)</td><td>La fecha del sello del DTE.</td><td>El mismo día y mes, dos años después; un 29 de febrero pasa al 28 de febrero. Hasta las 23:59:59.</td><td>Sello del 15/01/2027: hasta el 15/01/2029 a las 23:59:59. Sello del 29/02/2028: hasta el 28/02/2030 a las 23:59:59. La fecha del evento sigue el plazo 1 (ver <a href="#medicamentos">medicamentos</a>).</td></tr>
+<tr><td>Décimo día hábil del mes siguiente (parte f: CCFE, NRE, NCE, NDE, CLE, CRE, DCLE, CDE, ER y EOE)</td><td>El primer día del mes siguiente al del sello.</td><td>Desde el día 1 de ese mes se cuentan los días hábiles: de lunes a viernes, sin los días de la «Lista de asuetos del MH» del Emisor DTE. El décimo es el último día, hasta las 23:59:59. Si algún día del conteo cae fuera del período de esa lista, el conector cuenta solo sábados y domingos, lo que da una fecha igual o anterior a la real, y avisa (ver <a href="#otros-tipos">Otros tipos</a>).</td><td>Sello del 25/04/2026: mayo empieza en viernes 1, que es asueto; los días hábiles son 4, 5, 6, 7, 8, 11, 12, 13, 14 y 15, así que vence el 15/05/2026 a las 23:59:59, como en el MF VII. El otro ejemplo del MF (sello del 19/03/2026, vence el 20/04/2026) no sale con este conteo: con el jueves y el viernes santos (2 y 3 de abril) de asueto da el 16/04/2026, y aun con toda la Semana Santa, el 17/04/2026. La parte f lo confirma con PMH-12 para esos tipos antes de activar sus filas.</td></tr>
+</tbody>
+</table>
+<p><strong>«Invalidar hasta».</strong> Al sellarse un DTE, el conector guarda en él dos fechas: «Fecha del evento hasta» (plazo 1) y «Transmitir invalidación hasta» (plazo 2). El campo «Invalidar hasta», que la factura muestra, es el más próximo de los dos, a las 23:59:59: la persona tiene que pedir la invalidación dentro del plazo 1, porque la fecha del evento es la de su solicitud (ver D1), y el conector tiene que transmitirla dentro del plazo 2. Ejemplo: una factura emitida en contingencia el 10/10/2026 y sellada en su lote el 12/10/2026 a las 09:15 tiene «Fecha del evento hasta» 10/01/2027 y «Transmitir invalidación hasta» 12/01/2027 23:59:59, así que «Invalidar hasta» es el 10/01/2027 a las 23:59:59. Si alguien la pide el 10/01 durante una caída del MH, la invalidación espera en cola y puede salir hasta el 12/01.</p>
+<p><strong>El período en que se declara.</strong> La invalidación se declara en el período tributario de la fecha del evento, no en el del sello (NCT 13.1.2). El cuadro «Invalidar DTE» lo dice junto a la fecha. Ejemplo: una invalidación pedida el 31/12/2026 a las 23:40 y sellada el 01/01/2027 se declara en diciembre de 2026.</p>
+<p><strong>Plazos de una invalidación en cola por contingencia.</strong> Se suma un tercer plazo, de 24 horas desde el fin de la contingencia (NCT 9, cuadro 5). Está en <a href="#cola">En cola</a>.</p>
+
+<h2 id="cuadro">El cuadro «Invalidar DTE»</h2>
+<p>Al pulsar el botón, se abre un cuadro con estos campos. Cada uno sigue las cinco preguntas del RNF-090: quien invalida lo hace pocas veces al año y no recuerda los códigos del MH.</p>
+<table>
+<thead><tr><th>Campo</th><th>Cómo se llena</th><th>Ayuda y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE que se invalida</td><td>Solo lectura: número de control, fecha, cliente, total y sello. Y la frase «Se puede invalidar hasta el 10/01/2027».</td><td>—</td></tr>
+<tr><td class="c">Motivo de la invalidación</td><td>Lista del CAT-024, «código · nombre»: «1 · Error en la información del DTE», «2 · Rescindir la operación», «3 · Otro». Obligatorio, sin valor por omisión.</td><td>Ayuda bajo la lista: «1: un dato del DTE está mal (cliente, producto, fecha, precio); antes debes emitir la factura correcta. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay factura que la reemplace. 3: se renegoció la venta (otro precio, otra cantidad u otro producto); antes debes emitir la factura nueva con lo renegociado. Si el cliente devolvió lo que compró o se le reembolsó por un defecto, no se invalida: corresponde un Evento de Retorno.» Los nombres del catálogo se muestran como los escribe el MH; los de esta tabla son los del MF VII.</td></tr>
+<tr><td class="c">Descripción</td><td>Texto, obligatorio, de 1 a 200 caracteres.</td><td>Ayuda: «Qué dato está mal o qué pasó. Ejemplo: El nombre del cliente es Juana Pérez, no Juan Pérez. El MH lo lee en el evento.» El Anexo III (campo 111) lo pide siempre, aunque el esquema admite null.</td></tr>
+<tr><td class="c">Factura de reemplazo</td><td>Solo con motivo 1 o 3, y entonces obligatoria. Dos opciones: «Crear la factura de reemplazo» (la primera, para el caso normal) o «Elegir una factura ya emitida», con un enlace a una factura de la misma empresa y el mismo ambiente, con DTE, distinta de la que se invalida. Con motivo 2 no aparece.</td><td>Ayuda: «La factura correcta de esta venta. Con "Crear", el conector abre una copia de esta factura para que la corrijas y la valides; la invalidación sale sola cuando la nueva tenga sello.» Ver <a href="#reemplazo">El reemplazo primero</a>.</td></tr>
+<tr><td class="c">Quién la solicita</td><td>Nombre, tipo de documento (CAT-022) y número. Obligatorios y siempre editables: es la persona que pidió la invalidación (Anexo III, campos 115 a 117: «el nombre de la persona que solicita el evento»), que puede no ser el cliente registrado ni estar en ERPNext. El conector propone: si el receptor del DTE es una persona natural con documento, su nombre y documento; si es una empresa, su razón social y NIT, para que se reemplacen por los de quien hizo el pedido si fue una persona concreta; si el DTE no trae receptor (cliente genérico), vacíos y «13 · DUI». Lo escrito queda solo en el evento: no cambia el cliente.</td><td>Ayuda: «Quién pidió la invalidación. Si fue el cliente en persona, sus datos; si fue alguien en nombre del cliente (por ejemplo, su encargado de compras), los de esa persona; si tu empresa encontró el error, los de quien lo pidió dentro de tu empresa (por ejemplo, el contador).» Ejemplo: factura a «Distribuidora El Sol, S.A. de C.V.»; llega a la tienda su empleada María López con su DUI a pedir que se anule: se borra la propuesta y se escribe «María López», «13 · DUI» y su número. Validación del número como en ESP-008: DUI de 9 números sin guion, NIT de 14 números, otros hasta 20 caracteres (esquema).</td></tr>
+<tr><td class="c">Quién la realiza</td><td>Nombre, tipo y número de documento de la persona que invalida. Se llenan desde la tabla «Responsables de invalidación» del Emisor DTE, por el usuario que pulsa el botón. Si el usuario no está en la tabla, se escriben y se agregan a la tabla al confirmar.</td><td>Ayuda: «Tus datos como responsable del evento ante el MH.» La misma validación del número.</td></tr>
+<tr><td class="c">Fecha y hora del evento</td><td>Solo lectura: el momento en que se pulsa «Invalidar» (ver D1).</td><td>Texto: «La invalidación se declara en el período de esta fecha (diciembre de 2026).»</td></tr>
+</tbody>
+</table>
+<p>Abajo del cuadro, antes del botón «Invalidar», una frase dice lo que va a pasar, sin margen de duda: «Se enviará al MH la invalidación del DTE DTE-01-M001P001-000000000000123. Con el sello del MH, este DTE pierde su validez y la factura ACC-SINV-2026-00123 se cancela en ERPNext. Una invalidación sellada no se puede deshacer.»</p>
+<p>La factura de un cliente genérico, sin documento de identificación (ESP-007), se invalida igual: el evento lleva en null los datos del receptor que el DTE trae en null, y los de quien solicita y quien realiza siempre llenos (NCT 13.1.1.1; RF-021; MF VII).</p>
+
+<h2 id="reemplazo">El reemplazo primero</h2>
+<p><strong>Por qué existe.</strong> Cuando se invalida por error (motivo 1) o por renegociación (motivo 3), la venta sigue existiendo: solo estaba mal documentada. Por eso el MH pide que el evento diga cuál factura la documenta ahora bien, la <em>factura de reemplazo</em>, con su código de generación (campo <code>codigoGeneracionR</code>), y exige que esa factura ya tenga su sello cuando llega el evento (Anexo V, campo 48, reglas 1 y 2: «Deberá ingresar el Código de Generación del nuevo DTE que reemplace al documento invalidado cuando el campo "Tipo de Invalidación" contenga el código 1 o 3» y «El DTE que reemplaza debe haber obtenido previamente Sello de Recepción»; NCT 13.1.1; MF VII). PMH-30 lo confirmó: con un reemplazo que el MH no tiene, rechaza con 014. Con motivo 2 (rescisión) la venta se deshizo, no hay reemplazo y ese campo va en null (campo 48, regla 4).</p>
+<p><strong>Palabras.</strong> En esta especificación, «invalidar» es solo enviar al MH el evento de invalidación de un DTE sellado; «cancelar» es la acción de ERPNext sobre la factura. La «factura de reemplazo» (B) es la factura correcta que documenta la venta en lugar de la factura invalidada (A).</p>
+<p><strong>El orden, guiado por el conector.</strong> La persona empieza siempre por la factura equivocada, A, y el conector la lleva por los pasos en el orden que exige el MH:</p>
+<ol>
+<li>En A pulsa «Invalidar DTE» y, en el cuadro, elige el motivo. Con «2 · Rescindir la operación» (la venta se deshizo por completo) no hay factura de reemplazo: la invalidación sale en cuanto se confirma.</li>
+<li>Con motivo 1 o 3 elige «Crear la factura de reemplazo» y confirma. El conector guarda la solicitud de invalidación de A (con su fecha y hora, D1) en espera, «Esperando la factura de reemplazo», crea una factura nueva en borrador copiada de A, con fecha de hoy y el campo «Reemplaza a» = A, y la abre.</li>
+<li>La persona corrige en B lo que estaba mal (el nombre, el precio, la cantidad o el producto) y la valida. El DTE de B se transmite como cualquier factura y el MH lo sella.</li>
+<li>Con el sello de B, el conector transmite sola la invalidación de A, con B como reemplazo. Con el sello de la invalidación, el DTE de A pasa a Invalidado y la factura A se cancela en ERPNext (D2).</li>
+</ol>
+<p>Al final, ERPNext tiene la factura A cancelada y la factura B vigente, cada una con su DTE. B no es una «corrección» (amend) de A: ERPNext solo deja corregir una factura ya cancelada, y el conector usa la corrección (<code>amended_from</code>) para otra cosa: reenviar una factura rechazada con su mismo código y número (ESP-007). Por eso B es una factura nueva, con código y número nuevos, y su enlace con A va en el campo «Reemplaza a». <strong>Pagos.</strong> Si A tenía un pago aplicado, al cancelarse A el pago queda en ERPNext como anticipo del cliente sin asignar (ajuste «Unlink Payment on cancellation of invoice» de Accounts Settings, activo de fábrica; verificado en ERPNext 16). El aviso de invalidación sellada lo dice y pide a alguien con permisos contables asignarlo a B con la conciliación de pagos de ERPNext (Payment Reconciliation). El conector no lo hace solo, porque mover pagos es una decisión contable. Ejemplo: Juana pagó $100.00 con la factura A; cancelada A, queda un anticipo de $100.00 y B aparece por cobrar; al conciliar, B queda pagada y el saldo de Juana vuelve a cero. Si B cambió de monto, por ejemplo $80.00 por una renegociación, se asignan $80.00 y quedan $20.00 de anticipo para devolver o usar después.</p>
+<p><strong>Si B ya existe.</strong> Si alguien ya emitió la factura correcta antes de invalidar (por ejemplo, la cajera la rehizo al momento), se usa la misma pantalla, sin crear nada:</p>
+<ol>
+<li>En A pulsa «Invalidar DTE» y elige el motivo 1 o 3. Aparece «Factura de reemplazo» con dos opciones: «Crear la factura de reemplazo» (marcada) y «Elegir una factura ya emitida».</li>
+<li>Marca «Elegir una factura ya emitida». Aparece un campo de búsqueda que muestra cada factura así: «ACC-SINV-2026-00124 · Juana Pérez · 19/12/2026 · $508.50 · Procesado». Solo ofrece facturas que cumplen todo esto: de la misma empresa; validadas (no borradores ni canceladas); con DTE del mismo ambiente que A; con DTE Procesado, Transmitiendo, en Contingencia, o Rechazado con corrección posible; distintas de A; sin «Reemplaza a» ya lleno (una factura reemplaza a una sola) y sin invalidación propia, sellada o pendiente; que no sean devoluciones (notas de crédito); y del mismo tipo de DTE, por ahora factura. De entrada muestra solo las del mismo cliente que A, de la más reciente a la más antigua; la casilla «Mostrar facturas de otros clientes» quita ese filtro, porque un error frecuente es justo el cliente equivocado.</li>
+<li>Al elegir B, el cuadro muestra A y B lado a lado (cliente, fecha, total) para que la persona confirme que es la correcta. Si el cliente o el total son distintos, lo marca, sin impedirlo: con motivo 1 puede ser justo el error que se corrige.</li>
+<li>Al confirmar, el conector vuelve a comprobar las mismas condiciones en el servidor (DTE-INV-02 si B ya no las cumple, por ejemplo porque otra persona la eligió como reemplazo en ese momento), escribe «Reemplaza a» = A en B y sigue el mismo camino que «Crear»: si B tiene sello, la invalidación sale de inmediato; si no, espera según la tabla de abajo.</li>
+</ol>
+<p><strong>Ejemplo.</strong> La factura A, a «Juan Pérez», está sellada; el cliente era «Juana Pérez». El administrador DTE abre A, pulsa «Invalidar DTE», elige «1 · Error en la información del DTE», escribe «El nombre del cliente es Juana Pérez, no Juan Pérez» y pulsa «Crear la factura de reemplazo». Se abre B, copia de A; cambia el cliente a Juana Pérez y la valida. B se sella en segundos, la invalidación de A sale y se sella, y A queda cancelada. El evento lleva el código de A (la que se invalida) y el de B (la que la reemplaza).</p>
+<p>Mientras B no tenga sello, la invalidación de A espera. Qué hace el conector según el estado de B:</p>
+<table>
+<thead><tr><th>Estado de la factura de reemplazo (B)</th><th>Qué hace el conector con la invalidación de A</th></tr></thead>
+<tbody>
+<tr><td class="c">Borrador (aún no validada)</td><td>Espera, «Esperando la factura de reemplazo». La factura A muestra «Invalidación pendiente: falta validar la factura de reemplazo ACC-SINV-2026-00124», con el enlace. Si B sigue en borrador 6 horas antes de «Invalidar hasta» de A, aviso DTE-INV-11 a quien la pidió y a los administradores DTE. Si alguien borra el borrador de B, o vence «Invalidar hasta», la solicitud se descarta sola con el aviso DTE-INV-10 y A sigue vigente.</td></tr>
+<tr><td class="c">Procesado</td><td>B ya tiene sello: el evento se arma y se envía.</td></tr>
+<tr><td class="c">Transmitiendo</td><td>B se está enviando al MH: espera su resultado; lo normal es que el sello llegue en segundos.</td></tr>
+<tr><td class="c">Contingencia</td><td>B se emitió sin sello porque el MH no respondía: «Esperando el sello del reemplazo». La invalidación de A sale sola cuando B recibe su sello en el lote.</td></tr>
+<tr><td class="c">Rechazado</td><td>Espera mientras B se pueda corregir (ESP-007, «Corregir hasta»). La espera sigue al DTE de B, no a la factura: la corrección de un rechazo cancela B y la corrige con el mismo código y número de control, y ese mismo DTE es el reemplazo. Cuando el DTE de B se sella, la invalidación de A sale. Si vence «Corregir hasta» de B, o B se rechaza en un lote de contingencia (cuya corrección es un DTE nuevo, ESP-008), la solicitud se descarta sola con el aviso DTE-INV-10 y A sigue vigente; se pide de nuevo.</td></tr>
+<tr><td>Pendiente o Descartado (al elegir una ya emitida)</td><td>El cuadro no la acepta: «La factura ACC-SINV-2026-00124 todavía no tiene DTE emitido. Espera a que se emita.» (DTE-INV-02).</td></tr>
+</tbody>
+</table>
+<p>El reemplazo puede ser de otro cliente, porque un error frecuente es justo el cliente equivocado. El MH no pide que el reemplazo sea posterior ni del mismo tipo; por ahora es siempre una factura, porque es el único tipo que emite el conector. Cuando llegue el CCFE (parte f), una factura emitida a un contribuyente que necesitaba crédito fiscal se podrá reemplazar con un CCFE.</p>
+
+<h2 id="evento">El evento de invalidación</h2>
+<p>Cada invalidación se guarda como un registro DTE de clase «Evento de Invalidación», como el Evento de Contingencia de ESP-008 (D2 de ESP-008): hereda la inalterabilidad, los archivos con hash, la copia externa y la bitácora. Se crea al confirmar el cuadro, en estado Pendiente, con su propio código de generación (UUID v4 en mayúsculas), que no cambia en los reenvíos ni en la corrección (RNF-023; NCT 10). No tiene número de control y no toca la numeración.</p>
+<p>El conector arma el JSON al transmitir, no al registrar la solicitud, porque el reemplazo puede no tener sello todavía. Lo arma siempre desde el documento firmado vigente del DTE que se invalida, no desde los datos actuales de ERPNext, que pudieron cambiar; por ejemplo, si la empresa cambió su razón social después de emitir la factura, el evento lleva el nombre que tiene la factura (Anexo V, campo 19).</p>
+<table>
+<thead><tr><th>Parte del evento (esquema v3)</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td class="c">identificacion</td><td><code>version</code> 3; <code>ambiente</code> del DTE; <code>codigoGeneracion</code> del evento; <code>fecEmi</code> y <code>horEmi</code>, la fecha y hora del evento guardadas en la solicitud (ver <a href="#fecha-evento">Fecha y hora del evento</a>); <code>fusion</code> null (ver <a href="#no-se-hace">No se hace</a>).</td></tr>
+<tr><td class="c">emisor</td><td>Del documento firmado del DTE: <code>nit</code>, <code>nombre</code>, <code>codEstableMH</code>, <code>codEstable</code>, <code>codPuntoVentaMH</code>, <code>codPuntoVenta</code>, <code>telefono</code> y <code>correo</code>. El evento se transmite desde el mismo establecimiento y punto de venta que emitió la factura.</td></tr>
+<tr><td class="c">documento</td><td><code>tipoDte</code> "01"; <code>codigoGeneracion</code>, <code>numeroControl</code> y <code>fecEmi</code> del DTE; <code>selloRecibido</code>, el sello que guarda el DTE (para un DTE de contingencia, el que llegó con su lote); <code>codigoGeneracionR</code>, el código del reemplazo con motivo 1 o 3, y null con motivo 2; <code>tipoDocumento</code>, <code>numDocumento</code>, <code>nombre</code>, <code>telefono</code> y <code>correo</code> del receptor del DTE, iguales a los del documento firmado, null donde el DTE trae null (MF VII; Anexo V, campos 49 a 51). El MH compara al menos el número de documento con el del DTE (027 si difiere; PMH-35).</td></tr>
+<tr><td class="c">motivo</td><td><code>tipoAnulacion</code> (1, 2 o 3), <code>motivoAnulacion</code> (la descripción), y los datos de quien realiza y quien solicita, tal como quedaron en la solicitud.</td></tr>
+</tbody>
+</table>
+<p>El conector valida el JSON contra <code>invalidacion-schema-v3.json</code> y, aparte, la regla del reemplazo: con motivo 1 o 3, <code>codigoGeneracionR</code> no puede ser null (Anexo V, campo 48). El esquema publicado no la exige, pero el validador del MH sí, y responde 096 (PMH-34). Después lo firma con el certificado del ambiente del DTE (JWS RS512, ESP-006) y lo guarda como <code>&lt;código del evento&gt;.jws</code> con su hash. Lo envía a <code>/fesv/anulardte</code> con el token del ambiente y el cuerpo <code>{"ambiente": "00", "idEnvio": 1, "version": 3, "documento": "&lt;evento firmado&gt;"}</code> (MT 4.5). El MT define <code>idEnvio</code> como un entero correlativo a discreción del emisor: el conector usa el número de envío de ese evento (1, 2, 3…). La forma se confirma en PMH-29.</p>
+
+<h3 id="fecha-evento">Fecha y hora del evento</h3>
+<p>Son la fecha y hora de El Salvador en que la persona confirma el cuadro, guardadas en la solicitud y firmadas así aunque el evento salga o se selle después, por ejemplo porque el MH no respondía (D1). La NCT 13.1.2 lo respalda: la invalidación se declara en el período tributario de su «Fecha del evento», y la fecha del sello no cambia eso. Ejemplo: una invalidación pedida el 31/12 a las 23:50 que el MH sella el 01/01 lleva fecha 31/12 y se declara en diciembre. La declaración de IVA (F07) del mes de la factura no se modifica: el DTE invalidado se reporta en la F07 del mes de la fecha del evento, en el anexo de documentos anulados y extraviados, con tipo de detalle «D», su sello y su código de generación (manual de anexos de la F07 del MH). Generar ese anexo no es parte del conector por ahora. La misma NCT 13.1.2 limita esa fecha a los plazos del artículo 62 de la Ley del IVA y del 111 del Código Tributario respecto de la fecha de emisión del DTE; para la factura, ese límite es el primer plazo de <a href="#plazos">Plazos</a> (tres meses). El MF VII define la fecha del evento como «la fecha en que el evento ocurre», y el Anexo V (campo 9, regla 3) admite una fecha anterior a la transmisión. Una corrección después de un rechazo conserva la fecha y hora de la solicitud. PMH-31 confirmó que el MH sella un evento con fecha del día anterior y con una hora anterior a la del envío.</p>
+
+<h3 id="trabajo">El trabajo de envío</h3>
+<p>Un trabajo de la cola short por evento (ver <a href="#atrasos">Qué puede atrasar el envío</a>), uno a la vez por evento (RNF-007), con estos pasos: sitio autorizado, token del ambiente (ESP-006), bloqueo de fila del evento, comprobación de que nada lo detiene (ver <a href="#cola">En cola</a>), de que hoy sigue dentro del plazo de transmisión y de que el ensayo de cancelación pasa (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>), armado, firma, guardar en Transmitiendo con «Envíos» + 1 (antes de enviar, RNF-031), envío y respuesta. Un rechazo de credenciales detiene el trabajo y avisa como en ESP-006; una llave externa que no responde deja el evento Pendiente con el aviso de llave de ESP-006. Ninguno de los dos cuenta como «sin respuesta».</p>
+
+<h2 id="respuesta">Respuesta del MH</h2>
+<p>La respuesta se clasifica por estado y sello, no por el código HTTP, como en ESP-007 y ESP-008.</p>
+<table>
+<thead><tr><th>Respuesta</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td class="c">PROCESADO con sello</td><td>El evento queda Procesado con su sello y su <code>fhProcesamiento</code>. Sigue en <a href="#resultado">Con el sello</a>.</td></tr>
+<tr><td>RECHAZADO 004 «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR»</td><td>Si este evento ya tuvo un envío sin respuesta, el MH lo registró en ese envío (PMH-11): el evento queda Procesado sin sello guardado, con la nota «El MH ya lo tenía; el sello del primer envío no llegó», y sigue en <a href="#resultado">Con el sello</a>. Es el mismo principio que el «Evento repetido» de ESP-008 (PMH-20). Aquí no se consulta antes, como pide la regla «Rechazo por repetido» de ESP-008 para los DTE, porque consultadte no muestra la invalidación (PMH-10). Si el evento nunca tuvo un envío sin respuesta, el 004 no tiene explicación (el código de generación es nuevo): se trata como la fila «RECHAZADO (cualquier otro)».</td></tr>
+<tr><td>RECHAZADO 015 «DOCUMENTO SE ENCUENTRA INVALIDADO»</td><td>Otro evento, con otro código, ya invalidó el DTE (PMH-11b): por ejemplo, alguien lo invalidó desde el Sitio de Emisores del MH. El evento del conector se descarta, el DTE pasa a Invalidado con la marca «Invalidado fuera del conector» y sale el aviso DTE-INV-08. Un reenvío del mismo evento no da 015 sino 004 (fila anterior).</td></tr>
+<tr><td class="c">RECHAZADO (cualquier otro)</td><td>El evento queda Rechazado con las observaciones y su explicación en lenguaje claro, cuando la tabla de explicaciones de ESP-007 la tiene. Aviso DTE-INV-04 a quien la pidió, los administradores DTE y System Manager. El DTE sigue Procesado y válido (MF VII). En el registro del evento aparecen dos botones: «Corregir la invalidación», que abre el cuadro con los datos de la solicitud para cambiar la descripción, quién solicita, quién realiza o el reemplazo, y la envía de nuevo con el mismo código de generación (NCT 10; PMH-32 confirmó que el MH acepta la corrección con el mismo código), y «Descartar la invalidación», que la deja Descartada y devuelve la factura a su estado normal. Cada versión firmada se guarda con su hash: <code>&lt;código&gt;.jws</code> la primera, <code>&lt;código&gt;-2.jws</code> la corrección, y así. Una invalidación rechazada no se corrige después de su plazo de transmisión.</td></tr>
+<tr><td class="c">Sin respuesta</td><td>Ver la sección siguiente.</td></tr>
+</tbody>
+</table>
+
+<h3 id="sin-respuesta">Evento sin respuesta</h3>
+<p>«Sin respuesta» tiene la misma definición que en ESP-008: sin respuesta en el tiempo de «Espera de respuesta del MH», error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON o sin estado reconocible. La consulta del DTE no sirve para saber si el MH recibió el evento: después de una invalidación sellada, consultadte sigue mostrando la factura PROCESADO con su propio sello, sin mención de la invalidación, y con el código del evento responde 999 (PMH-10). Lo que sí sirve es reenviar el mismo evento: si el MH ya lo tenía, responde 004 citando el código de generación del evento (PMH-11).</p>
+<pre class="mermaid diagrama-chico">
+flowchart TB
+  A["Envío del evento sin respuesta"] --> C{"¿Ya se reenvió
+dos veces?"}
+  C -- "No" --> D["Pausa de 10 s y reenvío del mismo evento firmado"]
+  D -- "004 que cita el código del evento" --> Z["Evento Procesado sin sello guardado"]
+  D -- "Otra respuesta" --> R["Respuesta del MH"]
+  D -- "No responde" --> C
+  C -- "Sí" --> E["Queda Transmitiendo: la revisión periódica sigue, sin contingencia"]
+</pre>
+<ol>
+<li><strong>Reenvío.</strong> Después de una pausa de 10 segundos, reenvía el mismo archivo firmado, sin cambiar un byte. Como máximo dos reenvíos seguidos en el mismo trabajo, con la pausa de 10 segundos entre intentos, como en ESP-008 (D1). Si el MH ya lo tenía, responde RECHAZADO 004 «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR», sin observaciones (PMH-11): el evento queda Procesado sin sello guardado (ver <a href="#respuesta">Respuesta del MH</a>). El sello de ese primer envío no se puede recuperar por la API: el MH no lo devuelve en el 004 y no tiene consulta de eventos de invalidación.</li>
+<li><strong>Después.</strong> Si nada responde, el evento queda Transmitiendo. Nunca inicia una contingencia, nunca se regenera y nunca cambia su código ni su fecha (ESP-008, «Solo para documentos»). La revisión periódica repite el paso 1 cada vez que corre (unos 5 minutos) mientras siga el plazo de transmisión. Si la contingencia de ESP-008 está Activa, espera a su fin (ver <a href="#cola">En cola</a>).</li>
+<li><strong>Aviso.</strong> Si a la hora sigue sin respuesta, aviso DTE-INV-09 a quien la pidió y a los administradores DTE: «La invalidación del DTE … se envió y el MH no ha respondido. El conector sigue intentando. No la pidas de nuevo.» Con 6 horas para el fin del plazo de transmisión, el aviso DTE-INV-05.</li>
+</ol>
+<p>La consulta pública del MH (la del código QR) sí muestra «Invalidado» (PMH-33), pero usa un servicio que el MH no documenta para emisores; el conector no depende de ella.</p>
+
+<h2 id="cola">En cola: contingencia y sellos pendientes</h2>
+<p>Las invalidaciones no se emiten en contingencia: nunca se entregan sin sello y esperan a que vuelva el servicio (NCT 9, cuadro 5; RF-136). Además, el evento va siempre después del DTE que invalida y de su reemplazo (NCT 9.2). Por eso una invalidación puede quedar Pendiente con uno de estos motivos de espera, que la factura y el registro del evento muestran en palabras:</p>
+<table>
+<thead><tr><th>Motivo de espera</th><th>Cuándo</th><th>Cuándo sale</th></tr></thead>
+<tbody>
+<tr><td class="c">Esperando que vuelva el MH</td><td>Hay una contingencia Activa del mismo emisor y ambiente (ESP-008) cuando se pide la invalidación o cuando el trabajo va a enviarla.</td><td>Al terminar esa contingencia, en el mismo paso que registra su fin, el conector encola el envío de cada invalidación que esperaba por ella. No espera el Evento de Contingencia ni los lotes, que son de otros documentos.</td></tr>
+<tr><td class="c">Esperando el sello del DTE</td><td>El DTE que se invalida está en Contingencia: se emitió sin sello.</td><td>Cuando el DTE pasa a Procesado con el resultado de su lote. Si el MH lo rechaza en el lote, la invalidación se descarta sola (no hay nada que invalidar) con el aviso DTE-INV-10, y el DTE sigue el camino de ESP-008 (DTE-CONT-06).</td></tr>
+<tr><td class="c">Esperando que ERPNext deje cancelar la factura</td><td>El ensayo de cancelación falló en el trabajo de envío: algo cambió en ERPNext desde que se pidió la invalidación (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>). Aviso DTE-INV-07 con el mensaje de ERPNext y los pasos.</td><td>Cuando el ensayo pasa, en la revisión periódica. Si se acerca «Invalidar hasta», DTE-INV-07 se repite 6 horas antes; si vence, la solicitud se descarta con DTE-INV-10 y la factura sigue vigente.</td></tr>
+<tr><td class="c">Esperando la factura de reemplazo</td><td>La factura de reemplazo (B) está en borrador (ver <a href="#reemplazo">El reemplazo primero</a>).</td><td>Cuando B se valida y su DTE se sella.</td></tr>
+<tr><td class="c">Esperando el sello del reemplazo</td><td>El DTE de B está Transmitiendo, en Contingencia o Rechazado con corrección posible (ver <a href="#reemplazo">El reemplazo primero</a>).</td><td>Cuando el DTE de B pasa a Procesado.</td></tr>
+</tbody>
+</table>
+<p>Una invalidación puede tener más de un motivo a la vez; la pantalla muestra el primero que falta resolver. La revisión periódica de ESP-008 vuelve a revisar cada invalidación Pendiente cada vez que corre, por si se perdió el aviso de un sello.</p>
+<p><strong>Las 24 horas desde el fin de la contingencia.</strong> El cuadro 5 de la NCT 9, en la fila de contingencia, dice que el Evento de Invalidación se transmite «hasta 24 horas contadas a partir del cese» de la contingencia. El conector lo aplica a toda invalidación que esperó por una contingencia: las que esperaban que volviera el MH, y las de un DTE emitido en contingencia. Se cuenta desde el campo «Fin» del registro Contingencia DTE de ESP-008: el de la contingencia que la detuvo, o el de la contingencia a la que enlaza el DTE. La invalidación guarda ese límite en «Transmitir antes de (contingencia)». Ejemplo: la contingencia CONT-1 termina el lunes a las 14:00; una invalidación pedida el lunes a las 11:00 sobre una factura sellada el viernes sale el lunes a las 14:00 y debe salir antes del martes a las 14:00.</p>
+<p>Lo normal es que salga en minutos: al fin de la contingencia, o cuando el lote sella el DTE, que en ESP-008 ocurre en minutos. El límite solo se acerca si el evento de la contingencia se rechaza, si el reemplazo espera o si el MH sigue fallando. Con 6 horas para el límite, aviso DTE-INV-06. Si el límite pasa sin que la invalidación haya salido, el conector la envía igual en cuanto pueda, dentro del plazo de tres meses desde el sello, y avisa (DTE-INV-06, «venció»). PMH-15 confirmó que el MH sella una invalidación pasadas esas 24 horas (D3).</p>
+
+<h3 id="atrasos">Qué puede atrasar el envío</h3>
+<p>Revisión del diseño de esta especificación y del código de la parte d (contingencia, prueba de conexión, evento, lotes y trabajos), hecha el 19/12/2026. Cada causa con su duración y la regla que la evita o la acota:</p>
+<table>
+<thead><tr><th>Causa</th><th>Cuánto atrasa</th><th>Regla</th></tr></thead>
+<tbody>
+<tr><td>El conector se entera de que el MH volvió por la prueba de conexión de la revisión periódica, que Frappe corre cada 5 minutos en teoría y entre 4 y 8 en la práctica, más la repetición a los 30 segundos.</td><td>Hasta unos 8 minutos.</td><td>ESP-008. Las 24 horas se cuentan desde el «Fin» que registra esa prueba, no desde que el MH volvió, así que este atraso no consume el plazo.</td></tr>
+<tr><td>Contingencia manual: no termina sola cuando el MH vuelve; termina al llegar su «Hasta» o cuando una persona la termina.</td><td>Hasta que alguien la termine; DTE-CONT-08 lo recuerda cada hora.</td><td>ESP-008. El plazo de 24 horas empieza en ese «Fin», así que la invalidación no se atrasa respecto de él.</td></tr>
+<tr><td>Cola de trabajos ocupada. Al terminar una contingencia larga, la cola default se llena con la generación y entrega de la representación gráfica de cada DTE sellado (un trabajo por DTE, con Chromium) y la cola long con las copias al archivo externo.</td><td>Minutos por cada cientos de DTE si la invalidación compartiera la cola default.</td><td><strong>Nueva:</strong> el trabajo de envío de la invalidación va en la cola short. En Frappe v16 un trabajador que atiende varias colas toma primero short, después default y al final long, así que la invalidación no espera detrás de esos trabajos. Es un trabajo de segundos, dentro del tiempo máximo de 300 segundos de esa cola.</td></tr>
+<tr><td>El DTE que se invalida se emitió en contingencia: la invalidación espera su sello, que llega con el evento y el lote de ESP-008.</td><td>Normalmente minutos: consulta previa, evento, lote, primera consulta del lote a los 2 minutos y luego cada 5.</td><td>ESP-008. Con el sello del DTE, el mismo paso que guarda el resultado del lote encola la invalidación (ver <a href="#cola">En cola</a>).</td></tr>
+<tr><td>La consulta previa de un DTE de la contingencia no responde: ese ciclo no arma el evento.</td><td>Un ciclo de la revisión periódica por vez (4 a 8 minutos).</td><td>ESP-008; se repite sola.</td></tr>
+<tr><td>Contingencia de más de tres días: el evento no sale hasta que se registra el informe técnico (NCT 13.2.1.1).</td><td>Hasta que el administrador DTE registre el informe.</td><td>ESP-008 (DTE-CONT-02). La invalidación de un DTE de esa contingencia no puede salir antes de su sello; si pasan las 24 horas, sale igual al tener el sello (D3).</td></tr>
+<tr><td>El establecimiento no tiene responsable: no se arma su evento.</td><td>Hasta que se complete.</td><td>ESP-008 (DTE-CONT-09). Lo evita la validación del establecimiento, que exige el responsable.</td></tr>
+<tr><td>El MH rechaza el evento de contingencia o un lote.</td><td>Hasta la corrección (plazo de 24 horas para corregir el evento).</td><td>ESP-008. Si el DTE se rechaza en el lote, la invalidación se descarta (DTE-INV-10).</td></tr>
+<tr><td>El reemplazo también se emitió en contingencia.</td><td>Lo mismo que el DTE.</td><td>Sale con su lote; la invalidación lo espera (NCT 9.2).</td></tr>
+<tr><td>Los trabajadores o el programador de tareas de Frappe están detenidos.</td><td>Hasta que alguien los arranque.</td><td>ESP-008: DTE-CONT-12 a los 15 minutos sin revisión.</td></tr>
+<tr><td>Sitio inactivo en Frappe Cloud: si nadie entra al sitio durante los días de «Run Jobs only Daily if Inactive For (Days)», Frappe corre las tareas programadas una vez al día.</td><td>Hasta 24 horas.</td><td>La guía de instalación pide poner ese valor en 0.</td></tr>
+<tr><td>Credenciales rechazadas o servicio de llaves caído.</td><td>Hasta que se corrijan.</td><td>ESP-006: aviso inmediato a técnicos y administradores DTE.</td></tr>
+</tbody>
+</table>
+<p>La regularización de la contingencia (reintentos, evento y lotes) va en la cola short desde la parte d, y la verificación semanal de la bitácora en la cola long, así que el sello de un DTE de contingencia no espera detrás de esa verificación.</p>
+
+<h2 id="resultado">Con el sello</h2>
+<p>Cuando el evento queda Procesado (con sello o confirmado sin sello), el conector hace esto, cada paso en un trabajo de cola que la revisión periódica retoma si se interrumpe:</p>
+<ol>
+<li><strong>El DTE pasa a Invalidado</strong>, enlazado a su evento. Ya no tiene validez tributaria y la representación gráfica que tenía el cliente queda sin valor (NCT 10.1). Sus archivos no se tocan: se conservan durante el plazo legal (RF-014).</li>
+<li><strong>Archivos del evento.</strong> Se guardan <code>&lt;código&gt;-respuesta.json</code>, el Archivo DTE del evento <code>&lt;código&gt;.json</code> (el JSON firmado con <code>selloRecibido</code>; Anexo III, campo 121) y su representación gráfica <code>&lt;código&gt;.pdf</code>, cada uno con su hash y su copia externa, como en ESP-007. Si el evento quedó confirmado sin sello, el Archivo DTE y la representación gráfica llevan el sello en null y «—», y la nota del evento lo explica.</li>
+<li><strong>La factura se cancela en ERPNext.</strong> El conector cancela la factura de origen (D2) y ERPNext revierte sus asientos contables y de inventario. Como el ensayo de cancelación pasó justo antes del envío, lo normal es que ERPNext la cancele. Si aun así no deja (algo cambió en esos segundos), la factura queda validada con el DTE Invalidado, el botón «Cancelar» aparece en ella y sale el aviso DTE-INV-07 con el mensaje de ERPNext y los pasos del caso, tomados de <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>. El conector nunca cancela ni modifica otro documento para destrabar la factura.</li>
+<li><strong>Entrega al cliente</strong> (NCT 6; RF-124). Si el DTE tiene correo del receptor, se envía con los adjuntos <code>&lt;código&gt;.json</code> y <code>&lt;código&gt;.pdf</code> y este texto: «El Ministerio de Hacienda registró la invalidación del DTE DTE-01-M001P001-000000000000123 del 18/12/2026. Ese documento ya no tiene validez.» Con reemplazo se agrega: «Lo reemplaza el DTE DTE-01-M001P001-000000000000130, que le enviamos el 19/12/2026.» Sin correo, la factura y el registro DTE muestran el botón «Imprimir invalidación», que imprime <code>&lt;código&gt;.pdf</code>. Antes de entregar cualquier archivo, se comprueba su hash contra la bitácora (DTE-ARCH-03 de ESP-007).</li>
+<li><strong>Bitácora.</strong> Cada paso queda anotado (ver <a href="#bitacora">Bitácora</a>).</li>
+</ol>
+
+<h3 id="no-cancela">Cuando ERPNext no deja cancelar</h3>
+<p>Una acción que no se puede completar no se ofrece. Para saber si ERPNext dejaría cancelar la factura, el conector hace un <strong>ensayo de cancelación</strong>: ERPNext cancela la factura, con el usuario del caso, dentro de una transacción que se deshace enseguida (punto de guardado y vuelta atrás de la base de datos), sin dejar nada escrito. Así el conector usa las mismas reglas de ERPNext, incluidas las que agregue otra app instalada, en lugar de copiar una lista que se desactualiza. El ensayo se hace en tres momentos:</p>
+<ol>
+<li><strong>Al abrir la factura.</strong> Cada vez que un administrador DTE o un System Manager abre una factura cuyo DTE cumple las demás condiciones de <a href="#cuando">Cuándo</a> (sellado, dentro de plazo, sin otra invalidación en curso), el conector hace el ensayo con ese usuario antes de mostrar la sección «Facturación electrónica (MH)». No se hace en listas ni para otros usuarios. Si pasa, aparece «Invalidar DTE». Si falla, el botón no aparece y, en su lugar, la sección dice por qué y qué hacer. Ejemplo: «Para invalidar este DTE, primero cancela el cierre de caja POS-CLO-2026-00012; ERPNext no deja cancelar una venta de una caja cerrada. Después vuelve aquí.» Ese texto solo lo ven el administrador DTE y el System Manager; una cajera que abre la factura ve el estado del DTE, sin botón ni explicación, porque no puede invalidar. Si quien la abre es administrador DTE pero no tiene permiso de cancelar facturas, la sección dice: «Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager.»</li>
+<li><strong>Al confirmar el cuadro «Invalidar DTE»,</strong> por si algo cambió mientras estaba abierto.</li>
+<li><strong>En el trabajo de envío, justo antes de firmar y transmitir el evento,</strong> con el usuario que pidió la invalidación (D5). Sirve para las invalidaciones que esperaron en cola: mientras esperaban, algo pudo cambiar en ERPNext. Si falla, el evento no se firma ni se envía: queda Pendiente, «Esperando que ERPNext deje cancelar la factura», con el aviso DTE-INV-07 y los pasos del caso. La revisión periódica repite el ensayo y, cuando pasa, la invalidación sale sola.</li>
+</ol>
+<p>Ejemplo del tercer ensayo. El 31/12/2026 a las 23:00 el MH no responde y hay una contingencia Activa. El administrador DTE abre la factura A: el primer ensayo pasa y aparece «Invalidar DTE». Confirma el cuadro: el segundo ensayo pasa y la invalidación queda en cola, «Esperando que vuelva el MH». El 02/01/2027 a las 08:00 el contador cierra diciembre en ERPNext (Accounting Period). A las 10:00 el MH vuelve y el conector va a enviar la invalidación: el tercer ensayo falla («la fecha de la factura está en un período contable cerrado»), así que el evento no sale y A sigue vigente ante el MH. El administrador DTE y el contador reciben DTE-INV-07: «La invalidación de ACC-SINV-2026-00123 no se envió: ERPNext ya no deja cancelar la factura porque diciembre está cerrado. Reabre el período o quita Sales Invoice de sus documentos cerrados; la invalidación saldrá sola.» El contador lo hace a las 11:00; en la siguiente revisión periódica el ensayo pasa, el evento sale, el MH lo sella y A se cancela. Sin el tercer ensayo, el MH habría invalidado A y la factura habría quedado validada en ERPNext.</p>
+<p>Así ningún DTE se invalida con una factura que ERPNext no deja cancelar, salvo que algo cambie en los segundos entre el envío y la cancelación. En ese caso límite, que el conector no puede evitar del todo, la factura queda validada con el DTE Invalidado, el botón «Cancelar» aparece en ella y sale DTE-INV-07 con los pasos.</p>
+<p>Casos comprobados en un bench (ERPNext 16.64.0, Frappe 16.67.1), con la configuración de fábrica salvo lo que dice cada fila:</p>
+<table>
+<thead><tr><th>Caso</th><th>Mensaje de ERPNext</th><th>Tratamiento</th></tr></thead>
+<tbody>
+<tr><td>Venta de caja (Sales Invoice hecha en el punto de venta) cuyo cierre de caja ya se validó</td><td>«To cancel this Sales Invoice you need to cancel the POS Closing Entry POS-CLO-…»</td><td>Pasos: cancelar el cierre de caja, cancelar la factura, crear y validar de nuevo el cierre. El conector no toca el cierre: cambia los arqueos de la caja y lo decide una persona.</td></tr>
+<tr><td>Factura de punto de venta (POS Invoice) ya consolidada en un cierre</td><td>«You need to cancel POS Closing Entry … to be able to cancel this document»</td><td>Los mismos pasos.</td></tr>
+<tr><td>Factura con una devolución validada (Sales Invoice de devolución contra ella)</td><td>«Cannot delete or cancel because Sales Invoice … is linked with Sales Invoice …»</td><td>El botón «Invalidar DTE» no aparece: no se invalida un DTE con un retorno vigente (Anexo V, campo 44). La sección del MH dice: «Esta factura tiene la devolución ACC-SINV-… validada; no se puede invalidar.»</td></tr>
+<tr><td>Factura con una nota de entrega (Delivery Note) hecha desde ella</td><td>«Cannot delete or cancel because Sales Invoice … is linked with Delivery Note …»</td><td>Pasos: cancelar la nota de entrega (devuelve el inventario), cancelar la factura.</td></tr>
+<tr><td>Factura de un pedido (Sales Order) cerrado o en espera</td><td>«Sales Order … status is Closed.» o «… status is On Hold.»</td><td>Pasos: reabrir o reanudar el pedido, cancelar la factura, cerrar o poner en espera el pedido otra vez si corresponde.</td></tr>
+<tr><td>Factura con un pago (Payment Entry) y la opción «Unlink Payment on cancellation of invoice» de Accounts Settings desactivada</td><td>«Cannot delete or cancel because Sales Invoice … is linked with Payment Entry …»</td><td>Pasos: desenlazar o cancelar el pago, cancelar la factura. Con la opción activada (de fábrica), ERPNext cancela la factura y deja el pago sin aplicar; lo mismo con un pago por asiento contable (Journal Entry).</td></tr>
+<tr><td>Fecha de la factura dentro de las cuentas congeladas de la empresa («Accounts Frozen Till Date» en Company)</td><td>«You are not authorized to add or update entries before …»</td><td>Lo resuelve el contador: un usuario con el rol que la empresa permite para asientos congelados cancela la factura, o se mueve la fecha de congelamiento.</td></tr>
+<tr><td>Fecha de la factura dentro de un período contable cerrado para Sales Invoice (Accounting Period)</td><td>«You cannot create or cancel any accounting entries with in the closed Accounting Period …»</td><td>Lo resuelve el contador: un usuario con el rol exento del período cancela la factura, o se reabre el período.</td></tr>
+<tr><td>Fecha de la factura anterior a un cierre del ejercicio validado (Period Closing Voucher)</td><td>«Books have been closed till the period ending on …»</td><td>Lo resuelve el contador. Con «Enable Immutable Ledger» activado en Accounts Settings, ERPNext sí la cancela y registra la reversión con la fecha del día de la cancelación, no con la de la factura (comprobado).</td></tr>
+<tr><td>Factura que movió inventario con fecha dentro del inventario congelado («Stock Frozen Upto» en Stock Settings)</td><td>«Stock transactions before … are frozen»</td><td>Lo resuelve el contador o el encargado de inventario: un usuario con el rol autorizado de Stock Settings cancela la factura, o se mueve la fecha.</td></tr>
+<tr><td>Quien cancela no tiene permiso de cancelar facturas. De fábrica, solo el rol Accounts Manager puede cancelar una Sales Invoice; Accounts User puede validarlas pero no cancelarlas.</td><td>Error de permisos.</td><td>El botón no aparece (D5). La guía de instalación pide dar Accounts Manager a todo administrador DTE.</td></tr>
+<tr><td>Cualquier otro documento validado enlazado a la factura, u otra regla de otra app</td><td>El mensaje de ERPNext.</td><td>El ensayo lo detecta igual; la sección muestra el mensaje de ERPNext tal cual, sin pasos propios.</td></tr>
+</tbody>
+</table>
+<p>La vista del DTE tiene el filtro «Invalidado con la factura sin cancelar», para que el contador vea lo pendiente. Más adelante, el panel de auditoría (ESP-010) muestra esos casos.</p>
+
+<h2 id="rg">Representación gráfica del evento</h2>
+<p>La NCT 6 pide entregar el evento de invalidación al receptor con su representación gráfica, y la NCT 11.3 pide que use los nombres de campo del Anexo III. Es un PDF que se arma desde el Archivo DTE del evento (el JSON firmado con su sello), con el diseño de la representación gráfica de la Factura de ESP-007: la misma letra, el color de acento del Emisor DTE y el generador Chromium. El tamaño es el que tuvo la factura invalidada: carta, o ticket de 80 mm con los ajustes de impresión de su punto de venta. Siempre cabe en una hoja carta, porque el evento no tiene ítems.</p>
+<p>La <a href="maqueta-invalidacion.html">maqueta del Evento de Invalidación</a> muestra la carta y el ticket con dos ejemplos: un error en la información con factura de reemplazo, en carta; y la rescisión de una venta en caja al cliente genérico, en ticket y en ambiente de pruebas.</p>
+<table>
+<thead><tr><th>Sección del Anexo III</th><th>Campos que se muestran</th></tr></thead>
+<tbody>
+<tr><td>Identificación del evento</td><td>En el recuadro destacado, con el título «Evento de Invalidación» y el tipo de DTE invalidado: Código de generación y Sello de recepción del evento; Fecha del evento, Hora del evento y Versión (A); Ambiente de destino y Fusiones y otros (C).</td></tr>
+<tr><td>Identificación del emisor</td><td>Nombre, NIT, Teléfono y Correo electrónico del emisor (A); códigos del establecimiento y del punto de venta asignados por el MH y por el contribuyente (C).</td></tr>
+<tr><td>Detalle de aplicación del evento</td><td>Tipo de DTE, Código de generación aplicado, Sello de recepción, Número de control y Fecha de generación del DTE invalidado (A); Código de generación que reemplaza al invalidado (B).</td></tr>
+<tr><td>Receptor (dentro del detalle de aplicación)</td><td>Nombre, Tipo y Número de documento de identificación del receptor (A); Teléfono y Correo electrónico del receptor (B).</td></tr>
+<tr><td>Motivo del evento</td><td>Motivo, y nombre, tipo y número de documento de identificación de quien realiza y de quien solicita el evento (A); Tipo de invalidación (C).</td></tr>
+</tbody>
+</table>
+<p>Reglas de los campos, iguales a las de la Factura (ESP-007): los A siempre, con un guion si el JSON trae null (el documento del cliente genérico); los B solo cuando el JSON trae el dato (con el motivo 2 no hay código de reemplazo, y el cliente genérico no tiene teléfono ni correo); los C se muestran también, porque ayudan a leer el evento. Los catálogos van como «código · nombre». Los nombres de campo son los del Anexo III, completos, salvo el paréntesis que repite la sección (D7): dentro de «Identificación del emisor», «Nombre (Emisor)» se muestra como «Nombre»; dentro de «Receptor», «Teléfono (Receptor)» como «Teléfono». La letra de cada campo se verificó en las páginas 81 a 89, 99 y 100 de la Normativa; el teléfono del receptor es B para la invalidación y C para el retorno (campo 54). Fuera del JSON solo van el título «Evento de Invalidación», la frase del QR y la leyenda de pruebas (NCT 11.3.1). En ambiente Pruebas lleva «DOCUMENTO DE PRUEBA, SIN VALOR LEGAL», como el DTE. Si el MH confirmó el evento sin devolver su sello (<a href="#sin-respuesta">sin respuesta</a>), el sello del evento sale con un guion.</p>
+<p><strong>Código QR.</strong> La NCT 14 pide un QR en la representación gráfica de todo DTE o evento. El evento no tiene consulta pública propia: el QR lleva a la consulta pública del DTE invalidado (ambiente, código de generación aplicado y fecha de generación), que lo muestra como «Invalidado» (MF VII; PMH-33 lo confirmó).</p>
+<p><strong>Archivo y entrega.</strong> El PDF se genera al sellarse el evento y se guarda como <code>&lt;código del evento&gt;.pdf</code> con su hash y su copia externa, junto al Archivo DTE y la respuesta del MH. Va adjunto en el correo al receptor; sin correo, se imprime con «Imprimir invalidación». Los pasos están en <a href="#resultado">Con el sello</a>. Antes de imprimir o reenviar, se comprueba su hash contra la bitácora (DTE-ARCH-03 de ESP-007).</p>
+
+<h2 id="estados">Estados</h2>
+<p>Los estados del DTE no cambian: esta parte construye Invalidado, que la página <a href="../04-secuencias/estados.html">Estados del DTE</a> ya prevé. El registro DTE del Evento de Invalidación usa los estados generales del DTE así:</p>
+<pre class="mermaid diagrama-ancho">
+stateDiagram-v2
+  direction LR
+  [*] --> Pendiente: Se confirma el cuadro
+  Pendiente --> Transmitiendo: Nada lo detiene
+  Pendiente --> Descartado: Descartar, o ya no aplica
+  Transmitiendo --> Transmitiendo: Sin respuesta (reenvío)
+  Transmitiendo --> Procesado: Sello, o el MH ya lo tenía
+  Transmitiendo --> Rechazado: El MH lo rechaza
+  Rechazado --> Transmitiendo: Corregir la invalidación
+  Rechazado --> Descartado: Descartar la invalidación
+  Procesado --> [*]
+  Descartado --> [*]
+</pre>
+<table>
+<thead><tr><th>Estado del evento</th><th>Qué significa</th><th>Qué ve la factura</th></tr></thead>
+<tbody>
+<tr><td class="c">Pendiente</td><td>Registrado, esperando algo (que vuelva el MH, el sello de la factura de reemplazo, que ERPNext deje cancelar la factura; ver <a href="#cola">En cola</a>) o a punto de enviarse. Si deja de aplicar (por ejemplo, pasó «Invalidar hasta»), el conector la descarta con el aviso DTE-INV-10.</td><td>«Invalidación en espera: esperando que vuelva el MH. Saldrá sola.»</td></tr>
+<tr><td class="c">Transmitiendo</td><td>Enviado, sin respuesta todavía.</td><td>«Invalidación enviada al MH, esperando respuesta.»</td></tr>
+<tr><td class="c">Procesado</td><td>El MH lo selló, o confirmó que ya lo tenía.</td><td>El DTE en Invalidado: «DTE invalidado el 19/12/2026 (evento 6F1C…).»</td></tr>
+<tr><td class="c">Rechazado</td><td>El MH lo rechazó; el DTE sigue válido.</td><td>«El MH rechazó la invalidación: …» con la explicación.</td></tr>
+<tr><td class="c">Descartado</td><td>Alguien desistió, o el conector la descartó porque ya no aplicaba. Nunca se envió con éxito.</td><td>Nada: la factura vuelve a mostrar su DTE Procesado y, si sigue en plazo, el botón «Invalidar DTE».</td></tr>
+</tbody>
+</table>
+<p>Una invalidación Pendiente o Rechazada se puede descartar con «Descartar la invalidación». Una Transmitiendo no, porque el MH puede haberla recibido.</p>
+
+<h2 id="vista">Lo que se ve</h2>
+<table>
+<thead><tr><th>Dónde</th><th>Qué se ve</th><th>Para quién</th></tr></thead>
+<tbody>
+<tr><td>Factura, sección «Facturación electrónica (MH)»</td><td>«Invalidar hasta» del DTE; si hay invalidación, su estado en palabras (tabla de Estados) con enlace a su registro. Botones, cada uno solo cuando aplica: «Invalidar DTE», «Imprimir invalidación». Con el DTE Invalidado y la factura sin cancelar, el botón «Cancelar» de ERPNext aparece.</td><td>Quien puede leer la factura ve el estado; los botones, el administrador DTE y el System Manager.</td></tr>
+<tr><td class="c">Registro DTE de la factura</td><td>Lo mismo, y el enlace «Invalidado por» al evento.</td><td>Administrador DTE y System Manager.</td></tr>
+<tr><td class="c">Registro DTE del evento</td><td>DTE invalidado, reemplazo, motivo, descripción, quién solicita, quién realiza, fecha y hora del evento, motivo de espera, plazos, envíos, respuesta y archivos. Botones: «Corregir la invalidación» y «Descartar la invalidación» (Rechazado), «Descartar la invalidación» (Pendiente), «Imprimir invalidación» y «Reenviar invalidación por correo» (Procesado).</td><td>Administrador DTE y System Manager.</td></tr>
+<tr><td class="c">Lista de DTE</td><td>Filtro guardado «Invalidaciones en curso»: eventos de invalidación Pendientes, Transmitiendo o Rechazados.</td><td>Administrador DTE y System Manager.</td></tr>
+</tbody>
+</table>
+
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<p>Los campos que escribe el conector son de solo lectura para todos. Los que escribe una persona siguen las cinco preguntas del RNF-090 en <a href="#cuadro">El cuadro</a>.</p>
+<h3 id="campos-erpnext">DocTypes de ERPNext</h3>
+<p>Factura de venta (y factura de punto de venta, si el emisor emite desde ella): campo nuevo «Reemplaza a», enlace a la factura cuyo DTE se invalida con esta como reemplazo. Lo escribe el conector al crear la factura de reemplazo o al elegirla en el cuadro; es de solo lectura y no se copia al duplicar la factura. La factura muestra la invalidación en la sección «Facturación electrónica (MH)» que ya crearon ESP-005 y ESP-007.</p>
+<h3 id="campos-dte">DTE (cambia)</h3>
+<table>
+<thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th></tr></thead>
+<tbody>
+<tr><td class="c">Clase</td><td>Nuevo valor «Evento de Invalidación», junto a «Documento» y «Evento de Contingencia» (ESP-008). Su «Tipo de DTE» queda vacío, como el del Evento de Contingencia.</td><td>El conector, al confirmar el cuadro.</td></tr>
+<tr><td class="c">Estado</td><td>El valor Invalidado, que ESP-007 dejó previsto, ahora se usa en el DTE invalidado.</td><td>El conector, con el evento Procesado.</td></tr>
+<tr><td>Fecha del evento hasta, Transmitir invalidación hasta, Invalidar hasta</td><td>Los plazos 1 y 2 y el más próximo de los dos (ver <a href="#plazos">Los dos plazos</a>). Solo en DTE de tipos que se pueden invalidar.</td><td>El conector, al guardar el sello del DTE. Los DTE sellados antes de instalar esta versión se calculan en la actualización.</td></tr>
+<tr><td class="c">Invalidado por</td><td>Enlace al evento que lo invalidó, y la marca «Invalidado fuera del conector» si lo invalidó otro evento (DTE-INV-08).</td><td>El conector.</td></tr>
+<tr><td class="c">En el evento: DTE invalidado, reemplazo</td><td>Enlaces a los dos registros DTE.</td><td>El conector, desde el cuadro.</td></tr>
+<tr><td>En el evento: motivo, descripción, quién solicita, quién realiza</td><td>Lo que se escribió en el cuadro o en la corrección. Los datos de identificación son personales: solo los leen el administrador DTE y el System Manager, y solo salen hacia el MH y en el evento entregado al cliente (RNF-053).</td><td>El conector, desde el cuadro.</td></tr>
+<tr><td class="c">En el evento: fecha y hora del evento</td><td>El momento en que se confirmó el cuadro (D1).</td><td>El conector.</td></tr>
+<tr><td class="c">En el evento: motivo de espera</td><td>Esperando que vuelva el MH, Esperando el sello del DTE, Esperando que ERPNext deje cancelar la factura, Esperando la factura de reemplazo o Esperando el sello del reemplazo; vacío si nada lo detiene.</td><td>El conector.</td></tr>
+<tr><td>En el evento: Transmitir antes de (contingencia)</td><td>Fin de la contingencia + 24 horas, si esperó por una (ver <a href="#cola">En cola</a>).</td><td>El conector.</td></tr>
+<tr><td class="c">En el evento: Envíos</td><td>Cuántas veces se envió, como en ESP-008.</td><td>El conector.</td></tr>
+</tbody>
+</table>
+<h3 id="campos-emisor">Emisor DTE (cambia): responsables de invalidación</h3>
+<table>
+<thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Ayuda y validación</th></tr></thead>
+<tbody>
+<tr><td class="c">Responsables de invalidación (tabla)</td><td>Una fila por persona: Usuario (enlace a User, único en la tabla), Nombre (hasta 100 caracteres), Tipo de documento (CAT-022, «13 · DUI» por omisión) y Número de documento. Todos obligatorios.</td><td>El técnico o un administrador DTE, cuando alguien empieza a invalidar; el cuadro agrega la fila sola la primera vez.</td><td>Ayuda: «Las personas que invalidan DTE. Sus datos van en cada evento como quien lo realiza.» La misma validación del número que el cuadro. Datos personales: solo los leen el administrador DTE y el System Manager.</td></tr>
+</tbody>
+</table>
+<h3 id="campos-catalogo">Catálogo</h3>
+<p>El catálogo CAT-024 «Motivo del evento» se carga al instalar esta parte, como los demás catálogos (ESP-005), en el DocType «Motivo de invalidación MH» que prevé el <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>.</p>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>Como pide el RNF-097, la sección «Formato del MH» del Emisor DTE y la Ficha técnica del conector suman, de solo lectura:</p>
+<ul>
+<li>Archivo del MH: <code>invalidacion-schema-v3.json</code> con su SHA-256 y enlace, y la versión 3 del evento.</li>
+<li>Dirección por ambiente: <code>/fesv/anulardte</code>.</li>
+<li>Tipos que el conector invalida (por ahora, la factura 01) y el catálogo CAT-024.</li>
+<li>Plazos de la factura: fecha del evento hasta tres meses después de la emisión; transmisión hasta tres meses después del sello, a las 23:59:59; 24 horas desde el fin de una contingencia para las invalidaciones que esperaron por ella.</li>
+<li>Valores fijos: <code>fusion</code> siempre null; el evento sale desde el establecimiento y punto de venta del DTE.</li>
+<li>Reintentos del evento: hasta dos reenvíos seguidos (un 004 en el reenvío lo da por recibido), pausa de 10 s, revisión periódica cada 5 minutos; aviso a la hora sin respuesta y a 6 horas de cada plazo.</li>
+</ul>
+<p>Ninguno es configurable: vienen del MH o del diseño del conector.</p>
+
+<h2 id="bitacora">Bitácora</h2>
+<p>Nuevos tipos de línea en la bitácora de ESP-007, cada uno con usuario (o «conector»), fecha y hora: Invalidación solicitada, Invalidación en espera (con el motivo), Envío de invalidación, Respuesta a la invalidación, Invalidación corregida, Invalidación descartada, DTE invalidado, DTE invalidado fuera del conector, Factura cancelada por invalidación, Entrega de la invalidación, Cambio en responsables de invalidación.</p>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<p>Como en las partes anteriores: notificaciones dentro de ERPNext y una entrada en el registro de errores, solo para usuarios habilitados, una vez por causa. Los códigos que responden a la API llevan el mismo texto que verían en pantalla.</p>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-INV-01</td><td>Por la API, se pide invalidar sin cumplir una condición de <a href="#cuando">Cuándo se puede invalidar</a>. El texto dice cuál: por ejemplo, «Este DTE no tiene sello del MH: no se puede invalidar» o «Ya hay una invalidación en curso para este DTE».</td><td>Quien llama.</td><td>Lo que dice el texto.</td></tr>
+<tr><td class="c">DTE-INV-02</td><td>Motivo 1 o 3 sin reemplazo válido: «Para invalidar por error, primero emite la factura correcta y elígela como reemplazo.» o «La factura ACC-SINV-2026-00124 todavía no tiene DTE emitido.»</td><td>Quien invalida.</td><td>Emitir la factura que reemplaza, o esperar su DTE.</td></tr>
+<tr><td class="c">DTE-INV-03</td><td>Por la API, plazo vencido: «El plazo para invalidar este DTE venció el 12/01/2027.»</td><td>Quien llama.</td><td>Nada en el conector; la alternativa depende del caso (retorno o nota, parte f).</td></tr>
+<tr><td class="c">DTE-INV-04</td><td>El MH rechazó la invalidación, con sus observaciones.</td><td>Quien la pidió, administradores DTE y System Manager.</td><td>Corregir y enviar de nuevo, o descartar, dentro del plazo.</td></tr>
+<tr><td class="c">DTE-INV-05</td><td>Faltan 6 horas para el plazo de transmisión de una invalidación que no ha salido o no tiene respuesta.</td><td>Ídem.</td><td>Resolver lo que la detiene.</td></tr>
+<tr><td class="c">DTE-INV-06</td><td>Faltan 6 horas para las 24 horas desde el fin de la contingencia, o ya pasaron, y la invalidación no ha salido.</td><td>Ídem.</td><td>Resolver lo que la detiene; si pasó, el conector la envía igual (D3).</td></tr>
+<tr><td class="c">DTE-INV-07</td><td>ERPNext no deja cancelar la factura: antes del envío (la invalidación espera y no se transmite) o, en el caso raro de un cambio en los segundos posteriores al sello, después (la factura queda validada con el DTE Invalidado). Incluye el error de ERPNext y los pasos del caso.</td><td>Quien la pidió, administradores DTE y usuarios con Accounts Manager.</td><td>Resolver lo que bloquea siguiendo los pasos; antes del envío, la invalidación sale sola después; después del sello, cancelar la factura a mano.</td></tr>
+<tr><td class="c">DTE-INV-08</td><td>El MH dice que el DTE ya estaba invalidado por un evento que el conector no envió.</td><td>Administradores DTE y System Manager.</td><td>Averiguar quién lo invalidó (por ejemplo, en el Sitio de Emisores del MH) y guardar ese evento fuera del conector. El conector no tiene sus archivos.</td></tr>
+<tr><td class="c">DTE-INV-09</td><td>La invalidación lleva una hora sin respuesta del MH.</td><td>Quien la pidió y administradores DTE.</td><td>Nada: el conector sigue. No pedirla de nuevo.</td></tr>
+<tr><td class="c">DTE-INV-10</td><td>El conector descartó una solicitud de invalidación porque ya no aplica: el DTE se rechazó en su lote; la factura de reemplazo se borró sin validar; venció «Invalidar hasta» con la factura de reemplazo sin sello o con ERPNext sin dejar cancelar la factura; o el DTE de la factura de reemplazo se rechazó y ya no se puede corregir. La factura sigue vigente.</td><td>Quien la pidió y administradores DTE.</td><td>Si hace falta, pedir otra invalidación.</td></tr>
+<tr><td class="c">DTE-INV-11</td><td>La factura de reemplazo sigue en borrador y faltan 6 horas para «Invalidar hasta» de la factura que se invalida: «Valida la factura de reemplazo ACC-SINV-2026-00124 antes del 10/01/2027 a las 23:59:59, o la factura ACC-SINV-2026-00123 no se podrá invalidar.»</td><td>Quien la pidió y administradores DTE.</td><td>Validar la factura de reemplazo.</td></tr>
+</tbody>
+</table>
+
+<h2 id="roles">Roles y permisos</h2>
+<table>
+<thead><tr><th>Acción</th><th>Quien factura</th><th>Administrador DTE</th><th>System Manager (técnico)</th></tr></thead>
+<tbody>
+<tr><td>Ver en la factura el estado de la invalidación</td><td>Sí, si puede leer la factura</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Invalidar DTE, corregir o descartar una invalidación</td><td>No</td><td>Sí, si además puede cancelar la factura (de fábrica, rol Accounts Manager)</td><td>Sí, si además puede cancelar la factura</td></tr>
+<tr><td>Imprimir y reenviar por correo la invalidación</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td class="c">Responsables de invalidación</td><td>No</td><td>Leer y escribir</td><td>Leer y escribir</td></tr>
+<tr><td>Crear, modificar o borrar a mano el registro DTE de un evento de invalidación (desde la lista DTE, el formulario, la API, una importación de datos o la consola)</td><td colspan="3">Nadie: solo el conector, a través del cuadro «Invalidar DTE» y de los botones «Corregir la invalidación» y «Descartar la invalidación»</td></tr>
+</tbody>
+</table>
+<p>La cancelación automática de la factura la hace el conector con los permisos de quien pidió la invalidación (D2, D5). Como el botón solo aparece a quien puede cancelar la factura y el ensayo de cancelación se repite antes de enviar, lo normal es que la cancelación funcione; el caso raro está en <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>.</p>
+<p>Por qué nadie edita el registro a mano: el evento es un registro DTE, inalterable como la factura electrónica (ESP-007). Si alguien pudiera, por ejemplo, crear desde la lista DTE un evento con un motivo inventado, o borrar uno ya sellado, el conector y el MH dejarían de coincidir y la bitácora tendría un hueco. Por eso ningún rol, ni el System Manager, tiene permiso de crear, escribir o borrar esos registros; el conector los crea y los cambia por su cuenta, y cada cambio queda en la bitácora.</p>
+
+<h2 id="otros-tipos">Otros tipos (parte f)</h2>
+<p>Lo que esta parte deja escrito para cuando lleguen los demás tipos, sin construirlo:</p>
+<ul>
+<li><strong>Fecha del evento.</strong> Para CCFE, NRE, NCE, NDE, CRE, CLE, DCLE, CDE, Evento de Retorno (ER) y Evento de Operaciones Especiales (EOE), la fecha del evento debe ser la misma fecha de emisión del documento (MF VII, p. 11; Anexo V, campo 9, regla 4). La NCT 13.1.1 admite «hasta el día posterior»; PMH-12 decide.</li>
+<li><strong>Transmisión.</strong> Para esos tipos, las fuentes no coinciden (RF-122): el MF VII da en su tabla el décimo día hábil del mes siguiente al sello, pero en su texto y en un ejemplo, 10 días hábiles después de la transmisión; el Anexo V, campo 47, da 1 día para CCFE, CRE, NCE y NDE, 4 días calendario para NRE, CDE, ER y EOE, y 10 días hábiles para CLE y DCLE. Se fija con PMH-12 y la consulta por escrito al MH. Esos plazos usan días hábiles, con los asuetos de la lista de feriados de ERPNext (RF-016).</li>
+<li><strong>Reemplazo.</strong> Va en null cuando se invalida NCE, CLE, ER o EOE, aunque el motivo sea 1 o 3 (Anexo V, campo 48), y el número de control va en null para los eventos (campo 46).</li>
+<li><strong>Error o afectación en CCFE y Comprobante de Retención.</strong> Con sello, solo se invalidan para corregir errores que no afectan la operación; una afectación se ajusta con nota de crédito o de débito (NCT 13.1.1.2; Código Tributario, art. 119-E, inciso cuarto). La parte f decide cómo lo explica el cuadro de invalidación de esos tipos.</li>
+<li><strong>Días hábiles.</strong> Ningún plazo de las partes c, d y e se cuenta en días hábiles; el primero llega con estos tipos. El conector usa una Holiday List de ERPNext, sin pantalla propia (RF-016): un campo «Lista de asuetos del MH» en el Emisor DTE elige una lista dedicada, no la lista por defecto de la empresa, porque esa la usa Recursos Humanos y puede traer días libres propios (por ejemplo, el aniversario de la empresa) que para el MH son hábiles. La lista se arma con los botones de ERPNext: «Add to Holidays» de la sección «Add Weekly Holidays» agrega todos los sábados y domingos del período, y el de «Add Local Holidays» propone los feriados del país; el técnico los compara con el calendario tributario del MH y corrige a mano. Si una fecha del plazo cae fuera del período de la lista, el conector cuenta solo sábados y domingos, lo que da un plazo igual o anterior al real, nunca posterior, y avisa al técnico y a los administradores DTE; en diciembre avisa si falta la lista del año siguiente. Un día que el MH declare inhábil a última hora se agrega a la misma lista y el conector recalcula los plazos pendientes.</li>
+<li><strong>Dependientes.</strong> No se invalida un CCFE o CRE con NCE o NDE vigentes, ni una FE, FEXE o FSEE con un Evento de Retorno vigente (RF-123; Anexo V, campo 44).</li>
+</ul>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Módulos nuevos.</strong> La lógica pura de esta entrega (plazos, condiciones del botón, armado del evento, clasificación de la respuesta, estados del reemplazo) va en <code>reglas/invalidacion.py</code>, probada con pytest y mutmut como las demás reglas. Lo que toca la base de datos y el MH (cuadro, trabajo de envío, cola, cancelación de la factura) va en <code>invalidacion.py</code>. <code>emision.py</code> no crece: la invalidación solo llama a sus funciones de firma, envío y archivos.</li>
+<li><strong>El código de espera viaja aparte del mensaje.</strong> Hoy, cuando un DTE queda en espera, <code>emision._codigo</code> saca el código (por ejemplo <code>DTE-FECHA-02</code>) buscándolo dentro del texto del mensaje, y los campos «Bloqueo» de cada ambiente en el Emisor DTE guardan solo el texto. Si alguien cambiara la redacción y el código dejara de aparecer en el texto, la espera quedaría como <code>DTE-ERROR</code>. Esta entrega lo corrige porque reutiliza esas esperas: los errores del conector llevan el código en un atributo propio, junto al texto; el Emisor DTE gana los campos de solo lectura «Código del bloqueo (Pruebas)» y «Código del bloqueo (Producción)», que el conector llena y limpia junto con el texto; y <code>emision._codigo</code> deja de leer el texto y toma el código de ahí. Un parche de actualización llena los campos nuevos de los bloqueos que ya existan. Prueba: un error con un texto que no contiene su código queda en espera con el código correcto.</li>
+</ul>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el mismo PR que esta especificación:</p>
+<ul>
+<li>Secuencia de <a href="../04-secuencias/invalidacion.html">invalidación</a>: cola con sus motivos de espera, 24 horas desde el fin de la contingencia, evento sin respuesta (reenvío; un 004 confirma que el MH lo tenía), cancelación de la factura, y el recuadro «Por confirmar» reducido a lo que siga abierto después de las pruebas. Estados: el evento de invalidación y el paso a Invalidado.</li>
+<li>Requisitos: RF-016 y RF-122 (plazos de la factura fijos y verificados; los de los demás tipos siguen abiertos, con la tabla de fuentes de <a href="#otros-tipos">Otros tipos</a>), RF-124 (cancelación de la factura), RF-136 (24 horas desde el fin para las invalidaciones en cola).</li>
+<li>Modelo de datos: DTE (tipo «Evento de Invalidación», plazos de invalidación, enlaces), Emisor DTE (responsables de invalidación).</li>
+<li>ESP-001: pruebas PMH-29 a PMH-35 y los resultados de PMH-10, 11, 12, 14, 15 y 16. ESP-007: el botón «Cancelar» aparece con el DTE Invalidado; DTE-ORIGEN-02 sigue para Procesado.</li>
+<li>Guía de uso: sección «Invalidar un DTE» (cuándo se puede, motivo, reemplazo primero, qué recibe el cliente, qué hacer con cada aviso). Guía de instalación: responsables de invalidación; la persona que invalida necesita permiso para cancelar facturas en ERPNext; dejar activada «Unlink Payment on cancellation of invoice» en Accounts Settings.</li>
+<li>Casos de uso: CU-02 sin cambios de fondo; se enlaza esta especificación. Trazabilidad: fila de esta especificación.</li>
+</ul>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<p>Las reglas puras van en <code>erpnext_dte_sv/reglas/</code> con pytest y mutmut; las que tocan la base de datos, en <code>bench run-tests</code> contra el MH simulado de ESP-008, que también responde a <code>/fesv/anulardte</code>.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Plazos</td><td>Tres meses con fin de mes (30/11 → 28/02, 31/01 → 30/04), cambio de año, hora de El Salvador, el más próximo de los dos plazos como «Invalidar hasta».</td></tr>
+<tr><td class="c">Ensayo al enviar</td><td>Una invalidación en cola cuya factura ya no se puede cancelar (por ejemplo, se cerró el período contable mientras esperaba una contingencia) no se transmite: queda «Esperando que ERPNext deje cancelar la factura» con DTE-INV-07, y sale sola cuando el ensayo pasa; si vence «Invalidar hasta», DTE-INV-10.</td></tr>
+<tr><td class="c">Botón</td><td>Aparece solo con todas las condiciones de <a href="#cuando">Cuándo</a>; por la API, cada condición da su código y no registra nada.</td></tr>
+<tr><td class="c">Armado</td><td>El JSON sale del documento firmado vigente del DTE, no de ERPNext (razón social cambiada, cliente editado); receptor null donde el DTE trae null; reemplazo null con motivo 2; con motivo 1 o 3 sin reemplazo no se firma (la regla aparte del esquema); valida contra el esquema v3.</td></tr>
+<tr><td class="c">Reemplazo</td><td>Cada estado del reemplazo de la tabla de <a href="#reemplazo">El reemplazo primero</a>.</td></tr>
+<tr><td class="c">Respuestas</td><td>Sello; 004 después de un envío sin respuesta y 004 sin ese envío previo; «ya invalidado» en reenvío y en primer envío; rechazo, corrección con el mismo código y archivos <code>-2.jws</code>; descarte.</td></tr>
+<tr><td class="c">Sin respuesta</td><td>Dos reenvíos sin consulta previa, Transmitiendo, revisión periódica, aviso a la hora; nunca contingencia; nunca cambia el código ni la fecha.</td></tr>
+<tr><td class="c">Cola</td><td>Invalidación pedida durante una contingencia Activa sale al fin; la de un DTE de contingencia sale con el sello del lote y se descarta si el lote lo rechaza; «Transmitir antes de (contingencia)» desde el campo «Fin»; avisos a 6 horas y al vencer; después de las 24 horas sale igual (D3).</td></tr>
+<tr><td class="c">Con el sello</td><td>DTE Invalidado, archivos con hash y copia externa, factura cancelada, correo con el texto correcto, «Imprimir invalidación» sin correo. Cada fila de la tabla de <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>: el botón no aparece y la sección dice el motivo y los pasos; con «Unlink Payment…» activada o «Enable Immutable Ledger» con cierre del ejercicio, el botón aparece y la factura se cancela. Un usuario administrador DTE sin Accounts Manager no ve el botón. Algo que cambia entre la solicitud y el sello y bloquea la cancelación: DTE-INV-07. Ensayo de cancelación: después del ensayo, la factura sigue validada y sus asientos contables y de inventario no cambian, tanto si el ensayo pasa como si falla. Con devolución validada, el botón no aparece.</td></tr>
+<tr><td class="c">Concurrencia</td><td>Dos personas pulsan «Invalidar» en el mismo DTE a la vez: una sola invalidación.</td></tr>
+<tr><td class="c">Formato del MH</td><td>Los valores mostrados son los mismos que usa el código.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En la instancia de desarrollo, con el emisor de pruebas de ESP-007, en ambiente Pruebas y con PMH-29, 10, 11, 30 y 31 ya hechas:</p>
+<ol>
+<li>Invalidar por rescisión una factura sellada con correo: el evento se sella, el DTE queda Invalidado, la factura se cancela en ERPNext, llega el correo con el evento y su PDF, y la consulta pública muestra la factura invalidada.</li>
+<li>En otra factura sellada, «Invalidar DTE» con motivo 1 y «Crear la factura de reemplazo»: se abre la copia en borrador y la factura original muestra la invalidación pendiente; corregir el cliente y validar la copia: con su sello sale la invalidación, que se sella con el código del reemplazo, y la original queda cancelada. Repetir con «Elegir una factura ya emitida».</li>
+<li>Pedir una invalidación con motivo 1 y un reemplazo validado mientras su DTE está en Transmitiendo: espera y sale sola con el sello del reemplazo.</li>
+<li>Iniciar una contingencia manual, pedir la invalidación de una factura sellada antes y emitir otra factura en contingencia y pedir también su invalidación: las dos quedan en espera. Terminar la contingencia: la primera sale de inmediato y la segunda cuando su lote la sella, las dos dentro de 24 horas.</li>
+<li>Validar una venta de caja y cerrar la caja: en esa venta no aparece «Invalidar DTE» y la sección dice que primero se cancele el cierre de caja. Cancelar el cierre: el botón aparece; invalidar: con el sello, la factura queda cancelada; después se crea de nuevo el cierre. Con un usuario administrador DTE sin Accounts Manager, el botón no aparece en ninguna factura.</li>
+<li>Bloquear en el firewall la dirección del MH justo después de enviar una invalidación y restaurarla: el evento se confirma por el reenvío (004 si el MH ya lo tenía), sin quedar dos veces.</li>
+<li>Una factura de caja sin correo: «Imprimir invalidación» imprime el PDF del evento.</li>
+<li>Los archivos de cada evento están en el archivo externo con el mismo hash; «Verificar bitácora» en verde.</li>
+</ol>
+<p>Estas pruebas dejan además los cinco eventos de invalidación que el MH pide en el ambiente de pruebas antes de autorizar a un emisor (MF XXIV). El rechazo de un evento y los plazos vencidos no se provocan en el ambiente de pruebas sin datos falsos: los cubren las pruebas automáticas.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>Decidido antes de esta especificación.</strong> La invalidación tiene su propio botón «Invalidar DTE», separado de la nota de crédito y del retorno, y solo aparece cuando aplica (RNF-098). Pueden invalidar el administrador DTE y el System Manager. Los valores fijos del MH se ven en «Formato del MH» (RNF-097). Un DTE emitido en contingencia se invalida después de su sello, con la solicitud en cola desde que se pide (secuencia de invalidación).</p>
+<p><strong>D1. Fecha y hora del evento de una invalidación en cola</strong> (decidido). Es el momento en que la persona confirma el cuadro, aunque el evento se transmita o se selle después: es cuando el evento se creó y esperaba en cola. Así la invalidación se declara en el período en que se decidió (NCT 13.1.2: la fecha del sello no afecta el período) y coincide con la definición del MF VII. PMH-31 confirmó que el MH sella un evento con fecha anterior al envío.</p>
+<p><strong>D2. La factura en ERPNext al sellarse la invalidación</strong> (decidido). El botón «Invalidar DTE» hace todo: primero obtiene la invalidación del MH y, con el sello, cancela la factura en ERPNext sin que nadie más intervenga. Si el MH rechaza la invalidación, nada cambia en ERPNext. Si algo cambió durante la espera del sello y ERPNext ya no deja cancelar, sale DTE-INV-07 con los pasos.</p>
+<p><strong>D3. Invalidación en cola que no sale en las 24 horas desde el fin de la contingencia</strong> (decidido). No debería pasar: al volver el MH, el evento sale enseguida; si no salió, fue un fallo del conector. Si pasa, el conector la envía igual en cuanto puede, dentro del plazo de tres meses desde el sello, sin preguntar a nadie, y avisa (DTE-INV-06). Si el MH la rechaza, se trata como cualquier rechazo (ver <a href="#respuesta">Respuesta del MH</a>). PMH-15 confirmó que el MH no aplica las 24 horas a la invalidación.</p>
+<p><strong>D5. Con qué permiso cancela el conector la factura</strong> (decidido). Con los permisos de quien pidió la invalidación, sin saltarse ninguno: de fábrica, solo Accounts Manager puede cancelar una Sales Invoice. Regla general del proyecto: si una persona no tiene permiso para una acción, o la acción no se puede hacer, el botón no aparece. Por eso «Invalidar DTE» exige también el permiso de cancelar la factura y que el ensayo de cancelación pase, y el administrador DTE debe tener Accounts Manager.</p>
+<p><strong>D6. Factura de reemplazo creada desde la invalidación </strong> (decidido). La persona empieza por la factura equivocada: «Invalidar DTE» guarda la solicitud en espera, crea la factura de reemplazo en borrador copiada de la original y la invalidación sale sola cuando la nueva tiene sello. También se puede elegir una factura ya emitida. La copia es una factura nueva con el campo «Reemplaza a», no una corrección (<code>amended_from</code>), porque la corrección queda para reenviar rechazos con el mismo código (ESP-007).</p>
+<p><strong>D4. Devolución o cambio en una factura sellada</strong> (decidido). Se invalida por error, por rescisión total o por renegociación (precio, cantidad, cambio de producto); una devolución o un reembolso sin renegociación se reporta con un Evento de Retorno (parte f), aunque cubra el total, y no se invalida (NCT 13.1, cuadro 6; 13.3; 13.3.2.2). El MF VII trata la devolución total con reembolso como rescisión; la diferencia va en la consulta por escrito al MH.</p>
+<p><strong>D7. Nombres de campo en la representación gráfica del evento</strong> (decidido). Se quita el paréntesis «(Emisor)» o «(Receptor)» del nombre del campo cuando el título de la sección ya lo dice; el resto del nombre del Anexo III queda completo, también los largos como «Tipo de documento de identificación de quien realiza el evento». Se aparta de la lectura literal de la NCT 11.3, que pide conservar los nombres de cada campo del Anexo III, porque el paréntesis repite lo que dice el título de su sección y no cambia el significado del campo.</p>
+<p><strong>Aprobado con la especificación:</strong> los responsables de invalidación en una tabla del Emisor DTE; el evento sale desde el establecimiento y punto de venta del DTE; la representación gráfica del evento según su <a href="maqueta-invalidacion.html">maqueta</a>: el tamaño del DTE invalidado, los campos del Anexo III con las reglas A, B y C de la Factura y el código QR de la consulta pública del DTE; el reemplazo puede ser de otro cliente; una invalidación cuyo DTE se rechaza en el lote se descarta sola.</p>
+<p id="no-se-hace"><strong>No se hace.</strong> El campo <code>fusion</code> (NIT del contribuyente fusionado): siempre null. Invalidar desde el Sitio de Emisores del MH: el conector lo detecta (DTE-INV-08) pero no lo ofrece. Invalidar varios DTE en un evento: el MH pide uno por DTE.</p>
+</main>
+</body>
+</html>
