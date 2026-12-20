@@ -369,6 +369,8 @@ def test_pasos_segun_el_mensaje_de_erpnext():
 		(estados.PROCESADO, {"en_la_factura": True}, []),
 		(estados.PROCESADO, {"en_la_factura": True, "con_correo": False}, [acciones.IMPRIMIR_INVALIDACION]),
 		(estados.RECHAZADO, {"en_la_factura": True}, []),
+		(estados.PROCESADO, {"con_pdf": False}, []),
+		(estados.PROCESADO, {"en_la_factura": True, "con_correo": False, "con_pdf": False}, []),
 	],
 )
 def test_acciones_de_la_invalidacion(estado, kw, esperado):

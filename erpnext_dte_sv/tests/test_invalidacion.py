@@ -237,7 +237,13 @@ class TestInvalidacion(PruebaFactura):
 			invalidacion_envio.transmitir(codigo)
 			self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
 			numero_b = frappe.db.get_value("DTE", b.dte, "numero_control")
+			# Sin el PDF del evento todavía no se imprime ni se reenvía.
+			self.assertEqual(entrega.acciones_del_dte(codigo), [])
+			self.assertEqual(invalidacion.de_la_factura(si.doctype, si.name)["acciones"], [])
 			entrega.generar_y_entregar(codigo)
+			self.assertEqual(
+				entrega.acciones_del_dte(codigo), ["imprimir_invalidacion", "reenviar_invalidacion"]
+			)
 			self.assertIn(numero_b, self.correo(codigo))
 			# Si la factura de reemplazo es de otro cliente de ERPNext, el correo no la menciona.
 			frappe.db.set_value("Sales Invoice", b.name, "customer", "_Test Customer 1")

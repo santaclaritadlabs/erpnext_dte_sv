@@ -7,7 +7,7 @@ import uuid
 import frappe
 from frappe.utils import add_days, cint, get_datetime, getdate
 
-from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos
+from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos, entrega
 from erpnext_dte_sv import invalidacion_envio as envio
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
@@ -73,7 +73,12 @@ def de_la_factura(doctype, name):
 		"situacion": ev.situacion if ev else None,
 		"acciones": acciones.de_la_invalidacion(
 			ev.estado,
-			{"es_administrador": admin, "en_la_factura": True, "con_correo": bool(dte.correo_receptor)},
+			{
+				"es_administrador": admin,
+				"en_la_factura": True,
+				"con_correo": bool(dte.correo_receptor),
+				"con_pdf": entrega.tiene_pdf_para_entregar(evento, ev.estado),
+			},
 		)
 		if ev
 		else [],

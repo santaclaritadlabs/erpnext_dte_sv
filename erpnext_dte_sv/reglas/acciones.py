@@ -21,11 +21,12 @@ INVALIDAR, CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION, IMPRIMIR_INVALIDACION,
 )
 
 
-def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False):
+def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False, con_pdf=True):
 	"""Lista ordenada de acciones. Imprimir y reenviar son de quien lee la factura; el resto, del Administrador DTE
-	o del técnico. Un DTE Pendiente que salió de la tolerancia de fecha no se emite: se cancela la factura."""
+	o del técnico. Un DTE Pendiente que salió de la tolerancia de fecha no se emite: se cancela la factura.
+	Imprimir y reenviar esperan al PDF, que se genera en segundo plano después del sello."""
 	acciones = []
-	if estado in (PROCESADO, CONTINGENCIA) and not es_evento:
+	if estado in (PROCESADO, CONTINGENCIA) and not es_evento and con_pdf:
 		acciones += [IMPRIMIR, REENVIAR]
 	if not es_administrador:
 		return acciones
@@ -44,10 +45,13 @@ def de_la_invalidacion(estado, c):
 	"""Acciones del registro de un Evento de Invalidación (ESP-009, «Lo que se ve»): corregir (dentro del plazo de
 	transmisión) y descartar si se rechazó, descartar si espera, imprimir y reenviar si se selló. Corregir y descartar,
 	solo con permiso de cancelar la factura (D5). En la factura, solo «Imprimir invalidación» y solo sin correo.
-	c: es_administrador, puede_cancelar, en_plazo, en_la_factura, con_correo."""
+	Imprimir y reenviar esperan al PDF del evento, que se genera en segundo plano después del sello.
+	c: es_administrador, puede_cancelar, en_plazo, en_la_factura, con_correo, con_pdf."""
 	if not c.get("es_administrador"):
 		return []
 	if estado == PROCESADO:
+		if not c.get("con_pdf", True):
+			return []
 		if c.get("en_la_factura"):
 			return [] if c.get("con_correo", True) else [IMPRIMIR_INVALIDACION]
 		return [IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION]

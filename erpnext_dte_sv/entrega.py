@@ -376,8 +376,14 @@ def _puede_entregar(nombre):
 		frappe.throw("No puedes leer la factura de este DTE.", frappe.PermissionError)
 
 
+def tiene_pdf_para_entregar(nombre, estado):
+	"""Si ya existe el PDF que imprimir y reenviar entregan (se genera en segundo plano después del sello)."""
+	return _tiene_pdf(nombre, SIN_SELLO if estado == CONTINGENCIA else "")
+
+
 def _acciones(dte):
 	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
+	con_pdf = tiene_pdf_para_entregar(dte.name, dte.estado)
 	if dte.clase == INVALIDACION:
 		a = frappe.db.get_value(
 			DT,
@@ -393,10 +399,15 @@ def _acciones(dte):
 				"puede_cancelar": frappe.has_permission(a.documento_tipo, "cancel", a.documento),
 				"en_plazo": not hasta or ahora_sv() <= get_datetime(hasta),
 				"con_correo": bool(dte.get("correo_receptor")),
+				"con_pdf": con_pdf,
 			},
 		)
 	return acciones.del_dte(
-		dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador
+		dte.estado,
+		dte.motivo_espera,
+		es_evento=dte.clase == EVENTO,
+		es_administrador=es_administrador,
+		con_pdf=con_pdf,
 	)
 
 
@@ -434,7 +445,7 @@ def acciones_del_dte(nombre):
 		frappe.db.get_value(
 			DT,
 			nombre,
-			["estado", "motivo_espera", "clase", "correo_receptor", "dte_invalidado"],
+			["name", "estado", "motivo_espera", "clase", "correo_receptor", "dte_invalidado"],
 			as_dict=True,
 		)
 	)
