@@ -32,7 +32,7 @@
 <tr><td>Ambiente</td><td><code>00</code> pruebas o <code>01</code> producción. Define a qué servicios del MH se envía y se incluye en cada DTE.</td></tr>
 <tr><td>Credenciales de pruebas y de producción</td><td>Dos juegos, uno por ambiente del MH, cada uno con la contraseña de la API, el certificado de firma (archivo .crt) y la contraseña de su llave privada. El usuario de la API es el NIT de la empresa, sin guiones, y se toma de la compañía. El Ambiente elige qué juego se usa; cambiar de ambiente no borra el otro.</td></tr>
 <tr><td>Numeración de los DTE</td><td>Una serie de correlativos para toda la empresa o una por establecimiento (ver Correlativos).</td></tr>
-<tr><td>Tipos de DTE</td><td>Qué tipos emite la empresa y desde qué documento de ERPNext: factura de venta, factura de punto de venta o ambas. Solo se ofrecen los tipos que la versión instalada del conector puede emitir.</td></tr>
+<tr><td>Tipos de DTE</td><td>Qué tipos emite la empresa. De qué documento de ERPNext sale cada tipo lo fija el conector y se ve en la sección «Formato del MH». Solo se ofrecen los tipos que la versión instalada del conector puede emitir. Cada punto de venta puede limitar los tipos que emite.</td></tr>
 <tr><td>Tiempo de espera y reintentos</td><td>Cuánto esperar la respuesta del MH y cuántas veces reintentar antes de pasar a contingencia.</td></tr>
 <tr><td>Correo de envío</td><td>Cuenta desde la que se envía al receptor el DTE (JSON y representación gráfica en PDF).</td></tr>
 </tbody>
@@ -76,7 +76,7 @@
 <ul>
 <li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
 <li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción. Cómo obtenerlos y cómo entregarlos al técnico: <a href="credenciales-mh.html">Credenciales del MH</a>.</li>
-<li>Tipos de DTE que la empresa está autorizada a emitir y desde qué documento se emite cada uno (factura de venta o de punto de venta).</li>
+<li>Tipos de DTE que la empresa está autorizada a emitir y, si alguna caja o canal debe emitir menos tipos, cuáles emite cada uno.</li>
 <li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
 <li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
 <li>Qué cuentas registran cada tributo del MH (por ejemplo, IVA débito fiscal), qué forma de pago del MH corresponde a cada modo de pago y qué unidad del MH a cada unidad de medida.</li>
@@ -201,15 +201,9 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <p>Si el emisor ya emitía DTE con otro sistema, indica el número de control más alto que usó en el año, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento), antes de emitir el primero con el conector. Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado. Ese punto de partida se puede corregir mientras el conector no haya asignado ningún número de la serie.</p>
 
 <h2>5. Ventas de caja</h2>
-<p>ERPNext guarda las ventas de caja como factura de venta (por defecto) o como factura de punto de venta, según la opción «Invoice Type» de POS Settings. Esa opción es <strong>del sitio</strong>: vale para todas las empresas. Cada Emisor DTE indica en «Tipos de DTE» desde qué documento emite cada tipo, y puede tener las dos filas a la vez.</p>
-<p>El conector no deja que una venta de caja quede sin DTE: si el sitio guarda las ventas de caja en un documento desde el que una empresa con emisor activo no emite, no se guarda el emisor, ni el perfil de punto de venta, ni el cambio de POS Settings, y en último caso no se valida la venta. Al cerrar la caja, ERPNext junta las facturas de punto de venta en una factura consolidada; esa factura, y su nota de crédito consolidada, nunca generan DTE, porque cada venta ya tiene el suyo.</p>
-<h3>Cambiar el documento de las ventas de caja</h3>
-<ol>
-<li>El técnico agrega, en el Emisor DTE de cada empresa con cajas, la fila «01 · Factura» desde el documento nuevo, sin quitar la actual.</li>
-<li>El técnico cambia «Invoice Type» en POS Settings.</li>
-<li>Cuando ya no quedan ventas de caja pendientes en el documento anterior, el técnico puede quitar la fila que ya no se usa.</li>
-</ol>
-<p>Los códigos de los bloqueos de las ventas de caja (DTE-CAJA-01 a 05) están en la <a href="#codigos">sección 8</a>.</p>
+<p>ERPNext guarda las ventas de caja como factura de venta (por defecto) o como factura de punto de venta, según la opción «Invoice Type» de POS Settings. Esa opción es <strong>del sitio</strong>: vale para todas las empresas. El conector la sigue: no se repite en el Emisor DTE, y cambiarla no pide ningún cambio en el conector. ERPNext no deja cambiarla mientras haya una caja abierta.</p>
+<p>El conector no deja que una caja quede sin poder emitir la factura (01), el tipo que se propone a un cliente sin tipo habitual: en una empresa con cajas no se guarda un emisor sin la factura, ni un perfil de punto de venta si el emisor no la tiene, ni un punto de venta de caja cuya lista de tipos la excluya, y en último caso no se valida la venta. Al cerrar la caja, ERPNext junta las facturas de punto de venta en una factura consolidada; esa factura, y su nota de crédito consolidada, nunca generan DTE, porque cada venta ya tiene el suyo.</p>
+<p>Los códigos de los bloqueos de las ventas de caja (DTE-CAJA-01 a 06) están en la <a href="#codigos">sección 8</a>.</p>
 <h3 id="caja-dte">Imprimir el DTE en la caja</h3>
 <p>La pantalla de punto de venta muestra el estado del DTE de cada venta y el botón «Imprimir DTE» cuando el MH lo sella. El recibo que ERPNext imprime solo al completar la venta no es el DTE: sale con la leyenda «Documento interno, no es comprobante fiscal». Por eso, en cada perfil de punto de venta de una empresa con emisor activo, el técnico desmarca «Imprimir el recibo al completar el pedido» (Print Receipt on Order Complete).</p>
 <p>Al cerrar la caja, el conector no deja validar el cierre si alguna venta tiene el DTE rechazado o pendiente fuera de fecha (DTE-CAJA-05): una vez cerrada la caja, ERPNext no deja cancelar esas ventas para corregirlas.</p>
@@ -232,10 +226,11 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <table>
 <thead><tr><th>Código</th><th>Cuándo aparece</th><th>Cómo se resuelve</th></tr></thead>
 <tbody>
-<tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE de una empresa con cajas que no emite desde el documento en que el sitio guarda las ventas de caja.</td><td>Agregar en «Tipos de DTE» la fila de ese documento.</td></tr>
-<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor no emite desde ese documento.</td><td>El técnico agrega la fila en el emisor; luego se guarda el perfil.</td></tr>
-<tr><td>DTE-CAJA-03</td><td>Al cambiar POS Settings a un documento desde el que alguna empresa con cajas no emite. El mensaje lista las empresas y los técnicos (System Manager).</td><td>Seguir el procedimiento de tres pasos de arriba.</td></tr>
-<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja que no tendría DTE. Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-CAJA-01</td><td>Al guardar un Emisor DTE activo de una empresa con cajas sin la factura (01).</td><td>Agregar «01 · Factura» en «Tipos de DTE».</td></tr>
+<tr><td>DTE-CAJA-02</td><td>Al guardar un perfil de punto de venta de una empresa cuyo emisor activo no tiene la factura (01).</td><td>El técnico agrega la factura en el emisor; luego se guarda el perfil.</td></tr>
+<tr><td>DTE-CAJA-03</td><td>Retirado: cambiar POS Settings ya no puede dejar ventas de caja sin DTE. El código no se vuelve a usar.</td><td>—</td></tr>
+<tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja cuyo punto de venta no puede emitir la factura (01). Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor o el punto de venta y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
+<tr><td>DTE-CAJA-06</td><td>Al guardar un punto de venta ligado a un perfil de punto de venta, con la lista «Tipos de DTE que emite» llena y sin la factura (01).</td><td>Agregar «01 · Factura» a la lista o dejarla vacía.</td></tr>
 <tr><td>DTE-CAJA-05</td><td>Al validar un cierre de caja con ventas cuyo DTE está Rechazado o Pendiente fuera de fecha. El mensaje lista esas ventas.</td><td>Corregir cada venta (cancelar y corregir) o, si está fuera de fecha, cancelarla y registrarla de nuevo; después cerrar la caja.</td></tr>
 <tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
 <tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
