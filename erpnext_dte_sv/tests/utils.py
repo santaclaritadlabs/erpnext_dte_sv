@@ -153,6 +153,7 @@ def limpiar():
 	"""Borra la configuración DTE. Agregar o quitar campos de ERPNext hace un commit implícito (ALTER TABLE),
 	así que los datos de una prueba pueden quedar confirmados; cada clase empieza limpia."""
 	for dt in (
+		"Responsable de Invalidacion DTE",
 		"Usuario Punto de Venta DTE",
 		"Punto de Venta DTE",
 		"Establecimiento DTE",
