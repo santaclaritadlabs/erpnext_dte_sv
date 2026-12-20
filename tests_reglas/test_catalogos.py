@@ -85,6 +85,7 @@ def test_archivo_de_datos_tiene_los_conteos_de_la_especificacion():
 		"Condicion de la operacion MH": 3,
 		"Forma de pago MH": 12,
 		"Tipo de documento de identificacion MH": 5,
+		"Motivo de invalidacion MH": 3,
 		"Tributo MH": 47,
 		"Actividad economica MH": 774,
 		"Pais MH": 249,

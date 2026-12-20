@@ -12,6 +12,13 @@ IMPRIMIR, REENVIAR, EMITIR_AHORA, CONSULTAR, ENVIAR_EVENTO, REGENERAR = (
 	"enviar_evento",
 	"regenerar",
 )
+INVALIDAR, CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION, IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION = (
+	"invalidar",
+	"corregir_invalidacion",
+	"descartar_invalidacion",
+	"imprimir_invalidacion",
+	"reenviar_invalidacion",
+)
 
 
 def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False):
@@ -31,3 +38,20 @@ def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=Fal
 	if estado == PROCESADO and not es_evento:
 		acciones.append(REGENERAR)
 	return acciones
+
+
+def de_la_invalidacion(estado, *, es_administrador=False, en_la_factura=False, con_correo=True):
+	"""Acciones del registro de un Evento de Invalidación (ESP-009, «Lo que se ve»): corregir y descartar si se rechazó,
+	descartar si espera, imprimir y reenviar si se selló. En la factura, solo «Imprimir invalidación» y solo sin correo."""
+	if not es_administrador:
+		return []
+	if estado == PROCESADO:
+		if en_la_factura:
+			return [] if con_correo else [IMPRIMIR_INVALIDACION]
+		return [IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION]
+	if en_la_factura:
+		return []
+	return {
+		RECHAZADO: [CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION],
+		PENDIENTE: [DESCARTAR_INVALIDACION],
+	}.get(estado, [])

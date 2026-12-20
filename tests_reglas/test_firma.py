@@ -33,6 +33,7 @@ def falla(codigo, cert, nit=s.NIT, contrasena=s.CONTRASENA, ahora=AHORA):
 			firma.leer(cert) if isinstance(cert, bytes) else cert, "Empresa X", nit, contrasena, ahora
 		)
 	assert str(e.value).startswith(f"[{codigo}]")
+	assert e.value.codigo == codigo  # el código viaja como valor, no se saca del texto
 	return str(e.value)
 
 
@@ -118,6 +119,7 @@ def test_cert_01_no_es_un_certificado(archivo):
 	with pytest.raises(firma.ErrorDeCertificado) as e:
 		firma.leer(archivo)
 	assert str(e.value) == firma.MSG_CERT_01
+	assert e.value.codigo == firma.CERT_01
 
 
 def test_cert_01_tamano_limite():

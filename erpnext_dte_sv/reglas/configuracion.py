@@ -131,6 +131,9 @@ def aviso_zona_horaria(zona, tecnicos):
 	)
 
 
+EMISOR_03 = "DTE-EMISOR-03"
+
+
 def error_ambiente_sin_credenciales(ambiente):
 	"""DTE-EMISOR-03."""
 	return (

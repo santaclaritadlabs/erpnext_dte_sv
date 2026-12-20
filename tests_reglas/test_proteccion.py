@@ -17,6 +17,7 @@ def test_cifrar_y_descifrar():
 	with pytest.raises(p.LlaveNoDisponible) as e:
 		p.descifrar(p.nueva_llave(), cifrado, "Empresa X")
 	assert str(e.value) == p.msg_llave_01("Empresa X")
+	assert e.value.codigo == p.LLAVE_01
 
 
 def test_llave_de_variable_y_huella():
@@ -35,6 +36,7 @@ def test_llave_de_variable_y_huella():
 		assert str(e.value).startswith(
 			"[DTE-LLAVE-01] No se encuentra la llave de cifrado externa de Empresa X"
 		)
+		assert e.value.codigo == p.LLAVE_01
 
 
 def test_riesgo():

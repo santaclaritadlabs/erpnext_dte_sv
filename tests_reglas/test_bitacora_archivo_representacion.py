@@ -155,6 +155,10 @@ NOMBRES = {
 	("municipio", "06-20"): "San Salvador Centro",
 	("departamento", "06"): "San Salvador",
 	("forma_pago", "13"): "Cuentas",
+	("documento", "36"): "NIT",
+	("motivo", "1"): "Error en la Información del Documento Tributario Electrónico a invalidar.",
+	("motivo", "2"): "Rescindir de la operación realizada.",
+	("motivo", "3"): "Otro",
 }
 
 

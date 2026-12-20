@@ -603,6 +603,9 @@ def error_tope_fuera_de_rango(impresion, tope):
 	return None
 
 
+JSON_01 = "DTE-JSON-01"
+
+
 def msg_json_01(texto):
 	"""DTE-JSON-01: a la factura le falta un dato o tiene uno que el DTE no admite."""
 	return f"DTE-JSON-01: {texto}"

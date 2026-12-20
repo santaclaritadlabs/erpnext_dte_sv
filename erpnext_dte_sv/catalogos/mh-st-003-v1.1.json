@@ -404,6 +404,20 @@
     "nombre": "Carnet de Residente"
    }
   ],
+  "Motivo de invalidacion MH": [
+   {
+    "codigo": "1",
+    "nombre": "Error en la Información del Documento Tributario Electrónico a invalidar."
+   },
+   {
+    "codigo": "2",
+    "nombre": "Rescindir de la operación realizada."
+   },
+   {
+    "codigo": "3",
+    "nombre": "Otro"
+   }
+  ],
   "Tributo MH": [
    {
     "codigo": "20",

@@ -13,7 +13,7 @@ TOKEN, SIN_RESPUESTA, PETICION_INVALIDA, RECHAZADAS = (
 	"petición inválida",
 	"rechazadas",
 )
-MH_01, MH_03, MH_04 = "DTE-MH-01", "DTE-MH-03", "DTE-MH-04"
+MH_01, MH_02, MH_03, MH_04, MH_05 = "DTE-MH-01", "DTE-MH-02", "DTE-MH-03", "DTE-MH-04", "DTE-MH-05"
 CODIGOS_MH = {
 	"100": MH_01,
 	"102": MH_01,

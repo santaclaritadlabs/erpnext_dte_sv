@@ -10,6 +10,7 @@ MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  
 TRANSMISIONES = {1: "Transmisión normal", 2: "Transmisión por contingencia"}  # CAT-004
 PLAZOS = {"01": "Días", "02": "Meses", "03": "Años"}  # CAT-018
 TIPOS_DTE = {"01": "Factura"}
+AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
 GUION = "—"
@@ -230,6 +231,94 @@ def modelo(archivo_dte, nombres):
 		"resumen": resumen(r),
 		"total": _monto(r["totalPagar"]),
 		"url": url_consulta(ident),
+	}
+
+
+def _documento(tipo, numero, nombres):
+	"""Tipo y número de documento de identificación (A): con guion si el JSON trae null."""
+	tipo_texto = codigo_y_nombre(tipo, nombres("documento", tipo)) if tipo else GUION
+	return tipo_texto, documento_del_receptor(tipo, numero)
+
+
+def modelo_evento(archivo, nombres):
+	"""Representación gráfica del Evento de Invalidación (Anexo III; ESP-009): campos A siempre (guion si el JSON trae
+	null), B solo con dato, C también. archivo: el Archivo DTE del evento, con su selloRecibido (None si el MH lo
+	confirmó sin devolverlo). Cada sección es una lista de (rótulo, valor)."""
+	ident, em, doc, mot = (
+		archivo["identificacion"],
+		archivo["emisor"],
+		archivo["documento"],
+		archivo["motivo"],
+	)
+	rec_tipo, rec_numero = _documento(doc.get("tipoDocumento"), doc.get("numDocumento"), nombres)
+	receptor = [
+		("Nombre", doc.get("nombre") or GUION),
+		("Tipo de documento de identificación", rec_tipo),
+		("Número de documento de identificación", rec_numero),
+	]
+	receptor += [
+		(r, doc[k])
+		for r, k in (("Teléfono", "telefono"), ("Correo electrónico", "correo"))
+		if con_dato(doc.get(k))
+	]
+	aplicacion = [
+		("Tipo de DTE", codigo_y_nombre(doc["tipoDte"], TIPOS_DTE.get(doc["tipoDte"]))),
+		("Número de control", doc["numeroControl"]),
+		("Código de generación aplicado", doc["codigoGeneracion"]),
+		("Sello de recepción", doc["selloRecibido"]),
+		("Fecha de generación", fecha_dmy(doc["fecEmi"])),
+	]
+	if con_dato(doc.get("codigoGeneracionR")):
+		aplicacion.append(("Código de generación que reemplaza al invalidado", doc["codigoGeneracionR"]))
+	realiza, solicita = (
+		_documento(mot[f"tipDoc{q}"], mot[f"numDoc{q}"], nombres) for q in ("Responsable", "Solicita")
+	)
+	return {
+		"prueba": ident["ambiente"] == "00",
+		"tipo": codigo_y_nombre(doc["tipoDte"], TIPOS_DTE.get(doc["tipoDte"])),
+		"codigo": ident["codigoGeneracion"],
+		"sello": archivo.get("selloRecibido") or GUION,
+		"evento": [
+			("Fecha del evento", fecha_dmy(ident["fecEmi"])),
+			("Hora del evento", ident["horEmi"]),
+			("Versión", str(ident["version"])),
+			("Ambiente de destino", codigo_y_nombre(ident["ambiente"], AMBIENTES.get(ident["ambiente"]))),
+			("Fusiones y otros", ident.get("fusion") or GUION),
+		],
+		"emisor": {"nombre": em["nombre"], "iniciales": iniciales(em["nombre"])},
+		"datos_emisor": [
+			("Nombre", em["nombre"]),
+			("NIT", em["nit"]),
+			("Teléfono", em.get("telefono") or GUION),
+			("Correo electrónico", em.get("correo") or GUION),
+			("Código del establecimiento asignado por el MH", em.get("codEstableMH") or GUION),
+			("Código del establecimiento asignado por el contribuyente", em.get("codEstable") or GUION),
+			("Código del punto de venta asignado por el MH", em.get("codPuntoVentaMH") or GUION),
+			("Código del punto de venta asignado por el contribuyente", em.get("codPuntoVenta") or GUION),
+		],
+		"aplicacion": aplicacion,
+		"receptor": receptor,
+		"motivo": [
+			(
+				"Tipo de invalidación",
+				codigo_y_nombre(mot["tipoAnulacion"], nombres("motivo", str(mot["tipoAnulacion"]))),
+			),
+			("Motivo", mot.get("motivoAnulacion") or GUION),
+			("Nombre de quien realiza el evento", mot["nombreResponsable"]),
+			("Tipo de documento de identificación de quien realiza el evento", realiza[0]),
+			("Número de documento de identificación de quien realiza el evento", realiza[1]),
+			("Nombre de quien solicita el evento", mot["nombreSolicita"]),
+			("Tipo de documento de identificación de quien solicita el evento", solicita[0]),
+			("Número de documento de identificación de quien solicita el evento", solicita[1]),
+		],
+		# El evento no tiene consulta pública propia: el QR lleva a la del DTE invalidado (NCT 14; PMH-33).
+		"url": url_consulta(
+			{
+				"ambiente": ident["ambiente"],
+				"codigoGeneracion": doc["codigoGeneracion"],
+				"fecEmi": doc["fecEmi"],
+			}
+		),
 	}
 
 

@@ -1,0 +1,373 @@
+"""Reglas de la invalidación (ESP-009): plazos, condiciones, reemplazo, evento, respuesta del MH y acciones."""
+
+import copy
+import datetime
+
+import pytest
+
+from erpnext_dte_sv.reglas import acciones, estados, fe
+from erpnext_dte_sv.reglas import invalidacion as ri
+from erpnext_dte_sv.reglas import respuesta as resp
+from tests_reglas.test_fe import doc, l
+
+dt, d = datetime.datetime, datetime.date
+CODIGO = "0B3D2C1A-0000-4000-8000-0000000000AB"
+REEMPLAZO = "1B3D2C1A-0000-4000-8000-0000000000AB"
+AHORA = dt(2026, 12, 20, 10, 0)
+
+
+def dte_firmado(**receptor):
+	documento = fe._a_json(doc([l(113)]))
+	documento["identificacion"].update({"tipoDte": "01", "numeroControl": "DTE-01-M001P001-000000000000123"})
+	documento["receptor"].update(receptor)
+	return documento
+
+
+def solicitud(motivo=ri.ERROR, reemplazo=REEMPLAZO):
+	return {
+		"tipo": motivo,
+		"descripcion": "Precio equivocado",
+		"reemplazo": reemplazo,
+		"realiza": ("Ana Pérez", "13", "012345678"),
+		"solicita": ("María López", "36", "06140101001234"),
+	}
+
+
+def evento(motivo=ri.ERROR, reemplazo=REEMPLAZO, **receptor):
+	return ri.evento(CODIGO, AHORA, dte_firmado(**receptor), "SELLO" * 8, solicitud(motivo, reemplazo))
+
+
+def archivo_del_evento(motivo=ri.ERROR, sello="SELLOEVENTO"):
+	return ri.archivo(evento(motivo, REEMPLAZO if motivo != ri.RESCINDIR else None), "a.b.c", sello)
+
+
+# --- Plazos ---
+
+
+@pytest.mark.parametrize(
+	"fecha,meses,esperado",
+	[
+		(d(2026, 1, 9), 3, d(2026, 4, 9)),  # MF VII
+		(d(2025, 11, 30), 3, d(2026, 2, 28)),  # MF VII
+		(d(2026, 8, 31), 3, d(2026, 11, 30)),
+		(d(2026, 11, 15), 3, d(2027, 2, 15)),  # cambio de año
+		(d(2028, 2, 29), 24, d(2030, 2, 28)),
+		(d(2027, 1, 15), 24, d(2029, 1, 15)),
+		(d(2026, 12, 31), 2, d(2027, 2, 28)),
+	],
+)
+def test_mas_meses(fecha, meses, esperado):
+	assert ri.mas_meses(fecha, meses) == esperado
+
+
+def test_plazos_de_la_factura():
+	# Emitida en contingencia el 10/10 y sellada el 12/10: «Invalidar hasta» es el plazo de la fecha del evento.
+	evento_hasta, transmitir, invalidar = ri.plazos("01", d(2026, 10, 10), dt(2026, 10, 12, 9, 15), "62010")
+	assert evento_hasta == d(2027, 1, 10)
+	assert transmitir == dt(2027, 1, 12, 23, 59, 59)
+	assert invalidar == dt(2027, 1, 10, 23, 59, 59)
+	# Sello del 11/11/2025 a las 07:30: transmitir hasta el 11/02/2026 a las 23:59:59 (MF VII).
+	assert ri.plazos("01", d(2025, 11, 11), dt(2025, 11, 11, 7, 30), "62010")[1] == dt(
+		2026, 2, 11, 23, 59, 59
+	)
+
+
+def test_plazos_de_medicamentos():
+	evento_hasta, transmitir, invalidar = ri.plazos("01", d(2027, 1, 15), dt(2027, 1, 15, 8), "47721")
+	assert transmitir == dt(2029, 1, 15, 23, 59, 59)
+	assert (evento_hasta, invalidar) == (d(2027, 4, 15), dt(2027, 4, 15, 23, 59, 59))
+	assert set(ri.MEDICAMENTOS) == {"21001", "21008", "46482", "46484", "46491", "47721"}
+
+
+def test_solo_la_factura_tiene_reglas():
+	assert ri.TIPOS == ("01",)
+	with pytest.raises(KeyError):
+		ri.plazos("03", d(2026, 1, 1), dt(2026, 1, 1), None)
+
+
+def test_periodo():
+	assert ri.periodo(dt(2026, 12, 31, 23, 40)) == "diciembre de 2026"
+
+
+# --- Cuándo se puede invalidar ---
+
+
+def condiciones(**kw):
+	return {
+		"es_admin": True,
+		"puede_cancelar": True,
+		"tipo": "01",
+		"estado": estados.PROCESADO,
+		"en_curso": None,
+		"invalidar_hasta": AHORA,
+		"ahora": AHORA,
+		"devolucion": None,
+		"sitio_ok": True,
+		**kw,
+	}
+
+
+@pytest.mark.parametrize(
+	"cambio,contiene",
+	[
+		({}, None),
+		({"estado": estados.CONTINGENCIA, "invalidar_hasta": None}, None),
+		({"es_admin": False}, "Administrador DTE"),
+		({"puede_cancelar": False}, "Accounts Manager"),
+		({"tipo": "03"}, "solo invalida facturas"),
+		({"estado": estados.RECHAZADO}, "no tiene sello"),
+		({"estado": estados.INVALIDADO}, "no tiene sello"),
+		({"en_curso": "X"}, "en curso"),
+		({"ahora": AHORA + datetime.timedelta(seconds=1)}, "DTE-INV-03"),
+		({"devolucion": "SINV-RET-1"}, "SINV-RET-1"),
+		({"sitio_ok": False}, "no está autorizado"),
+	],
+)
+def test_por_que_no(cambio, contiene):
+	error = ri.por_que_no(condiciones(**cambio))
+	assert error is None if contiene is None else contiene in error
+
+
+def test_error_solicitud():
+	bien = [("Quién la solicita", "María", "13", "012345678")]
+	assert ri.error_solicitud(ri.OTRO, " Cambio de precio ", bien) is None
+	assert ri.error_solicitud(9, "x", bien) == "Elige el motivo de la invalidación."
+	assert "descripción" in ri.error_solicitud(ri.ERROR, "  ", bien)
+	assert "200" in ri.error_solicitud(ri.ERROR, "x" * 201, bien)
+	assert ri.error_solicitud(ri.ERROR, "x" * 200, bien) is None
+	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "", "13", "1")]).startswith("Quién:")
+	assert "100" in ri.error_solicitud(ri.ERROR, "x", [("Quién", "n" * 101, "13", "012345678")])
+	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "Ana", "13", "01234567-8")]).startswith("Quién: ")
+	assert "descripción" in ri.error_solicitud(ri.ERROR, None, bien)
+	assert ri.error_solicitud(ri.ERROR, "x", [("Quién", "n" * 100, "13", "012345678")]) is None
+	for nombre, tipo in (("", "13"), (None, "13"), ("Ana", None)):
+		assert (
+			ri.error_persona("Quién", nombre, tipo, "012345678")
+			== "Quién: escribe el nombre y el tipo de documento."
+		)
+
+
+def test_error_responsables():
+	fila = ("ana@x.com", "Ana", "13", "012345678")
+	assert ri.error_responsables([fila, ("b@x.com", "B", "13", "012345678")]) is None
+	assert "dos veces" in ri.error_responsables([fila, fila])
+	assert (
+		ri.error_responsables([fila, ("otra@x.com", "Ana", "13", "012345678")]) is None
+	)  # mismo nombre, otro usuario
+	assert ri.error_responsables([("c@x.com", "C", "13", "1-2")]).startswith("Responsable c@x.com:")
+
+
+def test_solicitante_propuesto():
+	assert ri.solicitante_propuesto(
+		{"nombre": "Distribuidora", "tipoDocumento": "36", "numDocumento": "0614"}
+	) == (
+		"Distribuidora",
+		"36",
+		"0614",
+	)
+	assert ri.solicitante_propuesto({"nombre": "Cliente", "numDocumento": None}) == ("", "13", "")
+	assert ri.solicitante_propuesto(None) == ("", "13", "")
+	assert ri.solicitante_propuesto({"tipoDocumento": "36", "numDocumento": "0614"}) == ("", "36", "0614")
+
+
+# --- La factura de reemplazo ---
+
+
+def reemplazo(**kw):
+	return {
+		"nombre": "SINV-2",
+		"misma_empresa": True,
+		"docstatus": 1,
+		"mismo_ambiente": True,
+		"estado": estados.PROCESADO,
+		"es_la_misma": False,
+		"reemplaza_a": None,
+		"invalidacion_propia": False,
+		"devolucion": False,
+		"mismo_tipo": True,
+		"corregible": False,
+		**kw,
+	}
+
+
+@pytest.mark.parametrize(
+	"cambio,razon",
+	[
+		({}, None),
+		({"estado": estados.TRANSMITIENDO}, None),
+		({"estado": estados.CONTINGENCIA}, None),
+		({"estado": estados.RECHAZADO, "corregible": True}, None),
+		({"estado": estados.RECHAZADO}, "no se puede usar"),
+		({"estado": estados.PENDIENTE}, "todavía no tiene DTE"),
+		({"estado": None}, "todavía no tiene DTE"),
+		({"misma_empresa": False}, "otra empresa"),
+		({"docstatus": 2}, "no está validada"),
+		({"es_la_misma": True}, "misma factura"),
+		({"devolucion": True}, "devolución"),
+		({"mismo_tipo": False}, "otro tipo"),
+		({"mismo_ambiente": False}, "otro ambiente"),
+		({"reemplaza_a": "SINV-0"}, "ya reemplaza a la factura SINV-0"),
+		({"invalidacion_propia": True}, "su propia invalidación"),
+		({"estado": estados.INVALIDADO}, "no se puede usar"),
+	],
+)
+def test_error_reemplazo_elegido(cambio, razon):
+	error = ri.error_reemplazo_elegido(reemplazo(**cambio))
+	assert error is None if razon is None else (error.startswith("DTE-INV-02: ") and razon in error)
+
+
+def test_error_reemplazo():
+	assert ri.error_reemplazo(ri.ERROR, None).startswith("DTE-INV-02: ")
+	assert ri.error_reemplazo(ri.OTRO, "SINV-2") is None
+	assert ri.error_reemplazo(ri.RESCINDIR, None) is None
+
+
+@pytest.mark.parametrize(
+	"docstatus,estado,en_lote,corregir_hasta,esperado",
+	[
+		(0, None, False, None, ri.ESPERA_REEMPLAZO),
+		(None, None, False, None, ri.DESCARTAR),  # el borrador se borró
+		(2, None, False, None, ri.DESCARTAR),  # se canceló sin DTE
+		(1, estados.PENDIENTE, False, None, ri.ESPERA_SELLO_REEMPLAZO),
+		(1, estados.TRANSMITIENDO, False, None, ri.ESPERA_SELLO_REEMPLAZO),
+		(1, estados.CONTINGENCIA, True, None, ri.ESPERA_SELLO_REEMPLAZO),
+		(1, estados.PROCESADO, False, None, None),
+		(2, estados.RECHAZADO, False, AHORA, ri.ESPERA_SELLO_REEMPLAZO),  # se está corrigiendo
+		(2, estados.RECHAZADO, False, AHORA - datetime.timedelta(seconds=1), ri.DESCARTAR),
+		(1, estados.RECHAZADO, True, None, ri.DESCARTAR),  # rechazado en su lote
+		(1, estados.RECHAZADO, True, AHORA, ri.DESCARTAR),  # en su lote no se corrige con el mismo código
+		(2, estados.DESCARTADO, False, None, ri.DESCARTAR),
+	],
+)
+def test_espera_del_reemplazo(docstatus, estado, en_lote, corregir_hasta, esperado):
+	r = {
+		"docstatus": docstatus,
+		"estado": estado,
+		"en_lote": en_lote,
+		"corregir_hasta": corregir_hasta,
+		"ahora": AHORA,
+	}
+	assert ri.espera_del_reemplazo(r) == esperado
+
+
+# --- El evento ---
+
+
+def test_evento_con_reemplazo_pasa_el_esquema():
+	e = evento(tipoDocumento="13", numDocumento="012345678")
+	assert ri.problemas(e) == []
+	assert e["identificacion"] == {
+		"version": 3,
+		"ambiente": "00",
+		"codigoGeneracion": CODIGO,
+		"fecEmi": "2026-12-20",
+		"horEmi": "10:00:00",
+		"fusion": None,
+	}
+	assert e["documento"]["codigoGeneracionR"] == REEMPLAZO
+	assert e["documento"]["numeroControl"] == "DTE-01-M001P001-000000000000123"
+	assert e["documento"]["numDocumento"] == "012345678"
+	assert e["emisor"]["codEstableMH"] == "M001"
+	assert e["motivo"] == {
+		"tipoAnulacion": 1,
+		"motivoAnulacion": "Precio equivocado",
+		"nombreResponsable": "Ana Pérez",
+		"tipDocResponsable": "13",
+		"numDocResponsable": "012345678",
+		"nombreSolicita": "María López",
+		"tipDocSolicita": "36",
+		"numDocSolicita": "06140101001234",
+	}
+
+
+def test_motivo_2_va_sin_reemplazo():
+	e = evento(ri.RESCINDIR, REEMPLAZO)
+	assert e["documento"]["codigoGeneracionR"] is None
+	assert ri.problemas(e) == []
+
+
+def test_motivo_1_o_3_sin_reemplazo_no_pasa():
+	# El validador del MH lo rechaza con 096 (PMH-34) aunque el esquema publicado no lo exige.
+	for motivo in (ri.ERROR, ri.OTRO):
+		assert (
+			"documento.codigoGeneracionR",
+			"obligatorio con el motivo 1 o 3 (Anexo V, campo 48)",
+		) in ri.problemas(evento(motivo, None))
+
+
+def test_el_evento_no_cambia_el_dte():
+	firmado = dte_firmado()
+	copia = copy.deepcopy(firmado)
+	ri.evento(CODIGO, AHORA, firmado, "S", solicitud())
+	assert firmado == copia
+
+
+def test_cuerpo_y_archivos():
+	assert ri.cuerpo("00", 2, "a.b.c") == {"ambiente": "00", "idEnvio": 2, "version": 3, "documento": "a.b.c"}
+	assert (ri.jws("C", 1), ri.jws("C", 2), ri.jws("C", 0)) == ("C.jws", "C-2.jws", "C.jws")
+	a = ri.archivo({"x": 1}, "a.b.c", None)
+	assert a == {"x": 1, "firmaElectronica": "a.b.c", "selloRecibido": None}
+
+
+# --- Respuesta del MH ---
+
+
+@pytest.mark.parametrize(
+	"http,r,token,sin_respuesta,salida",
+	[
+		(200, {"estado": "PROCESADO", "selloRecibido": "S", "codigoMsg": "001"}, False, False, ri.PROCESADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, True, ri.YA_LO_TENIA),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, False, ri.RECHAZADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "015"}, False, False, ri.YA_INVALIDADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "018"}, False, False, ri.RECHAZADO),
+		(None, None, False, False, ri.SIN_RESPUESTA),
+		(500, "<html>", False, True, ri.SIN_RESPUESTA),
+		(200, {"estado": "PROCESADO"}, False, False, ri.SIN_RESPUESTA),  # sin sello no es sello
+		(401, None, True, False, resp.TOKEN),
+	],
+)
+def test_clasificar(http, r, token, sin_respuesta, salida):
+	assert ri.clasificar(http, r, token, sin_respuesta) == salida
+
+
+# --- Cuando ERPNext no deja cancelar ---
+
+
+def test_pasos_segun_el_mensaje_de_erpnext():
+	assert "cierre de caja" in ri.pasos(
+		"To cancel this Sales Invoice you need to cancel the POS Closing Entry X"
+	)
+	assert "pago" in ri.pasos("Cannot cancel because submitted Payment Entry PE-1 exists")
+	assert ri.pasos("algo raro") is None
+	assert ri.por_que_no_cancela("algo raro").startswith(
+		"Para invalidar este DTE, primero resuelve lo que dice ERPNext"
+	)
+
+
+# --- Acciones ---
+
+
+@pytest.mark.parametrize(
+	"estado,kw,esperado",
+	[
+		(estados.RECHAZADO, {}, [acciones.CORREGIR_INVALIDACION, acciones.DESCARTAR_INVALIDACION]),
+		(estados.PENDIENTE, {}, [acciones.DESCARTAR_INVALIDACION]),
+		(estados.TRANSMITIENDO, {}, []),
+		(estados.DESCARTADO, {}, []),
+		(estados.PROCESADO, {}, [acciones.IMPRIMIR_INVALIDACION, acciones.REENVIAR_INVALIDACION]),
+		(estados.PROCESADO, {"en_la_factura": True}, []),
+		(estados.PROCESADO, {"en_la_factura": True, "con_correo": False}, [acciones.IMPRIMIR_INVALIDACION]),
+		(estados.RECHAZADO, {"en_la_factura": True}, []),
+	],
+)
+def test_acciones_de_la_invalidacion(estado, kw, esperado):
+	assert acciones.de_la_invalidacion(estado, es_administrador=True, **kw) == esperado
+	assert acciones.de_la_invalidacion(estado, es_administrador=False, **kw) == []
+
+
+def test_sin_rol_no_hay_acciones():
+	assert acciones.de_la_invalidacion(estados.RECHAZADO) == []
+
+
+def test_el_dte_invalidado_no_tiene_acciones():
+	assert acciones.del_dte(estados.INVALIDADO, es_administrador=True) == []
