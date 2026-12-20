@@ -520,6 +520,8 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		si = self.validada()
 		with mh():
 			emision.emitir(si.dte)
+		# Sellado pero sin PDF todavía (lo genera un trabajo en segundo plano): imprimir y reenviar no aparecen.
+		self.assertEqual(entrega.acciones_del_dte(si.dte), ["regenerar"])
 		entrega.generar_y_entregar(si.dte)
 		cajero = "cajero.dte@example.com"
 		if not frappe.db.exists("User", cajero):

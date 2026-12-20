@@ -26,3 +26,9 @@ def test_evento_de_contingencia():
 	assert ev("Rechazado", admin=False) == []
 	for estado in ("Pendiente", "Transmitiendo", "Procesado"):
 		assert ev(estado) == ([a.EMITIR_AHORA] if estado == "Pendiente" else [])
+
+
+def test_sin_pdf_todavia_no_imprime_ni_reenvia():
+	assert a.del_dte("Procesado", con_pdf=False) == []
+	assert a.del_dte("Contingencia", es_administrador=True, con_pdf=False) == [a.CONSULTAR]
+	assert a.del_dte("Procesado", es_administrador=True, con_pdf=False) == [a.REGENERAR]
