@@ -93,4 +93,4 @@ scheduler_events = {
 }
 
 # «Ficha técnica del conector», formato de impresión del Emisor DTE (ESP-007).
-jinja = {"methods": ["erpnext_dte_sv.impresion.ficha_tecnica", "erpnext_dte_sv.contingencia.informe_de_contingencia"]}
+jinja = {"methods": ["erpnext_dte_sv.impresion.ficha_tecnica", "erpnext_dte_sv.contingencia_botones.informe_de_contingencia"]}
