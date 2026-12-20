@@ -3,7 +3,7 @@ frappe.ui.form.on("Contingencia DTE", {
 	refresh(frm) {
 		frm.disable_save();
 		const d = frm.doc;
-		const M = "erpnext_dte_sv.contingencia";
+		const M = "erpnext_dte_sv.contingencia_botones";
 		const e = frappe.utils.escape_html;
 		const admin = frappe.user.has_role(["System Manager", "Administrador DTE"]);
 		const COLOR = { "Activa": "orange", "Esperando informe técnico": "red", "Enviando al MH": "blue",

@@ -25,7 +25,7 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 		enviar_evento: [__("Enviar de nuevo el evento"), () =>
 			frappe.confirm(
 				__("Se vuelve a armar el evento con los datos corregidos y el mismo código de generación. ¿Enviarlo?"),
-				() => llamar("contingencia.enviar_evento_de_nuevo", { evento: nombre }))],
+				() => llamar("contingencia_botones.enviar_evento_de_nuevo", { evento: nombre }))],
 		regenerar: [__("Regenerar representación gráfica"), () =>
 			frappe.prompt(
 				{ fieldname: "motivo", fieldtype: "Small Text", label: __("Motivo"), reqd: 1,
@@ -43,6 +43,6 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 erpnext_dte_sv.boton_terminar_contingencia = function (frm, nombre, grupo) {
 	frm.add_custom_button("Terminar contingencia", () =>
 		frappe.confirm("Los DTE emitidos en contingencia se informarán al MH con el evento y los lotes. ¿Terminarla?",
-			() => frappe.xcall("erpnext_dte_sv.contingencia.terminar_contingencia", { nombre }).then(() => frm.reload_doc())),
+			() => frappe.xcall("erpnext_dte_sv.contingencia_botones.terminar_contingencia", { nombre }).then(() => frm.reload_doc())),
 	grupo);
 };
