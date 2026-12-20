@@ -24,9 +24,11 @@ from erpnext_dte_sv.reglas import (
 	validacion,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import doc, l
+from tests_reglas.test_invalidacion import archivo_del_evento, condiciones, reemplazo
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
 ESPERADO = Path(__file__).parent / "esperado.json"
@@ -309,6 +311,111 @@ def salidas():
 			rc.observaciones_evento("texto"),
 		],
 	}
+	s["invalidacion"] = {
+		"modelo": rg.modelo_evento(archivo_del_evento(), nombres),
+		"modelo_sin_sello_motivo_2": rg.modelo_evento(
+			archivo_del_evento(motivo=ri.RESCINDIR, sello=None), nombres
+		),
+		"modelo_con_todo": rg.modelo_evento(archivo_con_todo(), nombres),
+		"por_que_no": [
+			ri.por_que_no(condiciones(**c))
+			for c in (
+				{"es_admin": False},
+				{"puede_cancelar": False},
+				{"tipo": "03"},
+				{"estado": estados.RECHAZADO},
+				{"estado": estados.INVALIDADO},
+				{"en_curso": "X"},
+				{"ahora": ahora + datetime.timedelta(days=9)},
+				{"devolucion": "SINV-RET-1"},
+				{"sitio_ok": False},
+			)
+		],
+		"solicitud": [
+			ri.error_solicitud("01", ri.ERROR, "", []),
+			ri.error_solicitud("01", ri.ERROR, "x" * 201, []),
+			ri.error_persona("Quién la realiza", "n" * 101, "13", "012345678"),
+			ri.error_persona("Quién la realiza", "Ana", "13", "1"),
+		],
+		"reemplazo": [
+			ri.error_reemplazo(ri.ERROR, None),
+			*(
+				ri.error_reemplazo_elegido(reemplazo(**c))
+				for c in (
+					{"estado": None},
+					{"misma_empresa": False},
+					{"docstatus": 2, "estado": estados.PROCESADO},
+					{"es_la_misma": True},
+					{"devolucion": True},
+					{"mismo_tipo": False},
+					{"mismo_ambiente": False},
+					{"reemplaza_a": "SINV-0"},
+					{"invalidacion_propia": True},
+					{"estado": estados.RECHAZADO},
+				)
+			),
+		],
+		"situacion_sin_fecha": ri.situacion(estados.PROCESADO),
+		"situacion": [
+			ri.situacion(e, f, ahora)
+			for e, f in (
+				(estados.PENDIENTE, None),
+				(estados.PENDIENTE, ri.ESPERA_REEMPLAZO),
+				(estados.TRANSMITIENDO, None),
+				(estados.PROCESADO, None),
+				(estados.RECHAZADO, None),
+				(estados.DESCARTADO, None),
+			)
+		],
+		"correo": [
+			ri.correo("DTE-01-M001P001-000000000000123", "2026-12-18"),
+			ri.correo(
+				"DTE-01-M001P001-000000000000123",
+				"2026-12-18",
+				("DTE-01-M001P001-000000000000130", "2026-12-19"),
+			),
+		],
+		"confirmacion": ri.confirmacion("DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001"),
+		"periodo": ri.periodo(ahora),
+		"por_que_no_cancela": [
+			ri.por_que_no_cancela(m) for m in ("Cannot cancel: POS Closing Entry X", "raro")
+		],
+		"pago_sin_asignar": ri.pago_sin_asignar("SINV-1", "SINV-2", 1234.5),
+		"situacion_reemplazo": ri.situacion(estados.PENDIENTE, ri.ESPERA_REEMPLAZO, reemplazo="SINV-2"),
+		"sin_sello": ri.SIN_SELLO,
+		"mensajes": [
+			ri.msg_inv_01("texto"),
+			ri.msg_inv_01(ri.NO_PUEDES),
+			ri.msg_inv_01(ri.no_se_puede_cambiar("Transmitiendo")),
+			ri.msg_inv_02(ri.no_existe("SINV-9")),
+			ri.msg_inv_02("texto"),
+			ri.msg_inv_03(ahora),
+			ri.msg_inv_04("NUM", "motivo", ahora),
+			ri.msg_inv_04("NUM", "motivo", ahora, medicamentos=True),
+			ri.msg_inv_05("NUM", ahora),
+			ri.msg_inv_06("NUM", ahora),
+			ri.msg_inv_06("NUM", ahora, vencido=True),
+			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked"),
+			ri.msg_inv_07("SINV-1", "raro", despues_del_sello=True),
+			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked", despues_del_sello=True),
+			ri.msg_inv_07_por_vencer("SINV-1", ahora),
+			ri.msg_inv_08("NUM"),
+			ri.msg_inv_09("NUM"),
+			*(
+				ri.msg_inv_10("NUM", c)
+				for c in (
+					ri.RECHAZADO_EN_LOTE,
+					ri.REEMPLAZO_BORRADO,
+					ri.VENCIO,
+					ri.REEMPLAZO_SIN_CORRECCION,
+					ri.REEMPLAZO_DESCARTADO,
+					ri.YA_INVALIDADO_POR_OTRA,
+				)
+			),
+			ri.msg_inv_11("SINV-2", "SINV-1", ahora),
+			ri.msg_json_01([(f"r{i}", "p") for i in range(6)]),
+		],
+	}
 	s["mensajes"] = {
 		"rg_01": rg.msg_rg_01("COD", "m" * 301),
 		"ent_01": rg.msg_ent_01("COD", "a@b.c", "m"),
@@ -338,6 +445,15 @@ def salidas():
 		"emisor_07": configuracion.MSG_EMISOR_07,
 	}
 	return s
+
+
+def archivo_con_todo():
+	"""Evento con los campos B y C llenos: receptor con documento y teléfono, códigos internos y fusión."""
+	a = archivo_del_evento()
+	a["documento"].update({"tipoDocumento": "36", "numDocumento": "06140101001234", "telefono": "22221111"})
+	a["emisor"].update({"codEstable": "0001", "codPuntoVenta": "CAJA-1"})
+	a["identificacion"]["fusion"] = "06140101001234"
+	return a
 
 
 def _a_texto(obj):

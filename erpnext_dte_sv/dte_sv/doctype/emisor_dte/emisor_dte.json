@@ -85,6 +85,8 @@
   "resumen_diario",
   "destinatarios_resumen",
   "resumen_enviado",
+  "seccion_invalidacion",
+  "responsables_invalidacion",
   "seccion_bitacora",
   "verificar_dia",
   "bitacora_html",
@@ -94,7 +96,9 @@
   "token_vence_pruebas",
   "token_vence_produccion",
   "bloqueo_pruebas",
+  "codigo_bloqueo_pruebas",
   "bloqueo_produccion",
+  "codigo_bloqueo_produccion",
   "certificado_vence_pruebas",
   "certificado_vence_produccion",
   "aviso_vencimiento_pruebas",
@@ -703,6 +707,19 @@
    "permlevel": 1
   },
   {
+   "fieldname": "seccion_invalidacion",
+   "fieldtype": "Section Break",
+   "label": "Invalidación",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "responsables_invalidacion",
+   "fieldtype": "Table",
+   "label": "Responsables de invalidación",
+   "options": "Responsable de Invalidacion DTE",
+   "description": "Las personas que invalidan DTE. Sus datos van en cada evento como quien lo realiza. El cuadro «Invalidar DTE» agrega la fila sola la primera vez."
+  },
+  {
    "fieldname": "seccion_bitacora",
    "fieldtype": "Section Break",
    "label": "Bitácora",
@@ -764,9 +781,27 @@
    "no_copy": 1
   },
   {
+   "fieldname": "codigo_bloqueo_pruebas",
+   "fieldtype": "Data",
+   "label": "Código del bloqueo (Pruebas)",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "bloqueo_produccion",
    "fieldtype": "Small Text",
    "label": "Bloqueo por credenciales de producción",
+   "permlevel": 2,
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "codigo_bloqueo_produccion",
+   "fieldtype": "Data",
+   "label": "Código del bloqueo (Producción)",
    "permlevel": 2,
    "hidden": 1,
    "read_only": 1,
@@ -834,7 +869,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

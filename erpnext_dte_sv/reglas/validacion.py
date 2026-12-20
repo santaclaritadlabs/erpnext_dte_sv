@@ -22,15 +22,25 @@ from erpnext_dte_sv.reglas.fe import (
 )
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
-ESQUEMA_FE = CARPETA / "fe-f-v2.json"
+ESQUEMA_FE = "fe-f-v2.json"
 ETIQUETAS = json.loads((CARPETA / "rutas-fe-v2.json").read_text(encoding="utf-8"))
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 @cache
-def _validador():
-	esquema = json.loads(ESQUEMA_FE.read_text(encoding="utf-8"), parse_float=Decimal)
+def _validador(archivo):
+	esquema = json.loads((CARPETA / archivo).read_text(encoding="utf-8"), parse_float=Decimal)
 	return jsonschema.Draft7Validator(esquema, format_checker=jsonschema.Draft7Validator.FORMAT_CHECKER)
+
+
+def contra_esquema(archivo, documento):
+	"""[(ruta, problema)] del documento contra un esquema del MH de la carpeta esquemas/."""
+	return [
+		(".".join(map(str, e.absolute_path)), e.message)
+		for e in sorted(
+			_validador(archivo).iter_errors(documento), key=lambda e: list(map(str, e.absolute_path))
+		)
+	]
 
 
 def ruta_generica(ruta):
@@ -51,10 +61,7 @@ def etiqueta(ruta):
 
 def esquema(documento):
 	"""[(ruta, problema)] contra fe-f-v2.json."""
-	problemas = []
-	for e in sorted(_validador().iter_errors(documento), key=lambda e: list(map(str, e.absolute_path))):
-		problemas.append((".".join(map(str, e.absolute_path)), e.message))
-	return problemas
+	return contra_esquema(ESQUEMA_FE, documento)
 
 
 def _cerca(a, b):

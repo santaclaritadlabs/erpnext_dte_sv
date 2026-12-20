@@ -38,8 +38,15 @@ CAMPOS_PROTECCION = (
 )
 
 
+LLAVE_01, LLAVE_02, LLAVE_03, SITIO_01 = "DTE-LLAVE-01", "DTE-LLAVE-02", "DTE-LLAVE-03", "DTE-SITIO-01"
+
+
 class LlaveNoDisponible(Exception):
-	"""Lleva el texto exacto de DTE-LLAVE-01, 02 o 03."""
+	"""Lleva el texto exacto de DTE-LLAVE-01 o 03, y el código en `codigo`."""
+
+	def __init__(self, codigo, texto):
+		super().__init__(texto)
+		self.codigo = codigo
 
 
 def nueva_llave():
@@ -56,9 +63,9 @@ def llave_de_variable(valor, huella_guardada, empresa):
 		llave = valor.strip().encode()
 		Fernet(llave)
 	except AttributeError, ValueError:
-		raise LlaveNoDisponible(msg_llave_01(empresa))
+		raise LlaveNoDisponible(LLAVE_01, msg_llave_01(empresa))
 	if huella_guardada and not hmac.compare_digest(huella(llave), huella_guardada):
-		raise LlaveNoDisponible(msg_llave_01(empresa))
+		raise LlaveNoDisponible(LLAVE_01, msg_llave_01(empresa))
 	return llave
 
 
@@ -73,7 +80,7 @@ def descifrar(llave, texto, empresa):
 	try:
 		return Fernet(llave).decrypt(texto.encode()).decode()
 	except InvalidToken:
-		raise LlaveNoDisponible(msg_llave_01(empresa))
+		raise LlaveNoDisponible(LLAVE_01, msg_llave_01(empresa))
 
 
 def error_riesgo(proteccion, antes, aceptado):

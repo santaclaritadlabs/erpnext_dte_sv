@@ -18,6 +18,13 @@ ZONA_SV = ZoneInfo("America/El_Salvador")
 TAMANO_MAXIMO = 32 * 1024
 ENCABEZADO = b'{"alg":"RS512"}'
 
+CERT_01, CERT_02, CERT_03, CERT_04, CERT_05 = (
+	"DTE-CERT-01",
+	"DTE-CERT-02",
+	"DTE-CERT-03",
+	"DTE-CERT-04",
+	"DTE-CERT-05",
+)
 MSG_CERT_01 = (
 	"[DTE-CERT-01] Este archivo no parece un certificado del MH. Descarga el archivo .crt del portal del MH "
 	"para este NIT y vuelve a cargarlo."
@@ -36,7 +43,11 @@ MSG_CERT_05_BAJA = (
 
 
 class ErrorDeCertificado(Exception):
-	"""Lleva el texto exacto del código DTE-CERT que falló."""
+	"""Lleva el texto exacto del código DTE-CERT que falló, y el código en `codigo`."""
+
+	def __init__(self, codigo, texto):
+		super().__init__(texto)
+		self.codigo = codigo
 
 
 @dataclass(frozen=True)
@@ -59,7 +70,7 @@ def _texto(raiz, ruta):
 def leer(contenido):
 	"""Lee el XML CertificadoMH. DTE-CERT-01 si no tiene la forma esperada."""
 	if len(contenido) > TAMANO_MAXIMO or b"<!DOCTYPE" in contenido.upper():
-		raise ErrorDeCertificado(MSG_CERT_01)
+		raise ErrorDeCertificado(CERT_01, MSG_CERT_01)
 	try:
 		raiz = ET.fromstring(contenido)
 		validez = raiz.find("certificado/basicEstructure/validity")
@@ -75,9 +86,9 @@ def leer(contenido):
 			dado_de_baja=bool(_texto(raiz, "fechaDebaja")),
 		)
 	except ET.ParseError, ValueError, TypeError, AttributeError, OverflowError:
-		raise ErrorDeCertificado(MSG_CERT_01)
+		raise ErrorDeCertificado(CERT_01, MSG_CERT_01)
 	if raiz.tag != "CertificadoMH" or not (cert.nit and cert.llave_privada and cert.clave):
-		raise ErrorDeCertificado(MSG_CERT_01)
+		raise ErrorDeCertificado(CERT_01, MSG_CERT_01)
 	return cert
 
 
@@ -86,14 +97,14 @@ def llave(cert):
 	try:
 		privada = serialization.load_der_private_key(cert.llave_privada, password=None)
 	except ValueError, TypeError:
-		raise ErrorDeCertificado(MSG_CERT_03)
+		raise ErrorDeCertificado(CERT_03, MSG_CERT_03)
 	if not isinstance(privada, rsa.RSAPrivateKey) or privada.key_size < 2048:
-		raise ErrorDeCertificado(MSG_CERT_03)
+		raise ErrorDeCertificado(CERT_03, MSG_CERT_03)
 	publica = privada.public_key().public_bytes(
 		serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
 	)
 	if cert.llave_publica and publica != cert.llave_publica:
-		raise ErrorDeCertificado(MSG_CERT_03)
+		raise ErrorDeCertificado(CERT_03, MSG_CERT_03)
 	return privada
 
 
@@ -106,22 +117,25 @@ def validar(cert, empresa, nit_empresa, contrasena, ahora):
 	nit_empresa = solo_digitos(nit_empresa)
 	if cert.nit != nit_empresa:
 		raise ErrorDeCertificado(
+			CERT_02,
 			f"[DTE-CERT-02] Este certificado es del NIT {cert.nit} y la empresa {empresa} tiene el NIT "
-			f"{nit_empresa or 'vacío'}. Carga el certificado de esta empresa."
+			f"{nit_empresa or 'vacío'}. Carga el certificado de esta empresa.",
 		)
 	privada = llave(cert)
 	if not hmac.compare_digest(hashlib.sha512((contrasena or "").encode()).hexdigest(), cert.clave):
-		raise ErrorDeCertificado(MSG_CERT_04)
+		raise ErrorDeCertificado(CERT_04, MSG_CERT_04)
 	if not cert.activo or cert.dado_de_baja:
-		raise ErrorDeCertificado(MSG_CERT_05_BAJA)
+		raise ErrorDeCertificado(CERT_05, MSG_CERT_05_BAJA)
 	if ahora > cert.fin:
 		raise ErrorDeCertificado(
+			CERT_05,
 			f"[DTE-CERT-05] Este certificado venció el {fecha(cert.fin)}. Genera uno nuevo en el portal del MH "
-			"y cárgalo aquí."
+			"y cárgalo aquí.",
 		)
 	if ahora < cert.inicio:
 		raise ErrorDeCertificado(
-			f"[DTE-CERT-05] Este certificado empieza a valer el {fecha(cert.inicio)}. Carga uno vigente."
+			CERT_05,
+			f"[DTE-CERT-05] Este certificado empieza a valer el {fecha(cert.inicio)}. Carga uno vigente.",
 		)
 	return privada
 

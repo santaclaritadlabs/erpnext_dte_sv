@@ -21,6 +21,7 @@ CONTEOS = {
 	"Actividad economica MH": 774,
 	"Pais MH": 249,
 	"Tipo de documento de identificacion MH": 5,
+	"Motivo de invalidacion MH": 3,
 }
 
 

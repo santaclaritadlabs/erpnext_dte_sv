@@ -1,0 +1,60 @@
+{
+ "actions": [],
+ "creation": "2026-12-20 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "usuario",
+  "nombre",
+  "tipo_documento",
+  "numero_documento"
+ ],
+ "fields": [
+  {
+   "fieldname": "usuario",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Usuario",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nombre",
+   "length": 100,
+   "reqd": 1
+  },
+  {
+   "default": "13",
+   "fieldname": "tipo_documento",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tipo de documento",
+   "options": "Tipo de documento de identificacion MH",
+   "reqd": 1
+  },
+  {
+   "fieldname": "numero_documento",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Número de documento",
+   "length": 20,
+   "reqd": 1,
+   "description": "DUI de 9 números sin guion, NIT de 14 números; otros documentos hasta 20 caracteres."
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-20 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Responsable de Invalidacion DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

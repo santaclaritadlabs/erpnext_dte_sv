@@ -8,7 +8,17 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conservacion, datos, emision, entrega, impresion, resumen, verificacion
+from erpnext_dte_sv import (
+	bitacora,
+	conservacion,
+	datos,
+	emision,
+	entrega,
+	impresion,
+	resumen,
+	retencion,
+	verificacion,
+)
 from erpnext_dte_sv.reglas import fe
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
@@ -383,7 +393,7 @@ class TestAlValidar(PruebaFactura):
 		try:
 			si = factura(rate=113, qty=1)
 			si.insert()
-			fila = [t for t in si.taxes if t.description == emision.ROTULO_RETENCION]
+			fila = [t for t in si.taxes if t.description == retencion.ROTULO_RETENCION]
 			self.assertEqual(len(fila), 1)
 			self.assertEqual(fe.r(fe.Decimal(str(fila[0].tax_amount))), fe.Decimal("-1.00"))
 			self.assertEqual(si.grand_total, 112)

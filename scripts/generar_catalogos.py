@@ -57,6 +57,7 @@ for r in datos["Unidad de medida MH"]:
 datos["Condicion de la operacion MH"] = simples("CAT-016")
 datos["Forma de pago MH"] = simples("CAT-017", 2)
 datos["Tipo de documento de identificacion MH"] = simples("CAT-022", 2)
+datos["Motivo de invalidacion MH"] = simples("CAT-024")
 
 # Tributos: grupo = encabezado numerado; códigos repetidos se cargan una vez (primer grupo).
 tributos, grupo, vistos = [], None, set()

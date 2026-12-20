@@ -11,6 +11,7 @@ from unittest.mock import patch
 import frappe
 
 from erpnext_dte_sv import bitacora, conexion, conservacion, regularizacion, transmision
+from erpnext_dte_sv.reglas import invalidacion as ri
 
 
 def jwt(horas=24):
@@ -43,9 +44,11 @@ class SimuladorMH:
 		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
 		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
 		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
+		# Invalidación: eventos sellados, DTE invalidados y un rechazo programado (código, texto).
+		self.invalidaciones, self.invalidados, self.rechazar_invalidacion = {}, set(), None
 
 	def _sello(self):
-		return uuid.uuid4().hex[:40].upper()
+		return (uuid.uuid4().hex + uuid.uuid4().hex)[:40].upper()  # el sello del MH tiene 40 caracteres
 
 	def _hora(self):
 		return bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S")
@@ -152,6 +155,8 @@ class SimuladorMH:
 				"selloRecibido": self.eventos[codigo],
 				"observaciones": [],
 			}
+		if ruta == ri.RUTA:
+			return self._invalidar(cuerpo)
 		if ruta == regularizacion.RUTA_LOTE and self.rechazar_lote:
 			self.rechazar_lote = False
 			return 400, {
@@ -180,6 +185,53 @@ class SimuladorMH:
 				"descripcionMsg": "RECIBIDO",
 			}
 		raise AssertionError(f"ruta inesperada {ruta}")
+
+	def _invalidar(self, cuerpo):
+		"""Como el MH en PMH-29, 11, 11b y 32: 004 si el evento ya está, 015 si el DTE ya lo invalidó otro evento."""
+		self.ultima_invalidacion = cuerpo
+		evento = json.loads(conservacion.contenido_firmado(cuerpo["documento"]))
+		codigo, dte = evento["identificacion"]["codigoGeneracion"], evento["documento"]["codigoGeneracion"]
+		base = {"version": 2, "ambiente": "00", "codigoGeneracion": codigo, "fhProcesamiento": self._hora()}
+		if codigo in self.invalidaciones:
+			return 400, {
+				**base,
+				"estado": "RECHAZADO",
+				"codigoMsg": "004",
+				"selloRecibido": None,
+				"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
+			}
+		if dte in self.invalidados:
+			return 400, {
+				**base,
+				"estado": "RECHAZADO",
+				"codigoMsg": "015",
+				"selloRecibido": None,
+				"descripcionMsg": "DOCUMENTO YA INVALIDADO",
+			}
+		if self.rechazar_invalidacion:
+			(codigo_msg, texto), self.rechazar_invalidacion = self.rechazar_invalidacion, None
+			return 400, {
+				**base,
+				"estado": "RECHAZADO",
+				"codigoMsg": codigo_msg,
+				"selloRecibido": None,
+				"descripcionMsg": texto,
+				"observaciones": [],
+			}
+		self.invalidaciones[codigo] = self._sello()
+		self.invalidados.add(dte)
+		if ("invalidacion", codigo) in self.perder:
+			self.perder.discard(("invalidacion", codigo))
+			return None, None
+		return 200, {
+			**base,
+			"estado": "PROCESADO",
+			"selloRecibido": self.invalidaciones[codigo],
+			"codigoMsg": "001",
+			"clasificaMsg": "10",
+			"descripcionMsg": "RECIBIDO",
+			"observaciones": [],
+		}
 
 	def get(self, url, token, espera):
 		ruta = url.split(".gob.sv", 1)[-1]

@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 erpnext_dte_sv.patches.credenciales_por_ambiente
 erpnext_dte_sv.patches.establecimientos_sin_responsable
+erpnext_dte_sv.patches.plazos_de_invalidacion

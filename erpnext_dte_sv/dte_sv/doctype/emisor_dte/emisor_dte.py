@@ -8,7 +8,7 @@ from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import conexion, conservacion, datos, impresion, llaves, resumen
-from erpnext_dte_sv.reglas import archivo, fe, firma
+from erpnext_dte_sv.reglas import archivo, fe, firma, invalidacion
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import proteccion as prot
 from erpnext_dte_sv.reglas.correlativo import ejercicio
@@ -126,6 +126,14 @@ class EmisorDTE(Document):
 		)
 		datos.error(
 			reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), datos.doc_ventas_caja(), filas)
+		)
+		datos.error(
+			invalidacion.error_responsables(
+				[
+					(r.usuario, r.nombre, r.tipo_documento, r.numero_documento)
+					for r in self.responsables_invalidacion
+				]
+			)
 		)
 		self._avisos(filas)
 		self._proteccion(antes)
@@ -358,6 +366,7 @@ class EmisorDTE(Document):
 				conexion.borrar_token(self.name, ambiente)
 				self.set(f"token_vence_{a}", None)
 				self.set(f"bloqueo_{a}", None)
+				self.set(f"codigo_bloqueo_{a}", None)
 				self.set(f"estado_{a}", conexion.ESTADO_SIN_PROBAR)
 			if not (archivo or _escrita(contrasena)):
 				continue

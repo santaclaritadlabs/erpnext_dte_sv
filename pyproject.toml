@@ -94,13 +94,16 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/verificacion.py" = ["BLE001"]
 "erpnext_dte_sv/conservacion.py" = ["BLE001"]
 "erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913"]
-"erpnext_dte_sv/emision.py" = ["FBT003"]
 "erpnext_dte_sv/transmision.py" = ["BLE001"]
 "erpnext_dte_sv/entrega.py" = ["BLE001", "SLF001"]
 "erpnext_dte_sv/eventos.py" = ["PLR0913"]
 # registro.py reexporta los estados de reglas/estados.py para los módulos que escriben el DTE.
 "erpnext_dte_sv/registro.py" = ["F401"]
 "erpnext_dte_sv/llaves.py" = ["BLE001"]
+# El ensayo de cancelación y la cancelación guardan el mensaje de ERPNext, sea cual sea su excepción.
+"erpnext_dte_sv/invalidacion_envio.py" = ["BLE001"]
+# La revisión periódica registra el error de un evento y sigue con los demás.
+"erpnext_dte_sv/invalidacion_revision.py" = ["BLE001"]
 "erpnext_dte_sv/representacion.py" = ["BLE001", "E731"]
 "erpnext_dte_sv/resumen.py" = ["BLE001", "E731"]
 "erpnext_dte_sv/reglas/autenticacion.py" = ["PLR0913"]

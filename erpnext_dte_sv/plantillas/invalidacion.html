@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Evento de Invalidación {{ c.codigo }}</title>
+<style>
+{% include "estilo.html" %}
+.paper .pbody{gap:16px}.paper .sec{padding-top:8px}.paper .sec h3{margin-bottom:6px}
+.cells{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 16px;margin:0}.cells>div{min-width:0}.cells dt{color:#4d5259;font-size:.92em}.cells dd{margin:0;overflow-wrap:anywhere}
+.c3 .cells{grid-template-columns:repeat(3,1fr)}.c3 .cells .w2{grid-column:span 2}
+.dte .cells{grid-template-columns:1fr 1fr}
+</style>
+</head>
+<body>
+{%- set MONO = ("Número de control", "Código de generación aplicado", "Sello de recepción", "Código de generación que reemplaza al invalidado") -%}
+{%- macro leyenda(fin=False) -%}
+{%- if c.leyenda %}<div class="prueba{{ ' fin' if fin }}">{{ c.leyenda }}</div>{% endif -%}
+{%- endmacro -%}
+{%- macro logo() -%}
+{%- if logo_uri %}<div class="logo img"><img src="{{ logo_uri }}" alt="Logo de {{ c.emisor.nombre }}"></div>{% else %}<div class="logo">{{ c.emisor.iniciales }}</div>{% endif -%}
+{%- endmacro -%}
+{%- macro celdas(filas, ancho=None) -%}
+<dl class="cells">{% for a, b in filas %}<div class="{{ 'w2' if a == ancho }}"><dt>{{ a }}</dt><dd class="{{ 'mono' if a in MONO }}">{{ b }}</dd></div>{% endfor %}</dl>
+{%- endmacro -%}
+{%- macro lineas(filas) -%}
+{% for a, b in filas %}<div><span class="l">{{ a }}:</span> <span class="{{ 'mono' if a in MONO else 'br' }}">{{ b }}</span></div>{% endfor %}
+{%- endmacro -%}
+{%- if tamano == "Carta" %}
+<article class="paper" aria-label="Página 1 de 1">{{ leyenda() }}<div class="pbody">
+ <div class="top"><div><div class="eh">{{ logo() }}<b class="n">{{ c.emisor.nombre }}</b></div>
+  <section class="sec"><h3>Identificación del emisor</h3>{{ celdas(c.datos_emisor) }}</section></div>
+  <section class="dte" aria-label="Datos del evento"><h2>Evento de Invalidación<span>Tipo de DTE: {{ c.tipo }}</span></h2><div class="in">
+   <div><div class="lbl">Código de generación</div><div class="mono">{{ c.codigo }}</div></div>
+   <div><div class="lbl">Sello de recepción</div><div class="mono"><b>{{ c.sello }}</b></div></div>
+   {{ celdas(c.evento) }}</div></section></div>
+ <section class="sec"><h3>Detalle de aplicación del evento</h3>{{ celdas(c.aplicacion) }}</section>
+ <section class="sec"><h3>Receptor</h3>{{ celdas(c.receptor) }}</section>
+ <section class="sec"><h3>Motivo del evento</h3><div class="c3">{{ celdas(c.motivo, "Motivo") }}</div></section>
+ <div class="qrrow">{{ qr }}<span>Consulte el DTE invalidado en admin.factura.gob.sv con el código QR, o con el código de generación aplicado y la fecha de generación.</span></div>
+</div><div class="foot"><span>{{ c.emisor.nombre }} · Evento {{ c.codigo }}</span><span>Página 1 de 1</span></div></article>
+{%- else %}
+<main class="ticket">
+ {{ leyenda() }}
+ <div class="c">{{ logo() }}<b class="n">{{ c.emisor.nombre }}</b></div>
+ <div class="st">Identificación del emisor</div>{{ lineas(c.datos_emisor) }}
+ <hr><div class="h">Evento de Invalidación<b>Tipo de DTE: {{ c.tipo }}</b></div>
+ <div class="l">Código de generación</div><div class="mono">{{ c.codigo }}</div>
+ <div class="l">Sello de recepción</div><div class="mono"><b>{{ c.sello }}</b></div>
+ {{ lineas(c.evento) }}
+ <hr><div class="st">Detalle de aplicación del evento</div>{{ lineas(c.aplicacion) }}
+ <hr><div class="st">Receptor</div>{{ lineas(c.receptor) }}
+ <hr><div class="st">Motivo del evento</div>{{ lineas(c.motivo) }}
+ {{ qr }}<div class="c">Consulte el DTE invalidado en admin.factura.gob.sv</div>
+ {{ leyenda(True) }}
+</main>
+{%- endif %}
+</body>
+</html>

@@ -126,7 +126,7 @@ function dte_retencion(frm) {
 function dte_retencion_ya(frm) {
 	if (frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica || !frm.doc.customer) return;
 	return frappe
-		.xcall("erpnext_dte_sv.emision.retencion_propuesta", { doc: frm.doc })
+		.xcall("erpnext_dte_sv.retencion.retencion_propuesta", { doc: frm.doc })
 		.then((r) => {
 			if (!r) return;
 			const filas = (frm.doc.taxes || []).filter((t) => t.description === r.rotulo && t.charge_type === "Actual");
@@ -156,7 +156,7 @@ async function dte_botones(frm) {
 	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
 	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
 	if (["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado)) {
-		// Se cancela solo un DTE que el MH no tiene: con sello se invalida (otra parte); en camino, se espera.
+		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}
 	if (d.estado === "Contingencia") {
@@ -165,4 +165,5 @@ async function dte_botones(frm) {
 	}
 	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
 		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
+	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
 }
