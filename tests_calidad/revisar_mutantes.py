@@ -1,0 +1,44 @@
+"""Después de `mutmut run`: falla si queda vivo un mutante de reglas/ que no está en la lista de equivalentes.
+
+Un mutante equivalente cambia el código sin cambiar lo que hace, y ninguna prueba puede detectarlo. Los demás se
+matan con una prueba. Uso: python tests_calidad/revisar_mutantes.py"""
+
+import re
+import subprocess
+import sys
+from collections import Counter
+
+P = "erpnext_dte_sv.reglas."
+# (función, resultado): cuántos, y por qué ninguna prueba los detecta.
+ACEPTADOS = {
+	(P + "acciones.x_del_dte", "survived"): 1,  # `=` en vez de `+=` sobre la lista todavía vacía
+	(P + "archivo.x__luminancia", "survived"): 1,  # `<` en vez de `<=` en el punto donde las dos fórmulas dan lo mismo
+	(P + "archivo.x_error_color", "survived"): 1,  # `>` en vez de `>=`: ningún color da un contraste de 4.5 exacto
+	(P + "bitacora.x_canonico", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
+	(P + "contingencia.x_situacion_contingencia", "survived"): 1,  # `/` en vez de `//` dentro de int()
+	(P + "fe.x_cifra", "survived"): 1,  # max() sin el 0: el mínimo de decimales nunca es negativo
+	(P + "fe.x_compacto", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
+	(P + "fe.x_miles", "survived"): 1,  # Decimal(2).scaleb(): al redondear solo cuenta el exponente
+	(P + "fe.x_texto", "survived"): 1,  # la misma expresión regular con las letras hexadecimales en mayúscula
+	(P + "fe.x_total_en_letras", "survived"): 1,  # `* 101`: con dos decimales los centavos salen iguales
+	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
+	(P + "respuesta.x_se_puede_reutilizar", "survived"): 1,  # el valor por omisión "XXXX" tampoco dice «EXISTE»
+	(P + "validacion.x_etiqueta", "timeout"): 3,  # el ciclo no termina: la prueba lo detecta por tiempo
+}
+
+
+def main():
+	salida = subprocess.run([sys.executable, "-m", "mutmut", "results"], capture_output=True, text=True, check=True).stdout
+	vivos = Counter(re.findall(r"^\s*(\S+?)__mutmut_\d+: (\w[\w ]*)$", salida, re.M))
+	if vivos == ACEPTADOS:
+		print(f"Mutantes: solo quedan los {sum(ACEPTADOS.values())} equivalentes aceptados.")
+		return 0
+	for clave in sorted(set(vivos) | set(ACEPTADOS)):
+		if vivos.get(clave, 0) != ACEPTADOS.get(clave, 0):
+			print(f"{clave[0]} ({clave[1]}): hay {vivos.get(clave, 0)}, aceptados {ACEPTADOS.get(clave, 0)}")
+	print("Mata el mutante con una prueba (mutmut show <nombre>) o, si es equivalente, corrige la lista ACEPTADOS.")
+	return 1
+
+
+if __name__ == "__main__":
+	sys.exit(main())
