@@ -7,9 +7,22 @@ URLS = {"Pruebas": "https://apitest.dtes.mh.gob.sv", "Producción": "https://api
 MARGEN = 10 * 60  # segundos: no se usa un token al que le quedan menos de 10 minutos (RNF-013)
 DURACION_SIN_EXP = 24 * 60 * 60
 
-TOKEN, SIN_RESPUESTA, PETICION_INVALIDA, RECHAZADAS = "token", "sin respuesta", "petición inválida", "rechazadas"
+TOKEN, SIN_RESPUESTA, PETICION_INVALIDA, RECHAZADAS = (
+	"token",
+	"sin respuesta",
+	"petición inválida",
+	"rechazadas",
+)
 MH_01, MH_03, MH_04 = "DTE-MH-01", "DTE-MH-03", "DTE-MH-04"
-CODIGOS_MH = {"100": MH_01, "102": MH_01, "106": MH_01, "103": MH_03, "101": MH_04, "104": MH_04, "105": MH_04}
+CODIGOS_MH = {
+	"100": MH_01,
+	"102": MH_01,
+	"106": MH_01,
+	"103": MH_03,
+	"101": MH_04,
+	"104": MH_04,
+	"105": MH_04,
+}
 GESTION = "el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password)"
 
 
@@ -23,7 +36,7 @@ def vencimiento(token, obtenido):
 		contenido = token.split(".")[1]  # «Bearer <encabezado>.<contenido>.<firma>»
 		exp = json.loads(base64.urlsafe_b64decode(contenido + "=="))["exp"]
 		return int(exp)
-	except (IndexError, ValueError, KeyError, TypeError):
+	except IndexError, ValueError, KeyError, TypeError:
 		return obtenido + DURACION_SIN_EXP
 
 

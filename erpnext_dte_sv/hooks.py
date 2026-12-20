@@ -3,7 +3,9 @@ from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 app_name = "erpnext_dte_sv"
 app_title = "DTE SV"
 app_publisher = "Santa Clarita Digital Labs"
-app_description = "Conector de ERPNext con el Sistema de Transmisión de DTE del Ministerio de Hacienda de El Salvador"
+app_description = (
+	"Conector de ERPNext con el Sistema de Transmisión de DTE del Ministerio de Hacienda de El Salvador"
+)
 app_email = ""
 app_license = "gpl-3.0"
 
@@ -80,8 +82,12 @@ before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
 
 scheduler_events = {
 	"cron": {
-		f"*/{REVISION_CADA} * * * *": ["erpnext_dte_sv.emision.revisar_pendientes", "erpnext_dte_sv.entrega.revisar_constancias",
-			"erpnext_dte_sv.entrega.reintentar_representaciones", "erpnext_dte_sv.contingencia.revisar"],
+		f"*/{REVISION_CADA} * * * *": [
+			"erpnext_dte_sv.emision.revisar_pendientes",
+			"erpnext_dte_sv.entrega.revisar_constancias",
+			"erpnext_dte_sv.entrega.reintentar_representaciones",
+			"erpnext_dte_sv.contingencia.revisar",
+		],
 	},
 	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
 	"weekly": ["erpnext_dte_sv.verificacion.verificacion_semanal"],
@@ -93,4 +99,9 @@ scheduler_events = {
 }
 
 # «Ficha técnica del conector», formato de impresión del Emisor DTE (ESP-007).
-jinja = {"methods": ["erpnext_dte_sv.impresion.ficha_tecnica", "erpnext_dte_sv.contingencia_botones.informe_de_contingencia"]}
+jinja = {
+	"methods": [
+		"erpnext_dte_sv.impresion.ficha_tecnica",
+		"erpnext_dte_sv.contingencia_botones.informe_de_contingencia",
+	]
+}

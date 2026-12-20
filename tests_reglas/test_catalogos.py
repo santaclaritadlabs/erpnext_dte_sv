@@ -15,7 +15,9 @@ def test_nombre_y_titulo():
 
 
 def test_registros():
-	r = c.registros("Municipio MH", [{"codigo": "14", "nombre": "X", "padre": "01", "grupo": "Ahuachapán"}], "1.1")
+	r = c.registros(
+		"Municipio MH", [{"codigo": "14", "nombre": "X", "padre": "01", "grupo": "Ahuachapán"}], "1.1"
+	)
 	assert r == {
 		"01-14": {
 			"codigo": "14",
@@ -31,13 +33,25 @@ def test_registros():
 
 
 def _reg(nombre, vigente=1, version="1.1"):
-	return {"codigo": "01", "nombre": nombre, "titulo": f"01 · {nombre}", "grupo": None, "padre": None,
-		"vigente": vigente, "version_catalogo": version}
+	return {
+		"codigo": "01",
+		"nombre": nombre,
+		"titulo": f"01 · {nombre}",
+		"grupo": None,
+		"padre": None,
+		"vigente": vigente,
+		"version_catalogo": version,
+	}
 
 
 def test_comparar():
 	archivo = {"01": _reg("Factura"), "03": _reg("CCF"), "05": _reg("Nota")}
-	cargados = {"01": _reg("Factura"), "03": _reg("Credito"), "09": _reg("Viejo"), "10": _reg("Ya retirado", 0)}
+	cargados = {
+		"01": _reg("Factura"),
+		"03": _reg("Credito"),
+		"09": _reg("Viejo"),
+		"10": _reg("Ya retirado", 0),
+	}
 	nuevos, cambiados, retirados = c.comparar(archivo, cargados)
 	assert list(nuevos) == ["05"]
 	assert list(cambiados) == ["03"]
@@ -46,7 +60,14 @@ def test_comparar():
 
 def test_comparar_detecta_cada_campo_y_reactiva():
 	base = _reg("Factura")
-	for campo, valor in (("codigo", "02"), ("titulo", "x"), ("grupo", "g"), ("padre", "01"), ("vigente", 0), ("version_catalogo", "1.2")):
+	for campo, valor in (
+		("codigo", "02"),
+		("titulo", "x"),
+		("grupo", "g"),
+		("padre", "01"),
+		("vigente", 0),
+		("version_catalogo", "1.2"),
+	):
 		assert list(c.comparar({"01": base}, {"01": {**base, campo: valor}})[1]) == ["01"], campo
 	# vacío y None son lo mismo: no es un cambio
 	assert c.comparar({"01": base}, {"01": {**base, "grupo": ""}}) == ({}, {}, [])

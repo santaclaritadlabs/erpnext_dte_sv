@@ -97,7 +97,9 @@ datos["Pais MH"] = pais
 
 # --- Jerarquía geográfica, tomada del archivo anterior ---
 anterior = json.load(open(ANTERIOR, encoding="utf-8"))["catalogos"]
-padre_municipio = {m["nombre"]: m["padre"] for m in anterior["Municipio MH"]}  # el código se repite entre departamentos
+padre_municipio = {
+	m["nombre"]: m["padre"] for m in anterior["Municipio MH"]
+}  # el código se repite entre departamentos
 padre_distrito = {(d["padre"][:2], d["codigo"]): d["padre"] for d in anterior["Distrito MH"]}
 dep_orden = [d["codigo"] for d in datos["Departamento MH"] if d["codigo"] != "00"]
 faltan = []
@@ -117,7 +119,7 @@ for a, b in secciones["CAT-013"]:
 datos["Municipio MH"] = municipios
 
 # CAT-008 viene agrupado por departamento; el código vuelve a 01 en cada uno.
-municipio = {f'{m["padre"]}-{m["codigo"]}': m["nombre"] for m in municipios}
+municipio = {f"{m['padre']}-{m['codigo']}": m["nombre"] for m in municipios}
 distritos = [{"codigo": "00", "nombre": OTRO, "padre": "00-00", "grupo": OTRO}]
 dep_i, previo = -1, 999
 for a, b in secciones["CAT-008"]:
@@ -132,7 +134,9 @@ for a, b in secciones["CAT-008"]:
 		faltan.append(f"distrito {dep}-{c} {b}")
 		continue
 	padre = padre_distrito[(dep, c)]
-	distritos.append({"codigo": c, "nombre": " ".join(str(b).split()), "padre": padre, "grupo": municipio[padre]})
+	distritos.append(
+		{"codigo": c, "nombre": " ".join(str(b).split()), "padre": padre, "grupo": municipio[padre]}
+	)
 distritos.sort(key=lambda d: (d["padre"][:2], d["codigo"]))
 datos["Distrito MH"] = distritos
 

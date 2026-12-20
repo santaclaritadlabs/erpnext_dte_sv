@@ -18,9 +18,17 @@ AMBIENTES = ("Pruebas", "Producción")
 CREDENCIALES = ("contrasena_api", "contrasena_llave")
 # Los escribe el conector, nunca el formulario ni la API: al guardar se conserva lo que hay en la base de datos.
 CAMPOS_DEL_CONECTOR = (
-	"sitio_autorizado", "riesgo_aceptado", "certificado_cargado", "certificado_cargado_produccion", "huella_llave",
-	"llave_de_datos_cifrada", *(f"{c}_{a}" for a in ("pruebas", "produccion") for c in (
-		"estado", "token_vence", "bloqueo", "certificado_vence", "aviso_vencimiento")),
+	"sitio_autorizado",
+	"riesgo_aceptado",
+	"certificado_cargado",
+	"certificado_cargado_produccion",
+	"huella_llave",
+	"llave_de_datos_cifrada",
+	*(
+		f"{c}_{a}"
+		for a in ("pruebas", "produccion")
+		for c in ("estado", "token_vence", "bloqueo", "certificado_vence", "aviso_vencimiento")
+	),
 )
 SOLO_SYSTEM_MANAGER = set(prot.CAMPOS_PROTECCION)
 
@@ -33,7 +41,9 @@ def _escrita(valor):
 class EmisorDTE(Document):
 	def onload(self):
 		vence = self.get(f"certificado_vence_{conexion.amb(self.ambiente)}")
-		self.set_onload("aviso_vencimiento", firma.aviso_en_el_formulario(vence and getdate(vence), getdate(today())))
+		self.set_onload(
+			"aviso_vencimiento", firma.aviso_en_el_formulario(vence and getdate(vence), getdate(today()))
+		)
 		self.set_onload("sitio_actual", conexion.identidad_actual())
 		self.set_onload("formato_mh", impresion.formato_mh_html(self.name))
 		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
@@ -57,8 +67,11 @@ class EmisorDTE(Document):
 
 	def _cambio(self, df, antes):
 		if df.fieldtype == "Table":
-			campos = [c.fieldname for c in frappe.get_meta(df.options).fields if c.fieldtype not in ("Column Break",
-				"Section Break")]
+			campos = [
+				c.fieldname
+				for c in frappe.get_meta(df.options).fields
+				if c.fieldtype not in ("Column Break", "Section Break")
+			]
 
 			def filas(doc):
 				return [tuple(r.get(c) for c in campos) for r in (doc.get(df.fieldname) or [])] if doc else []
@@ -73,9 +86,11 @@ class EmisorDTE(Document):
 		return (valor or None) != (anterior or None)
 
 	def validate(self):
-		datos.error(reglas.error_empresa_con_emisor(
-			self.empresa, self.is_new() and frappe.db.exists("Emisor DTE", self.empresa)
-		))
+		datos.error(
+			reglas.error_empresa_con_emisor(
+				self.empresa, self.is_new() and frappe.db.exists("Emisor DTE", self.empresa)
+			)
+		)
 
 		antes = self.get_doc_before_save()
 		for campo in CAMPOS_DEL_CONECTOR:
@@ -84,14 +99,16 @@ class EmisorDTE(Document):
 			self.sitio_autorizado = conexion.identidad_actual()
 			self.estado_pruebas = self.estado_produccion = conexion.ESTADO_SIN_PROBAR
 
-		datos.error(reglas.error_confirmacion(
-			self.empresa,
-			antes and antes.ambiente,
-			self.ambiente,
-			antes.activo if antes else 1,
-			self.activo,
-			self.confirmar_cambio,
-		))
+		datos.error(
+			reglas.error_confirmacion(
+				self.empresa,
+				antes and antes.ambiente,
+				self.ambiente,
+				antes.activo if antes else 1,
+				self.activo,
+				self.confirmar_cambio,
+			)
+		)
 		self.confirmar_cambio = 0
 		self.codigo_ambiente = reglas.codigo_ambiente(self.ambiente)
 		self.usuario_api = solo_digitos(self.nit)
@@ -100,12 +117,16 @@ class EmisorDTE(Document):
 		for tipo, _ in filas:
 			datos.error(reglas.error_tipo_no_soportado(tipo))
 		datos.error(reglas.error_filas_repetidas(filas))
-		datos.error(reglas.error_cambio_numeracion(
-			antes and antes.numeracion,
-			self.numeracion,
-			datos.hay_numeros_en_el_ano(self.empresa, ejercicio(frappe.utils.getdate())),
-		))
-		datos.error(reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), datos.doc_ventas_caja(), filas))
+		datos.error(
+			reglas.error_cambio_numeracion(
+				antes and antes.numeracion,
+				self.numeracion,
+				datos.hay_numeros_en_el_ano(self.empresa, ejercicio(frappe.utils.getdate())),
+			)
+		)
+		datos.error(
+			reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), datos.doc_ventas_caja(), filas)
+		)
 		self._avisos(filas)
 		self._proteccion(antes)
 		self._credenciales(antes)
@@ -120,27 +141,48 @@ class EmisorDTE(Document):
 		if not minima <= (self.espera_mh or minima) <= maxima:
 			frappe.throw(f"La espera de respuesta del MH va de {minima} a {maxima} segundos.")
 		if self.activo:
-			datos.error(fe.error_moneda(self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")))
-		datos.error(reglas.error_destinatarios_del_resumen(self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]))
+			datos.error(
+				fe.error_moneda(
+					self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")
+				)
+			)
+		datos.error(
+			reglas.error_destinatarios_del_resumen(
+				self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]
+			)
+		)
 		if self.copia_externa != archivo.SIN_COPIA:
 			self.acepto_riesgo_copia = 0
 		if self.copia_externa == archivo.SIN_COPIA and self.acepto_riesgo_copia:
 			if not (antes and antes.copia_externa == archivo.SIN_COPIA and antes.acepto_riesgo_copia):
 				self.riesgo_copia_aceptado = f"Aceptado por {get_fullname()} el {firma.fecha(time.time())}"
-				datos.avisar(datos.administradores(), f"Riesgo aceptado: sin copia externa ({self.name})",
+				datos.avisar(
+					datos.administradores(),
+					f"Riesgo aceptado: sin copia externa ({self.name})",
 					f"{get_fullname()} eligió «Sin copia externa» y aceptó el riesgo para {self.name}: los archivos de los DTE "
-					"quedan solo en este servidor. Si se pierde, se pierden.", "Emisor DTE", self.name)
+					"quedan solo en este servidor. Si se pierde, se pierden.",
+					"Emisor DTE",
+					self.name,
+				)
 		else:
 			self.riesgo_copia_aceptado = None
 		if self.copia_externa == archivo.SIN_COPIA and not self.acepto_riesgo_copia:
-			frappe.throw(f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo».")
+			frappe.throw(
+				f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo»."
+			)
 		probado = (self.archivo_probado or "").startswith(f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|")
-		if self.ambiente == "Producción" and (not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)):
+		if self.ambiente == "Producción" and (
+			not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)
+		):
 			frappe.throw(reglas.MSG_EMISOR_07)
 		secreto = self.get("s3_secreto")
 		if _escrita(secreto):
-			conexion.guardar(self.name, "s3_secreto", secreto, self.flags.llave if self.flags.llave is not None else
-				conexion.llave_de_datos(self))
+			conexion.guardar(
+				self.name,
+				"s3_secreto",
+				secreto,
+				self.flags.llave if self.flags.llave is not None else conexion.llave_de_datos(self),
+			)
 			self.s3_secreto = "*" * 10
 		anterior = antes.copia_externa if antes else None
 		destino = [self.s3_endpoint, self.s3_bucket]
@@ -159,18 +201,29 @@ class EmisorDTE(Document):
 		frappe.throw(reglas.MSG_BORRAR_EMISOR)
 
 	def _avisos(self, filas):
-		datos.aviso(reglas.aviso_datos_de_empresa(
-			get_link_to_form("Company", self.empresa), self.nit, self.nrc, self.nombre_empresa, self.actividad_economica
-		))
+		datos.aviso(
+			reglas.aviso_datos_de_empresa(
+				get_link_to_form("Company", self.empresa),
+				self.nit,
+				self.nrc,
+				self.nombre_empresa,
+				self.actividad_economica,
+			)
+		)
 		datos.aviso(reglas.aviso_sin_factura_de_venta(self.empresa, self.activo, filas))
 		zona = reglas.aviso_zona_horaria(frappe.utils.get_system_timezone(), datos.tecnicos())
 		if zona:
 			datos.aviso(zona)
 			self._avisar(zona, datos.administradores_y_tecnicos)
-		for est in frappe.get_all("Establecimiento DTE", filters={"emisor": self.name, "activo": 1}, fields=["name", "codigo_mh"]):
-			datos.aviso(reglas.aviso_establecimiento_sin_puntos_de_venta(
-				est.codigo_mh, frappe.db.exists("Punto de Venta DTE", {"establecimiento": est.name, "activo": 1})
-			))
+		for est in frappe.get_all(
+			"Establecimiento DTE", filters={"emisor": self.name, "activo": 1}, fields=["name", "codigo_mh"]
+		):
+			datos.aviso(
+				reglas.aviso_establecimiento_sin_puntos_de_venta(
+					est.codigo_mh,
+					frappe.db.exists("Punto de Venta DTE", {"establecimiento": est.name, "activo": 1}),
+				)
+			)
 
 	def _completas(self, ambiente):
 		s = conexion.sufijo(ambiente)
@@ -183,7 +236,8 @@ class EmisorDTE(Document):
 	def _typed(self):
 		"""Contraseñas del servicio de llaves recién escritas en el formulario."""
 		return {
-			c: self.get(c) for c in prot.CAMPOS_PROTECCION[2:]
+			c: self.get(c)
+			for c in prot.CAMPOS_PROTECCION[2:]
 			if self.meta.get_field(c).fieldtype == "Password" and _escrita(self.get(c))
 		}
 
@@ -195,7 +249,9 @@ class EmisorDTE(Document):
 		if self.proteccion != prot.NINGUNA:
 			self.acepto_riesgo = 0
 		datos.error(prot.error_riesgo(self.proteccion, anterior, self.acepto_riesgo))
-		datos.error(prot.error_direccion(self.proteccion, self.get(prot.DIRECCIONES.get(self.proteccion, ""))))
+		datos.error(
+			prot.error_direccion(self.proteccion, self.get(prot.DIRECCIONES.get(self.proteccion, "")))
+		)
 		aceptada_antes = antes and antes.proteccion == prot.NINGUNA and antes.acepto_riesgo
 		if self.proteccion == prot.NINGUNA and self.acepto_riesgo and not aceptada_antes:
 			self.riesgo_aceptado = f"Aceptado por {usuario} el {firma.fecha(time.time())}"
@@ -204,11 +260,15 @@ class EmisorDTE(Document):
 			self.riesgo_aceptado = None
 
 		cambio = self.is_new() or any(
-			self._cambio(self.meta.get_field(c), antes) for c in prot.CAMPOS_PROTECCION if c != "acepto_riesgo"
+			self._cambio(self.meta.get_field(c), antes)
+			for c in prot.CAMPOS_PROTECCION
+			if c != "acepto_riesgo"
 		)
 		if not cambio:
 			try:
-				self.flags.llave = conexion.llave_de_datos(self) if self._hay_credenciales_escritas() else None
+				self.flags.llave = (
+					conexion.llave_de_datos(self) if self._hay_credenciales_escritas() else None
+				)
 			except prot.LlaveNoDisponible as e:
 				frappe.throw(str(e))
 			return
@@ -248,15 +308,19 @@ class EmisorDTE(Document):
 	def _volver_a_cifrar(self, antes):
 		"""Pasa las credenciales de la llave vieja a la nueva. Sin la llave vieja no se guarda el cambio
 		(DTE-LLAVE-04): si se perdió para siempre, el técnico descarta antes las credenciales guardadas."""
-		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")] + ["s3_secreto"]
+		campos = [c + conexion.sufijo(a) for a in AMBIENTES for c in (*CREDENCIALES, "certificado")] + [
+			"s3_secreto"
+		]
 		valores = {}
 		if any(get_decrypted_password(self.doctype, self.name, c, raise_exception=False) for c in campos):
 			try:
 				vieja = self._llave_anterior(antes)
 				valores = {c: conexion.leer(self.name, c, vieja, self.empresa) for c in campos}
 			except prot.LlaveNoDisponible as e:
-				frappe.throw(prot.msg_llave_04(antes.proteccion, self.proteccion, str(e)),
-					title="Protección adicional de las credenciales")
+				frappe.throw(
+					prot.msg_llave_04(antes.proteccion, self.proteccion, str(e)),
+					title="Protección adicional de las credenciales",
+				)
 		for c in campos:
 			if valores.get(c):
 				conexion.guardar(self.name, c, valores[c], self.flags.llave)
@@ -275,7 +339,8 @@ class EmisorDTE(Document):
 	def _hay_credenciales_escritas(self):
 		return any(
 			_escrita(self.get(c + conexion.sufijo(a))) or self.get("certificado_archivo" + conexion.sufijo(a))
-			for a in AMBIENTES for c in CREDENCIALES
+			for a in AMBIENTES
+			for c in CREDENCIALES
 		)
 
 	def _credenciales(self, antes):
@@ -296,8 +361,11 @@ class EmisorDTE(Document):
 				self.set(f"estado_{a}", conexion.ESTADO_SIN_PROBAR)
 			if not (archivo or _escrita(contrasena)):
 				continue
-			contenido = archivo[1] if archivo else base64.b64decode(
-				conexion.leer(self.name, "certificado" + s, llave, self.empresa) or "")
+			contenido = (
+				archivo[1]
+				if archivo
+				else base64.b64decode(conexion.leer(self.name, "certificado" + s, llave, self.empresa) or "")
+			)
 			if not _escrita(contrasena):
 				contrasena = conexion.leer(self.name, "contrasena_llave" + s, llave, self.empresa)
 			try:
@@ -309,7 +377,9 @@ class EmisorDTE(Document):
 			self.set("contrasena_llave" + s, "*" * 10)
 			if archivo:
 				conexion.guardar(self.name, "certificado" + s, base64.b64encode(contenido).decode(), llave)
-				nombre = archivo[0] if len(archivo[0]) <= 40 else archivo[0][:30] + "…" + archivo[0][-9:]  # campo de 140
+				nombre = (
+					archivo[0] if len(archivo[0]) <= 40 else archivo[0][:30] + "…" + archivo[0][-9:]
+				)  # campo de 140
 				self.set("certificado_cargado" + s, firma.resumen(cert, firma.fecha(time.time()), nombre))
 				self.set(f"certificado_vence_{a}", firma.fecha_de_vencimiento(cert))
 				self.set(f"aviso_vencimiento_{a}", None)
@@ -328,7 +398,9 @@ class EmisorDTE(Document):
 		self.set(campo, None)
 		# Subido dos veces, Frappe guarda un solo archivo en disco con varios registros, y solo lo borra
 		# del disco (al confirmar la transacción) con el último.
-		filtro = {"content_hash": archivo.content_hash} if archivo.content_hash else {"file_url": archivo.file_url}
+		filtro = (
+			{"content_hash": archivo.content_hash} if archivo.content_hash else {"file_url": archivo.file_url}
+		)
 		for nombre in frappe.get_all("File", filters=filtro, pluck="name"):
 			frappe.delete_doc("File", nombre, ignore_permissions=True)
 		return archivo.file_name, contenido
@@ -338,4 +410,7 @@ class EmisorDTE(Document):
 def filas_propuestas():
 	"""Filas con las que viene un emisor nuevo: la factura desde el documento de las ventas de caja."""
 	frappe.has_permission("Emisor DTE", "create", throw=True)
-	return [{"tipo_documento": t, "doctype_origen": d} for t, d in reglas.filas_propuestas(datos.doc_ventas_caja())]
+	return [
+		{"tipo_documento": t, "doctype_origen": d}
+		for t, d in reglas.filas_propuestas(datos.doc_ventas_caja())
+	]

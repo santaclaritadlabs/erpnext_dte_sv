@@ -28,7 +28,10 @@ def _solo_la_app():
 
 def archivo_vigente():
 	"""El archivo de datos de la versión más reciente del MH."""
-	return max(CARPETA.glob("mh-st-003-v*.json"), key=lambda p: tuple(int(x) for x in p.stem.split("-v")[1].split(".")))
+	return max(
+		CARPETA.glob("mh-st-003-v*.json"),
+		key=lambda p: tuple(int(x) for x in p.stem.split("-v")[1].split(".")),
+	)
 
 
 def sincronizar(archivo=None):

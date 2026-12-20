@@ -12,7 +12,9 @@ from erpnext_dte_sv.reglas.estados import PROCESADO, RECHAZADO
 
 # Salidas de una respuesta del MH: las dos primeras son también el estado en que queda el DTE.
 SIN_RESPUESTA, TOKEN = "Sin respuesta", "Token"
-EXPLICACIONES = json.loads((Path(__file__).parent.parent / "esquemas" / "explicaciones-mh.json").read_text(encoding="utf-8"))
+EXPLICACIONES = json.loads(
+	(Path(__file__).parent.parent / "esquemas" / "explicaciones-mh.json").read_text(encoding="utf-8")
+)
 SIN_EXPLICACION = "El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte."
 PLAZO_CORRECCION = datetime.timedelta(hours=24)
 DESFASE_RELOJ = datetime.timedelta(minutes=20)
@@ -40,8 +42,10 @@ def clasificar(http, cuerpo, es_error_de_token=False):
 def fecha_procesamiento(texto):
 	"""«18/12/2026 15:20:04», en hora de El Salvador, a datetime sin zona. None si no se entiende."""
 	try:
-		return datetime.datetime.strptime(texto.strip(), "%d/%m/%Y %H:%M:%S")  # un espacio del formato acepta varios
-	except (AttributeError, ValueError):
+		return datetime.datetime.strptime(
+			texto.strip(), "%d/%m/%Y %H:%M:%S"
+		)  # un espacio del formato acepta varios
+	except AttributeError, ValueError:
 		return None
 
 
@@ -58,8 +62,10 @@ def reloj_desfasado(procesado, ahora):
 
 
 def msg_hora_01(minutos):
-	return (f"DTE-HORA-01: La hora del servidor está desfasada {minutos} minutos respecto del MH. Si llega a 30, el MH "
-		"rechazará los DTE del último día del período. Sincronice el reloj del servidor.")
+	return (
+		f"DTE-HORA-01: La hora del servidor está desfasada {minutos} minutos respecto del MH. Si llega a 30, el MH "
+		"rechazará los DTE del último día del período. Sincronice el reloj del servidor."
+	)
 
 
 def _rutas(texto):
@@ -72,7 +78,9 @@ def _rutas(texto):
 def se_puede_reutilizar(codigo_msg, descripcion):
 	"""Una corrección conserva el código y el número del rechazado, salvo que el MH ya tenga uno de los dos (004)."""
 	texto = (descripcion or "").upper()
-	return str(codigo_msg) != CODIGO_DUPLICADO and not ("EXISTE" in texto and ("CODIGO" in texto or "NUMEROCONTROL" in texto))
+	return str(codigo_msg) != CODIGO_DUPLICADO and not (
+		"EXISTE" in texto and ("CODIGO" in texto or "NUMEROCONTROL" in texto)
+	)
 
 
 def conserva_codigo(rechazado, correccion, ahora):
@@ -80,7 +88,9 @@ def conserva_codigo(rechazado, correccion, ahora):
 	punto de venta, dentro de «Corregir hasta», en el mismo año, y sin que el MH tenga ya el código o el número.
 	rechazado: tipo_dte, establecimiento, punto_de_venta, corregir_hasta, ano, codigo_msg, descripcion_msg;
 	correccion: tipo_dte, establecimiento, punto_de_venta, ano."""
-	mismos = all(rechazado[c] == correccion[c] for c in ("tipo_dte", "establecimiento", "punto_de_venta", "ano"))
+	mismos = all(
+		rechazado[c] == correccion[c] for c in ("tipo_dte", "establecimiento", "punto_de_venta", "ano")
+	)
 	vigente = bool(rechazado["corregir_hasta"]) and rechazado["corregir_hasta"] >= ahora
 	return mismos and vigente and se_puede_reutilizar(rechazado["codigo_msg"], rechazado["descripcion_msg"])
 
@@ -116,8 +126,14 @@ def situacion_rechazo(primera, hasta):
 
 
 def cuerpo_recepcion(ambiente, id_envio, tipo, documento, codigo):
-	return {"ambiente": ambiente, "idEnvio": id_envio, "version": 2, "tipoDte": tipo, "documento": documento,
-		"codigoGeneracion": codigo}
+	return {
+		"ambiente": ambiente,
+		"idEnvio": id_envio,
+		"version": 2,
+		"tipoDte": tipo,
+		"documento": documento,
+		"codigoGeneracion": codigo,
+	}
 
 
 def archivo_dte(documento, firmado, sello):
@@ -126,10 +142,14 @@ def archivo_dte(documento, firmado, sello):
 
 
 def msg_tx_01(nombre, situacion):
-	return (f"DTE-TX-01: El DTE {nombre} se envió al MH y no hubo respuesta clara ({situacion}). Cuando las credenciales "
-		"estén corregidas, el conector lo consulta solo.")
+	return (
+		f"DTE-TX-01: El DTE {nombre} se envió al MH y no hubo respuesta clara ({situacion}). Cuando las credenciales "
+		"estén corregidas, el conector lo consulta solo."
+	)
 
 
 def msg_tx_02(nombre, motivo, hasta):
-	return (f"DTE-TX-02: El MH rechazó el DTE {nombre}. Motivo: {motivo}<br>Se puede corregir (cancelar, corregir y "
-		f"validar) hasta el {hasta:%d/%m/%Y %H:%M}.")
+	return (
+		f"DTE-TX-02: El MH rechazó el DTE {nombre}. Motivo: {motivo}<br>Se puede corregir (cancelar, corregir y "
+		f"validar) hasta el {hasta:%d/%m/%Y %H:%M}."
+	)

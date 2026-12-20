@@ -33,13 +33,19 @@ class TestCorrelativo(PruebaDTE):
 
 	def test_limite_de_15_digitos(self):
 		emisor()
-		frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": LIMITE - 1}).insert()
+		frappe.get_doc(
+			{"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": LIMITE - 1}
+		).insert()
 		self.assertEqual(siguiente_numero(EMPRESA, None, DIC), LIMITE)
-		self.assertRaisesRegex(frappe.ValidationError, "llegó a su límite", siguiente_numero, EMPRESA, None, DIC)
+		self.assertRaisesRegex(
+			frappe.ValidationError, "llegó a su límite", siguiente_numero, EMPRESA, None, DIC
+		)
 
 	def test_punto_de_partida_y_cambio_de_alcance(self):
 		emisor()
-		corr = frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 50})
+		corr = frappe.get_doc(
+			{"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 50}
+		)
 		corr.insert()
 		# mal escrito: se corrige mientras el conector no haya asignado números
 		corr.ultimo_numero = 500
@@ -49,10 +55,14 @@ class TestCorrelativo(PruebaDTE):
 		corr.ultimo_numero = 600
 		with self.assertRaises(frappe.ValidationError) as cm:
 			corr.save()
-		self.assertEqual(mensaje(cm), "Este correlativo ya asignó números: su punto de partida ya no se corrige.")
+		self.assertEqual(
+			mensaje(cm), "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+		)
 		# el punto de partida solo antes del primer uso
 		with self.assertRaises(frappe.ValidationError) as cm:
-			frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 9}).insert()
+			frappe.get_doc(
+				{"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2026, "ultimo_numero": 9}
+			).insert()
 		self.assertIn("ya existe", mensaje(cm))
 		# con números usados este año, la numeración no cambia
 		frappe.db.set_value("Correlativo DTE", f"{EMPRESA}-2026", "ejercicio", frappe.utils.getdate().year)
@@ -61,8 +71,15 @@ class TestCorrelativo(PruebaDTE):
 		self.assertRaisesRegex(frappe.ValidationError, "Ya se emitieron DTE este año", em.save)
 		# el alcance del correlativo manual sigue a la numeración del emisor
 		with self.assertRaises(frappe.ValidationError) as cm:
-			frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "establecimiento": establecimiento().name,
-				"ejercicio": 2030, "ultimo_numero": 1}).insert()
+			frappe.get_doc(
+				{
+					"doctype": "Correlativo DTE",
+					"empresa": EMPRESA,
+					"establecimiento": establecimiento().name,
+					"ejercicio": 2030,
+					"ultimo_numero": 1,
+				}
+			).insert()
 		self.assertIn("deja vacío el establecimiento", mensaje(cm))
 
 

@@ -16,14 +16,26 @@ CAMPOS_SERVICIO = {
 	AWS: (("aws_llave", "aws_region"), ("aws_id_llave_acceso", "aws_clave_secreta")),
 	GOOGLE: (("google_llave",), ("google_cuenta_servicio",)),
 	ORACLE: (
-		("oracle_llave", "oracle_direccion", "oracle_usuario", "oracle_tenancy", "oracle_huella", "oracle_llave_privada"),
+		(
+			"oracle_llave",
+			"oracle_direccion",
+			"oracle_usuario",
+			"oracle_tenancy",
+			"oracle_huella",
+			"oracle_llave_privada",
+		),
 		(),
 	),
-	OPENBAO: (("openbao_direccion", "openbao_llave", "openbao_role_id", "openbao_secret_id"), ("openbao_ca",)),
+	OPENBAO: (
+		("openbao_direccion", "openbao_llave", "openbao_role_id", "openbao_secret_id"),
+		("openbao_ca",),
+	),
 }
-CAMPOS_PROTECCION = ("proteccion", "acepto_riesgo", *(
-	c for obligatorios, opcionales in CAMPOS_SERVICIO.values() for c in obligatorios + opcionales
-))
+CAMPOS_PROTECCION = (
+	"proteccion",
+	"acepto_riesgo",
+	*(c for obligatorios, opcionales in CAMPOS_SERVICIO.values() for c in obligatorios + opcionales),
+)
 
 
 class LlaveNoDisponible(Exception):
@@ -43,7 +55,7 @@ def llave_de_variable(valor, huella_guardada, empresa):
 	try:
 		llave = valor.strip().encode()
 		Fernet(llave)
-	except (AttributeError, ValueError):
+	except AttributeError, ValueError:
 		raise LlaveNoDisponible(msg_llave_01(empresa))
 	if huella_guardada and not hmac.compare_digest(huella(llave), huella_guardada):
 		raise LlaveNoDisponible(msg_llave_01(empresa))
@@ -78,8 +90,10 @@ def error_direccion(proteccion, direccion):
 	"""Oracle Cloud Vault y OpenBao solo por HTTPS: por esa conexión viajan la llave de datos y las credenciales."""
 	if proteccion not in DIRECCIONES or not direccion or direccion.strip().lower().startswith("https://"):
 		return None
-	return (f"La dirección de {proteccion} debe empezar con https://. Por esa conexión viajan la llave de datos "
-		"y las credenciales del servicio, y sin HTTPS irían sin cifrar.")
+	return (
+		f"La dirección de {proteccion} debe empezar con https://. Por esa conexión viajan la llave de datos "
+		"y las credenciales del servicio, y sin HTTPS irían sin cifrar."
+	)
 
 
 MSG_LLAVE_02 = (

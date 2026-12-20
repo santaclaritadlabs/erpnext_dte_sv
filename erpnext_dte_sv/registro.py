@@ -21,7 +21,11 @@ from erpnext_dte_sv.reglas.estados import (
 DT = "DTE"
 EVENTO = "Evento de Contingencia"
 FACTURAS = ("Sales Invoice", "POS Invoice")
-CAMPOS_FACTURA = {"estado": "dte_estado", "situacion": "dte_situacion", "numero_control": "dte_numero_control"}
+CAMPOS_FACTURA = {
+	"estado": "dte_estado",
+	"situacion": "dte_situacion",
+	"numero_control": "dte_numero_control",
+}
 
 
 def escribir(nombre, **valores):
@@ -45,7 +49,10 @@ def observaciones(nombre, filas):
 		doc.set("observaciones", [{"texto": t[:1000], "campo": c, "explicacion": e} for t, c, e in filas])
 		for fila in doc.observaciones:
 			fila.db_insert()
-		frappe.db.delete("DTE Observacion", {"parent": nombre, "name": ["not in", [f.name for f in doc.observaciones] or [""]]})
+		frappe.db.delete(
+			"DTE Observacion",
+			{"parent": nombre, "name": ["not in", [f.name for f in doc.observaciones] or [""]]},
+		)
 	finally:
 		frappe.flags.dte_conector = False
 
@@ -69,12 +76,21 @@ def destinatarios_con_quien_valido(nombre):
 	"""Administradores DTE y técnicos, más quien validó la factura si sigue activo."""
 	usuario = frappe.db.get_value(DT, nombre, "validado_por")
 	activos = set(datos.administradores_y_tecnicos())
-	if usuario and frappe.db.get_value("User", usuario, "enabled") and usuario not in ("Administrator", "Guest"):
+	if (
+		usuario
+		and frappe.db.get_value("User", usuario, "enabled")
+		and usuario not in ("Administrator", "Guest")
+	):
 		activos.add(usuario)
 	return sorted(activos)
 
 
 def encolar_entrega(nombre):
 	"""Un solo trabajo de entrega por DTE a la vez: genera el PDF y lo envía por correo."""
-	frappe.enqueue("erpnext_dte_sv.entrega.generar_y_entregar", queue="default", job_id=f"dte-entrega-{nombre}",
-		deduplicate=True, nombre=nombre)
+	frappe.enqueue(
+		"erpnext_dte_sv.entrega.generar_y_entregar",
+		queue="default",
+		job_id=f"dte-entrega-{nombre}",
+		deduplicate=True,
+		nombre=nombre,
+	)

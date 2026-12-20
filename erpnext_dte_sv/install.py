@@ -19,18 +19,32 @@ def _vigentes(doctype, *extra):
 
 
 def _final_de_la_primera_pestana(dt):
-	campos = [(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if not d.fieldname.startswith("dte_")]
+	campos = [
+		(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if not d.fieldname.startswith("dte_")
+	]
 	return campo_antes_de_la_seccion(campos)
 
 
 def _seccion(dt, **kw):
-	return {"fieldname": "dte_seccion", "fieldtype": "Section Break", "label": SECCION, "collapsible": 1,
-		"insert_after": _final_de_la_primera_pestana(dt), **kw}
+	return {
+		"fieldname": "dte_seccion",
+		"fieldtype": "Section Break",
+		"label": SECCION,
+		"collapsible": 1,
+		"insert_after": _final_de_la_primera_pestana(dt),
+		**kw,
+	}
 
 
 def _link(fieldname, label, catalogo, **kw):
-	return {"fieldname": fieldname, "fieldtype": "Link", "label": label, "options": catalogo,
-		"link_filters": _vigentes(catalogo), **kw}
+	return {
+		"fieldname": fieldname,
+		"fieldtype": "Link",
+		"label": label,
+		"options": catalogo,
+		"link_filters": _vigentes(catalogo),
+		**kw,
+	}
 
 
 def cadena(dt, campos, **seccion):
@@ -39,68 +53,147 @@ def cadena(dt, campos, **seccion):
 	return [_seccion(dt, **seccion)] + [{**c, "insert_after": anterior[i]} for i, c in enumerate(campos)]
 
 
-NRC = {"fieldname": "dte_nrc", "fieldtype": "Data", "label": "NRC (registro de IVA)",
-	"description": "El número de registro de contribuyente de la tarjeta de IVA, por ejemplo 123456-7."}
+NRC = {
+	"fieldname": "dte_nrc",
+	"fieldtype": "Data",
+	"label": "NRC (registro de IVA)",
+	"description": "El número de registro de contribuyente de la tarjeta de IVA, por ejemplo 123456-7.",
+}
 
 
 def campos_de_erpnext():
 	"""Campos que la app agrega a los registros maestros de ERPNext. Ninguno es obligatorio al guardar."""
 	sv = "eval:doc.country=='El Salvador'"
 	return {
-		"Company": cadena("Company", [
-			NRC,
-			_link("dte_actividad_economica", "Actividad económica", "Actividad economica MH",
-				description="La actividad principal con la que estás inscrito en el MH. Escribe una palabra, por ejemplo software."),
-			{"fieldname": "dte_nombre_comercial", "fieldtype": "Data", "label": "Nombre comercial", "length": 150,
-				"description": "El nombre con que te conocen tus clientes, si es distinto de la razón social."},
-		]),
-		"Customer": cadena("Customer", [
-			_link("dte_tipo_documento_identificacion", "Tipo de documento de identificación",
-				"Tipo de documento de identificacion MH",
-				description="El número va en el campo de identificación fiscal (Tax ID) del cliente."),
-			NRC,
-			_link("dte_actividad_economica", "Actividad económica", "Actividad economica MH",
-				description="La que aparece en la tarjeta de IVA del cliente."),
-			_link("dte_tipo_dte_habitual", "Tipo de DTE habitual", "Tipo de documento MH",
-				description="El documento que se propone al facturarle. Déjalo vacío para factura; elige crédito "
-				"fiscal si este cliente siempre lo pide."),
-			{"fieldname": "dte_agente_retencion", "fieldtype": "Check", "label": "Agente de retención de IVA (1 %)",
-				"default": "0", "description": "Márquela si este cliente le retiene el 1 % de IVA a esta empresa: un gran "
-				"contribuyente, cuando esta empresa no lo es, o un agente designado por el MH. El cliente lo indica y lo "
-				"respalda con su designación."},
-		]),
-		"Address": cadena("Address", [
-			{**_link("dte_departamento", "Departamento", "Departamento MH"), "depends_on": sv},
-			{**_link("dte_municipio", "Municipio", "Municipio MH"), "depends_on": sv,
-				"description": "Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro."},
-			{**_link("dte_distrito", "Distrito", "Distrito MH"), "depends_on": sv,
-				"description": "El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca."},
-		]),
-		"Item Tax Template": cadena("Item Tax Template", [
-			{"fieldname": "dte_no_sujeta", "fieldtype": "Check", "label": "Venta no sujeta", "default": "0",
-				"description": "Solo cuenta si esta plantilla no cobra IVA. Márcala si la venta no está sujeta al IVA: la "
-				"ley no la grava, por ejemplo la venta de un terreno o de un local, que no son bienes muebles (Ley del IVA, "
-				"art. 4). Déjala sin marcar si la venta es exenta: la ley la grava pero la libera del impuesto, por ejemplo "
-				"el alquiler de una vivienda o la matrícula de un colegio autorizado (art. 46). Si no sabes cuál es, "
-				"consúltalo con tu contador."},
-		]),
-		"Item": cadena("Item", [
-			_link("dte_tipo_item", "Tipo de ítem", "Tipo de item MH",
-				description="Bien, servicio o ambos, como lo pide el MH. Se propone según si el artículo maneja inventario."),
-		]),
-		"UOM": cadena("UOM", [
-			_link("dte_unidad_medida", "Unidad de medida del MH", "Unidad de medida MH",
-				description="La unidad del MH que equivale a esta. Se usa al emitir el DTE."),
-		]),
-		"Mode of Payment": cadena("Mode of Payment", [
-			_link("dte_forma_pago", "Forma de pago del MH", "Forma de pago MH",
-				description="La forma de pago del MH que equivale a este modo de pago."),
-		]),
-		"Account": cadena("Account", [
-			{**_link("dte_tributo", "Tributo del MH", "Tributo MH"), "depends_on": "eval:doc.account_type=='Tax'",
-				"description": "El tributo del MH que se registra en esta cuenta. Por ejemplo, la cuenta de IVA débito "
-				"fiscal corresponde a 20."},
-		]),
+		"Company": cadena(
+			"Company",
+			[
+				NRC,
+				_link(
+					"dte_actividad_economica",
+					"Actividad económica",
+					"Actividad economica MH",
+					description="La actividad principal con la que estás inscrito en el MH. Escribe una palabra, por ejemplo software.",
+				),
+				{
+					"fieldname": "dte_nombre_comercial",
+					"fieldtype": "Data",
+					"label": "Nombre comercial",
+					"length": 150,
+					"description": "El nombre con que te conocen tus clientes, si es distinto de la razón social.",
+				},
+			],
+		),
+		"Customer": cadena(
+			"Customer",
+			[
+				_link(
+					"dte_tipo_documento_identificacion",
+					"Tipo de documento de identificación",
+					"Tipo de documento de identificacion MH",
+					description="El número va en el campo de identificación fiscal (Tax ID) del cliente.",
+				),
+				NRC,
+				_link(
+					"dte_actividad_economica",
+					"Actividad económica",
+					"Actividad economica MH",
+					description="La que aparece en la tarjeta de IVA del cliente.",
+				),
+				_link(
+					"dte_tipo_dte_habitual",
+					"Tipo de DTE habitual",
+					"Tipo de documento MH",
+					description="El documento que se propone al facturarle. Déjalo vacío para factura; elige crédito "
+					"fiscal si este cliente siempre lo pide.",
+				),
+				{
+					"fieldname": "dte_agente_retencion",
+					"fieldtype": "Check",
+					"label": "Agente de retención de IVA (1 %)",
+					"default": "0",
+					"description": "Márquela si este cliente le retiene el 1 % de IVA a esta empresa: un gran "
+					"contribuyente, cuando esta empresa no lo es, o un agente designado por el MH. El cliente lo indica y lo "
+					"respalda con su designación.",
+				},
+			],
+		),
+		"Address": cadena(
+			"Address",
+			[
+				{**_link("dte_departamento", "Departamento", "Departamento MH"), "depends_on": sv},
+				{
+					**_link("dte_municipio", "Municipio", "Municipio MH"),
+					"depends_on": sv,
+					"description": "Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro.",
+				},
+				{
+					**_link("dte_distrito", "Distrito", "Distrito MH"),
+					"depends_on": sv,
+					"description": "El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca.",
+				},
+			],
+		),
+		"Item Tax Template": cadena(
+			"Item Tax Template",
+			[
+				{
+					"fieldname": "dte_no_sujeta",
+					"fieldtype": "Check",
+					"label": "Venta no sujeta",
+					"default": "0",
+					"description": "Solo cuenta si esta plantilla no cobra IVA. Márcala si la venta no está sujeta al IVA: la "
+					"ley no la grava, por ejemplo la venta de un terreno o de un local, que no son bienes muebles (Ley del IVA, "
+					"art. 4). Déjala sin marcar si la venta es exenta: la ley la grava pero la libera del impuesto, por ejemplo "
+					"el alquiler de una vivienda o la matrícula de un colegio autorizado (art. 46). Si no sabes cuál es, "
+					"consúltalo con tu contador.",
+				},
+			],
+		),
+		"Item": cadena(
+			"Item",
+			[
+				_link(
+					"dte_tipo_item",
+					"Tipo de ítem",
+					"Tipo de item MH",
+					description="Bien, servicio o ambos, como lo pide el MH. Se propone según si el artículo maneja inventario.",
+				),
+			],
+		),
+		"UOM": cadena(
+			"UOM",
+			[
+				_link(
+					"dte_unidad_medida",
+					"Unidad de medida del MH",
+					"Unidad de medida MH",
+					description="La unidad del MH que equivale a esta. Se usa al emitir el DTE.",
+				),
+			],
+		),
+		"Mode of Payment": cadena(
+			"Mode of Payment",
+			[
+				_link(
+					"dte_forma_pago",
+					"Forma de pago del MH",
+					"Forma de pago MH",
+					description="La forma de pago del MH que equivale a este modo de pago.",
+				),
+			],
+		),
+		"Account": cadena(
+			"Account",
+			[
+				{
+					**_link("dte_tributo", "Tributo del MH", "Tributo MH"),
+					"depends_on": "eval:doc.account_type=='Tax'",
+					"description": "El tributo del MH que se registra en esta cuenta. Por ejemplo, la cuenta de IVA débito "
+					"fiscal corresponde a 20.",
+				},
+			],
+		),
 	}
 
 
@@ -108,33 +201,70 @@ def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
 	campos = [
 		_link("dte_tipo_dte", "Tipo de DTE", "Tipo de documento MH"),
-		_link("dte_establecimiento", "Establecimiento", "Establecimiento DTE",
+		_link(
+			"dte_establecimiento",
+			"Establecimiento",
+			"Establecimiento DTE",
 			link_filters=json.dumps([["Establecimiento DTE", "activo", "=", 1]]),
-			description="Desde dónde se emite. Aparece en el número de control."),
+			description="Desde dónde se emite. Aparece en el número de control.",
+		),
 		{"fieldname": "dte_columna", "fieldtype": "Column Break"},
-		_link("dte_punto_venta", "Punto de venta", "Punto de Venta DTE",
-			link_filters=json.dumps([["Punto de Venta DTE", "activo", "=", 1]]), description="La caja o canal que emite."),
-		_link("dte_condicion_operacion", "Condición de la operación", "Condicion de la operacion MH",
-			description="Contado si se paga al emitir; a crédito si se paga después."),
+		_link(
+			"dte_punto_venta",
+			"Punto de venta",
+			"Punto de Venta DTE",
+			link_filters=json.dumps([["Punto de Venta DTE", "activo", "=", 1]]),
+			description="La caja o canal que emite.",
+		),
+		_link(
+			"dte_condicion_operacion",
+			"Condición de la operación",
+			"Condicion de la operacion MH",
+			description="Contado si se paga al emitir; a crédito si se paga después.",
+		),
 	]
 	campos += [
 		{"fieldname": "dte_columna_estado", "fieldtype": "Column Break"},
 		{"fieldname": "dte", "fieldtype": "Link", "label": "DTE", "options": "DTE", "read_only": 1},
-		{"fieldname": "dte_estado", "fieldtype": "Data", "label": "Estado del DTE", "read_only": 1, "in_list_view": 1,
-			"in_standard_filter": 1},
+		{
+			"fieldname": "dte_estado",
+			"fieldtype": "Data",
+			"label": "Estado del DTE",
+			"read_only": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+		},
 		{"fieldname": "dte_situacion", "fieldtype": "Small Text", "label": "Situación", "read_only": 1},
-		{"fieldname": "dte_numero_control", "fieldtype": "Data", "label": "Número de control", "read_only": 1},
-		{"fieldname": "dte_codigo_generacion", "fieldtype": "Data", "label": "Código de generación", "read_only": 1},
+		{
+			"fieldname": "dte_numero_control",
+			"fieldtype": "Data",
+			"label": "Número de control",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "dte_codigo_generacion",
+			"fieldtype": "Data",
+			"label": "Código de generación",
+			"read_only": 1,
+		},
 	]
-	return {dt: cadena(dt, [{**c, "no_copy": 1} for c in campos], depends_on="eval:doc.__dte_aplica || doc.dte",
-		# Abierta mientras falte un valor; plegada cuando están los cuatro.
-		collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
-		"&& doc.dte_condicion_operacion)")}
+	return {
+		dt: cadena(
+			dt,
+			[{**c, "no_copy": 1} for c in campos],
+			depends_on="eval:doc.__dte_aplica || doc.dte",
+			# Abierta mientras falte un valor; plegada cuando están los cuatro.
+			collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
+			"&& doc.dte_condicion_operacion)",
+		)
+	}
 
 
 def after_install():
 	if not frappe.db.exists("Role", ROL):
-		frappe.get_doc({"doctype": "Role", "role_name": ROL, "desk_access": 1}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Role", "role_name": ROL, "desk_access": 1}).insert(
+			ignore_permissions=True
+		)
 	after_migrate()
 
 
@@ -156,7 +286,10 @@ def anotar_version():
 
 
 def _campos_de_la_app():
-	todos = {**campos_de_erpnext(), **{dt: c for d in DOCUMENTOS_DE_ORIGEN for dt, c in campos_de_documento(d).items()}}
+	todos = {
+		**campos_de_erpnext(),
+		**{dt: c for d in DOCUMENTOS_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
+	}
 	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 
 

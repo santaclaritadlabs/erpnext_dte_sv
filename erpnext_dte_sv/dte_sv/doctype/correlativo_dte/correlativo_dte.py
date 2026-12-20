@@ -21,8 +21,16 @@ class CorrelativoDTE(Document):
 		datos.error(reglas.error_alcance(numeracion, self.establecimiento))
 		datos.error(reglas.error_punto_de_partida(self.ultimo_numero or 0))
 		nombre = _nombre(self.empresa, self.establecimiento, self.ejercicio)
-		datos.error(reglas.error_correlativo_existente(nombre, self.is_new() and frappe.db.exists("Correlativo DTE", nombre)))
-		datos.error(reglas.error_correccion(not self.is_new() and frappe.db.get_value("Correlativo DTE", self.name, "en_uso")))
+		datos.error(
+			reglas.error_correlativo_existente(
+				nombre, self.is_new() and frappe.db.exists("Correlativo DTE", nombre)
+			)
+		)
+		datos.error(
+			reglas.error_correccion(
+				not self.is_new() and frappe.db.get_value("Correlativo DTE", self.name, "en_uso")
+			)
+		)
 
 
 def _nombre(empresa, establecimiento, ejercicio):
@@ -49,8 +57,13 @@ def siguiente_numero(empresa, establecimiento, fecha_emision):
 		values (%(nombre)s, %(empresa)s, %(establecimiento)s, %(ejercicio)s, 1, 1, now(6), now(6), %(usuario)s, %(usuario)s)
 		on duplicate key update ultimo_numero = ultimo_numero + 1, en_uso = 1, modified = now(6),
 			modified_by = %(usuario)s""",
-		{"nombre": nombre, "empresa": empresa, "establecimiento": establecimiento or None,
-			"ejercicio": ejercicio, "usuario": frappe.session.user},
+		{
+			"nombre": nombre,
+			"empresa": empresa,
+			"establecimiento": establecimiento or None,
+			"ejercicio": ejercicio,
+			"usuario": frappe.session.user,
+		},
 	)
 	numero = frappe.db.sql("select ultimo_numero from `tabCorrelativo DTE` where name = %s", nombre)[0][0]
 	if not reglas.dentro_del_limite(numero):

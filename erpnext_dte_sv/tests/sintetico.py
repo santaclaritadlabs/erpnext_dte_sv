@@ -72,16 +72,30 @@ XPHZTeW0ePTUIEsnNLWqzQ==
 def _der(pem, publica=False):
 	llave = serialization.load_pem_private_key(pem.encode(), password=None)
 	if publica:
-		return llave.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-	return llave.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+		return llave.public_key().public_bytes(
+			serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+		)
+	return llave.private_bytes(
+		serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+	)
 
 
 def llave_privada(pem=LLAVE):
 	return serialization.load_pem_private_key(pem.encode(), password=None)
 
 
-def certificado(nit=NIT, contrasena=CONTRASENA, inicio=INICIO, fin=FIN, activo="true", baja="", privada=LLAVE,
-	publica=LLAVE, raiz="CertificadoMH", extra=""):
+def certificado(
+	nit=NIT,
+	contrasena=CONTRASENA,
+	inicio=INICIO,
+	fin=FIN,
+	activo="true",
+	baja="",
+	privada=LLAVE,
+	publica=LLAVE,
+	raiz="CertificadoMH",
+	extra="",
+):
 	"""Bytes del archivo .crt, como lo entrega el MH (sin declaración XML, fechas con decimales)."""
 
 	def b64(datos):

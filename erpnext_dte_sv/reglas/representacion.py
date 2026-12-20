@@ -18,7 +18,9 @@ CERO = Decimal(0)
 
 
 def url_consulta(ident):
-	return CONSULTA.format(ambiente=ident["ambiente"], codigo=ident["codigoGeneracion"], fecha=ident["fecEmi"])
+	return CONSULTA.format(
+		ambiente=ident["ambiente"], codigo=ident["codigoGeneracion"], fecha=ident["fecEmi"]
+	)
 
 
 def codigo_y_nombre(codigo, nombre):
@@ -44,8 +46,10 @@ def direccion(d, nombres):
 	if not d:
 		return None
 	dep, mun, dis = d["departamento"], d["municipio"], d["distrito"]
-	return (f"{d['complemento']}. Distrito {nombres('distrito', f'{dep}-{mun}-{dis}')}, "
-		f"municipio {nombres('municipio', f'{dep}-{mun}')}, departamento {nombres('departamento', dep)}")
+	return (
+		f"{d['complemento']}. Distrito {nombres('distrito', f'{dep}-{mun}-{dis}')}, "
+		f"municipio {nombres('municipio', f'{dep}-{mun}')}, departamento {nombres('departamento', dep)}"
+	)
 
 
 def codigos_mh(numero_control):
@@ -75,8 +79,11 @@ def resumen(r):
 		("Total de operaciones gravadas", _monto(r["totalGravada"])),
 		("Suma de operaciones", _monto(r["subTotalVentas"])),
 	]
-	for campo, nombre in (("descuNoSuj", "Descuento global a ventas no sujetas"),
-			("descuExenta", "Descuento global a ventas exentas"), ("descuGravada", "Descuento global a ventas gravadas")):
+	for campo, nombre in (
+		("descuNoSuj", "Descuento global a ventas no sujetas"),
+		("descuExenta", "Descuento global a ventas exentas"),
+		("descuGravada", "Descuento global a ventas gravadas"),
+	):
 		if con_dato(r.get(campo)):
 			filas.append((nombre, _negativo(r[campo])))
 	filas += [
@@ -102,19 +109,25 @@ def pagos(r, nombres):
 		plazo = GUION
 		if p.get("plazo"):
 			plazo = f"{codigo_y_nombre(p['plazo'], PLAZOS.get(p['plazo']))} · {p.get('periodo')}"
-		filas.append({
-			"forma": codigo_y_nombre(p["codigo"], nombres("forma_pago", p["codigo"])) if p.get("codigo") else GUION,
-			"monto": _monto(p["montoPago"]),
-			"referencia": p.get("referencia") or GUION,
-			"plazo": plazo,
-		})
+		filas.append(
+			{
+				"forma": codigo_y_nombre(p["codigo"], nombres("forma_pago", p["codigo"]))
+				if p.get("codigo")
+				else GUION,
+				"monto": _monto(p["montoPago"]),
+				"referencia": p.get("referencia") or GUION,
+				"plazo": plazo,
+			}
+		)
 	return filas
 
 
 def credito(r):
 	"""«A crédito: USD 112.00 a 30 días», junto a la entrada de pago del JSON (NCT 11.3)."""
 	condicion = r["condicionOperacion"]
-	saldo = sum(Decimal(str(p["montoPago"])) for p in r.get("pagos") or [] if p.get("codigo") == fe.CUENTAS_POR_PAGAR)
+	saldo = sum(
+		Decimal(str(p["montoPago"])) for p in r.get("pagos") or [] if p.get("codigo") == fe.CUENTAS_POR_PAGAR
+	)
 	dias = next((p.get("periodo") for p in r.get("pagos") or [] if p.get("plazo")), None)
 	if not dias:
 		return None
@@ -144,16 +157,29 @@ def iniciales(nombre):
 
 def modelo(archivo_dte, nombres):
 	"""archivo_dte: el Archivo DTE (JSON + firmaElectronica + selloRecibido). nombres(catalogo, codigo) → nombre."""
-	ident, em, rec, r = (archivo_dte["identificacion"], archivo_dte["emisor"], archivo_dte["receptor"],
-		archivo_dte["resumen"])
+	ident, em, rec, r = (
+		archivo_dte["identificacion"],
+		archivo_dte["emisor"],
+		archivo_dte["receptor"],
+		archivo_dte["resumen"],
+	)
 	est_mh, pdv_mh = codigos_mh(ident["numeroControl"])
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
-	receptor = [("Nombre", rec["nombre"], False),
-		("Tipo de documento de identificación",
-			codigo_y_nombre(rec["tipoDocumento"], nombres("documento", rec["tipoDocumento"])) if rec.get("tipoDocumento")
-			else GUION, False),
-		("Número de documento de identificación", documento_del_receptor(rec.get("tipoDocumento"),
-			rec.get("numDocumento")), False)]
+	receptor = [
+		("Nombre", rec["nombre"], False),
+		(
+			"Tipo de documento de identificación",
+			codigo_y_nombre(rec["tipoDocumento"], nombres("documento", rec["tipoDocumento"]))
+			if rec.get("tipoDocumento")
+			else GUION,
+			False,
+		),
+		(
+			"Número de documento de identificación",
+			documento_del_receptor(rec.get("tipoDocumento"), rec.get("numDocumento")),
+			False,
+		),
+	]
 	if con_dato(rec.get("nrc")):
 		receptor.append(("NRC", rec["nrc"], False))
 	if con_dato(rec.get("telefono")):
@@ -172,7 +198,10 @@ def modelo(archivo_dte, nombres):
 			("Fecha de generación", fecha_dmy(ident["fecEmi"])),
 			("Hora de generación", ident["horEmi"]),
 			("Modelo de facturación", codigo_y_nombre(ident["tipoModelo"], MODELOS.get(ident["tipoModelo"]))),
-			("Tipo de transmisión", codigo_y_nombre(ident["tipoOperacion"], TRANSMISIONES.get(ident["tipoOperacion"]))),
+			(
+				"Tipo de transmisión",
+				codigo_y_nombre(ident["tipoOperacion"], TRANSMISIONES.get(ident["tipoOperacion"])),
+			),
 			("Tipo de moneda", ident["tipoMoneda"]),
 			("Versión", str(ident["version"])),
 		],
@@ -186,12 +215,15 @@ def modelo(archivo_dte, nombres):
 			"direccion": direccion(em["direccion"], nombres),
 			"telefono": em["telefono"],
 			"correo": em["correo"],
-			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}" + (f" (internos: {internos})" if internos else ""),
+			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
+			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"receptor": receptor,
 		"items": [item(i, nombres) for i in archivo_dte["cuerpoDocumento"]],
 		"cargos": any(con_dato(i.get("noGravado")) for i in archivo_dte["cuerpoDocumento"]),
-		"condicion": codigo_y_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
+		"condicion": codigo_y_nombre(
+			r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))
+		),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
 		"letras": r["totalLetras"],
@@ -202,11 +234,15 @@ def modelo(archivo_dte, nombres):
 
 
 def msg_rg_01(nombre, motivo):
-	return (f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
+	return (
+		f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "
 		"Procesado y el conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el Chrome "
-		"que genera los PDF.")
+		"que genera los PDF."
+	)
 
 
 def msg_ent_01(nombre, correo, motivo):
-	return (f"DTE-ENT-01: No se pudo enviar el DTE {nombre} a {correo}: {motivo[:300]}. El DTE sigue "
-		"Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».")
+	return (
+		f"DTE-ENT-01: No se pudo enviar el DTE {nombre} a {correo}: {motivo[:300]}. El DTE sigue "
+		"Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo»."
+	)

@@ -33,30 +33,60 @@ def direccion(nombre):
 	"""Dirección del JSON: códigos del MH y complemento. None si falta el distrito."""
 	if not nombre:
 		return None
-	a = frappe.db.get_value("Address", nombre, ["address_line1", "address_line2", "city", "dte_departamento",
-		"dte_municipio", "dte_distrito"], as_dict=True)
+	a = frappe.db.get_value(
+		"Address",
+		nombre,
+		["address_line1", "address_line2", "city", "dte_departamento", "dte_municipio", "dte_distrito"],
+		as_dict=True,
+	)
 	if not (a and a.dte_departamento and a.dte_municipio and a.dte_distrito):
 		return None
 	complemento = fe.texto(", ".join(p for p in (a.address_line1, a.address_line2, a.city) if p), 200)
-	return {"departamento": _codigo("Departamento MH", a.dte_departamento),
+	return {
+		"departamento": _codigo("Departamento MH", a.dte_departamento),
 		"municipio": _codigo("Municipio MH", a.dte_municipio),
-		"distrito": _codigo("Distrito MH", a.dte_distrito), "complemento": complemento}
+		"distrito": _codigo("Distrito MH", a.dte_distrito),
+		"complemento": complemento,
+	}
 
 
 def actividad(codigo):
-	return (codigo, frappe.db.get_value("Actividad economica MH", codigo, "nombre")) if codigo else (None, None)
+	return (
+		(codigo, frappe.db.get_value("Actividad economica MH", codigo, "nombre")) if codigo else (None, None)
+	)
 
 
 def emisor(empresa, establecimiento, punto_de_venta):
-	c = frappe.db.get_value("Company", empresa, ["tax_id", "company_name", "dte_nrc", "dte_actividad_economica",
-		"dte_nombre_comercial", "phone_no", "email"], as_dict=True)
-	est = frappe.db.get_value("Establecimiento DTE", establecimiento, ["direccion", "codigo_interno"], as_dict=True) or {}
+	c = frappe.db.get_value(
+		"Company",
+		empresa,
+		[
+			"tax_id",
+			"company_name",
+			"dte_nrc",
+			"dte_actividad_economica",
+			"dte_nombre_comercial",
+			"phone_no",
+			"email",
+		],
+		as_dict=True,
+	)
+	est = (
+		frappe.db.get_value(
+			"Establecimiento DTE", establecimiento, ["direccion", "codigo_interno"], as_dict=True
+		)
+		or {}
+	)
 	pdv = frappe.db.get_value("Punto de Venta DTE", punto_de_venta, "codigo_interno")
 	cod, desc = actividad(c.dte_actividad_economica)
 	if len(fe.texto(c.phone_no) or "") < 8:
-		falta(f"La empresa {empresa} no tiene teléfono (8 caracteres o más). Complétalo en la empresa (campo «Teléfono»).")
+		falta(
+			f"La empresa {empresa} no tiene teléfono (8 caracteres o más). Complétalo en la empresa (campo «Teléfono»)."
+		)
 	if not fe.CORREO.match(fe.texto(c.email) or ""):
-		falta(f"La empresa {empresa} no tiene un correo válido. Complétalo en la empresa (campo «Correo electrónico»).")
+		falta(
+			f"La empresa {empresa} no tiene un correo válido. Complétalo en la empresa (campo «Correo electrónico»)."
+		)
 	return {
 		"nit": solo_digitos(c.tax_id),
 		"nrc": solo_digitos(c.dte_nrc),
@@ -73,16 +103,35 @@ def emisor(empresa, establecimiento, punto_de_venta):
 
 
 def receptor(inv):
-	c = frappe.db.get_value("Customer", inv.customer, ["tax_id", "dte_tipo_documento_identificacion", "dte_nrc",
-		"dte_actividad_economica", "dte_agente_retencion"], as_dict=True)
+	c = frappe.db.get_value(
+		"Customer",
+		inv.customer,
+		[
+			"tax_id",
+			"dte_tipo_documento_identificacion",
+			"dte_nrc",
+			"dte_actividad_economica",
+			"dte_agente_retencion",
+		],
+		as_dict=True,
+	)
 	cod, desc = actividad(c.dte_actividad_economica)
-	telefono = inv.get("contact_mobile") or (inv.contact_person and frappe.db.get_value("Contact", inv.contact_person,
-		"phone"))
-	return fe.receptor({
-		"nombre": inv.customer_name, "tipo_documento": c.dte_tipo_documento_identificacion, "numero": c.tax_id,
-		"nrc": c.dte_nrc, "cod_actividad": cod, "desc_actividad": desc, "direccion": direccion(inv.customer_address),
-		"telefono": telefono, "correo": inv.get("contact_email"),
-	}), bool(c.dte_agente_retencion)
+	telefono = inv.get("contact_mobile") or (
+		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
+	)
+	return fe.receptor(
+		{
+			"nombre": inv.customer_name,
+			"tipo_documento": c.dte_tipo_documento_identificacion,
+			"numero": c.tax_id,
+			"nrc": c.dte_nrc,
+			"cod_actividad": cod,
+			"desc_actividad": desc,
+			"direccion": direccion(inv.customer_address),
+			"telefono": telefono,
+			"correo": inv.get("contact_email"),
+		}
+	), bool(c.dte_agente_retencion)
 
 
 def es_iva(cuenta):
@@ -106,41 +155,53 @@ def lineas(inv, iva):
 	for it in inv.items:
 		tipo = frappe.db.get_value("Item", it.item_code, "dte_tipo_item")
 		if not tipo:
-			falta(f"El artículo {it.item_code} no tiene su tipo de ítem del MH. Complétalo en el artículo (campo «Tipo de ítem»).")
+			falta(
+				f"El artículo {it.item_code} no tiene su tipo de ítem del MH. Complétalo en el artículo (campo «Tipo de ítem»)."
+			)
 		unidad = frappe.db.get_value("UOM", it.uom, "dte_unidad_medida")
 		if not unidad:
-			falta(f"La unidad de medida «{it.uom}» no tiene su equivalente del MH. Configúralo en la unidad de medida "
-				"(campo «Unidad de medida del MH»).")
+			falta(
+				f"La unidad de medida «{it.uom}» no tiene su equivalente del MH. Configúralo en la unidad de medida "
+				"(campo «Unidad de medida del MH»)."
+			)
 		tasa = tasa_de_linea(it, iva)
 		if tasa == NO_APLICA:
-			falta(f"La línea {it.idx} ({it.item_code}) tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
-				"del artículo con el IVA al 13 % o al 0 %.")
+			falta(
+				f"La línea {it.idx} ({it.item_code}) tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
+				"del artículo con el IVA al 13 % o al 0 %."
+			)
 		error = fe.error_tasa_de_linea(it.item_code, tasa)
 		if error:
 			frappe.throw(error, FaltaDato)
 		precio, rate = D(it.base_price_list_rate), D(it.base_rate)
 		antes = precio if precio > rate else rate
-		resultado.append({
-			"codigo": it.item_code,
-			"descripcion": strip_html(it.description or "") or it.item_name,
-			"cantidad": D(it.qty),
-			"unidad": int(_codigo("Unidad de medida MH", unidad)),
-			"tipo": int(_codigo("Tipo de item MH", tipo)),
-			"precio": antes,
-			"descuento": (antes - rate) * D(it.qty),
-			"importe": D(it.base_amount),
-			"tasa": tasa,
-			"no_sujeta": bool(it.item_tax_template and frappe.db.get_value("Item Tax Template", it.item_tax_template,
-				"dte_no_sujeta")),
-		})
+		resultado.append(
+			{
+				"codigo": it.item_code,
+				"descripcion": strip_html(it.description or "") or it.item_name,
+				"cantidad": D(it.qty),
+				"unidad": int(_codigo("Unidad de medida MH", unidad)),
+				"tipo": int(_codigo("Tipo de item MH", tipo)),
+				"precio": antes,
+				"descuento": (antes - rate) * D(it.qty),
+				"importe": D(it.base_amount),
+				"tasa": tasa,
+				"no_sujeta": bool(
+					it.item_tax_template
+					and frappe.db.get_value("Item Tax Template", it.item_tax_template, "dte_no_sujeta")
+				),
+			}
+		)
 	return resultado
 
 
 def _forma_de_pago(modo):
 	codigo = frappe.db.get_value("Mode of Payment", modo, "dte_forma_pago")
 	if not codigo:
-		falta(f"El modo de pago «{modo}» no tiene su forma de pago del MH. Configúrala en el modo de pago (campo «Forma "
-			"de pago del MH»).")
+		falta(
+			f"El modo de pago «{modo}» no tiene su forma de pago del MH. Configúrala en el modo de pago (campo «Forma "
+			"de pago del MH»)."
+		)
 	return _codigo("Forma de pago MH", codigo)
 
 
@@ -156,8 +217,11 @@ def cobros(inv):
 	for a in inv.get("advances") or []:
 		if not D(a.allocated_amount):
 			continue
-		modo, ref = (frappe.db.get_value("Payment Entry", a.reference_name, ["mode_of_payment", "reference_no"])
-			if a.reference_type == "Payment Entry" else (None, None)) or (None, None)
+		modo, ref = (
+			frappe.db.get_value("Payment Entry", a.reference_name, ["mode_of_payment", "reference_no"])
+			if a.reference_type == "Payment Entry"
+			else (None, None)
+		) or (None, None)
 		if not modo:
 			falta(f"El anticipo {a.reference_name} no tiene modo de pago. Complétalo en la entrada de pago.")
 		resultado.append((_forma_de_pago(modo), D(a.allocated_amount) * D(inv.conversion_rate or 1), ref))
@@ -192,8 +256,11 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if len(filas) != 1:
 		frappe.throw(fe.error_impuestos(len(filas), None, None), FaltaDato)
 	iva = filas[0]
-	error = fe.error_impuestos(1, D(iva.rate), None) if iva.charge_type == "On Net Total" else (
-		fe.IVA_SOBRE_EL_NETO)
+	error = (
+		fe.error_impuestos(1, D(iva.rate), None)
+		if iva.charge_type == "On Net Total"
+		else (fe.IVA_SOBRE_EL_NETO)
+	)
 	if error:
 		frappe.throw(error, FaltaDato)
 	(rec, avisos), agente = receptor(inv)
@@ -216,6 +283,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 
 def catalogos():
 	"""Códigos vigentes de los catálogos, para la validación local."""
+
 	def codigos(doctype):
 		return set(frappe.get_all(doctype, filters={"vigente": 1}, pluck="codigo"))
 
@@ -223,6 +291,10 @@ def catalogos():
 	for d in frappe.get_all("Distrito MH", filters={"vigente": 1}, fields=["codigo", "padre"]):
 		dep, mun = d.padre.split("-")
 		distritos.add((dep, mun, d.codigo))
-	return {"unidades": {int(c) for c in codigos("Unidad de medida MH")}, "formas_pago": codigos("Forma de pago MH"),
-		"actividades": codigos("Actividad economica MH"), "documentos": codigos("Tipo de documento de identificacion MH"),
-		"distritos": distritos}
+	return {
+		"unidades": {int(c) for c in codigos("Unidad de medida MH")},
+		"formas_pago": codigos("Forma de pago MH"),
+		"actividades": codigos("Actividad economica MH"),
+		"documentos": codigos("Tipo de documento de identificacion MH"),
+		"distritos": distritos,
+	}
