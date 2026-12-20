@@ -1,0 +1,75 @@
+{{ fuentes }}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;padding:0;background:#fff}
+body{color:#16181b;font-family:"IBM Plex Sans",sans-serif;--acc:{{ color }}}
+.mono{font-family:"IBM Plex Mono",monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}.nw{white-space:nowrap}.br{overflow-wrap:anywhere}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
+.logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;letter-spacing:.5px}
+.logo.img{background:none;width:auto;max-width:150px;border-radius:0}.logo.img img{max-height:44px;max-width:150px;display:block}
+/* Carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 9.5 pt = 12.7 px */
+.paper{width:816px;height:1052px;overflow:hidden;padding:{{ margen_px }}px;font-size:12.7px;line-height:1.3;display:flex;flex-direction:column;gap:8px;break-after:page}
+.paper:last-child{break-after:auto}
+.paper .prueba{font-size:17px;padding:5px}
+.pbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.eh b.n{font-size:18px;line-height:1.15;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:0}
+.par{white-space:nowrap;margin-left:14px}.lbl2{color:#4d5259}
+.kv dt{color:#4d5259}.kv dd{margin:0}
+.dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
+.dte h2{margin:0;background:var(--acc);color:#fff;font-size:12.7px;font-weight:600;padding:5px 10px;line-height:1.25}
+.dte h2 span{display:block;font-size:16px;font-weight:700}
+.dte .in{padding:6px 10px;display:grid;gap:3px}
+.dte .mono{font-size:12px}
+.lbl{color:#4d5259;font-weight:500}
+.sec{border-top:1px solid #cfd2d6;padding-top:5px}
+.sec h3{margin:0 0 3px;font-size:13.3px;font-weight:700;color:var(--acc)}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
+.rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
+.cod{font-family:"IBM Plex Mono",monospace;color:#4d5259}
+.bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right;white-space:nowrap}
+.tot .tp{font-size:17px;font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
+.letras{margin:5px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:3px}
+table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
+table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right;white-space:nowrap}
+.qrrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px;color:#4d5259}
+.paper .qr{width:24mm;height:24mm}
+.sh{display:grid;grid-template-columns:1fr auto;gap:2px 16px;border:2px solid var(--acc);border-radius:9px;padding:6px 10px}
+.sh .n{font-weight:700;font-size:14px}
+.sigue{text-align:right;font-weight:600;color:#4d5259;min-height:1.3em}
+.foot{border-top:1px solid #cfd2d6;padding-top:5px;display:flex;justify-content:space-between;gap:16px;color:#4d5259}
+.regla{display:flex;height:14px;border:1px solid #000;border-top:0;margin-top:8px}.regla span{flex:1;border-right:1px solid #000;font-size:8px;line-height:1}
+/* Ticket: papel de 80 mm (302 px); el ancho imprimible va centrado. 8 pt ≈ 10.7 px */
+.ticket{--fs:{{ escala }};width:302px;margin:0;padding:14px {{ lado_px }}px {{ fin_px }}px;font-size:calc(11.5px*var(--fs));line-height:1.35;color:#000}
+.ticket .prueba{font-size:calc(17px*var(--fs));padding:5px;margin:0 0 8px;line-height:1.2}
+.ticket .prueba.fin{margin:10px 0 0}
+.ticket .c{text-align:center}
+.ticket .logo{width:40px;height:40px;font-size:15px;margin:0 auto 4px;border-radius:8px}
+.ticket .logo.img{width:auto}.ticket .logo.img img{margin:0 auto}
+.ticket b.n{font-size:calc(15px*var(--fs));line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right;white-space:nowrap}
+.ticket .h{border:1.5px solid #000;text-align:center;font-weight:600;padding:4px 6px;margin:0 0 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:calc(14px*var(--fs))}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:calc(11px*var(--fs))}
+.ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:{{ qr_mm }}mm;height:{{ qr_mm }}mm;margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}
+.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}
+.ticket .ti{border-bottom:1px solid #000;padding:3px 0}
+.ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}

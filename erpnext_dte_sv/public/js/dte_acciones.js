@@ -32,6 +32,16 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 					description: __("Qué dato mostró mal la representación. Queda en la bitácora; el PDF anterior se conserva.") },
 				(v) => llamar("entrega.regenerar", { nombre, motivo: v.motivo }, () => __("Representación gráfica regenerada")),
 				__("Regenerar representación gráfica"), __("Regenerar")), __("Representación gráfica")],
+		corregir_invalidacion: [__("Corregir la invalidación"), () => erpnext_dte_sv.cuadro_corregir_invalidacion(frm)],
+		descartar_invalidacion: [__("Descartar la invalidación"), () =>
+			frappe.confirm(__("La invalidación queda Descartada y el DTE sigue válido. ¿Descartarla?"),
+				() => llamar("invalidacion.descartar", { codigo: nombre }))],
+		imprimir_invalidacion: [__("Imprimir invalidación"), () => abrir("entrega.imprimir")],
+		reenviar_invalidacion: [__("Reenviar invalidación por correo"), () =>
+			frappe.prompt(
+				{ fieldname: "correo", fieldtype: "Data", options: "Email", label: __("Correo"), default: correo || "", reqd: 1 },
+				(v) => llamar("entrega.reenviar", { nombre, correo: v.correo }, (a) => __("Invalidación en cola para {0}", [a])),
+				__("Reenviar invalidación por correo"), __("Enviar"))],
 	};
 	(acciones || []).forEach((a) => {
 		const [rotulo, accion, grupo_propio] = botones[a];

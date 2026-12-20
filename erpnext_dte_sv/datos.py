@@ -64,6 +64,13 @@ def tecnicos():
 	return _con_rol(TECNICO)
 
 
+CONTADOR = "Accounts Manager"
+
+
+def contadores():
+	return _con_rol(CONTADOR)
+
+
 def administradores_y_tecnicos():
 	return sorted(set(administradores()) | set(tecnicos()))
 
@@ -175,6 +182,15 @@ def error(mensaje, titulo=None):
 	"""Detiene el guardado con el mensaje de una regla, si la regla devolvió uno."""
 	if mensaje:
 		frappe.throw(mensaje, title=titulo)
+
+
+def fallar(texto, codigo, exc=frappe.ValidationError, titulo=None):
+	"""Lanza el error con su código DTE- como valor (exc.codigo): quien lo atrapa no lo busca dentro del texto."""
+	try:
+		frappe.throw(texto, exc=exc, title=titulo)
+	except exc as e:
+		e.codigo = codigo
+		raise
 
 
 def aviso(mensaje):

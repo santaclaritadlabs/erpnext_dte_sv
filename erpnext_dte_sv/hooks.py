@@ -16,9 +16,17 @@ after_migrate = "erpnext_dte_sv.install.after_migrate"
 before_uninstall = "erpnext_dte_sv.install.before_uninstall"
 
 doctype_js = {
-	"Sales Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
-	"POS Invoice": ["public/js/dte_acciones.js", "public/js/documento_de_origen.js"],
-	"DTE": "public/js/dte_acciones.js",
+	"Sales Invoice": [
+		"public/js/dte_acciones.js",
+		"public/js/invalidacion.js",
+		"public/js/documento_de_origen.js",
+	],
+	"POS Invoice": [
+		"public/js/dte_acciones.js",
+		"public/js/invalidacion.js",
+		"public/js/documento_de_origen.js",
+	],
+	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
@@ -87,6 +95,7 @@ scheduler_events = {
 			"erpnext_dte_sv.entrega.revisar_constancias",
 			"erpnext_dte_sv.entrega.reintentar_representaciones",
 			"erpnext_dte_sv.contingencia.revisar",
+			"erpnext_dte_sv.invalidacion_envio.revisar",
 		],
 	},
 	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],

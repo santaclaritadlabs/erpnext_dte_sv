@@ -3,7 +3,6 @@ transmisión, consulta, corrección de un rechazo y cancelación."""
 
 import datetime
 import hashlib
-import re
 import time
 import uuid
 
@@ -18,6 +17,7 @@ from erpnext_dte_sv import (
 	contingencia,
 	datos,
 	lectura,
+	retencion,
 	transmision,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -26,7 +26,9 @@ from erpnext_dte_sv.registro import (
 	CONECTOR,
 	CONTINGENCIA,
 	DESCARTADO,
+	DOCUMENTO,
 	DT,
+	INVALIDADO,
 	PENDIENTE,
 	RECHAZADO,
 	TRANSMITIENDO,
@@ -75,13 +77,15 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 def desde_copia(copia, ident):
 	"""(documento, bytes) desde la copia tomada al validar la factura, con la identificación de la emisión."""
 	if not copia:
-		frappe.throw(fe.SIN_COPIA_AL_EMITIR, lectura.FaltaDato, title="Facturación electrónica (MH)")
+		datos.fallar(fe.SIN_COPIA_AL_EMITIR, fe.JSON_01, lectura.FaltaDato, "Facturación electrónica (MH)")
 	documento = fe.leer(copia)
 	documento["identificacion"].update(ident)
 	contenido = fe.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
-		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
+		datos.fallar(
+			validacion.mensaje(problemas), fe.JSON_01, lectura.FaltaDato, "Facturación electrónica (MH)"
+		)
 	return documento, contenido
 
 
@@ -106,7 +110,7 @@ def antes_de_validar(inv):
 	)
 	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06).
 	(receptor, _), agente = lectura.receptor(inv)
-	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if _es_fila_de_retencion(t))
+	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if retencion.es_fila_de_retencion(t))
 	datos.error(fe.error_receptor(lectura.total_factura(inv) + retenido, receptor, inv.customer_name))
 	datos.error(fe.error_agente_sin_documento(agente, receptor, inv.customer_name))
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
@@ -123,84 +127,6 @@ def antes_de_validar(inv):
 	datos.error(fe.error_receptor(r["montoTotalOperacion"], documento["receptor"], inv.customer_name))
 	for aviso in avisos:
 		datos.aviso(aviso)
-
-
-ROTULO_RETENCION = "Retención IVA 1 % (art. 162 CT)"
-
-
-def _es_fila_de_retencion(t):
-	return t.charge_type == "Actual" and t.description == ROTULO_RETENCION
-
-
-def poner_retencion(inv):
-	"""Fila de retención del 1 % (RF-031): la pone, cambia o quita el conector al guardar, con la misma regla pura
-	del JSON, y ERPNext recalcula los totales con la fila ya puesta. No se toca en una factura ya registrada; sí en una
-	que llega validada en un solo paso por la API (nueva con docstatus 1)."""
-	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
-		return
-	if not inv.get("taxes"):
-		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
-		inv.set_taxes()
-		if inv.get("taxes"):
-			inv.calculate_taxes_and_totals()
-	monto = _retencion_calculada(inv)
-	actuales = [t for t in inv.taxes if _es_fila_de_retencion(t)]
-	if monto and actuales and len(actuales) == 1 and lectura.D(actuales[0].tax_amount) == -monto:
-		return
-	for t in actuales:
-		inv.remove(t)
-	if monto:
-		cuenta = frappe.db.get_value("Emisor DTE", inv.company, "cuenta_iva_retenido")
-		if not cuenta:
-			frappe.throw(fe.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
-		inv.append(
-			"taxes",
-			{
-				"charge_type": "Actual",
-				"account_head": cuenta,
-				"description": ROTULO_RETENCION,
-				"tax_amount": -monto,
-				"cost_center": inv.get("cost_center")
-				or frappe.get_cached_value("Company", inv.company, "cost_center"),
-			},
-		)
-	if monto or actuales:
-		inv.calculate_taxes_and_totals()
-
-
-def _retencion_calculada(inv):
-	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no es agente de retención."""
-	if not (inv.customer and frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")):
-		return fe.CERO
-	filas = lectura.filas_de_iva(inv)
-	if len(filas) != 1:
-		return fe.CERO
-	resumen = fe.calcular(
-		lectura.lineas(inv, filas[0]),
-		bool(filas[0].included_in_print_rate),
-		lectura.D(inv.base_discount_amount),
-		inv.apply_discount_on == "Grand Total",
-		lectura.D(inv.additional_discount_percentage),
-	)[1]
-	return fe.retencion(resumen, True)
-
-
-@frappe.whitelist()
-def retencion_propuesta(doc):
-	"""Para el formulario y la pantalla de caja: la misma regla del servidor, sin guardar."""
-	inv = frappe.get_doc(frappe.parse_json(doc))
-	frappe.has_permission(inv.doctype, "write" if not inv.is_new() else "create", throw=True)
-	if not datos.aplica(inv):
-		return 0
-	inv.run_method("set_missing_values")
-	inv.calculate_taxes_and_totals()
-	poner_retencion(inv)
-	fila = next((t for t in inv.taxes if _es_fila_de_retencion(t)), None)
-	return {
-		"monto": float(-lectura.D(fila.tax_amount)) if fila else 0,
-		"cuenta": fila.account_head if fila else None,
-		"rotulo": ROTULO_RETENCION,
-	}
 
 
 def _ajustes(punto_de_venta):
@@ -382,7 +308,15 @@ def antes_de_cancelar(inv):
 def al_cancelar(inv):
 	if not inv.get("dte"):
 		return
-	dte = frappe.db.get_value(DT, inv.dte, ["estado", "numero_control", "corregir_hasta"], as_dict=True)
+	dte = frappe.db.get_value(
+		DT, inv.dte, ["estado", "numero_control", "corregir_hasta", "factura_sin_cancelar"], as_dict=True
+	)
+	if dte.estado == INVALIDADO and dte.factura_sin_cancelar:  # la cancelaron a mano después del sello
+		escribir(inv.dte, factura_sin_cancelar=0)
+		bitacora.anotar(
+			"Factura cancelada por invalidación", inv.company, inv.dte, detalle={"factura": inv.name}
+		)
+		return
 	if dte.estado != PENDIENTE:
 		return
 	if dte.numero_control:
@@ -407,9 +341,12 @@ def al_cancelar(inv):
 # --- Trabajo de emisión ---
 
 
-def _codigo(texto):
-	m = re.search(r"DTE-[A-Z]+-\d+", texto or "")
-	return m.group(0) if m else "DTE-ERROR"
+SIN_CODIGO = "DTE-ERROR"
+
+
+def _codigo(error):
+	"""El código DTE- que lleva el error como valor (R18); un error sin código queda como DTE-ERROR."""
+	return getattr(error, "codigo", None) or SIN_CODIGO
 
 
 SITUACIONES = {
@@ -429,11 +366,10 @@ def _situacion_de_espera(codigo):
 	return f"En espera: {codigo}."
 
 
-def _esperar(nombre, empresa, texto, avisar_a=None):
-	"""Queda Pendiente; avisa una vez por causa."""
-	codigo = _codigo(texto)
+def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
+	"""Queda Pendiente con el código de la causa en «Motivo de espera»; avisa una vez por causa."""
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in ("DTE-JSON-01", factura.FUERA_DE_TOLERANCIA):
+	if codigo in (fe.JSON_01, factura.FUERA_DE_TOLERANCIA):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -457,14 +393,14 @@ def emitir(nombre):
 		error = _pedir_token(dte, nombre)
 		if error:
 			frappe.db.rollback()
-			_esperar(nombre, dte.empresa, error)
+			_esperar(nombre, dte.empresa, str(error), _codigo(error))
 			frappe.db.commit()
 			return
 	try:
 		en_contingencia = _armar_firmar_y_guardar(nombre, usuario)
 	except _Espera as e:
 		frappe.db.rollback()
-		_esperar(nombre, dte.empresa, e.texto, e.avisar_a)
+		_esperar(nombre, dte.empresa, e.texto, e.codigo, e.avisar_a)
 		if e.anotar:
 			bitacora.anotar(
 				e.anotar, dte.empresa, nombre, "Error", {"mensaje": frappe.utils.strip_html(e.texto)}, usuario
@@ -482,7 +418,7 @@ def emitir(nombre):
 
 def _pedir_token(dte, nombre):
 	"""None si hay token. Sin respuesta del MH, tres intentos con pausa de 10 s; si siguen sin respuesta y el tipo
-	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el texto del error. Hace commit."""
+	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el error. Hace commit."""
 	inicio = ahora_sv()
 	for intento in range(1, rc.INTENTOS_TOKEN + 1):
 		try:
@@ -499,20 +435,20 @@ def _pedir_token(dte, nombre):
 			frappe.db.commit()
 			if intento == rc.INTENTOS_TOKEN:
 				if dte.tipo_dte not in rc.ADMITEN:
-					return str(e)
+					return e
 				contingencia.iniciar(
 					dte.empresa, dte.ambiente, inicio, intento_fallido=("autenticación", str(e))
 				)
 				return None
 			time.sleep(rc.PAUSA)
 		except (frappe.ValidationError, LlaveNoDisponible) as e:
-			return str(e)
+			return e
 
 
 class _Espera(Exception):
-	def __init__(self, texto, avisar_a=None, anotar=None):
+	def __init__(self, texto, codigo, avisar_a=None, anotar=None):
 		super().__init__(texto)
-		self.texto, self.avisar_a, self.anotar = texto, avisar_a, anotar
+		self.texto, self.codigo, self.avisar_a, self.anotar = texto, codigo, avisar_a, anotar
 
 
 class _Fin(Exception):
@@ -554,7 +490,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	try:
 		firmado = conexion.firmar(dte.empresa, contenido, dte.ambiente)
 	except (frappe.ValidationError, LlaveNoDisponible) as e:
-		raise _Espera(str(e), None, "Firma")
+		raise _Espera(str(e), _codigo(e), None, "Firma")
 	# 8. Guardar y confirmar.
 	jws = f"{nombre}.jws"
 	envios = cint(dte.envios)
@@ -620,7 +556,9 @@ def _revisar(nombre, dte, usuario):
 	# 4. Fecha.
 	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
 	if not fe.dentro_de_tolerancia(emision, ahora_sv()):
-		raise _Espera(fe.msg_fecha_02(emision), destinatarios_con_quien_valido(nombre))
+		raise _Espera(
+			fe.msg_fecha_02(emision), factura.FUERA_DE_TOLERANCIA, destinatarios_con_quien_valido(nombre)
+		)
 	inv = frappe.get_doc(dte.documento_tipo, dte.documento)
 	# 6 (primero la decisión): una corrección vencida no se transmite con el código y número viejos.
 	if dte.numero_control and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
@@ -640,7 +578,7 @@ def _armar(nombre, dte, cont):
 			),
 		)
 	except frappe.ValidationError as e:
-		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
+		raise _Espera(str(e), _codigo(e), destinatarios_con_quien_valido(nombre))
 	numero = dte.numero_control
 	if not numero:
 		n = siguiente_numero(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
@@ -660,7 +598,7 @@ def _armar(nombre, dte, cont):
 	try:
 		documento, contenido = desde_copia(dte.documento_validado, ident)
 	except frappe.ValidationError as e:
-		raise _Espera(str(e), destinatarios_con_quien_valido(nombre))
+		raise _Espera(str(e), _codigo(e), destinatarios_con_quien_valido(nombre))
 	return numero, documento, contenido
 
 
@@ -744,14 +682,20 @@ def revisar_pendientes():
 	ahora = ahora_sv()
 	for d in frappe.get_all(
 		DT,
-		filters={"estado": PENDIENTE},
+		filters={"estado": PENDIENTE, "clase": DOCUMENTO},
 		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera"],
 	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 			continue
 		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
 		if not fe.dentro_de_tolerancia(emision, ahora):
-			_esperar(d.name, d.empresa, fe.msg_fecha_02(emision), destinatarios_con_quien_valido(d.name))
+			_esperar(
+				d.name,
+				d.empresa,
+				fe.msg_fecha_02(emision),
+				factura.FUERA_DE_TOLERANCIA,
+				destinatarios_con_quien_valido(d.name),
+			)
 			frappe.db.commit()
 			continue
 		encolar(d.name)

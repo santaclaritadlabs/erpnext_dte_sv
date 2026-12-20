@@ -1,6 +1,7 @@
 """El intercambio de un DTE con el MH (ESP-007 y ESP-008): envío a recepción, consulta, y qué se guarda y a quién
 se avisa según la respuesta. Lo usan la emisión y la contingencia; no depende de ninguna de las dos."""
 
+import datetime
 import json
 
 import frappe
@@ -21,8 +22,10 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	jws_vigente,
 	observaciones,
+	revisar_invalidaciones,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
@@ -142,14 +145,16 @@ def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False)
 	frappe.db.commit()
 	if salida == resp.PROCESADO:
 		despues_del_sello(nombre)
+	revisar_invalidaciones()  # el DTE o la factura de reemplazo de una invalidación que espera
 	return salida
 
 
 def _sellar(nombre, empresa, r, filas, comunes):
 	"""Guarda el Archivo DTE con el sello y deja el DTE en Procesado. Devuelve el hash del Archivo DTE."""
 	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
+	documento = json.loads(conservacion.contenido_firmado(firmado))
 	archivo_dte = json.dumps(
-		resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, r["selloRecibido"]),
+		resp.archivo_dte(documento, firmado, r["selloRecibido"]),
 		ensure_ascii=False,
 		separators=(",", ":"),
 	).encode()
@@ -162,6 +167,7 @@ def _sellar(nombre, empresa, r, filas, comunes):
 		corregir_hasta=None,
 		situacion=f"Procesado: el MH lo selló{con_obs}.",
 		**comunes,
+		**plazos_de_invalidacion(documento, comunes["fecha_procesamiento"]),
 	)
 	desfase = resp.reloj_desfasado(comunes["fecha_procesamiento"], ahora_sv())
 	if desfase:
@@ -174,6 +180,24 @@ def _sellar(nombre, empresa, r, filas, comunes):
 			empresa,
 		)
 	return h
+
+
+def plazos_de_invalidacion(documento, procesado):
+	"""ESP-009: los plazos para invalidar un DTE se fijan con su sello; el emisor es el del documento firmado."""
+	ident = documento.get("identificacion") or {}
+	if ident.get("tipoDte") not in ri.TIPOS or not procesado:
+		return {}
+	evento, transmitir, invalidar = ri.plazos(
+		ident["tipoDte"],
+		datetime.date.fromisoformat(ident["fecEmi"]),
+		procesado,
+		documento["emisor"].get("codActividad"),
+	)
+	return {
+		"fecha_evento_hasta": evento,
+		"transmitir_invalidacion_hasta": transmitir,
+		"invalidar_hasta": invalidar,
+	}
 
 
 def _rechazar_en_lote(nombre, filas, comunes):

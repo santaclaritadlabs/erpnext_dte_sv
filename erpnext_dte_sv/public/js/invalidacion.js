@@ -1,0 +1,149 @@
+// Invalidación de un DTE (ESP-009): lo que la factura muestra, el cuadro «Invalidar DTE» y «Corregir la invalidación».
+// Qué se muestra y si el botón aparece lo decide el servidor (erpnext_dte_sv.invalidacion); aquí solo se dibuja.
+frappe.provide("erpnext_dte_sv");
+
+const INV = "erpnext_dte_sv.invalidacion";
+const INV_TIPO_DOC = "Tipo de documento de identificacion MH";
+const INV_CON_REEMPLAZO = ["1", "3"];
+const inv_esc = (t) => frappe.utils.escape_html(t == null ? "" : String(t));
+const inv_fecha_hora = (v) => (v ? frappe.datetime.str_to_user(v) : "");
+
+// Sección de la factura (y del registro DTE del documento): plazo, invalidación en curso o sellada, por qué no y botones.
+erpnext_dte_sv.seccion_invalidacion = async function (frm, doctype, name, grupo) {
+	const s = await frappe.xcall(`${INV}.de_la_factura`, { doctype, name });
+	if (!s) return;
+	const lineas = [];
+	if (s.invalidar_hasta) lineas.push(__("Invalidar hasta: {0}", [inv_esc(inv_fecha_hora(s.invalidar_hasta))]));
+	if (s.evento) {
+		const enlace = `<a href="/app/dte/${encodeURIComponent(s.evento)}">${inv_esc(s.situacion || __("Ver la invalidación"))}</a>`;
+		lineas.push(__("Invalidación: {0}", [enlace]));
+	}
+	if (s.por_que_no) lineas.push(inv_esc(s.por_que_no));
+	if (lineas.length) frm.dashboard.add_comment(lineas.join("<br>"), s.por_que_no ? "orange" : "blue", true);
+	if (s.acciones.includes("invalidar")) {
+		frm.add_custom_button(__("Invalidar DTE"), () => erpnext_dte_sv.cuadro_invalidar(frm, s.dte), grupo);
+	}
+	if (s.acciones.includes("imprimir_invalidacion")) {
+		frm.add_custom_button(__("Imprimir invalidación"), () => {
+			const w = window.open(`/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(s.evento)}`);
+			if (!w) frappe.msgprint(__("Permite las ventanas emergentes para imprimir."));
+		}, grupo);
+	}
+};
+
+function inv_personas(d) {
+	return [
+		{ fieldtype: "Section Break", label: __("Quién la solicita"),
+			description: __("La persona que pidió la invalidación. Cámbiala si no es el cliente o es una empresa.") },
+		{ fieldname: "solicita_nombre", fieldtype: "Data", label: __("Nombre"), reqd: 1, length: 100, default: d.solicita?.nombre },
+		{ fieldtype: "Column Break" },
+		{ fieldname: "solicita_tipo", fieldtype: "Link", options: INV_TIPO_DOC, label: __("Tipo de documento"), reqd: 1,
+			default: d.solicita?.tipo },
+		{ fieldname: "solicita_numero", fieldtype: "Data", label: __("Número de documento"), reqd: 1,
+			description: __("DUI y NIT sin guiones."), default: d.solicita?.numero },
+		{ fieldtype: "Section Break", label: __("Quién la realiza"),
+			description: __("Tú. Tus datos quedan en «Responsables de invalidación» del Emisor DTE.") },
+		{ fieldname: "realiza_nombre", fieldtype: "Data", label: __("Nombre"), reqd: 1, length: 100, default: d.realiza?.nombre },
+		{ fieldtype: "Column Break" },
+		{ fieldname: "realiza_tipo", fieldtype: "Link", options: INV_TIPO_DOC, label: __("Tipo de documento"), reqd: 1,
+			default: d.realiza?.tipo || "13" },
+		{ fieldname: "realiza_numero", fieldtype: "Data", label: __("Número de documento"), reqd: 1, default: d.realiza?.numero },
+	];
+}
+
+// El cuadro «Invalidar DTE»: motivo, descripción, reemplazo (crear o elegir), quién solicita y quién realiza.
+erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
+	const d = await frappe.xcall(`${INV}.datos_del_cuadro`, { nombre });
+	const resumen = [
+		[__("Número de control"), d.numero_control], [__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
+		[__("Cliente"), d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
+		[__("Invalidar hasta"), inv_fecha_hora(d.invalidar_hasta)],
+	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("");
+	const con_reemplazo = "eval:['1','3'].includes(doc.motivo)";
+	const elegir = "eval:['1','3'].includes(doc.motivo) && doc.reemplazo_modo=='elegir'";
+	const cuadro = new frappe.ui.Dialog({
+		title: __("Invalidar DTE"),
+		size: "large",
+		fields: [
+			{ fieldtype: "HTML", options: `<div class="small">${resumen}</div>` },
+			{ fieldname: "motivo", fieldtype: "Select", label: __("Motivo"), reqd: 1, options: ["", ...d.motivos],
+				onchange: () => cuadro.refresh_dependency() },
+			{ fieldname: "descripcion", fieldtype: "Small Text", label: __("Descripción"), reqd: 1, length: 200,
+				description: __("Qué dato está mal o qué pasó. El MH la lee en el evento. Hasta 200 caracteres.") },
+			{ fieldtype: "Section Break", label: __("Factura de reemplazo"), depends_on: con_reemplazo },
+			{ fieldname: "reemplazo_modo", fieldtype: "Select", label: __("Reemplazo"), default: "crear",
+				options: [{ value: "crear", label: __("Crear la factura de reemplazo") },
+					{ value: "elegir", label: __("Elegir una ya emitida") }],
+				description: __("Con «Crear», la invalidación espera a que valides la factura nueva y el MH la selle."),
+				onchange: () => cargar() },
+			{ fieldname: "otros_clientes", fieldtype: "Check", label: __("Mostrar facturas de otros clientes"),
+				depends_on: elegir, onchange: () => cargar() },
+			{ fieldname: "reemplazo", fieldtype: "Select", label: __("Factura de reemplazo"), depends_on: elegir,
+				mandatory_depends_on: elegir, onchange: () => comparar() },
+			{ fieldname: "comparacion", fieldtype: "HTML", depends_on: elegir },
+			...inv_personas(d),
+			{ fieldtype: "Section Break" },
+			{ fieldtype: "HTML", options: `<p>${inv_esc(__("Fecha del evento: {0}. Se declara en el período de {1}.", [
+				frappe.datetime.str_to_user(d.fecha_evento), d.periodo]))}</p>` },
+		],
+		primary_action_label: __("Invalidar"),
+		primary_action(v) {
+			if (INV_CON_REEMPLAZO.includes(v.motivo) && v.reemplazo_modo === "elegir" && !v.reemplazo) {
+				return frappe.msgprint(__("Elige la factura de reemplazo."));
+			}
+			frappe.confirm(inv_esc(d.confirmacion), () =>
+				frappe.xcall(`${INV}.invalidar`, { nombre, solicitud: v }).then((r) => {
+					cuadro.hide();
+					if (r.factura_reemplazo) {
+						frappe.msgprint(__("Se creó el borrador {0}. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle.",
+							[inv_esc(r.factura_reemplazo)]));
+						frappe.set_route("Form", r.doctype, r.factura_reemplazo);
+					} else {
+						frappe.show_alert({ message: __("Invalidación en cola"), indicator: "green" });
+						frm.reload_doc();
+					}
+				}));
+		},
+	});
+	let lista = [];
+	async function cargar() {
+		if (cuadro.get_value("reemplazo_modo") !== "elegir") return;
+		lista = await frappe.xcall(`${INV}.facturas_de_reemplazo`, { nombre, otros_clientes: cuadro.get_value("otros_clientes") ? 1 : 0 });
+		cuadro.set_df_property("reemplazo", "options", ["", ...lista.map((f) => ({ value: f.value, label: f.label }))]);
+		cuadro.set_df_property("reemplazo", "description", lista.length ? "" : __("No hay facturas que puedan ser el reemplazo."));
+	}
+	function comparar() {
+		const b = lista.find((f) => f.value === cuadro.get_value("reemplazo"));
+		const html = !b ? "" : [
+			[__("Cliente"), d.cliente, b.cliente], [__("Total"), format_currency(d.total), format_currency(b.total)],
+		].map(([a, x, y]) => `<div>${inv_esc(a)}: ${inv_esc(x)} → <b>${inv_esc(y)}</b>${x !== y ? ` <span class="text-warning">${inv_esc(__("distinto"))}</span>` : ""}</div>`).join("");
+		cuadro.fields_dict.comparacion.$wrapper.html(html);
+	}
+	cuadro.show();
+};
+
+// «Corregir la invalidación» de una rechazada: mismos datos, mismo código de generación.
+erpnext_dte_sv.cuadro_corregir_invalidacion = function (frm) {
+	const e = frm.doc;
+	const cuadro = new frappe.ui.Dialog({
+		title: __("Corregir la invalidación"),
+		fields: [
+			{ fieldname: "descripcion", fieldtype: "Small Text", label: __("Descripción"), reqd: 1, length: 200,
+				default: e.descripcion_invalidacion },
+			...(e.factura_reemplazo ? [{ fieldname: "reemplazo", fieldtype: "Link", options: e.reemplazo_tipo,
+				label: __("Factura de reemplazo"), reqd: 1, default: e.factura_reemplazo }] : []),
+			...inv_personas({
+				solicita: { nombre: e.solicita_nombre, tipo: e.solicita_tipo, numero: e.solicita_numero },
+				realiza: { nombre: e.realiza_nombre, tipo: e.realiza_tipo, numero: e.realiza_numero },
+			}),
+		],
+		primary_action_label: __("Enviar de nuevo"),
+		primary_action(v) {
+			frappe.xcall(`${INV}.corregir`, { codigo: e.name, solicitud: v }).then(() => {
+				cuadro.hide();
+				frm.reload_doc();
+			});
+		},
+	});
+	cuadro.show();
+};

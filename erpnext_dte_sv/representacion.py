@@ -11,6 +11,7 @@ import jinja2
 from markupsafe import Markup
 
 from erpnext_dte_sv import conservacion
+from erpnext_dte_sv.registro import INVALIDACION
 from erpnext_dte_sv.reglas import representacion as reglas
 
 CARPETA = os.path.join(os.path.dirname(__file__), "plantillas")
@@ -33,6 +34,7 @@ CATALOGOS = {
 	"forma_pago": "Forma de pago MH",
 	"documento": "Tipo de documento de identificacion MH",
 	"condicion": "Condicion de la operacion MH",
+	"motivo": "Motivo de invalidacion MH",
 }
 AJUSTES = ("margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")
 POR_OMISION = {
@@ -108,7 +110,7 @@ def html(c, ajustes, empresa, color=None, regla=False):
 	tamano = ajustes["tamano_rg"]
 	ancho = int(ajustes["ancho_ticket"])
 	escala = int(ajustes["letra_ticket"]) / 100
-	return entorno.get_template("representacion.html").render(
+	return entorno.get_template(c.get("plantilla", "representacion.html")).render(
 		c=c,
 		tamano=tamano,
 		fuentes=_fuentes(),
@@ -157,7 +159,10 @@ def generar(nombre, ajustes=None, archivo=None):
 	archivo_dte = json.loads(
 		conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica")
 	)
-	c = reglas.modelo(archivo_dte, nombres)
+	if dte.clase == INVALIDACION:
+		c = reglas.modelo_evento(archivo_dte, nombres) | {"plantilla": "invalidacion.html"}
+	else:
+		c = reglas.modelo(archivo_dte, nombres)
 	c["leyenda"] = reglas.LEYENDA_PRUEBAS if c["prueba"] else None
 	ajustes = ajustes or ajustes_de(dte.as_dict())
 	color = frappe.db.get_value("Emisor DTE", dte.empresa, "color_rg")

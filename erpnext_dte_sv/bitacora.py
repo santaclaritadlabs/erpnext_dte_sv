@@ -177,10 +177,18 @@ OCULTOS = {
 		*(
 			f"{c}_{a}"
 			for a in ("pruebas", "produccion")
-			for c in ("estado", "token_vence", "bloqueo", "certificado_vence", "aviso_vencimiento")
+			for c in (
+				"estado",
+				"token_vence",
+				"bloqueo",
+				"codigo_bloqueo",
+				"certificado_vence",
+				"aviso_vencimiento",
+			)
 		),
 	},
 }
+RESPONSABLES = "responsables_invalidacion"
 CAMPOS_EMPRESA = (
 	"tax_id",
 	"company_name",
@@ -230,6 +238,15 @@ def configuracion_guardada(doc, method=None):
 	antes = doc.get_doc_before_save()
 	cambios = reglas.cambios(_valores(antes) if antes else {}, _valores(doc), OCULTOS.get(doc.doctype, ()))
 	cambios = {k: (["cambiada", "cambiada"] if v[1] == "cambiada" else v) for k, v in cambios.items()}
+	if RESPONSABLES in cambios:
+		anotar(
+			"Cambio en responsables de invalidación",
+			empresa_de(doc),
+			detalle={
+				"documento": [doc.doctype, doc.name],
+				"cambios": {RESPONSABLES: cambios.pop(RESPONSABLES)},
+			},
+		)
 	if cambios:
 		anotar(
 			"Cambio de configuración",

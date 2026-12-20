@@ -12,6 +12,7 @@ from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DT,
 	EVENTO,
+	INVALIDACION,
 	PROCESADO,
 	RECHAZADO,
 	VIGENTE_ORIGINAL,
@@ -21,6 +22,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.fe import CORREO
@@ -144,20 +146,24 @@ def enviar(nombre, correo):
 		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre, sufijo), "correo")},
 	]
 	empresa = frappe.db.get_value("Company", dte.empresa, "company_name")
-	ident = json.loads(adjuntos[0]["fcontent"])["identificacion"]
-	asunto = f"Factura electrónica {dte.numero_control} de {empresa}"
-	cuerpo = representacion.entorno.get_template("correo_dte.html").render(
-		{
-			"empresa": empresa,
-			"codigo": dte.codigo_generacion,
-			"numero": dte.numero_control,
-			"fecha": reglas_rg.fecha_dmy(ident["fecEmi"]),
-			"total": f"{dte.total_pagar:,.2f}",
-			"url": reglas_rg.url_consulta(ident),
-			"nota": _nota(dte),
-			"sello": not sufijo,
-		}
-	)
+	archivo = json.loads(adjuntos[0]["fcontent"])
+	if dte.clase == INVALIDACION:
+		asunto, cuerpo = _correo_de_invalidacion(dte, archivo, empresa)
+	else:
+		ident = archivo["identificacion"]
+		asunto = f"Factura electrónica {dte.numero_control} de {empresa}"
+		cuerpo = representacion.entorno.get_template("correo_dte.html").render(
+			{
+				"empresa": empresa,
+				"codigo": dte.codigo_generacion,
+				"numero": dte.numero_control,
+				"fecha": reglas_rg.fecha_dmy(ident["fecEmi"]),
+				"total": f"{dte.total_pagar:,.2f}",
+				"url": reglas_rg.url_consulta(ident),
+				"nota": _nota(dte),
+				"sello": not sufijo,
+			}
+		)
 	cuenta = frappe.db.get_value("Email Account", {"company": dte.empresa, "enable_outgoing": 1}, "email_id")
 	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
 		# Sin cuenta de correo saliente el correo nunca saldría: el DTE sigue Procesado y el aviso dice qué falta.
@@ -185,6 +191,29 @@ def enviar(nombre, correo):
 		correo_cola=cola.name if cola else None,
 		fecha_entrega=None,
 	)
+
+
+def _correo_de_invalidacion(dte, archivo, empresa):
+	"""(asunto, cuerpo) del correo que avisa al receptor que su DTE ya no vale (ESP-009, «Con el sello»)."""
+	doc = archivo["documento"]
+	b = dte.dte_reemplazo and frappe.db.get_value(DT, dte.dte_reemplazo, ["numero_control", "fecha_emision"])
+	reemplazo = (b[0], str(b[1])) if b else None
+	cuerpo = representacion.entorno.get_template("correo_invalidacion.html").render(
+		{
+			"empresa": empresa,
+			"texto": ri.correo(doc["numeroControl"], doc["fecEmi"], reemplazo),
+			"codigo": dte.name,
+			"sello": bool(archivo.get("selloRecibido")),
+			"url": reglas_rg.url_consulta(
+				{
+					"ambiente": archivo["identificacion"]["ambiente"],
+					"codigoGeneracion": doc["codigoGeneracion"],
+					"fecEmi": doc["fecEmi"],
+				}
+			),
+		}
+	)
+	return f"Invalidación del DTE {doc['numeroControl']} de {empresa}", cuerpo
 
 
 def revisar_constancias():
@@ -329,6 +358,11 @@ def _puede_entregar(nombre):
 
 def _acciones(dte):
 	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
+	if dte.clase == INVALIDACION:
+		con_correo = bool(dte.get("correo_receptor"))
+		return acciones.de_la_invalidacion(
+			dte.estado, es_administrador=es_administrador, con_correo=con_correo
+		)
 	return acciones.del_dte(
 		dte.estado, dte.motivo_espera, es_evento=dte.clase == EVENTO, es_administrador=es_administrador
 	)
@@ -364,7 +398,9 @@ def del_documento(doctype, name):
 def acciones_del_dte(nombre):
 	"""Las acciones que aplican a un registro DTE, para su formulario."""
 	frappe.has_permission(DT, "read", nombre, throw=True)
-	return _acciones(frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "clase"], as_dict=True))
+	return _acciones(
+		frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "clase", "correo_receptor"], as_dict=True)
+	)
 
 
 @frappe.whitelist(methods=["POST"])

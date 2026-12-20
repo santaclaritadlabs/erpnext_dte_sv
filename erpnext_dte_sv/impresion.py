@@ -17,6 +17,7 @@ from erpnext_dte_sv import bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
 from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
@@ -69,6 +70,12 @@ ARCHIVOS_APP = (
 		"contingencia-schema-v4.json",
 		"4",
 		"esquemas/contingencia-schema-v4.json",
+	),
+	(
+		"Esquema del Evento de Invalidación",
+		ri.ESQUEMA,
+		str(ri.VERSION),
+		f"esquemas/{ri.ESQUEMA}",
 	),
 )
 
@@ -198,6 +205,7 @@ def valores(empresa=None):
 		),
 	]
 	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
+	grupos.append(("Invalidación", _invalidacion()))
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
@@ -262,6 +270,7 @@ def _servicios():
 		("evento de contingencia", RUTA_EVENTO),
 		("recepción de lote", RUTA_LOTE),
 		("consulta de lote", RUTA_CONSULTA_LOTE),
+		("invalidación", ri.RUTA),
 	)
 
 
@@ -307,6 +316,46 @@ def _contingencia(espera):
 			"Revisión periódica",
 			f"programador de Frappe {'detenido' if is_scheduler_inactive() else 'activo'}; última "
 			f"revisión: {ultima or 'nunca'}. Los tiempos que dependen de ella tienen unos minutos de holgura.",
+		),
+	]
+
+
+def _invalidacion():
+	"""ESP-009, «Valores del MH a la vista»: la tabla de plazos por tipo y los valores fijos, de reglas/invalidacion."""
+	h = lambda t: int(t.total_seconds() // 3600)  # noqa: E731
+	motivos = frappe.get_all("Motivo de invalidacion MH", fields=["codigo", "nombre"], order_by="codigo")
+	filas = [
+		("Tipos de DTE que el conector invalida", ", ".join(ri.TIPOS)),
+		("Motivos (CAT-024)", "; ".join(f"{m.codigo} · {m.nombre}" for m in motivos)),
+	]
+	filas += [
+		(
+			f"Plazos del tipo {tipo}",
+			f"motivos {', '.join(map(str, r['motivos']))}; fecha del evento hasta {r['meses_evento']} meses después "
+			f"de la emisión; transmisión hasta {r['meses_transmitir']} meses después del sello, a las "
+			f"{ri.FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si la actividad del emisor en el DTE es "
+			f"{', '.join(ri.MEDICAMENTOS)}",
+		)
+		for tipo, r in ri.REGLAS.items()
+	]
+	return [
+		*filas,
+		(
+			"Después de una contingencia",
+			f"{h(ri.PLAZO_CONTINGENCIA)} h desde su fin para las que esperaron por ella",
+		),
+		(
+			"Valores fijos del evento",
+			f"versión {ri.VERSION}; fusion null; sale desde el establecimiento y punto de venta del DTE",
+		),
+		(
+			"Reintentos",
+			f"hasta {ri.REENVIOS} reenvíos seguidos (un {ri.CODIGO_YA_EXISTE} después de un envío sin respuesta lo da "
+			f"por recibido), pausa de {rc.PAUSA} s, revisión periódica cada {respuesta.REVISION_CADA} min",
+		),
+		(
+			"Avisos",
+			f"a la {h(ri.AVISO_SIN_RESPUESTA)} h sin respuesta y {h(rc.AVISO_ANTES)} h antes de cada plazo",
 		),
 	]
 

@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
 	CONTINGENCIA,
 	DESCARTADO,
+	INVALIDADO,
 	PENDIENTE,
 	PROCESADO,
 	RECHAZADO,
@@ -19,7 +20,7 @@ from erpnext_dte_sv.reglas.estados import (
 )
 
 DT = "DTE"
-EVENTO = "Evento de Contingencia"
+DOCUMENTO, EVENTO, INVALIDACION = "Documento", "Evento de Contingencia", "Evento de Invalidación"
 FACTURAS = ("Sales Invoice", "POS Invoice")
 CAMPOS_FACTURA = {
 	"estado": "dte_estado",
@@ -94,3 +95,14 @@ def encolar_entrega(nombre):
 		deduplicate=True,
 		nombre=nombre,
 	)
+
+
+def revisar_invalidaciones():
+	"""Después de un sello, un rechazo o el fin de una contingencia: una invalidación puede estar esperando."""
+	if frappe.db.exists(DT, {"clase": INVALIDACION, "estado": PENDIENTE}):
+		frappe.enqueue(
+			"erpnext_dte_sv.invalidacion_envio.revisar",
+			queue="short",
+			job_id="dte-invalidaciones",
+			deduplicate=True,
+		)

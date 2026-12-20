@@ -32,7 +32,7 @@ from erpnext_dte_sv import __version__, datos, llaves
 from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
-from erpnext_dte_sv.reglas.configuracion import error_ambiente_sin_credenciales
+from erpnext_dte_sv.reglas.configuracion import EMISOR_03, error_ambiente_sin_credenciales
 
 DT = "Emisor DTE"
 AGENTE = f"erpnext_dte_sv/{__version__}"
@@ -42,7 +42,7 @@ ESTADO_SIN_PROBAR = "Sin probar"
 
 
 class ErrorDTE(frappe.ValidationError):
-	"""Error con código estable (DTE-...): quien llama no reintenta."""
+	"""Error con código estable (DTE-..., en `codigo`): quien llama no reintenta."""
 
 
 class SinRespuestaMH(frappe.ValidationError):
@@ -58,8 +58,8 @@ def amb(ambiente):
 	return "pruebas" if ambiente == "Pruebas" else "produccion"
 
 
-def _fallar(texto, exc=ErrorDTE):
-	frappe.throw(texto, exc=exc, title="Conexión con el MH")
+def _fallar(texto, codigo, exc=ErrorDTE):
+	datos.fallar(texto, codigo, exc, "Conexión con el MH")
 
 
 def identidad_actual():
@@ -93,7 +93,7 @@ def llave_de_datos(doc, cfg=None):
 		return prot.llave_de_variable(os.environ.get(prot.VARIABLE_DE_ENTORNO), doc.huella_llave, doc.empresa)
 	if not doc.llave_de_datos_cifrada:
 		raise prot.LlaveNoDisponible(
-			prot.msg_llave_03(doc.proteccion, doc.empresa, "falta la llave de datos cifrada")
+			prot.LLAVE_03, prot.msg_llave_03(doc.proteccion, doc.empresa, "falta la llave de datos cifrada")
 		)
 	return llaves.descifrar(
 		doc.proteccion, cfg or config_servicio(doc), doc.empresa, doc.llave_de_datos_cifrada
@@ -148,20 +148,20 @@ def _ahora_texto():
 def _completas(doc, ambiente):
 	s = sufijo(ambiente)
 	if not all(doc.get(c + s) for c in ("contrasena_api", "contrasena_llave", "certificado_cargado")):
-		_fallar(error_ambiente_sin_credenciales(ambiente))
+		_fallar(error_ambiente_sin_credenciales(ambiente), EMISOR_03)
 
 
 def _sitio(doc, ambiente):
 	if doc.sitio_autorizado != identidad_actual():
 		aviso = prot.aviso_sitio_no_autorizado(frappe.local.site, doc.empresa)
 		_registrar(doc.name, ambiente, "Sitio no autorizado", aviso)
-		_fallar(prot.msg_sitio_01(doc.empresa))
+		_fallar(prot.msg_sitio_01(doc.empresa), prot.SITIO_01)
 
 
 def _riesgo(doc, ambiente):
 	if doc.proteccion == prot.NINGUNA and not doc.acepto_riesgo:
 		_registrar(doc.name, ambiente, "Riesgo sin aceptar", prot.MSG_LLAVE_02)
-		_fallar(prot.MSG_LLAVE_02)
+		_fallar(prot.MSG_LLAVE_02, prot.LLAVE_02)
 
 
 def _llave(doc, ambiente):
@@ -169,7 +169,7 @@ def _llave(doc, ambiente):
 		return llave_de_datos(doc)
 	except prot.LlaveNoDisponible as e:
 		_registrar(doc.name, ambiente, "Llave externa no disponible", str(e))
-		_fallar(str(e))
+		_fallar(str(e), e.codigo)
 
 
 def _preparar(doc, ambiente):
@@ -192,7 +192,7 @@ def _certificado(doc, ambiente, llave):
 	except firma.ErrorDeCertificado as e:
 		if cert and time.time() > cert.fin:
 			_registrar(doc.name, ambiente, f"Certificado vencido el {firma.fecha(cert.fin)}")
-		_fallar(str(e))
+		_fallar(str(e), e.codigo)
 
 
 # --- Lo que usan las demás partes ---
@@ -253,10 +253,10 @@ def _token(doc, ambiente, llave, nuevo=False):
 		token = _token_guardado(doc, ambiente, llave)
 		if token:
 			return token
-		bloqueo = frappe.db.get_value(DT, doc.name, f"bloqueo_{a}")
+		bloqueo, codigo = frappe.db.get_value(DT, doc.name, [f"bloqueo_{a}", f"codigo_bloqueo_{a}"])
 		if bloqueo:  # RNF-017: no se vuelve a intentar hasta que una persona actúe
 			frappe.db.commit()
-			_fallar(bloqueo)
+			_fallar(bloqueo, codigo)
 	usuario = datos.nit(doc.empresa)
 	http, cuerpo = _pedir(
 		ambiente, usuario, leer(doc.name, "contrasena_api" + sufijo(ambiente), llave, doc.empresa)
@@ -273,7 +273,12 @@ def _token(doc, ambiente, llave, nuevo=False):
 		frappe.db.set_value(
 			DT,
 			doc.name,
-			{f"token_vence_{a}": local, f"bloqueo_{a}": None, f"estado_{a}": estado},
+			{
+				f"token_vence_{a}": local,
+				f"bloqueo_{a}": None,
+				f"codigo_bloqueo_{a}": None,
+				f"estado_{a}": estado,
+			},
 			update_modified=False,
 		)
 		frappe.db.commit()
@@ -282,7 +287,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 		if not frappe.db.get_value(DT, doc.name, f"bloqueo_{a}"):  # no tapar «Credenciales rechazadas»
 			_registrar(doc.name, ambiente, f"Sin respuesta del MH el {fecha}")
 		frappe.db.commit()
-		_fallar(auth.mensaje_sin_respuesta(doc.empresa), SinRespuestaMH)
+		_fallar(auth.mensaje_sin_respuesta(doc.empresa), auth.MH_02, SinRespuestaMH)
 	if salida == auth.PETICION_INVALIDA:
 		texto = auth.mensaje_peticion_invalida(codigo, mensaje)
 		_registrar(
@@ -292,9 +297,10 @@ def _token(doc, ambiente, llave, nuevo=False):
 			texto,
 		)
 		frappe.db.commit()
-		_fallar(texto)
+		_fallar(texto, auth.MH_05)
+	codigo_dte = auth.codigo_de_rechazo(http, codigo, cuerpo.get("status"))
 	texto = auth.mensaje_de_rechazo(
-		auth.codigo_de_rechazo(http, codigo, cuerpo.get("status")),
+		codigo_dte,
 		doc.empresa,
 		ambiente,
 		fecha,
@@ -304,9 +310,11 @@ def _token(doc, ambiente, llave, nuevo=False):
 	borrar_token(doc.name, ambiente)  # el bloqueo vale también contra un token guardado
 	# El estado es un campo de 140 caracteres; el mensaje completo va en el bloqueo y en el aviso.
 	estado = f"Credenciales rechazadas el {fecha}: {mensaje[:90]}"[:140]
-	_registrar(doc.name, ambiente, estado, texto, **{f"bloqueo_{a}": texto})
+	_registrar(
+		doc.name, ambiente, estado, texto, **{f"bloqueo_{a}": texto, f"codigo_bloqueo_{a}": codigo_dte}
+	)
 	frappe.db.commit()
-	_fallar(texto)
+	_fallar(texto, codigo_dte)
 
 
 class _TLS12(HTTPAdapter):
@@ -375,7 +383,7 @@ def probar(empresa, ambiente):
 			else valores["privada"].public_key()
 		)
 		if not firma.verificar(publica, firma.firmar(valores["privada"], DOCUMENTO_DE_PRUEBA)):
-			_fallar(firma.MSG_CERT_03)
+			_fallar(firma.MSG_CERT_03, firma.CERT_03)
 
 	for nombre, paso in (
 		("Sitio autorizado", lambda: _sitio(doc, ambiente)),
@@ -430,6 +438,7 @@ def descartar_credenciales(empresa):
 				f"certificado_vence_{a}": None,
 				f"aviso_vencimiento_{a}": None,
 				f"bloqueo_{a}": None,
+				f"codigo_bloqueo_{a}": None,
 				f"estado_{a}": ESTADO_SIN_PROBAR,
 			}
 		)

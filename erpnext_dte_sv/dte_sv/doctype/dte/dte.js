@@ -9,6 +9,9 @@ frappe.ui.form.on("DTE", {
 				`${encodeURIComponent(d.name)}&archivo=${encodeURIComponent(a.nombre)}`), "Descargar"));
 		if (d.estado === "Contingencia" && d.etapa_contingencia) frm.dashboard.set_headline(
 			`Contingencia: ${frappe.utils.escape_html(d.etapa_contingencia)}`);
+		if (d.clase === "Documento" && d.documento) {
+			erpnext_dte_sv.seccion_invalidacion(frm, d.documento_tipo, d.documento);
+		}
 		frappe.xcall("erpnext_dte_sv.entrega.acciones_del_dte", { nombre: d.name }).then((acciones) => {
 			erpnext_dte_sv.botones_del_dte(frm, { nombre: d.name, acciones, correo: d.correo_receptor });
 			if (!acciones.includes("regenerar")) return;
