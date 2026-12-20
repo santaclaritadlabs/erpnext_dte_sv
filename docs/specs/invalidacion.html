@@ -108,6 +108,7 @@ flowchart TB
 <li>17/03/2027: una factura emitida el 16/12/2026 y sellada el 18/12/2026, que separa los dos plazos. Con 018, el MH aplica el plazo desde la emisión (plazo 1); con PROCESADO, solo el plazo desde el sello (plazo 2).</li>
 <li>17/03/2027: una factura emitida el 17/12/2026 y sellada el 18/12/2026, en el último día del plazo 1: se espera PROCESADO.</li>
 </ul>
+<p id="limite-medicamentos"><strong>No se puede probar en el ambiente de pruebas: las facturas de medicamentos.</strong> El plazo de dos años (ver <a href="#medicamentos">Facturas de medicamentos</a>) depende de la actividad económica del emisor en el DTE: 21001, 21008, 46482, 46484, 46491 o 47721. Un emisor de pruebas sin una de esas actividades no puede emitir una factura de medicamentos, así que no se ha comprobado cómo responde el MH a esa invalidación. El conector aplica la regla del Anexo V tal como está escrita: deja pedir la invalidación hasta dos años después del sello y firma la fecha real de la solicitud. Pasados los tres meses desde la emisión, el MH podría rechazarla con 018, porque la regla 5 del mismo campo limita la fecha del evento a tres meses. En ese caso la factura sigue vigente y sale el aviso DTE-INV-04, que pide consultar al MH. Lo confirma el primer emisor con una de esas actividades, en su ambiente de pruebas y antes de pasar a Producción.</p>
 <p>Los demás tipos de DTE van con la parte f.</p>
 
 <h2 id="cuando">Cuándo se puede invalidar</h2>
