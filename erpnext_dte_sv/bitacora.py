@@ -13,7 +13,6 @@ import frappe
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import bitacora as reglas
 from erpnext_dte_sv.reglas.correlativo import ZONA_SV
-from erpnext_dte_sv.reglas.estados import CONECTOR
 
 DT = "Bitacora DTE"
 CABEZA = "Cabeza Bitacora DTE"

@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.utils import cint
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, datos, lectura
+from erpnext_dte_sv import bitacora, conexion, conservacion, datos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,

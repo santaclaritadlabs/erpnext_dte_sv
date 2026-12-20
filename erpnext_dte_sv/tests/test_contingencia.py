@@ -3,9 +3,6 @@ El MH se simula por dirección (recepción, consulta, evento, lote y consulta de
 
 import datetime
 import json
-import time
-import uuid
-from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
@@ -22,7 +19,7 @@ from erpnext_dte_sv import (
 	verificacion,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, codigo_de, mh
+from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como, mensaje
 
 CT = "Contingencia DTE"
