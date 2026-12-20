@@ -77,6 +77,55 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.tipos_del_punto_de_venta(["01", "03"], ["03"]) == ["03"]
 	assert c.tipos_del_punto_de_venta(["01"], ["03"]) == []  # el emisor ya no lo tiene
 
+
+def test_cambio_de_numeracion():
+	msg = c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, True)
+	assert msg == (
+		"Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre "
+		"el 1 de enero y el primer DTE del año siguiente."
+	)
+	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, False) is None
+	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.CENTRALIZADO, True) is None
+	assert c.error_cambio_numeracion(None, c.POR_ESTABLECIMIENTO, True) is None
+
+
+def test_emisor_03_04_05():
+	assert c.error_ambiente_sin_credenciales("Producción") == (
+		"[DTE-EMISOR-03] Para pasar a Producción carga antes, en «Credenciales de producción», la contraseña de la "
+		"API, el certificado y la contraseña de la llave de ese ambiente. Son distintos en cada ambiente del MH."
+	)
+	assert c.error_nit_fijo("E", True, True) == (
+		"[DTE-EMISOR-04] El NIT de E no se puede cambiar: es el NIT con que el MH identifica a la empresa y el de "
+		"su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
+	)
+	assert c.error_nit_fijo("E", True, False) is None
+	assert c.error_nit_fijo("E", False, True) is None
+	assert c.error_solo_tecnico("«Ambiente»", ["sm@x.com"]) == (
+		"[DTE-EMISOR-05] Solo el técnico (System Manager) puede cambiar «Ambiente». Pídeselo a sm@x.com."
+	)
+
+
+def test_avisos_y_mensajes():
+	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", True) is None
+	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", False) == (
+		"El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él."
+	)
+	assert (
+		c.error_codigo_repetido("M001", "la empresa X", True)
+		== "El código M001 ya está en uso en la empresa X."
+	)
+	assert c.error_codigo_repetido("M001", "la empresa X", None) is None
+	assert (
+		c.error_perfil_en_otro_punto_de_venta("Caja", "P001")
+		== "El perfil Caja ya está ligado al punto de venta P001."
+	)
+	assert c.error_perfil_en_otro_punto_de_venta("Caja", None) is None
+	assert c.error_perfil_de_otra_empresa("Caja", "Y", "X") == "El perfil Caja no es de la empresa X."
+	assert c.error_perfil_de_otra_empresa("Caja", "X", "X") is None
+	assert c.error_perfil_de_otra_empresa(None, None, "X") is None
+	assert c.error_usuario_en_otro_punto_de_venta("Ana", "P001 · Caja 1") == (
+		"Ana ya factura por defecto en P001 · Caja 1 de esta empresa."
+	)
 	assert c.error_usuario_en_otro_punto_de_venta("Ana", None) is None
 	assert c.error_usuario_repetido(["a", "b"]) is None
 	assert c.error_usuario_repetido(["a", "b", "a"]) == "a está repetido en la tabla de usuarios."
@@ -101,6 +150,7 @@ def test_caja_02():
 	assert c.error_caja_02("X", 1, ["01"], []) is None
 	assert c.error_caja_02("X", 0, [], []) is None
 	assert "(System Manager: ninguno asignado)" in c.error_caja_02("X", 1, [], [])
+	assert "(System Manager: ana, beto)" in c.error_caja_02("X", 1, [], ["ana", "beto"])
 
 
 def test_caja_04():
