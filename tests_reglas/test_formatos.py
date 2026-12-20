@@ -8,7 +8,18 @@ def test_nit_valido(nit):
 	assert f.error_nit(nit) is None
 
 
-@pytest.mark.parametrize("nit", ["0614-010190-101", "0614010190101", "06140101901011X", "", "-06140101901011", "0614--010190-101-1", "0123456789"])
+@pytest.mark.parametrize(
+	"nit",
+	[
+		"0614-010190-101",
+		"0614010190101",
+		"06140101901011X",
+		"",
+		"-06140101901011",
+		"0614--010190-101-1",
+		"0123456789",
+	],
+)
 def test_nit_invalido(nit):
 	assert f.error_nit(nit) == f.MSG_NIT
 

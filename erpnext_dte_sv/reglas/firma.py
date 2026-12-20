@@ -74,7 +74,7 @@ def leer(contenido):
 			activo=_texto(raiz, "activo").lower() != "false",
 			dado_de_baja=bool(_texto(raiz, "fechaDebaja")),
 		)
-	except (ET.ParseError, ValueError, TypeError, AttributeError, OverflowError):
+	except ET.ParseError, ValueError, TypeError, AttributeError, OverflowError:
 		raise ErrorDeCertificado(MSG_CERT_01)
 	if raiz.tag != "CertificadoMH" or not (cert.nit and cert.llave_privada and cert.clave):
 		raise ErrorDeCertificado(MSG_CERT_01)
@@ -85,7 +85,7 @@ def llave(cert):
 	"""La llave privada RSA. DTE-CERT-03 si no se lee, es menor de 2048 bits o no es la del archivo."""
 	try:
 		privada = serialization.load_der_private_key(cert.llave_privada, password=None)
-	except (ValueError, TypeError):
+	except ValueError, TypeError:
 		raise ErrorDeCertificado(MSG_CERT_03)
 	if not isinstance(privada, rsa.RSAPrivateKey) or privada.key_size < 2048:
 		raise ErrorDeCertificado(MSG_CERT_03)
@@ -120,7 +120,9 @@ def validar(cert, empresa, nit_empresa, contrasena, ahora):
 			"y cárgalo aquí."
 		)
 	if ahora < cert.inicio:
-		raise ErrorDeCertificado(f"[DTE-CERT-05] Este certificado empieza a valer el {fecha(cert.inicio)}. Carga uno vigente.")
+		raise ErrorDeCertificado(
+			f"[DTE-CERT-05] Este certificado empieza a valer el {fecha(cert.inicio)}. Carga uno vigente."
+		)
 	return privada
 
 
@@ -129,9 +131,7 @@ def nit_con_guiones(nit):
 
 
 def resumen(cert, cargado_el, archivo):
-	return (
-		f"Certificado cargado el {cargado_el} ({archivo}) · NIT {nit_con_guiones(cert.nit)} · vence el {fecha(cert.fin)}"
-	)
+	return f"Certificado cargado el {cargado_el} ({archivo}) · NIT {nit_con_guiones(cert.nit)} · vence el {fecha(cert.fin)}"
 
 
 def _b64url(datos):
@@ -155,7 +155,7 @@ def verificar(publica, jws):
 			padding.PKCS1v15(),
 			hashes.SHA512(),
 		)
-	except (ValueError, InvalidSignature):
+	except ValueError, InvalidSignature:
 		return False
 	return encabezado == _b64url(ENCABEZADO)
 

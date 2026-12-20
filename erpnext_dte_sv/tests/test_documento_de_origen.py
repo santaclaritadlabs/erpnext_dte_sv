@@ -15,8 +15,14 @@ from erpnext_dte_sv.tests.utils import (
 
 
 def _propuestos(**kw):
-	args = {"doctype": "Sales Invoice", "company": EMPRESA, "customer": "_Test Customer",
-		"posting_date": nowdate(), "due_date": nowdate(), **kw}
+	args = {
+		"doctype": "Sales Invoice",
+		"company": EMPRESA,
+		"customer": "_Test Customer",
+		"posting_date": nowdate(),
+		"due_date": nowdate(),
+		**kw,
+	}
 	return valores_propuestos(**args)
 
 
@@ -43,7 +49,10 @@ class TestValoresPropuestos(PruebaDTE):
 		perfil = make_pos_profile()
 		p3 = punto_de_venta(est, "P003", pos_profile=perfil.name)
 		v = _propuestos(pos_profile=perfil.name)
-		self.assertEqual((v["dte_punto_venta"], v["dte_establecimiento"], v["punto_de_venta_fijo"]), (p3.name, est.name, True))
+		self.assertEqual(
+			(v["dte_punto_venta"], v["dte_establecimiento"], v["punto_de_venta_fijo"]),
+			(p3.name, est.name, True),
+		)
 
 	def test_condicion_segun_vencimiento(self):
 		configurado()
@@ -75,7 +84,9 @@ class TestValidarDocumento(PruebaDTE):
 		si.insert()
 		with self.assertRaises(frappe.ValidationError) as cm:
 			si.submit()
-		self.assertEqual(mensaje(cm), "Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH).")
+		self.assertEqual(
+			mensaje(cm), "Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH)."
+		)
 
 	def test_punto_de_venta_de_otro_establecimiento(self):
 		_, _, pdv = configurado()
@@ -94,7 +105,8 @@ class TestValidarDocumento(PruebaDTE):
 		with self.assertRaises(frappe.ValidationError) as cm:
 			si.insert()
 		self.assertEqual(
-			mensaje(cm), f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal desde la factura de venta."
+			mensaje(cm),
+			f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal desde la factura de venta.",
 		)
 
 	def test_devolucion_no_exige_los_campos(self):
@@ -152,14 +164,20 @@ class TestInactivosYBorrado(PruebaDTE):
 		si.insert()
 		si.submit()
 		si.cancel()
-		self.assertMensaje("El punto de venta P001 lo usan 1 facturas, 1 DTE. Desactívalo en lugar de borrarlo.", pdv.delete)
+		self.assertMensaje(
+			"El punto de venta P001 lo usan 1 facturas, 1 DTE. Desactívalo en lugar de borrarlo.", pdv.delete
+		)
 
 	def test_con_punto_de_venta_o_correlativo_no_se_borra(self):
 		from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 
 		_, est, _ = configurado()
-		self.assertMensaje("El establecimiento M001 lo usan 1 puntos de venta. Desactívalo en lugar de borrarlo.", est.delete)
+		self.assertMensaje(
+			"El establecimiento M001 lo usan 1 puntos de venta. Desactívalo en lugar de borrarlo.", est.delete
+		)
 		otro = establecimiento(codigo="S001")
 		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", "Uno por establecimiento")
 		siguiente_numero(EMPRESA, otro.name, frappe.utils.getdate())
-		self.assertMensaje("El establecimiento S001 lo usan 1 correlativos. Desactívalo en lugar de borrarlo.", otro.delete)
+		self.assertMensaje(
+			"El establecimiento S001 lo usan 1 correlativos. Desactívalo en lugar de borrarlo.", otro.delete
+		)

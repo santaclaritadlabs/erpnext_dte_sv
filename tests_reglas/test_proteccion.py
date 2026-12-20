@@ -26,11 +26,15 @@ def test_llave_de_variable_y_huella():
 	assert len(h) == 16 and re.fullmatch("[0-9a-f]+", h)
 	assert h != p.huella(Fernet.generate_key())
 	assert p.llave_de_variable(f" {llave.decode()}\n", h, "X") == llave
-	assert p.llave_de_variable(llave.decode(), None, "X") == llave  # al elegir la opción todavía no hay huella
+	assert (
+		p.llave_de_variable(llave.decode(), None, "X") == llave
+	)  # al elegir la opción todavía no hay huella
 	for valor, huella in ((None, h), ("", h), ("no es llave", h), (Fernet.generate_key().decode(), h)):
 		with pytest.raises(p.LlaveNoDisponible) as e:
 			p.llave_de_variable(valor, huella, "Empresa X")
-		assert str(e.value).startswith("[DTE-LLAVE-01] No se encuentra la llave de cifrado externa de Empresa X")
+		assert str(e.value).startswith(
+			"[DTE-LLAVE-01] No se encuentra la llave de cifrado externa de Empresa X"
+		)
 
 
 def test_riesgo():
@@ -48,8 +52,11 @@ def test_direccion_solo_https():
 	assert p.error_direccion(p.AWS, "http://x") is None  # AWS y Google no tienen dirección
 	assert p.error_direccion(p.OPENBAO, "http://127.0.0.1:8200") == (
 		"La dirección de OpenBao debe empezar con https://. Por esa conexión viajan la llave de datos "
-		"y las credenciales del servicio, y sin HTTPS irían sin cifrar.")
-	assert p.error_direccion(p.ORACLE, "x-crypto.kms.oraclecloud.com").startswith("La dirección de Oracle Cloud Vault")
+		"y las credenciales del servicio, y sin HTTPS irían sin cifrar."
+	)
+	assert p.error_direccion(p.ORACLE, "x-crypto.kms.oraclecloud.com").startswith(
+		"La dirección de Oracle Cloud Vault"
+	)
 
 
 def test_llave_anterior_y_descarte():
@@ -97,7 +104,10 @@ def test_textos():
 
 def test_sitio():
 	assert p.identidad("erp.empresa.com", "_a1b2c3d4") == "erp.empresa.com · _a1b2c3d4"
-	assert p.msg_sitio_01("E") == "[DTE-SITIO-01] Este sitio no está autorizado para conectarse con el MH en nombre de E."
+	assert (
+		p.msg_sitio_01("E")
+		== "[DTE-SITIO-01] Este sitio no está autorizado para conectarse con el MH en nombre de E."
+	)
 	assert p.aviso_sitio_no_autorizado("pruebas.local", "E") == (
 		"Este sitio (pruebas.local) no es donde se autorizó la conexión de E con el MH. No se envía nada desde aquí. "
 		"Si es el sitio correcto, el técnico (System Manager) lo autoriza en el Emisor DTE con el botón «Autorizar "
@@ -143,8 +153,16 @@ CUERPO = b"""{
 
 
 def test_firma_de_oracle_post_igual_al_ejemplo():
-	e = oracle.encabezados("POST", "https://iaas.us-phoenix-1.oraclecloud.com/20160918/volumeAttachments", FECHA,
-		CUERPO, TENANCY, USUARIO, HUELLA, LLAVE_ORACLE)
+	e = oracle.encabezados(
+		"POST",
+		"https://iaas.us-phoenix-1.oraclecloud.com/20160918/volumeAttachments",
+		FECHA,
+		CUERPO,
+		TENANCY,
+		USUARIO,
+		HUELLA,
+		LLAVE_ORACLE,
+	)
 	assert e["authorization"] == (
 		'Signature version="1",headers="date (request-target) host content-length content-type x-content-sha256",'
 		f'keyId="{TENANCY}/{USUARIO}/{HUELLA}",algorithm="rsa-sha256",signature="Mje8vIDPlwIHmD/cTDwRxE7HaAvBg16J'
@@ -153,17 +171,24 @@ def test_firma_de_oracle_post_igual_al_ejemplo():
 	)
 	assert e["x-content-sha256"] == "V9Z20UJTvkvpJ50flBzKE32+6m2zJjweHpDMX/U4Uy0="
 	assert (e["content-length"], e["content-type"], e["host"], e["date"]) == (
-		"316", "application/json", "iaas.us-phoenix-1.oraclecloud.com", FECHA)
+		"316",
+		"application/json",
+		"iaas.us-phoenix-1.oraclecloud.com",
+		FECHA,
+	)
 	assert "(request-target)" not in e
 
 
 def test_firma_de_oracle_get_igual_al_ejemplo():
-	url = ("https://iaas.us-phoenix-1.oraclecloud.com/20160918/instances?availabilityDomain=Pjwf%3A%20PHX-AD-1"
+	url = (
+		"https://iaas.us-phoenix-1.oraclecloud.com/20160918/instances?availabilityDomain=Pjwf%3A%20PHX-AD-1"
 		"&compartmentId=ocid1.compartment.oc1..aaaaaaaam3we6vgnherjq5q2idnccdflvjsnog7mlr6rtdb25gilchfeyjxa"
-		"&displayName=TeamXInstances&volumeId=ocid1.volume.oc1.phx.abyhqljrgvttnlx73nmrwfaux7kcvzfs3s66izvxf2h4lgvyndsdsnoiwr5q")
+		"&displayName=TeamXInstances&volumeId=ocid1.volume.oc1.phx.abyhqljrgvttnlx73nmrwfaux7kcvzfs3s66izvxf2h4lgvyndsdsnoiwr5q"
+	)
 	e = oracle.encabezados("get", url, FECHA, b"", TENANCY, USUARIO, HUELLA, LLAVE_ORACLE)
 	assert e["authorization"].endswith(
-		'headers="date (request-target) host",keyId="' + f'{TENANCY}/{USUARIO}/{HUELLA}",algorithm="rsa-sha256",'
+		'headers="date (request-target) host",keyId="'
+		+ f'{TENANCY}/{USUARIO}/{HUELLA}",algorithm="rsa-sha256",'
 		'signature="GBas7grhyrhSKHP6AVIj/h5/Vp8bd/peM79H9Wv8kjoaCivujVXlpbKLjMPeDUhxkFIWtTtLBj3sUzaFj34XE6YZAHc9r2Dm'
 		'E4pMwOAy/kiITcZxa1oHPOeRheC0jP2dqbTll8fmTZVwKZOKHYPtrLJIJQHJjNvxFWeHQjMaR7M="'
 	)

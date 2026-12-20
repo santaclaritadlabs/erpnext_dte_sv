@@ -41,7 +41,9 @@ from erpnext_dte_sv.tests.utils import (
 )
 
 DT = "Emisor DTE"
-ENVIAR = requests.adapters.HTTPAdapter.send  # ERPNext bloquea la red en las pruebas; OpenBao real corre en local
+ENVIAR = (
+	requests.adapters.HTTPAdapter.send
+)  # ERPNext bloquea la red en las pruebas; OpenBao real corre en local
 CONTENIDO = '{"identificacion":{"tipoDte":"01"},"nombre":"Peña"}'.encode()
 
 
@@ -60,13 +62,17 @@ class TestFirma(Prueba):
 		frappe.db.set_value("Company", EMPRESA, "tax_id", "0614-010190-101-1")
 		with patch.object(conexion.time, "time", return_value=sintetico.FIN + 1):
 			error_dte(self, "DTE-CERT-05", conexion.firmar, EMPRESA, CONTENIDO)
-		self.assertEqual(frappe.db.get_value(DT, EMPRESA, "estado_pruebas"), "Certificado vencido el 27/06/2031")
+		self.assertEqual(
+			frappe.db.get_value(DT, EMPRESA, "estado_pruebas"), "Certificado vencido el 27/06/2031"
+		)
 
 	def test_cargar_certificado_valida_y_muestra_nit_y_vencimiento(self):
 		emisor()
 		error_dte(self, "DTE-CERT-04", credenciales, llave="la-de-la-api")
 		error_dte(self, "DTE-CERT-02", credenciales, certificado=sintetico.certificado(nit="06140101901019"))
-		error_dte(self, "DTE-CERT-03", credenciales, certificado=sintetico.certificado(publica=sintetico.OTRA_LLAVE))
+		error_dte(
+			self, "DTE-CERT-03", credenciales, certificado=sintetico.certificado(publica=sintetico.OTRA_LLAVE)
+		)
 		error_dte(self, "DTE-CERT-05", credenciales, certificado=sintetico.certificado(baja="2026-01-01"))
 		error_dte(self, "DTE-CERT-01", credenciales, certificado=b"<x/>")
 		em = credenciales()
@@ -76,7 +82,9 @@ class TestFirma(Prueba):
 		em.contrasena_llave = "otra"
 		error_dte(self, "DTE-CERT-04", em.save)
 		# un nombre de archivo largo se acorta en el resumen (campo de 140 caracteres)
-		em = credenciales(nombre="certificado-de-firma-electronica-de-la-empresa-de-pruebas-renovado-2026.crt")
+		em = credenciales(
+			nombre="certificado-de-firma-electronica-de-la-empresa-de-pruebas-renovado-2026.crt"
+		)
 		self.assertIn("(certificado-de-firma-electroni…", em.certificado_cargado)
 		self.assertLessEqual(len(em.certificado_cargado), 140)
 
@@ -92,11 +100,16 @@ class TestNitFijo(Prueba):
 		credenciales()
 		empresa.reload()
 		empresa.tax_id = "0614-010190-101-2"
-		self.assertEqual(error_dte(self, "DTE-EMISOR-04", empresa.save), (
-			f"[DTE-EMISOR-04] El NIT de {EMPRESA} no se puede cambiar: es el NIT con que el MH identifica a la "
-			"empresa y el de su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
-		))
-		error_dte(self, "DTE-EMISOR-04", frappe.client.set_value, "Company", EMPRESA, "tax_id", "0614-010190-101-2")
+		self.assertEqual(
+			error_dte(self, "DTE-EMISOR-04", empresa.save),
+			(
+				f"[DTE-EMISOR-04] El NIT de {EMPRESA} no se puede cambiar: es el NIT con que el MH identifica a la "
+				"empresa y el de su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
+			),
+		)
+		error_dte(
+			self, "DTE-EMISOR-04", frappe.client.set_value, "Company", EMPRESA, "tax_id", "0614-010190-101-2"
+		)
 		empresa.reload()
 		empresa.default_currency = empresa.default_currency  # otros cambios sí se guardan
 		empresa.save()
@@ -112,7 +125,11 @@ class TestToken(Prueba):
 			self.assertEqual(conexion.obtener_token(EMPRESA), token)
 			self.assertEqual(len(simulador.llamadas), 1)
 			self.assertEqual(simulador.llamadas[0], ("Pruebas", sintetico.NIT, "clave-api"))
-			self.assertTrue(frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Conectado: token vigente hasta"))
+			self.assertTrue(
+				frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith(
+					"Conectado: token vigente hasta"
+				)
+			)
 			# le quedan 9 minutos: se renueva
 			vence = frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=9)
 			frappe.db.set_value(DT, EMPRESA, "token_vence_pruebas", vence)
@@ -141,6 +158,7 @@ class TestToken(Prueba):
 		with mh():
 			conexion.obtener_token(EMPRESA, "Pruebas")
 			conexion.obtener_token(EMPRESA, "Producción")
+
 		def guardado(a):
 			return get_decrypted_password(DT, EMPRESA, f"token_{a}", raise_exception=False)
 
@@ -221,7 +239,9 @@ class TestRespuestasYBloqueo(Prueba):
 		self.assertEqual(len([u for u in avisos("[DTE-MH-04]") if u == usuario]), 1)
 		self.assertIn(usuario, avisos("[DTE-MH-04]"))
 		self.assertTrue(set(datos.tecnicos()) <= set(avisos("[DTE-MH-04]")))
-		self.assertTrue(frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Credenciales rechazadas el"))
+		self.assertTrue(
+			frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Credenciales rechazadas el")
+		)
 
 		# una contraseña nueva permite exactamente un intento
 		em = frappe.get_doc(DT, EMPRESA)
@@ -270,15 +290,21 @@ class TestRespuestasYBloqueo(Prueba):
 
 	def test_sin_respuesta_y_peticion_invalida_no_bloquean(self):
 		listo()
-		for simulador, codigo in ((SimuladorMH(None, None), "DTE-MH-02"), (SimuladorMH(500, {}), "DTE-MH-02"),
-			(SimuladorMH(cuerpo=rechazo("109")), "DTE-MH-02"), (SimuladorMH(400, rechazo("111")), "DTE-MH-05")):
+		for simulador, codigo in (
+			(SimuladorMH(None, None), "DTE-MH-02"),
+			(SimuladorMH(500, {}), "DTE-MH-02"),
+			(SimuladorMH(cuerpo=rechazo("109")), "DTE-MH-02"),
+			(SimuladorMH(400, rechazo("111")), "DTE-MH-05"),
+		):
 			with mh(simulador):
 				error_dte(self, codigo, conexion.obtener_token, EMPRESA)
 			self.assertFalse(frappe.db.get_value(DT, EMPRESA, "bloqueo_pruebas"))
 		with self.assertRaises(conexion.SinRespuestaMH), mh(SimuladorMH(None, None)):
 			conexion.obtener_token(EMPRESA)
-		self.assertTrue(frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Petición rechazada por el MH")
-			or frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Sin respuesta del MH"))
+		self.assertTrue(
+			frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Petición rechazada por el MH")
+			or frappe.db.get_value(DT, EMPRESA, "estado_pruebas").startswith("Sin respuesta del MH")
+		)
 		self.assertTrue(set(datos.tecnicos()) <= set(avisos("[DTE-MH-05]")))
 
 	def test_nada_secreto_en_registros(self):
@@ -294,13 +320,23 @@ class TestRespuestasYBloqueo(Prueba):
 		with mh(SimuladorMH(cuerpo={"status": "OK", "body": {"token": token}})):
 			conexion.obtener_token(EMPRESA)
 		conexion.firmar(EMPRESA, CONTENIDO)
-		textos = json.dumps([
-			frappe.get_all("Error Log", fields=["method", "error"]),
-			frappe.get_all("Notification Log", fields=["subject", "email_content"]),
-			frappe.get_all("Version", filters={"ref_doctype": DT}, pluck="data"),
-			frappe.client.get(DT, EMPRESA),
-		], default=str)
-		for secreto in ("clave-api", "otra-clave", sintetico.CONTRASENA, token, token.split(".")[1], "Authorization"):
+		textos = json.dumps(
+			[
+				frappe.get_all("Error Log", fields=["method", "error"]),
+				frappe.get_all("Notification Log", fields=["subject", "email_content"]),
+				frappe.get_all("Version", filters={"ref_doctype": DT}, pluck="data"),
+				frappe.client.get(DT, EMPRESA),
+			],
+			default=str,
+		)
+		for secreto in (
+			"clave-api",
+			"otra-clave",
+			sintetico.CONTRASENA,
+			token,
+			token.split(".")[1],
+			"Authorization",
+		):
 			self.assertNotIn(secreto, textos)
 
 
@@ -336,7 +372,9 @@ class TestProteccion(Prueba):
 			self.assertEqual(em.huella_llave, prot.huella(llave.encode()))
 			# lo guardado no se descifra con la sola llave del sitio
 			self.assertNotEqual(get_decrypted_password(DT, EMPRESA, "contrasena_api"), "clave-api")
-			self.assertTrue(Fernet(llave.encode()).decrypt(get_decrypted_password(DT, EMPRESA, "contrasena_api").encode()))
+			self.assertTrue(
+				Fernet(llave.encode()).decrypt(get_decrypted_password(DT, EMPRESA, "contrasena_api").encode())
+			)
 			jws = conexion.firmar(EMPRESA, CONTENIDO)
 			self.assertEqual(jws, firma.firmar(sintetico.llave_privada(), CONTENIDO))
 			self.assertTrue(avisos("cambió la protección adicional"))
@@ -429,13 +467,24 @@ class CredencialGoogle:
 
 
 DATOS = {
-	prot.GOOGLE: {"google_llave": "projects/p/locations/global/keyRings/r/cryptoKeys/k",
-		"google_cuenta_servicio": '{"type": "service_account"}'},
-	prot.ORACLE: {"oracle_llave": "ocid1.key.oc1..x", "oracle_direccion": "https://x-crypto.kms.us-ashburn-1.oraclecloud.com",
-		"oracle_usuario": "ocid1.user.oc1..x", "oracle_tenancy": "ocid1.tenancy.oc1..x", "oracle_huella": "20:3b",
-		"oracle_llave_privada": sintetico.LLAVE},
-	prot.OPENBAO: {"openbao_direccion": "https://bao.empresa.com:8200", "openbao_llave": "erpnext-dte",
-		"openbao_role_id": "rol", "openbao_secret_id": "secreto"},
+	prot.GOOGLE: {
+		"google_llave": "projects/p/locations/global/keyRings/r/cryptoKeys/k",
+		"google_cuenta_servicio": '{"type": "service_account"}',
+	},
+	prot.ORACLE: {
+		"oracle_llave": "ocid1.key.oc1..x",
+		"oracle_direccion": "https://x-crypto.kms.us-ashburn-1.oraclecloud.com",
+		"oracle_usuario": "ocid1.user.oc1..x",
+		"oracle_tenancy": "ocid1.tenancy.oc1..x",
+		"oracle_huella": "20:3b",
+		"oracle_llave_privada": sintetico.LLAVE,
+	},
+	prot.OPENBAO: {
+		"openbao_direccion": "https://bao.empresa.com:8200",
+		"openbao_llave": "erpnext-dte",
+		"openbao_role_id": "rol",
+		"openbao_secret_id": "secreto",
+	},
 }
 
 
@@ -452,7 +501,9 @@ class TestServiciosDeLlaves(Prueba):
 		self.assertTrue(em.llave_de_datos_cifrada)
 		self.assertNotEqual(get_decrypted_password(DT, EMPRESA, "contrasena_api"), "clave-api")
 		antes = len(simulador.llamadas)
-		self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO))
+		self.assertEqual(
+			conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO)
+		)
 		self.assertGreater(len(simulador.llamadas), antes)  # cada firma pide descifrar la llave de datos
 		simulador.negar = error
 		texto = error_dte(self, "DTE-LLAVE-03", conexion.firmar, EMPRESA, CONTENIDO)
@@ -463,19 +514,30 @@ class TestServiciosDeLlaves(Prueba):
 
 	def test_google(self):
 		simulador = ServicioSimulado()
-		with patch.object(llaves.requests, "post", simulador), patch(
-			"google.oauth2.service_account.Credentials.from_service_account_info", return_value=CredencialGoogle()), patch(
-			"google.auth.transport.requests.Request.__call__") as token_google:
-			texto = self.comprobar_servicio(prot.GOOGLE, simulador, {"error": {"code": 403, "status": "PERMISSION_DENIED"}})
+		with (
+			patch.object(llaves.requests, "post", simulador),
+			patch(
+				"google.oauth2.service_account.Credentials.from_service_account_info",
+				return_value=CredencialGoogle(),
+			),
+			patch("google.auth.transport.requests.Request.__call__") as token_google,
+		):
+			texto = self.comprobar_servicio(
+				prot.GOOGLE, simulador, {"error": {"code": 403, "status": "PERMISSION_DENIED"}}
+			)
 			CredencialGoogle.pedir_token(url="https://oauth2.googleapis.com/token", method="POST")
 			self.assertEqual(token_google.call_args.kwargs["timeout"], llaves.ESPERA)
 			self.assertIn("(error del servicio: PERMISSION_DENIED)", texto)
 			url, encabezados = simulador.llamadas[0]
-			self.assertEqual(url, f"https://cloudkms.googleapis.com/v1/{DATOS[prot.GOOGLE]['google_llave']}:encrypt")
+			self.assertEqual(
+				url, f"https://cloudkms.googleapis.com/v1/{DATOS[prot.GOOGLE]['google_llave']}:encrypt"
+			)
 			self.assertEqual(encabezados["Authorization"], "Bearer ya29.prueba")
 		# sin el JSON en el formulario, las credenciales de la máquina
-		with patch.object(llaves.requests, "post", simulador), patch(
-			"google.auth.default", return_value=(CredencialGoogle(), "p")) as maquina:
+		with (
+			patch.object(llaves.requests, "post", simulador),
+			patch("google.auth.default", return_value=(CredencialGoogle(), "p")) as maquina,
+		):
 			em = frappe.get_doc(DT, EMPRESA)
 			em.google_cuenta_servicio = None
 			em.save()
@@ -498,10 +560,14 @@ class TestServiciosDeLlaves(Prueba):
 		self.assertIn("(error del servicio: permission denied)", texto)
 		# solo HTTPS: por esa conexión viajan la llave de datos y el Secret ID
 		with self.assertRaisesRegex(frappe.ValidationError, "debe empezar con https://"):
-			self.elegir(prot.OPENBAO, {**DATOS[prot.OPENBAO], "openbao_direccion": "http://bao.empresa.com:8200"})
+			self.elegir(
+				prot.OPENBAO, {**DATOS[prot.OPENBAO], "openbao_direccion": "http://bao.empresa.com:8200"}
+			)
 		# un inicio de sesión de AppRole por uso
-		self.assertEqual([u.rsplit("/v1/", 1)[1] for u, _ in simulador.llamadas[:2]],
-			["auth/approle/login", "transit/encrypt/erpnext-dte"])
+		self.assertEqual(
+			[u.rsplit("/v1/", 1)[1] for u, _ in simulador.llamadas[:2]],
+			["auth/approle/login", "transit/encrypt/erpnext-dte"],
+		)
 
 	def test_credencial_del_servicio_rotada(self):
 		simulador = ServicioSimulado()
@@ -522,7 +588,9 @@ class TestServiciosDeLlaves(Prueba):
 				em.save()
 				self.assertTrue(get_decrypted_password(DT, EMPRESA, "contrasena_api", raise_exception=False))
 				self.assertTrue(em.certificado_cargado)
-				self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO))
+				self.assertEqual(
+					conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO)
+				)
 
 	def test_aws_y_paso_entre_servicios(self):
 		from moto import mock_aws
@@ -545,11 +613,18 @@ class TestServiciosDeLlaves(Prueba):
 			em.update({"aws_id_llave_acceso": "AKIAFORMULARIO", "aws_clave_secreta": "secreta"})
 			with patch("boto3.client", wraps=boto3.client) as cliente:
 				em.save()
-				self.assertIn("AKIAFORMULARIO", [c.kwargs.get("aws_access_key_id") for c in cliente.call_args_list])
+				self.assertIn(
+					"AKIAFORMULARIO", [c.kwargs.get("aws_access_key_id") for c in cliente.call_args_list]
+				)
 			# de AWS a Google sin volver a escribir credenciales
 			simulador = ServicioSimulado()
-			with patch.object(llaves.requests, "post", simulador), patch(
-				"google.oauth2.service_account.Credentials.from_service_account_info", return_value=CredencialGoogle()):
+			with (
+				patch.object(llaves.requests, "post", simulador),
+				patch(
+					"google.oauth2.service_account.Credentials.from_service_account_info",
+					return_value=CredencialGoogle(),
+				),
+			):
 				self.elegir(prot.GOOGLE, DATOS[prot.GOOGLE])
 				self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), jws)
 
@@ -562,9 +637,19 @@ class TestServiciosDeLlaves(Prueba):
 		puerto, raiz = "127.0.0.1:8299", "raiz-de-prueba"
 		self.enterContext(patch("requests.adapters.HTTPAdapter.send", ENVIAR))
 		certificados = self.enterContext(tempfile.TemporaryDirectory())
-		servidor = subprocess.Popen(["bao", "server", "-dev", "-dev-tls", f"-dev-tls-cert-dir={certificados}",
-			f"-dev-root-token-id={raiz}", f"-dev-listen-address={puerto}"],
-			stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+		servidor = subprocess.Popen(
+			[
+				"bao",
+				"server",
+				"-dev",
+				"-dev-tls",
+				f"-dev-tls-cert-dir={certificados}",
+				f"-dev-root-token-id={raiz}",
+				f"-dev-listen-address={puerto}",
+			],
+			stdout=subprocess.DEVNULL,
+			stderr=subprocess.DEVNULL,
+		)
 		base = f"https://{puerto}/v1"
 		ca = os.path.join(certificados, "vault-ca.pem")
 		sesion = requests.Session()
@@ -574,24 +659,38 @@ class TestServiciosDeLlaves(Prueba):
 				try:
 					if os.path.exists(ca) and sesion.get(f"{base}/sys/health", timeout=1).ok:
 						break
-				except (requests.ConnectionError, OSError):
+				except requests.ConnectionError, OSError:
 					pass
 				time.sleep(0.2)
 			sesion.post(f"{base}/sys/mounts/transit", json={"type": "transit"}).raise_for_status()
 			sesion.post(f"{base}/transit/keys/erpnext-dte").raise_for_status()
 			sesion.post(f"{base}/sys/auth/approle", json={"type": "approle"}).raise_for_status()
-			politica = ('path "transit/encrypt/erpnext-dte" { capabilities = ["update"] }\n'
-				'path "transit/decrypt/erpnext-dte" { capabilities = ["update"] }')
+			politica = (
+				'path "transit/encrypt/erpnext-dte" { capabilities = ["update"] }\n'
+				'path "transit/decrypt/erpnext-dte" { capabilities = ["update"] }'
+			)
 			sesion.put(f"{base}/sys/policies/acl/conector", json={"policy": politica}).raise_for_status()
 			sesion.post(f"{base}/auth/approle/role/conector", json={"token_policies": ["conector"]})
 			rol = sesion.get(f"{base}/auth/approle/role/conector/role-id").json()["data"]["role_id"]
 			secreto = sesion.post(f"{base}/auth/approle/role/conector/secret-id").json()["data"]["secret_id"]
 			listo()
-			self.elegir(prot.OPENBAO, {"openbao_direccion": f"https://{puerto}", "openbao_llave": "erpnext-dte",
-				"openbao_role_id": rol, "openbao_secret_id": secreto, "openbao_ca": open(ca).read()})
-			self.assertEqual(conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO))
+			self.elegir(
+				prot.OPENBAO,
+				{
+					"openbao_direccion": f"https://{puerto}",
+					"openbao_llave": "erpnext-dte",
+					"openbao_role_id": rol,
+					"openbao_secret_id": secreto,
+					"openbao_ca": open(ca).read(),
+				},
+			)
+			self.assertEqual(
+				conexion.firmar(EMPRESA, CONTENIDO), firma.firmar(sintetico.llave_privada(), CONTENIDO)
+			)
 			sesion.put(f"{base}/sys/seal").raise_for_status()
-			self.assertIn("Vault is sealed", error_dte(self, "DTE-LLAVE-03", conexion.firmar, EMPRESA, CONTENIDO))
+			self.assertIn(
+				"Vault is sealed", error_dte(self, "DTE-LLAVE-03", conexion.firmar, EMPRESA, CONTENIDO)
+			)
 		finally:
 			servidor.terminate()
 			servidor.wait()
@@ -602,7 +701,9 @@ class TestSitioAutorizado(Prueba):
 		listo()
 		with mh():
 			conexion.obtener_token(EMPRESA)
-		frappe.db.set_value(DT, EMPRESA, "sitio_autorizado", "erp.empresa.com · _a1b2c3d4")  # como en una copia
+		frappe.db.set_value(
+			DT, EMPRESA, "sitio_autorizado", "erp.empresa.com · _a1b2c3d4"
+		)  # como en una copia
 		error_dte(self, "DTE-SITIO-01", conexion.firmar, EMPRESA, CONTENIDO)
 		with mh() as simulador:
 			error_dte(self, "DTE-SITIO-01", conexion.obtener_token, EMPRESA)  # aunque haya un token vigente
@@ -636,22 +737,42 @@ class TestAmbientes(Prueba):
 		with mh() as simulador:
 			conexion.obtener_token(EMPRESA)
 			conexion.obtener_token(EMPRESA, "Pruebas")
-		self.assertEqual([(a, c) for a, _, c in simulador.llamadas],
-			[("Producción", "clave-produccion"), ("Pruebas", "clave-api")])
+		self.assertEqual(
+			[(a, c) for a, _, c in simulador.llamadas],
+			[("Producción", "clave-produccion"), ("Pruebas", "clave-api")],
+		)
 
 	def test_probar_produccion_sin_cambiar_el_ambiente(self):
 		listo()
 		pasos = conexion.probar(EMPRESA, "Producción")
-		self.assertEqual(pasos, [{"paso": "Sitio autorizado", "ok": True}, {"paso": "Credenciales de producción completas", "ok": False,
-			"texto": frappe.utils.strip_html(conexion.error_ambiente_sin_credenciales("Producción"))}])
+		self.assertEqual(
+			pasos,
+			[
+				{"paso": "Sitio autorizado", "ok": True},
+				{
+					"paso": "Credenciales de producción completas",
+					"ok": False,
+					"texto": frappe.utils.strip_html(conexion.error_ambiente_sin_credenciales("Producción")),
+				},
+			],
+		)
 		credenciales(ambiente="Producción", api="clave-produccion")
 		with mh() as simulador:
 			conexion.obtener_token(EMPRESA, "Pruebas")
 			token_pruebas = get_decrypted_password(DT, EMPRESA, "token_pruebas")
 			pasos = conexion.probar(EMPRESA, "Producción")
-		self.assertEqual([p["paso"] for p in pasos if p["ok"]], [
-			"Sitio autorizado", "Credenciales de producción completas", "Aceptación del riesgo", "Llave externa",
-			"Certificado", "Firma de un documento de prueba", "Autenticación con el MH"])
+		self.assertEqual(
+			[p["paso"] for p in pasos if p["ok"]],
+			[
+				"Sitio autorizado",
+				"Credenciales de producción completas",
+				"Aceptación del riesgo",
+				"Llave externa",
+				"Certificado",
+				"Firma de un documento de prueba",
+				"Autenticación con el MH",
+			],
+		)
 		self.assertEqual(simulador.llamadas[-1][::2], ("Producción", "clave-produccion"))
 		self.assertEqual(frappe.db.get_value(DT, EMPRESA, "ambiente"), "Pruebas")
 		self.assertEqual(get_decrypted_password(DT, EMPRESA, "token_pruebas"), token_pruebas)
@@ -669,14 +790,24 @@ class TestPermisos(Prueba):
 			em.contrasena_api = "renovada"
 			em.save()
 			credenciales(certificado=sintetico.certificado(), api=None)  # renovar el certificado
-			for cambio in ({"ambiente": "Producción", "confirmar_cambio": 1}, {"proteccion": prot.VARIABLE},
-				{"acepto_riesgo": 0}, {"numeracion": "Uno por establecimiento"}, {"activo": 0, "confirmar_cambio": 1}):
+			for cambio in (
+				{"ambiente": "Producción", "confirmar_cambio": 1},
+				{"proteccion": prot.VARIABLE},
+				{"acepto_riesgo": 0},
+				{"numeracion": "Uno por establecimiento"},
+				{"activo": 0, "confirmar_cambio": 1},
+			):
 				em = frappe.get_doc(DT, EMPRESA)
 				em.update(cambio)
 				texto = error_dte(self, "DTE-EMISOR-05", em.save)
 				self.assertIn("Solo el técnico (System Manager) puede cambiar «", texto)
 				# también por la API
-				error_dte(self, "DTE-EMISOR-05", frappe.client.save, {**frappe.get_doc(DT, EMPRESA).as_dict(), **cambio})
+				error_dte(
+					self,
+					"DTE-EMISOR-05",
+					frappe.client.save,
+					{**frappe.get_doc(DT, EMPRESA).as_dict(), **cambio},
+				)
 			em = frappe.get_doc(DT, EMPRESA)
 			em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": "POS Invoice"})
 			error_dte(self, "DTE-EMISOR-05", em.save)
@@ -689,15 +820,21 @@ class TestPermisos(Prueba):
 			pdv = punto_de_venta(est, "P002")
 			pdv.delete()
 			est.delete()
-			self.assertRaises(frappe.PermissionError, frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA,
-				"ejercicio": 2030, "ultimo_numero": 5}).insert)
+			self.assertRaises(
+				frappe.PermissionError,
+				frappe.get_doc(
+					{"doctype": "Correlativo DTE", "empresa": EMPRESA, "ejercicio": 2030, "ultimo_numero": 5}
+				).insert,
+			)
 		self.assertEqual(frappe.db.get_value(DT, EMPRESA, "ambiente"), "Pruebas")
 		self.assertEqual(get_decrypted_password(DT, EMPRESA, "contrasena_api"), "renovada")
 
 	def test_system_manager_sin_administrador_dte(self):
 		correo = "tecnico.dte@example.com"
 		if not frappe.db.exists("User", correo):
-			frappe.get_doc({"doctype": "User", "email": correo, "first_name": "Técnico", "send_welcome_email": 0}).insert()
+			frappe.get_doc(
+				{"doctype": "User", "email": correo, "first_name": "Técnico", "send_welcome_email": 0}
+			).insert()
 		usuario = frappe.get_doc("User", correo)
 		usuario.set("roles", [{"role": "System Manager"}])
 		usuario.save()
@@ -706,13 +843,22 @@ class TestPermisos(Prueba):
 			credenciales()
 			credenciales(ambiente="Producción")
 			em = frappe.get_doc(DT, EMPRESA)
-			em.update({"ambiente": "Producción", "confirmar_cambio": 1, "numeracion": "Uno por establecimiento"})
+			em.update(
+				{"ambiente": "Producción", "confirmar_cambio": 1, "numeracion": "Uno por establecimiento"}
+			)
 			em.save()
 			frappe.db.set_value(DT, EMPRESA, "sitio_autorizado", "otro")
 			conexion.autorizar_sitio(EMPRESA)
 			establecimiento(codigo="M003")
-			frappe.get_doc({"doctype": "Correlativo DTE", "empresa": EMPRESA, "establecimiento": "_TC-M003",
-				"ejercicio": 2030, "ultimo_numero": 5}).insert()
+			frappe.get_doc(
+				{
+					"doctype": "Correlativo DTE",
+					"empresa": EMPRESA,
+					"establecimiento": "_TC-M003",
+					"ejercicio": 2030,
+					"ultimo_numero": 5,
+				}
+			).insert()
 			self.assertRaises(frappe.PermissionError, conexion.get_password, DT, EMPRESA, "contrasena_api")
 
 	def test_proteccion_pide_el_rol_aunque_tenga_el_nivel(self):
@@ -723,7 +869,11 @@ class TestPermisos(Prueba):
 		update_permission_property(DT, datos.ROL, 1, "write", 1)
 		try:
 			with como(administrador_dte()):
-				for cambio in ({"proteccion": prot.VARIABLE}, {"acepto_riesgo": 0}, {"aws_region": "us-east-1"}):
+				for cambio in (
+					{"proteccion": prot.VARIABLE},
+					{"acepto_riesgo": 0},
+					{"aws_region": "us-east-1"},
+				):
 					em = frappe.get_doc(DT, EMPRESA)
 					em.update(cambio)
 					error_dte(self, "DTE-EMISOR-05", em.save)
@@ -737,9 +887,21 @@ class TestPermisos(Prueba):
 
 	def test_nadie_lee_credenciales(self):
 		listo()
-		self.assertEqual(frappe.override_whitelisted_method("frappe.client.get_password"), "erpnext_dte_sv.conexion.get_password")
-		for campo in ("contrasena_api", "contrasena_llave", "certificado", "contrasena_api_produccion", "token_pruebas",
-			"aws_clave_secreta", "google_cuenta_servicio", "oracle_llave_privada", "openbao_secret_id"):
+		self.assertEqual(
+			frappe.override_whitelisted_method("frappe.client.get_password"),
+			"erpnext_dte_sv.conexion.get_password",
+		)
+		for campo in (
+			"contrasena_api",
+			"contrasena_llave",
+			"certificado",
+			"contrasena_api_produccion",
+			"token_pruebas",
+			"aws_clave_secreta",
+			"google_cuenta_servicio",
+			"oracle_llave_privada",
+			"openbao_secret_id",
+		):
 			self.assertRaises(frappe.PermissionError, conexion.get_password, DT, EMPRESA, campo)
 		todo = frappe.get_doc({"doctype": "ToDo", "description": "x"}).insert()
 		frappe.utils.password.set_encrypted_password("ToDo", todo.name, "otro", "password")
@@ -785,8 +947,16 @@ class TestActualizacion(Prueba):
 
 		listo()
 		# como quedaba un emisor de ESP-005 en Producción
-		frappe.db.set_value(DT, EMPRESA, {"ambiente": "Producción", "sitio_autorizado": None, "acepto_riesgo": 1,
-			"certificado_vence_pruebas": None})
+		frappe.db.set_value(
+			DT,
+			EMPRESA,
+			{
+				"ambiente": "Producción",
+				"sitio_autorizado": None,
+				"acepto_riesgo": 1,
+				"certificado_vence_pruebas": None,
+			},
+		)
 		set_encrypted_password(DT, EMPRESA, "clave-vieja", "contrasena_api")
 		credenciales_por_ambiente.execute()
 		em = frappe.get_doc(DT, EMPRESA)

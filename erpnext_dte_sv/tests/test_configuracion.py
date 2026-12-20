@@ -27,12 +27,16 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 
 	def test_codigos_del_mh(self):
 		emisor()
-		self.assertError("El código del MH es una letra (M, S, B o P) y tres números", establecimiento, codigo="X01")
+		self.assertError(
+			"El código del MH es una letra (M, S, B o P) y tres números", establecimiento, codigo="X01"
+		)
 		est = establecimiento(codigo="M001")
 		self.assertEqual(est.name, "_TC-M001")
 		self.assertEqual(est.titulo, "M001 · Casa matriz")
 		self.assertError("El código M001 ya está en uso", establecimiento, codigo="M001")
-		self.assertError("El código del MH para el punto de venta es P y tres números", punto_de_venta, est, "M001")
+		self.assertError(
+			"El código del MH para el punto de venta es P y tres números", punto_de_venta, est, "M001"
+		)
 		pdv = punto_de_venta(est, "P001")
 		self.assertEqual(pdv.name, "_TC-M001-P001")
 		self.assertError("El código P001 ya está en uso", punto_de_venta, est, "P001")
@@ -42,7 +46,9 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})
 		frappe.db.delete("Emisor DTE", EMPRESA)
 		self.assertError(
-			"Esta versión del conector todavía no emite comprobantes de crédito fiscal.", emisor, filas=(("03", SI),)
+			"Esta versión del conector todavía no emite comprobantes de crédito fiscal.",
+			emisor,
+			filas=(("03", SI),),
 		)
 		self.assertError("está repetida en Tipos de DTE", emisor, filas=(("01", SI), ("01", SI)))
 
@@ -63,13 +69,20 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 	def test_direccion_sin_distrito(self):
 		emisor()
 		d = direccion(distrito=None, dte_municipio="01-14")
-		self.assertError(f"A la dirección {d.address_title} le falta el distrito.", establecimiento, direccion=d.name)
+		self.assertError(
+			f"A la dirección {d.address_title} le falta el distrito.", establecimiento, direccion=d.name
+		)
 
 	def test_usuario_predeterminado_en_un_solo_punto_de_venta(self):
 		_, est, _ = configurado()
 		punto_de_venta(est, "P002", usuarios=[{"usuario": "test@example.com"}])
-		self.assertError("ya factura por defecto en P002 · Caja P002 de esta empresa.", punto_de_venta, est, "P003",
-			usuarios=[{"usuario": "test@example.com"}])
+		self.assertError(
+			"ya factura por defecto en P002 · Caja P002 de esta empresa.",
+			punto_de_venta,
+			est,
+			"P003",
+			usuarios=[{"usuario": "test@example.com"}],
+		)
 		# en otra empresa sí puede
 		emisor(EMPRESA_2)
 		punto_de_venta(establecimiento(EMPRESA_2), "P001", usuarios=[{"usuario": "test@example.com"}])
@@ -89,7 +102,11 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
 		for dt in (SI, PI):
-			self.assertEqual(frappe.get_meta(dt).get_field("dte_seccion").depends_on, "eval:doc.__dte_aplica || doc.dte", dt)
+			self.assertEqual(
+				frappe.get_meta(dt).get_field("dte_seccion").depends_on,
+				"eval:doc.__dte_aplica || doc.dte",
+				dt,
+			)
 
 	def test_el_emisor_no_se_borra(self):
 		em = emisor()
@@ -120,20 +137,31 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		emisor()
 		self.assertError(
 			f"No se puede fusionar {EMPRESA_2} con {EMPRESA}: una de las dos tiene configuración DTE.",
-			frappe.rename_doc, "Company", EMPRESA_2, EMPRESA, merge=True,
+			frappe.rename_doc,
+			"Company",
+			EMPRESA_2,
+			EMPRESA,
+			merge=True,
 		)
 
 	def test_direccion_de_otra_empresa(self):
 		emisor()
 		d = direccion(EMPRESA_2)
-		self.assertError(f"La dirección {d.address_title} no es de la empresa {EMPRESA}.", establecimiento, direccion=d.name)
+		self.assertError(
+			f"La dirección {d.address_title} no es de la empresa {EMPRESA}.",
+			establecimiento,
+			direccion=d.name,
+		)
 
 
 class TestConfirmaciones(PruebaDTE):
 	def test_produccion_y_desactivar_piden_confirmacion(self):
 		emisor()
 		credenciales(ambiente="Producción")
-		for cambio, codigo in (({"ambiente": "Producción"}, "[DTE-EMISOR-01]"), ({"activo": 0}, "[DTE-EMISOR-02]")):
+		for cambio, codigo in (
+			({"ambiente": "Producción"}, "[DTE-EMISOR-01]"),
+			({"activo": 0}, "[DTE-EMISOR-02]"),
+		):
 			# Por el formulario (save) y por la API (frappe.client.save): el mismo error sin confirmación.
 			for guardar in (lambda d: d.save(), lambda d: frappe.client.save(d.as_dict())):
 				em = frappe.get_doc("Emisor DTE", EMPRESA)
@@ -180,14 +208,24 @@ class TestCredenciales(PruebaDTE):
 		from erpnext_dte_sv.tests import sintetico
 
 		emisor()
-		em = credenciales(api="secreto-api", llave="secreto-llave", certificado=sintetico.certificado(contrasena="secreto-llave"))
+		em = credenciales(
+			api="secreto-api",
+			llave="secreto-llave",
+			certificado=sintetico.certificado(contrasena="secreto-llave"),
+		)
 
 		self.assertFalse(frappe.db.exists("File", {"attached_to_name": em.name}))
-		self.assertRegex(em.certificado_cargado, r"^Certificado cargado el .+ \(Certificado.*\.crt\) · NIT 0614-010190-101-1 · vence el 27/06/2031$")
+		self.assertRegex(
+			em.certificado_cargado,
+			r"^Certificado cargado el .+ \(Certificado.*\.crt\) · NIT 0614-010190-101-1 · vence el 27/06/2031$",
+		)
 		self.assertEqual(em.get_password("contrasena_api"), "secreto-api")
 		import base64
 
-		self.assertEqual(base64.b64decode(em.get_password("certificado")), sintetico.certificado(contrasena="secreto-llave"))
+		self.assertEqual(
+			base64.b64decode(em.get_password("certificado")),
+			sintetico.certificado(contrasena="secreto-llave"),
+		)
 
 		por_api = frappe.client.get("Emisor DTE", EMPRESA)
 		texto = json.dumps(por_api, default=str)
@@ -217,7 +255,9 @@ class TestCredenciales(PruebaDTE):
 
 	def test_el_certificado_publico_se_rechaza(self):
 		em = emisor()
-		archivo = save_file("publico.crt", b"<certificado>publico</certificado>", "Emisor DTE", em.name, is_private=0)
+		archivo = save_file(
+			"publico.crt", b"<certificado>publico</certificado>", "Emisor DTE", em.name, is_private=0
+		)
 		em.certificado_archivo = archivo.file_url
 		with self.assertRaises(frappe.ValidationError) as cm:
 			em.save()
@@ -239,20 +279,40 @@ class TestMultiempresa(PruebaDTE):
 class TestAPI(PruebaDTE):
 	def test_cliente_y_direccion_por_api(self):
 		with self.assertRaises(frappe.ValidationError) as cm:
-			frappe.client.insert({
-				"doctype": "Customer", "customer_name": "Cliente API", "customer_type": "Individual",
-				"dte_tipo_documento_identificacion": "13", "tax_id": "123",
-			})
+			frappe.client.insert(
+				{
+					"doctype": "Customer",
+					"customer_name": "Cliente API",
+					"customer_type": "Individual",
+					"dte_tipo_documento_identificacion": "13",
+					"tax_id": "123",
+				}
+			)
 		self.assertEqual(mensaje(cm), "El DUI lleva 9 números, por ejemplo 01234567-8.")
-		frappe.client.insert({
-			"doctype": "Customer", "customer_name": "Cliente API", "customer_type": "Individual",
-			"dte_tipo_documento_identificacion": "13", "tax_id": "01234567-8", "dte_actividad_economica": "62020",
-		})
+		frappe.client.insert(
+			{
+				"doctype": "Customer",
+				"customer_name": "Cliente API",
+				"customer_type": "Individual",
+				"dte_tipo_documento_identificacion": "13",
+				"tax_id": "01234567-8",
+				"dte_actividad_economica": "62020",
+			}
+		)
 		# sin tipo de documento: se propone igual que en el formulario
-		empresa = frappe.client.insert({"doctype": "Customer", "customer_name": "Empresa API", "customer_type": "Company"})
+		empresa = frappe.client.insert(
+			{"doctype": "Customer", "customer_name": "Empresa API", "customer_type": "Company"}
+		)
 		self.assertEqual(empresa["dte_tipo_documento_identificacion"], "36")
-		d = frappe.client.insert({
-			"doctype": "Address", "address_title": "Cliente API", "address_type": "Billing",
-			"address_line1": "Calle 1", "city": "Apaneca", "country": "El Salvador", "dte_distrito": "01-14-02",
-		})
+		d = frappe.client.insert(
+			{
+				"doctype": "Address",
+				"address_title": "Cliente API",
+				"address_type": "Billing",
+				"address_line1": "Calle 1",
+				"city": "Apaneca",
+				"country": "El Salvador",
+				"dte_distrito": "01-14-02",
+			}
+		)
 		self.assertEqual(d["dte_municipio"], "01-14")

@@ -8,8 +8,7 @@ from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
 ZONA_SV = ZoneInfo("America/El_Salvador")
 LIMITE = 999_999_999_999_999
 MSG_LIMITE = (
-	"El correlativo DTE de {serie} llegó a su límite (999 999 999 999 999). "
-	"No se puede asignar otro número."
+	"El correlativo DTE de {serie} llegó a su límite (999 999 999 999 999). No se puede asignar otro número."
 )
 
 
@@ -42,7 +41,9 @@ def error_punto_de_partida(ultimo_numero):
 def error_correlativo_existente(serie, existe):
 	if not existe:
 		return None
-	return f"El correlativo {serie} ya existe. El punto de partida solo se fija antes de que el conector lo use."
+	return (
+		f"El correlativo {serie} ya existe. El punto de partida solo se fija antes de que el conector lo use."
+	)
 
 
 def dentro_del_limite(numero):
@@ -55,7 +56,7 @@ def numero_de_control(tipo, establecimiento, punto_de_venta, numero):
 
 def nombre_tras_renombrar(nombre, anterior, nuevo):
 	"""La serie centralizada se llama «<empresa>-<ejercicio>»."""
-	return nuevo + nombre[len(anterior):] if nombre.startswith(f"{anterior}-") else nombre
+	return nuevo + nombre[len(anterior) :] if nombre.startswith(f"{anterior}-") else nombre
 
 
 def error_correccion(en_uso):

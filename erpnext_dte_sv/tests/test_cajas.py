@@ -55,7 +55,11 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 		_sitio_guarda_ventas_de_caja_como(PI)
 		with self.assertRaises(frappe.ValidationError) as cm:
 			_perfil()
-		self.assertTrue(mensaje(cm).startswith(f"[DTE-CAJA-02] La empresa {EMPRESA} emite DTE pero no desde factura de punto de venta"))
+		self.assertTrue(
+			mensaje(cm).startswith(
+				f"[DTE-CAJA-02] La empresa {EMPRESA} emite DTE pero no desde factura de punto de venta"
+			)
+		)
 
 	def test_caso_3_y_5_cambio_de_pos_settings_tambien_por_api(self):
 		frappe.get_doc("User", "test@example.com").add_roles("Administrador DTE")
@@ -91,7 +95,11 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 		ajustes.invoice_type = SI
 		with self.assertRaises(frappe.ValidationError) as cm:
 			ajustes.save()
-		self.assertTrue(mensaje(cm).startswith(f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}."))
+		self.assertTrue(
+			mensaje(cm).startswith(
+				f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}."
+			)
+		)
 		self.assertIn("«01 · Factura desde factura de venta»", mensaje(cm))
 
 	def test_caso_4_venta_bloqueada_si_se_desalinea_por_fuera(self):
@@ -109,7 +117,9 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 		with self.assertRaises(frappe.ValidationError) as cm:
 			venta.submit()
 		self.assertIn("[DTE-CAJA-04] No se puede completar esta venta", mensaje(cm))
-		self.assertIn(f"Detalle: la empresa {EMPRESA} no emite DTE desde factura de punto de venta.", mensaje(cm))
+		self.assertIn(
+			f"Detalle: la empresa {EMPRESA} no emite DTE desde factura de punto de venta.", mensaje(cm)
+		)
 
 	def test_caso_4_aviso_a_los_administradores(self):
 		from erpnext_dte_sv.eventos import _avisar_bloqueo_de_caja
@@ -120,7 +130,12 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 			venta = frappe._dict(company=EMPRESA, pos_profile="Caja 1")
 			_avisar_bloqueo_de_caja(venta, "Detalle de prueba.")
 			frappe.db.rollback()  # la venta se deshace; el aviso queda
-			self.assertTrue(frappe.db.exists("Notification Log", {"for_user": "test@example.com", "subject": ["like", "[DTE-CAJA-04]%"]}))
+			self.assertTrue(
+				frappe.db.exists(
+					"Notification Log",
+					{"for_user": "test@example.com", "subject": ["like", "[DTE-CAJA-04]%"]},
+				)
+			)
 			self.assertTrue(frappe.db.exists("Error Log", {"method": ["like", "[DTE-CAJA-04]%"]}))
 		finally:
 			frappe.db.delete("Notification Log", {"subject": ["like", "[DTE-CAJA-04]%"]})
@@ -167,7 +182,9 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 
 		_sitio_guarda_ventas_de_caja_como(PI)
 		frappe.db.set_single_value("Selling Settings", "validate_selling_price", 0)
-		set_default_account_for_mode_of_payment(frappe.get_doc("Mode of Payment", "Bank Draft"), EMPRESA, "_Test Bank - _TC")
+		set_default_account_for_mode_of_payment(
+			frappe.get_doc("Mode of Payment", "Bank Draft"), EMPRESA, "_Test Bank - _TC"
+		)
 		emisor(filas=filas)
 		est = establecimiento(direccion=direccion().name)
 		try:
@@ -181,8 +198,17 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 			for monto in (300, 200):
 				v = create_pos_invoice(rate=monto, do_not_submit=1)
 				v.append("payments", {"mode_of_payment": "Cash", "account": "Cash - _TC", "amount": monto})
-				v.append("taxes", {"charge_type": "On Net Total", "account_head": datos_mh(), "rate": 13,
-					"included_in_print_rate": 1, "description": "IVA 13 %", "cost_center": v.items[0].cost_center})
+				v.append(
+					"taxes",
+					{
+						"charge_type": "On Net Total",
+						"account_head": datos_mh(),
+						"rate": 13,
+						"included_in_print_rate": 1,
+						"description": "IVA 13 %",
+						"cost_center": v.items[0].cost_center,
+					},
+				)
 				v.save()
 				v.submit()
 				self.assertEqual((v.dte_tipo_dte, v.dte_punto_venta), ("01", pdv.name))

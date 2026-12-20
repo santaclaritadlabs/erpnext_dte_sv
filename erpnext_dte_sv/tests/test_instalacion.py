@@ -8,15 +8,26 @@ from erpnext_dte_sv.catalogos import archivo_vigente, sincronizar
 from erpnext_dte_sv.tests.utils import PruebaDTE, direccion, mensaje
 
 CONTEOS = {
-	"Tipo de documento MH": 13, "Tipo de establecimiento MH": 4, "Tipo de item MH": 4, "Departamento MH": 15,
-	"Municipio MH": 45, "Distrito MH": 263, "Unidad de medida MH": 40, "Tributo MH": 47,
-	"Condicion de la operacion MH": 3, "Forma de pago MH": 12, "Actividad economica MH": 774, "Pais MH": 249,
+	"Tipo de documento MH": 13,
+	"Tipo de establecimiento MH": 4,
+	"Tipo de item MH": 4,
+	"Departamento MH": 15,
+	"Municipio MH": 45,
+	"Distrito MH": 263,
+	"Unidad de medida MH": 40,
+	"Tributo MH": 47,
+	"Condicion de la operacion MH": 3,
+	"Forma de pago MH": 12,
+	"Actividad economica MH": 774,
+	"Pais MH": 249,
 	"Tipo de documento de identificacion MH": 5,
 }
 
 
 def _campos_agregados():
-	return frappe.get_all("Custom Field", filters={"fieldname": ["like", "dte\\_%"]}, pluck="name", order_by="name")
+	return frappe.get_all(
+		"Custom Field", filters={"fieldname": ["like", "dte\\_%"]}, pluck="name", order_by="name"
+	)
 
 
 class TestInstalacion(PruebaDTE):
@@ -25,9 +36,15 @@ class TestInstalacion(PruebaDTE):
 		for dt, n in CONTEOS.items():
 			self.assertEqual(frappe.db.count(dt), n, dt)
 		campos = _campos_agregados()
-		for dt, fieldname in (("Company", "dte_nrc"), ("Customer", "dte_tipo_documento_identificacion"),
-			("Address", "dte_distrito"), ("Item", "dte_tipo_item"), ("UOM", "dte_unidad_medida"),
-			("Mode of Payment", "dte_forma_pago"), ("Account", "dte_tributo")):
+		for dt, fieldname in (
+			("Company", "dte_nrc"),
+			("Customer", "dte_tipo_documento_identificacion"),
+			("Address", "dte_distrito"),
+			("Item", "dte_tipo_item"),
+			("UOM", "dte_unidad_medida"),
+			("Mode of Payment", "dte_forma_pago"),
+			("Account", "dte_tributo"),
+		):
 			self.assertIn(f"{dt}-{fieldname}", campos)
 
 		install.after_migrate()
@@ -43,8 +60,15 @@ class TestInstalacion(PruebaDTE):
 				if d.fieldtype == "Tab Break":
 					pestanas.append([])
 				pestanas[-1].append(d)
-			datos = [i for i, p in enumerate(pestanas)
-				if any(not d.fieldname.startswith("dte_") and d.fieldtype not in ("Tab Break", "Section Break", "Column Break", "HTML") for d in p)]
+			datos = [
+				i
+				for i, p in enumerate(pestanas)
+				if any(
+					not d.fieldname.startswith("dte_")
+					and d.fieldtype not in ("Tab Break", "Section Break", "Column Break", "HTML")
+					for d in p
+				)
+			]
 			con_seccion = [i for i, p in enumerate(pestanas) if any(d.fieldname == "dte_seccion" for d in p)]
 			self.assertEqual(con_seccion, datos[:1], dt)
 
@@ -78,7 +102,9 @@ class TestSincronizacion(PruebaDTE):
 			sincronizar(f.name)
 
 		self.assertEqual(frappe.db.get_value("Tipo de documento MH", "99", "titulo"), "99 · Nuevo")
-		self.assertEqual(frappe.db.get_value("Tipo de documento MH", "01", "titulo"), "01 · Factura electrónica")
+		self.assertEqual(
+			frappe.db.get_value("Tipo de documento MH", "01", "titulo"), "01 · Factura electrónica"
+		)
 		self.assertEqual(frappe.db.get_value("Tipo de documento MH", "18", "vigente"), 0)
 		self.assertEqual(frappe.db.count("Tipo de documento MH"), 14)  # el retirado no se borra
 		self.assertEqual(frappe.db.get_value("Tipo de documento MH", "01", "version_catalogo"), "9.9")
@@ -92,7 +118,6 @@ class TestJerarquiaGeografica(PruebaDTE):
 		self.assertTrue(set(frappe.get_all("Distrito MH", pluck="padre")) <= municipios)
 
 	def test_elegir_el_distrito_completa_sus_padres(self):
-
 
 		d = direccion(distrito="01-14-02")  # APANECA, Ahuachapán Centro
 		self.assertEqual((d.dte_municipio, d.dte_departamento), ("01-14", "01"))

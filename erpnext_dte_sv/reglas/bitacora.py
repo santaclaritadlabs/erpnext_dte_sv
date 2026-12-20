@@ -7,23 +7,66 @@ import json
 CEROS = "0" * 64
 CAMPOS = ("cadena", "numero", "fecha", "usuario", "empresa", "dte", "tipo", "resultado", "detalle")
 # Tipos de línea de la bitácora: anotar() rechaza cualquier otro, para que un tipo mal escrito no divida la historia.
-TIPOS = frozenset((
-	"Cambio de configuración", "Rol asignado", "Rol retirado", "Instalación del conector", "Verificación de la bitácora",
-	"Resumen diario", "Copia externa",
-	"Generación", "Firma", "Transmisión", "Respuesta del MH", "Consulta", "Consulta en el MH", "Reenvío", "Envío repetido",
-	"Corrección", "Descarte",
-	"Representación gráfica", "Entrega", "Entrega sin sello", "Copia de impresión",
-	"Contingencia iniciada", "Emisión en contingencia", "Regeneración en contingencia", "Evento de contingencia", "Lote",
-	"Lote rechazado completo", "Contingencia terminada", "Contingencia terminada a mano", "Contingencia detenida",
-	"Contingencia cerrada", "Contingencia cerrada sin evento", "Cambio de «Hasta»", "Prórroga registrada", "Informe técnico confirmado",
-))
-SECRETOS = ("contrasena", "password", "token", "certificado", "secreto", "authorization", "clave", "llave_privada")
+TIPOS = frozenset(
+	(
+		"Cambio de configuración",
+		"Rol asignado",
+		"Rol retirado",
+		"Instalación del conector",
+		"Verificación de la bitácora",
+		"Resumen diario",
+		"Copia externa",
+		"Generación",
+		"Firma",
+		"Transmisión",
+		"Respuesta del MH",
+		"Consulta",
+		"Consulta en el MH",
+		"Reenvío",
+		"Envío repetido",
+		"Corrección",
+		"Descarte",
+		"Representación gráfica",
+		"Entrega",
+		"Entrega sin sello",
+		"Copia de impresión",
+		"Contingencia iniciada",
+		"Emisión en contingencia",
+		"Regeneración en contingencia",
+		"Evento de contingencia",
+		"Lote",
+		"Lote rechazado completo",
+		"Contingencia terminada",
+		"Contingencia terminada a mano",
+		"Contingencia detenida",
+		"Contingencia cerrada",
+		"Contingencia cerrada sin evento",
+		"Cambio de «Hasta»",
+		"Prórroga registrada",
+		"Informe técnico confirmado",
+	)
+)
+SECRETOS = (
+	"contrasena",
+	"password",
+	"token",
+	"certificado",
+	"secreto",
+	"authorization",
+	"clave",
+	"llave_privada",
+)
 
 
 def canonico(linea):
 	"""JSON canónico: los campos de la línea, claves ordenadas, UTF-8."""
-	return json.dumps({c: linea.get(c) for c in CAMPOS}, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
-		default=str).encode()
+	return json.dumps(
+		{c: linea.get(c) for c in CAMPOS},
+		sort_keys=True,
+		ensure_ascii=False,
+		separators=(",", ":"),
+		default=str,
+	).encode()
 
 
 def calcular(linea, anterior):
@@ -45,7 +88,11 @@ def primera_rota(lineas, numero=0, anterior=CEROS):
 	borrada o fuera de orden; None si la cadena está bien."""
 	for linea in lineas:
 		numero += 1
-		if linea["numero"] != numero or linea["hash_anterior"] != anterior or calcular(linea, anterior) != linea["hash"]:
+		if (
+			linea["numero"] != numero
+			or linea["hash_anterior"] != anterior
+			or calcular(linea, anterior) != linea["hash"]
+		):
 			return numero
 		anterior = linea["hash"]
 	return None
@@ -54,7 +101,10 @@ def primera_rota(lineas, numero=0, anterior=CEROS):
 def sin_secretos(detalle):
 	"""Un cambio de credencial se anota como «cambiada», nunca con su valor (RNF-050)."""
 	if isinstance(detalle, dict):
-		return {k: ("cambiada" if any(s in k.lower() for s in SECRETOS) else sin_secretos(v)) for k, v in detalle.items()}
+		return {
+			k: ("cambiada" if any(s in k.lower() for s in SECRETOS) else sin_secretos(v))
+			for k, v in detalle.items()
+		}
 	if isinstance(detalle, list):
 		return [sin_secretos(v) for v in detalle]
 	return detalle
@@ -64,7 +114,8 @@ def cambios(antes, despues, ocultos=()):
 	"""{campo: [anterior, nuevo]} de los campos que cambiaron, sin los que escribe el conector."""
 	claves = sorted(set(antes) | set(despues))
 	return {
-		k: [antes.get(k), despues.get(k)] for k in claves
+		k: [antes.get(k), despues.get(k)]
+		for k in claves
 		if k not in ocultos and (antes.get(k) or None) != (despues.get(k) or None)
 	}
 
@@ -86,13 +137,17 @@ def falta_completa(ultima_completa, primera_linea, ahora):
 
 def msg_bit_03(empresa, ultima_completa):
 	cuando = f"desde el {ultima_completa:%d/%m/%Y}" if ultima_completa else "nunca"
-	return (f"DTE-BIT-03: La bitácora de {empresa} no tiene una verificación completa {cuando}. La semanal se cortó o no "
-		"corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE.")
+	return (
+		f"DTE-BIT-03: La bitácora de {empresa} no tiene una verificación completa {cuando}. La semanal se cortó o no "
+		"corrió: revise los workers y el registro de errores, y pulse «Verificar bitácora» en el Emisor DTE."
+	)
 
 
 def msg_bit_01(cadena, linea):
-	return (f"DTE-BIT-01: La bitácora de {cadena} no coincide desde la línea {linea}: una línea se cambió, se borró "
-		"o falta. Informe al técnico y a quien decide en la empresa.")
+	return (
+		f"DTE-BIT-01: La bitácora de {cadena} no coincide desde la línea {linea}: una línea se cambió, se borró "
+		"o falta. Informe al técnico y a quien decide en la empresa."
+	)
 
 
 def msg_verificacion(empresa, rotas):
@@ -103,5 +158,7 @@ def msg_verificacion(empresa, rotas):
 
 
 def msg_bit_02(empresa, dia, error):
-	return (f"DTE-BIT-02: El resumen diario de integridad de {empresa} del {dia:%d/%m/%Y} no se pudo enviar en "
-		f"todo el día ({str(error)[:200]}). Revise la cuenta de correo de salida de la empresa.")
+	return (
+		f"DTE-BIT-02: El resumen diario de integridad de {empresa} del {dia:%d/%m/%Y} no se pudo enviar en "
+		f"todo el día ({str(error)[:200]}). Revise la cuenta de correo de salida de la empresa."
+	)

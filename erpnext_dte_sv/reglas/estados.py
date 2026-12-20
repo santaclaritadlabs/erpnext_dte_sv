@@ -1,7 +1,13 @@
 """Estados del registro DTE y nombres que varios módulos comparan: se definen aquí una sola vez."""
 
 PENDIENTE, TRANSMITIENDO, CONTINGENCIA, PROCESADO, RECHAZADO, DESCARTADO = (
-	"Pendiente", "Transmitiendo", "Contingencia", "Procesado", "Rechazado", "Descartado")
+	"Pendiente",
+	"Transmitiendo",
+	"Contingencia",
+	"Procesado",
+	"Rechazado",
+	"Descartado",
+)
 # En el orden en que los muestra el resumen diario.
 ESTADOS = (PROCESADO, RECHAZADO, CONTINGENCIA, TRANSMITIENDO, PENDIENTE, DESCARTADO)
 

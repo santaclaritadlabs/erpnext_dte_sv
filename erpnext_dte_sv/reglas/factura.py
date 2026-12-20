@@ -75,7 +75,6 @@ def error_punto_de_venta_de_la_caja(pdv, pdv_de_la_caja, caja, codigo_pdv_de_la_
 	return f"Este documento es de la caja «{caja}», que emite con el punto de venta {codigo_pdv_de_la_caja}."
 
 
-
 def error_inactivo(que, codigo, activo):
 	"""que: «El establecimiento» o «El punto de venta»."""
 	if not codigo or activo:
@@ -88,9 +87,9 @@ def error_al_cancelar(estado_del_dte):
 	factura cuyo DTE el MH no tiene: en camino se espera, y con sello o entregado en contingencia se invalida."""
 	return {
 		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la "
-			"respuesta o pide a un administrador DTE que lo consulte en el MH.",
+		"respuesta o pide a un administrador DTE que lo consulte en el MH.",
 		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. "
-			"No se cancela: cuando tenga sello del MH, se invalida.",
+		"No se cancela: cuando tenga sello del MH, se invalida.",
 		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
 	}.get(estado_del_dte)
 
@@ -102,7 +101,10 @@ FUERA_DE_TOLERANCIA = "DTE-FECHA-02"
 def en_el_cierre_de_caja(estado_del_dte, motivo_espera=None):
 	"""Qué hace una venta con el cierre de caja: lo bloquea si su DTE está rechazado o pendiente fuera de la tolerancia
 	de fecha (nadie lo emitirá sin corregir la venta); solo avisa si todavía espera al MH; None si no afecta."""
-	if estado_del_dte == estados.RECHAZADO or (estado_del_dte, motivo_espera) == (estados.PENDIENTE, FUERA_DE_TOLERANCIA):
+	if estado_del_dte == estados.RECHAZADO or (estado_del_dte, motivo_espera) == (
+		estados.PENDIENTE,
+		FUERA_DE_TOLERANCIA,
+	):
 		return BLOQUEA_EL_CIERRE
 	if estado_del_dte in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA):
 		return ESPERA_AL_MH
@@ -110,6 +112,8 @@ def en_el_cierre_de_caja(estado_del_dte, motivo_espera=None):
 
 
 def msg_caja_05(ventas):
-	return ("DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
+	return (
+		"DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
 		f"{', '.join(ventas)}. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a "
-		"registrarla. Después cierra la caja.")
+		"registrarla. Después cierra la caja."
+	)

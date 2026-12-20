@@ -54,7 +54,16 @@ TIPO_AUTOMATICO = 1
 TIPO_OTRO = 5
 MAX_MOTIVO = 500
 # NCT 9, cuadros 4 y 5: tipos de DTE que admiten contingencia (además del Evento de Retorno, que llega en otra parte).
-ADMITEN = {"01": "FE", "03": "CCFE", "04": "NRE", "05": "NCE", "06": "NDE", "07": "CRE", "11": "FEXE", "14": "FSEE"}
+ADMITEN = {
+	"01": "FE",
+	"03": "CCFE",
+	"04": "NRE",
+	"05": "NCE",
+	"06": "NDE",
+	"07": "CRE",
+	"11": "FEXE",
+	"14": "FSEE",
+}
 
 # Estados del registro Contingencia DTE, del más grave al más leve después de Activa.
 ACTIVA = "Activa"
@@ -75,8 +84,12 @@ def tiempo_hasta_contingencia(espera):
 
 def campos(tipo, motivo):
 	"""Los cuatro campos de un DTE en contingencia (Anexo IV): motivoContin solo con el tipo 5."""
-	return {"tipoModelo": MODELO_DIFERIDO, "tipoOperacion": TRANSMISION_POR_CONTINGENCIA, "tipoContingencia": int(tipo),
-		"motivoContin": motivo if int(tipo) == TIPO_OTRO else None}
+	return {
+		"tipoModelo": MODELO_DIFERIDO,
+		"tipoOperacion": TRANSMISION_POR_CONTINGENCIA,
+		"tipoContingencia": int(tipo),
+		"motivoContin": motivo if int(tipo) == TIPO_OTRO else None,
+	}
 
 
 def regenerado(documento, tipo, motivo):
@@ -89,7 +102,7 @@ def error_contingencia_manual(tipo, motivo, hasta, ahora):
 	"""Texto del error del cuadro «Iniciar contingencia», o None."""
 	try:
 		tipo = int(tipo)
-	except (TypeError, ValueError):
+	except TypeError, ValueError:
 		return "Elige el tipo de contingencia."
 	if tipo not in TIPOS:
 		return "Elige el tipo de contingencia."
@@ -160,25 +173,41 @@ def agrupar(dtes):
 	grupos = {}
 	for pdv, _, codigo in sorted(dtes):  # por punto de venta y, dentro de cada uno, por emisión y código
 		grupos.setdefault(pdv, []).append(codigo)
-	return [(pdv, cods[i:i + MAX_POR_EVENTO]) for pdv, cods in grupos.items() for i in range(0, len(cods), MAX_POR_EVENTO)]
+	return [
+		(pdv, cods[i : i + MAX_POR_EVENTO])
+		for pdv, cods in grupos.items()
+		for i in range(0, len(cods), MAX_POR_EVENTO)
+	]
 
 
 def lotes(codigos):
 	"""Partes de hasta 100, en el orden recibido (fecha y hora de emisión y número de control)."""
-	return [codigos[i:i + MAX_POR_LOTE] for i in range(0, len(codigos), MAX_POR_LOTE)]
+	return [codigos[i : i + MAX_POR_LOTE] for i in range(0, len(codigos), MAX_POR_LOTE)]
 
 
 def evento(ambiente, codigo, transmision, emisor, detalle, inicio, fin, tipo, motivo):
 	"""El JSON del Evento de Contingencia. emisor: nit, nombre, responsable (nombre, tipo, número),
 	tipoEstablecimiento, codEstableMH, codPuntoVentaMH, telefono, correo. detalle: [(tipo de DTE, código)]."""
 	return {
-		"identificacion": {"version": VERSION_EVENTO, "ambiente": ambiente, "codigoGeneracion": codigo,
-			"fTransmision": transmision.strftime("%Y-%m-%d"), "hTransmision": transmision.strftime("%H:%M:%S")},
+		"identificacion": {
+			"version": VERSION_EVENTO,
+			"ambiente": ambiente,
+			"codigoGeneracion": codigo,
+			"fTransmision": transmision.strftime("%Y-%m-%d"),
+			"hTransmision": transmision.strftime("%H:%M:%S"),
+		},
 		"emisor": emisor,
-		"detalleDTE": [{"noItem": i, "tipoDoc": t, "codigoGeneracion": c} for i, (t, c) in enumerate(detalle, 1)],
-		"motivo": {"fInicio": inicio.strftime("%Y-%m-%d"), "fFin": fin.strftime("%Y-%m-%d"),
-			"hInicio": inicio.strftime("%H:%M:%S"), "hFin": fin.strftime("%H:%M:%S"), "tipoContingencia": int(tipo),
-			"motivoContingencia": motivo if int(tipo) == TIPO_OTRO else None},
+		"detalleDTE": [
+			{"noItem": i, "tipoDoc": t, "codigoGeneracion": c} for i, (t, c) in enumerate(detalle, 1)
+		],
+		"motivo": {
+			"fInicio": inicio.strftime("%Y-%m-%d"),
+			"fFin": fin.strftime("%Y-%m-%d"),
+			"hInicio": inicio.strftime("%H:%M:%S"),
+			"hFin": fin.strftime("%H:%M:%S"),
+			"tipoContingencia": int(tipo),
+			"motivoContingencia": motivo if int(tipo) == TIPO_OTRO else None,
+		},
 	}
 
 
@@ -193,14 +222,21 @@ def _validador():
 
 def problemas_evento(documento):
 	"""[(ruta, problema)] del evento contra contingencia-schema-v4.json."""
-	return [(".".join(map(str, e.absolute_path)), e.message)
-		for e in sorted(_validador().iter_errors(documento), key=lambda e: list(map(str, e.absolute_path)))]
+	return [
+		(".".join(map(str, e.absolute_path)), e.message)
+		for e in sorted(_validador().iter_errors(documento), key=lambda e: list(map(str, e.absolute_path)))
+	]
 
 
 RECIBIDO, RECHAZADO, SIN_RESPUESTA = "Recibido", "Rechazado", "Sin respuesta"
 # Estados de un Lote DTE y resultado de un DTE que la consulta del lote no trajo.
 LOTE_ENVIADO, LOTE_RECIBIDO, LOTE_SIN_RESPUESTA, LOTE_RECHAZADO, LOTE_CONSULTADO = (
-	"Enviado", "Recibido por el MH", "Envío sin respuesta", "Rechazado completo", "Consultado")
+	"Enviado",
+	"Recibido por el MH",
+	"Envío sin respuesta",
+	"Rechazado completo",
+	"Consultado",
+)
 SIN_RESULTADO = "Sin resultado"
 
 
@@ -219,7 +255,9 @@ def clasificar_evento(http, cuerpo):
 def ya_lo_tenia(cuerpo, codigo_evento):
 	"""PMH-20: reenviar un evento ya recibido se rechaza citando el código del propio evento. Entonces el MH ya lo tiene."""
 	textos = [cuerpo.get("mensaje"), *(cuerpo.get("observaciones") or [])] if isinstance(cuerpo, dict) else []
-	return any(isinstance(t, str) and "YA EXISTE" in t.upper() and codigo_evento.upper() in t.upper() for t in textos)
+	return any(
+		isinstance(t, str) and "YA EXISTE" in t.upper() and codigo_evento.upper() in t.upper() for t in textos
+	)
 
 
 def observaciones_evento(cuerpo):
@@ -229,7 +267,13 @@ def observaciones_evento(cuerpo):
 
 
 def cuerpo_lote(ambiente, id_envio, nit, documentos):
-	return {"ambiente": ambiente, "idEnvio": id_envio, "version": VERSION_LOTE, "nitEmisor": nit, "documentos": documentos}
+	return {
+		"ambiente": ambiente,
+		"idEnvio": id_envio,
+		"version": VERSION_LOTE,
+		"nitEmisor": nit,
+		"documentos": documentos,
+	}
 
 
 def clasificar_lote(http, cuerpo):
@@ -275,8 +319,12 @@ def plazos(evento_hasta, eventos, evento_de):
 	eventos: (nombre, estado, corregir_hasta, lotes_hasta) de cada Evento de Contingencia; evento_de: {DTE: su evento o
 	None}. Un evento sellado tiene el plazo de sus lotes y uno rechazado el de su corrección; a sus DTE ya no les
 	aplica el plazo para informar el evento, que queda para los DTE sin evento o con el evento sin respuesta."""
-	con_plazo_propio = {nombre for nombre, estado, _, _ in eventos if estado in (estados.PROCESADO, estados.RECHAZADO)}
-	lista = [("evento", "el evento", evento_hasta, [d for d, e in evento_de.items() if e not in con_plazo_propio])]
+	con_plazo_propio = {
+		nombre for nombre, estado, _, _ in eventos if estado in (estados.PROCESADO, estados.RECHAZADO)
+	}
+	lista = [
+		("evento", "el evento", evento_hasta, [d for d, e in evento_de.items() if e not in con_plazo_propio])
+	]
 	for nombre, estado, corregir_hasta, lotes_hasta in eventos:
 		suyos = [d for d, e in evento_de.items() if e == nombre]
 		if estado == estados.RECHAZADO:
@@ -351,17 +399,25 @@ def situacion_contingencia(estado, inicio, manual=False, rechazados=0):
 	causa = "la inició una persona" if manual else "el MH no responde"
 	textos = {
 		ACTIVA: f"Activa desde el {fecha(inicio)}: {causa}. Las ventas se siguen facturando y se entregan sin "
-			f"sello. El conector prueba la conexión cada {minutos} minutos.",
+		f"sello. El conector prueba la conexión cada {minutos} minutos.",
 		ESPERANDO_INFORME: "La contingencia terminó y duró más de tres días: presente el informe técnico al MH y pulse "
-			"«Confirmar informe presentado». El plazo de 24 horas del evento sigue corriendo.",
+		"«Confirmar informe presentado». El plazo de 24 horas del evento sigue corriendo.",
 		ENVIANDO: "Se está informando al MH: consulta previa, eventos, lotes y resultados. No hace falta hacer nada.",
 		EVENTO_RECHAZADO: "El MH rechazó un evento: corrija el dato que indica y pulse «Enviar de nuevo el evento» antes "
-			"de 24 horas.",
+		"de 24 horas.",
 		DETENIDA: "Venció un plazo y la transmisión se detuvo: justifique el atraso ante el MH, pida una prórroga y "
-			"regístrela con «Registrar prórroga».",
-		CERRADA: "Todos los DTE de esta contingencia tienen resultado del MH." + (
-			(" 1 fue rechazado: atiéndalo" if rechazados == 1 else f" {rechazados} fueron rechazados: atiéndalos")
-			+ " según el aviso DTE-CONT-06." if rechazados else ""),
+		"regístrela con «Registrar prórroga».",
+		CERRADA: "Todos los DTE de esta contingencia tienen resultado del MH."
+		+ (
+			(
+				" 1 fue rechazado: atiéndalo"
+				if rechazados == 1
+				else f" {rechazados} fueron rechazados: atiéndalos"
+			)
+			+ " según el aviso DTE-CONT-06."
+			if rechazados
+			else ""
+		),
 	}
 	return textos[estado]
 
@@ -371,74 +427,100 @@ SITUACION_DTE = {
 	INFORMADO: "Emitido en contingencia, sin sello. Ya se informó al MH; falta enviarlo en un lote.",
 	EN_LOTE: "Emitido en contingencia, sin sello. Se envió al MH en un lote; se espera su resultado.",
 }
-NOTA_SIN_SELLO = ("Este DTE se emitió en contingencia, porque no fue posible transmitirlo al Ministerio de Hacienda en este "
-	"momento. Todavía no tiene sello de recepción. Cuando lo tenga, le enviaremos la versión con sello.")
+NOTA_SIN_SELLO = (
+	"Este DTE se emitió en contingencia, porque no fue posible transmitirlo al Ministerio de Hacienda en este "
+	"momento. Todavía no tiene sello de recepción. Cuando lo tenga, le enviaremos la versión con sello."
+)
 
 
 def nota_con_sello(fecha_sin_sello):
-	return (f"Este es el DTE con sello de recepción del Ministerio de Hacienda que le enviamos sin sello el "
-		f"{fecha_sin_sello:%d/%m/%Y}. Reemplaza al anterior.")
+	return (
+		f"Este es el DTE con sello de recepción del Ministerio de Hacienda que le enviamos sin sello el "
+		f"{fecha_sin_sello:%d/%m/%Y}. Reemplaza al anterior."
+	)
 
 
-NOTA_ORIGINAL_VALIDO = ("Este es el DTE con sello de recepción del Ministerio de Hacienda. Le enviamos antes una versión "
-	"emitida en contingencia; vale esta, que es la que recibió el Ministerio.")
+NOTA_ORIGINAL_VALIDO = (
+	"Este es el DTE con sello de recepción del Ministerio de Hacienda. Le enviamos antes una versión "
+	"emitida en contingencia; vale esta, que es la que recibió el Ministerio."
+)
 
 
 def msg_cont_01(nombre, inicio, tipo, quien=None):
 	tipo_texto = f"«{tipo} · {TIPOS[int(tipo)]}»"
 	if quien:
-		return (f"DTE-CONT-01: {quien} inició a las {inicio:%H:%M} del {inicio:%d/%m/%Y} la contingencia {nombre} con tipo "
-			f"{tipo_texto}. Las ventas se siguen facturando y se entregan sin sello.")
-	return (f"DTE-CONT-01: El MH no responde desde las {inicio:%H:%M} del {inicio:%d/%m/%Y}. Se inició la contingencia "
-		f"{nombre} con tipo {tipo_texto}. Las ventas se siguen facturando y se entregan sin sello.")
+		return (
+			f"DTE-CONT-01: {quien} inició a las {inicio:%H:%M} del {inicio:%d/%m/%Y} la contingencia {nombre} con tipo "
+			f"{tipo_texto}. Las ventas se siguen facturando y se entregan sin sello."
+		)
+	return (
+		f"DTE-CONT-01: El MH no responde desde las {inicio:%H:%M} del {inicio:%d/%m/%Y}. Se inició la contingencia "
+		f"{nombre} con tipo {tipo_texto}. Las ventas se siguen facturando y se entregan sin sello."
+	)
 
 
 def msg_cont_02(nombre):
-	return (f"DTE-CONT-02: La contingencia {nombre} cumple 72 horas. Antes de transmitir el evento, la empresa debe "
+	return (
+		f"DTE-CONT-02: La contingencia {nombre} cumple 72 horas. Antes de transmitir el evento, la empresa debe "
 		"presentar al MH un Informe Técnico de Contingencia con las causas, por qué no se superó, el plan de acción y las "
-		"medidas de control (NCT 13.2.1.1). El formato «Informe de contingencia» del registro sirve de base.")
+		"medidas de control (NCT 13.2.1.1). El formato «Informe de contingencia» del registro sirve de base."
+	)
 
 
 def msg_cont_03(nombre, evento, observaciones, hasta):
-	return (f"DTE-CONT-03: El MH rechazó el evento {evento} de la contingencia {nombre}: {'; '.join(observaciones)}. "
-		f"Corrija el dato y pulse «Enviar de nuevo el evento» antes del {fecha(hasta)}.")
+	return (
+		f"DTE-CONT-03: El MH rechazó el evento {evento} de la contingencia {nombre}: {'; '.join(observaciones)}. "
+		f"Corrija el dato y pulse «Enviar de nuevo el evento» antes del {fecha(hasta)}."
+	)
 
 
 def msg_cont_04(nombre, que, hasta):
-	return (f"DTE-CONT-04: Faltan menos de 6 horas para el plazo de {que} de la contingencia {nombre} "
-		f"(vence el {fecha(hasta)}). Resuelva lo que detiene la transmisión.")
+	return (
+		f"DTE-CONT-04: Faltan menos de 6 horas para el plazo de {que} de la contingencia {nombre} "
+		f"(vence el {fecha(hasta)}). Resuelva lo que detiene la transmisión."
+	)
 
 
 def msg_cont_05(nombre, que):
-	return (f"DTE-CONT-05: Venció el plazo para transmitir {que} de la contingencia {nombre}. La empresa debe justificar "
+	return (
+		f"DTE-CONT-05: Venció el plazo para transmitir {que} de la contingencia {nombre}. La empresa debe justificar "
 		"el atraso por escrito ante el MH y pedir una prórroga. Cuando la tenga, regístrela con «Registrar prórroga» y el "
-		"conector reanudará la transmisión.")
+		"conector reanudará la transmisión."
+	)
 
 
 def msg_cont_06(codigo, numero, motivo):
-	return (f"DTE-CONT-06: El MH rechazó en el lote el DTE {numero or codigo} emitido en contingencia: {motivo}. No se "
+	return (
+		f"DTE-CONT-06: El MH rechazó en el lote el DTE {numero or codigo} emitido en contingencia: {motivo}. No se "
 		"corrige con el mismo código. Cancele y corrija la factura, que crea un DTE nuevo, y avise al cliente. Si la caja "
 		"de esa venta ya cerró: cancele el cierre de caja, cancele y corrija la factura, valide la corregida y cierre la "
-		"caja de nuevo. Revise el ajuste contable, que hace la propia cancelación.")
+		"caja de nuevo. Revise el ajuste contable, que hace la propia cancelación."
+	)
 
 
 def msg_cont_07(codigo):
-	return (f"DTE-CONT-07: La consulta previa encontró sellado el envío original del DTE {codigo}. Vale el original; se "
-		"envió al cliente la versión con sello.")
+	return (
+		f"DTE-CONT-07: La consulta previa encontró sellado el envío original del DTE {codigo}. Vale el original; se "
+		"envió al cliente la versión con sello."
+	)
 
 
 def msg_cont_08(nombre):
-	return (f"DTE-CONT-08: El MH responde. Si la causa de la contingencia {nombre} pasó, pulse «Terminar contingencia».")
+	return f"DTE-CONT-08: El MH responde. Si la causa de la contingencia {nombre} pasó, pulse «Terminar contingencia»."
 
 
 def msg_cont_09(establecimientos):
-	return ("DTE-CONT-09: Estos establecimientos no tienen responsable, que el Evento de Contingencia exige: "
-		f"{', '.join(establecimientos)}. Complete el responsable; el conector reintenta en la siguiente revisión.")
+	return (
+		"DTE-CONT-09: Estos establecimientos no tienen responsable, que el Evento de Contingencia exige: "
+		f"{', '.join(establecimientos)}. Complete el responsable; el conector reintenta en la siguiente revisión."
+	)
 
 
 def msg_cont_10(lote, motivo):
-	return (f"DTE-CONT-10: El MH rechazó completo el lote {lote}: {motivo}. Es un error del conector. Revise el error y "
-		"pulse «Enviar lotes pendientes» en la contingencia.")
+	return (
+		f"DTE-CONT-10: El MH rechazó completo el lote {lote}: {motivo}. Es un error del conector. Revise el error y "
+		"pulse «Enviar lotes pendientes» en la contingencia."
+	)
 
 
 def msg_cont_11(nombre):
@@ -447,10 +529,13 @@ def msg_cont_11(nombre):
 
 def msg_cont_12(ultima):
 	cuando = f"desde el {fecha(ultima)}" if ultima else "nunca"
-	return (f"DTE-CONT-12: La revisión periódica no corre {cuando} y hay una contingencia abierta: nadie prueba la "
-		"conexión con el MH ni vigila los plazos. Revise que el programador de Frappe esté activo.")
+	return (
+		f"DTE-CONT-12: La revisión periódica no corre {cuando} y hay una contingencia abierta: nadie prueba la "
+		"conexión con el MH ni vigila los plazos. Revise que el programador de Frappe esté activo."
+	)
 
 
 def msg_json_01_evento(problemas):
 	return "DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: " + "; ".join(
-		f"{r}: {p}" for r, p in problemas[:5])
+		f"{r}: {p}" for r, p in problemas[:5]
+	)

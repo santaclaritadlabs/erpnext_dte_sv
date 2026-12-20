@@ -15,7 +15,9 @@ from erpnext_dte_sv.reglas import factura, fe, formatos
 def validar_empresa(doc, method=None):
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(formatos.error_nit_de_emisor(doc.tax_id, frappe.db.exists("Emisor DTE", doc.name)))
-	certificados = frappe.db.get_value("Emisor DTE", doc.name, ["certificado_cargado", "certificado_cargado_produccion"])
+	certificados = frappe.db.get_value(
+		"Emisor DTE", doc.name, ["certificado_cargado", "certificado_cargado_produccion"]
+	)
 	antes = doc.get_doc_before_save()
 	# el mismo NIT escrito con o sin guiones no es un cambio
 	cambiado = bool(antes) and formatos.solo_digitos(antes.tax_id) != formatos.solo_digitos(doc.tax_id)
@@ -25,9 +27,14 @@ def validar_empresa(doc, method=None):
 
 
 def antes_de_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
-	datos.error(conf.error_fusionar_empresas(
-		fusionar, anterior, nuevo, frappe.db.exists("Emisor DTE", anterior) or frappe.db.exists("Emisor DTE", nuevo)
-	))
+	datos.error(
+		conf.error_fusionar_empresas(
+			fusionar,
+			anterior,
+			nuevo,
+			frappe.db.exists("Emisor DTE", anterior) or frappe.db.exists("Emisor DTE", nuevo),
+		)
+	)
 
 
 def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=False):
@@ -37,16 +44,24 @@ def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=F
 		return
 	renombrar = {"force": True, "ignore_permissions": True, "show_alert": False}
 	rename_doc(doctype="Emisor DTE", old=anterior, new=nuevo, **renombrar)
-	for nombre in frappe.get_all("Correlativo DTE", filters={"empresa": nuevo, "establecimiento": ["is", "not set"]},
-		pluck="name"):
-		rename_doc(doctype="Correlativo DTE", old=nombre, new=corr.nombre_tras_renombrar(nombre, anterior, nuevo), **renombrar)
+	for nombre in frappe.get_all(
+		"Correlativo DTE", filters={"empresa": nuevo, "establecimiento": ["is", "not set"]}, pluck="name"
+	):
+		rename_doc(
+			doctype="Correlativo DTE",
+			old=nombre,
+			new=corr.nombre_tras_renombrar(nombre, anterior, nuevo),
+			**renombrar,
+		)
 
 
 def validar_cliente(doc, method=None):
 	if doc.is_new() and not doc.get("dte_tipo_documento_identificacion"):
 		doc.dte_tipo_documento_identificacion = formatos.tipo_documento_propuesto(doc.customer_type)
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
-	datos.error(formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id))
+	datos.error(
+		formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id)
+	)
 
 
 def validar_direccion(doc, method=None):
@@ -54,13 +69,20 @@ def validar_direccion(doc, method=None):
 	if doc.get("dte_distrito"):
 		distrito = frappe.get_cached_doc("Distrito MH", doc.dte_distrito)
 		doc.dte_municipio = doc.dte_municipio or distrito.padre
-		datos.error(conf.error_jerarquia(
-			distrito.nombre, distrito.padre, frappe.db.get_value("Municipio MH", distrito.padre, "nombre"), doc.dte_municipio
-		))
+		datos.error(
+			conf.error_jerarquia(
+				distrito.nombre,
+				distrito.padre,
+				frappe.db.get_value("Municipio MH", distrito.padre, "nombre"),
+				doc.dte_municipio,
+			)
+		)
 	if doc.get("dte_municipio"):
 		municipio = frappe.get_cached_doc("Municipio MH", doc.dte_municipio)
 		doc.dte_departamento = doc.dte_departamento or municipio.padre
-		datos.error(conf.error_municipio_de_otro_departamento(municipio.nombre, municipio.padre, doc.dte_departamento))
+		datos.error(
+			conf.error_municipio_de_otro_departamento(municipio.nombre, municipio.padre, doc.dte_departamento)
+		)
 
 
 def proponer_tipo_de_item(doc, method=None):
@@ -71,7 +93,9 @@ def proponer_tipo_de_item(doc, method=None):
 def tipos_configurados():
 	"""Tipos de DTE que emite algún emisor del sitio: los que se ofrecen como tipo habitual del cliente. Sin permiso
 	propio: lo lee quien edita un cliente y solo devuelve códigos de tipo de DTE."""
-	return frappe.get_all("Tipo DTE Emisor", filters={"parenttype": "Emisor DTE"}, pluck="tipo_documento", distinct=True)
+	return frappe.get_all(
+		"Tipo DTE Emisor", filters={"parenttype": "Emisor DTE"}, pluck="tipo_documento", distinct=True
+	)
 
 
 # --- Ventas de caja sin DTE ---
@@ -79,10 +103,15 @@ def tipos_configurados():
 
 def validar_perfil_de_caja(doc, method=None):
 	"""DTE-CAJA-02: no se crea una caja de una empresa que no emite desde el documento de las ventas de caja."""
-	datos.error(conf.error_caja_02(
-		doc.company, datos.emisor_activo(doc.company), datos.doc_ventas_caja(), datos.filas(doc.company),
-		datos.tecnicos(),
-	))
+	datos.error(
+		conf.error_caja_02(
+			doc.company,
+			datos.emisor_activo(doc.company),
+			datos.doc_ventas_caja(),
+			datos.filas(doc.company),
+			datos.tecnicos(),
+		)
+	)
 
 
 def validar_pos_settings(doc, method=None):
@@ -96,8 +125,16 @@ def validar_pos_settings(doc, method=None):
 
 
 @frappe.whitelist()
-def valores_propuestos(doctype, company, customer=None, pos_profile=None, posting_date=None, due_date=None,
-	is_return=0, is_consolidated=0):
+def valores_propuestos(
+	doctype,
+	company,
+	customer=None,
+	pos_profile=None,
+	posting_date=None,
+	due_date=None,
+	is_return=0,
+	is_consolidated=0,
+):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos."""
 	frappe.has_permission(doctype, "create", throw=True)
 	sujeta = factura.sujeta(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0))
@@ -114,13 +151,17 @@ def _propuestos(doctype, company, customer, pos_profile, posting_date, due_date)
 	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
 	del_perfil = datos.punto_de_venta_del_perfil(pos_profile)
 	pdv = factura.punto_de_venta_propuesto(
-		del_perfil, datos.punto_de_venta_del_usuario(company, frappe.session.user), datos.puntos_de_venta_activos(company)
+		del_perfil,
+		datos.punto_de_venta_del_usuario(company, frappe.session.user),
+		datos.puntos_de_venta_activos(company),
 	)
 	return {
 		"dte_tipo_dte": factura.tipo_propuesto(habitual, datos.habilitados(company, doctype)),
 		"dte_punto_venta": pdv,
 		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
-		"dte_condicion_operacion": factura.condicion_propuesta(getdate(posting_date), due_date and getdate(due_date)),
+		"dte_condicion_operacion": factura.condicion_propuesta(
+			getdate(posting_date), due_date and getdate(due_date)
+		),
 		"punto_de_venta_fijo": bool(del_perfil),
 	}
 
@@ -133,7 +174,9 @@ def validar_documento(doc, method=None):
 			doc.set(campo, None)
 	if not datos.aplica(doc):
 		return
-	propuestos = _propuestos(doc.doctype, doc.company, doc.customer, doc.pos_profile, doc.posting_date, doc.due_date)
+	propuestos = _propuestos(
+		doc.doctype, doc.company, doc.customer, doc.pos_profile, doc.posting_date, doc.due_date
+	)
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
@@ -142,28 +185,52 @@ def validar_documento(doc, method=None):
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = fe.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
 
-	datos.error(factura.error_tipo_no_habilitado(
-		doc.company, doc.dte_tipo_dte, doc.doctype, datos.habilitados(doc.company, doc.doctype)
-	))
-	est = frappe.db.get_value(
-		"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
-	) or {}
-	datos.error(factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company))
+	datos.error(
+		factura.error_tipo_no_habilitado(
+			doc.company, doc.dte_tipo_dte, doc.doctype, datos.habilitados(doc.company, doc.doctype)
+		)
+	)
+	est = (
+		frappe.db.get_value(
+			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
+		)
+		or {}
+	)
+	datos.error(
+		factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company)
+	)
 	datos.error(factura.error_inactivo("El establecimiento", est.get("codigo_mh"), est.get("activo")))
-	pdv = frappe.db.get_value(
-		"Punto de Venta DTE", doc.dte_punto_venta,
-		["establecimiento", "codigo_mh", "activo", "impresion_dte", "maximo_items_ticket"], as_dict=True,
-	) or {}
-	datos.error(fe.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items)))
+	pdv = (
+		frappe.db.get_value(
+			"Punto de Venta DTE",
+			doc.dte_punto_venta,
+			["establecimiento", "codigo_mh", "activo", "impresion_dte", "maximo_items_ticket"],
+			as_dict=True,
+		)
+		or {}
+	)
+	datos.error(
+		fe.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
+	)
 	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
-	datos.error(factura.error_punto_de_venta_de_otro_establecimiento(
-		doc.dte_punto_venta, pdv.get("establecimiento"), doc.dte_establecimiento, pdv.get("codigo_mh"), est.get("codigo_mh")
-	))
+	datos.error(
+		factura.error_punto_de_venta_de_otro_establecimiento(
+			doc.dte_punto_venta,
+			pdv.get("establecimiento"),
+			doc.dte_establecimiento,
+			pdv.get("codigo_mh"),
+			est.get("codigo_mh"),
+		)
+	)
 	del_perfil = datos.punto_de_venta_del_perfil(doc.pos_profile)
-	datos.error(factura.error_punto_de_venta_de_la_caja(
-		doc.dte_punto_venta, del_perfil, doc.pos_profile,
-		del_perfil and frappe.db.get_value("Punto de Venta DTE", del_perfil, "codigo_mh"),
-	))
+	datos.error(
+		factura.error_punto_de_venta_de_la_caja(
+			doc.dte_punto_venta,
+			del_perfil,
+			doc.pos_profile,
+			del_perfil and frappe.db.get_value("Punto de Venta DTE", del_perfil, "codigo_mh"),
+		)
+	)
 
 
 @frappe.whitelist()
@@ -171,8 +238,12 @@ def tope_de_items(pos_profile):
 	"""Tope de ítems por venta de la caja, para que la pantalla de punto de venta no agregue más; 0 sin tope de ticket."""
 	frappe.has_permission("POS Profile", "read", pos_profile, throw=True)
 	pdv = datos.punto_de_venta_del_perfil(pos_profile)
-	v = pdv and frappe.db.get_value("Punto de Venta DTE", pdv, ["impresion_dte", "maximo_items_ticket"], as_dict=True)
-	return fe.tope_de_items(v.impresion_dte, v.maximo_items_ticket) if v and v.impresion_dte == fe.TICKET else 0
+	v = pdv and frappe.db.get_value(
+		"Punto de Venta DTE", pdv, ["impresion_dte", "maximo_items_ticket"], as_dict=True
+	)
+	return (
+		fe.tope_de_items(v.impresion_dte, v.maximo_items_ticket) if v and v.impresion_dte == fe.TICKET else 0
+	)
 
 
 def antes_de_validar_documento(doc, method=None):
@@ -209,7 +280,13 @@ def _avisar_bloqueo_de_caja(doc, detalle):
 
 	def avisar():
 		asunto = f"[DTE-CAJA-04] Venta de caja bloqueada en {perfil or 'una caja'} de {empresa}"
-		datos.avisar(datos.administradores_y_tecnicos(), asunto, f"{detalle} Usuario en caja: {cajero}.", "Emisor DTE", empresa)
+		datos.avisar(
+			datos.administradores_y_tecnicos(),
+			asunto,
+			f"{detalle} Usuario en caja: {cajero}.",
+			"Emisor DTE",
+			empresa,
+		)
 		frappe.db.commit()
 
 	frappe.db.after_rollback.add(avisar)
@@ -217,7 +294,11 @@ def _avisar_bloqueo_de_caja(doc, detalle):
 
 def validar_plantilla_de_impuestos(doc, method=None):
 	"""«Venta no sujeta» solo en una plantilla que no cobra IVA."""
-	cobra = any(t.tax_rate and frappe.get_cached_value("Account", t.tax_type, "dte_tributo") == fe.TRIBUTO_IVA
-		for t in doc.get("taxes") or [])
+	cobra = any(
+		t.tax_rate and frappe.get_cached_value("Account", t.tax_type, "dte_tributo") == fe.TRIBUTO_IVA
+		for t in doc.get("taxes") or []
+	)
 	if doc.get("dte_no_sujeta") and cobra:
-		frappe.throw("Esta plantilla cobra IVA, así que sus ventas no pueden ser no sujetas. Desmarca la casilla.")
+		frappe.throw(
+			"Esta plantilla cobra IVA, así que sus ventas no pueden ser no sujetas. Desmarca la casilla."
+		)

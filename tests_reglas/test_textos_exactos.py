@@ -35,14 +35,33 @@ HOY = datetime.date(2026, 12, 18)
 
 def completo():
 	"""Gravada con descuento de línea, exenta y no sujeta; descuento de la factura y retención; cobro parcial."""
-	lineas = [l(226, cantidad="2.125", precio="112.47058824", descuento="12.999", codigo="G-1"),
-		l(50, tasa=0, descripcion="  Libro\tde texto "), l(50, tasa=0, no_sujeta=1, tipo=fe.SERVICIO)]
-	d = doc(lineas, condicion="3", descuento=D(20), porcentaje=D("6.06"), agente_retencion=True,
-		cobros=[("01", D(100), "R" * 60)], saldo=D(1), dias=15)
+	lineas = [
+		l(226, cantidad="2.125", precio="112.47058824", descuento="12.999", codigo="G-1"),
+		l(50, tasa=0, descripcion="  Libro\tde texto "),
+		l(50, tasa=0, no_sujeta=1, tipo=fe.SERVICIO),
+	]
+	d = doc(
+		lineas,
+		condicion="3",
+		descuento=D(20),
+		porcentaje=D("6.06"),
+		agente_retencion=True,
+		cobros=[("01", D(100), "R" * 60)],
+		saldo=D(1),
+		dias=15,
+	)
 	d["resumen"]["pagos"][-1]["montoPago"] = d["resumen"]["totalPagar"] - D(100)
-	d["receptor"].update({"tipoDocumento": "13", "numDocumento": "012345678", "nrc": "123", "telefono": "22220000",
-		"codActividad": "62010", "descActividad": "Programación",
-		"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Col. X"}})
+	d["receptor"].update(
+		{
+			"tipoDocumento": "13",
+			"numDocumento": "012345678",
+			"nrc": "123",
+			"telefono": "22220000",
+			"codActividad": "62010",
+			"descActividad": "Programación",
+			"direccion": {"departamento": "06", "municipio": "20", "distrito": "01", "complemento": "Col. X"},
+		}
+	)
 	d["emisor"].update({"codEstable": "E001", "codPuntoVenta": "C2", "nombreComercial": "La Tienda"})
 	d["cuerpoDocumento"][2]["noGravado"] = D(0)
 	return d
@@ -63,7 +82,15 @@ def averiado():
 	c[0]["ivaItem"] += 1
 	c[1]["ivaItem"] = D("0.5")
 	r = d["resumen"]
-	for campo in ("totalNoSuj", "totalExenta", "totalGravada", "subTotalVentas", "totalDescu", "totalIva", "totalPagar"):
+	for campo in (
+		"totalNoSuj",
+		"totalExenta",
+		"totalGravada",
+		"subTotalVentas",
+		"totalDescu",
+		"totalIva",
+		"totalPagar",
+	):
 		r[campo] += 1
 	r["subTotal"] += 2
 	r["montoTotalOperacion"] = D(30000)
@@ -86,37 +113,75 @@ def salidas():
 	s["esquema"] = validacion.esquema(fe.leer(fe.compacto(sin_nombre)))
 	s["mensaje_11"] = validacion.mensaje([("cuerpoDocumento.0.cantidad", f"p{i}") for i in range(11)])
 	s["mensaje_10"] = validacion.mensaje([("emisor.direccion.zzz.yyy", f"p{i}") for i in range(10)])
-	s["etiquetas"] = {r: validacion.etiqueta(r) for r in ("resumen.totalPagar", "cuerpoDocumento.11.ivaItem",
-		"emisor.direccion.zzz.yyy", "receptor.nombre", "zzz")}
+	s["etiquetas"] = {
+		r: validacion.etiqueta(r)
+		for r in (
+			"resumen.totalPagar",
+			"cuerpoDocumento.11.ivaItem",
+			"emisor.direccion.zzz.yyy",
+			"receptor.nombre",
+			"zzz",
+		)
+	}
 
 	a = respuesta.archivo_dte(fe._a_json(d), "a.b.c", "SELLO")
 	s["modelo"] = rg.modelo(a, nombres)
-	minimo = respuesta.archivo_dte(fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30)), "a.b.c", "S")
+	minimo = respuesta.archivo_dte(
+		fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30)), "a.b.c", "S"
+	)
 	minimo["identificacion"]["ambiente"] = "01"
 	minimo["receptor"].update({"correo": None, "tipoDocumento": "36", "numDocumento": "012345678"})
 	minimo["cuerpoDocumento"][0]["noGravado"] = 2
 	minimo["emisor"].update({"nombreComercial": "", "nrc": ""})
 	s["modelo_minimo"] = rg.modelo(minimo, nombres)
-	s["resumen_con_todo"] = rg.resumen({**a["resumen"], "totalNoGravado": 2,
-		"tributos": [{"descripcion": "Turismo", "valor": 3}]})
+	s["resumen_con_todo"] = rg.resumen(
+		{**a["resumen"], "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
+	)
 
 	s["fe"] = {
-		"receptor": fe.receptor({"nombre": "C", "telefono": "123", "correo": "malo", "tipo_documento": "36",
-			"numero": "0614-010190-101-1"}),
+		"receptor": fe.receptor(
+			{
+				"nombre": "C",
+				"telefono": "123",
+				"correo": "malo",
+				"tipo_documento": "36",
+				"numero": "0614-010190-101-1",
+			}
+		),
 		"error_fecha": fe.error_fecha(datetime.date(2026, 12, 17), HOY),
 		"error_moneda": fe.error_moneda("Empresa", "INR"),
 		"error_tipo": fe.error_tipo("03", "el Comprobante de crédito fiscal"),
 		"error_receptor": fe.error_receptor(D("25000.5"), {}, "Cliente X"),
 		"error_agente": fe.error_agente_sin_documento(True, {}, "Cliente X"),
-		"pagos": [fe.error_pagos(c, D(100), D(s_), dias, D(aj)) for c, s_, dias, aj in (
-			("1", 0, 0, "0.5"), ("1", "0.5", 30, 0), ("2", 60, 30, 0), ("3", 0, 30, 0), ("2", "0.5", 0, 0),
-			("2", 100, 0, 0), ("3", "0.5", 1000, 0), ("3", "0.5", 0, 0), ("2", 100, 1000, 0), ("3", "0.5", 30, 0), ("1", 0, 1000, 0))],
-		"impuestos": [fe.error_impuestos(0, None, None), fe.error_impuestos(2, D(13), None),
-			fe.error_impuestos(1, D(15), None), fe.error_impuestos(1, D(13), 3)],
+		"pagos": [
+			fe.error_pagos(c, D(100), D(s_), dias, D(aj))
+			for c, s_, dias, aj in (
+				("1", 0, 0, "0.5"),
+				("1", "0.5", 30, 0),
+				("2", 60, 30, 0),
+				("3", 0, 30, 0),
+				("2", "0.5", 0, 0),
+				("2", 100, 0, 0),
+				("3", "0.5", 1000, 0),
+				("3", "0.5", 0, 0),
+				("2", 100, 1000, 0),
+				("3", "0.5", 30, 0),
+				("1", 0, 1000, 0),
+			)
+		],
+		"impuestos": [
+			fe.error_impuestos(0, None, None),
+			fe.error_impuestos(2, D(13), None),
+			fe.error_impuestos(1, D(15), None),
+			fe.error_impuestos(1, D(13), 3),
+		],
 		"tasa_de_linea": fe.error_tasa_de_linea("Art", D(5)),
 		"cuadre": fe.error_cuadre(D("100.00"), D("1100.02")),
 		"fecha_02": fe.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5)),
-		"credito": [fe.credito_en_palabras(fe.CREDITO, D(1112), 0, 30), fe.credito_en_palabras(fe.OTRO, D(1), D(40), 1)],
+		"credito": [
+			fe.credito_en_palabras(fe.CREDITO, D(1112), 0, 30),
+			fe.credito_en_palabras(fe.OTRO, D(1), D(40), 1),
+		],
 		"letras": [fe.total_en_letras(D("11.99")), fe.total_en_letras(D("21001.01"))],
 		"miles": [fe.miles(D("1234.5")), fe.miles(D("1.5"), 0), fe.miles(D("2.5"), 1)],
 		"cifras": [fe.cifra(D("3")), fe.cifra(D("3"), 2), fe.cifra(D("0.12345678")), fe.cifra(D("1500"))],
@@ -124,65 +189,153 @@ def salidas():
 	}
 	s["respuesta"] = {
 		"hora_01": respuesta.msg_hora_01(25),
-		"situacion": [respuesta.situacion_rechazo(None, datetime.datetime(2026, 12, 19, 15, 20)),
-			respuesta.situacion_rechazo(("texto", None, "e"), datetime.datetime(2026, 12, 19, 15, 20))],
+		"situacion": [
+			respuesta.situacion_rechazo(None, datetime.datetime(2026, 12, 19, 15, 20)),
+			respuesta.situacion_rechazo(("texto", None, "e"), datetime.datetime(2026, 12, 19, 15, 20)),
+		],
 		"observaciones": [
-			respuesta.observaciones({"estado": "RECHAZADO", "codigoMsg": "096", "descripcionMsg": "[receptor.numDocumento] MAL",
-				"observaciones": ["otra", " ", 5]}, validacion.etiqueta),
-			respuesta.observaciones({"estado": "RECHAZADO", "codigoMsg": "020", "descripcionMsg": None,
-				"observaciones": []}, validacion.etiqueta),
-			respuesta.observaciones({"estado": "PROCESADO", "codigoMsg": "002", "descripcionMsg": "AVISO"},
-				validacion.etiqueta),
+			respuesta.observaciones(
+				{
+					"estado": "RECHAZADO",
+					"codigoMsg": "096",
+					"descripcionMsg": "[receptor.numDocumento] MAL",
+					"observaciones": ["otra", " ", 5],
+				},
+				validacion.etiqueta,
+			),
+			respuesta.observaciones(
+				{"estado": "RECHAZADO", "codigoMsg": "020", "descripcionMsg": None, "observaciones": []},
+				validacion.etiqueta,
+			),
+			respuesta.observaciones(
+				{"estado": "PROCESADO", "codigoMsg": "002", "descripcionMsg": "AVISO"}, validacion.etiqueta
+			),
 		],
 	}
 	s["archivo"] = {
 		"errores": {c: archivo.explicar_error(c, "b1") for c in (*archivo.ERRORES_S3, "Otro")},
-		"bloqueo": [archivo.texto_bloqueo(*x) for x in (
-			(None, None, HOY), ("COMPLIANCE", None, HOY), ("COMPLIANCE", datetime.date(2036, 12, 17), HOY),
-			("COMPLIANCE", datetime.date(2036, 12, 18), HOY), ("GOVERNANCE", datetime.date(2037, 1, 1), HOY),
-			("COMPLIANCE", datetime.date(2036, 1, 28), datetime.date(2026, 1, 29)),
-			("COMPLIANCE", datetime.date(2038, 2, 28), datetime.date(2028, 2, 29)))],
+		"bloqueo": [
+			archivo.texto_bloqueo(*x)
+			for x in (
+				(None, None, HOY),
+				("COMPLIANCE", None, HOY),
+				("COMPLIANCE", datetime.date(2036, 12, 17), HOY),
+				("COMPLIANCE", datetime.date(2036, 12, 18), HOY),
+				("GOVERNANCE", datetime.date(2037, 1, 1), HOY),
+				("COMPLIANCE", datetime.date(2036, 1, 28), datetime.date(2026, 1, 29)),
+				("COMPLIANCE", datetime.date(2038, 2, 28), datetime.date(2028, 2, 29)),
+			)
+		],
 		"color": [archivo.error_color(c) for c in ("#2f3338", "#2F333", "#FFFF00", "#767676")],
 		"contraste": [round(archivo.contraste_con_blanco(c), 4) for c in ("#0A0A0A", "#0B0B0B", "#808080")],
 	}
 	ahora = datetime.datetime(2026, 12, 18, 14, 5)
-	s["bitacora"] = [bitacora.msg_bit_03("EMPRESA", datetime.datetime(2026, 12, 10, 6, 0)), bitacora.msg_bit_03("EMPRESA", None)]
+	s["bitacora"] = [
+		bitacora.msg_bit_03("EMPRESA", datetime.datetime(2026, 12, 10, 6, 0)),
+		bitacora.msg_bit_03("EMPRESA", None),
+	]
 	s["contingencia"] = {
-		"situacion": {e: rc.situacion_contingencia(e, ahora) for e in (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO,
-			rc.EVENTO_RECHAZADO, rc.DETENIDA, rc.CERRADA)},
+		"situacion": {
+			e: rc.situacion_contingencia(e, ahora)
+			for e in (
+				rc.ACTIVA,
+				rc.ESPERANDO_INFORME,
+				rc.ENVIANDO,
+				rc.EVENTO_RECHAZADO,
+				rc.DETENIDA,
+				rc.CERRADA,
+			)
+		},
 		"situacion_manual": rc.situacion_contingencia(rc.ACTIVA, ahora, manual=True),
 		"situacion_cerrada_con_rechazos": rc.situacion_contingencia(rc.CERRADA, ahora, rechazados=2),
 		"situacion_dte": rc.SITUACION_DTE,
 		"notas": [rc.NOTA_SIN_SELLO, rc.nota_con_sello(HOY), rc.NOTA_ORIGINAL_VALIDO],
-		"mensajes": [rc.msg_cont_01("CONT-1", ahora, 1), rc.msg_cont_01("CONT-1", ahora, 5, "Ana"), rc.msg_cont_02("CONT-1"),
-			rc.msg_cont_03("CONT-1", "EV", ["a", "b"], ahora), rc.msg_cont_04("CONT-1", "el evento", ahora),
-			rc.msg_cont_05("CONT-1", "el evento"), rc.msg_cont_06("COD", None, "m"), rc.msg_cont_06("COD", "NUM", "m"),
-			rc.msg_cont_07("COD"), rc.msg_cont_08("CONT-1"), rc.msg_cont_09(["E1", "E2"]), rc.msg_cont_10("L", "m"),
-			rc.msg_cont_11("CONT-1"), rc.msg_cont_12(ahora), rc.msg_cont_12(None)],
-		"manual": [rc.error_contingencia_manual(*x) for x in ((None, None, None, ahora), (9, None, None, ahora),
-			(5, None, None, ahora), (5, "  corto  ", None, ahora), (5, "x" * 501, None, ahora), (5, "x" * 10, None, ahora),
-			(2, None, ahora, ahora), (2, None, ahora + datetime.timedelta(minutes=1), ahora))],
-		"responsable": [rc.error_responsable(*x) for x in (("13", None), ("13", " "), ("13", "01234567-8"),
-			("13", "012345678"), ("36", "0614-010100-123-4"), ("36", "06140101001234"), ("03", "A" * 26), ("03", "A" * 25))],
+		"mensajes": [
+			rc.msg_cont_01("CONT-1", ahora, 1),
+			rc.msg_cont_01("CONT-1", ahora, 5, "Ana"),
+			rc.msg_cont_02("CONT-1"),
+			rc.msg_cont_03("CONT-1", "EV", ["a", "b"], ahora),
+			rc.msg_cont_04("CONT-1", "el evento", ahora),
+			rc.msg_cont_05("CONT-1", "el evento"),
+			rc.msg_cont_06("COD", None, "m"),
+			rc.msg_cont_06("COD", "NUM", "m"),
+			rc.msg_cont_07("COD"),
+			rc.msg_cont_08("CONT-1"),
+			rc.msg_cont_09(["E1", "E2"]),
+			rc.msg_cont_10("L", "m"),
+			rc.msg_cont_11("CONT-1"),
+			rc.msg_cont_12(ahora),
+			rc.msg_cont_12(None),
+		],
+		"manual": [
+			rc.error_contingencia_manual(*x)
+			for x in (
+				(None, None, None, ahora),
+				(9, None, None, ahora),
+				(5, None, None, ahora),
+				(5, "  corto  ", None, ahora),
+				(5, "x" * 501, None, ahora),
+				(5, "x" * 10, None, ahora),
+				(2, None, ahora, ahora),
+				(2, None, ahora + datetime.timedelta(minutes=1), ahora),
+			)
+		],
+		"responsable": [
+			rc.error_responsable(*x)
+			for x in (
+				("13", None),
+				("13", " "),
+				("13", "01234567-8"),
+				("13", "012345678"),
+				("36", "0614-010100-123-4"),
+				("36", "06140101001234"),
+				("03", "A" * 26),
+				("03", "A" * 25),
+			)
+		],
 		"numero": [rc.numero_responsable(x) for x in ("  P 123  ", None)],
-		"agrupar": rc.agrupar([("P2", ahora, "C"), ("P1", ahora, "B"), ("P1", ahora - datetime.timedelta(1), "Z"),
-			("P1", ahora, "A")]),
-		"evento": [rc.ya_lo_tenia({"mensaje": "Ya existe envento para codigo generacion: ab-1"}, "AB-1"),
+		"agrupar": rc.agrupar(
+			[
+				("P2", ahora, "C"),
+				("P1", ahora, "B"),
+				("P1", ahora - datetime.timedelta(1), "Z"),
+				("P1", ahora, "A"),
+			]
+		),
+		"evento": [
+			rc.ya_lo_tenia({"mensaje": "Ya existe envento para codigo generacion: ab-1"}, "AB-1"),
 			rc.ya_lo_tenia({"mensaje": "Ya existe", "observaciones": ["otro AB-2"]}, "AB-1"),
-			rc.observaciones_evento({"mensaje": "M", "observaciones": [" ", "O", 3]}), rc.observaciones_evento("texto")],
+			rc.observaciones_evento({"mensaje": "M", "observaciones": [" ", "O", 3]}),
+			rc.observaciones_evento("texto"),
+		],
 	}
 	s["mensajes"] = {
-		"rg_01": rg.msg_rg_01("COD", "m" * 301), "ent_01": rg.msg_ent_01("COD", "a@b.c", "m"),
-		"bit_01": bitacora.msg_bit_01("EMPRESA", 7), "bit_02": bitacora.msg_bit_02("EMPRESA", HOY, "e" * 201),
-		"verificacion": [bitacora.msg_verificacion("EMPRESA", ["EMPRESA: desde la línea 7", "x"]),
-			bitacora.msg_verificacion("EMPRESA", [])],
-		"tx_01": respuesta.msg_tx_01("COD", "s"), "tx_02": respuesta.msg_tx_02("COD", "m", ahora),
-		"arch": [archivo.msg_arch_01(3, "EMPRESA"), archivo.msg_arch_02("a.json", "COD"), archivo.msg_arch_02_bitacora("clave"),
-			archivo.msg_arch_03("a.json", "COD")],
-		"json_01": [rc.msg_json_01_evento([(f"r{i}", "p") for i in range(6)]), fe.SIN_COPIA_AL_EMITIR, fe.SIN_COPIA_AL_VALIDAR,
-			fe.SIN_CUENTA_DE_RETENCION, fe.IVA_SOBRE_EL_NETO],
+		"rg_01": rg.msg_rg_01("COD", "m" * 301),
+		"ent_01": rg.msg_ent_01("COD", "a@b.c", "m"),
+		"bit_01": bitacora.msg_bit_01("EMPRESA", 7),
+		"bit_02": bitacora.msg_bit_02("EMPRESA", HOY, "e" * 201),
+		"verificacion": [
+			bitacora.msg_verificacion("EMPRESA", ["EMPRESA: desde la línea 7", "x"]),
+			bitacora.msg_verificacion("EMPRESA", []),
+		],
+		"tx_01": respuesta.msg_tx_01("COD", "s"),
+		"tx_02": respuesta.msg_tx_02("COD", "m", ahora),
+		"arch": [
+			archivo.msg_arch_01(3, "EMPRESA"),
+			archivo.msg_arch_02("a.json", "COD"),
+			archivo.msg_arch_02_bitacora("clave"),
+			archivo.msg_arch_03("a.json", "COD"),
+		],
+		"json_01": [
+			rc.msg_json_01_evento([(f"r{i}", "p") for i in range(6)]),
+			fe.SIN_COPIA_AL_EMITIR,
+			fe.SIN_COPIA_AL_VALIDAR,
+			fe.SIN_CUENTA_DE_RETENCION,
+			fe.IVA_SOBRE_EL_NETO,
+		],
 		"cancelar": {e: factura.error_al_cancelar(e) for e in estados.ESTADOS},
-		"caja_05": factura.msg_caja_05(["A", "B"]), "emisor_07": configuracion.MSG_EMISOR_07,
+		"caja_05": factura.msg_caja_05(["A", "B"]),
+		"emisor_07": configuracion.MSG_EMISOR_07,
 	}
 	return s
 
@@ -194,7 +347,9 @@ def _a_texto(obj):
 def test_salidas_exactas():
 	obtenido = _a_texto(salidas())
 	if os.environ.get("ACTUALIZAR"):
-		ESPERADO.write_text(json.dumps(obtenido, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+		ESPERADO.write_text(
+			json.dumps(obtenido, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+		)
 	esperado = json.loads(ESPERADO.read_text(encoding="utf-8"))
 	for clave in esperado:
 		assert obtenido[clave] == esperado[clave], clave
@@ -243,12 +398,28 @@ def test_base_y_condicion_en_bordes():
 
 
 def test_armar_pasa_descuento_porcentaje_y_saldo():
-	d = doc([l(113)], descuento=D("11.30"), descuento_con_iva=False, porcentaje=D(10), condicion="3", saldo=D(5), dias=3)
+	d = doc(
+		[l(113)],
+		descuento=D("11.30"),
+		descuento_con_iva=False,
+		porcentaje=D(10),
+		condicion="3",
+		saldo=D(5),
+		dias=3,
+	)
 	r = d["resumen"]
 	assert (r["descuGravada"], r["porcentajeDescuento"]) == (D("12.77"), D("10.00"))
 	assert r["pagos"][-1]["montoPago"] == D("5.00")
-	sin = fe.armar({"identificacion": d["identificacion"], "emisor": {}, "receptor": {}, "lineas": [l(1)],
-		"iva_incluido": True, "condicion": "3"})
+	sin = fe.armar(
+		{
+			"identificacion": d["identificacion"],
+			"emisor": {},
+			"receptor": {},
+			"lineas": [l(1)],
+			"iva_incluido": True,
+			"condicion": "3",
+		}
+	)
 	assert sin["resumen"]["pagos"][-1]["montoPago"] == 0
 	assert sin["resumen"]["descuGravada"] == 0 and sin["resumen"]["porcentajeDescuento"] == D("0.00")
 

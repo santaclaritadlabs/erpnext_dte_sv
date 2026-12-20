@@ -24,9 +24,13 @@ def test_alcance():
 	assert co.establecimiento_de_la_serie(CENTRALIZADO, "SC-M001") == ""
 	assert co.establecimiento_de_la_serie(POR_ESTABLECIMIENTO, "SC-M001") == "SC-M001"
 	assert co.error_alcance(CENTRALIZADO, "") is None
-	assert co.error_alcance(CENTRALIZADO, "SC-M001").startswith("La empresa numera sus DTE con una sola serie")
+	assert co.error_alcance(CENTRALIZADO, "SC-M001").startswith(
+		"La empresa numera sus DTE con una sola serie"
+	)
 	assert co.error_alcance(POR_ESTABLECIMIENTO, "SC-M001") is None
-	assert co.error_alcance(POR_ESTABLECIMIENTO, "").startswith("La empresa numera sus DTE por establecimiento")
+	assert co.error_alcance(POR_ESTABLECIMIENTO, "").startswith(
+		"La empresa numera sus DTE por establecimiento"
+	)
 
 
 def test_limite_y_punto_de_partida():
@@ -36,7 +40,10 @@ def test_limite_y_punto_de_partida():
 	assert co.LIMITE == 999_999_999_999_999
 	assert co.error_punto_de_partida(0) is None
 	assert co.error_punto_de_partida(co.LIMITE - 1) is None
-	assert co.error_punto_de_partida(co.LIMITE) == "El último número usado debe estar entre 0 y 999 999 999 999 998."
+	assert (
+		co.error_punto_de_partida(co.LIMITE)
+		== "El último número usado debe estar entre 0 y 999 999 999 999 998."
+	)
 	assert co.error_punto_de_partida(-1) is not None
 
 
@@ -64,7 +71,10 @@ def test_sujeta_y_aplica():
 
 
 def test_inactivo():
-	assert fa.error_inactivo("El punto de venta", "P001", 0) == "El punto de venta P001 está inactivo. Elige otro."
+	assert (
+		fa.error_inactivo("El punto de venta", "P001", 0)
+		== "El punto de venta P001 está inactivo. Elige otro."
+	)
 	assert fa.error_inactivo("El establecimiento", "M001", 1) is None
 	assert fa.error_inactivo("El establecimiento", None, 0) is None
 
@@ -76,7 +86,9 @@ def test_nombre_tras_renombrar():
 
 def test_correccion_del_punto_de_partida():
 	assert co.error_correccion(0) is None
-	assert co.error_correccion(1) == "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+	assert (
+		co.error_correccion(1) == "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+	)
 
 
 def test_tipo_propuesto():
@@ -102,7 +114,12 @@ def test_condicion_propuesta():
 
 
 def test_falta_campo():
-	completos = {"dte_tipo_dte": "01", "dte_establecimiento": "E", "dte_punto_venta": "P", "dte_condicion_operacion": "1"}
+	completos = {
+		"dte_tipo_dte": "01",
+		"dte_establecimiento": "E",
+		"dte_punto_venta": "P",
+		"dte_condicion_operacion": "1",
+	}
 	assert fa.error_falta_campo(completos) is None
 	assert fa.error_falta_campo({**completos, "dte_punto_venta": ""}) == (
 		"Falta el punto de venta. Elige uno en la sección Facturación electrónica (MH)."
@@ -120,7 +137,10 @@ def test_coherencia():
 	assert fa.error_tipo_no_habilitado("X", "01", "Sales Invoice", ["01"]) is None
 	assert fa.error_tipo_no_habilitado("X", "", "Sales Invoice", ["01"]) is None
 	assert fa.error_establecimiento_de_otra_empresa("M001", "A", "A") is None
-	assert fa.error_establecimiento_de_otra_empresa("M001", "B", "A") == "El establecimiento M001 no es de la empresa A."
+	assert (
+		fa.error_establecimiento_de_otra_empresa("M001", "B", "A")
+		== "El establecimiento M001 no es de la empresa A."
+	)
 	assert fa.error_establecimiento_de_otra_empresa(None, None, "A") is None
 	assert fa.error_punto_de_venta_de_otro_establecimiento("p", "e2", "e1", "P002", "M001") == (
 		"El punto de venta P002 no pertenece al establecimiento M001."

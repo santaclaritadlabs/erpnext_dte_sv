@@ -11,11 +11,19 @@ H = datetime.timedelta(hours=1)
 
 
 def test_plazos_de_una_contingencia():
-	eventos = [("EV-S", "Procesado", None, AHORA + 3 * H), ("EV-R", "Rechazado", AHORA + H, None),
-		("EV-T", "Transmitiendo", None, None)]
+	eventos = [
+		("EV-S", "Procesado", None, AHORA + 3 * H),
+		("EV-R", "Rechazado", AHORA + H, None),
+		("EV-T", "Transmitiendo", None, None),
+	]
 	evento_de = {"D1": "EV-S", "D2": "EV-R", "D3": "EV-T", "D4": None}
 	assert rc.plazos(AHORA + 2 * H, eventos, evento_de) == [
-		("evento", "el evento", AHORA + 2 * H, ["D3", "D4"]),  # sin evento, o con el evento todavía sin respuesta
+		(
+			"evento",
+			"el evento",
+			AHORA + 2 * H,
+			["D3", "D4"],
+		),  # sin evento, o con el evento todavía sin respuesta
 		("lotes-EV-S", "los lotes del evento EV-S", AHORA + 3 * H, ["D1"]),
 		("corregir-EV-R", "el evento corregido EV-R", AHORA + H, ["D2"]),
 	]
@@ -23,16 +31,31 @@ def test_plazos_de_una_contingencia():
 
 
 def test_la_correccion_conserva_el_codigo():
-	rechazado = {"tipo_dte": "01", "establecimiento": "M001", "punto_de_venta": "P001", "ano": 2026,
-		"corregir_hasta": AHORA, "codigo_msg": "020", "descripcion_msg": "[resumen.totalPagar] CALCULO INCORRECTO"}
+	rechazado = {
+		"tipo_dte": "01",
+		"establecimiento": "M001",
+		"punto_de_venta": "P001",
+		"ano": 2026,
+		"corregir_hasta": AHORA,
+		"codigo_msg": "020",
+		"descripcion_msg": "[resumen.totalPagar] CALCULO INCORRECTO",
+	}
 	correccion = {"tipo_dte": "01", "establecimiento": "M001", "punto_de_venta": "P001", "ano": 2026}
 	assert respuesta.conserva_codigo(rechazado, correccion, AHORA)  # el límite cuenta
 	assert not respuesta.conserva_codigo(rechazado, correccion, AHORA + datetime.timedelta(seconds=1))
 	assert not respuesta.conserva_codigo({**rechazado, "corregir_hasta": None}, correccion, AHORA)
-	for campo, otro in (("tipo_dte", "03"), ("establecimiento", "M002"), ("punto_de_venta", "P002"), ("ano", 2027)):
+	for campo, otro in (
+		("tipo_dte", "03"),
+		("establecimiento", "M002"),
+		("punto_de_venta", "P002"),
+		("ano", 2027),
+	):
 		assert not respuesta.conserva_codigo(rechazado, {**correccion, campo: otro}, AHORA), campo
 	assert not respuesta.conserva_codigo({**rechazado, "codigo_msg": "004"}, correccion, AHORA)
-	ya_existe = {**rechazado, "descripcion_msg": "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"}
+	ya_existe = {
+		**rechazado,
+		"descripcion_msg": "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR",
+	}
 	assert not respuesta.conserva_codigo(ya_existe, correccion, AHORA)
 
 
@@ -48,7 +71,10 @@ def test_efecto_de_una_venta_en_el_cierre_de_caja():
 
 def test_destinatarios_del_resumen():
 	error = configuracion.error_destinatarios_del_resumen
-	assert error(1, []) == "Agrega al menos un destinatario con su correo para enviar el resumen diario de integridad."
+	assert (
+		error(1, [])
+		== "Agrega al menos un destinatario con su correo para enviar el resumen diario de integridad."
+	)
 	assert error(1, [{"correo": ""}]) is not None
 	assert error(1, [{"correo": "a@b.c"}]) is None
 	assert error(0, []) is None
