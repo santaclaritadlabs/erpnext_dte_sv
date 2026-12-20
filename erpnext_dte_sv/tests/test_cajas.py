@@ -1,4 +1,4 @@
-"""Ventas de caja sin DTE: los siete casos de la simulación de ESP-005 y la prueba de compatibilidad CMP-01."""
+"""Ventas de caja sin DTE: los casos de la simulación de ESP-005 y la prueba de compatibilidad CMP-01."""
 
 import frappe
 
@@ -35,81 +35,44 @@ def _abrir_caja(perfil):
 
 class TestVentasDeCajaSinDTE(PruebaDTE):
 	def test_caso_1_configuracion_inicial(self):
-		_sitio_guarda_ventas_de_caja_como(PI)
-		_perfil()
-		from erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte import filas_propuestas
+		from erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte import tipos_propuestos
 
-		# lo normal: el emisor nuevo ya trae las dos filas y no ve el bloqueo
-		self.assertEqual([f["doctype_origen"] for f in filas_propuestas()], [SI, PI])
-		with self.assertRaises(frappe.ValidationError) as cm:
-			emisor(filas=(("01", SI),))
-		self.assertEqual(
-			mensaje(cm),
-			"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de punto de venta. "
-			"Agrega en Tipos de DTE la fila «01 · Factura desde factura de punto de venta».",
-		)
-		emisor(filas=(("01", SI), ("01", PI)))
+		_perfil()
+		# lo normal: el emisor nuevo ya trae la factura y no ve el bloqueo
+		self.assertEqual(tipos_propuestos(), [{"tipo_documento": "01"}])
+		# sin la factura: con esta versión solo se llega sin tipos, que se bloquea antes que DTE-CAJA-01
+		self.assertError("Agrega al menos un tipo de DTE", emisor, tipos=())
+		emisor()
 
 	def test_caso_2_cajas_creadas_despues(self):
-		emisor(filas=(("01", SI),))
-		_sitio_guarda_ventas_de_caja_como(PI)
+		emisor()
+		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})  # sin la factura, por consola
 		with self.assertRaises(frappe.ValidationError) as cm:
 			_perfil()
-		self.assertTrue(
-			mensaje(cm).startswith(
-				f"[DTE-CAJA-02] La empresa {EMPRESA} emite DTE pero no desde factura de punto de venta"
-			)
+		self.assertEqual(
+			mensaje(cm),
+			f"[DTE-CAJA-02] La empresa {EMPRESA} emite DTE pero no tiene habilitada la factura (01), que necesitan "
+			f"las ventas de caja. Pide al técnico (System Manager: {', '.join(datos.tecnicos())}) que la agregue en "
+			f"el Emisor DTE de {EMPRESA} antes de crear cajas.",
 		)
 
-	def test_caso_3_y_5_cambio_de_pos_settings_tambien_por_api(self):
-		frappe.get_doc("User", "test@example.com").add_roles("Administrador DTE")
-		emisor(filas=(("01", SI),))
+	def test_caso_3_cambio_de_pos_settings_no_pide_nada(self):
+		emisor()
 		_perfil()
-		for guardar in (
-			lambda d: d.save(),
-			lambda d: frappe.client.set_value("POS Settings", "POS Settings", "invoice_type", PI),
-		):
+		for doctype in (PI, SI):
 			ajustes = frappe.get_single("POS Settings")
-			ajustes.invoice_type = PI
-			with self.assertRaises(frappe.ValidationError) as cm:
-				guardar(ajustes)
-			self.assertEqual(
-				mensaje(cm),
-				f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}. Pide al técnico "
-				f"(System Manager: {', '.join(datos.tecnicos())}) que agregue «01 · Factura desde factura de punto de "
-				"venta» en sus Emisor DTE y vuelve a intentarlo.",
-			)
-		# con las dos filas a la vez, el cambio se guarda sin ventana sin servicio
-		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": PI})
-		em.save()
-		ajustes = frappe.get_single("POS Settings")
-		ajustes.invoice_type = PI
-		ajustes.save()
+			ajustes.invoice_type = doctype
+			ajustes.save()  # el conector sigue POS Settings: nada que repetir en el Emisor DTE
+			self.assertEqual(datos.habilitados(EMPRESA, doctype), ["01"])
 
-	def test_caso_3_en_el_otro_sentido(self):
-		_sitio_guarda_ventas_de_caja_como(PI)
-		emisor(filas=(("01", PI),))
-		_perfil()
-		ajustes = frappe.get_single("POS Settings")
-		ajustes.invoice_type = SI
-		with self.assertRaises(frappe.ValidationError) as cm:
-			ajustes.save()
-		self.assertTrue(
-			mensaje(cm).startswith(
-				f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {EMPRESA}."
-			)
-		)
-		self.assertIn("«01 · Factura desde factura de venta»", mensaje(cm))
-
-	def test_caso_4_venta_bloqueada_si_se_desalinea_por_fuera(self):
+	def test_caso_4_venta_bloqueada_si_se_quita_la_factura_por_fuera(self):
 		from erpnext.accounts.doctype.pos_invoice.test_pos_invoice import create_pos_invoice
 
 		_sitio_guarda_ventas_de_caja_como(PI)
 		perfil = _perfil()
-		emisor(filas=(("01", SI), ("01", PI)))
-		punto_de_venta(establecimiento(), pos_profile=perfil.name)
-		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA, "doctype_origen": PI})  # por consola
+		emisor()
+		pdv = punto_de_venta(establecimiento(), pos_profile=perfil.name)
+		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})  # por consola
 		_abrir_caja(perfil)
 		venta = create_pos_invoice(pos_profile=perfil.name, rate=100, do_not_submit=1)
 		venta.append("payments", {"mode_of_payment": "Cash", "account": "Cash - _TC", "amount": 100})
@@ -118,7 +81,31 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 			venta.submit()
 		self.assertIn("[DTE-CAJA-04] No se puede completar esta venta", mensaje(cm))
 		self.assertIn(
-			f"Detalle: la empresa {EMPRESA} no emite DTE desde factura de punto de venta.", mensaje(cm)
+			f"Detalle: en la empresa {EMPRESA}, el punto de venta {pdv.titulo} no puede emitir la factura (01).",
+			mensaje(cm),
+		)
+
+	def test_caso_8_caja_con_tipos_limitados(self):
+		emisor()
+		perfil = _perfil()
+		pdv = punto_de_venta(establecimiento(), pos_profile=perfil.name)
+		pdv.append("tipos_dte", {"tipo_documento": "01"})
+		pdv.save()  # una caja limitada a la factura
+		self.assertEqual(datos.tipos_del_punto_de_venta(pdv.name), ["01"])
+		# un tipo que el emisor no tiene no se acepta; DTE-CAJA-06 lo prueban las reglas, porque esta versión
+		# solo emite la factura y no se puede armar una caja limitada a otro tipo
+		pdv.tipos_dte = []
+		pdv.append("tipos_dte", {"tipo_documento": "03"})
+		self.assertError(f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal.", pdv.save)
+		# el emisor no deja quitar un tipo que el punto de venta tiene en su lista
+		pdv.reload()
+		em = frappe.get_doc("Emisor DTE", EMPRESA)
+		em.tipos_dte = []
+		self.assertError("Agrega al menos un tipo de DTE", em.save)
+		em.activo = 0
+		em.confirmar_cambio = 1
+		self.assertError(
+			f"El punto de venta {pdv.titulo} emite facturas. Quítalo primero de sus Tipos de DTE.", em.save
 		)
 
 	def test_caso_4_aviso_a_los_administradores(self):
@@ -168,7 +155,7 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 class TestCMP01CierreDeCaja(PruebaDTE):
 	"""CMP-01 (crítica): cierre de caja real con el sitio en factura de punto de venta."""
 
-	def _cerrar_caja(self, filas):
+	def _cerrar_caja(self, tipos_de_la_caja):
 		from erpnext.accounts.doctype.mode_of_payment.test_mode_of_payment import (
 			set_default_account_for_mode_of_payment,
 		)
@@ -185,12 +172,15 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 		set_default_account_for_mode_of_payment(
 			frappe.get_doc("Mode of Payment", "Bank Draft"), EMPRESA, "_Test Bank - _TC"
 		)
-		emisor(filas=filas)
+		emisor()
 		est = establecimiento(direccion=direccion().name)
 		try:
 			usuario, perfil = init_user_and_profile()
 			frappe.set_user("Administrator")
 			pdv = punto_de_venta(est, pos_profile=perfil.name)
+			for tipo in tipos_de_la_caja:
+				pdv.append("tipos_dte", {"tipo_documento": tipo})
+			pdv.save()
 			frappe.set_user(usuario.name)
 			apertura = create_opening_entry(perfil, usuario.name)
 
@@ -236,8 +226,8 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 		self.assertTrue(frappe.db.exists("POS Invoice Merge Log", {"consolidated_invoice": consolidada.name}))
 		self.assertTrue(frappe.db.exists("POS Invoice Merge Log", {"consolidated_credit_note": nota.name}))
 
-	def test_emisor_desde_factura_de_venta_y_de_punto_de_venta(self):
-		self._cerrar_caja((("01", SI), ("01", PI)))
+	def test_caja_sin_limite_de_tipos(self):
+		self._cerrar_caja(())
 
-	def test_emisor_solo_desde_factura_de_punto_de_venta(self):
-		self._cerrar_caja((("01", PI),))
+	def test_caja_limitada_a_la_factura(self):
+		self._cerrar_caja(("01",))

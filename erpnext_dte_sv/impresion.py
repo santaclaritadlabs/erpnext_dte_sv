@@ -16,6 +16,7 @@ import erpnext_dte_sv
 from erpnext_dte_sv import bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
 from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
+from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
@@ -135,6 +136,16 @@ def valores(empresa=None):
 		(
 			"Valores fijos del JSON",
 			[(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in fe.FIJOS.items()],
+		),
+		(
+			"Documento de origen",
+			[
+				*(
+					(f"{tipo} · {conf.plural(tipo)}", ", ".join(conf.documento(d) for d in docs))
+					for tipo, docs in conf.ORIGENES.items()
+				),
+				("Ventas de caja de este sitio (POS Settings)", conf.documento(datos.doc_ventas_caja())),
+			],
 		),
 		(
 			"Impuestos",

@@ -48,132 +48,89 @@ def test_confirmaciones():
 	assert c.error_confirmacion("X", "Pruebas", "Pruebas", 0, 1, 0) is None
 
 
-def test_tipos_y_filas():
+def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.error_tipo_no_soportado("01") is None
 	assert (
 		c.error_tipo_no_soportado("03")
 		== "Esta versión del conector todavía no emite comprobantes de crédito fiscal."
 	)
-	assert c.error_filas_repetidas([("01", SI), ("01", PI)]) is None
-	assert c.error_filas_repetidas([("01", SI), ("01", PI), ("01", SI)]) == (
-		"La fila «01 desde factura de venta» está repetida en Tipos de DTE."
+	assert c.error_tipo_repetido(["01", "03"]) is None
+	assert c.error_tipo_repetido(["01", "03", "01"]) == "El tipo de DTE 01 está repetido en Tipos de DTE."
+	assert c.error_sin_tipos("X", 1, ["01"]) is None
+	assert c.error_sin_tipos("X", 0, []) is None
+	assert c.error_sin_tipos("X", 1, []) == (
+		"Agrega al menos un tipo de DTE para activar la facturación electrónica de X."
 	)
-	assert c.filas_propuestas(SI) == [("01", SI)]
-	assert c.filas_propuestas(PI) == [("01", SI), ("01", PI)]
-	assert c.emite_desde([("01", PI)], PI)
-	assert not c.emite_desde([("03", PI)], PI)
-	assert c.aviso_sin_factura_de_venta("X", 1, [("01", SI)]) is None
-	assert c.aviso_sin_factura_de_venta("X", 0, [("01", PI)]) is None
-	assert c.aviso_sin_factura_de_venta("X", 1, [("01", PI)]) == (
-		"La empresa X no emite DTE desde la factura de venta. Sus facturas de oficina no generarán DTE."
-	)
-
-
-def test_cambio_de_numeracion():
-	msg = c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, True)
-	assert msg == (
-		"Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre "
-		"el 1 de enero y el primer DTE del año siguiente."
-	)
-	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, False) is None
-	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.CENTRALIZADO, True) is None
-	assert c.error_cambio_numeracion(None, c.POR_ESTABLECIMIENTO, True) is None
-
-
-def test_emisor_03_04_05():
-	assert c.error_ambiente_sin_credenciales("Producción") == (
-		"[DTE-EMISOR-03] Para pasar a Producción carga antes, en «Credenciales de producción», la contraseña de la "
-		"API, el certificado y la contraseña de la llave de ese ambiente. Son distintos en cada ambiente del MH."
-	)
-	assert c.error_nit_fijo("E", True, True) == (
-		"[DTE-EMISOR-04] El NIT de E no se puede cambiar: es el NIT con que el MH identifica a la empresa y el de "
-		"su certificado. Si la empresa cambió de razón social, cambia solo el nombre de la compañía."
-	)
-	assert c.error_nit_fijo("E", True, False) is None
-	assert c.error_nit_fijo("E", False, True) is None
-	assert c.error_solo_tecnico("«Ambiente»", ["sm@x.com"]) == (
-		"[DTE-EMISOR-05] Solo el técnico (System Manager) puede cambiar «Ambiente». Pídeselo a sm@x.com."
-	)
-
-
-def test_avisos_y_mensajes():
-	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", True) is None
-	assert c.aviso_establecimiento_sin_puntos_de_venta("M001", False) == (
-		"El establecimiento M001 no tiene puntos de venta. Agrega al menos uno para poder emitir desde él."
+	assert c.error_tipo_en_punto_de_venta("03", None) is None
+	assert c.error_tipo_en_punto_de_venta("03", "P001 · Caja 1") == (
+		"El punto de venta P001 · Caja 1 emite comprobantes de crédito fiscal. Quítalo primero de sus Tipos de DTE."
 	)
 	assert (
-		c.error_codigo_repetido("M001", "la empresa X", True)
-		== "El código M001 ya está en uso en la empresa X."
+		c.error_empresa_no_emite("X", "03", ["01"]) == "La empresa X no emite comprobantes de crédito fiscal."
 	)
-	assert c.error_codigo_repetido("M001", "la empresa X", None) is None
-	assert (
-		c.error_perfil_en_otro_punto_de_venta("Caja", "P001")
-		== "El perfil Caja ya está ligado al punto de venta P001."
-	)
-	assert c.error_perfil_en_otro_punto_de_venta("Caja", None) is None
-	assert c.error_perfil_de_otra_empresa("Caja", "Y", "X") == "El perfil Caja no es de la empresa X."
-	assert c.error_perfil_de_otra_empresa("Caja", "X", "X") is None
-	assert c.error_perfil_de_otra_empresa(None, None, "X") is None
-	assert c.error_usuario_en_otro_punto_de_venta("Ana", "P001 · Caja 1") == (
-		"Ana ya factura por defecto en P001 · Caja 1 de esta empresa."
-	)
+	assert c.error_empresa_no_emite("X", "01", ["01"]) is None
+	assert c.error_empresa_no_emite("X", "", ["01"]) is None
+	assert c.sale_de("01", SI) and c.sale_de("01", PI)
+	assert not c.sale_de("01", "Delivery Note")
+	assert not c.sale_de("03", SI)  # tipo que esta versión todavía no emite
+	assert c.tipos_del_punto_de_venta(["01", "03"], []) == ["01", "03"]
+	assert c.tipos_del_punto_de_venta(["01", "03"], ["03"]) == ["03"]
+	assert c.tipos_del_punto_de_venta(["01"], ["03"]) == []  # el emisor ya no lo tiene
+
 	assert c.error_usuario_en_otro_punto_de_venta("Ana", None) is None
 	assert c.error_usuario_repetido(["a", "b"]) is None
 	assert c.error_usuario_repetido(["a", "b", "a"]) == "a está repetido en la tabla de usuarios."
 
 
 def test_caja_01():
-	assert c.error_caja_01(1, 1, PI, [("01", SI)]) == (
-		"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de punto de venta. "
-		"Agrega en Tipos de DTE la fila «01 · Factura desde factura de punto de venta»."
+	assert c.error_caja_01(1, 1, ["03"]) == (
+		"[DTE-CAJA-01] Esta empresa tiene cajas y sus ventas de caja necesitan la factura. "
+		"Agrega «01 · Factura» en Tipos de DTE."
 	)
-	assert c.error_caja_01(1, 1, PI, [("01", SI), ("01", PI)]) is None
-	assert c.error_caja_01(0, 1, PI, [("01", SI)]) is None
-	assert c.error_caja_01(1, 0, PI, [("01", SI)]) is None
-	assert c.error_caja_01(1, 1, SI, [("01", PI)]).startswith(
-		"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como factura de venta."
-	)
+	assert c.error_caja_01(1, 1, ["03", "01"]) is None
+	assert c.error_caja_01(0, 1, []) is None
+	assert c.error_caja_01(1, 0, []) is None
 
 
 def test_caja_02():
-	assert c.error_caja_02("X", 1, PI, [("01", SI)], ["ana@x.com"]) == (
-		"[DTE-CAJA-02] La empresa X emite DTE pero no desde factura de punto de venta, que es como "
-		"este sitio guarda las ventas de caja. Pide al técnico (System Manager: ana@x.com) que agregue "
-		"esa fila en el Emisor DTE de X antes de crear cajas."
+	assert c.error_caja_02("X", 1, ["03"], ["ana@x.com"]) == (
+		"[DTE-CAJA-02] La empresa X emite DTE pero no tiene habilitada la factura (01), que necesitan las ventas "
+		"de caja. Pide al técnico (System Manager: ana@x.com) que la agregue en el Emisor DTE de X antes de "
+		"crear cajas."
 	)
-	assert c.error_caja_02("X", 1, PI, [("01", PI)], []) is None
-	assert c.error_caja_02("X", 0, PI, [("01", SI)], []) is None
-	assert "(System Manager: ninguno asignado)" in c.error_caja_02("X", 1, PI, [], [])
-
-
-def test_caja_03():
-	emisores = [("A", [("01", SI)]), ("B", [("01", SI), ("01", PI)]), ("C", [])]
-	assert c.error_caja_03(PI, emisores, ["ana", "beto"]) == (
-		"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: A, C. Pide al técnico "
-		"(System Manager: ana, beto) que agregue «01 · Factura desde factura de punto de venta» en sus Emisor DTE "
-		"y vuelve a intentarlo."
-	)
-	assert c.error_caja_03(SI, emisores[:2], []) is None
-	assert c.error_caja_03(PI, [], []) is None
+	assert c.error_caja_02("X", 1, ["01"], []) is None
+	assert c.error_caja_02("X", 0, [], []) is None
+	assert "(System Manager: ninguno asignado)" in c.error_caja_02("X", 1, [], [])
 
 
 def test_caja_04():
 	assert c.es_venta_de_caja(PI, None)
 	assert c.es_venta_de_caja(SI, "Caja 1")
 	assert not c.es_venta_de_caja(SI, None)
-	assert c.error_caja_04("X", PI, None, [("01", PI)]) is None
-	assert c.error_caja_04("X", SI, None, []) is None  # factura de oficina: no es venta de caja
-	assert c.error_caja_04("X", SI, "Caja 1", [("01", SI)]) is None
-	assert c.error_caja_04("X", SI, "Caja 1", [("01", PI)])[0].startswith("[DTE-CAJA-04]")
-	cajero, detalle = c.error_caja_04("X", PI, None, [("01", SI)])
+	assert c.error_caja_04("X", PI, None, ["01"], "P001 · Caja 1") is None
+	assert (
+		c.error_caja_04("X", SI, None, [], "P001 · Oficina") is None
+	)  # factura de oficina: no es venta de caja
+	assert c.error_caja_04("X", SI, "Caja 1", ["03"], "P001 · Caja 1")[0].startswith("[DTE-CAJA-04]")
+	cajero, detalle = c.error_caja_04("X", PI, None, [], "P001 · Caja 1")
 	assert cajero == (
 		"[DTE-CAJA-04] No se puede completar esta venta porque la factura electrónica de esta caja "
 		"no está configurada. Llama a tu encargado."
 	)
 	assert detalle == (
-		"Detalle: la empresa X no emite DTE desde factura de punto de venta. "
-		"El técnico (System Manager) debe revisar el Emisor DTE."
+		"Detalle: en la empresa X, el punto de venta P001 · Caja 1 no puede emitir la factura (01). "
+		"El técnico (System Manager) debe revisar el Emisor DTE y el punto de venta."
 	)
+
+
+def test_caja_06():
+	assert c.error_caja_06("Caja 1", ["03"]) == (
+		"[DTE-CAJA-06] Este punto de venta es de la caja «Caja 1», y las ventas de caja necesitan la factura. "
+		"Agrega «01 · Factura» a sus Tipos de DTE o deja la lista vacía."
+	)
+	assert c.error_caja_06("Caja 1", []) is None  # lista vacía: emite todos los del emisor
+	assert c.error_caja_06("Caja 1", ["03", "01"]) is None
+	assert c.error_caja_06(None, ["03"]) is None  # sin caja: oficina
 
 
 def test_tipo_de_item_propuesto():

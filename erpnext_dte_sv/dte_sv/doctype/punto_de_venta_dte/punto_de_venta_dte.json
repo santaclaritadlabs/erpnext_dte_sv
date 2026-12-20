@@ -11,6 +11,7 @@
   "codigo_mh",
   "codigo_interno",
   "pos_profile",
+  "tipos_dte",
   "activo",
   "seccion_impresion",
   "impresion_dte",
@@ -82,6 +83,13 @@
    "fieldtype": "Link",
    "label": "Perfil de punto de venta",
    "options": "POS Profile"
+  },
+  {
+   "description": "Déjala vacía para emitir todos los tipos de la empresa. Elige tipos solo si este punto de venta debe emitir menos.",
+   "fieldname": "tipos_dte",
+   "fieldtype": "Table MultiSelect",
+   "label": "Tipos de DTE que emite",
+   "options": "Tipo DTE Emisor"
   },
   {
    "default": "1",
@@ -193,7 +201,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-20 23:59:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Punto de Venta DTE",

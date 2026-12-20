@@ -54,6 +54,13 @@ class TestValoresPropuestos(PruebaDTE):
 			(p3.name, est.name, True),
 		)
 
+	def test_el_punto_de_venta_elegido_limita_los_tipos(self):
+		_, est, _ = configurado()
+		p2 = punto_de_venta(est, "P002", tipos_dte=[{"tipo_documento": "01"}])
+		self.assertEqual(_propuestos(doctype=PI)["habilitados"], ["01"])  # la factura sale también de la caja
+		v = _propuestos(punto_de_venta=p2.name)
+		self.assertEqual((v["dte_punto_venta"], v["habilitados"]), (p2.name, ["01"]))
+
 	def test_condicion_segun_vencimiento(self):
 		configurado()
 		self.assertEqual(_propuestos()["dte_condicion_operacion"], "1")
@@ -106,7 +113,7 @@ class TestValidarDocumento(PruebaDTE):
 			si.insert()
 		self.assertEqual(
 			mensaje(cm),
-			f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal desde la factura de venta.",
+			f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal.",
 		)
 
 	def test_devolucion_no_exige_los_campos(self):
@@ -121,16 +128,6 @@ class TestValidarDocumento(PruebaDTE):
 		nota.insert()
 		nota.submit()
 		self.assertFalse(nota.dte_punto_venta)
-
-
-class TestEmisorSoloDeCaja(PruebaDTE):
-	def test_la_factura_de_oficina_no_lleva_la_seccion(self):
-		configurado(filas=(("01", PI),))
-		self.assertEqual(_propuestos(), {"aplica": False})
-		si = factura()
-		si.insert()
-		self.assertFalse(si.dte_tipo_dte or si.dte_establecimiento or si.dte_punto_venta)
-		si.submit()
 
 
 class TestInactivosYBorrado(PruebaDTE):

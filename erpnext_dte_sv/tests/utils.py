@@ -27,7 +27,7 @@ def datos_mh(empresa=EMPRESA):
 	return f"{IVA} - {abbr}"
 
 
-def emisor(empresa=EMPRESA, filas=(("01", SI),), **kw):
+def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 	# El MH solo acepta USD (DTE-FE-02): las empresas de prueba de ERPNext llevan INR.
 	frappe.db.set_value(
 		"Company",
@@ -47,7 +47,7 @@ def emisor(empresa=EMPRESA, filas=(("01", SI),), **kw):
 		{
 			"doctype": "Emisor DTE",
 			"empresa": empresa,
-			"tipos_dte": [{"tipo_documento": t, "doctype_origen": d} for t, d in filas],
+			"tipos_dte": [{"tipo_documento": t} for t in tipos],
 			"acepto_riesgo": 1,
 			"copia_externa": "Sin copia externa",
 			"acepto_riesgo_copia": 1,
@@ -102,9 +102,9 @@ def punto_de_venta(est, codigo="P001", **kw):
 	).insert()
 
 
-def configurado(empresa=EMPRESA, filas=(("01", SI),), **kw):
+def configurado(empresa=EMPRESA, tipos=("01",), **kw):
 	"""Emisor activo con un establecimiento y un punto de venta."""
-	em = emisor(empresa, filas, **kw)
+	em = emisor(empresa, tipos, **kw)
 	est = establecimiento(empresa)
 	return em, est, punto_de_venta(est)
 
@@ -201,6 +201,11 @@ class PruebaDTE(ERPNextTestSuite):
 		frappe.db.set_single_value("System Settings", "time_zone", "America/El_Salvador")
 		limpiar()
 		frappe.db.commit()
+
+	def assertError(self, texto, funcion, *args, **kw):
+		with self.assertRaises(frappe.ValidationError) as cm:
+			funcion(*args, **kw)
+		self.assertIn(texto, mensaje(cm))
 
 
 def administrador_dte(correo="admin.dte@example.com"):

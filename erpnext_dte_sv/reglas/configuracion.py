@@ -17,6 +17,9 @@ PLURALES = {
 	"15": "comprobantes de donación",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
+# De qué documento de ERPNext sale cada tipo (RF-175). La factura de punto de venta solo existe si POS Settings
+# guarda así las ventas de caja. Crece con cada entrega; «Formato del MH» la muestra desde aquí.
+ORIGENES = {FACTURA: ("Sales Invoice", "POS Invoice")}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -76,34 +79,42 @@ def error_tipo_no_soportado(tipo):
 	return f"Esta versión del conector todavía no emite {plural(tipo)}."
 
 
-def error_filas_repetidas(filas):
-	"""filas: lista de (tipo, doctype)."""
-	vistas = set()
-	for fila in filas:
-		if fila in vistas:
-			return f"La fila «{fila[0]} desde {documento(fila[1])}» está repetida en Tipos de DTE."
-		vistas.add(fila)
+def error_tipo_repetido(tipos):
+	vistos = set()
+	for tipo in tipos:
+		if tipo in vistos:
+			return f"El tipo de DTE {tipo} está repetido en Tipos de DTE."
+		vistos.add(tipo)
 	return None
 
 
-def filas_propuestas(doc_ventas_caja):
-	filas = [(FACTURA, "Sales Invoice")]
-	if doc_ventas_caja == "POS Invoice":
-		filas.append((FACTURA, "POS Invoice"))
-	return filas
-
-
-def emite_desde(filas, doctype):
-	return (FACTURA, doctype) in filas
-
-
-def aviso_sin_factura_de_venta(empresa, activo, filas):
-	if not activo or any(doctype == "Sales Invoice" for _, doctype in filas):
+def error_sin_tipos(empresa, activo, tipos):
+	"""Un emisor activo sin tipos dejaría sus ventas sin DTE."""
+	if not activo or tipos:
 		return None
-	return (
-		f"La empresa {empresa} no emite DTE desde la factura de venta. "
-		"Sus facturas de oficina no generarán DTE."
-	)
+	return f"Agrega al menos un tipo de DTE para activar la facturación electrónica de {empresa}."
+
+
+def error_tipo_en_punto_de_venta(tipo, punto_de_venta):
+	"""Un tipo que un punto de venta tiene en su lista no se quita del emisor."""
+	if not punto_de_venta:
+		return None
+	return f"El punto de venta {punto_de_venta} emite {plural(tipo)}. Quítalo primero de sus Tipos de DTE."
+
+
+def error_empresa_no_emite(empresa, tipo, tipos_del_emisor):
+	if not tipo or tipo in tipos_del_emisor:
+		return None
+	return f"La empresa {empresa} no emite {plural(tipo)}."
+
+
+def sale_de(tipo, doctype):
+	return doctype in ORIGENES.get(tipo, ())
+
+
+def tipos_del_punto_de_venta(del_emisor, del_punto_de_venta):
+	"""Los del emisor; si el punto de venta tiene su lista, solo los de esa lista."""
+	return [t for t in del_emisor if not del_punto_de_venta or t in del_punto_de_venta]
 
 
 def error_cambio_numeracion(antes, despues, hay_numeros_en_el_ano):
@@ -198,36 +209,22 @@ def _usuarios(usuarios):
 	return ", ".join(usuarios) or "ninguno asignado"
 
 
-def error_caja_01(emisor_activo, tiene_cajas, doc_ventas_caja, filas):
-	if not emisor_activo or not tiene_cajas or emite_desde(filas, doc_ventas_caja):
+def error_caja_01(emisor_activo, tiene_cajas, tipos):
+	if not emisor_activo or not tiene_cajas or FACTURA in tipos:
 		return None
-	doc = documento(doc_ventas_caja)
 	return (
-		f"[DTE-CAJA-01] Las ventas de caja de este sitio se guardan como {doc}. "
-		f"Agrega en Tipos de DTE la fila «01 · Factura desde {doc}»."
+		"[DTE-CAJA-01] Esta empresa tiene cajas y sus ventas de caja necesitan la factura. "
+		"Agrega «01 · Factura» en Tipos de DTE."
 	)
 
 
-def error_caja_02(empresa, emisor_activo, doc_ventas_caja, filas, tecnicos):
-	if not emisor_activo or emite_desde(filas, doc_ventas_caja):
-		return None
-	doc = documento(doc_ventas_caja)
-	return (
-		f"[DTE-CAJA-02] La empresa {empresa} emite DTE pero no desde {doc}, que es como este sitio "
-		f"guarda las ventas de caja. Pide al técnico (System Manager: {_usuarios(tecnicos)}) que "
-		f"agregue esa fila en el Emisor DTE de {empresa} antes de crear cajas."
-	)
-
-
-def error_caja_03(doc_ventas_caja, emisores, tecnicos):
-	"""emisores: lista de (empresa, filas) de los emisores activos con cajas."""
-	afectadas = [empresa for empresa, filas in emisores if not emite_desde(filas, doc_ventas_caja)]
-	if not afectadas:
+def error_caja_02(empresa, emisor_activo, tipos, tecnicos):
+	if not emisor_activo or FACTURA in tipos:
 		return None
 	return (
-		f"[DTE-CAJA-03] Este cambio dejaría sin DTE las ventas de caja de: {', '.join(afectadas)}. "
-		f"Pide al técnico (System Manager: {_usuarios(tecnicos)}) que agregue "
-		f"«01 · Factura desde {documento(doc_ventas_caja)}» en sus Emisor DTE y vuelve a intentarlo."
+		f"[DTE-CAJA-02] La empresa {empresa} emite DTE pero no tiene habilitada la factura (01), que necesitan "
+		f"las ventas de caja. Pide al técnico (System Manager: {_usuarios(tecnicos)}) que la agregue en el "
+		f"Emisor DTE de {empresa} antes de crear cajas."
 	)
 
 
@@ -235,15 +232,25 @@ def es_venta_de_caja(doctype, pos_profile):
 	return doctype == "POS Invoice" or bool(pos_profile)
 
 
-def error_caja_04(empresa, doctype, pos_profile, filas):
-	"""Devuelve (mensaje para el cajero, detalle para el encargado) o None."""
-	if not es_venta_de_caja(doctype, pos_profile) or emite_desde(filas, doctype):
+def error_caja_04(empresa, doctype, pos_profile, tipos, punto_de_venta):
+	"""tipos: los que puede emitir el punto de venta de la venta. Devuelve (mensaje para el cajero, detalle para el
+	encargado) o None."""
+	if not es_venta_de_caja(doctype, pos_profile) or FACTURA in tipos:
 		return None
 	return (
 		"[DTE-CAJA-04] No se puede completar esta venta porque la factura electrónica de esta "
 		"caja no está configurada. Llama a tu encargado.",
-		f"Detalle: la empresa {empresa} no emite DTE desde {documento(doctype)}. "
-		"El técnico (System Manager) debe revisar el Emisor DTE.",
+		f"Detalle: en la empresa {empresa}, el punto de venta {punto_de_venta} no puede emitir la factura (01). "
+		"El técnico (System Manager) debe revisar el Emisor DTE y el punto de venta.",
+	)
+
+
+def error_caja_06(perfil, tipos_del_punto_de_venta):
+	if not perfil or not tipos_del_punto_de_venta or FACTURA in tipos_del_punto_de_venta:
+		return None
+	return (
+		f"[DTE-CAJA-06] Este punto de venta es de la caja «{perfil}», y las ventas de caja necesitan la factura. "
+		"Agrega «01 · Factura» a sus Tipos de DTE o deja la lista vacía."
 	)
 
 
