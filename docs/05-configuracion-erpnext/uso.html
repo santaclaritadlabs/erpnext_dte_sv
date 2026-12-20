@@ -29,13 +29,20 @@
 <p>El DTE queda <span class="badge error">Rechazado</span>, con el motivo del MH y una explicación de qué corregir, y la factura muestra hasta cuándo se puede corregir (24 horas). Se corrige el dato que causó el rechazo, se cancela la factura, se pulsa «Corregir» (Amend) y se valida la factura corregida: el conector la transmite con el mismo código de generación y el mismo número de control. Pasadas las 24 horas, el conector emite un DTE nuevo. Un DTE emitido en contingencia que el MH rechaza en su lote siempre se corrige con un DTE nuevo, con código y número nuevos; si la caja de esa venta ya cerró, primero se cancela el cierre de caja, después se cancela y corrige la factura, se valida la corregida y se cierra la caja de nuevo.</p>
 
 <h2>Cancelar una factura</h2>
-<p>Una factura se puede cancelar mientras su DTE no tenga número de control o esté rechazado. Con el DTE enviado al MH y sin respuesta, emitido en contingencia o ya sellado, el botón «Cancelar» no aparece: un DTE sellado no se cancela, se invalida, y uno emitido en contingencia se invalida cuando tenga su sello.</p>
+<p>Una factura se puede cancelar mientras su DTE no tenga número de control o esté rechazado. Con el DTE enviado al MH y sin respuesta, emitido en contingencia o ya sellado, el botón «Cancelar» no aparece: un DTE sellado no se cancela, se invalida (ver <a href="#invalidar">Invalidar un DTE</a>), y uno emitido en contingencia se invalida cuando tenga su sello.</p>
 
 <h2>Consultar el estado</h2>
 <p>Mientras el conector espera la respuesta del MH, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
 
-<h2>Invalidar un DTE (diseño previsto)</h2>
-<p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con el evento de invalidación, dentro de los plazos que fija la normativa. Se hace desde la factura indicando el motivo y, si corresponde, el DTE que la reemplaza. Al confirmarse, la factura se cancela en ERPNext.</p>
+<h2 id="invalidar">Invalidar un DTE (diseño previsto)</h2>
+<p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con un Evento de Invalidación, dentro de sus plazos (para la Factura, tres meses). El detalle está en la especificación de <a href="../specs/invalidacion.html">invalidación</a> (ESP-009).</p>
+<ul>
+<li><strong>Cuándo.</strong> Por un error en la factura, porque la venta se deshizo por completo o porque se renegoció (precio, cantidad o producto). Una devolución sin renegociación no se invalida: se reporta con un Evento de Retorno, que llega en una parte posterior.</li>
+<li><strong>Quién y dónde.</strong> El administrador DTE o el System Manager que además puede cancelar facturas en ERPNext, con el botón «Invalidar DTE» de la factura. El botón solo aparece si todo se cumple; si no, la sección «Facturación electrónica (MH)» dice qué falta, por ejemplo cancelar primero el cierre de caja.</li>
+<li><strong>Factura de reemplazo.</strong> Por error o por renegociación, el MH pide la factura correcta antes de invalidar la equivocada. El conector la crea en borrador, copiada de la original, para corregirla y validarla; o se elige una ya emitida. La invalidación sale sola cuando la nueva tiene sello.</li>
+<li><strong>Qué pasa después.</strong> Con el sello del MH, el DTE queda Invalidado, la factura se cancela en ERPNext y el cliente recibe el evento con su representación gráfica por correo, o impresa con «Imprimir invalidación». Si había un pago, queda como anticipo y alguien con permisos contables lo aplica a la factura de reemplazo.</li>
+<li><strong>Si el MH no responde o hay contingencia.</strong> La invalidación espera y sale sola cuando vuelve el servicio. No hay que pedirla de nuevo.</li>
+</ul>
 
 <h2 id="mh-no-responde">Cuando el MH no responde</h2>
 <p>Esta sección es para los administradores DTE. El detalle de cada regla está en la <a href="../specs/reintentos-y-contingencia.html">especificación de reintentos y contingencia</a>.</p>

@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.3.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.4.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -64,12 +64,12 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-07">PMH-07</a></td><td>DTE fuera del período o no informado en el evento</td><td>R3, R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-08">PMH-08</a></td><td>Lote con un defecto general</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-09">PMH-09</a></td><td>DTE de contingencia enviado uno a uno</td><td>R4</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-10">PMH-10</a></td><td>Consulta de un DTE invalidado</td><td>R5</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-11">PMH-11</a></td><td>Evento de invalidación enviado dos veces</td><td>R5</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-12">PMH-12</a></td><td>Fecha del Evento y plazo de invalidación</td><td>R6</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-14">PMH-14</a></td><td>Invalidar DTE de contingencia al recibir su sello</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-15">PMH-15</a></td><td>Invalidar más de 24 horas después del fin de la contingencia</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge">Pendiente</span></td></tr>
-<tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-10">PMH-10</a></td><td>Consulta de un DTE invalidado</td><td>R5</td><td>Invalidación</td><td><span class="badge ok">Resultado B</span></td></tr>
+<tr><td><a href="#pmh-11">PMH-11</a></td><td>Evento de invalidación enviado dos veces</td><td>R5</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-12">PMH-12</a></td><td>Fecha del Evento y plazo de invalidación</td><td>R6</td><td>Invalidación</td><td><span class="badge warn">En parte (Factura; falta el borde)</span></td></tr>
+<tr><td><a href="#pmh-14">PMH-14</a></td><td>Invalidar DTE de contingencia al recibir su sello</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge ok">Resultado A (Factura)</span></td></tr>
+<tr><td><a href="#pmh-15">PMH-15</a></td><td>Invalidar más de 24 horas después del fin de la contingencia</td><td>R6, R7</td><td>Invalidación, contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-16">PMH-16</a></td><td>Invalidar un DTE de contingencia sin sello</td><td>R7</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-17">PMH-17</a></td><td>DTE de contingencia omitido en el evento</td><td>R7</td><td>Ninguno (documental)</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-13">PMH-13</a></td><td>Llamada de prueba de conexión cada 15 minutos</td><td>R8</td><td>Contingencia</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-20">PMH-20</a></td><td>Evento de Contingencia enviado dos veces</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
@@ -80,6 +80,13 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-26">PMH-26</a></td><td>Evento con inicio de más de 24 horas</td><td>R3, R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-27">PMH-27</a></td><td>Dos eventos del mismo punto de venta y el mismo período</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-28">PMH-28</a></td><td>Evento corregido con el mismo código</td><td>R10</td><td>Contingencia</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-29">PMH-29</a></td><td>Forma del evento de invalidación</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-30">PMH-30</a></td><td>Reemplazo que el MH no tiene</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-31">PMH-31</a></td><td>Fecha y hora del evento anteriores al envío</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-32">PMH-32</a></td><td>Invalidación corregida con el mismo código</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-33">PMH-33</a></td><td>Consulta pública de un DTE invalidado</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-34">PMH-34</a></td><td>Motivo 3 con cliente identificado</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-35">PMH-35</a></td><td>Receptor del evento distinto del DTE</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
 </tbody>
 </table>
@@ -311,6 +318,7 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Objetivo.</strong> La política de reintentos del MT está escrita para DTE, y la consulta es por tipo y código de DTE (MT 4.3.1, p. 23). Ninguna fuente dice cómo saber si el MH recibió un evento de invalidación cuya respuesta se perdió.</p>
 <p><strong>Pasos.</strong> Invalidar un DTE sellado con <code>/fesv/anulardte</code> y consultarlo después con <code>consultadte</code>.</p>
 <p><strong>Qué observar.</strong> Si la consulta refleja el estado invalidado (estado, código u observación).</p>
+<p><strong>Resultado observado (19 dic 2026): B.</strong> Después de invalidar la factura, <code>consultadte</code> respondió PROCESADO 001 «RECIBIDO» con el sello de la factura, sin ninguna mención de la invalidación; con el código del evento respondió 999. La consulta no sirve para confirmar un evento de invalidación. El conector confirma por el reenvío (PMH-11), como dice la especificación de <a href="invalidacion.html#sin-respuesta">invalidación</a> (ESP-009).</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -325,6 +333,7 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Objetivo.</strong> Saber si reenviar un evento de invalidación ya sellado es seguro.</p>
 <p><strong>Pasos.</strong> Reenviar a <code>/fesv/anulardte</code> el mismo evento firmado de PMH-10.</p>
 <p><strong>Qué observar.</strong> La respuesta al duplicado.</p>
+<p><strong>Resultado observado (19 dic 2026): A, con una salvedad.</strong> El reenvío del mismo evento firmado respondió RECHAZADO 004 «[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR», sin observaciones y sin devolver el sello del primer envío. Un evento nuevo, con otro código, sobre la factura ya invalidada respondió 015 «DOCUMENTO SE ENCUENTRA INVALIDADO». En ESP-009, un 004 en el reenvío de un evento que tuvo un envío sin respuesta confirma que el MH lo tenía: el evento queda Procesado sin sello guardado, porque ese sello no se puede recuperar.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -343,6 +352,7 @@ td.r{white-space:nowrap;font-weight:500}
 <li>Intentar invalidar documentos con sello de distinta antigüedad para cada grupo de tipos (por ejemplo, CCFE con más de un día, NRE con más de cuatro días, FE dentro de los tres meses).</li>
 </ol>
 <p><strong>Qué observar.</strong> Qué se sella, qué se rechaza y con qué código.</p>
+<p><strong>Resultado observado (19 dic 2026), solo Factura: A.</strong> Fecha del evento igual a la de emisión: PROCESADO. Anterior a la emisión: RECHAZADO 018 «[documento.fecEmi] FECHA FUERA DE PLAZO PERMITIDO». Factura de 4 días: PROCESADO. Una factura emitida y sellada el 06/08/2026, invalidada el 19/12/2026 con fecha del evento de ese día, del 07/11/2026 y del 06/11/2026: las tres, 018. El MH aplica el plazo de tres meses desde el sello y usa el mismo 018 para los dos plazos y para una fecha anterior a la emisión. Falta el borde exacto (si el último día cuenta): se prueba el 16 y el 17/03/2027 con facturas emitidas el 16 y el 17/12/2026, una de ellas sellada dos días después, para saber también cuál de los dos plazos aplica el MH (detalle en ESP-009). Los demás tipos van con la parte f.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -363,6 +373,7 @@ td.r{white-space:nowrap;font-weight:500}
 <li>Invalidarlos de inmediato; el CCFE con Fecha del Evento igual a la de generación.</li>
 </ol>
 <p><strong>Qué observar.</strong> Si el MH sella las dos invalidaciones.</p>
+<p><strong>Resultado observado (19 dic 2026), con una Factura: A.</strong> Una factura emitida en contingencia, sellada con su evento y su lote, se invalidó 36 horas después de emitida: PROCESADO 001. El CCFE va con la parte f.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -377,6 +388,7 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Objetivo.</strong> El Cuadro 5 de la Normativa (p. 19), en la fila de contingencia, menciona la invalidación con «hasta 24 horas contadas a partir del cese». Saber si el MH aplica ese límite.</p>
 <p><strong>Pasos.</strong> Repetir PMH-14 dejando pasar más de 24 horas entre el fin de la contingencia declarado en el evento y la invalidación.</p>
 <p><strong>Qué observar.</strong> Si el MH la sella o la rechaza, y con qué código.</p>
+<p><strong>Resultado observado (19 dic 2026): A.</strong> Con el fin de la contingencia declarado 25 horas antes, el evento de contingencia entró RECIBIDO con la observación «EVENTO CONTINGENCIA FUERA DE PLAZO PERMITIDO», el lote PROCESADO y la invalidación PROCESADO 001. El MH no aplica las 24 horas a la invalidación.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -391,6 +403,7 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Objetivo.</strong> Confirmar que no hay atajo para invalidar un DTE de contingencia antes del lote. La invalidación solo procede sobre documentos con sello (NCT 13.1.1, p. 29).</p>
 <p><strong>Pasos.</strong> Enviar un evento de invalidación sobre un DTE de contingencia que aún no se transmitió en lote.</p>
 <p><strong>Qué observar.</strong> Se espera un rechazo por documento sin sello.</p>
+<p><strong>Resultado observado (19 dic 2026): A.</strong> RECHAZADO 014 «[documento] NO EXISTE UN REGISTRO CON ESTE DATO» (no el 033 «sin sello» de la tabla del MT). El conector deja la invalidación en cola hasta el sello.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -412,6 +425,58 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">B. La detecta</td><td>La misma regla, con el código observado.</td><td>RF-132: citar el código.</td></tr>
 </tbody>
 </table>
+</section>
+
+<h2 id="invalidacion-esp-009">Pruebas de invalidación de la Factura (ESP-009)</h2>
+<p>Las pide la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009). Se ejecutaron el 19 de diciembre de 2026 con facturas del emisor de prueba; cada evento se validó contra <code>invalidacion-schema-v3.json</code> antes de enviarlo.</p>
+
+<section class="prueba" id="pmh-29">
+<h3>PMH-29 · Forma del evento de invalidación</h3>
+<p><strong>Objetivo.</strong> Confirmar el cuerpo que pide el MT 4.5 para <code>/fesv/anulardte</code>: esquema v3, <code>version</code> 3 e <code>idEnvio</code> entero.</p>
+<p><strong>Pasos.</strong> Invalidar una factura sellada con motivo 2 (rescisión), sin reemplazo.</p>
+<p><strong>Resultado observado: A.</strong> PROCESADO 001 «Invalidación Recibida y Procesada», con sello. La forma del evento de ESP-009 queda confirmada.</p>
+</section>
+
+<section class="prueba" id="pmh-30">
+<h3>PMH-30 · Reemplazo que el MH no tiene</h3>
+<p><strong>Objetivo.</strong> Saber cómo responde el MH a un evento con motivo 1 cuyo reemplazo no existe en el MH (Anexo V, campo 48, regla 2: el reemplazo debe tener sello).</p>
+<p><strong>Pasos.</strong> Invalidar con motivo 1 citando un reemplazo que el MH no tiene; después, el mismo caso con un reemplazo sellado.</p>
+<p><strong>Resultado observado: A.</strong> Sin reemplazo en el MH: RECHAZADO 014 «[documento.codigoGeneracionR] NO EXISTE UN REGISTRO CON ESTE DATO» (no el 112 de la tabla del MT). Con el reemplazo sellado: PROCESADO 001. Confirma que el reemplazo se emite y se sella primero.</p>
+</section>
+
+<section class="prueba" id="pmh-31">
+<h3>PMH-31 · Fecha y hora del evento anteriores al envío</h3>
+<p><strong>Objetivo.</strong> Confirmar que el MH acepta un evento cuya fecha y hora son las de la solicitud, anteriores al envío (D1 de ESP-009).</p>
+<p><strong>Pasos.</strong> Eventos con hora una hora antes del envío, con fecha del día anterior y con hora anterior a la de emisión del mismo día.</p>
+<p><strong>Resultado observado: A.</strong> Los tres PROCESADO. El MH compara la fecha, no la hora.</p>
+</section>
+
+<section class="prueba" id="pmh-32">
+<h3>PMH-32 · Invalidación corregida con el mismo código</h3>
+<p><strong>Objetivo.</strong> Confirmar que una invalidación rechazada se corrige con el mismo código de generación (NCT 10).</p>
+<p><strong>Pasos.</strong> Evento con el número de control de otra factura; después el mismo evento corregido, con el mismo código.</p>
+<p><strong>Resultado observado: A.</strong> RECHAZADO 027 «[documento.numeroControl] DATO NO COINCIDE CON DTE»; el corregido, PROCESADO.</p>
+</section>
+
+<section class="prueba" id="pmh-33">
+<h3>PMH-33 · Consulta pública de un DTE invalidado</h3>
+<p><strong>Objetivo.</strong> Saber si la consulta pública del MH, la del código QR, muestra la invalidación.</p>
+<p><strong>Pasos.</strong> Abrir la dirección del QR de una factura invalidada.</p>
+<p><strong>Resultado observado: A.</strong> «Estado del DTE: Invalidado … no es deducible fiscalmente». La página necesita JavaScript. El QR de la representación gráfica del evento lleva a esta consulta del DTE invalidado.</p>
+</section>
+
+<section class="prueba" id="pmh-34">
+<h3>PMH-34 · Motivo 3 con cliente identificado</h3>
+<p><strong>Objetivo.</strong> Probar el motivo 3 y una factura a una persona identificada, y saber cómo responde el MH al motivo 3 sin reemplazo.</p>
+<p><strong>Pasos.</strong> Factura a una persona con DUI, correo y teléfono, y otra al mismo cliente como reemplazo; invalidar la primera con motivo 3, el reemplazo y los datos del receptor copiados del DTE, con otra persona como solicitante. Variante: motivo 3 con <code>codigoGeneracionR</code> null.</p>
+<p><strong>Resultado observado: A.</strong> Con reemplazo: PROCESADO 001, con sello. Sin reemplazo: RECHAZADO 096 «DOCUMENTO NO CUMPLE CON NORMATIVA DE CUMPLIMIENTO», con la observación «#/documento/codigoGeneracionR contiene un valor inválido»: lo rechaza el validador de esquema del MH, aunque el esquema v3 publicado no exige ese campo. El conector valida la regla del reemplazo por su cuenta.</p>
+</section>
+
+<section class="prueba" id="pmh-35">
+<h3>PMH-35 · Receptor del evento distinto del DTE</h3>
+<p><strong>Objetivo.</strong> Saber si el MH compara los datos del receptor del evento con los del DTE.</p>
+<p><strong>Pasos.</strong> Factura a una empresa con NIT; invalidarla con motivo 2 y un dígito distinto en el número de documento del receptor; después, con un evento nuevo, el número correcto y otro nombre.</p>
+<p><strong>Resultado observado: A.</strong> Número distinto: RECHAZADO 027 «[documento.numDocumento] DATO NO COINCIDE CON DTE». Nombre distinto: PROCESADO 001. El MH compara el número, no el nombre. El conector copia todos los datos del receptor del documento firmado.</p>
 </section>
 
 <h2>Prueba de operación</h2>

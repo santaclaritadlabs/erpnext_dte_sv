@@ -37,6 +37,8 @@ const NAV = [
     { titulo: "Factura de punta a punta", href: "specs/factura-punta-a-punta.html" },
     { titulo: "Maqueta de la representación gráfica", href: "specs/maqueta-representacion-grafica.html" },
     { titulo: "Reintentos y contingencia", href: "specs/reintentos-y-contingencia.html" },
+    { titulo: "Invalidación", href: "specs/invalidacion.html" },
+    { titulo: "Maqueta del Evento de Invalidación", href: "specs/maqueta-invalidacion.html" },
   ]},
 ];
 
