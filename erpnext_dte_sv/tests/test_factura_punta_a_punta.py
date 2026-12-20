@@ -8,16 +8,14 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conservacion, emision, entrega, impresion, resumen, verificacion
+from erpnext_dte_sv import bitacora, conservacion, datos, emision, entrega, impresion, resumen, verificacion
 from erpnext_dte_sv.reglas import fe
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	PruebaFactura,
-	establecimiento,
 	factura,
 	mensaje,
-	punto_de_venta,
 )
 
 
@@ -367,7 +365,7 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 
 			# Bitácora de hoy (como día cerrado), copiada una sola vez y comparada con su copia.
 			hoy = bitacora.ahora_sv().date()
-			nit = conservacion.conexion.solo_digitos(frappe.db.get_value("Company", EMPRESA, "tax_id"))
+			nit = datos.nit(EMPRESA)
 			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy)
 			clave = conservacion.reglas.ruta_bitacora(nit, hoy)
 			cliente.head_object(Bucket="dte-prueba", Key=clave)

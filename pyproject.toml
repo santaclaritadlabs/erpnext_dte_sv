@@ -75,7 +75,6 @@ ignore = [
     "E501", # line too long
     "E741", # ambiguous variable name
     "E743", # ambiguous function name
-    "F401", # "unused" imports
     "F403", # can't detect undefined names from * import
     "F405", # can't detect undefined names from * import
     "F722", # syntax error in forward type annotation
@@ -94,11 +93,13 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/bitacora.py" = ["PLR0913"]
 "erpnext_dte_sv/verificacion.py" = ["BLE001"]
 "erpnext_dte_sv/conservacion.py" = ["BLE001", "C901"]
-"erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913", "C901"]
-"erpnext_dte_sv/emision.py" = ["FBT003", "PLR0915", "SLF001", "C901"]
+"erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913"]
+"erpnext_dte_sv/emision.py" = ["FBT003", "PLR0915", "C901"]
 "erpnext_dte_sv/transmision.py" = ["BLE001"]
 "erpnext_dte_sv/entrega.py" = ["BLE001", "SLF001"]
 "erpnext_dte_sv/eventos.py" = ["PLR0913"]
+# registro.py reexporta los estados de reglas/estados.py para los módulos que escriben el DTE.
+"erpnext_dte_sv/registro.py" = ["F401"]
 "erpnext_dte_sv/llaves.py" = ["BLE001"]
 "erpnext_dte_sv/representacion.py" = ["BLE001", "E731"]
 "erpnext_dte_sv/resumen.py" = ["BLE001", "E731"]

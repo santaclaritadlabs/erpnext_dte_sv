@@ -1,6 +1,5 @@
 """Protección adicional de las credenciales (RNF-058) y sitio autorizado (RNF-036)."""
 
-import base64
 import hashlib
 import hmac
 

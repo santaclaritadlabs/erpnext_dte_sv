@@ -3,13 +3,11 @@ transmisión, consulta, corrección de un rechazo y cancelación."""
 
 import datetime
 import hashlib
-import json
 import re
 import time
 import uuid
 
 import frappe
-import requests
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
@@ -29,10 +27,7 @@ from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DESCARTADO,
 	DT,
-	EVENTO,
-	FACTURAS,
 	PENDIENTE,
-	PROCESADO,
 	RECHAZADO,
 	TRANSMITIENDO,
 	VIGENTE_ORIGINAL,
@@ -40,14 +35,13 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import factura, fe, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, plural
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
-from erpnext_dte_sv.transmision import consultar, despues_del_sello, transmitir
+from erpnext_dte_sv.transmision import consultar, transmitir
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-01-M001P001-000000000000001"
@@ -306,7 +300,7 @@ def _situacion_de_espera(codigo):
 	if codigo in SITUACIONES:
 		return SITUACIONES[codigo]
 	if codigo.startswith(("DTE-MH-", "DTE-CERT-", "DTE-EMISOR-")):
-		return f"En espera: problema con las credenciales del MH ({codigo}). Ya se avisó a {conexion._texto_usuarios()}."
+		return f"En espera: problema con las credenciales del MH ({codigo}). Ya se avisó a {conexion.texto_usuarios()}."
 	return f"En espera: {codigo}."
 
 
@@ -314,7 +308,7 @@ def _esperar(nombre, empresa, texto, avisar_a=None):
 	"""Queda Pendiente; avisa una vez por causa."""
 	codigo = _codigo(texto)
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in ("DTE-JSON-01", "DTE-FECHA-02"):
+	if codigo in ("DTE-JSON-01", factura.FUERA_DE_TOLERANCIA):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -481,9 +475,6 @@ def _corregida_vencida(nombre, inv, dte):
 	frappe.db.after_commit.add(lambda: encolar(nuevo))
 
 
-# --- Transmisión ---
-
-
 # --- Botones ---
 
 
@@ -492,7 +483,7 @@ def emitir_ahora(nombre):
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	if frappe.db.get_value(DT, nombre, "estado") != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
-	if frappe.db.get_value(DT, nombre, "motivo_espera") == "DTE-FECHA-02":
+	if frappe.db.get_value(DT, nombre, "motivo_espera") == factura.FUERA_DE_TOLERANCIA:
 		frappe.throw("Este DTE salió de la tolerancia de fecha: cancela la factura y emítela de nuevo con la fecha de hoy.")
 	encolar(nombre)
 
@@ -527,7 +518,7 @@ def revisar_pendientes():
 	ahora = ahora_sv()
 	for d in frappe.get_all(DT, filters={"estado": PENDIENTE}, fields=["name", "empresa", "fecha_emision", "hora_emision",
 		"motivo_espera"]):
-		if d.motivo_espera == "DTE-FECHA-02":
+		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 			continue
 		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
 		if not fe.dentro_de_tolerancia(emision, ahora):

@@ -4,7 +4,11 @@ Cada lista HEREDADAS nombra los incumplimientos que ya existían cuando se escri
 borra de su lista; las listas no crecen."""
 
 import ast
+import json
 import re
+import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
 RAIZ = Path(__file__).parent.parent
@@ -151,3 +155,26 @@ def test_la_espera_del_sello_en_caja_es_la_que_muestra_formato_del_mh():
 
 	pantalla = (APP / "public" / "js" / "punto_de_venta.js").read_text(encoding="utf-8")
 	assert f"const ESPERA_SELLO = {ESPERA_DEL_SELLO_EN_CAJA * 1000};" in pantalla
+
+
+def test_un_codigo_con_constante_no_se_escribe_como_literal():
+	"""Fuera de reglas/, el código DTE- que tiene constante (NOMBRE = "DTE-XXX-00") se usa por su nombre."""
+	patron = re.compile(r'^[A-Z_0-9]+ = "(DTE-[A-Z]+-\d+)"$', re.M)
+	con_constante = {c for p in ARCHIVOS if "reglas" in p.parts for c in patron.findall(p.read_text(encoding="utf-8"))}
+	assert con_constante
+	literales = sorted((_nombre(p), c) for p in ARCHIVOS if "reglas" not in p.parts for c in con_constante
+		if f'"{c}"' in p.read_text(encoding="utf-8"))
+	assert not literales, f"Usa la constante de reglas/ en vez del literal: {literales}"
+
+
+def test_ninguna_exencion_de_ruff_sobra():
+	"""Cada regla exenta para un archivo en pyproject.toml calla al menos un aviso en ese archivo; si no, se borra."""
+	exenciones = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["ruff"]["lint"]["per-file-ignores"]
+	salida = subprocess.run(
+		[sys.executable, "-m", "ruff", "check", ".", "--config", "lint.per-file-ignores = {}", "--output-format", "json", "--no-cache"],
+		cwd=RAIZ, capture_output=True, text=True, check=False).stdout
+	avisos = {(Path(a["filename"]).relative_to(RAIZ).as_posix(), a["code"]) for a in json.loads(salida)}
+	assert avisos
+	sobran = sorted((archivo, regla) for archivo, reglas in exenciones.items() if "*" not in archivo for regla in reglas
+		if (archivo, regla) not in avisos)
+	assert not sobran, f"Exenciones de ruff que ya no callan nada: bórralas de pyproject.toml: {sobran}"
