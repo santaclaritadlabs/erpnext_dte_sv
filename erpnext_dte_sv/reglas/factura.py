@@ -2,7 +2,7 @@
 propuestos y validaciones."""
 
 from erpnext_dte_sv.reglas import estados
-from erpnext_dte_sv.reglas.configuracion import FACTURA, documento, plural
+from erpnext_dte_sv.reglas.configuracion import FACTURA, plural
 
 CONTADO = "1"
 A_CREDITO = "2"
@@ -20,7 +20,7 @@ def sujeta(emisor_activo, es_devolucion, es_consolidada):
 
 
 def aplica(sujeta, habilitados):
-	"""La sección y sus cuatro campos: solo si el emisor emite algún tipo desde este documento."""
+	"""La sección y sus cuatro campos: solo si algún tipo del emisor sale de este documento."""
 	return bool(sujeta) and bool(habilitados)
 
 
@@ -51,10 +51,10 @@ def error_falta_campo(valores):
 	return None
 
 
-def error_tipo_no_habilitado(empresa, tipo, doctype, habilitados):
-	if not tipo or tipo in habilitados:
+def error_tipo_del_punto_de_venta(punto_de_venta, tipo, permitidos):
+	if not tipo or tipo in permitidos:
 		return None
-	return f"La empresa {empresa} no emite {plural(tipo)} desde la {documento(doctype)}."
+	return f"El punto de venta {punto_de_venta} no emite {plural(tipo)}."
 
 
 def error_establecimiento_de_otra_empresa(codigo, empresa_del_establecimiento, empresa):

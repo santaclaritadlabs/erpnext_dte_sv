@@ -21,10 +21,19 @@ function color_del_estado(estado) {
 }
 
 frappe.ui.form.on("Emisor DTE", {
+	setup(frm) {
+		// Solo se ofrecen los tipos que esta versión del conector emite.
+		frappe
+			.xcall("erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte.tipos_soportados")
+			.then((tipos) => (frm.__tipos_soportados = tipos));
+		frm.set_query("tipo_documento", "tipos_dte", () => ({
+			filters: { name: ["in", frm.__tipos_soportados || []] },
+		}));
+	},
 	onload(frm) {
-		// Un emisor nuevo viene con la factura desde el documento que usa el sitio para las ventas de caja.
+		// Un emisor nuevo viene con la factura.
 		if (frm.is_new() && !(frm.doc.tipos_dte || []).length) {
-			frappe.xcall("erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte.filas_propuestas").then((filas) => {
+			frappe.xcall("erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte.tipos_propuestos").then((filas) => {
 				filas.forEach((f) => frm.add_child("tipos_dte", f));
 				frm.refresh_field("tipos_dte");
 			});

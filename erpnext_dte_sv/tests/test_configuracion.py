@@ -3,6 +3,7 @@ import json
 import frappe
 from frappe.utils.file_manager import save_file
 
+from erpnext_dte_sv import datos
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	EMPRESA_2,
@@ -20,11 +21,6 @@ from erpnext_dte_sv.tests.utils import (
 
 
 class TestValidacionesDeConfiguracion(PruebaDTE):
-	def assertError(self, texto, funcion, *args, **kw):
-		with self.assertRaises(frappe.ValidationError) as cm:
-			funcion(*args, **kw)
-		self.assertIn(texto, mensaje(cm))
-
 	def test_codigos_del_mh(self):
 		emisor()
 		self.assertError(
@@ -41,16 +37,16 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		self.assertEqual(pdv.name, "_TC-M001-P001")
 		self.assertError("El código P001 ya está en uso", punto_de_venta, est, "P001")
 
-	def test_tipo_no_soportado_y_filas_repetidas(self):
-		emisor(filas=(("01", SI), ("01", PI)))  # la factura sí se acepta
+	def test_tipo_no_soportado_y_tipo_repetido(self):
+		emisor()  # la factura sí se acepta
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})
 		frappe.db.delete("Emisor DTE", EMPRESA)
 		self.assertError(
 			"Esta versión del conector todavía no emite comprobantes de crédito fiscal.",
 			emisor,
-			filas=(("03", SI),),
+			tipos=("03",),
 		)
-		self.assertError("está repetida en Tipos de DTE", emisor, filas=(("01", SI), ("01", SI)))
+		self.assertError("El tipo de DTE 01 está repetido en Tipos de DTE.", emisor, tipos=("01", "01"))
 
 	def test_una_empresa_un_emisor(self):
 		emisor()
@@ -91,13 +87,37 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		emisor()
 		establecimiento()
 		frappe.clear_messages()
-		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.tipos_dte = []
-		em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": PI})
-		em.save()
+		frappe.get_doc("Emisor DTE", EMPRESA).save()
 		avisos = " ".join(str(m.get("message")) for m in frappe.local.message_log)
 		self.assertIn("El establecimiento M001 no tiene puntos de venta.", avisos)
-		self.assertIn(f"La empresa {EMPRESA} no emite DTE desde la factura de venta.", avisos)
+
+	def test_conversion_a_una_fila_por_tipo(self):
+		from erpnext_dte_sv.patches import un_tipo_por_fila
+
+		emisor()
+		# como quedaba un emisor con «01 desde factura de venta» y «01 desde factura de punto de venta»
+		frappe.get_doc(
+			{
+				"doctype": "Tipo DTE Emisor",
+				"parent": EMPRESA,
+				"parenttype": "Emisor DTE",
+				"parentfield": "tipos_dte",
+				"tipo_documento": "01",
+				"idx": 2,
+			}
+		).db_insert()
+		for _ in range(2):  # migrar dos veces no cambia nada
+			un_tipo_por_fila.execute()
+			self.assertEqual(datos.tipos(EMPRESA), ["01"])
+
+	def test_formato_del_mh_muestra_el_documento_de_origen(self):
+		from erpnext_dte_sv import impresion
+
+		emisor()
+		frappe.db.set_single_value("POS Settings", "invoice_type", PI)
+		grupo = dict(dict(impresion.valores(EMPRESA))["Documento de origen"])
+		self.assertEqual(grupo["01 · facturas"], "factura de venta, factura de punto de venta")
+		self.assertEqual(grupo["Ventas de caja de este sitio (POS Settings)"], "factura de punto de venta")
 
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
@@ -113,7 +133,6 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		self.assertError("Un Emisor DTE no se borra. Para dejar de emitir, desmarca «Activo».", em.delete)
 
 	def test_cambio_de_razon_social_conserva_emisor_y_numeracion(self):
-		from erpnext_dte_sv import datos
 		from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 		from erpnext_dte_sv.tests.utils import factura
 

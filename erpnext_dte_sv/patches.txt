@@ -7,3 +7,4 @@
 erpnext_dte_sv.patches.credenciales_por_ambiente
 erpnext_dte_sv.patches.establecimientos_sin_responsable
 erpnext_dte_sv.patches.plazos_de_invalidacion
+erpnext_dte_sv.patches.un_tipo_por_fila
