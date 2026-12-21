@@ -422,3 +422,10 @@ def tipos_propuestos():
 	"""Tipos con los que viene un emisor nuevo: la factura."""
 	frappe.has_permission("Emisor DTE", "create", throw=True)
 	return [{"tipo_documento": reglas.FACTURA}]
+
+
+@frappe.whitelist()
+def tipos_soportados():
+	"""Los tipos que ofrece la tabla «Tipos de DTE»: los que esta versión del conector emite."""
+	frappe.has_permission("Emisor DTE", "read", throw=True)
+	return sorted(reglas.TIPOS_SOPORTADOS)
