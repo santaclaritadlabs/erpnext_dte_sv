@@ -113,10 +113,15 @@ class EmisorDTE(Document):
 		self.codigo_ambiente = reglas.codigo_ambiente(self.ambiente)
 		self.usuario_api = solo_digitos(self.nit)
 
-		filas = [(r.tipo_documento, r.doctype_origen) for r in self.tipos_dte]
-		for tipo, _ in filas:
+		tipos = [r.tipo_documento for r in self.tipos_dte]
+		for tipo in tipos:
 			datos.error(reglas.error_tipo_no_soportado(tipo))
-		datos.error(reglas.error_filas_repetidas(filas))
+		datos.error(reglas.error_tipo_repetido(tipos))
+		datos.error(reglas.error_sin_tipos(self.empresa, self.activo, tipos))
+		for tipo in set(datos.tipos(self.name)) - set(tipos):
+			datos.error(
+				reglas.error_tipo_en_punto_de_venta(tipo, datos.punto_de_venta_con_tipo(self.empresa, tipo))
+			)
 		datos.error(
 			reglas.error_cambio_numeracion(
 				antes and antes.numeracion,
@@ -124,9 +129,7 @@ class EmisorDTE(Document):
 				datos.hay_numeros_en_el_ano(self.empresa, ejercicio(frappe.utils.getdate())),
 			)
 		)
-		datos.error(
-			reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), datos.doc_ventas_caja(), filas)
-		)
+		datos.error(reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), tipos))
 		datos.error(
 			invalidacion.error_responsables(
 				[
@@ -135,7 +138,7 @@ class EmisorDTE(Document):
 				]
 			)
 		)
-		self._avisos(filas)
+		self._avisos()
 		self._proteccion(antes)
 		self._credenciales(antes)
 		if self.ambiente != (antes.ambiente if antes else "Pruebas") and not self._completas(self.ambiente):
@@ -208,7 +211,7 @@ class EmisorDTE(Document):
 	def on_trash(self):
 		frappe.throw(reglas.MSG_BORRAR_EMISOR)
 
-	def _avisos(self, filas):
+	def _avisos(self):
 		datos.aviso(
 			reglas.aviso_datos_de_empresa(
 				get_link_to_form("Company", self.empresa),
@@ -218,7 +221,6 @@ class EmisorDTE(Document):
 				self.actividad_economica,
 			)
 		)
-		datos.aviso(reglas.aviso_sin_factura_de_venta(self.empresa, self.activo, filas))
 		zona = reglas.aviso_zona_horaria(frappe.utils.get_system_timezone(), datos.tecnicos())
 		if zona:
 			datos.aviso(zona)
@@ -416,10 +418,14 @@ class EmisorDTE(Document):
 
 
 @frappe.whitelist()
-def filas_propuestas():
-	"""Filas con las que viene un emisor nuevo: la factura desde el documento de las ventas de caja."""
+def tipos_propuestos():
+	"""Tipos con los que viene un emisor nuevo: la factura."""
 	frappe.has_permission("Emisor DTE", "create", throw=True)
-	return [
-		{"tipo_documento": t, "doctype_origen": d}
-		for t, d in reglas.filas_propuestas(datos.doc_ventas_caja())
-	]
+	return [{"tipo_documento": reglas.FACTURA}]
+
+
+@frappe.whitelist()
+def tipos_soportados():
+	"""Los tipos que ofrece la tabla «Tipos de DTE»: los que esta versión del conector emite."""
+	frappe.has_permission("Emisor DTE", "read", throw=True)
+	return sorted(reglas.TIPOS_SOPORTADOS)

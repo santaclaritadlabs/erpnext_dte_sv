@@ -67,10 +67,7 @@ doc_events = {
 	"UOM": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Mode of Payment": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Account": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
-	"POS Settings": {
-		"validate": "erpnext_dte_sv.eventos.validar_pos_settings",
-		"on_update": "erpnext_dte_sv.bitacora.maestro_guardado",
-	},
+	"POS Settings": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
 	"File": {
 		"validate": "erpnext_dte_sv.conservacion.proteger_archivo",

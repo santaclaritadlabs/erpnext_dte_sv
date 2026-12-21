@@ -131,11 +131,11 @@ def test_falta_campo():
 
 
 def test_coherencia():
-	assert fa.error_tipo_no_habilitado("X", "03", "Sales Invoice", ["01"]) == (
-		"La empresa X no emite comprobantes de crédito fiscal desde la factura de venta."
+	assert fa.error_tipo_del_punto_de_venta("P001 · Caja 1", "03", ["01"]) == (
+		"El punto de venta P001 · Caja 1 no emite comprobantes de crédito fiscal."
 	)
-	assert fa.error_tipo_no_habilitado("X", "01", "Sales Invoice", ["01"]) is None
-	assert fa.error_tipo_no_habilitado("X", "", "Sales Invoice", ["01"]) is None
+	assert fa.error_tipo_del_punto_de_venta("P001 · Caja 1", "01", ["01"]) is None
+	assert fa.error_tipo_del_punto_de_venta(None, "", ["01"]) is None
 	assert fa.error_establecimiento_de_otra_empresa("M001", "A", "A") is None
 	assert (
 		fa.error_establecimiento_de_otra_empresa("M001", "B", "A")

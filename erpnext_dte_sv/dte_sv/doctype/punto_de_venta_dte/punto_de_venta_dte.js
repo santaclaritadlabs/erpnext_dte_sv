@@ -1,8 +1,18 @@
 frappe.ui.form.on("Punto de Venta DTE", {
 	setup(frm) {
 		frm.set_query("pos_profile", () => ({ filters: { company: frm.doc.empresa, disabled: 0 } }));
+		frm.set_query("tipos_dte", () => ({ filters: { name: ["in", frm.__tipos_del_emisor || []] } }));
+	},
+	empresa(frm) {
+		if (!frm.doc.empresa) return;
+		frappe
+			.xcall("erpnext_dte_sv.dte_sv.doctype.punto_de_venta_dte.punto_de_venta_dte.tipos_del_emisor", {
+				empresa: frm.doc.empresa,
+			})
+			.then((tipos) => (frm.__tipos_del_emisor = tipos));
 	},
 	refresh(frm) {
+		frm.trigger("empresa");
 		if (frm.is_new() || !frappe.user.has_role(["System Manager", "Administrador DTE"])) return;
 		// Factura ficticia con los ajustes guardados: no crea DTE ni llama al MH.
 		frm.add_custom_button("Imprimir página de prueba", () => {

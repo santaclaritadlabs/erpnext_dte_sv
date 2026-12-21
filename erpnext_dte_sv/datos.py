@@ -2,7 +2,7 @@
 
 import frappe
 
-from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas import configuracion, factura
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -19,15 +19,43 @@ def emisor_activo(empresa):
 	return bool(empresa) and bool(frappe.db.get_value("Emisor DTE", {"name": empresa, "activo": 1}))
 
 
-def filas(empresa):
-	return [
-		(r.tipo_documento, r.doctype_origen)
-		for r in frappe.get_all(
-			"Tipo DTE Emisor",
-			filters={"parent": empresa, "parenttype": "Emisor DTE"},
-			fields=["tipo_documento", "doctype_origen"],
+def tipos(empresa):
+	"""Tipos de DTE del Emisor DTE de la empresa."""
+	return _tipos(empresa, "Emisor DTE")
+
+
+def tipos_del_punto_de_venta(punto_de_venta):
+	"""Su lista «Tipos de DTE que emite»: vacía si emite todos los del emisor."""
+	return _tipos(punto_de_venta, "Punto de Venta DTE") if punto_de_venta else []
+
+
+def _tipos(parent, parenttype):
+	return frappe.get_all(
+		"Tipo DTE Emisor",
+		filters={"parent": parent, "parenttype": parenttype},
+		pluck="tipo_documento",
+		order_by="idx",
+	)
+
+
+def punto_de_venta_con_tipo(empresa, tipo):
+	"""Título de un punto de venta de la empresa que tiene el tipo en su lista, o None."""
+	hija = frappe.qb.DocType("Tipo DTE Emisor")
+	pdv = frappe.qb.DocType("Punto de Venta DTE")
+	fila = (
+		frappe.qb.from_(hija)
+		.join(pdv)
+		.on(pdv.name == hija.parent)
+		.select(pdv.titulo)
+		.where(
+			(hija.parenttype == "Punto de Venta DTE")
+			& (hija.tipo_documento == tipo)
+			& (pdv.empresa == empresa)
 		)
-	]
+		.limit(1)
+		.run(pluck=True)
+	)
+	return fila[0] if fila else None
 
 
 def doc_ventas_caja():
@@ -205,8 +233,8 @@ def sujeta(doc):
 
 
 def habilitados(empresa, doctype):
-	"""Tipos de DTE que el emisor emite desde ese tipo de documento."""
-	return [tipo for tipo, origen in filas(empresa) if origen == doctype]
+	"""Tipos de DTE del emisor que salen de ese tipo de documento."""
+	return [tipo for tipo in tipos(empresa) if configuracion.sale_de(tipo, doctype)]
 
 
 def aplica(doc):

@@ -809,7 +809,7 @@ class TestPermisos(Prueba):
 					{**frappe.get_doc(DT, EMPRESA).as_dict(), **cambio},
 				)
 			em = frappe.get_doc(DT, EMPRESA)
-			em.append("tipos_dte", {"tipo_documento": "01", "doctype_origen": "POS Invoice"})
+			em.tipos_dte = []
 			error_dte(self, "DTE-EMISOR-05", em.save)
 			with patch.object(frappe, "enqueue") as cola:
 				conexion.probar_conexion(EMPRESA, "Pruebas")

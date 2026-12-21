@@ -46,6 +46,12 @@ class PuntodeVentaDTE(Document):
 				),
 			)
 		)
+		tipos = [r.tipo_documento for r in self.tipos_dte]
+		del_emisor = datos.tipos(self.empresa)
+		for tipo in tipos:
+			datos.error(reglas.error_empresa_no_emite(self.empresa, tipo, del_emisor))
+		datos.error(reglas.error_tipo_repetido(tipos))
+		datos.error(reglas.error_caja_06(self.pos_profile, tipos))
 		usuarios = [r.usuario for r in self.usuarios]
 		datos.error(reglas.error_usuario_repetido(usuarios))
 		for usuario in reglas.usuarios_a_revisar(self.activo, usuarios):
@@ -61,3 +67,10 @@ class PuntodeVentaDTE(Document):
 		datos.error(
 			reglas.error_borrar("El punto de venta", self.codigo_mh, datos.usos_de_punto_de_venta(self.name))
 		)
+
+
+@frappe.whitelist()
+def tipos_del_emisor(empresa):
+	"""Los tipos que ofrece la lista «Tipos de DTE que emite»."""
+	frappe.has_permission("Punto de Venta DTE", "write", throw=True)
+	return datos.tipos(empresa)

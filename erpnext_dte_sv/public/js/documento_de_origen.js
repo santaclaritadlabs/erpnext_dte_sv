@@ -18,6 +18,8 @@ function dte_proponer(frm, sobrescribir = []) {
 			due_date: frm.doc.due_date,
 			is_return: frm.doc.is_return,
 			is_consolidated: frm.doc.is_consolidated,
+			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
+			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 		})
 		.then(async (v) => {
 			frm.doc.__dte_aplica = v.aplica;
@@ -34,7 +36,9 @@ function dte_proponer(frm, sobrescribir = []) {
 					if (campo === "dte_condicion_operacion") continue;
 					// Una caja siempre emite con su código: el punto de venta del perfil queda fijo.
 					const fijo = v.punto_de_venta_fijo && ["dte_establecimiento", "dte_punto_venta"].includes(campo);
-					if ((fijo || sobrescribir.includes(campo) || !frm.doc[campo])) {
+					// Un tipo que el punto de venta no emite se reemplaza por el propuesto.
+					const no_habilitado = campo === "dte_tipo_dte" && !frm.__dte_habilitados.includes(frm.doc[campo]);
+					if (fijo || sobrescribir.includes(campo) || !frm.doc[campo] || no_habilitado) {
 						await frm.set_value(campo, v[campo] || "");
 					}
 				}
@@ -104,7 +108,7 @@ const dte_eventos = {
 		dte_mostrar(frm);
 	},
 	dte_tipo_dte: (frm) => dte_mostrar(frm),
-	dte_punto_venta: (frm) => dte_mostrar(frm),
+	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
 
 frappe.ui.form.on("Sales Invoice", dte_eventos);
