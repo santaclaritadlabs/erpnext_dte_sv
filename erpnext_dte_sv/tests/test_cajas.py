@@ -102,6 +102,8 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 		em = frappe.get_doc("Emisor DTE", EMPRESA)
 		em.tipos_dte = []
 		self.assertError("Agrega al menos un tipo de DTE", em.save)
+		em = frappe.get_doc("Emisor DTE", EMPRESA)  # el guardado fallido dejó otra fecha de modificación
+		em.tipos_dte = []
 		em.activo = 0
 		em.confirmar_cambio = 1
 		self.assertError(
