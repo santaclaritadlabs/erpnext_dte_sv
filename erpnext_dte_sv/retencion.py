@@ -61,8 +61,9 @@ def _montos(inv):
 	if not (d["agente_retencion"] or d["percibe"]):
 		return {}
 	resumen = tipos.REGLAS[inv.dte_tipo_dte].calcular(d)[1]
+	signo = -1 if inv.get("is_return") else 1  # ERPNext lleva una devolución en negativo
 	montos = {RETENCION: -resumen["ivaRete"], PERCEPCION: resumen.get("ivaPerci")}
-	return {rotulo: monto for rotulo, monto in montos.items() if monto}
+	return {rotulo: signo * monto for rotulo, monto in montos.items() if monto}
 
 
 def _cuenta(empresa, rotulo):

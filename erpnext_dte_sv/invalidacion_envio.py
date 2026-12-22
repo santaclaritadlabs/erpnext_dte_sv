@@ -10,7 +10,7 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos
+from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos, lectura
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
@@ -24,7 +24,6 @@ from erpnext_dte_sv.registro import (
 	TRANSMITIENDO,
 	encolar_entrega,
 	escribir,
-	jws_vigente,
 	observaciones,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
@@ -108,12 +107,6 @@ def en_curso(nombre, *, bloquear=False):
 		"name",
 		for_update=bloquear,
 	)
-
-
-def firmado_vigente(nombre):
-	"""El JSON firmado vigente del DTE: de él sale el evento, no de los datos actuales de ERPNext."""
-	jws = conservacion.leer(nombre, jws_vigente(nombre)).decode()
-	return json.loads(conservacion.contenido_firmado(jws))
 
 
 def es_administrador(usuario=None):
@@ -261,7 +254,7 @@ def espera(ev, a):
 		return ri.ESPERA_MH, None
 	if a.transmitir_invalidacion_hasta and ahora_sv() > get_datetime(a.transmitir_invalidacion_hasta):
 		return ri.DESCARTAR, ri.VENCIO
-	if cint(ev.motivo_invalidacion) in ri.CON_REEMPLAZO:
+	if ri.lleva_reemplazo(a.tipo_dte, cint(ev.motivo_invalidacion)):
 		motivo, causa = _espera_del_reemplazo(ev)
 		if motivo == ri.ESPERA_REEMPLAZO and _vencio(a):
 			return ri.DESCARTAR, ri.VENCIO
@@ -438,7 +431,7 @@ def _firmar(codigo):
 		return False
 	a = leer_dte(ev.dte_invalidado)
 	momento = get_datetime(f"{getdate(ev.fecha_emision)} {ev.hora_emision}")
-	documento = ri.evento(codigo, momento, firmado_vigente(a.name), a.sello, _solicitud(ev))
+	documento = ri.evento(codigo, momento, lectura.firmado_vigente(a.name), a.sello, _solicitud(ev))
 	problemas = ri.problemas(documento)
 	try:
 		if problemas:
@@ -667,7 +660,7 @@ def _rechazado(ev, r):
 		ev.name, estado=RECHAZADO, situacion=f"El MH rechazó la invalidación: {motivo}"[:500], **_comunes(r)
 	)
 	a = leer_dte(ev.dte_invalidado)
-	documento = firmado_vigente(a.name)
+	documento = lectura.firmado_vigente(a.name)
 	medicamentos = ri.rechazo_de_medicamentos(
 		r.get("codigoMsg"),
 		documento["emisor"].get("codActividad"),

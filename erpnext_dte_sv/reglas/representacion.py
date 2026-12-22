@@ -4,13 +4,24 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
 TRANSMISIONES = {1: "Transmisión normal", 2: "Transmisión por contingencia"}  # CAT-004
 PLAZOS = {"01": "Días", "02": "Meses", "03": "Años"}  # CAT-018
-TIPOS_DTE = {FACTURA: "Factura", CREDITO_FISCAL: "Comprobante de crédito fiscal"}
+TIPOS_DTE = {
+	FACTURA: "Factura",
+	CREDITO_FISCAL: "Comprobante de crédito fiscal",
+	NOTA_CREDITO: "Nota de crédito",
+}
+# Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
+COLUMNAS_CON_DATO = {
+	"noGravado": "Cargos/abonos que no afectan la base imponible",
+	"ivaPerci": "IVA percibido",
+	"totalIva": "IVA 13 %",
+	"ivaRete": "IVA retenido",
+}
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -82,6 +93,9 @@ def _negativo(valor):
 
 
 def resumen(r):
+	"""Una nota no tiene «Sub total» ni descuentos globales, y nombra «Total» a la retención y a la percepción."""
+	es_nota = "subTotal" not in r
+	total = "Total IVA" if es_nota else "IVA"
 	filas = [
 		("Total de operaciones no sujetas", _monto(r["totalNoSuj"])),
 		("Total de operaciones exentas", _monto(r["totalExenta"])),
@@ -95,21 +109,20 @@ def resumen(r):
 	):
 		if con_dato(r.get(campo)):
 			filas.append((nombre, _negativo(r[campo])))
-	filas += [
-		("Total de descuentos (informativo, ya restados)", _monto(r["totalDescu"])),
-		("Sub total", _monto(r["subTotal"])),
-	]
+	filas.append(("Total de descuentos (informativo, ya restados)", _monto(r["totalDescu"])))
+	if not es_nota:
+		filas.append(("Sub total", _monto(r["subTotal"])))
 	for t in r.get("tributos") or []:
 		filas.append((t["descripcion"], _monto(t["valor"])))
 	if con_dato(r.get("totalNoGravado")):
 		filas.append(("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])))
 	filas.append(("Monto total de la operación", _monto(r["montoTotalOperacion"])))
-	if "totalIva" in r:
+	if "totalIva" in r and not es_nota:
 		filas.append(("IVA 13% (incluido en ventas gravadas)", _monto(r["totalIva"])))
 	if con_dato(r.get("ivaPerci")):
-		filas.append(("IVA percibido", "+" + _monto(r["ivaPerci"])))
+		filas.append((f"{total} percibido", "+" + _monto(r["ivaPerci"])))
 	if con_dato(r.get("ivaRete")):
-		filas.append(("IVA retenido", _negativo(r["ivaRete"])))
+		filas.append((f"{total} retenido", _negativo(r["ivaRete"])))
 	return filas
 
 
@@ -144,7 +157,8 @@ def credito(r):
 	return rd.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
 
 
-def item(i, nombres):
+def item(i, nombres, columnas=()):
+	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle."""
 	return {
 		"n": i["numItem"],
 		"cantidad": rd.cifra(i["cantidad"]),
@@ -156,7 +170,7 @@ def item(i, nombres):
 		"no_sujeta": _monto(i["ventaNoSuj"]),
 		"exenta": _monto(i["ventaExenta"]),
 		"gravada": _monto(i["ventaGravada"]),
-		"no_gravado": _monto(i["noGravado"]) if con_dato(i.get("noGravado")) else None,
+		"extras": [_monto(i[campo]) for campo in columnas],
 	}
 
 
@@ -165,8 +179,9 @@ def iniciales(nombre):
 	return "".join(p[0] for p in palabras[:2]) or nombre[:2].upper()
 
 
-def _receptor(rec, nombres):
-	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo."""
+def _receptor(rec, nombres, *, con_actividad):
+	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo. con_actividad:
+	si su actividad económica es obligatoria (Anexo II: en todos menos la factura)."""
 	if "nit" in rec:
 		filas = [("NIT", rec["nit"], False)]
 	else:
@@ -181,7 +196,7 @@ def _receptor(rec, nombres):
 		]
 	if con_dato(rec.get("nrc")):
 		filas.append(("NRC", rec["nrc"], False))
-	if "nit" in rec:
+	if con_actividad:
 		filas.append(("Actividad económica", rec["descActividad"], True))
 	if con_dato(rec.get("telefono")):
 		filas.append(("Teléfono", rec["telefono"], False))
@@ -190,6 +205,18 @@ def _receptor(rec, nombres):
 	if rec.get("direccion"):
 		filas.append(("Dirección", direccion(rec["direccion"], nombres), True))
 	return [("Nombre", rec["nombre"], False), *filas]
+
+
+def documentos_relacionados(relacionados):
+	"""(tipo, número, fecha de generación) de cada documento que ajusta una nota."""
+	return [
+		(
+			solo_nombre(d["tipoDocumento"], TIPOS_DTE.get(d["tipoDocumento"])),
+			d["numeroDocumento"],
+			fecha_dmy(d["fechaEmision"]),
+		)
+		for d in relacionados or []
+	]
 
 
 def documentos_asociados(otros, nombres):
@@ -237,6 +264,8 @@ def modelo(archivo_dte, nombres):
 	"""archivo_dte: el Archivo DTE (JSON + firmaElectronica + selloRecibido). nombres(catalogo, codigo) → nombre."""
 	ident, em, r = archivo_dte["identificacion"], archivo_dte["emisor"], archivo_dte["resumen"]
 	est_mh, pdv_mh = codigos_mh(ident["numeroControl"])
+	cuerpo = archivo_dte["cuerpoDocumento"]
+	columnas = [campo for campo in COLUMNAS_CON_DATO if any(con_dato(i.get(campo)) for i in cuerpo)]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
@@ -268,10 +297,12 @@ def modelo(archivo_dte, nombres):
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
-		"receptor": _receptor(archivo_dte["receptor"], nombres),
+		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=ident["tipoDte"] != FACTURA),
+		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
+		"admite_asociados": "otrosDocumentos" in archivo_dte,
 		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
-		"items": [item(i, nombres) for i in archivo_dte["cuerpoDocumento"]],
-		"cargos": any(con_dato(i.get("noGravado")) for i in archivo_dte["cuerpoDocumento"]),
+		"items": [item(i, nombres, columnas) for i in cuerpo],
+		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),

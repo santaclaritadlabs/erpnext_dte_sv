@@ -339,7 +339,7 @@ def salidas():
 			ri.error_persona("Quién la realiza", "Ana", "13", "1"),
 		],
 		"reemplazo": [
-			ri.error_reemplazo(ri.ERROR, None),
+			ri.error_reemplazo("01", ri.ERROR, None),
 			*(
 				ri.error_reemplazo_elegido(reemplazo(**c))
 				for c in (
@@ -376,7 +376,7 @@ def salidas():
 				("DTE-01-M001P001-000000000000130", "2026-12-19"),
 			),
 		],
-		"confirmacion": ri.confirmacion("DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001"),
+		"confirmacion": ri.confirmacion("01", "DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001"),
 		"periodo": plazos.periodo(ahora),
 		"por_que_no_cancela": [
 			ri.por_que_no_cancela(m) for m in ("Cannot cancel: POS Closing Entry X", "raro")

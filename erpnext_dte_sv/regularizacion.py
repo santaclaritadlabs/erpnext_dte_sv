@@ -30,6 +30,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import notas
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
@@ -346,6 +347,14 @@ def transmitir_evento(codigo):
 # --- Lotes (MT 3.4, 4.2.2 y 4.3.2) ---
 
 
+def _espera_a_su_original(nota):
+	"""Una nota va en un lote posterior al de su original (NCT 9.2). Si el original ya no va a tener sello, no lo espera: el
+	MH la rechaza y así se puede cancelar."""
+	return bool(nota.documento_original) and (
+		notas.espera(frappe.db.get_value(DT, nota.documento_original, "estado")) == notas.ESPERA_ORIGINAL
+	)
+
+
 def _enviar_lotes(nombre, detenidos):
 	if cint(frappe.db.get_value(contingencia.CT, nombre, "lotes_detenidos")):
 		return
@@ -358,9 +367,9 @@ def _enviar_lotes(nombre, detenidos):
 				"etapa_contingencia": rc.INFORMADO,
 				"rechazo_004": 0,
 			},
-			fields=["name", "fecha_emision", "hora_emision", "numero_control"],
+			fields=["name", "fecha_emision", "hora_emision", "numero_control", "documento_original"],
 		)
-		filas = [f for f in filas if f.name not in detenidos]
+		filas = [f for f in filas if f.name not in detenidos and not _espera_a_su_original(f)]
 		filas.sort(key=lambda f: (_emision(f), f.numero_control or ""))
 		for parte in rc.lotes([f.name for f in filas]):
 			enviar_lote(nombre, e.name, parte)

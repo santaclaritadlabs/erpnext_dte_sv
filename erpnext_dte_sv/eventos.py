@@ -1,10 +1,11 @@
 """Hooks en documentos de ERPNext: traen los datos, llaman a las reglas y guardan el resultado."""
 
 import frappe
+from frappe import _dict
 from frappe.model.rename_doc import rename_doc
-from frappe.utils import escape_html, get_link_to_form, getdate
+from frappe.utils import cint, escape_html, get_link_to_form, getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, lectura, retencion
+from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, retencion
 from erpnext_dte_sv.reglas import asociados, clientes, factura, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
@@ -151,13 +152,17 @@ def proponer_tipo_de_item(doc, method=None):
 
 @frappe.whitelist()
 def tipos_configurados():
-	"""Tipos de DTE que emite algún emisor activo del sitio: los que se ofrecen como tipo habitual del cliente. Vacío,
+	"""Tipos de DTE de venta que emite algún emisor activo del sitio: los que se ofrecen como tipo habitual del cliente. Vacío,
 	el cliente no muestra la sección del MH. Sin permiso propio: lo lee quien edita un cliente y solo devuelve códigos
 	de tipo de DTE."""
 	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
 	return frappe.get_all(
 		"Tipo DTE Emisor",
-		filters={"parenttype": "Emisor DTE", "parent": ["in", activos]},
+		filters={
+			"parenttype": "Emisor DTE",
+			"parent": ["in", activos],
+			"tipo_documento": ["in", conf.VENTAS],
+		},
 		pluck="tipo_documento",
 		distinct=True,
 	)
@@ -188,20 +193,26 @@ def valores_propuestos(
 	due_date=None,
 	is_return=0,
 	is_consolidated=0,
+	return_against=None,
 	punto_de_venta=None,
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE."""
 	frappe.has_permission(doctype, "create", throw=True)
-	condicion = factura.condicion(int(is_return or 0), int(is_consolidated or 0))
-	sujeta = factura.sujeta(datos.emisor_activo(company), doctype, condicion)
-	habilitados = datos.habilitados(company, doctype, condicion)
-	if not factura.aplica(sujeta, habilitados):
+	doc = _dict(
+		doctype=doctype,
+		company=company,
+		is_return=cint(is_return),
+		is_consolidated=cint(is_consolidated),
+		return_against=return_against,
+	)
+	if not datos.aplica(doc):
 		return {"aplica": False}
-	return {
-		"aplica": True,
-		**_propuestos(habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta),
-	}
+	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
+	propuestos = _propuestos(
+		habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta
+	)
+	return {"aplica": True, "tipo_fijo": condicion == conf.DEVOLUCION, **propuestos, **_del_original(doc)}
 
 
 def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None):
@@ -230,11 +241,30 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 	}
 
 
+def _del_original(doc):
+	"""El tipo de DTE y la condición de la operación de una devolución, que fija su factura original. Vacío en una venta."""
+	if datos.condicion(doc) != conf.DEVOLUCION:
+		return {}
+	return {
+		"dte_tipo_dte": factura.AJUSTE[datos.tipo_del_original(doc)],
+		"dte_condicion_operacion": frappe.db.get_value(
+			doc.doctype, doc.return_against, "dte_condicion_operacion"
+		),
+	}
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	if doc.is_new():
 		# «Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector.
-		for campo in ("dte", "dte_estado", "dte_situacion", "dte_numero_control", "dte_codigo_generacion"):
+		for campo in (
+			"dte",
+			"dte_estado",
+			"dte_situacion",
+			"dte_numero_control",
+			"dte_codigo_generacion",
+			"dte_valor_ajustado",
+		):
 			doc.set(campo, None)
 	if not datos.aplica(doc):
 		return
@@ -242,7 +272,8 @@ def validar_documento(doc, method=None):
 		datos.aviso(
 			formatos.aviso_tipo_de_documento(datos.persona(frappe.get_cached_doc("Customer", doc.customer)))
 		)
-	habilitados = datos.habilitados(doc.company, doc.doctype, datos.condicion(doc))
+	habilitados = datos.habilitados(doc)
+	doc.update(_del_original(doc))
 	propuestos = _propuestos(
 		habilitados,
 		doc.company,
@@ -324,9 +355,22 @@ def tope_de_items(pos_profile):
 
 
 def antes_de_validar_documento(doc, method=None):
-	"""Al validar (submit): la última barrera de las ventas de caja y los cuatro campos obligatorios."""
+	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución y los cuatro
+	campos obligatorios."""
 	if not datos.sujeta(doc):
 		return
+	if datos.condicion(doc) == conf.DEVOLUCION:
+		notas.revisar_original(doc)
+	else:
+		_revisar_caja(doc)
+	if not datos.aplica(doc):
+		return
+	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
+	emision_validar.antes_de_validar(doc)
+
+
+def _revisar_caja(doc):
+	"""DTE-CAJA-04: una venta de caja no se completa si su punto de venta no puede emitir la factura."""
 	pdv = doc.get("dte_punto_venta") or datos.punto_de_venta_del_perfil(doc.get("pos_profile"))
 	bloqueo = conf.error_caja_04(
 		doc.company,
@@ -338,10 +382,6 @@ def antes_de_validar_documento(doc, method=None):
 	if bloqueo:
 		_avisar_bloqueo_de_caja(doc, bloqueo[1])
 		frappe.throw(f"{bloqueo[0]}<br><br>{bloqueo[1]}", title="Venta no completada")
-	if not datos.aplica(doc):
-		return
-	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
-	emision_validar.antes_de_validar(doc)
 
 
 def al_validar_documento(doc, method=None):

@@ -265,13 +265,28 @@ def nombre_de_contraparte(doc):
 
 
 def condicion(doc):
-	return factura.condicion(doc.get("is_return"), doc.get("is_consolidated"))
+	return factura.condicion(
+		es_devolucion=doc.get("is_return"), sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE)
+	)
 
 
-def habilitados(empresa, doctype, condicion):
-	"""Tipos de DTE del emisor que salen de ese tipo de documento en esa condición."""
-	return [tipo for tipo in tipos(empresa) if configuracion.sale_de(tipo, doctype, condicion)]
+def tipo_del_original(doc):
+	"""El tipo del DTE de la factura de «Return Against», o None."""
+	dte = doc.get("return_against") and frappe.db.get_value(doc.doctype, doc.return_against, "dte")
+	return dte and frappe.db.get_value("DTE", dte, "tipo_dte")
+
+
+def habilitados(doc):
+	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una devolución, el DTE de su
+	factura original."""
+	condicion_, original = condicion(doc), tipo_del_original(doc)
+	return [
+		tipo
+		for tipo in tipos(doc.company)
+		if configuracion.sale_de(tipo, doc.doctype, condicion_)
+		and factura.corresponde(tipo, condicion_, original)
+	]
 
 
 def aplica(doc):
-	return factura.aplica(sujeta(doc), habilitados(doc.company, doc.doctype, condicion(doc)))
+	return factura.aplica(sujeta(doc), habilitados(doc))

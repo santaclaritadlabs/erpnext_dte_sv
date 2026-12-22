@@ -15,7 +15,7 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, plazos, respuesta, tipos
+from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, notas, plazos, respuesta, tipos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -70,6 +70,12 @@ ARCHIVOS_APP = (
 		"fe-ccf-v4.json",
 		conf.VERSIONES[conf.CREDITO_FISCAL],
 		"esquemas/fe-ccf-v4.json",
+	),
+	(
+		"Esquema de la Nota de Crédito",
+		"fe-nc-v4.json",
+		conf.VERSIONES[conf.NOTA_CREDITO],
+		"esquemas/fe-nc-v4.json",
 	),
 	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"),
 	(
@@ -173,6 +179,10 @@ def valores(empresa=None):
 					f"solo en el crédito fiscal, sobre los bienes (nunca los servicios) y desde una base de USD "
 					f"{ccf.UMBRAL_PERCEPCION} sin IVA, si la empresa es gran contribuyente y el cliente no",
 				),
+				(
+					"Retención y percepción en una nota",
+					"las que llevó el crédito fiscal que ajusta, sobre la venta gravada de la nota y sin base mínima",
+				),
 			],
 		),
 		(
@@ -229,6 +239,10 @@ def valores(empresa=None):
 					f"reintento cada hora, aviso a las {int(archivo.AVISO_ARCH_01.total_seconds() // 3600)} h",
 				),
 				("Bitácora", "verificación diaria"),
+				(
+					"Plazo para emitir una nota",
+					f"{notas.MESES} meses desde la fecha de emisión del crédito fiscal",
+				),
 				("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}"),
 			],
 		),
