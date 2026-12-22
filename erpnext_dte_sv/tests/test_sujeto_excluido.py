@@ -4,8 +4,10 @@ invalidación. El MH se simula: ninguna prueba sale a la red."""
 import json
 
 import frappe
+from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
+from frappe.utils import add_months, get_datetime, getdate
 
-from erpnext_dte_sv import conexion, conservacion, emision, entrega, invalidacion, invalidacion_envio
+from erpnext_dte_sv import conexion, conservacion, emision, entrega, invalidacion, invalidacion_envio, notas
 from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.reglas import fse
 from erpnext_dte_sv.tests.simulador_mh import mh
@@ -123,7 +125,65 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 2)
 
 
-class TestRentaRetenida(PruebaSujetoExcluido):
+class PruebaRetornoDeCompra(PruebaSujetoExcluido):
+	def setUp(self):
+		super().setUp()
+		self.habilitar("18")
+
+	def devolucion(self, pi, cantidad):
+		nota = make_debit_note(pi.name)
+		nota.items[0].qty = nota.items[0].received_qty = -cantidad
+		return nota
+
+	def propuesta_de_devolucion(self, pi):
+		return valores_propuestos(
+			COMPRA, EMPRESA, supplier=self.proveedor.name, is_return=1, return_against=pi.name
+		)
+
+
+class TestRetornoDeUnaCompra(PruebaRetornoDeCompra):
+	def test_devolver_parte_de_la_compra(self):
+		with mh() as simulador:
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+			self.assertEqual(notas.de_la_factura(COMPRA, pi.name)["se_ofrecen"], ["18"])
+			v = self.propuesta_de_devolucion(pi)
+			self.assertEqual((v["tipo_fijo"], v["habilitados"], v["dte_tipo_dte"]), (True, ["18"], "18"))
+			nota = self.validar(self.devolucion(pi, 40))
+			emision.emitir(nota.dte)
+			entrega.generar_y_entregar(nota.dte)
+			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[1]["documento"]))
+		self.assertEqual((nota.dte_tipo_dte, nota.grand_total), ("18", -120))
+		self.assertEqual(firmado["documentoRelacionado"][0]["tipoDocumento"], "14")
+		self.assertEqual(firmado["documento"]["numDocumento"], "012345678")
+		self.assertEqual(firmado["cuerpoDocumento"][0]["compra"], 120)
+		resumen = firmado["resumen"]
+		self.assertEqual((resumen["totalCompraExcluidos"], resumen["totalPagar"]), (120, 120))
+		dte = frappe.get_doc("DTE", nota.dte)
+		self.assertEqual((dte.clase, dte.estado, dte.total_pagar), ("Evento de Retorno", "Procesado", 120))
+		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		v = notas.de_la_factura(COMPRA, pi.name)
+		self.assertEqual((v["filas"][0]["monto"], v["se_ofrecen"]), (120, ["18"]))
+		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "dte_valor_ajustado"), 180)
+
+	def test_retornar_hasta(self):
+		"""Tres meses desde la emisión, que es de hoy."""
+		with mh():
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+		hasta = get_datetime(f"{add_months(getdate(pi.posting_date), 3)} 23:59:59")
+		self.assertEqual(frappe.db.get_value("DTE", pi.dte, "retornar_hasta"), hasta)
+
+	def test_la_devolucion_de_una_compra_sin_dte_no_es_del_conector(self):
+		self.proveedor.db_set("dte_sujeto_excluido", 0)
+		frappe.clear_document_cache("Supplier", self.proveedor.name)
+		pi = self.validar(self.compra())
+		self.assertIsNone(pi.dte)
+		self.assertEqual(self.propuesta_de_devolucion(pi), {"aplica": False})
+		self.assertIsNone(self.validar(self.devolucion(pi, 40)).dte)
+
+
+class TestRentaRetenida(PruebaRetornoDeCompra):
 	"""USD 300.00 de servicios con el 10 % de renta que calcula ERPNext (Tax Withholding)."""
 
 	def setUp(self):
@@ -171,17 +231,9 @@ class TestRentaRetenida(PruebaSujetoExcluido):
 	def servicio(self, **kw):
 		return self.compra("2", apply_tds=1, **{**CREDITO, **kw})
 
-	def json(self, pi):
-		return json.loads(frappe.db.get_value("DTE", pi.dte, "documento_validado"))["resumen"]
-
-	def test_sin_anticipo(self):
-		resumen = self.json(self.validar(self.servicio()))
-		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
-		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["periodo"]), (2, 30))
-
-	def test_con_anticipo(self):
-		"""De 300.00, un anticipo de 100.00 que ya retuvo 10.00: la renta de la operación es 30.00 y el pago, de 90.00."""
-		pago = frappe.get_doc(
+	def anticipo(self):
+		"""USD 100.00 pagados antes de la compra, con 10.00 de renta retenidos."""
+		frappe.get_doc(
 			{
 				"doctype": "Payment Entry",
 				"payment_type": "Pay",
@@ -200,12 +252,59 @@ class TestRentaRetenida(PruebaSujetoExcluido):
 				"tax_withholding_category": self.categoria.name,
 				"tax_withholding_group": "Renta 10 %",
 			}
-		).insert()
-		pago.submit()
+		).insert().submit()
+
+	def json(self, pi):
+		return json.loads(frappe.db.get_value("DTE", pi.dte, "documento_validado"))["resumen"]
+
+	def test_sin_anticipo(self):
+		resumen = self.json(self.validar(self.servicio()))
+		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["periodo"]), (2, 30))
+
+	def test_con_anticipo(self):
+		"""De 300.00, un anticipo de 100.00 que ya retuvo 10.00: la renta de la operación es 30.00 y el pago, de 90.00."""
+		self.anticipo()
 		resumen = self.json(self.validar(self.servicio(allocate_advances_automatically=1)))
 		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
 		self.assertEqual([p["montoPago"] for p in resumen["pagos"]], [90, 180])
 		self.assertEqual(resumen["condicionOperacion"], 3)
+
+	def test_reemplazo_con_renta(self):
+		"""El reemplazo se copia mientras la compra original sigue validada y con el anticipo: calcula su propia renta y sale a
+		crédito."""
+		self.anticipo()
+		with mh(sin_esperas=True):
+			pi = self.validar(self.servicio(allocate_advances_automatically=1))
+			emision.emitir(pi.dte)
+			r = invalidacion.invalidar(
+				pi.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
+			)
+			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			nueva.submit()
+			nueva.reload()
+		self.assertEqual([p["montoPago"] for p in self.json(pi)["pagos"]], [90, 180])
+		resumen = self.json(nueva)
+		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["montoPago"]), (2, 0))
+
+	def test_retorno_con_renta(self):
+		"""De 100 unidades se devuelven 40, USD 120.00 con 12.00 de renta. ERPNext la devuelve o no según la categoría."""
+		for sin_umbral, del_retorno in ((1, -120), (0, -108)):
+			with self.subTest(sin_umbral=sin_umbral), mh():
+				self.categoria.disable_cumulative_threshold = sin_umbral
+				self.categoria.disable_transaction_threshold = sin_umbral
+				self.categoria.save()
+				pi = self.validar(self.servicio())
+				emision.emitir(pi.dte)
+				frappe.clear_messages()
+				nota = self.validar(self.devolucion(pi, 40))
+				avisos_ = json.dumps(frappe.get_message_log(), ensure_ascii=False, default=str)
+				self.assertNotIn("una retención de renta de", avisos_)
+				self.assertEqual(nota.grand_total, del_retorno)
+				resumen = self.json(nota)
+				self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (12, 108))
+				self.assertEqual(frappe.db.get_value("DTE", nota.dte, "total_pagar"), 108)
 
 	def test_sin_la_cuenta_no_se_valida(self):
 		frappe.db.set_value("Emisor DTE", EMPRESA, "cuenta_renta_retenida", None)

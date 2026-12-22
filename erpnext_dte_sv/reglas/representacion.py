@@ -55,6 +55,9 @@ COLUMNAS_DE_TRANSPORTE = (
 )
 # La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
 COMPRAS = "Compras a sujetos excluidos"
+SUJETO = "Receptor (sujeto excluido)"
+# La que lleva además, aunque sea cero, si se retorna una factura de sujeto excluido.
+RENTA = "Retención renta"
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -183,6 +186,8 @@ def resumen_del_retorno(r, *, exporta=False):
 	]
 	if con_dato(r["ivaRete"]):
 		filas.append(("Total IVA retenido", _negativo(r["ivaRete"])))
+	if con_dato(r["totalCompraExcluidos"]):
+		filas.append(("Total retención renta", _monto(r["reteRenta"])))
 	return filas
 
 
@@ -423,7 +428,7 @@ def _de_exportacion(archivo, nombres):
 def _de_la_compra(r):
 	"""Lo propio de la factura de sujeto excluido: su esquema no tiene documentos relacionados ni ventas por cuenta de terceros."""
 	return {
-		"titulo_receptor": "Receptor (sujeto excluido)",
+		"titulo_receptor": SUJETO,
 		"sin_relacionados": True,
 		"resumen": resumen_de_compra(r),
 	}
@@ -431,32 +436,34 @@ def _de_la_compra(r):
 
 def _del_retorno(archivo, nombres, comun):
 	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
-	compras a sujetos excluidos y el código de generación del DTE que se retorna. Sobre una exportación, también sus datos
-	aduaneros, el país y el teléfono del cliente, y el seguro y el flete."""
+	compras a sujetos excluidos, la renta retenida si la hay y el código de generación del DTE que se retorna. Sobre una
+	exportación, también sus datos aduaneros, el país y el teléfono del cliente, y el seguro y el flete."""
 	cliente, cuerpo = archivo["documento"], archivo["cuerpoDocumento"]
 	exporta = archivo["documentoRelacionado"][0]["tipoDocumento"] == EXPORTACION
+	es_compra = con_dato(archivo["resumen"]["totalCompraExcluidos"])
 	campos = ("nombre", "tipoDocumento", "numDocumento", "correo", *(["telefono"] if exporta else []))
 	receptor = _receptor({campo: cliente[campo] for campo in campos}, nombres)
 	propias = {"compra": COMPRAS}
-	de_exportacion = {}
+	propio = {"titulo_receptor": SUJETO} if es_compra else {}
 	if exporta:
 		receptor.insert(3, (PAIS_DESTINO, cliente["nombrePais"], False))
 		propias |= {"seguro": "Seguro", "flete": "Flete"}
-		de_exportacion = TITULOS_DE_EXPORTACION | {
+		propio = TITULOS_DE_EXPORTACION | {
 			"emisor": comun["emisor"] | {"aduana": _aduana(archivo["emisor"], nombres)}
 		}
-	return de_exportacion | {
+	return propio | {
 		"evento": True,
 		"receptor": receptor,
 		"items": [
 			i
 			| {
-				"extras": [*(_monto(cuerpo[n][campo]) for campo in propias), *i["extras"]],
+				"extras": [*(_monto(cuerpo[n][campo]) for campo in propias), *i["extras"]]
+				+ ([_monto(cuerpo[n]["reteRenta"])] if es_compra else []),
 				"codigo_dte": cuerpo[n]["codigoGeneracion"],
 			}
 			for n, i in enumerate(comun["items"])
 		],
-		"extras": [*propias.values(), *comun["extras"]],
+		"extras": [*propias.values(), *comun["extras"]] + ([RENTA] if es_compra else []),
 		"resumen": resumen_del_retorno(archivo["resumen"], exporta=exporta),
 	}
 

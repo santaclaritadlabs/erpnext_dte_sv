@@ -35,6 +35,7 @@ def compra(cantidad, precio, importe, tipo=1):
 		"precio": D(str(precio)),
 		"descuento": D(cantidad) * D(str(precio)) - D(str(importe)),
 		"importe": D(str(importe)),
+		"tasa": D(0),
 	}
 
 
@@ -49,6 +50,7 @@ def documento_fse(lineas=None, **kw):
 			"emisor": EMISOR,
 			"receptor": receptor(),
 			"lineas": lineas or [compra(**CAFE)],
+			"iva_incluido": False,
 			"renta": D(0),
 			"cobros": [("01", D(300), None)],
 			"saldo": D(0),

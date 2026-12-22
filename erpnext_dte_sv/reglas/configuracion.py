@@ -87,6 +87,7 @@ ORIGENES = (
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
+	("Purchase Invoice", DEVOLUCION, RETORNO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -284,8 +285,8 @@ NO_SE_HACE = (
 	),
 	(
 		(RETORNO,),
-		"Venta y compra por cuenta de terceros, y los campos de sujeto excluido.",
-		"ventaTercero y compraTercero van vacíos (null); compra y reteRenta van en 0.00, y psv y noGravado también.",
+		"Venta y compra por cuenta de terceros.",
+		"ventaTercero y compraTercero van vacíos (null), y psv y noGravado van en 0.00.",
 	),
 	(
 		(RETORNO,),
