@@ -9,10 +9,6 @@ from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import (
 	get_taxes,
 )
 from erpnext.controllers.sales_and_purchase_return import make_return_doc
-from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
-	BatchNegativeStockError,
-	SerialNoWarehouseError,
-)
 from erpnext.stock.serial_batch_bundle import SerialBatchCreation
 from frappe import _dict
 from frappe.model.document import Document
@@ -40,12 +36,29 @@ class CierreDeCaja(Document):
 		"""La lista llega sin ellas (facturas_del_turno); si una cambió desde entonces, el cierre se crea de nuevo."""
 		contadas = {r.pos_invoice for r in self.pos_invoices} | {r.sales_invoice for r in self.sales_invoices}
 		lista = get_session_invoices(self.period_start_date, now(), self.pos_profile, self.user)
-		self.flags.dte_fuera = fuera = turnos.reemplazadas({v.name for v in lista})
+		nombres = {v.name for v in lista}
+		fuera = turnos.reemplazadas(nombres)
+		de_correccion = turnos.reemplazan_una_correccion(nombres)
+		self.flags.dte_fuera = fuera.keys() | de_correccion.keys()
+		if contadas & de_correccion.keys():
+			frappe.throw(rcj.CAJA_08, title="Cierre de caja")
 		if contadas & fuera.keys():
 			frappe.throw(rcj.msg_sobra_en_el_cierre(sorted(contadas & fuera.keys())), title="Cierre de caja")
-		self.dte_fuera_del_cierre = "\n".join(
+		lineas = [
 			rcj.msg_fuera_del_cierre(v.name, v.grand_total, fuera[v.name]) for v in lista if v.name in fuera
-		)
+		]
+		lineas += [
+			rcj.msg_reemplazo_fuera_del_cierre(v.name, v.grand_total, de_correccion[v.name])
+			for v in lista
+			if v.name in de_correccion
+		]
+		lineas += [
+			rcj.msg_correccion_fuera_del_cierre(
+				d.return_against, (d.name, d.grand_total), (c.name, c.grand_total)
+			)
+			for c, d in turnos.correcciones_consolidadas(self)
+		]
+		self.dte_fuera_del_cierre = "\n".join(lineas)
 
 	def validate_session_invoices_are_included(self):
 		"""ERPNext exige todas las ventas del turno: las reemplazadas cuentan como incluidas solo en esta revisión."""
@@ -78,7 +91,8 @@ def facturas_del_turno(start, end, pos_profile, user):
 	"""La lista con que ERPNext arma un cierre de caja, sin las ventas cuyo reemplazo ya está en el mismo turno."""
 	datos_del_turno = get_invoices(start, end, pos_profile, user)
 	ventas = datos_del_turno["invoices"]
-	fuera = turnos.reemplazadas({v.name for v in ventas})
+	nombres = {v.name for v in ventas}
+	fuera = turnos.reemplazadas(nombres).keys() | turnos.reemplazan_una_correccion(nombres).keys()
 	if not fuera:
 		return datos_del_turno
 	ventas = [v for v in ventas if v.name not in fuera]
@@ -191,19 +205,7 @@ def devolucion_sin_dte(doc):
 	if not dte:
 		return False
 	venta = frappe.get_doc(doc.doctype, doc.return_against)
-	articulos = {i.item_code for i in [*venta.items, *venta.packed_items]}
-	con_lote_o_serie = frappe.get_all(
-		"Item",
-		filters={"name": ["in", articulos]},
-		or_filters={"has_batch_no": 1, "has_serial_no": 1},
-		limit=1,
-	)
-	return rcj.devolucion_sin_dte(
-		{
-			**_condiciones(venta, _leer_dte(dte), []),
-			"no_regresa": venta.doctype == "POS Invoice" and con_lote_o_serie,
-		}
-	)
+	return rcj.devolucion_sin_dte(_condiciones(venta, _leer_dte(dte), []))
 
 
 @frappe.whitelist()
@@ -272,15 +274,14 @@ def corregir(doctype, name, turno, cambios):
 	conserva = _conserva_dte(dte, ahora_sv())
 	devolucion.flags.dte_correccion = _dict(dte=dte.name, conserva=conserva)
 	_registrar(devolucion, caja)
+	consolidar(devolucion)
 	corregida = _venta_corregida(venta, cambios)
 	corregida.flags.dte_correccion = devolucion.flags.dte_correccion
 	if conserva:  # el número de control lleva dentro el establecimiento y el punto de venta
 		corregida.dte_establecimiento, corregida.dte_punto_venta = dte.establecimiento, dte.punto_de_venta
-	try:
-		_registrar(corregida, caja)
-	except BatchNegativeStockError, SerialNoWarehouseError:
-		frappe.throw(rcj.LOTE_O_SERIE_SIN_REGRESAR, title=rcj.BOTON)
+	_registrar(corregida, caja)
 	datos.error(rcj.error_total(lectura.total_factura(venta), lectura.total_factura(corregida)), rcj.BOTON)
+	consolidar(corregida)
 	return corregida.name
 
 
@@ -310,6 +311,48 @@ def _registrar(doc, caja):
 	doc.insert()
 	doc.db_set("owner", caja.user, update_modified=False)
 	doc.submit()
+
+
+def consolidar(doc):
+	"""Una POS Invoice mueve el inventario al consolidarse, que ERPNext hace al cerrar la caja: aquí se hace enseguida, para
+	que la venta corregida pueda llevar el lote o la serie que regresó la devolución. El cierre no toma ninguna de las
+	dos, que suman cero."""
+	if doc.doctype != "POS Invoice":
+		return
+	consolidacion = frappe.new_doc(turnos.CONSOLIDACION)
+	consolidacion.update(
+		{
+			"company": doc.company,
+			"customer": doc.customer,
+			"posting_date": doc.posting_date,
+			"posting_time": doc.posting_time,
+			"pos_invoices": [{"pos_invoice": doc.name}],
+		}
+	)
+	consolidacion.flags.ignore_permissions = True  # como hace ERPNext al consolidar
+	consolidacion.insert()
+	consolidacion.submit()
+	doc.reload()
+
+
+def deshacer_consolidacion(venta):
+	"""Para cancelar una venta corregida, deshace la consolidación que se hizo al corregirla. Si nada la reemplaza y su turno
+	sigue abierto, también la de su devolución: el cierre la toma y cuenta el reembolso. Lo hace el conector sin pedir
+	permisos, porque ERPNext no los da para esto a quien invalida. Devuelve la venta que la reemplaza, que hay que
+	consolidar en su lugar, o None."""
+	devolucion = venta.doctype == "POS Invoice" and turnos.devolucion_consolidada_con(venta.name)
+	if not devolucion:
+		return None
+	por_deshacer = [turnos.consolidacion_propia(venta.name)]
+	reemplazo = frappe.db.get_value(venta.doctype, {"dte_reemplaza_a": venta.name, "docstatus": 1}, "name")
+	if not reemplazo and turnos.del_documento(venta):
+		por_deshacer.append(turnos.consolidacion_propia(devolucion.name))
+	for nombre in por_deshacer:  # primero la venta: la devolución se lleva lo que ella regresa
+		consolidacion = frappe.get_doc(turnos.CONSOLIDACION, nombre)
+		consolidacion.flags.ignore_permissions = True
+		consolidacion.cancel()
+	venta.reload()
+	return reemplazo
 
 
 def _venta_corregida(venta, cambios):
