@@ -44,7 +44,7 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"estado": dte.estado,
 			"en_curso": envio.en_curso(nombre),
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
-			"nota_hasta": notas.fecha_limite(dte),
+			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
 			"devolucion": frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
@@ -287,6 +287,7 @@ def _factura_de_reemplazo(a):
 	b.due_date = add_days(b.posting_date, (getdate(original.due_date) - getdate(original.posting_date)).days)
 	b.payment_schedule = []
 	b.dte_reemplaza_a = a.documento
+	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
 	b.dte_tipo_dte = original.dte_tipo_dte
 	for fila in original.dte_documentos_asociados:
 		b.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})

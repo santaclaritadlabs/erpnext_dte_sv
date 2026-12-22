@@ -305,8 +305,8 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"allow_on_submit": 1,
 						"in_standard_filter": 1,
-						"description": "Total de la operación del crédito fiscal, menos las notas de crédito, sin contar las "
-						"invalidadas ni las rechazadas. Es el valor de hoy, aunque una nota sea de otro mes.",
+						"description": "Total de la operación del crédito fiscal, menos las notas de crédito y más las de "
+						"débito, sin contar las invalidadas ni las rechazadas. Es el valor de hoy, aunque una nota sea de otro mes.",
 					},
 				]
 			],

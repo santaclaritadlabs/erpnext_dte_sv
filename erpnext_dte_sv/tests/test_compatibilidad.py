@@ -20,6 +20,7 @@ CAMPOS_DE_ERPNEXT = [
 	("Account", "account_type", "Select"),
 	("Sales Invoice", "is_consolidated", "Check"),
 	("Sales Invoice", "is_return", "Check"),
+	("Sales Invoice", "is_debit_note", "Check"),
 	("Sales Invoice", "pos_profile", "Link"),
 	("Sales Invoice", "due_date", "Date"),
 	("Sales Invoice", "posting_date", "Date"),
