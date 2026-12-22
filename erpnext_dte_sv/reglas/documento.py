@@ -126,10 +126,16 @@ def base_de_retencion(resumen):
 	return resumen["totalGravada"] - resumen["descuGravada"] - resumen["totalIva"]
 
 
-def retencion(resumen, agente):
-	"""IVA retenido del 1 % (art. 162 CT): solo si el cliente es agente y la base llega a USD 100."""
+def cliente_retiene(*, emisor_gran_contribuyente, gran_contribuyente, agente_designado):
+	"""Si el cliente retiene el 1 % de IVA a esta empresa (art. 162 CT): un gran contribuyente, cuando la empresa no lo es
+	(inciso 1), o un agente designado por el MH, sin importar la categoría de la empresa (incisos 3 y 4)."""
+	return bool(agente_designado or (gran_contribuyente and not emisor_gran_contribuyente))
+
+
+def retencion(resumen, retiene):
+	"""IVA retenido del 1 % (art. 162 CT): solo si el cliente retiene y la base llega a USD 100."""
 	base = base_de_retencion(resumen)
-	return r(base * TASA_RETENCION) if agente and base >= UMBRAL_RETENCION else CERO
+	return r(base * TASA_RETENCION) if retiene and base >= UMBRAL_RETENCION else CERO
 
 
 # --- Pagos ---
@@ -519,7 +525,7 @@ SIN_COPIA_AL_EMITIR = msg_json_01(
 )
 SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar la factura.")
 SIN_CUENTA_DE_RETENCION = msg_json_01(
-	"El cliente es agente de retención de IVA y falta la «Cuenta de IVA retenido por "
+	"El cliente retiene el 1 % de IVA a esta empresa y falta la «Cuenta de IVA retenido por "
 	"clientes» del Emisor DTE. Pide al técnico que la configure."
 )
 IVA_SOBRE_EL_NETO = msg_json_01("La fila de IVA tiene que calcularse sobre el total neto (On Net Total).")
