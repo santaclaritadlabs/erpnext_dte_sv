@@ -4,7 +4,7 @@ factura original muestra de sus notas. Las decisiones están en reglas/notas.py.
 import frappe
 from frappe import _dict
 from frappe.model.mapper import get_mapped_doc
-from frappe.utils import getdate
+from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import datos, invalidacion_envio, lectura
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -156,7 +156,11 @@ def nota_de_debito(source_name, target_doc=None):
 		nota.update(
 			{"update_stock": 0, "is_pos": 0, "discount_amount": 0, "additional_discount_percentage": 0}
 		)
-		nota.update({"payments": [], "advances": [], "payment_schedule": [], "due_date": None})
+		nota.update({"payments": [], "advances": [], "payment_schedule": []})
+		dias = (getdate(origen.due_date) - getdate(origen.posting_date)).days
+		nota.due_date = add_days(
+			getdate(ahora_sv()), dias
+		)  # los mismos días de crédito; el formulario la exige
 		nota.update({"ignore_pricing_rule": 1, "pricing_rules": [], "timesheets": []})
 
 	return get_mapped_doc(

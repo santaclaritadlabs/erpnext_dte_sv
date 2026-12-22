@@ -241,6 +241,9 @@ class TestNotaDeDebito(PruebaNota):
 		self.assertEqual((nota.is_debit_note, nota.return_against, nota.customer), (1, si.name, CLIENTE))
 		self.assertEqual([(i.qty, i.rate) for i in nota.items], [(i.qty, i.rate) for i in si.items])
 		self.assertEqual((nota.discount_amount, nota.update_stock, nota.dte), (0, 0, None))
+		self.assertEqual(
+			getdate(nota.due_date), getdate(si.due_date)
+		)  # los mismos días de crédito, desde hoy
 		v = valores_propuestos(
 			doctype=SI, company=EMPRESA, customer=CLIENTE, is_debit_note=1, return_against=si.name
 		)
