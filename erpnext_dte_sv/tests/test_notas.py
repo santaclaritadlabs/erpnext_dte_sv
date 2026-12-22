@@ -20,8 +20,9 @@ from erpnext_dte_sv import (
 	regularizacion,
 	retencion,
 )
-from erpnext_dte_sv.eventos import tipos_configurados, valores_propuestos
+from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.patches import valor_ajustado
+from erpnext_dte_sv.personas import tipos_configurados
 from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
 from erpnext_dte_sv.tests.utils import CLIENTE, EMPRESA, SI, SOLICITUD, PruebaCreditoFiscal, avisos
 

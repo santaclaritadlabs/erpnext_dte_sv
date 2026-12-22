@@ -15,3 +15,11 @@ msgstr "Persona jurídica"
 msgctxt "Customer"
 msgid "Individual"
 msgstr "Persona natural"
+
+msgctxt "Supplier"
+msgid "Company"
+msgstr "Persona jurídica"
+
+msgctxt "Supplier"
+msgid "Individual"
+msgstr "Persona natural"
