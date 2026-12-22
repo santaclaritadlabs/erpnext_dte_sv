@@ -22,12 +22,6 @@ CON_DEVOLUCION = (
 	f"El MH no aceptó esta venta y «{BOTON}» no aplica: la venta ya tiene una devolución, y la corrección devuelve la "
 	"venta entera. Registra a mano la devolución de lo que falta y una venta nueva con los datos correctos."
 )
-LOTE_O_SERIE_SIN_REGRESAR = (
-	"El lote o la serie de esta venta no tiene otra existencia. En este sitio («POS Invoice» en POS Settings), ERPNext "
-	"regresa una devolución al inventario hasta que se cierra la caja, y por eso no deja venderlo otra vez en el mismo "
-	"turno. No se registró nada. Registra a mano la devolución en este turno y la venta corregida en el siguiente: "
-	"llevará un DTE nuevo."
-)
 
 
 def _cerrada_y_no_aceptada(c):
@@ -57,9 +51,8 @@ def por_que_no(c):
 def devolucion_sin_dte(c):
 	"""Si la devolución que una persona registra de la venta solo la deshace en ERPNext: el MH no la aceptó, su caja cerró y
 	el botón no puede corregirla, ni ahora ni en otro turno. Si el botón puede, o la caja sigue abierta, no: la venta se
-	corrige de la forma normal. c: estado, motivo_espera, en_cierre, devuelta y mismo_modo, como en puede_corregir, y
-	no_regresa (tiene lote o serie, y ERPNext no deja venderlos otra vez hasta cerrar la caja)."""
-	return bool(_cerrada_y_no_aceptada(c) and (c["devuelta"] or not c["mismo_modo"] or c["no_regresa"]))
+	corrige de la forma normal. c: como en puede_corregir."""
+	return bool(_cerrada_y_no_aceptada(c) and (c["devuelta"] or not c["mismo_modo"]))
 
 
 def msg_devolucion_sin_dte(venta):
@@ -146,6 +139,21 @@ def msg_fuera_del_cierre(venta, total, reemplazo):
 	return (
 		f"Fuera de este cierre: {venta}, ${total:,.2f}, reemplazada por {reemplazo}; se cancela cuando el MH confirme su "
 		"invalidación."
+	)
+
+
+def msg_reemplazo_fuera_del_cierre(venta, total, corregida):
+	return (
+		f"Fuera de este cierre: {venta}, ${total:,.2f}, reemplaza a {corregida}, que se consolidó al corregirla; se "
+		"consolida cuando el MH confirme la invalidación."
+	)
+
+
+def msg_correccion_fuera_del_cierre(venta, devolucion, corregida):
+	"""devolucion y corregida: nombre y total de cada documento."""
+	return (
+		f"Corrección de {venta}: devolución {devolucion[0]} por -${abs(devolucion[1]):,.2f} y venta {corregida[0]} por "
+		f"${corregida[1]:,.2f}, consolidadas al corregir."
 	)
 
 
