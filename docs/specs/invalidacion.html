@@ -347,7 +347,7 @@ flowchart TB
 <tr><td>Invalidar A-1 sin reemplazo</td><td>Con el turno abierto, el cierre espera −$20. Con el turno cerrado, A-1 se cancela y el cierre sigue validado.</td></tr>
 <tr><td>Invalidar A-1 con reemplazo, antes y después de cerrar la caja</td><td>B lleva la misma serie y queda consolidada; los cierres cuadran.</td></tr>
 <tr><td>El cliente devuelve A-1 en la caja</td><td>Se registra como cualquier devolución y entra en el cierre con su reembolso.</td></tr>
-<tr><td>Permisos</td><td>Basta el encargado con sus roles de tienda y «Stock User», que ERPNext pide para lotes y series.</td></tr>
+<tr><td>Permisos</td><td>Basta el encargado con sus tres roles de tienda. ERPNext pide además «Stock User» para guardar los lotes y las series; en esta corrección el conector no lo pide, después de comprobar que la persona puede corregir la venta. Sí hace falta para vender artículos con lote o serie y para la devolución a mano.</td></tr>
 </tbody>
 </table>
 <p>Sin probar: paquetes (Product Bundle), consolidación por grupo de clientes y cancelar el cierre de A después de corregirla.</p>

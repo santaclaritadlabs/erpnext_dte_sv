@@ -194,7 +194,13 @@ class FacturaDePuntoDeVenta(Document):
 
 
 class PaqueteDeLotesYSeries(Document):
-	"""Extensión de Serial and Batch Bundle (hook extend_doctype_class): lo mismo que arriba, para los lotes y las series."""
+	"""Extensión de Serial and Batch Bundle (hook extend_doctype_class): lo mismo que arriba, para los lotes y las series, y
+	«Corregir venta de caja cerrada» los guarda sin pedir un rol de inventario."""
+
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
+		if frappe.flags.dte_corrige_venta_de_caja:
+			self.flags.ignore_permissions = True
 
 	def validate_serial_nos_inventory(self):
 		return None if self._los_reserva_la_reemplazada() else super().validate_serial_nos_inventory()
