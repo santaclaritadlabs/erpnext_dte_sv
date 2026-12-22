@@ -77,6 +77,7 @@ class PruebaCaja(PruebaFactura):
 		# ERPNext trae las cuentas de su empresa de prueba en INR; el DTE solo admite USD.
 		self.en_inr = frappe.get_all("Account", {"company": EMPRESA, "account_currency": "INR"}, pluck="name")
 		self.moneda_de_las_cuentas("USD")
+		frappe.flags.company_currency = {}  # ERPNext recuerda la moneda que la empresa tenía antes de las pruebas
 		frappe.db.set_value("Company", EMPRESA, "default_warehouse_for_sales_return", None)
 		usuario(CAJERO, ["Accounts User"])
 		usuario(ENCARGADO, ["Sales Manager", "Accounts Manager", "Sales User"])
