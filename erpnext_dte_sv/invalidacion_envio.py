@@ -10,7 +10,7 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos
+from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos, reemplazo, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
@@ -154,7 +154,7 @@ def ensayar_cancelacion(nombre, usuario):
 	try:
 		with como(usuario):
 			escribir(nombre, estado=INVALIDADO)  # como estará al cancelar de verdad, después del sello
-			frappe.get_doc(doc.documento_tipo, doc.documento).cancel()
+			reemplazo.cancelar(frappe.get_doc(doc.documento_tipo, doc.documento))
 		return None
 	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
 		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
@@ -193,11 +193,19 @@ def descartar_evento(ev, causa):
 		usuario="Conector" if causa else None,
 	)
 	if causa:
-		numero = frappe.db.get_value(DT, ev.dte_invalidado, "numero_control")
+		a = leer_dte(ev.dte_invalidado)
+		en_el_cierre = ev.factura_reemplazo and turnos.cierre_de(ev.reemplazo_tipo, ev.factura_reemplazo)
+		sobra = (
+			ev.factura_reemplazo
+			if en_el_cierre and not turnos.en_cierre(a.documento_tipo, a.documento)
+			else None
+		)
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores()),
 			f"[DTE-INV-10] Invalidación {ev.name} descartada",
-			ri.msg_inv_10(numero, causa),
+			ri.msg_inv_10(
+				a.numero_control, causa, factura=a.documento, reemplazo_en_cierre=sobra, vencida=_vencio(a)
+			),
 			DT,
 			ev.name,
 		)
@@ -624,7 +632,7 @@ def cancelar_factura(codigo):
 				factura.get("outstanding_amount") or 0,
 				es_pos=bool(factura.get("is_pos")),
 			)
-			factura.cancel()
+			reemplazo.cancelar(factura)
 		bitacora.anotar(
 			"Factura cancelada por invalidación",
 			a.empresa,

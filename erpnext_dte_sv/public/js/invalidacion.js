@@ -123,6 +123,12 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 		cuadro.fields_dict.comparacion.$wrapper.html(html);
 	}
 	cuadro.show();
+	// Este DTE sobra porque la invalidación de la factura que reemplazaba se descartó: el reemplazo es ella.
+	if (d.reemplazo_propuesto) {
+		await cuadro.set_values({ motivo: d.con_reemplazo[0], reemplazo_modo: "elegir", otros_clientes: 1 });
+		await cargar();
+		await cuadro.set_value("reemplazo", d.reemplazo_propuesto);
+	}
 };
 
 // «Corregir la invalidación» de una rechazada: mismos datos, mismo código de generación.

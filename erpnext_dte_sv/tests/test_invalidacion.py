@@ -23,18 +23,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como
-
-SOLICITUD = {
-	"motivo": "2",
-	"descripcion": "El cliente desistió de la compra antes de la entrega",
-	"solicita_nombre": "María López",
-	"solicita_tipo": "13",
-	"solicita_numero": "012345678",
-	"realiza_nombre": "Ana Pérez",
-	"realiza_tipo": "13",
-	"realiza_numero": "023456789",
-}
+from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, PruebaFactura, avisos, como
 
 
 def usuario_contable(correo="contable.dte@example.com", roles=("Administrador DTE", "Accounts Manager")):

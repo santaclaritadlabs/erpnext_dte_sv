@@ -456,3 +456,34 @@ def test_situacion_con_el_reemplazo_en_borrador():
 
 def test_el_dte_invalidado_no_tiene_acciones():
 	assert acciones.del_dte(estados.INVALIDADO, es_administrador=True) == []
+
+
+def test_descartada_con_el_reemplazo_dentro_del_cierre():
+	quedan = (
+		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Quedan dos DTE por la misma "
+		"venta: A, que ningún cierre de caja tomó, y B, que está en el cierre. "
+	)
+	assert ri.msg_inv_10("NUM", "causa", factura="A") == (
+		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Si hace falta, pide otra "
+		"invalidación."
+	)
+	assert ri.msg_inv_10("NUM", "causa", factura="A", reemplazo_en_cierre="B") == quedan + (
+		"Pide de nuevo la invalidación de A y elige B como reemplazo. Si no se puede, invalida B con el motivo 1 y A como "
+		"reemplazo; el conector rehace el cierre con A."
+	)
+	assert ri.msg_inv_10("NUM", "causa", factura="A", reemplazo_en_cierre="B", vencida=True) == quedan + (
+		"Como A ya no se puede invalidar, invalida B con el motivo 1 y A como reemplazo; el conector rehace el cierre con A."
+	)
+
+
+@pytest.mark.parametrize(
+	"mensaje", ["POS Profile - P is currently open.", "El perfil de PdV P está abierto."]
+)
+def test_pasos_con_otro_turno_abierto(mensaje):
+	assert ri.pasos(mensaje) == (
+		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura"
+	)
+	assert ri.pasos(mensaje, despues_del_sello=True) == (
+		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de nuevo el "
+		"cierre con la fecha del anterior"
+	)

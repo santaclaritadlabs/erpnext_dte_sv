@@ -7,7 +7,7 @@ import uuid
 import frappe
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, datos, lectura, retencion
+from erpnext_dte_sv import bitacora, datos, lectura, retencion, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
@@ -57,11 +57,21 @@ def desde_copia(copia, ident):
 	return documento, contenido
 
 
+def _fecha_del_dte(inv):
+	"""La de la factura. El reemplazo de una venta de caja lleva la fecha del turno de esa venta, que pudo abrir ayer, para
+	entrar en su cierre; su DTE se genera hoy."""
+	return (
+		ahora_sv().date()
+		if inv.get("dte_reemplaza_a") and turnos.es_de_caja(inv)
+		else getdate(inv.posting_date)
+	)
+
+
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
 	datos.error(fe.error_tipo(inv.dte_tipo_dte, plural(inv.dte_tipo_dte)), "Facturación electrónica (MH)")
-	hoy = ahora_sv().date()
-	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
+	fecha = _fecha_del_dte(inv)
+	datos.error(rd.error_fecha(fecha, ahora_sv().date()))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
 	# Los pagos se revisan antes del formato: su mensaje dice qué corregir en la factura (DTE-FE-04 a 08).
@@ -84,7 +94,7 @@ def antes_de_validar(inv):
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	documento, contenido, avisos = armar(
 		inv,
-		identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
+		identificacion_de_muestra(ambiente, fecha, "00:00:00"),
 		inv.company,
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
@@ -147,7 +157,7 @@ def _rechazado_reutilizable(inv, ahora):
 		"tipo_dte": inv.dte_tipo_dte,
 		"establecimiento": inv.dte_establecimiento,
 		"punto_de_venta": inv.dte_punto_venta,
-		"ano": getdate(inv.posting_date).year,
+		"ano": _fecha_del_dte(inv).year,
 	}
 	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
@@ -191,7 +201,7 @@ def _nuevo_o_enmendado(inv, ahora):
 			nombre,
 			inv,
 			inv.amended_from,
-			fecha_emision=getdate(inv.posting_date),
+			fecha_emision=_fecha_del_dte(inv),
 			hora_emision=ahora.strftime("%H:%M:%S"),
 		)
 		bitacora.anotar(
@@ -284,7 +294,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento": documento or inv.name,
 				"receptor": receptor,
 				"total_pagar": lectura.total_factura(inv),
-				"fecha_emision": getdate(inv.posting_date),
+				"fecha_emision": _fecha_del_dte(inv),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,
 				"punto_de_venta": inv.dte_punto_venta,

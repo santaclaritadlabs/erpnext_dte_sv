@@ -122,3 +122,61 @@ def test_textos():
 	assert caja.msg_esperan(3, 1080, "A, B, C").startswith(
 		"3 facturas por $1,080.00 esperan la confirmación del MH: A, B, C. "
 	)
+
+
+REEMPLAZADA = {
+	"evento": estados.PENDIENTE,
+	"motivo": 1,
+	"reemplazo_validado": True,
+	"estado_reemplazo": estados.PROCESADO,
+}
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{},
+		{"evento": estados.TRANSMITIENDO, "motivo": 3},
+		{"evento": estados.PROCESADO},  # sellada: falta que ERPNext la cancele
+		{"estado_reemplazo": estados.TRANSMITIENDO},
+		{"estado_reemplazo": estados.CONTINGENCIA},
+	],
+)
+def test_la_reemplazada_queda_fuera_del_cierre(cambio):
+	assert caja.fuera_del_cierre({**REEMPLAZADA, **cambio}) is True
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{"evento": estados.DESCARTADO},
+		{"evento": estados.RECHAZADO},
+		{"motivo": 2},
+		{"reemplazo_validado": False},
+		{"estado_reemplazo": None},
+		{"estado_reemplazo": estados.PENDIENTE},
+		{"estado_reemplazo": estados.RECHAZADO},
+	],
+)
+def test_si_no_la_reemplaza_nadie_entra_en_el_cierre(cambio):
+	assert caja.fuera_del_cierre({**REEMPLAZADA, **cambio}) is False
+
+
+def test_textos_del_reemplazo():
+	assert caja.msg_fuera_del_cierre("POS-0041", 1020, "POS-0042") == (
+		"Fuera de este cierre: POS-0041, $1,020.00, reemplazada por POS-0042; se cancela cuando el MH confirme su "
+		"invalidación."
+	)
+	assert caja.msg_sobra_en_el_cierre(["POS-0041", "POS-0043"]) == (
+		"Este cierre cuenta dos veces una venta: la original (POS-0041, POS-0043) y su factura de reemplazo. Crea el "
+		"cierre de nuevo."
+	)
+	assert caja.error_cierre_grande("POS-CLO-1", 9) is None
+	assert caja.error_cierre_grande("POS-CLO-1", 10) == (
+		"El cierre POS-CLO-1 tiene 10 ventas y ERPNext lo deshace en segundo plano. Cancélalo; cuando termine, se cancela "
+		"esta factura, y después crea de nuevo el cierre con la fecha del anterior."
+	)
+	assert caja.msg_turno_del_reemplazo("POS-0041") == (
+		"La venta POS-0041 es de una caja que ya cerró: su reemplazo tenía que entrar en ese mismo cierre. Para "
+		"reemplazarla, primero cancela el cierre de esa caja."
+	)

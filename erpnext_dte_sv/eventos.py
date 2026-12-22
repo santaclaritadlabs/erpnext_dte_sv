@@ -4,7 +4,7 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, lectura, retencion
+from erpnext_dte_sv import datos, emision, emision_validar, lectura, reemplazo, retencion
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -291,17 +291,24 @@ def antes_de_validar_documento(doc, method=None):
 	emision_validar.antes_de_validar(doc)
 
 
+def antes_de_guardar_documento(doc, method=None):
+	reemplazo.antes_de_guardar(doc)
+
+
 def al_validar_documento(doc, method=None):
+	reemplazo.al_validar(doc)
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
 
 
 def antes_de_cancelar_documento(doc, method=None):
 	emision.antes_de_cancelar(doc)
+	reemplazo.antes_de_cancelar(doc)
 
 
 def al_cancelar_documento(doc, method=None):
 	emision.al_cancelar(doc)
+	reemplazo.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):

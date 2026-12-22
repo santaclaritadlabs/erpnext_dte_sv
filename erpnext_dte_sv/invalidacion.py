@@ -5,10 +5,11 @@ las decisiones, en reglas/invalidacion.py."""
 import uuid
 
 import frappe
-from frappe.utils import add_days, cint, get_datetime, getdate
+from frappe.utils import cint, get_datetime, getdate
 
 from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos, entrega
 from erpnext_dte_sv import invalidacion_envio as envio
+from erpnext_dte_sv import reemplazo as fr
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
@@ -142,6 +143,8 @@ def datos_del_cuadro(nombre):
 		"con_reemplazo": [str(m) for m in ri.CON_REEMPLAZO],
 		"tipo_dui": TIPO_DUI,
 		"confirmacion": ri.confirmacion(dte.numero_control, dte.documento),
+		# Si este reemplazo es el que sobra, la factura que reemplazaba es la que queda vigente.
+		"reemplazo_propuesto": fr.original_sin_cierre(dte.documento_tipo, dte.documento),
 	}
 
 
@@ -265,22 +268,6 @@ def _agregar_responsable(empresa, s):
 	)
 
 
-def _factura_de_reemplazo(a):
-	"""Borrador nuevo copiado de la factura A, con fecha de hoy y «Reemplaza a» = A (D6). No es una corrección
-	(amended_from): esa queda para reenviar un rechazo con el mismo código (ESP-007)."""
-	original = frappe.get_doc(a.documento_tipo, a.documento)
-	b = frappe.copy_doc(original, ignore_no_copy=False)  # sin el DTE, el estado ni los números de A
-	b.docstatus = 0
-	b.posting_date = getdate(ahora_sv())
-	b.set_posting_time = 1
-	# Los mismos días de crédito desde hoy; ERPNext arma de nuevo el calendario de pagos.
-	b.due_date = add_days(b.posting_date, (getdate(original.due_date) - getdate(original.posting_date)).days)
-	b.payment_schedule = []
-	b.dte_reemplaza_a = a.documento
-	b.insert()
-	return b.name
-
-
 def _elegida(a, factura):
 	"""La factura ya emitida que la persona eligió: se revisa de nuevo con bloqueo y se le escribe «Reemplaza a»."""
 	frappe.db.get_value(a.documento_tipo, factura, "name", for_update=True)
@@ -309,7 +296,7 @@ def invalidar(nombre, solicitud):
 		if s.get("reemplazo_modo") == "elegir":
 			reemplazo = s.get("reemplazo") and _elegida(a, s["reemplazo"])
 		else:
-			reemplazo = _factura_de_reemplazo(a)
+			reemplazo = fr.crear(a)
 		datos.error(ri.error_reemplazo(s["motivo"], reemplazo))
 	codigo = _crear_evento(a, s, reemplazo)
 	_agregar_responsable(a.empresa, s)

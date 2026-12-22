@@ -355,6 +355,12 @@ def rechazo_de_medicamentos(codigo_msg, actividad, fecha_evento, evento_hasta):
 # escribe en el idioma del usuario y no da otro dato del caso. En otro idioma sale el texto general.
 PASOS = (
 	(
+		("is currently open", "está abierto"),
+		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura",
+		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de "
+		"nuevo el cierre con la fecha del anterior",
+	),
+	(
 		("POS Closing Entry", "cierre de TPV", "cierre de POS"),
 		"cancela el cierre de caja; créalo y valídalo de nuevo después de invalidar. El conector no toca el cierre: "
 		"cambia los arqueos de la caja",
@@ -586,11 +592,18 @@ REEMPLAZO_DESCARTADO = "el DTE de la factura de reemplazo se descartó"
 YA_INVALIDADO_POR_OTRA = "el DTE ya quedó invalidado por otra solicitud"
 
 
-def msg_inv_10(numero, causa):
-	return (
-		f"DTE-INV-10: Se descartó la invalidación del DTE {numero}: {causa}. La factura sigue vigente. Si hace "
-		"falta, pide otra invalidación."
-	)
+def msg_inv_10(numero, causa, *, factura=None, reemplazo_en_cierre=None, vencida=False):
+	"""reemplazo_en_cierre: la factura de reemplazo, si el cierre de su caja la tomó a ella y no a la original. vencida: la
+	original ya no se puede invalidar."""
+	texto = f"DTE-INV-10: Se descartó la invalidación del DTE {numero}: {causa}. La factura sigue vigente. "
+	if not reemplazo_en_cierre:
+		return texto + "Si hace falta, pide otra invalidación."
+	b = reemplazo_en_cierre
+	texto += f"Quedan dos DTE por la misma venta: {factura}, que ningún cierre de caja tomó, y {b}, que está en el cierre. "
+	invalidar_b = f"invalida {b} con el motivo {ERROR} y {factura} como reemplazo; el conector rehace el cierre con {factura}"
+	if vencida:
+		return f"{texto}Como {factura} ya no se puede invalidar, {invalidar_b}."
+	return f"{texto}Pide de nuevo la invalidación de {factura} y elige {b} como reemplazo. Si no se puede, {invalidar_b}."
 
 
 def msg_inv_11(reemplazo, factura, hasta):
