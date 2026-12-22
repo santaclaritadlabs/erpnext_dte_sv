@@ -11,6 +11,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).parent.parent
 APP = RAIZ / "erpnext_dte_sv"
 PAQUETE = APP.name
@@ -282,6 +284,50 @@ def test_la_atribucion_de_claude_en_un_pr_se_reconoce():
 	assert hallada("_Requested by **Ernan** · [project thread](https://claude.ai/code/project/chan_x)_")
 	assert hallada("fix: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
 	assert hallada("fix: x\n\nClaude-Session: https://claude.ai/code/session_x")
+
+
+@pytest.mark.parametrize(
+	"texto",
+	[
+		"Made with Cursor",
+		"Made with [Cursor](https://cursor.com)",
+		"Made-with: Cursor",
+		"fix: x\n\nCo-authored-by: Cursor <cursoragent@cursor.com>",
+		"Made with Grok Build",
+		"## Qué cambia\r\n\r\nGenerated with [Codex](https://openai.com/codex/).\r\n",
+		"fix: x\n\nCo-authored-by: Codex <noreply@openai.com>",
+		"https://chatgpt.com/codex/tasks/task_x",
+		"> This pull request was created with GitHub Copilot",
+		"Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",
+		"🤖 Generated with [Devin](https://devin.ai)",
+		"Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>",
+		"Link to Devin session: https://app.devin.ai/sessions/x",
+		"Co-authored-by: aider (openai/gpt-4o) <aider@aider.chat>",
+		"Generated-by: Gemini CLI",
+		"Assisted-by: GitHub Copilot",
+	],
+)
+def test_la_atribucion_de_otra_herramienta_se_reconoce(texto):
+	from tests_calidad.revisar_atribucion import hallada
+
+	assert hallada(texto)
+
+
+@pytest.mark.parametrize(
+	"texto",
+	[
+		"Rechaza la atribución de Cursor, Codex, Copilot, Devin, Grok Build, Aider y Gemini CLI.",
+		"Quita la línea Made with Cursor de los PR.",
+		"Generated with Codex es la firma que se rechaza.",
+		"El cursor del formulario queda en el campo NIT.",
+		"Co-authored-by: Devin Pérez <devin@example.com>",
+		"Co-authored-by: Devin <devin@example.com>",
+	],
+)
+def test_mencionar_otra_herramienta_no_es_atribucion(texto):
+	from tests_calidad.revisar_atribucion import hallada
+
+	assert hallada(texto) is None
 
 
 def test_la_atribucion_de_claude_se_quita_sin_tocar_el_resto():
