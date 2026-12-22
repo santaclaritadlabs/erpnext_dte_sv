@@ -372,14 +372,41 @@ class PruebaFactura(Prueba):
 		limpiar_con_bitacora()
 		super().tearDown()
 
+	def habilitar(self, *tipos):
+		"""Los tipos de DTE, además de la factura, con la lista de asuetos que piden sus plazos."""
+		hoy, nombre = bitacora.ahora_sv().date(), "Asuetos MH de noventa días"
+		if not frappe.db.exists("Holiday List", nombre):
+			lista(desde=str(hoy), hasta=str(add_days(hoy, 90)), nombre=nombre)
+			self.addCleanup(self._borrar_lista, nombre)
+		em = frappe.get_doc("Emisor DTE", EMPRESA)
+		em.lista_asuetos = nombre
+		for tipo in tipos:
+			em.append("tipos_dte", {"tipo_documento": tipo})
+		em.save()
+
+	def _borrar_lista(self, nombre):
+		frappe.delete_doc("Holiday List", nombre, force=True)
+		frappe.db.commit()
+
 	def validada(self, **kw):
 		si = factura(**kw)
 		si.contact_email = kw.pop("correo", "cliente@example.com")
+		return self.validar(si)
+
+	def validar(self, si):
 		si.insert()
 		si.submit()
 		frappe.db.commit()
 		si.reload()
 		return si
+
+	def error_al_validar(self, nota):
+		with self.assertRaises(frappe.ValidationError) as cm:
+			nota.insert()
+			nota.submit()
+		texto = mensaje(cm)
+		frappe.db.rollback()
+		return texto
 
 
 class PruebaContingencia(PruebaFactura):
@@ -400,12 +427,7 @@ class PruebaContingencia(PruebaFactura):
 class PruebaCreditoFiscal(PruebaContingencia):
 	def setUp(self):
 		super().setUp()
-		hoy = bitacora.ahora_sv().date()
-		asuetos = lista(desde=str(hoy), hasta=str(add_days(hoy, 90)), nombre="Asuetos MH del crédito fiscal")
-		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.lista_asuetos = asuetos.name
-		em.append("tipos_dte", {"tipo_documento": "03"})
-		em.save()
+		self.habilitar("03")
 		campos = [*DATOS_DEL_CLIENTE, "dte_gran_contribuyente", "dte_agente_designado"]
 		antes = frappe.db.get_value("Customer", CLIENTE, campos, as_dict=True)
 		frappe.db.set_value("Customer", CLIENTE, DATOS_DEL_CLIENTE)
@@ -421,11 +443,10 @@ class PruebaCreditoFiscal(PruebaContingencia):
 				"links": [{"link_doctype": "Customer", "link_name": CLIENTE}],
 			}
 		).insert()
-		self.addCleanup(self._limpiar, asuetos.name, self.direccion.name, antes)
+		self.addCleanup(self._limpiar, self.direccion.name, antes)
 
-	def _limpiar(self, asuetos, direccion, cliente):
+	def _limpiar(self, direccion, cliente):
 		frappe.db.set_value("Customer", CLIENTE, cliente)
-		frappe.delete_doc("Holiday List", asuetos, force=True)
 		frappe.delete_doc("Address", direccion, force=True)
 		frappe.db.commit()
 
@@ -439,13 +460,6 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		si.contact_email = "compras@example.com"
 		for fila in asociados:
 			si.append("dte_documentos_asociados", fila)
-		return si
-
-	def validar(self, si):
-		si.insert()
-		si.submit()
-		frappe.db.commit()
-		si.reload()
 		return si
 
 	def cuenta(self, campo, tipo):

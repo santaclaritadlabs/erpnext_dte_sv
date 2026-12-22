@@ -9,6 +9,7 @@ from erpnext_dte_sv.tests.utils import (
 	configurado,
 	establecimiento,
 	factura,
+	lista,
 	mensaje,
 	punto_de_venta,
 )
@@ -116,10 +117,10 @@ class TestValidarDocumento(PruebaDTE):
 			f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal.",
 		)
 
-	def test_la_devolucion_de_una_factura_no_exige_los_campos(self):
+	def test_la_devolucion_de_una_factura_se_llena_sola(self):
 		from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
-		configurado()
+		configurado(tipos=("01", "18"), lista_asuetos=lista().name)
 		si = factura()
 		si.insert()
 		si.submit()
@@ -127,7 +128,7 @@ class TestValidarDocumento(PruebaDTE):
 		nota.dte_punto_venta = None
 		nota.insert()
 		nota.submit()
-		self.assertFalse(nota.dte_punto_venta)
+		self.assertEqual((nota.dte_tipo_dte, nota.dte_punto_venta), ("18", si.dte_punto_venta))
 
 
 class TestInactivosYBorrado(PruebaDTE):

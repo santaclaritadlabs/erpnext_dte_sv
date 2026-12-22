@@ -2,9 +2,9 @@
 
 from erpnext_dte_sv.reglas import plazos
 
-FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO = "01", "03", "05", "06"
+FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4}
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, RETORNO: 1}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -12,6 +12,7 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	RETORNO: "Evento de Retorno",
 }
 SIGLAS = {
 	FACTURA: "FE",
@@ -22,6 +23,7 @@ SIGLAS = {
 	"07": "CRE",
 	"11": "FEXE",
 	"14": "FSEE",
+	RETORNO: "ER",
 }
 PLURALES = {
 	"01": "facturas",
@@ -35,11 +37,14 @@ PLURALES = {
 	"11": "facturas de exportación",
 	"14": "facturas de sujeto excluido",
 	"15": "comprobantes de donación",
+	RETORNO: "eventos de retorno",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
 VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
 VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
-NOTAS = (NOTA_CREDITO, NOTA_DEBITO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
+NOTAS = (NOTA_CREDITO, NOTA_DEBITO)
+AJUSTES = (*NOTAS, RETORNO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
+SIN_NUMERO_DE_CONTROL = (RETORNO,)  # un evento se identifica solo con su código de generación
 # De qué documento de ERPNext, y en qué condición, sale cada tipo de DTE (RF-175). La factura de punto de venta solo
 # existe si POS Settings guarda así las ventas de caja. De aquí salen los hooks, los campos y «Formato del MH».
 ORIGENES = (
@@ -50,6 +55,8 @@ ORIGENES = (
 	("Sales Invoice", DEVOLUCION, NOTA_CREDITO),
 	("POS Invoice", DEVOLUCION, NOTA_CREDITO),
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
+	("Sales Invoice", DEVOLUCION, RETORNO),
+	("POS Invoice", DEVOLUCION, RETORNO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -67,8 +74,9 @@ def plural(tipo):
 
 
 def titulo(tipo, numero, receptor):
-	"""El título del registro DTE en los listados. numero: su número de control, o «Pendiente»."""
-	return f"{SIGLAS[tipo]} · {numero} · {receptor}"[:140]
+	"""El título del registro DTE en los listados. numero: su número de control, «Pendiente», o None en un tipo que no lo
+	tiene."""
+	return " · ".join(p for p in (SIGLAS[tipo], numero, receptor) if p)[:140]
 
 
 def documento(doctype):
@@ -186,16 +194,16 @@ NO_SE_HACE = (
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
 	),
-	(VENTAS + NOTAS, "Apéndice.", "apendice va vacío (null)."),
-	(NOTAS, "Fusiones.", "fusion va vacío (null)."),
+	(VENTAS + AJUSTES, "Apéndice.", "apendice va vacío (null)."),
+	(AJUSTES, "Fusiones.", "fusion va vacío (null)."),
 	(
-		NOTAS,
-		"Varios documentos relacionados en una nota.",
-		"Lleva uno: la factura de «Return Against». Para ajustar dos documentos se emite una nota por cada uno.",
+		AJUSTES,
+		"Varios documentos relacionados en una nota o un retorno.",
+		"Lleva uno: la factura de «Return Against». Para ajustar dos documentos se emite una nota o un retorno por cada uno.",
 	),
 	(
-		NOTAS,
-		"Notas sobre un documento que no emitió el conector, en papel o desde el Sitio de Emisores del MH.",
+		AJUSTES,
+		"Notas y retornos sobre un documento que no emitió el conector, en papel o desde el Sitio de Emisores del MH.",
 		"El botón no aparece; ese documento se ajusta desde el Sitio de Emisores del MH.",
 	),
 	(
@@ -218,6 +226,16 @@ NO_SE_HACE = (
 		(NOTA_DEBITO,),
 		"Nota de débito sobre una factura de punto de venta (POS Invoice).",
 		"ERPNext no la tiene y el botón no aparece; ese cargo se documenta con un crédito fiscal nuevo.",
+	),
+	(
+		(RETORNO,),
+		"Venta y compra por cuenta de terceros, y los campos de exportación y de sujeto excluido.",
+		"ventaTercero y compraTercero van vacíos (null); seguro, flete, compra y reteRenta van en 0.00, y psv y noGravado también.",
+	),
+	(
+		(RETORNO,),
+		"Retorno sobre un crédito fiscal.",
+		"El crédito fiscal no muestra «Retorno»; la devolución se documenta con una nota de crédito.",
 	),
 )
 

@@ -28,8 +28,9 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas import validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas import retorno, validacion
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, FACTURA
+from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
 
 LT = "Lote DTE"
@@ -186,19 +187,20 @@ def _sellar(nombre, empresa, r, filas, comunes):
 
 
 def plazos_de_invalidacion(empresa, documento, procesado):
-	"""ESP-009: los plazos para invalidar un DTE se fijan con su sello; el emisor es el del documento firmado."""
-	ident = documento.get("identificacion") or {}
-	if ident.get("tipoDte") not in ri.TIPOS or not procesado:
+	"""ESP-009 y ESP-010: los plazos para invalidar un DTE, y para retornar una factura, se fijan con su sello; el emisor es el del documento firmado."""
+	tipo = tipo_de(documento)
+	if tipo not in ri.TIPOS or not procesado:
 		return {}
-	tipo, fec_emi = ident["tipoDte"], datetime.date.fromisoformat(ident["fecEmi"])
+	fec_emi = datetime.date.fromisoformat(documento["identificacion"]["fecEmi"])
+	actividad = documento["emisor"].get("codActividad")
 	if tipo in EN_DIAS_HABILES:
 		transmitir = invalidar = asuetos.vencimiento(empresa, procesado.date(), asuetos.del_emisor(empresa))
 		evento = fec_emi  # el evento lleva la fecha del DTE
 	else:
-		evento, transmitir, invalidar = ri.plazos(
-			tipo, fec_emi, procesado, documento["emisor"].get("codActividad")
-		)
+		evento, transmitir, invalidar = ri.plazos(tipo, fec_emi, procesado, actividad)
+	retornar = retorno.limite(fec_emi, procesado.date(), actividad) if tipo == FACTURA else None
 	return {
+		"retornar_hasta": retornar,
 		"fecha_evento_hasta": evento,
 		"transmitir_invalidacion_hasta": transmitir,
 		"invalidar_hasta": invalidar,

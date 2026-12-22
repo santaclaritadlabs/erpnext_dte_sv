@@ -54,7 +54,8 @@ function inv_personas(d) {
 erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 	const d = await frappe.xcall(`${INV}.datos_del_cuadro`, { nombre });
 	const resumen = [
-		[__("Número de control"), d.numero_control], [__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
+		d.numero_control ? [__("Número de control"), d.numero_control] : [__("Código de generación"), d.codigo_generacion],
+		[__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
 		[__("Cliente"), d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
 		[__("Invalidar hasta"), inv_fecha_hora(d.invalidar_hasta)],
 	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("");

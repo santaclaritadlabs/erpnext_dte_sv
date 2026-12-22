@@ -36,6 +36,7 @@
   "invalidar_hasta",
   "fecha_evento_hasta",
   "transmitir_invalidacion_hasta",
+  "retornar_hasta",
   "columna_invalidacion",
   "invalidado_por",
   "invalidado_fuera",
@@ -142,7 +143,7 @@
    "fieldname": "clase",
    "fieldtype": "Select",
    "label": "Clase de registro",
-   "options": "Documento\nEvento de Contingencia\nEvento de Invalidación",
+   "options": "Documento\nEvento de Contingencia\nEvento de Invalidación\nEvento de Retorno",
    "default": "Documento",
    "read_only": 1,
    "in_standard_filter": 1
@@ -161,7 +162,7 @@
    "label": "Tipo de DTE",
    "options": "Tipo de documento MH",
    "read_only": 1,
-   "depends_on": "eval:doc.clase=='Documento'"
+   "depends_on": "eval:['Documento', 'Evento de Retorno'].includes(doc.clase)"
   },
   {
    "fieldname": "ambiente",
@@ -187,7 +188,7 @@
   },
   {
    "depends_on": "documento_original",
-   "description": "El DTE que ajusta esta nota.",
+   "description": "El DTE que ajusta esta nota o este retorno.",
    "fieldname": "documento_original",
    "fieldtype": "Link",
    "label": "Documento original",
@@ -317,6 +318,14 @@
    "fieldname": "transmitir_invalidacion_hasta",
    "fieldtype": "Datetime",
    "label": "Transmitir invalidación hasta",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.retornar_hasta && doc.__onload && doc.__onload.con_retorno",
+   "description": "Hasta cuándo se puede reportar un retorno sobre esta factura.",
+   "fieldname": "retornar_hasta",
+   "fieldtype": "Datetime",
+   "label": "Retornar hasta",
    "read_only": 1
   },
   {
@@ -681,7 +690,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-22 02:00:00.000000",
+ "modified": "2026-12-22 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

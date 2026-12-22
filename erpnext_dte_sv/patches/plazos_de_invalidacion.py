@@ -12,14 +12,15 @@ from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.transmision import plazos_de_invalidacion
 
 
-def execute():
+def completar(campo, tipos):
+	"""Llena los plazos de los DTE sellados de esos tipos que no tienen el del campo."""
 	for d in frappe.get_all(
 		DT,
 		filters={
 			"clase": DOCUMENTO,
 			"estado": PROCESADO,
-			"tipo_dte": ["in", ri.TIPOS],
-			"invalidar_hasta": ["is", "not set"],
+			"tipo_dte": ["in", tipos],
+			campo: ["is", "not set"],
 		},
 		fields=["name", "empresa", "fecha_procesamiento"],
 	):
@@ -34,6 +35,10 @@ def execute():
 			)
 			continue
 		escribir(d.name, **plazos_de_invalidacion(d.empresa, documento, d.fecha_procesamiento))
+
+
+def execute():
+	completar("invalidar_hasta", ri.TIPOS)
 	for e in frappe.get_all("Emisor DTE", fields=["name", "bloqueo_pruebas", "bloqueo_produccion"]):
 		for a in ("pruebas", "produccion"):
 			# shortcut: el texto viejo empieza con su código; solo esta migración lo lee del texto (R18)

@@ -153,7 +153,7 @@ def enviar(nombre, correo):
 		asunto, cuerpo = _correo_de_invalidacion(dte, archivo, empresa)
 	else:
 		ident = archivo["identificacion"]
-		asunto = f"{NOMBRES[dte.tipo_dte]} {dte.numero_control} de {empresa}"
+		asunto = f"{NOMBRES[dte.tipo_dte]} {dte.numero_control or dte.name} de {empresa}"
 		cuerpo = representacion.entorno.get_template("correo_dte.html").render(
 			{
 				"empresa": empresa,
@@ -198,6 +198,7 @@ def enviar(nombre, correo):
 def _correo_de_invalidacion(dte, archivo, empresa):
 	"""(asunto, cuerpo) del correo que avisa al receptor que su DTE ya no vale (ESP-009, «Con el sello»)."""
 	doc = archivo["documento"]
+	numero = doc["numeroControl"] or doc["codigoGeneracion"]
 	b = dte.dte_reemplazo and frappe.db.get_value(
 		DT,
 		dte.dte_reemplazo,
@@ -211,7 +212,7 @@ def _correo_de_invalidacion(dte, archivo, empresa):
 	cuerpo = representacion.entorno.get_template("correo_invalidacion.html").render(
 		{
 			"empresa": empresa,
-			"texto": ri.correo(doc["numeroControl"], doc["fecEmi"], reemplazo),
+			"texto": ri.correo(numero, doc["fecEmi"], reemplazo),
 			"codigo": dte.name,
 			"sello": bool(archivo.get("selloRecibido")),
 			"url": reglas_rg.url_consulta(
@@ -223,7 +224,7 @@ def _correo_de_invalidacion(dte, archivo, empresa):
 			),
 		}
 	)
-	return f"Invalidación del DTE {doc['numeroControl']} de {empresa}", cuerpo
+	return f"Invalidación del DTE {numero} de {empresa}", cuerpo
 
 
 def revisar_constancias():
