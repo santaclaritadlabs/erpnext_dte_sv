@@ -34,6 +34,7 @@ doctype_js = {
 }
 
 DOCUMENTO_DE_ORIGEN = {
+	"before_validate": "erpnext_dte_sv.eventos.antes_de_guardar_documento",
 	"validate": "erpnext_dte_sv.eventos.validar_documento",
 	"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
 	"on_submit": "erpnext_dte_sv.eventos.al_validar_documento",
@@ -75,11 +76,20 @@ doc_events = {
 	},
 }
 
-# Un cierre de caja y una corrección del mismo turno no se cruzan (DTE-CAJA-08).
-extend_doctype_class = {"POS Closing Entry": ["erpnext_dte_sv.caja.CierreDeCaja"]}
+# Un cierre de caja y una corrección del mismo turno no se cruzan (DTE-CAJA-08), y el cierre deja fuera la venta cuyo
+# reemplazo ya cuenta. El reemplazo de una venta de caja toma las unidades que la original tiene reservadas.
+extend_doctype_class = {
+	"POS Closing Entry": ["erpnext_dte_sv.caja.CierreDeCaja"],
+	"POS Invoice": ["erpnext_dte_sv.reemplazo.FacturaDePuntoDeVenta"],
+	"Serial and Batch Bundle": ["erpnext_dte_sv.reemplazo.PaqueteDeLotesYSeries"],
+}
 
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
-override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password"}
+override_whitelisted_methods = {
+	"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password",
+	# La lista de ventas de un cierre de caja, sin las que ya tienen su reemplazo en el mismo turno.
+	"erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry.get_invoices": "erpnext_dte_sv.caja.facturas_del_turno",
+}
 
 # La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.
 pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
