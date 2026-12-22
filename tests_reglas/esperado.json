@@ -1401,7 +1401,7 @@
   ],
   [
    "resumen.totalPagar",
-   "no es el monto total más el IVA percibido menos el IVA retenido"
+   "no es el monto total más el IVA percibido menos el IVA y la renta retenidos"
   ],
   [
    "resumen.pagos.0.codigo",

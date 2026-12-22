@@ -41,6 +41,9 @@ COLUMNAS_CON_DATO = {
 }
 # La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
 COMPRAS = "Compras a sujetos excluidos"
+SUJETO = "Receptor (sujeto excluido)"
+# La que lleva además, aunque sea cero, si se retorna una factura de sujeto excluido.
+RENTA = "Retención renta"
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -163,6 +166,8 @@ def resumen_del_retorno(r):
 	]
 	if con_dato(r["ivaRete"]):
 		filas.append(("Total IVA retenido", _negativo(r["ivaRete"])))
+	if con_dato(r["totalCompraExcluidos"]):
+		filas.append(("Total retención renta", _monto(r["reteRenta"])))
 	return filas
 
 
@@ -339,7 +344,7 @@ def modelo(archivo_dte, nombres):
 def _de_la_compra(r):
 	"""Lo propio de la factura de sujeto excluido: su esquema no tiene documentos relacionados ni ventas por cuenta de terceros."""
 	return {
-		"titulo_receptor": "Receptor (sujeto excluido)",
+		"titulo_receptor": SUJETO,
 		"sin_relacionados": True,
 		"resumen": resumen_de_compra(r),
 	}
@@ -347,23 +352,26 @@ def _de_la_compra(r):
 
 def _del_retorno(archivo, nombres, comun):
 	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
-	compras a sujetos excluidos y el código de generación del DTE que se retorna."""
+	compras a sujetos excluidos, la renta retenida si la hay y el código de generación del DTE que se retorna."""
 	receptor = {
 		campo: archivo["documento"][campo] for campo in ("nombre", "tipoDocumento", "numDocumento", "correo")
 	}
 	cuerpo = archivo["cuerpoDocumento"]
+	es_compra = con_dato(archivo["resumen"]["totalCompraExcluidos"])
 	return {
 		"evento": True,
+		**({"titulo_receptor": SUJETO} if es_compra else {}),
 		"receptor": _receptor(receptor, nombres),
 		"items": [
 			i
 			| {
-				"extras": [_monto(cuerpo[n]["compra"]), *i["extras"]],
+				"extras": [_monto(cuerpo[n]["compra"]), *i["extras"]]
+				+ ([_monto(cuerpo[n]["reteRenta"])] if es_compra else []),
 				"codigo_dte": cuerpo[n]["codigoGeneracion"],
 			}
 			for n, i in enumerate(comun["items"])
 		],
-		"extras": [COMPRAS, *comun["extras"]],
+		"extras": [COMPRAS, *comun["extras"]] + ([RENTA] if es_compra else []),
 		"resumen": resumen_del_retorno(archivo["resumen"]),
 	}
 

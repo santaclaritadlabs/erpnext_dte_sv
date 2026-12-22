@@ -12,6 +12,7 @@ from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import EMISOR, IDENT, doc, l
+from tests_reglas.test_fse import compra, documento_fse
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
 FACTURA = "0B3D2C1A-0000-4000-8000-0000000000AB"
@@ -51,7 +52,8 @@ def test_una_licuadora_defectuosa():
 	assert (r["montoTotalOperacion"], r["totalIva"], r["totalPagar"]) == (D("56.50"), D("6.50"), D("56.50"))
 	assert r["totalLetras"] == "CINCUENTA Y SEIS 50/100 USD"
 	assert [c[campo] for campo in ("compra", "seguro", "flete", "reteRenta", "ivaRete")] == [0] * 5
-	assert [r[campo] for campo in retorno.EN_CERO] == [0] * 5
+	en_cero = (*retorno.EN_CERO, "totalCompraExcluidos", "reteRenta")
+	assert [r[campo] for campo in en_cero] == [0] * 5
 	assert d["identificacion"] == {
 		**SIN_NUMERO,
 		"version": 1,
@@ -169,6 +171,7 @@ ORIGINAL = {
 	"condicion": conf.DEVOLUCION,
 	"factura": "SINV-1",
 	"tipo": "01",
+	"contraparte": "cliente",
 	"mismo_cliente": True,
 	"mismo_ambiente": True,
 	"estado": estados.PROCESADO,
@@ -178,6 +181,10 @@ ORIGINAL = {
 @pytest.mark.parametrize(
 	"cambio,texto",
 	[
+		(
+			{"mismo_cliente": False, "contraparte": "proveedor"},
+			"es de otro proveedor o de otra empresa. Usa el proveedor y la empresa de la factura original.",
+		),
 		(
 			{"mismo_cliente": False},
 			"es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura original.",
@@ -222,8 +229,8 @@ def test_original_que_se_puede_retornar():
 def test_retornar_hasta():
 	"""El más próximo entre tres meses desde la emisión (24 con medicamentos) y tres meses desde el sello."""
 
-	def limite(sello=None, actividad="62010"):
-		return retorno.limite(FECHA, sello, actividad)
+	def limite(sello=None, actividad="62010", tipo="01"):
+		return retorno.limite(tipo, FECHA, sello, actividad)
 
 	fin = datetime.time(23, 59, 59)
 	assert limite() == limite(FECHA) == datetime.datetime.combine(datetime.date(2027, 3, 19), fin)
@@ -245,8 +252,8 @@ def test_error_plazo():
 def test_tope_de_los_retornos():
 	factura, uno = original()["resumen"], er()["resumen"]
 	otros = [("18", estados.PROCESADO, uno), ("18", estados.RECHAZADO, uno), ("18", estados.INVALIDADO, uno)]
-	assert retorno.por_acreditar(factura, []) == (D("113.00"),)
-	assert retorno.por_acreditar(factura, otros) == (D("56.50"),)
+	assert retorno.por_acreditar(factura, []) == (D("113.00"), 0)
+	assert retorno.por_acreditar(factura, otros) == (D("56.50"), 0)
 	assert retorno.error_tope("SINV-1", uno, (D("56.50"),)) is None
 	assert retorno.error_tope("SINV-1", uno, (D("56.49"),)) == (
 		"DTE-RET-03: Este retorno es por USD 56.50 y a la factura SINV-1 le quedan USD 56.49 por retornar. Reduce las "
@@ -269,6 +276,91 @@ def test_titulo_y_seccion():
 	assert conf.titulo("18", None, "Ana") == "ER · Ana"
 	assert conf.titulo("18", "Pendiente", "Ana") == "ER · Pendiente · Ana"
 	assert set(retorno.SECCION) == set(notas.SECCION)
+
+
+# --- Sobre una factura de sujeto excluido (ESP-012) ---
+
+
+def fsee(lineas=None, **kw):
+	d = documento_fse(lineas, **kw)
+	d["identificacion"]["codigoGeneracion"] = FACTURA
+	return rd.leer(rd.compacto(d))
+
+
+def bien_y_servicio():
+	"""Un bien de 200.00 sin renta y un servicio de 300.00 con 30.00 de renta."""
+	pago = [("01", D(470), None)]
+	return fsee([compra(2, 100, 200), compra(3, 100, 300, tipo=2)], renta=D(30), cobros=pago)
+
+
+def vuelve(cantidad, *, con_renta, tipo=2):
+	return {**compra(-cantidad, 100, -100 * cantidad, tipo), "con_renta": con_renta}
+
+
+def test_devolver_parte_de_un_servicio_con_renta():
+	d = er([vuelve(1, con_renta=True)], original=bien_y_servicio(), iva_incluido=False)
+	(c,), r = d["cuerpoDocumento"], d["resumen"]
+	assert (c["compra"], c["ventaExenta"], c["reteRenta"], c["ivaItem"]) == (100, 0, 10, 0)
+	assert (r["totalCompraExcluidos"], r["subTotalVentas"], r["montoTotalOperacion"]) == (100, 100, 100)
+	assert (r["totalExenta"], r["reteRenta"], r["totalPagar"]) == (0, 10, 90)
+	assert r["totalLetras"] == "NOVENTA 00/100 USD"
+	assert d["documentoRelacionado"][0]["tipoDocumento"] == "14"
+	assert (d["documento"]["tipoDocumento"], d["documento"]["numDocumento"]) == ("13", "012345678")
+	assert problemas(d) == []
+
+
+def test_devolver_un_bien_sin_renta():
+	d = er(
+		[vuelve(1, con_renta=False, tipo=1), vuelve(1, con_renta=True)],
+		original=bien_y_servicio(),
+		iva_incluido=False,
+	)
+	assert [c["reteRenta"] for c in d["cuerpoDocumento"]] == [0, 10]
+	assert (d["resumen"]["reteRenta"], d["resumen"]["totalPagar"]) == (10, 190)
+	assert problemas(d) == []
+	d["resumen"]["reteRenta"] = D(11)
+	assert ("resumen.reteRenta", "no es la suma de las líneas") in validacion.reglas(
+		rd.leer(rd.compacto(d)), CATALOGOS
+	)
+	d["resumen"]["totalCompraExcluidos"] = D(1)
+	assert ("resumen.totalCompraExcluidos", "no es la suma de las líneas") in validacion.reglas(
+		rd.leer(rd.compacto(d)), CATALOGOS
+	)
+
+
+def test_la_renta_no_pasa_de_la_que_queda():
+	lineas = [vuelve(3, con_renta=True)]
+	d = er(lineas, original=bien_y_servicio(), iva_incluido=False, quedan=(D(500), D("12.50")))
+	assert d["resumen"]["reteRenta"] == D("12.50")
+	# Sin renta en la factura, el retorno tampoco la lleva.
+	d = er(lineas, original=fsee([compra(3, 100, 300)]), iva_incluido=False)
+	assert d["resumen"]["reteRenta"] == 0 and problemas(d) == []
+
+
+def test_lo_que_queda_de_una_compra():
+	original_ = bien_y_servicio()
+	uno = er([vuelve(1, con_renta=True)], original=original_, iva_incluido=False)["resumen"]
+	assert retorno.por_acreditar(original_["resumen"], []) == (500, 30)
+	assert retorno.por_acreditar(original_["resumen"], [("18", estados.PROCESADO, uno)]) == (400, 20)
+
+
+def test_los_medicamentos_no_alargan_el_plazo_de_una_compra():
+	assert retorno.limite("14", FECHA, None, "47721").date() == datetime.date(2027, 3, 19)
+	assert retorno.limite("01", FECHA, None, "47721").date() == datetime.date(2028, 12, 19)
+	assert [t for t in tipos.REGLAS if factura.se_retorna(t)] == ["01", "14"]
+
+
+def test_representacion_del_retorno_de_una_compra():
+	for con_renta, renta, total in ((True, "10.00", "90.00"), (False, "0.00", "100.00")):
+		d = er([vuelve(1, con_renta=con_renta)], original=bien_y_servicio(), iva_incluido=False)
+		m = rg.modelo({**rd.leer(rd.compacto(d)), "selloRecibido": "SELLO"}, nombres)
+		assert m["relacionados"][0][0] == "Factura de sujeto excluido"
+		assert m["extras"] == ["Compras a sujetos excluidos", "Retención renta"]
+		assert m["titulo_receptor"] == "Receptor (sujeto excluido)"
+		assert m["items"][0]["extras"] == ["100.00", renta]
+		assert m["resumen"][3] == ("Total compras a sujetos excluidos", "100.00")
+		assert m["resumen"][-1][0] == "Total retención renta" and m["resumen"][-1][1] == renta
+		assert total in m["total"]
 
 
 def test_representacion_grafica():

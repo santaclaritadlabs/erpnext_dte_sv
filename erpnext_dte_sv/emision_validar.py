@@ -42,8 +42,10 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
-	# El total de una devolución es negativo en ERPNext.
-	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_a_pagar(inv))))
+	# El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida.
+	resumen = documento["resumen"]
+	de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
+	datos.error(rd.error_cuadre(resumen["totalPagar"], de_la_factura))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -275,7 +277,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento": documento or inv.name,
 				"receptor": receptor,
 				"documento_original": _original(inv),
-				"total_pagar": abs(lectura.total_a_pagar(inv)),
+				"total_pagar": rd.leer(copia)["resumen"]["totalPagar"],
 				"fecha_emision": getdate(inv.posting_date),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,

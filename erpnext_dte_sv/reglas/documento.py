@@ -423,6 +423,11 @@ def cerrar_resumen(d, resumen):
 	resumen["pagos"] = pagos(d["condicion"], d.get("cobros", []), d.get("saldo", CERO), d.get("dias"))
 
 
+def monto_total(resumen):
+	"""El monto total de la operación de un DTE. La factura de sujeto excluido lo llama subTotal."""
+	return resumen.get("montoTotalOperacion", resumen.get("subTotal"))
+
+
 def identificacion(ident, fijo):
 	"""La sección identificacion. ident: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi}; fijo: {campo: valor}."""
 	return {
@@ -443,9 +448,12 @@ def identificacion(ident, fijo):
 
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados, asociados y lo que pide
-	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con su retención y su percepción."""
+	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción."""
 	resumen["totalPagar"] = (
-		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
+		resumen["montoTotalOperacion"]
+		+ resumen.get("ivaPerci", CERO)
+		- resumen["ivaRete"]
+		- resumen.get("reteRenta", CERO)
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}

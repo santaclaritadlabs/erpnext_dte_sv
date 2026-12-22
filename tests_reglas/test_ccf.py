@@ -190,7 +190,7 @@ def test_fijos_coinciden_con_el_armado():
 	for regla in tipos.REGLAS.values():
 		assert {"FIJOS", "calcular", "armar"} <= set(dir(regla))
 	assert tipos.REGLAS == {"01": fe, "03": ccf, "05": notas, "06": nde, "14": fse, "18": retorno}
-	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas}
+	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas, "14": retorno}
 
 
 def test_revision_del_iva_aparte():
@@ -218,7 +218,7 @@ def test_revision_del_iva_aparte():
 	(problema,) = validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)
 	assert problema == (
 		"resumen.totalPagar",
-		"no es el monto total más el IVA percibido menos el IVA retenido",
+		"no es el monto total más el IVA percibido menos el IVA y la renta retenidos",
 	)
 
 

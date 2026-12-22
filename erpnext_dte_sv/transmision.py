@@ -26,10 +26,10 @@ from erpnext_dte_sv.registro import (
 	revisar_invalidaciones,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import factura, retorno, validacion
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas import retorno, validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, FACTURA
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
 
@@ -198,7 +198,9 @@ def plazos_de_invalidacion(empresa, documento, procesado):
 		evento = fec_emi  # el evento lleva la fecha del DTE
 	else:
 		evento, transmitir, invalidar = ri.plazos(tipo, fec_emi, procesado, actividad)
-	retornar = retorno.limite(fec_emi, procesado.date(), actividad) if tipo == FACTURA else None
+	retornar = (
+		retorno.limite(tipo, fec_emi, procesado.date(), actividad) if factura.se_retorna(tipo) else None
+	)
 	return {
 		"retornar_hasta": retornar,
 		"fecha_evento_hasta": evento,

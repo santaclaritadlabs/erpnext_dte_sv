@@ -12,6 +12,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_DEBITO,
 	ORIGENES,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 	VENTA,
 	plural,
 )
@@ -36,7 +37,13 @@ AJUSTE = {
 	(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO,
 	(CREDITO_FISCAL, DEBITO): NOTA_DEBITO,
 	(FACTURA, DEVOLUCION): RETORNO,
+	(SUJETO_EXCLUIDO, DEVOLUCION): RETORNO,
 }
+
+
+def se_retorna(tipo):
+	"""Si las devoluciones sobre un DTE de este tipo son un Evento de Retorno."""
+	return AJUSTE.get((tipo, DEVOLUCION)) == RETORNO
 
 
 def condicion(*, es_devolucion, es_nota_de_debito, es_compra, sin_dte):

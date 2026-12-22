@@ -1,11 +1,21 @@
-"""Evento de Retorno (ER, tipo 18, versión 1) sobre una factura (ESP-010, «Evento de Retorno»): cuándo se emite y armado del
-JSON. Reporta los bienes que vuelven, los reembolsos y los depósitos de envases; la factura sigue vigente (NCT 13.3)."""
+"""Evento de Retorno (ER, tipo 18, versión 1) sobre una factura (ESP-010) o una factura de sujeto excluido (ESP-012): cuándo
+se emite y armado del JSON. Reporta los bienes que vuelven, los reembolsos y los depósitos de envases; la factura sigue vigente (NCT 13.3)."""
 
 import datetime
 
 from erpnext_dte_sv.reglas import documento, estados, notas
-from erpnext_dte_sv.reglas.configuracion import RETORNO, VERSIONES
-from erpnext_dte_sv.reglas.documento import CERO, CONTADO, DOS, TASA_RETENCION, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.configuracion import FACTURA, RETORNO, SUJETO_EXCLUIDO, VERSIONES
+from erpnext_dte_sv.reglas.documento import (
+	CERO,
+	CONTADO,
+	DOS,
+	TASA_RETENCION,
+	fecha_sv,
+	miles,
+	monto_total,
+	r,
+)
+from erpnext_dte_sv.reglas.fse import TASA_RENTA
 from erpnext_dte_sv.reglas.plazos import FIN_DEL_DIA, MEDICAMENTOS, mas_meses
 
 MESES = 3  # MF X: desde la emisión de la factura; NCT 13.3, cuadro 8: desde su sello
@@ -35,7 +45,6 @@ FIJOS = {
 	"recintoFiscal, tipoRegimen, regimen, tipoItemExpor": (None, "Emisor: solo en una exportación."),
 	"codPais, nombrePais": (None, "Receptor: solo en una exportación."),
 	"codTributo, tributos": (None, "Por ítem y en el resumen: el IVA va incluido en el precio."),
-	"compra, reteRenta": (0, "Por ítem y en el resumen: solo en una factura de sujeto excluido."),
 	"seguro, flete": (0, "Por ítem y en el resumen: solo en una exportación."),
 	"totalNoOnerosas": (0, "Resumen: solo en una exportación."),
 }
@@ -46,17 +55,19 @@ RESUMEN = (
 	"totalNoSuj",
 	"totalExenta",
 	"totalGravada",
+	"totalCompraExcluidos",
 	"subTotalVentas",
 	"tributos",
 	"montoTotalOperacion",
 	"ivaRete",
+	"reteRenta",
 	"totalNoGravado",
 	"totalPagar",
 	"totalLetras",
 	"totalIva",
 	"saldoFavor",
 )
-EN_CERO = ("totalCompraExcluidos", "totalSeguro", "totalFlete", "reteRenta", "totalNoOnerosas")
+EN_CERO = ("totalSeguro", "totalFlete", "totalNoOnerosas")
 
 
 # --- Armado ---
@@ -64,8 +75,9 @@ EN_CERO = ("totalCompraExcluidos", "totalSeguro", "totalFlete", "reteRenta", "to
 
 def calcular(d):
 	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
-	ERPNext; agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); y quedan:
-	por_acreditar sin contar este retorno, None si no se revisa."""
+	ERPNext; original: el JSON del DTE que se retorna; agente_retencion: si la factura llevó retención (sin mínimo de USD 100,
+	como en las notas); con_renta, en cada línea de una compra: si se le retuvo renta; y quedan: por_acreditar sin contar
+	este retorno, None si no se revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
 	cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
 	# La factura redondea su descuento en el resumen y el retorno lo reparte por línea: devolver todo puede dar un centavo
@@ -76,19 +88,36 @@ def calcular(d):
 		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
 	tasa = TASA_RETENCION if d.get("agente_retencion") else CERO
 	resumen["ivaRete"] = r(documento.base_de_retencion(resumen) * tasa)
-	_repartir_retencion(cuerpo, resumen["ivaRete"])
+	_repartir(cuerpo, "ivaRete", resumen["ivaRete"], [c["ventaGravada"] for c in cuerpo])
+	resumen["totalCompraExcluidos"] = resumen["reteRenta"] = CERO
+	for c in cuerpo:
+		c |= {"compra": CERO, "reteRenta": CERO}
+	if d["original"]["identificacion"]["tipoDte"] == SUJETO_EXCLUIDO:
+		_pasar_a_compra(cuerpo, resumen, d)
 	return cuerpo, resumen
 
 
-def _repartir_retencion(cuerpo, total):
-	"""La retención se calcula una vez sobre el resumen, como en la factura, y el esquema solo admite centavos por línea: cada
-	una lleva lo que falta para el acumulado hasta ella, y así suman el total."""
-	gravada = sum(c["ventaGravada"] for c in cuerpo)
-	acumulada = puesta = CERO
+def _pasar_a_compra(cuerpo, resumen, d):
+	"""Una compra a un sujeto excluido no lleva IVA: se calcula como una venta exenta y va en su propia columna. La renta es la
+	de las líneas a las que se les retuvo (Anexo V, campo 86), sin pasar de la que queda de la compra."""
 	for c in cuerpo:
-		acumulada += c["ventaGravada"]
-		c["ivaRete"] = r(total * acumulada / gravada) - puesta if gravada else CERO
-		puesta += c["ivaRete"]
+		c["compra"], c["ventaExenta"] = c["ventaExenta"], CERO
+	resumen["totalCompraExcluidos"], resumen["totalExenta"] = resumen["totalExenta"], CERO
+	con_renta = [c["compra"] if l["con_renta"] else CERO for c, l in zip(cuerpo, d["lineas"], strict=True)]
+	queda = d["quedan"][1] if d.get("quedan") else d["original"]["resumen"]["reteRenta"]
+	resumen["reteRenta"] = min(r(sum(con_renta) * TASA_RENTA), queda)
+	_repartir(cuerpo, "reteRenta", resumen["reteRenta"], con_renta)
+
+
+def _repartir(cuerpo, campo, total, bases):
+	"""La retención de campo (total) se calcula una vez sobre el resumen, como en la factura, y el esquema solo admite centavos
+	por línea: cada una, con lo que aporta en bases, lleva lo que falta para el acumulado hasta ella, y así suman el total."""
+	suma = sum(bases)
+	acumulada = puesta = CERO
+	for c, base in zip(cuerpo, bases, strict=True):
+		acumulada += base
+		c[campo] = r(total * acumulada / suma) - puesta if suma else CERO
+		puesta += c[campo]
 
 
 def armar(d):
@@ -99,7 +128,7 @@ def armar(d):
 	for c in cuerpo:
 		del c["numeroDocumento"]
 		c["codigoGeneracion"] = original["codigoGeneracion"]
-		c |= dict.fromkeys(("compra", "seguro", "flete", "reteRenta"), CERO)
+		c |= dict.fromkeys(("seguro", "flete"), CERO)
 	retorno = documento.armar(
 		{**d, "identificacion": {**d["identificacion"], "numeroControl": None}, "receptor": None}
 		| {"condicion": CONTADO},
@@ -134,11 +163,12 @@ def armar(d):
 
 
 def error_original(o):
-	"""DTE-RET-01: la factura que se retorna. o: lo mismo que pide notas.error_original."""
+	"""DTE-RET-01: la factura que se retorna. o: lo mismo que pide notas.error_original y contraparte, «cliente» o
+	«proveedor»."""
 	razones = (
 		(
 			not o["mismo_cliente"],
-			"es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura original",
+			f"es de otro {o['contraparte']} o de otra empresa. Usa el {o['contraparte']} y la empresa de la factura original",
 		),
 		(
 			not o["mismo_ambiente"],
@@ -159,10 +189,12 @@ def error_original(o):
 	return razon and f"DTE-RET-01: La factura {o['factura']} {razon}."
 
 
-def limite(emision, sello, actividad):
+def limite(tipo, emision, sello, actividad):
 	"""«Retornar hasta»: el fin del último día para emitir y transmitir un retorno sobre la factura, el más próximo de sus dos
-	plazos. sello: su fecha, None si todavía no lo tiene. actividad: la del emisor en el JSON de la factura."""
-	desde_emision = mas_meses(emision, MESES_MEDICAMENTOS if actividad in MEDICAMENTOS else MESES)
+	plazos. sello: su fecha, None si todavía no lo tiene. actividad: la del emisor en el JSON de la factura. Los medicamentos
+	no alargan el de una factura de sujeto excluido (MF X)."""
+	medicamentos = tipo == FACTURA and actividad in MEDICAMENTOS
+	desde_emision = mas_meses(emision, MESES_MEDICAMENTOS if medicamentos else MESES)
 	ultimo = min(desde_emision, mas_meses(sello, MESES)) if sello else desde_emision
 	return datetime.datetime.combine(ultimo, FIN_DEL_DIA)
 
@@ -187,11 +219,12 @@ SECCION = {
 
 
 def montos(resumen):
-	return (resumen["montoTotalOperacion"],)
+	"""(monto total, renta retenida) de la factura o de uno de sus retornos."""
+	return monto_total(resumen), resumen.get("reteRenta", CERO)
 
 
 def por_acreditar(factura, retornos):
-	"""(monto total,) que los retornos vigentes dejan por retornar. factura: su resumen; retornos: [(tipo, estado, resumen)]."""
+	"""(monto total, renta) que los retornos vigentes dejan por retornar. factura: su resumen; retornos: [(tipo, estado, resumen)]."""
 	return notas.lo_que_queda(factura, retornos, montos)
 
 

@@ -195,8 +195,13 @@ def _revisar_totales(documento, catalogos):
 			("totalExenta", suma("ventaExenta"), "no es la suma de las líneas"),
 			("totalGravada", suma("ventaGravada"), "no es la suma de las líneas"),
 			(
+				"totalCompraExcluidos",
+				suma("compra") if "totalCompraExcluidos" in r else CERO,
+				"no es la suma de las líneas",
+			),
+			(
 				"subTotalVentas",
-				r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"],
+				r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"] + r.get("totalCompraExcluidos", CERO),
 				"no es la suma de los totales",
 			),
 			(
@@ -211,8 +216,8 @@ def _revisar_totales(documento, catalogos):
 			),
 			(
 				"totalPagar",
-				r["montoTotalOperacion"] + r.get("ivaPerci", CERO) - r["ivaRete"],
-				"no es el monto total más el IVA percibido menos el IVA retenido",
+				r["montoTotalOperacion"] + r.get("ivaPerci", CERO) - r["ivaRete"] - r.get("reteRenta", CERO),
+				"no es el monto total más el IVA percibido menos el IVA y la renta retenidos",
 			),
 		)
 		if campo in r and not _cerca(r[campo], calculado)
@@ -280,7 +285,7 @@ def _revisar_ajuste(documento, catalogos):
 		for i, c in enumerate(cuerpo)
 		if c[cita] not in relacionados
 	]
-	for campo in ("ivaPerci", "ivaRete"):
+	for campo in ("ivaPerci", "ivaRete", "reteRenta"):
 		if campo in r and not _cerca(r[campo], sum(c[campo] for c in cuerpo)):
 			p.append((f"resumen.{campo}", "no es la suma de las líneas"))
 	return p
