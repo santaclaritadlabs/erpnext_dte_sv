@@ -1,8 +1,10 @@
 """ESP-012: los datos del MH en el proveedor: qué se propone, qué respeta el conector y cuándo se muestra."""
 
+from unittest.mock import patch
+
 import frappe
 
-from erpnext_dte_sv import install
+from erpnext_dte_sv import install, personas
 from erpnext_dte_sv.personas import campos_por_tipo, propuestas, tipos_configurados
 from erpnext_dte_sv.tests.utils import PruebaDTE
 
@@ -42,9 +44,12 @@ class TestProveedor(PruebaDTE):
 		return s.get(DOMICILIADO), s.get(EXCLUIDO), s.get(DOCUMENTO)
 
 	def test_lo_que_se_propone_al_crearlo(self):
-		v = propuestas(self.proveedor(**{DOMICILIADO: 0}).as_json())
-		self.assertEqual(v["propuestos"], {DOCUMENTO: None, DOMICILIADO: 1, EXCLUIDO: 0})
-		v = propuestas(self.proveedor(**{DOMICILIADO: 1}).as_json())
+		vacio, marcado = (self.proveedor(**{DOMICILIADO: n}).as_json() for n in (0, 1))
+		# Sin una empresa que lo use, el tipo de documento no se ve ni se propone.
+		self.assertEqual(propuestas(marcado)["propuestos"], {DOCUMENTO: None, DOMICILIADO: 1, EXCLUIDO: 1})
+		with patch.object(personas, "tipos_configurados", return_value=["14"]):
+			self.assertEqual(propuestas(vacio)["propuestos"], {DOCUMENTO: None, DOMICILIADO: 1, EXCLUIDO: 0})
+			v = propuestas(marcado)
 		self.assertEqual(v["propuestos"], {DOCUMENTO: "13", DOMICILIADO: 1, EXCLUIDO: 1})
 		self.assertIn("¿Juan Pérez, pintor está domiciliado", v["pregunta"])
 

@@ -92,8 +92,10 @@ def propuestas(doc):
 	frappe.has_permission(
 		doc.doctype, "create" if doc.is_new() else "read", None if doc.is_new() else doc.name, throw=True
 	)
+	# Sin una empresa que use el tipo de documento, el formulario no lo muestra y no propone uno que detenga el guardado.
+	documento = _documento_propuesto(doc) if tipos_configurados(doc.doctype) else None
 	salida = {
-		"propuestos": {TIPO_DE_DOCUMENTO: _documento_propuesto(doc)},
+		"propuestos": {TIPO_DE_DOCUMENTO: documento},
 		"advertencia": formatos.aviso_tipo_de_documento(datos.persona(doc)),
 	}
 	if doc.doctype == "Supplier":
