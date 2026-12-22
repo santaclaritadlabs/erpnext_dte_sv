@@ -183,6 +183,8 @@
 <li><strong>Pagos:</strong> cuentan el pago al validar («Is Paid») y los anticipos aplicados. Sin pagos, la condición es a crédito.</li>
 <li><strong>Renta:</strong> la calcula ERPNext con su «Tax Withholding Category», y el conector la copia al DTE. Si la compra lleva renta, el Emisor DTE debe tener la «Cuenta de renta retenida por pagar». Ejemplo: por un servicio de $300.00 con 10 % de renta, el DTE dice retención de renta $30.00 y total a pagar $270.00, también cuando $10.00 de esa renta ya se retuvieron en un anticipo.</li>
 <li><strong>Aviso:</strong> si el proveedor es persona natural y la renta no es el 10 % de los servicios de la compra, el conector lo advierte al guardar el borrador y deja validar.</li>
+<li><strong>Devolución:</strong> si se le devuelve parte de la compra al sujeto excluido, la empresa emite un <a href="#retorno">Evento de Retorno</a>. El técnico agrega «18 · Evento de Retorno» en «Tipos de DTE» junto con el tipo 14, y quien compra usa «Crear» › «Retorno» en la factura de compra con sello. El retorno lleva la renta de las líneas a las que se les retuvo, y el plazo es de tres meses desde la emisión. Ejemplo: de un servicio de $300.00 con $30.00 de renta se devuelven $100.00; el retorno dice retención de renta $10.00 y total a pagar $90.00.</li>
+<li><strong>Umbrales de la renta:</strong> en la Tax Withholding Category, el técnico deja sin marcar «Disable Cumulative Threshold» y «Disable Transaction Threshold», con los umbrales en 0. Si las marca, ERPNext retiene igual en la compra, pero no reversa la renta en la devolución, y la cuenta de renta por pagar queda con la renta completa aunque el retorno diga la correcta.</li>
 </ul>
 
 <h3 id="notas">Notas de crédito y de débito</h3>
