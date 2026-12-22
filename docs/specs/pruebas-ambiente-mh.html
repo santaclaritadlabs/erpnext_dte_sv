@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.5.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.6.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega las pruebas de ESP-011 a ESP-015 (factura de exportación, sujeto excluido y retención, nota de remisión, terceros y liquidaciones, y comprobante de donación): PMH-48 a PMH-99, salvo PMH-79, 80, 86 y 91, que no se usan, ejecutadas del 20 al 22 de diciembre de 2026 salvo las pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -99,6 +99,55 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-45">PMH-45</a></td><td>Invalidar un CCFE después de dos días hábiles</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-46">PMH-46</a></td><td>Retorno en contingencia</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-47">PMH-47</a></td><td>Invalidar una NCE y un retorno</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-48">PMH-48</a></td><td>FEXE de bienes con seguro y flete</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-49">PMH-49</a></td><td>Cliente del extranjero con NIT</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-50">PMH-50</a></td><td>FEXE de servicios</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-51">PMH-51</a></td><td>FEXE de bienes y servicios</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-52">PMH-52</a></td><td>Régimen y tipo de régimen distintos</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-53">PMH-53</a></td><td>Retorno sobre una FEXE</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-54">PMH-54</a></td><td>Invalidar una FEXE con retorno</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-55">PMH-55</a></td><td>FEXE en contingencia</td><td>—</td><td>Factura de exportación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-56">PMH-56</a></td><td>FSEE con retención de renta</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-57">PMH-57</a></td><td>FSEE a un proveedor con NIT</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-58">PMH-58</a></td><td>Retorno sobre una FSEE</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-59">PMH-59</a></td><td>Invalidar una FSEE con retorno</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-60">PMH-60</a></td><td>CRE sobre un crédito fiscal de papel y uno electrónico</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-61">PMH-61</a></td><td>CRE sobre una factura</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-62">PMH-62</a></td><td>CRE con documentos de dos tipos</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-63">PMH-63</a></td><td>NCE sobre un CRE</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-63d">PMH-63d</a></td><td>NCE sobre un CRE con las reglas del Anexo IV</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-92">PMH-92</a></td><td>FSEE y CRE del 13 % al mismo sujeto excluido</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-93">PMH-93</a></td><td>Devolución de una compra con FSEE y CRE del 13 %</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-94">PMH-94</a></td><td>Invalidar un CRE con nota vigente</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-95">PMH-95</a></td><td>Retorno sobre una FSEE con bien y servicio</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-64">PMH-64</a></td><td>FSEE y CRE en contingencia</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-90">PMH-90</a></td><td>CRE con fecha del crédito fiscal</td><td>—</td><td>Sujeto excluido y retención</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-65">PMH-65</a></td><td>NRE a título de propiedad</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-66">PMH-66</a></td><td>Facturas que relacionan dos NRE</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-67">PMH-67</a></td><td>NRE de consignación en cero</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-68">PMH-68</a></td><td>NRE que relaciona facturas</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-69">PMH-69</a></td><td>NRE de traslado a la propia empresa</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-70">PMH-70</a></td><td>Factura con NRE del mes anterior</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-96">PMH-96</a></td><td>NRE a un consumidor final</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-97">PMH-97</a></td><td>NRE de traslado y consignación sin IVA</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-71">PMH-71</a></td><td>Invalidar una NRE relacionada y NRE en contingencia</td><td>—</td><td>Nota de remisión</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-72">PMH-72</a></td><td>Venta por cuenta de terceros</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-73">PMH-73</a></td><td>CLE con factura, crédito fiscal y nota</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-74">PMH-74</a></td><td>Lo que el MH revisa en el CLE</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-75">PMH-75</a></td><td>DTE liquidado e invalidado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-76">PMH-76</a></td><td>CLE con documentos del mes anterior</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-77">PMH-77</a></td><td>Invalidar un CLE y emitir otro</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-78">PMH-78</a></td><td>Crédito fiscal de comisión con CLE</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-87">PMH-87</a></td><td>Mandante no domiciliado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-88">PMH-88</a></td><td>Factura de diciembre invalidada en enero</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-98">PMH-98</a></td><td>CLE con fecha del mes anterior</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-99">PMH-99</a></td><td>CLE invalidado y reemplazado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-89">PMH-89</a></td><td>Crédito fiscal liquidado e invalidado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge warn">En parte</span></td></tr>
+<tr><td><a href="#pmh-81">PMH-81</a></td><td>CDE en efectivo</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-82">PMH-82</a></td><td>CDE de un bien usado y un servicio</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-83">PMH-83</a></td><td>Pagos del CDE</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-84">PMH-84</a></td><td>CDE a un donante extranjero</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-85">PMH-85</a></td><td>Modelo diferido e invalidación del CDE</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
 </tbody>
 </table>
@@ -665,6 +714,364 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Pasos.</strong> Invalidar una NCE con motivo 1 sin reemplazo y emitir la nueva; invalidar un retorno.</p>
 <p><strong>Qué se decide.</strong> El orden al revés de la NCE y la invalidación del retorno.</p>
 <p><strong>Resultado observado.</strong> Las dos selladas; después, la NCE nueva y la invalidación de la factura también.</p>
+</section>
+
+<h2 id="esp-011">Pruebas de la factura de exportación (ESP-011)</h2>
+<p>Las pide la especificación de <a href="factura-exportacion.html#verificar">la factura de exportación</a> (ESP-011). Se ejecutaron en diciembre de 2026 con documentos del emisor de prueba y receptores ficticios, salvo las marcadas como pendientes.</p>
+
+<section class="prueba" id="pmh-48">
+<h3>PMH-48 · FEXE de bienes con seguro y flete</h3>
+<p><strong>Pasos.</strong> FEXE de bienes, cliente del extranjero con tipo 37, recinto, régimen 1000.000 con EX-1, FOB, seguro y flete, C3 en cada línea y en el resumen con 0.00, y una fila de transporte en documentos asociados.</p>
+<p><strong>Qué se decide.</strong> Las fórmulas del monto total y del total a pagar; la forma de C3.</p>
+<p><strong>Resultado observado.</strong> Sellada. Monto total de la operación = total a pagar = gravada + seguro + flete; con otro monto, 020. Sin C3 en la línea, 005; C3 solo en las líneas y no en el resumen, 023.</p>
+</section>
+
+<section class="prueba" id="pmh-49">
+<h3>PMH-49 · Cliente del extranjero con NIT</h3>
+<p><strong>Pasos.</strong> La misma FEXE con el número del cliente extranjero como NIT (36); otra a un cliente de El Salvador con NIT.</p>
+<p><strong>Qué se decide.</strong> El código de rechazo del primer caso (se espera 009) para explicarlo; que el segundo se sella.</p>
+<p><strong>Resultado observado.</strong> Tipo 36 con un número sin forma de NIT: 096 (formato). Con 14 dígitos que no existen: 009 «NIT CONTRIBUYENTE NO EXISTE». A un cliente de El Salvador con NIT: sellada.</p>
+</section>
+
+<section class="prueba" id="pmh-50">
+<h3>PMH-50 · FEXE de servicios</h3>
+<p><strong>Pasos.</strong> FEXE de solo servicios con recinto, régimen e Incoterm null; otra igual con recinto lleno; otra con flete.</p>
+<p><strong>Qué se decide.</strong> Si el MH rechaza datos aduaneros o flete en servicios (DTE-FEX-05).</p>
+<p><strong>Resultado observado.</strong> Con recinto, régimen e Incoterm null y flete 0.00: sellada. Flete null: 003. Recinto lleno: 096. Flete de 50.00: 024 «VALOR EN CAMPO NO APLICA».</p>
+</section>
+
+<section class="prueba" id="pmh-51">
+<h3>PMH-51 · FEXE de bienes y servicios</h3>
+<p><strong>Pasos.</strong> FEXE de tipo «ambos» (3) sin recinto ni régimen.</p>
+<p><strong>Qué se decide.</strong> Si el MH los exige con el tipo 3 (D4).</p>
+<p><strong>Resultado observado.</strong> 096 con y sin recinto: el tipo 3 no existe para el MH; solo 1 (bienes) y 2 (servicios).</p>
+</section>
+
+<section class="prueba" id="pmh-52">
+<h3>PMH-52 · Régimen y tipo de régimen distintos</h3>
+<p><strong>Pasos.</strong> FEXE con régimen 1000.000 y tipo de régimen EX-2.</p>
+<p><strong>Qué se decide.</strong> Si el MH revisa que el tipo corresponda al régimen (D5).</p>
+<p><strong>Resultado observado.</strong> Sellada: el MH no compara el régimen con su tipo.</p>
+</section>
+
+<section class="prueba" id="pmh-53">
+<h3>PMH-53 · Retorno sobre una FEXE</h3>
+<p><strong>Pasos.</strong> Retorno sobre la FEXE de PMH-48 con datos aduaneros copiados y flete repartido; otro con un régimen distinto.</p>
+<p><strong>Qué se decide.</strong> El reparto de seguro y flete (D6) y el rechazo cuando no coinciden.</p>
+<p><strong>Resultado observado.</strong> Retorno con reparto proporcional (15 %): sellado. Con otro régimen: sellado. Con seguro y flete que no son proporcionales: sellado. El MH acepta el reparto pero no lo exige ni compara el régimen.</p>
+</section>
+
+<section class="prueba" id="pmh-54">
+<h3>PMH-54 · Invalidar una FEXE con retorno</h3>
+<p><strong>Pasos.</strong> Invalidar la FEXE con el retorno vigente; invalidar el retorno y después la FEXE con motivo 2.</p>
+<p><strong>Qué se decide.</strong> Que el MH aplica a la FEXE el mismo bloqueo 028 que a la factura.</p>
+<p><strong>Resultado observado.</strong> Con retornos vigentes: 028. El evento sobre un retorno pide tipo, número y nombre del cliente extranjero en <code>documento</code> (vacío: 005). Invalidados los retornos, la FEXE con motivo 2: procesada.</p>
+</section>
+
+<section class="prueba" id="pmh-55">
+<h3>PMH-55 · FEXE en contingencia</h3>
+<p><strong>Pasos.</strong> FEXE en un evento de contingencia (<code>tipoDoc</code> 11) y en un lote.</p>
+<p><strong>Qué se decide.</strong> Que entra en contingencia como la factura.</p>
+<p><strong>Resultado observado.</strong> Evento recibido, lote procesado, FEXE sellada.</p>
+</section>
+
+<h2 id="esp-012">Pruebas de la factura de sujeto excluido y el comprobante de retención (ESP-012)</h2>
+<p>Las pide la especificación de <a href="sujeto-excluido-y-retencion.html#verificar">la factura de sujeto excluido y el comprobante de retención</a> (ESP-012). Se ejecutaron en diciembre de 2026 con documentos del emisor de prueba y receptores ficticios, salvo las marcadas como pendientes.</p>
+
+<section class="prueba" id="pmh-56">
+<h3>PMH-56 · FSEE con retención de renta</h3>
+<p><strong>Pasos.</strong> FSEE de contado de un servicio con retención de renta de 10 %, proveedor con DUI.</p>
+<p><strong>Qué se decide.</strong> Forma de la FSEE y del total a pagar.</p>
+<p><strong>Resultado observado.</strong> Sellada sin observaciones: 500.00 de compra, 50.00 de renta, 450.00 a pagar.</p>
+</section>
+
+<section class="prueba" id="pmh-57">
+<h3>PMH-57 · FSEE a un proveedor con NIT</h3>
+<p><strong>Pasos.</strong> FSEE a crédito, proveedor con NIT y sin actividad (null).</p>
+<p><strong>Qué se decide.</strong> Pagos a crédito en la FSEE; si el MH acepta la actividad vacía.</p>
+<p><strong>Resultado observado.</strong> Con el NIT de un contribuyente inscrito: 007 «VALOR NO ES PERMITIDO». Con un NIT no inscrito, a crédito a 30 días y sin actividad: sellada.</p>
+</section>
+
+<section class="prueba" id="pmh-58">
+<h3>PMH-58 · Retorno sobre una FSEE</h3>
+<p><strong>Pasos.</strong> Retorno sobre la FSEE de PMH-56, con la renta devuelta (10 % de lo devuelto).</p>
+<p><strong>Qué se decide.</strong> Forma del retorno sobre FSEE.</p>
+<p><strong>Resultado observado.</strong> Con <code>subTotalVentas</code> en 0: 020. Con la compra devuelta (250.00), la renta (25.00) y 225.00 a pagar: sellado.</p>
+</section>
+
+<section class="prueba" id="pmh-59">
+<h3>PMH-59 · Invalidar una FSEE con retorno</h3>
+<p><strong>Pasos.</strong> Invalidar la FSEE con el retorno vigente; después el retorno y la FSEE.</p>
+<p><strong>Qué se decide.</strong> Que el bloqueo 028 aplica a la FSEE.</p>
+<p><strong>Resultado observado.</strong> FSEE con retorno vigente: 028. Retorno invalidado y después la FSEE: procesados.</p>
+</section>
+
+<section class="prueba" id="pmh-60">
+<h3>PMH-60 · CRE sobre un crédito fiscal de papel y uno electrónico</h3>
+<p><strong>Pasos.</strong> CRE sobre un crédito fiscal de papel (tipo de generación 1) y otro sobre un código de generación de un CCFE sellado por la empresa de pruebas a otro NIT.</p>
+<p><strong>Qué se decide.</strong> Las dos formas del documento relacionado; si el MH revisa que el documento exista y sea del receptor.</p>
+<p><strong>Resultado observado.</strong> Sobre un crédito fiscal de papel: sellado con <code>totalIva</code> 0.00 (con 10.00 o 130.00, 020). Con 2 % en el código 22: 020. Sobre un CCFE electrónico emitido por la empresa de pruebas: 027 «DATO NO COINCIDE CON DTE»: el MH cruza las partes del DTE relacionado.</p>
+</section>
+
+<section class="prueba" id="pmh-61">
+<h3>PMH-61 · CRE sobre una factura</h3>
+<p><strong>Pasos.</strong> CRE sobre una factura (tipo 01), con base = venta gravada entre 1.13.</p>
+<p><strong>Qué se decide.</strong> Si el MH acepta un CRE sobre factura y cómo calcula el IVA.</p>
+<p><strong>Resultado observado.</strong> Sobre una FE electrónica de la empresa de pruebas: 027 (el receptor del CRE debe ser el emisor de la FE). Sobre una factura de papel, base 33.90 / 1.13 = 30.00: sellado. La base sobre una FE electrónica real no se pudo probar.</p>
+</section>
+
+<section class="prueba" id="pmh-62">
+<h3>PMH-62 · CRE con documentos de dos tipos</h3>
+<p><strong>Pasos.</strong> CRE con una línea de crédito fiscal y otra de factura.</p>
+<p><strong>Qué se decide.</strong> El rechazo por mezclar tipos (el conector ya lo impide).</p>
+<p><strong>Resultado observado.</strong> 026 «NO SE PERMITEN VALORES DIFERENTES», con documentos electrónicos y de papel.</p>
+</section>
+
+<section class="prueba" id="pmh-63">
+<h3>PMH-63 · NCE sobre un CRE</h3>
+<p><strong>Pasos.</strong> NCE sobre el CRE de PMH-60; invalidar el CRE con la nota vigente.</p>
+<p><strong>Qué se decide.</strong> Forma de la nota sobre CRE; bloqueo 028.</p>
+<p><strong>Resultado observado.</strong> <strong>No se selló.</strong> Línea gravada con tributo 20: 003. Sin tributo: 020 en el monto total. Línea exenta: 096. El MH no acepta una NCE sobre un CRE en ninguna forma probada; la invalidación del CRE con nota vigente no se pudo probar.</p>
+</section>
+
+<section class="prueba" id="pmh-63d">
+<h3>PMH-63d · NCE sobre un CRE con las reglas del Anexo IV</h3>
+<p><strong>Pasos.</strong> NCE sobre el CRE de PMH-60 con las reglas del Anexo IV.</p>
+<p><strong>Qué se decide.</strong> Forma de la nota sobre CRE.</p>
+<p><strong>Resultado observado.</strong> 22/12/2026: con <code>totalPagar</code> 0.00, 020. Con <code>ivaRete</code> 0.10, código 22, <code>tributos</code> null, <code>montoTotalOperacion</code> y <code>totalPagar</code> 0.10: sellada sin observaciones.</p>
+</section>
+
+<section class="prueba" id="pmh-92">
+<h3>PMH-92 · FSEE y CRE del 13 % al mismo sujeto excluido</h3>
+<p><strong>Pasos.</strong> FSEE de arrendamiento y CRE de 13 % (C4) al mismo sujeto excluido.</p>
+<p><strong>Qué se decide.</strong> Documento relacionado del CRE C4 (D6).</p>
+<p><strong>Resultado observado.</strong> 22/12/2026: con la FSEE relacionada, electrónica o física, 096 en <code>tipoDte</code>; solo con la fecha, 096 en <code>fechaEmision</code>; sin documento relacionado (los cuatro campos null): sellado, con IVA 13 % 65.00 y con 0.00.</p>
+</section>
+
+<section class="prueba" id="pmh-93">
+<h3>PMH-93 · Devolución de una compra con FSEE y CRE del 13 %</h3>
+<p><strong>Pasos.</strong> Devolución de una compra con FSEE y CRE C4: retorno sobre la FSEE y NCE sobre el CRE C4 con <code>codigoRetencionMH</code> C4.</p>
+<p><strong>Qué se decide.</strong> Forma de la NCE sobre un CRE C4.</p>
+<p><strong>Resultado observado.</strong> FSEE de $500.00, CRE C4 de $65.00 y retorno de $100.00 con renta $10.00: sellados sin observaciones. NCE sobre el CRE con <code>ivaRete</code> 13.00 y código C4: sellada con observaciones (002): receptor no contribuyente de IVA, y cálculo incorrecto en <code>ivaRete</code> de la línea y en <code>totalIva</code>.</p>
+</section>
+
+<section class="prueba" id="pmh-94">
+<h3>PMH-94 · Invalidar un CRE con nota vigente</h3>
+<p><strong>Pasos.</strong> Invalidar un CRE con una NCE vigente.</p>
+<p><strong>Qué se decide.</strong> Que el MH rechaza con 028 (el conector ya no ofrece el botón).</p>
+<p><strong>Resultado observado.</strong> Rechazada con 028 «[documento] DTE ESTA RELACIONADO CON OTRO DTE».</p>
+</section>
+
+<section class="prueba" id="pmh-95">
+<h3>PMH-95 · Retorno sobre una FSEE con bien y servicio</h3>
+<p><strong>Pasos.</strong> Retorno sobre una FSEE cuya renta no fue el 10 % de toda la compra.</p>
+<p><strong>Qué se decide.</strong> La fórmula de <code>reteRenta</code> del retorno (Anexo V, campo 86).</p>
+<p><strong>Resultado observado.</strong> FSEE de un bien de $200.00 y un servicio de $300.00 con renta $30.00: sellada con la observación «Error en calculo de renta retenida». Retornos de $100.00: del servicio con renta $10.00, del bien con 0.00 y del bien con $6.00, los tres sellados sin observaciones. El MH no obliga a ninguna fórmula.</p>
+</section>
+
+<section class="prueba" id="pmh-64">
+<h3>PMH-64 · FSEE y CRE en contingencia</h3>
+<p><strong>Pasos.</strong> FSEE y CRE en un evento de contingencia y en un lote.</p>
+<p><strong>Qué se decide.</strong> Que entran en contingencia como la factura.</p>
+<p><strong>Resultado observado.</strong> Un evento con FSEE y CRE, y un lote versión 2 con los dos: ambos sellados.</p>
+</section>
+
+<section class="prueba" id="pmh-90">
+<h3>PMH-90 · CRE con fecha del crédito fiscal</h3>
+<p><strong>Pasos.</strong> CRE de hoy sobre un crédito fiscal físico del mes anterior; control con la fecha del CRE en ese mes.</p>
+<p><strong>Qué se decide.</strong> Si el MH acepta el CRE fuera del mes (D8).</p>
+<p><strong>Resultado observado.</strong> 21/12/2026: con fecha de hoy y crédito fiscal del 28/11/2026, rechazado 007 «fechaEmision Fuera del plazo permitido». Con fecha del CRE 30/11/2026: sellado con la observación 002 (fecha distinta a la del envío). 22/12/2026, con la fecha del CRE igual a la del crédito fiscal: 28/11, 15/10 y 20/09 sellados con la observación 002 (PMH-90e, 90f y 90g). El MH no detecta CRE repetidos sobre el mismo crédito fiscal de papel.</p>
+</section>
+
+<h2 id="esp-013">Pruebas de la nota de remisión (ESP-013)</h2>
+<p>Las pide la especificación de <a href="nota-de-remision.html#verificar">la nota de remisión</a> (ESP-013). Se ejecutaron en diciembre de 2026 con documentos del emisor de prueba y receptores ficticios, salvo las marcadas como pendientes.</p>
+
+<section class="prueba" id="pmh-65">
+<h3>PMH-65 · NRE a título de propiedad</h3>
+<p><strong>Pasos.</strong> NRE a título de propiedad con IVA en el resumen y sin documento relacionado.</p>
+<p><strong>Qué se decide.</strong> Forma de la NRE; si el IVA va en el resumen como en el CCFE o también en las líneas.</p>
+<p><strong>Resultado observado.</strong> Sellada con tributo 20 en la línea, IVA 13.00 en el resumen y monto total 113.00. Monto total sin IVA: 020. Línea sin tributo: 003.</p>
+</section>
+
+<section class="prueba" id="pmh-66">
+<h3>PMH-66 · Facturas que relacionan dos NRE</h3>
+<p><strong>Pasos.</strong> CCFE y FE que relacionan dos NRE cada uno, con el número de NRE en cada línea.</p>
+<p><strong>Qué se decide.</strong> Forma de la relación en la factura.</p>
+<p><strong>Resultado observado.</strong> CCFE y FE (con receptor identificado) que relacionan dos NRE cada uno, con el código de su NRE en cada línea: sellados.</p>
+</section>
+
+<section class="prueba" id="pmh-67">
+<h3>PMH-67 · NRE de consignación en cero</h3>
+<p><strong>Pasos.</strong> NRE a título de consignación con precios en 0.00.</p>
+<p><strong>Qué se decide.</strong> Si el MH acepta una NRE en cero.</p>
+<p><strong>Resultado observado.</strong> Sellada sin observaciones, con montos en 0.00 y sin tributos.</p>
+</section>
+
+<section class="prueba" id="pmh-68">
+<h3>PMH-68 · NRE que relaciona facturas</h3>
+<p><strong>Pasos.</strong> NRE que relaciona una FE sellada; otra que relaciona una FE y un CCFE.</p>
+<p><strong>Qué se decide.</strong> Forma de la NRE después de la factura; rechazo por mezclar tipos.</p>
+<p><strong>Resultado observado.</strong> NRE que relaciona una FE: sellada. Con una FE y un CCFE: 026.</p>
+</section>
+
+<section class="prueba" id="pmh-69">
+<h3>PMH-69 · NRE de traslado a la propia empresa</h3>
+<p><strong>Pasos.</strong> NRE a título de traslado con receptor = emisor.</p>
+<p><strong>Qué se decide.</strong> Si el MH acepta el traslado entre establecimientos propios (D3).</p>
+<p><strong>Resultado observado.</strong> Sellada sin observaciones, con el NIT, NRC y nombre del propio emisor como receptor. A diferencia del CCFE, no da 003.</p>
+</section>
+
+<section class="prueba" id="pmh-70">
+<h3>PMH-70 · Factura con NRE del mes anterior</h3>
+<p><strong>Pasos.</strong> Factura que relaciona una NRE de un mes anterior al día 4 del mes siguiente.</p>
+<p><strong>Qué se decide.</strong> Si el MH revisa el plazo del período más tres días o lo deja al emisor.</p>
+<p><strong>Resultado observado.</strong> NRE con fecha del mes anterior enviada hoy: sellada con observación «DIFIERE DE LA FECHA DE ENVIO». FE de hoy que la relaciona: sellada con observación «FECHA FUERA DE PLAZO PERMITIDO». El MH observa pero no rechaza: el plazo lo hace cumplir el conector.</p>
+</section>
+
+<section class="prueba" id="pmh-96">
+<h3>PMH-96 · NRE a un consumidor final</h3>
+<p><strong>Pasos.</strong> NRE a un receptor persona natural sin NRC con actividad 10005 «Otros».</p>
+<p><strong>Qué se decide.</strong> Si la entrega a un consumidor final se puede emitir.</p>
+<p><strong>Resultado observado.</strong> Sellada sin observaciones.</p>
+</section>
+
+<section class="prueba" id="pmh-97">
+<h3>PMH-97 · NRE de traslado y consignación sin IVA</h3>
+<p><strong>Pasos.</strong> NRE de traslado y de consignación con líneas no sujetas, sin tributo 20.</p>
+<p><strong>Qué se decide.</strong> La forma sin IVA de estas NRE.</p>
+<p><strong>Resultado observado.</strong> Traslado (título 04, receptor el propio emisor) y consignación (título 03): sellados sin observaciones.</p>
+</section>
+
+<section class="prueba" id="pmh-71">
+<h3>PMH-71 · Invalidar una NRE relacionada y NRE en contingencia</h3>
+<p><strong>Pasos.</strong> Invalidar una NRE relacionada en un CCFE vigente (motivo 2); después, NRE en un evento de contingencia y en un lote.</p>
+<p><strong>Qué se decide.</strong> Que el MH no bloquea la invalidación; contingencia de la NRE.</p>
+<p><strong>Resultado observado.</strong> La NRE relacionada en un CCFE vigente se invalidó con motivo 2 (sin 028). Evento y lote con NRE: sellada.</p>
+</section>
+
+<h2 id="esp-014">Pruebas de las ventas por cuenta de terceros y las liquidaciones (ESP-014)</h2>
+<p>Las pide la especificación de <a href="terceros-y-liquidaciones.html#verificar">las ventas por cuenta de terceros y las liquidaciones</a> (ESP-014). Se ejecutaron en diciembre de 2026 con documentos del emisor de prueba y receptores ficticios, salvo las marcadas como pendientes.</p>
+
+<section class="prueba" id="pmh-72">
+<h3>PMH-72 · Venta por cuenta de terceros</h3>
+<p><strong>Pasos.</strong> FE y CCFE con <code>ventaTercero</code> de un mandante domiciliado; FE con un mandante no domiciliado y NIT nulo.</p>
+<p><strong>Qué se decide.</strong> Forma de la sección; si el MH revisa el NIT del mandante.</p>
+<p><strong>Resultado observado.</strong> Mandante domiciliado con NIT inexistente: 009; con NIT inscrito: FE, CCFE y NCE sellados. Mandante no domiciliado con <code>nit</code> null: 003; con su identificación extranjera en <code>nit</code>: sellada.</p>
+</section>
+
+<section class="prueba" id="pmh-73">
+<h3>PMH-73 · CLE con factura, crédito fiscal y nota</h3>
+<p><strong>Pasos.</strong> CLE con una FE, un CCFE y una NCE del mismo mandante y mes.</p>
+<p><strong>Qué se decide.</strong> Forma del CLE; si la NCE va con montos positivos o negativos.</p>
+<p><strong>Resultado observado.</strong> Con la NCE en positivo: 003 «No puede ingresar valores positivos». Con la NCE en negativo: sellado. La FE va con la base sin IVA (total ÷ 1.13) y su IVA aparte. Con el receptor inscrito, el MH no comparó nombre, actividad ni dirección.</p>
+</section>
+
+<section class="prueba" id="pmh-74">
+<h3>PMH-74 · Lo que el MH revisa en el CLE</h3>
+<p><strong>Pasos.</strong> CLE con un DTE sin <code>ventaTercero</code>, otro de otro mandante y otro ya liquidado.</p>
+<p><strong>Qué se decide.</strong> Qué revisa el MH y con qué código rechaza.</p>
+<p><strong>Resultado observado.</strong> Sin <code>ventaTercero</code>: 099 «ERROR NO CATALOGADO». De otro mandante: 003 en <code>ventaTercero</code>. Ya liquidado: 003 «ya esta asociado a otro CL».</p>
+</section>
+
+<section class="prueba" id="pmh-75">
+<h3>PMH-75 · DTE liquidado e invalidado</h3>
+<p><strong>Pasos.</strong> Invalidar una FE ya liquidada; CLE siguiente que la detalla invalidada.</p>
+<p><strong>Qué se decide.</strong> Cómo se marca un renglón invalidado.</p>
+<p><strong>Resultado observado.</strong> La FE liquidada se invalidó (sin 028). Fila invalidada en positivo con observación: sellado; en negativo junto a otra positiva: sellado; en 0: 003; sola en negativo: 096 (total negativo). Un DTE no puede estar en un tercer CLE.</p>
+</section>
+
+<section class="prueba" id="pmh-76">
+<h3>PMH-76 · CLE con documentos del mes anterior</h3>
+<p><strong>Pasos.</strong> CLE con documentos de un mes anterior a la fecha del CLE.</p>
+<p><strong>Qué se decide.</strong> Si el MH aplica un plazo para el período (D3).</p>
+<p><strong>Resultado observado.</strong> 018 «FECHA FUERA DE PLAZO PERMITIDO»: el CLE no admite DTE de un mes anterior.</p>
+</section>
+
+<section class="prueba" id="pmh-77">
+<h3>PMH-77 · Invalidar un CLE y emitir otro</h3>
+<p><strong>Pasos.</strong> Invalidar un CLE con motivo 1 y reemplazo nulo; emitir el nuevo con los mismos DTE.</p>
+<p><strong>Qué se decide.</strong> Orden de invalidación del CLE.</p>
+<p><strong>Resultado observado.</strong> CLE invalidado con motivo 1 y reemplazo nulo, aunque un CCFE lo relacionaba (sin 028). CLE nuevo con los mismos DTE: sellado.</p>
+</section>
+
+<section class="prueba" id="pmh-78">
+<h3>PMH-78 · Crédito fiscal de comisión con CLE</h3>
+<p><strong>Pasos.</strong> CCFE de comisión que relaciona el CLE de PMH-73.</p>
+<p><strong>Qué se decide.</strong> Forma de la relación de un CLE.</p>
+<p><strong>Resultado observado.</strong> CCFE de comisión al mandante con el CLE relacionado (tipo 08): sellado.</p>
+</section>
+
+<section class="prueba" id="pmh-87">
+<h3>PMH-87 · Mandante no domiciliado</h3>
+<p><strong>Pasos.</strong> FE con <code>ventaTercero</code> de un mandante no domiciliado (código 2, identificación extranjera) y CLE a ese mandante con tipo de documento 37, NRC nulo y actividad nula; otro con actividad llena.</p>
+<p><strong>Qué se decide.</strong> Cuál acepta el MH: el Anexo IV (actividad nula) o el esquema (actividad obligatoria).</p>
+<p><strong>Resultado observado.</strong> Corrida el 21/12/2026. FE: sellada. CLE con actividad nula: 096, con observaciones en <code>codActividad</code> y <code>descActividad</code>. CLE con actividad «58110 · Edición de libros», NRC nulo y tipo 37: sellado. Manda el esquema. La dirección se envió con departamento y municipio salvadoreños, porque el esquema no acepta otra.</p>
+</section>
+
+<section class="prueba" id="pmh-88">
+<h3>PMH-88 · Factura de diciembre invalidada en enero</h3>
+<p><strong>Pasos.</strong> En enero de 2027: FE de diciembre ya liquidada en un CLE de diciembre, invalidada en enero; CLE de enero que la trae en negativo junto a una venta de enero.</p>
+<p><strong>Qué se decide.</strong> Que el MH acepta un DTE de otro mes cuando va invalidado (MF XVII, regla 6).</p>
+<p><strong>Resultado observado.</strong> Sin correr: en enero de 2027.</p>
+</section>
+
+<section class="prueba" id="pmh-98">
+<h3>PMH-98 · CLE con fecha del mes anterior</h3>
+<p><strong>Pasos.</strong> En enero de 2027: CLE con fecha de emisión 31/12/2026 que liquida una FE de diciembre sellada en enero.</p>
+<p><strong>Qué se decide.</strong> Si el MH acepta un CLE con fecha del mes anterior, como el CRE y la NRE (<a href="terceros-y-liquidaciones.html#fin-de-mes">Fin de mes</a>).</p>
+<p><strong>Resultado observado.</strong> Sin correr: en enero de 2027.</p>
+</section>
+
+<section class="prueba" id="pmh-99">
+<h3>PMH-99 · CLE invalidado y reemplazado</h3>
+<p><strong>Pasos.</strong> Dentro de un mismo mes: CLE A con una FE; A invalidado con motivo 1 y CLE B de reemplazo con la misma FE; luego la FE invalidada y un CLE C que la informa.</p>
+<p><strong>Qué se decide.</strong> Si la asociación de un CLE invalidado cuenta para el límite de dos (<a href="terceros-y-liquidaciones.html#fin-de-mes">Fin de mes</a>).</p>
+<p><strong>Resultado observado.</strong> Resuelta con la secuencia de PMH-75 y PMH-77, del 20/12/2026: CLE con una FE sellado e invalidado con motivo 1; CLE de reemplazo con la misma FE, sellado; FE invalidada y CLE que la informa, sellado; el siguiente CLE con esa FE, 003 «asociado mas de dos veces». El CLE invalidado no cuenta.</p>
+</section>
+
+<section class="prueba" id="pmh-89">
+<h3>PMH-89 · Crédito fiscal liquidado e invalidado</h3>
+<p><strong>Pasos.</strong> CCFE liquidado e invalidado dentro del mes, en negativo en un segundo CLE del mismo mes; y, en enero de 2027, un CCFE de diciembre liquidado e invalidado en enero, en un CLE de enero.</p>
+<p><strong>Qué se decide.</strong> El caso dentro del mes (D4) y qué contesta el MH al caso sin norma.</p>
+<p><strong>Resultado observado.</strong> Dentro del mes, corrida el 21/12/2026: CCFE A liquidado en un CLE, invalidado con motivo 2 (procesado, sin 028), y un segundo CLE con otro CCFE en positivo y A en −100.00 / −13.00 con «DOCUMENTO INVALIDADO»: sellado. Un tercer CLE con A: 003 «asociado mas de dos veces». El caso de un mes ya terminado, sin correr: en enero de 2027.</p>
+</section>
+
+<h2 id="esp-015">Pruebas de el comprobante de donación (ESP-015)</h2>
+<p>Las pide la especificación de <a href="comprobante-donacion.html#verificar">el comprobante de donación</a> (ESP-015). Se ejecutaron en diciembre de 2026 con documentos del emisor de prueba y receptores ficticios, salvo las marcadas como pendientes.</p>
+
+<section class="prueba" id="pmh-81">
+<h3>PMH-81 · CDE en efectivo</h3>
+<p><strong>Pasos.</strong> CDE en efectivo de $500.00 con pago por transferencia y una resolución ficticia.</p>
+<p><strong>Qué se decide.</strong> Si el emisor de prueba puede emitir un CDE; forma del CDE.</p>
+<p><strong>Resultado observado.</strong> Sellado: el emisor de pruebas puede emitir CDE.</p>
+</section>
+
+<section class="prueba" id="pmh-82">
+<h3>PMH-82 · CDE de un bien usado y un servicio</h3>
+<p><strong>Pasos.</strong> CDE con un bien usado con depreciación y un servicio, sin pagos.</p>
+<p><strong>Qué se decide.</strong> Columnas por tipo; pagos nulos sin efectivo.</p>
+<p><strong>Resultado observado.</strong> Sellado con bien de 300.00 menos 100.00 de depreciación = 200.00 y un servicio. Con valor 300.00: 502 «El calculo de valor donado es erroneo».</p>
+</section>
+
+<section class="prueba" id="pmh-83">
+<h3>PMH-83 · Pagos del CDE</h3>
+<p><strong>Pasos.</strong> CDE con efectivo y un bien, con pagos solo por el efectivo.</p>
+<p><strong>Qué se decide.</strong> Cómo trata el MH los pagos en un CDE mixto (D3).</p>
+<p><strong>Resultado observado.</strong> Sellado con pagos por el efectivo; también sellado con pagos por el total. El MH no revisa la suma de pagos.</p>
+</section>
+
+<section class="prueba" id="pmh-84">
+<h3>PMH-84 · CDE a un donante extranjero</h3>
+<p><strong>Pasos.</strong> CDE a un donante extranjero con pasaporte, no domiciliado, sin dirección.</p>
+<p><strong>Qué se decide.</strong> Datos mínimos del donante extranjero.</p>
+<p><strong>Resultado observado.</strong> Sellado con pasaporte, no domiciliado, país US y dirección, NRC y actividad null.</p>
+</section>
+
+<section class="prueba" id="pmh-85">
+<h3>PMH-85 · Modelo diferido e invalidación del CDE</h3>
+<p><strong>Pasos.</strong> CDE con <code>tipoModelo</code> 2; después, invalidar un CDE con motivo 1 y su reemplazo.</p>
+<p><strong>Qué se decide.</strong> Que el CDE no entra en contingencia; orden de invalidación.</p>
+<p><strong>Resultado observado.</strong> <code>tipoModelo</code> 2 o <code>tipoOperacion</code> 2: 096. Reemplazo sellado y después invalidación con motivo 1: procesada.</p>
 </section>
 
 <h2>Prueba de cambio de año</h2>

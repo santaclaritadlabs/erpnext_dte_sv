@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: sujeto excluido y comprobante de retención · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-012</p>
+<h1>Compras: sujeto excluido y comprobante de retención</h1>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Se apoya en ESP-005 a ESP-010: <a href="app-y-configuracion.html">app y configuración</a>, <a href="firma-y-autenticacion.html">firma y autenticación</a>, <a href="factura-punta-a-punta.html">factura de punta a punta</a>, <a href="reintentos-y-contingencia.html">reintentos y contingencia</a>, <a href="invalidacion.html">invalidación</a> y el crédito fiscal, las notas y el retorno (ESP-010), que trae los días hábiles, el Evento de Retorno y la Nota de Crédito. Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Los dos documentos de esta parte los emite la empresa cuando <em>compra</em>, no cuando vende. La Factura de Sujeto Excluido Electrónica (FSEE) documenta una compra a quien no está inscrito en IVA, por ejemplo un agricultor o una persona que presta un servicio, para que la empresa pueda deducir ese gasto. El Comprobante de Retención Electrónico (CRE) lo emite la empresa que el MH designó agente de retención cuando le retiene a un proveedor el 1 % de IVA. Los dos salen de la factura de compra (Purchase Invoice) de ERPNext y se entregan al proveedor.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-011, RF-012, RF-016, RF-017, RF-031, RF-050, RF-060, RF-070, RF-110, RF-121, RF-122, RF-123, RF-136, RF-140, RF-141, RF-175, RNF-090 a RNF-098.</dd>
+<dt>Se basa en</dt><dd>ESP-005 (Emisor DTE, tipos habilitados y documento de origen, correlativo único, establecimiento y punto de venta por usuario), ESP-006, ESP-007 (sección «Facturación electrónica (MH)», trabajo de emisión, condición y pagos, archivos, bitácora, representación gráfica, entrega), ESP-008, ESP-009 y ESP-010 (días hábiles, Evento de Retorno, Nota de Crédito y de Débito).</dd>
+<dt>Fuentes del MH</dt><dd>NCT 2.1, 4, 9 (cuadro 4), 13.1 (cuadro 6, 13.1.1, 13.1.1.1, 13.1.1.2), 13.2 (cuadro 7), 13.3 (cuadro 8, 13.3.2 c) y Anexo II (campos de la FSEE y del CRE: receptor, compra, retención de renta, documento relacionado, monto sujeto a retención, código de retención); MF V, VII (orden de invalidación de FSEE y CRE), X (retorno sobre FSEE), XV y XXIV (25 FSEE y 50 CRE de prueba); esquemas <code>fe-fse-v2.json</code>, <code>fe-cr-v2.json</code> y <code>fe-eret-v1.json</code>; Catálogos v1.1: CAT-002, CAT-006, CAT-007, CAT-011, CAT-014, CAT-016, CAT-017, CAT-018, CAT-019, CAT-022; Código Tributario, art. 162.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Corridas el 20/12/2026, de 09:34 a 09:50 (hora de El Salvador). PMH-56 a PMH-64 concluidas, incluida la nota sobre el CRE (PMH-63d, 22/12/2026); PMH-90 y PMH-92 corridas el 21 y 22/12/2026; resultados en <a href="#verificar">Lo que se verifica en el MH</a>.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16. La Purchase Invoice de v16 trae «Supplier Invoice No» (<code>bill_no</code>), «Supplier Invoice Date» (<code>bill_date</code>), «Is Return (Debit Note)» (<code>is_return</code>) con «Return Against Purchase Invoice», y la tabla de retenciones de impuestos (Tax Withholding Entries), de donde el conector lee la renta de la FSEE sin cambiarla (D3).</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: en el ambiente de pruebas se sellan una FSEE con retención de renta, un retorno sobre ella y un CRE; cada uno se invalida dentro de su plazo.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte o no se hace</th></tr></thead>
+<tbody>
+<tr><td>FSEE (14) desde una factura de compra a un proveedor marcado «Sujeto excluido del IVA», con retención de renta cuando la compra la lleva.</td><td>FSEE a un proveedor sin dirección en El Salvador: el esquema pide departamento, municipio y distrito; una compra al exterior no es una FSEE.</td></tr>
+<tr><td>Evento de Retorno sobre una FSEE: la empresa devuelve lo comprado o el proveedor le rebaja el precio (NCT 13.3.2 c).</td><td>—</td></tr>
+<tr><td>CRE (07) desde una factura de compra, cuando la empresa debe retener (es gran contribuyente y compra a quien no lo es, o el MH la designó agente de retención) y la compra está sujeta a la retención del 1 % (código 22 de CAT-006). También el CRE de 13 % (C4) a personas naturales no inscritas (D6).</td><td>Retenciones de casos especiales (C9).</td></tr>
+<tr><td>Renta en la FSEE: toma la que ERPNext calculó en la compra (D3).</td><td>Renta en una compra con crédito fiscal o factura: el conector no la calcula. La Normativa 2.0 quitó «Retención renta» de FE, CCFE, NCE y NDE (historial de versiones, p. 137, verificado en la imagen); solo la FSEE la lleva. El cálculo de la renta en las compras lo define ESP-016.</td></tr>
+<tr><td>Devolución de una compra con CRE: nota de crédito (NCE, 05) sobre el CRE por la retención que se revierte (D5, PMH-63d).</td><td>Nota de débito sobre un CRE: una retención que aumenta se documenta con otro CRE.</td></tr>
+<tr><td>Invalidar FSEE, retorno sobre FSEE y CRE, con sus plazos; emitir FSEE, CRE y retornos en contingencia.</td><td>Recibir e importar los DTE que mandan los proveedores: no es parte del conector.</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>Dos ejemplos. Primero: el 05/01/2027 la empresa contrata a Juan Pérez, persona natural sin registro de IVA, para pintar la bodega por $300.00. La factura de compra a Juan, proveedor marcado «Sujeto excluido del IVA», lleva $30.00 de renta que ERPNext retuvo con su «Tax Withholding Category» (tabla de retenciones de la compra); al validarla, la FSEE se sella con $300.00 de compra, $30.00 de retención y $270.00 a pagar, y Juan la recibe por correo. Segundo: la empresa, gran contribuyente, compra $1,000.00 más IVA a «Papelería La Pluma, S.A. de C.V.», que le emitió un crédito fiscal; en la factura de compra la persona pega el código de generación del crédito fiscal del proveedor, el conector agrega la retención de $10.00 y, al validarla, el CRE se sella y llega a la papelería. Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. Factura de compra en ERPNext"] --> B{"2. ¿A quién se le compra?"}
+  B -- "Proveedor sujeto excluido del IVA" --> C["3. FSEE: la empresa documenta la compra, con retención de renta si aplica"]
+  B -- "Contribuyente, y la empresa debe retener" --> D["4. CRE: la empresa retiene el 1 % de IVA del crédito fiscal del proveedor"]
+  B -- "Cualquier otro caso" --> E["Sin DTE: el proveedor emite el suyo"]
+  C --> F["5. Devolución de compra → Evento de Retorno sobre la FSEE"]
+  D --> G["6. Devolución de compra → NCE sobre el CRE"]
+  C --> H["7. «Invalidar DTE»"]
+  D --> H
+  click C "#fsee"
+  click D "#cre"
+  click F "#retorno"
+  click G "#nota-cre"
+  click H "#invalidar"
+</pre>
+
+<h2 id="orden">Orden de construcción</h2>
+<ol>
+<li><strong>Compras en el conector</strong>: la sección «Facturación electrónica (MH)» en la factura de compra, «Purchase Invoice» como origen fijo de la FSEE y el CRE en la constante de ESP-005, y los campos nuevos de proveedor y empresa.</li>
+<li><strong>FSEE</strong>, con su invalidación y su contingencia.</li>
+<li><strong>Retorno sobre FSEE</strong>, con el bloqueo de invalidar una FSEE con retornos vigentes.</li>
+<li><strong>CRE</strong>, con el cálculo de la retención, su invalidación y su contingencia.</li>
+<li><strong>Devolución de una compra con CRE</strong>: NCE (05) sobre el CRE. Necesita la NCE de ESP-010, el tipo 05 habilitado en el Emisor DTE, la «Lista de asuetos del MH» y un origen nuevo en la constante de ESP-005: la devolución de una Purchase Invoice.</li>
+<li><strong>CRE del 13 % junto a la FSEE</strong> (D6), con la regla de <a href="#dos-dte">dos DTE en un mismo documento</a>. Es el paso más delicado y puede ir al final sin frenar a los demás.</li>
+</ol>
+
+<h2 id="origen">De qué documento sale cada tipo</h2>
+<p>La factura de compra gana la misma sección «Facturación electrónica (MH)» que la de venta (ESP-007), con «Tipo de DTE», «Establecimiento» y «Punto de venta». El tipo lo propone el conector con los datos del proveedor y de la empresa, y la persona lo puede cambiar solo entre los tipos que aplican:</p>
+<table>
+<thead><tr><th>Documento de ERPNext</th><th>Condición</th><th>DTE que sale</th><th>Si no se puede</th></tr></thead>
+<tbody>
+<tr><td>Purchase Invoice normal</td><td>Proveedor con «Sujeto excluido del IVA».</td><td>FSEE (14)</td><td>Proveedor sin los datos que pide la FSEE: DTE-FSE-01. Compra con IVA: DTE-FSE-02.</td></tr>
+<tr><td>Purchase Invoice normal</td><td>La empresa debe retener según <a href="#quien-retiene">Quién retiene</a>, y el documento del proveedor es un crédito fiscal o una factura con venta gravada neta de USD 100.00 o más (art. 162).</td><td>CRE (07)</td><td>Falta el documento del proveedor: DTE-CRE-01. Documento de otro mes: DTE-CRE-04.</td></tr>
+<tr><td>Purchase Invoice normal</td><td>Proveedor «Sujeto excluido del IVA» sin NRC, un artículo marcado «Retención de IVA del 13 % a no inscritos», empresa gran o mediana contribuyente y compra de USD 100.00 o más (D6).</td><td>FSEE (14) y, después de su sello, CRE (07) con código C4</td><td>Sin «Cuenta de IVA retenido 13 % a no inscritos»: DTE-CRE-07.</td></tr>
+<tr><td>Purchase Invoice normal</td><td>Ninguna de las anteriores.</td><td>Ninguno. La sección del conector no se muestra.</td><td>—</td></tr>
+<tr><td>Devolución de compra (<code>is_return</code>, «Return Against» lleno)</td><td>Contra una compra con FSEE.</td><td>Evento de Retorno (18)</td><td>Como el retorno de ESP-010 (DTE-RET-01 a 04).</td></tr>
+<tr><td>Devolución de compra</td><td>Contra una compra con CRE.</td><td>NCE (05) sobre el CRE</td><td>Fuera de los 3 meses: DTE-CRE-06. Ver <a href="#nota-cre">Devolución de una compra con CRE</a>.</td></tr>
+</tbody>
+</table>
+<p><strong>Tipos habilitados.</strong> Cada tipo se emite solo si el técnico lo habilitó en el Emisor DTE; el técnico no elige de qué documento salen: el conector fija que la FSEE y el CRE salen de la Purchase Invoice (constante de origen de ESP-005, que «Formato del MH» muestra en el grupo «Documento de origen»). Los dos tipos piden la «Lista de asuetos del MH» de ESP-010, porque sus plazos de invalidación se cuentan en días hábiles (el CRE) o porque su retorno se ofrece con plazo (la FSEE). La NCE sobre el CRE pide además el tipo 05 habilitado.</p>
+<p><strong>Fecha.</strong> Como la factura de venta (ESP-007), la fecha de contabilización de la factura de compra debe ser hoy: el DTE se genera cuando ocurre la compra o la retención. «Supplier Invoice Date» es otro dato: la fecha del documento del proveedor.</p>
+<p><strong>Botones.</strong> En una factura de compra con DTE sellado, el menú «Crear» muestra «Retorno» si el DTE es una FSEE, y «Invalidar DTE» en los dos tipos, cada uno solo cuando aplica. Una devolución de una compra con CRE se registra con el «Return / Debit Note» de ERPNext, y al validarla el conector emite la NCE sobre el CRE (ver <a href="#nota-cre">Devolución</a>). En una compra con FSEE el conector quita «Return / Debit Note» de ERPNext en esas facturas, como ESP-010 hace en ventas (RNF-098).</p>
+
+<h2 id="fsee">Factura de Sujeto Excluido Electrónica (FSEE)</h2>
+<p>En la FSEE los papeles se invierten: la empresa es el emisor y el proveedor es el receptor. No hay IVA, porque el proveedor no lo cobra.</p>
+<table>
+<thead><tr><th>Tema</th><th>Factura (FE)</th><th>Sujeto excluido (FSEE)</th></tr></thead>
+<tbody>
+<tr><td>Esquema</td><td><code>fe-f-v2.json</code></td><td><code>fe-fse-v2.json</code>, versión 2.</td></tr>
+<tr><td>Receptor</td><td>El cliente.</td><td>El proveedor: tipo y número de documento (DUI, NIT, pasaporte o carné de residente), nombre, dirección completa en El Salvador, y actividad, teléfono y correo si los tiene.</td></tr>
+<tr><td>Líneas</td><td>Ventas gravadas, exentas o no sujetas.</td><td>Una sola columna, <code>compra</code> = cantidad × precio − descuento de la línea.</td></tr>
+<tr><td>Resumen</td><td>Totales, IVA, retención de IVA.</td><td>Total de compras, descuento global, subtotal, retención de renta (<code>reteRenta</code>) y total a pagar = subtotal − retención de renta.</td></tr>
+<tr><td>Condición y pagos</td><td colspan="2">Las mismas reglas de ESP-007, leídas de la compra: pagada al validar («Is Paid» con su modo de pago) es contado; sin pagar, crédito con el plazo hasta «Due Date»; pagada en parte, «Otro» con el saldo en código 13.</td></tr>
+</tbody>
+</table>
+<p id="renta-fsee"><strong>Retención de renta.</strong> Por qué va en la FSEE: la FSEE la emite la empresa que compra, no el proveedor, y el formato del MH tiene en su resumen el campo «Retención renta» (<code>reteRenta</code>), y el total a pagar es la compra menos esa renta (Anexo IV, campo 153 regla 6). Ningún otro DTE de este conector lleva renta: la Normativa 2.0 la quitó de FE, CCFE, NCE y NDE. Cómo se llena: <code>reteRenta</code> es la renta de la operación que ERPNext calculó con su retención de impuestos («Tax Withholding Category»), leída de la tabla de retenciones de la compra (<code>tax_withholding_entries</code>), no de las filas de «Purchase Taxes and Charges». La diferencia importa cuando hubo un anticipo: en una compra de $300.00 con un anticipo de $100.00 al que ya se le retuvieron $10.00, la fila de impuestos de la compra dice $20.00 y el total de la factura $280.00, pero la renta de la operación es $30.00. La FSEE dice compra $300.00, renta $30.00 y total a pagar $270.00 (Anexo IV, campo 153 regla 6), y sus pagos suman $270.00: los $90.00 del anticipo y los $180.00 restantes. La comprobación de cuadre de ESP-007 (DTE-JSON-01) compara el total a pagar de la FSEE con el total de la factura menos la renta ya retenida en anticipos ($280.00 − $10.00 = $270.00). La persona puede cambiar la renta. El conector da una sola advertencia, que no bloquea, antes de validar: cuando el proveedor es una persona natural domiciliada (ver <a href="#campos">campos</a>) y la renta de la operación no es el 10 % de sus líneas de servicio (tipo de ítem 2 o 3, que incluye arrendamiento e intereses; CT art. 156). El MH tampoco la exige: una FSEE con renta solo sobre el servicio se sella, con la observación «Error en calculo de renta retenida» (PMH-95). Cubre también el caso en que ERPNext no retuvo nada, por ejemplo mientras la empresa no tenga configurada su «Tax Withholding Category»: <code>reteRenta</code> iría en 0. Texto: «La compra a Juan Pérez tiene servicios por $300.00 y una retención de renta de $0.00. El Código Tributario, art. 156, pide 10 %: $30.00. Puede validar igual». La cuenta es una sola para la renta de todas las compras, «Cuenta de renta retenida por pagar» del Emisor DTE, la misma de ESP-016. Cómo calcula ERPNext la renta (porcentajes, artículos, proveedores, constancia) lo define ESP-016, no esta (D3).</p>
+<p><strong>Sin IVA.</strong> Si la compra trae una fila de IVA crédito fiscal, no se valida (DTE-FSE-02): «Un sujeto excluido no cobra IVA. Quita la fila de IVA de la compra o revisa si el proveedor está inscrito en IVA.»</p>
+<p><strong>Ejemplo.</strong> Pintura de bodega, 1 servicio a $300.00: total de compras $300.00; retención de renta $30.00; total a pagar $270.00.</p>
+
+<h3 id="fsee-proveedor">Datos del proveedor</h3>
+<ul>
+<li><strong>«Sujeto excluido del IVA»</strong>: casilla nueva del Supplier. Se marca para quien no está inscrito en IVA y le vende a la empresa. El conector la prellena en una persona natural sin NRC y marcada «Domiciliado en El Salvador para impuestos», de cualquier nacionalidad, y se puede cambiar (decidido el 22/12/2026). Ese dato nuevo del proveedor se define en <a href="#campos">campos</a> (CT art. 53: más de 200 días seguidos de residencia en el año, o su negocio principal aquí); se prellena con la dirección principal y la persona lo puede cambiar. Sin domicilio, el proveedor no lleva FSEE y «Sujeto excluido del IVA» no se ofrece. Si se elige pasaporte como documento, el conector pregunta si la persona está domiciliada aquí, con la regla de los 200 días y del negocio principal: un capacitador que vino dos semanas y dio la dirección de su hotel no lo está. La LIVA, art. 28, excluye por el volumen de operaciones y de activo, no por nacionalidad, y el CT, art. 119 c), admite otro documento de identidad; un extranjero que vive aquí puede recibir una FSEE con pasaporte o carné de residente. A quien vende desde el exterior no se le emite FSEE: el IVA lo paga el comprador por mandamiento (CT art. 161).</li>
+<li><strong>Tipo y número de documento</strong>: campo nuevo del Supplier «Tipo de documento de identificación», con la misma lista del cliente (CAT-022), y su «Tax ID». DUI y NIT van solo con dígitos, como en ESP-007. Cómo se propone el tipo: ver <a href="#tipo-documento">D7</a>.</li>
+<li><strong>Dirección</strong>: la dirección principal del proveedor, con departamento, municipio y distrito (los campos de Address de ESP-005).</li>
+<li><strong>Actividad</strong>: campo nuevo del Supplier «Actividad económica» (CAT-019), opcional para la FSEE.</li>
+</ul>
+<p><strong>Un contribuyente inscrito no es sujeto excluido.</strong> El MH rechaza una FSEE cuyo proveedor tiene un NIT inscrito como contribuyente (007, PMH-57). El conector no puede consultar el registro del MH; por eso, si el proveedor marcado «Sujeto excluido del IVA» tiene NRC, la compra no se valida (DTE-FSE-01).</p>
+<p>Si falta un dato, la compra no se valida y el mensaje dice cuál falta. Ejemplo: «DTE-FSE-01: Para emitir la factura de sujeto excluido a Juan Pérez falta el distrito de su dirección. Llénalo en la dirección del proveedor.»</p>
+
+<h2 id="retorno">Evento de Retorno sobre una FSEE</h2>
+<p>Cuando la empresa devuelve lo que compró a un sujeto excluido, o el proveedor le rebaja el precio, la FSEE no se invalida: se reporta un Evento de Retorno, que disminuye la compra (NCT 13.3.2 c). Es el retorno de ESP-010 con estas diferencias:</p>
+<ul>
+<li>Sale de una devolución de compra (Purchase Invoice con <code>is_return</code>) contra la compra con FSEE.</li>
+<li>El documento relacionado es de tipo 14; cada línea lleva su monto en <code>compra</code> (no en ventas), y el resumen en <code>totalCompraExcluidos</code>, <code>subTotalVentas</code> y <code>montoTotalOperacion</code> (los tres con la compra devuelta: con <code>subTotalVentas</code> en 0 el MH rechaza con 020, PMH-58), y la renta que se devuelve en <code>reteRenta</code>: 10 % de lo devuelto de las líneas que llevaron renta en la FSEE, con tope en la renta de la FSEE (Anexo V, campo 86: compras a sujetos excluidos × 10 %). Ejemplo de PMH-58: $250.00 devueltos de una FSEE con 10 % sobre todo, renta $25.00. Si la FSEE no retuvo renta (por ejemplo, compra de bienes), el retorno lleva 0.00. En una FSEE mixta, de un bien de $200.00 sin renta y un servicio de $300.00 con renta $30.00, devolver $100.00 del servicio lleva renta $10.00 y devolver $100.00 del bien lleva 0.00. El MH no verifica esta fórmula: también selló sin observaciones la renta proporcional de $6.00 sobre el bien (PMH-95). El conector usa la de las líneas, porque devuelve justo lo que se retuvo por lo devuelto.</li>
+<li>La sección <code>documento</code> lleva el tipo y número de documento, nombre, teléfono y correo del proveedor, copiados del JSON firmado de la FSEE.</li>
+<li>Plazo: tres meses desde la emisión de la FSEE. La excepción de dos años de medicamentos no aplica a la FSEE (MF X).</li>
+<li>Tope: la suma de los retornos no pasa del valor de la FSEE (RF-141).</li>
+</ul>
+
+<h2 id="cre">Comprobante de Retención Electrónico (CRE)</h2>
+<p>El Código Tributario, art. 162, pone a retener el 1 % del IVA a dos clases de compradores, cuando el documento del proveedor tiene una venta gravada neta de USD 100.00 o más (inciso 2): el gran contribuyente que compra a quien no lo es (inciso 1), y quien el MH designó agente de retención, como una alcaldía o una institución autónoma, que retiene sin importar la categoría del proveedor, salvo que su designación diga otra cosa (incisos 3 y 4). El comprador retiene el 1 % del valor neto como anticipo del IVA y le entrega al proveedor un CRE que lo prueba. Es la misma regla de ESP-010, vista del lado de la compra: allí la empresa vende y el cliente retiene; aquí la empresa compra y retiene.</p>
+<h3 id="quien-retiene">Quién retiene</h3>
+<p>El conector decide con cuatro casillas: «Gran contribuyente» del Emisor DTE (la misma de ESP-010), «Agente de retención designado por el MH» y «Mediano contribuyente» del Emisor DTE (nuevas) y «Gran contribuyente» del Supplier (nueva). Ninguna describe la relación entre la empresa y el proveedor: un proveedor se marca una sola vez aunque el sitio tenga varias empresas.</p>
+<table>
+<thead><tr><th>Empresa que compra</th><th>Proveedor</th><th>La empresa retiene 1 %</th><th>Fuente</th></tr></thead>
+<tbody>
+<tr><td>Gran contribuyente</td><td>No es gran contribuyente</td><td>Sí</td><td>Art. 162, inciso 1</td></tr>
+<tr><td>Gran contribuyente</td><td>Gran contribuyente</td><td>No</td><td>Art. 162, inciso 1: habla de quien no es gran contribuyente</td></tr>
+<tr><td>Agente de retención designado por el MH (sea o no gran contribuyente)</td><td>Cualquiera, también un gran contribuyente</td><td>Sí</td><td>Art. 162, incisos 3 y 4</td></tr>
+<tr><td>Mediano contribuyente, no designado</td><td>Cualquiera</td><td>No retiene 1 %. Retiene 13 % solo a una persona natural sin NRC por un artículo marcado (CRE C4, D6)</td><td>Art. 162, inciso 7</td></tr>
+<tr><td>Ni gran contribuyente ni agente designado</td><td>Cualquiera</td><td>No</td><td>—</td></tr>
+</tbody>
+</table>
+<p>Ejemplo: una institución autónoma designada agente de retención compra $500.00 a un supermercado gran contribuyente; retiene $5.00 y le emite un CRE. Si la que compra es una empresa gran contribuyente no designada, al mismo supermercado no le retiene.</p>
+
+<h3 id="cre-cuando">Cuándo se retiene</h3>
+<p>Al guardar una factura de compra de una empresa que tiene marcada alguna de sus dos casillas, el conector revisa, con una función pura que también corre en el navegador:</p>
+<ol>
+<li>que la empresa deba retener a ese proveedor, según la tabla de <a href="#quien-retiene">Quién retiene</a>;</li>
+<li>que el campo nuevo de la compra «Documento del proveedor» sea «Comprobante de crédito fiscal» o «Factura»;</li>
+<li>que la venta gravada neta del documento del proveedor sea de USD 100.00 o más (sin IVA; en una factura, la venta gravada entre 1.13).</li>
+</ol>
+<p>Si se cumplen, agrega a la compra una fila que <em>deduce</em> el 1 % de esa base con la «Cuenta de IVA retenido a proveedores» del Emisor DTE, como ESP-007 agrega la retención en las ventas. Si no, no agrega nada y la compra no da CRE.</p>
+
+<h3 id="cre-procedimiento">Procedimiento, desde que llega el crédito fiscal</h3>
+<p>Decidido: el CRE se emite al validar la factura de compra, no al pagar. El Código Tributario, art. 162, pide enterar la retención «en el mismo periodo tributario en el que se efectúe la adquisición» (citado por el MH en la resolución <a href="https://transparencia.mh.gob.sv/downloads/pdf/700-UAIP-IF-2025-15236.pdf">700-UAIP-IF-2025-15236</a>). La fecha del pago no cuenta. Ejemplo: la empresa, gran contribuyente, recibe un crédito fiscal de Papelería La Pluma por $1,000.00 más IVA, y lo paga a 30 días.</p>
+<ol>
+<li>Quien registra compras crea la factura de compra a ese proveedor. En la misma pantalla llena «Documento del proveedor» (Comprobante de crédito fiscal), «Supplier Invoice No» con el código de generación del crédito fiscal (no el sello) y «Supplier Invoice Date» con su fecha. No hay un diálogo aparte.</li>
+<li>Al guardar, el conector agrega la fila de retención: −$10.00. El total de la compra queda en $1,120.00 ($1,000.00 + $130.00 − $10.00).</li>
+<li>Al validar, el conector emite el CRE por $10.00, y el proveedor lo recibe por correo (ESP-007, entrega).</li>
+<li>Al pagar, ERPNext ya propone $1,120.00, porque la deuda con el proveedor se registró con la retención descontada. Los $10.00 quedan en la «Cuenta de IVA retenido a proveedores», hasta que el contador los entera con el F07 del mes.</li>
+</ol>
+<p><strong>Si el crédito fiscal del proveedor ya muestra el 1 % retenido</strong> (lo pone en su documento porque sabe que la empresa retiene, campo <code>ivaRete1</code>), el procedimiento es el mismo. Ese dato del proveedor no reemplaza el CRE de la empresa: el conector lo emite igual, y calcula los mismos $10.00 una sola vez. Para que nadie los reste dos veces:</p>
+<ul>
+<li>Las líneas de la compra llevan el valor sin IVA y sin retención, igual que siempre. Quien registra no baja las líneas ni el total para que coincidan con el «total a pagar» del proveedor.</li>
+<li>Si alguien agrega a mano otra fila con la «Cuenta de IVA retenido a proveedores», el conector deja una sola, con el monto que calcula, y avisa en la compra: «La retención del 1 % ya la agrega el conector; se quitó la fila repetida». Esto está en las pruebas («fila de retención cambiada a mano»).</li>
+<li>Antes de validar, la compra muestra junto al total: «Total a pagar al proveedor: $1,120.00. Debe coincidir con el total a pagar de su crédito fiscal». Si no coincide, quien registra revisa antes de validar.</li>
+</ul>
+<h3 id="cre-armado">Armado</h3>
+<table>
+<thead><tr><th>Campo del CRE</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td>Receptor (el proveedor)</td><td>Supplier: tipo y número de documento, NRC, nombre, actividad (obligatoria en el CRE), nombre comercial, dirección completa, teléfono y correo.</td></tr>
+<tr><td>Una línea por compra</td><td>Tipo de documento relacionado (03 o 01), tipo de generación (2 si el número es un código de generación, 1 si es un correlativo de papel), número (de «Supplier Invoice No») y fecha (de «Supplier Invoice Date»); monto sujeto a retención; código 22; IVA retenido; descripción con el nombre de la compra en ERPNext.</td></tr>
+<tr><td>Resumen</td><td>Total sujeto a retención, <code>totalIva</code> en 0.00, total retenido y total en letras. Con el IVA del documento en <code>totalIva</code>, el MH rechaza con 020 (PMH-60). Con el código 22, el MH comprueba que cada retención sea exactamente el 1 % de su base (020).</td></tr>
+</tbody>
+</table>
+<p><strong>El MH cruza el documento electrónico.</strong> Si el documento del proveedor es un DTE, el MH comprueba que exista y que su receptor sea la empresa que emite el CRE; si no, rechaza con 027 (PMH-60 y PMH-61). En el ambiente de pruebas solo se pudo sellar un CRE sobre documentos de papel, porque nadie emite DTE a la empresa de pruebas.</p>
+<p><strong>Un CRE por compra.</strong> El esquema admite hasta 500 documentos del mismo tipo en un CRE; el conector emite uno por factura de compra, al validarla (D4). El tipo de generación lo decide el formato del número: un UUID en mayúsculas de 36 caracteres es un DTE; cualquier otro texto, un documento de papel.</p>
+<p><strong>Mismo mes.</strong> El CRE se emite en el mismo período tributario que el documento del proveedor (RF-070). Si «Supplier Invoice Date» es de un mes anterior, el CRE sale con esa fecha, después de confirmar (Normativa, Anexo IV, campos 10 y 81; <a href="#cre-mes-anterior">D8</a>).</p>
+<p><strong>Ejemplo.</strong> Crédito fiscal de la papelería por $1,000.00 más $130.00 de IVA: monto sujeto $1,000.00; IVA $130.00; retenido $10.00. La compra queda por $1,120.00 a pagar.</p>
+
+<h3 id="nota-cre">Devolución de una compra con CRE</h3>
+<p>Si la empresa devuelve parte de una compra que ya tuvo retención, el IVA retenido disminuye. El Código Tributario (art. 119-E inciso cuarto y art. 162 inciso once) y la NCT 13.1.1.2 mandan ajustarlo con una nota de crédito, y el MH la sella (PMH-63d). Decidido (D5):</p>
+<ul>
+<li><strong>Cómo:</strong> la devolución es un «Return / Debit Note» de ERPNext contra la compra con CRE. Al validarla, el conector emite una NCE (05) sobre ese CRE por el IVA retenido que se revierte. Ejemplo: devolución de $200.00 de una compra de $1,000.00 con retención de 1 %: NCE de $2.00. La forma es la de PMH-63d: receptor copiado del CRE, una línea gravada por el monto devuelto con cantidad 1 y <code>tributos</code> null, <code>ivaRete</code> 2.00, <code>codigoRetencionMH</code> el del CRE, <code>montoTotalOperacion</code> y <code>totalPagar</code> 2.00. La suma de las notas no pasa el IVA retenido del CRE (Anexo IV, campo 101 regla 3).</li>
+<li><strong>Espera:</strong> si el CRE todavía no tiene sello, la nota se valida y espera, como en ESP-010 D9.</li>
+<li><strong>Si se devuelve todo:</strong> también es una NCE por toda la retención. La invalidación del CRE queda para los errores.</li>
+<li><strong>Plazo:</strong> 3 meses desde la emisión del CRE, como la NCE sobre un CCFE (ESP-010). Fuera de ese plazo, la devolución se valida sin DTE y el conector avisa con DTE-CRE-06.</li>
+</ul>
+<ul>
+<li><strong>Plazo de un CRE con fecha atrasada:</strong> los 3 meses se cuentan desde la fecha de emisión del CRE, también cuando el CRE se fechó con la fecha del documento del proveedor (D8). Ejemplo: un CRE fechado el 15/11/2026 y emitido el 05/12/2026 admite NCE solo hasta el 15/02/2027.</li>
+<li><strong>Compra con FSEE y CRE del 13 %:</strong> su devolución da dos DTE, el retorno sobre la FSEE y una NCE sobre el CRE C4 por el 13 % que se revierte, con <code>codigoRetencionMH</code> C4. Siguen la regla de <a href="#dos-dte">dos DTE en un mismo documento</a>. El MH sella los dos (PMH-93). La NCE queda sellada con tres observaciones, que no la invalidan: «[receptor.numDocumento] NO ES CONTRIBUYENTE IVA», «[cuerpoDocumento1.ivaRete] CALCULO INCORRECTO» y «[resumen.totalIva] CALCULO INCORRECTO». La primera se debe a que el sujeto excluido no tiene NRC. Las otras dos muestran que el MH calcula esos campos con otra fórmula, que no publica; la forma correcta va en la consulta escrita al MH. Hasta su respuesta, el conector manda la forma probada.</li>
+</ul>
+
+<h2 id="invalidar">Invalidar estos tipos</h2>
+<table>
+<thead><tr><th>Documento</th><th>Motivos (CAT-024)</th><th>Fecha del evento</th><th>Transmitir hasta</th><th>Orden con el reemplazo</th><th>No se invalida si…</th></tr></thead>
+<tbody>
+<tr><td class="c">FSEE</td><td>1, 2 y 3, como la factura.</td><td>La de la solicitud, hasta tres meses después de la emisión, como la factura (ESP-009).</td><td>Tres meses desde el sello.</td><td>Con motivo 1 o 3, primero la FSEE nueva con sello (MF VII).</td><td>Tiene un retorno vigente: primero se invalida el retorno (MF VII).</td></tr>
+<tr><td class="c">Retorno sobre FSEE</td><td colspan="5">Como el retorno sobre la factura en ESP-010.</td></tr>
+<tr><td class="c">CRE</td><td>1 y 2. Solo para errores; una devolución va con NCE (ver <a href="#nota-cre">Devolución</a>).</td><td>La fecha de emisión del CRE, como el CCFE (ESP-010, D4).</td><td>Décimo día hábil del mes siguiente al del sello, como el CCFE.</td><td>Con motivo 1, primero el CRE nuevo con sello (MF VII).</td><td>Con una NCE vigente sobre él, primero se invalida la nota (MF VII). El conector no ofrece el botón mientras la nota esté vigente, así que no depende de que el MH rechace con 028 (probado con un CCFE en ESP-010 y con un CRE en PMH-94).</td></tr>
+</tbody>
+</table>
+<p>Invalidar el DTE no cancela la compra en ERPNext por sí solo; el ensayo y la cancelación de ESP-009 se aplican igual a la factura de compra.</p>
+
+<h2 id="dos-dte">Dos DTE en un mismo documento</h2>
+<p>Hasta esta especificación, cada documento de ERPNext da un solo DTE, y el código lo supone: el documento guarda uno en su campo <code>dte</code> y <code>entrega.del_documento</code> busca uno. Desde aquí hay dos casos con dos DTE vigentes: la compra a una persona no inscrita con un artículo del 13 % (FSEE y CRE C4, D6), y la nota de entrega corregida con «Corregir NRE» (la NRE vieja mientras se invalida y la nueva, ESP-013 D4). La regla se escribe una vez aquí y la usa ESP-013:</p>
+<ul>
+<li><strong>Registro.</strong> Cada DTE es su propio registro DTE con el mismo «Documento de origen». El campo <code>dte</code> del documento apunta al DTE principal: la FSEE en la compra; en la nota de entrega, la NRE vigente, que pasa a ser la nueva cuando la vieja queda invalidada.</li>
+<li><strong>Orden.</strong> El segundo DTE se arma al validar, pero espera el sello del primero con el motivo «Esperando el sello del documento original» de ESP-010: el CRE C4 espera a la FSEE. La NRE nueva no espera, porque la vieja ya tiene sello.</li>
+<li><strong>Sección del MH.</strong> Muestra una fila por DTE de clase Documento, con su tipo, número de control, estado y botones; cada botón actúa sobre el DTE de su fila. <code>entrega.del_documento</code> devuelve la lista. La lista de compras o de entregas muestra el estado del DTE principal y, si el otro está Rechazado o Pendiente fuera de tolerancia, lo dice en el indicador (por ejemplo «CRE rechazado»).</li>
+<li><strong>Uno rechazado y el otro sellado.</strong> La corrección de ESP-007 cancela y modifica el documento, y eso dejaría al DTE sellado sin documento. Por eso el DTE rechazado no ofrece «Corregir» mientras el documento tenga otro DTE sellado. Se corrige con una compra de reemplazo: «Invalidar DTE» sobre el sellado, con motivo 1 (ESP-009); la compra nueva da su FSEE y su CRE, y al sellarse la invalidación el rechazado pasa a Descartado. Ejemplo: FSEE sellada y CRE C4 rechazado por un dato de la compra; la persona invalida la FSEE con reemplazo y la compra nueva sale con los dos DTE corregidos.</li>
+<li><strong>El primero rechazado mientras el segundo espera.</strong> Si la FSEE se rechaza mientras el CRE C4 espera su sello, ningún DTE está sellado y la FSEE sí ofrece «Corregir». La corrección de ESP-007 cancela y modifica la compra: el registro del CRE que esperaba pasa a Descartado (nunca se envió) y la compra modificada arma su FSEE y un CRE nuevo. Ejemplo: la FSEE se rechaza por el DUI del proveedor; la persona corrige el DUI y valida la compra modificada, que da una FSEE nueva y un CRE nuevo; el CRE viejo queda Descartado.</li>
+<li><strong>Plazos distintos.</strong> El CRE se invalida hasta el décimo día hábil del mes siguiente al de su sello y la FSEE hasta tres meses (ver <a href="#invalidar">Invalidar estos tipos</a>). Vencido el plazo del CRE, invalidar la FSEE dejaría la compra sin poder cancelarse (le queda el CRE vigente) y una compra de reemplazo emitiría un segundo CRE por la misma retención. Por eso, desde ese día la sección del MH no ofrece «Invalidar DTE» en ninguno de los dos y dice: «El plazo para invalidar el CRE {número de control} venció el {fecha}. Para devolver la compra, use la devolución: Evento de Retorno sobre la FSEE y nota de crédito sobre el CRE.» Ejemplo: compra con FSEE y CRE sellados el 15/01/2027; el CRE se puede invalidar hasta el 12/02/2027 y la FSEE hasta el 15/04/2027; el 20/02 el diálogo ya no ofrece invalidar y remite a la <a href="#nota-cre">devolución</a>. Un error que no es devolución, después de esa fecha, ya no se corrige con invalidación; la persona lo resuelve con el contador.</li>
+<li><strong>Invalidar y cancelar.</strong> ERPNext cancela el documento solo cuando ya no le queda ningún DTE vigente (Pendiente, Transmitiendo, Contingencia o Procesado). En la compra con FSEE y CRE C4, el diálogo del primero avisa «Esta compra tiene otro DTE vigente: CRE {número de control}. Para cancelar la compra, invalide también ese DTE.», y la compra se cancela al sellarse la invalidación del segundo. Con motivo 1, la compra de reemplazo da su propia FSEE y su CRE, y cada DTE viejo toma como reemplazo el del mismo tipo. En la nota de entrega, la NRE vieja se invalida con la nueva como reemplazo y la nota no se cancela, porque le queda la nueva (ESP-013 D4).</li>
+<li><strong>Archivos y bitácora.</strong> Sin cambio: cada DTE tiene sus propios archivos y líneas.</li>
+</ul>
+
+<h2 id="estados">Estados</h2>
+<p>Los de siempre. FSEE, CRE y retorno entran en contingencia como la factura (NCT, cuadro 7). Un retorno sobre una FSEE que espera su sello queda Pendiente con el motivo «Esperando el sello del documento original» de ESP-010.</p>
+
+<h2 id="entrega">Entrega</h2>
+<p>El receptor es el proveedor: el correo sale al correo de su contacto principal, con los archivos de ESP-007. Si no tiene correo, la empresa le entrega la representación gráfica impresa, igual que a un cliente sin correo. <strong>Maqueta:</strong> <a href="maqueta-sujeto-excluido-y-retencion.html">representación gráfica de la FSEE, de su retorno y del CRE</a>, en carta y en ticket. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III).</p>
+
+<h2 id="listas">Listas del DTE: de dónde sale cada elemento</h2>
+<p>Cada lista del esquema sale de un campo o de una tabla de ERPNext; ninguna queda sin origen. Cuando el elemento es un documento que emitió el conector (por ejemplo una NRE o la factura que se devuelve), nadie escribe su código: el conector sigue el vínculo que ERPNext ya guarda (la entrega de cada línea, «Return Against» o un campo Link) hasta el registro DTE de ese documento, y de ahí toma el tipo, el código de generación y la fecha. Así el elemento queda conectado desde el documento de ERPNext hasta el DTE relacionado: si ese DTE todavía no tiene sello, el nuevo espera; si está invalidado, no se relaciona. Solo se escribe a mano lo que no existe en ERPNext, como el número de un permiso o el de un documento de papel de un proveedor.</p>
+<p>En la representación gráfica cada elemento ocupa su propia línea, nunca concatenado con otros, y una lista vacía muestra un guion. Ejemplo: «Nota de remisión · B90DD6E1-1B1D-425C-A339-D40BAAE408F3 · 04/01/2027» en una línea y la segunda NRE en la siguiente.</p>
+<table>
+<thead><tr><th>Lista del JSON</th><th>Hasta</th><th>De dónde sale cada elemento</th><th>Si no hay ninguno</th></tr></thead>
+<tbody>
+<tr><td>FSEE: <code>pagos</code></td><td>—</td><td>Los pagos de la Purchase Invoice («Is Paid» con su modo de pago, saldo y «Due Date»), con las reglas de ESP-007.</td><td>Según la condición de la operación.</td></tr>
+<tr><td>Retorno: <code>documentoRelacionado</code></td><td>1</td><td>La compra de «Return Against» de la devolución de compra y el registro DTE de su FSEE.</td><td>No ocurre: la devolución sin «Return Against» no da retorno.</td></tr>
+<tr><td>Retorno: <code>codigoGeneracion</code> de cada línea del cuerpo</td><td>1 por línea</td><td>El código de la misma FSEE.</td><td>No ocurre.</td></tr>
+<tr><td>CRE: <code>cuerpoDocumento</code> (los documentos a los que se retiene)</td><td>500 (el conector pone 1, D4)</td><td>La Purchase Invoice: «Documento del proveedor» da el tipo, «Supplier Invoice No» el número y «Supplier Invoice Date» la fecha (ver <a href="#cre-armado">Armado</a>). Es un documento del proveedor, no del conector, por eso se escribe en la compra; si es un DTE, el MH comprueba que exista y que su receptor sea la empresa (027).</td><td>No ocurre: sin documento del proveedor no hay retención.</td></tr>
+<tr><td><code>apendice</code></td><td>10</td><td>No se usa, como en la factura (ESP-007): el Anexo II marca toda la sección con C.</td><td>null.</td></tr>
+</tbody>
+</table>
+
+<h2 id="cuentas">Cuentas que deben existir en ERPNext</h2>
+<p>Solo las cuentas que el conector lee o exige para emitir los tipos de esta parte. El resto del catálogo contable es de cada empresa: el conector no lo revisa ni lo crea (regla de generalidad). El contador decide qué cuenta es; el técnico (System Manager) la elige en el campo que se indica.</p>
+<table>
+<thead><tr><th>Cuenta</th><th>Dónde se elige</th><th>Para qué la usa el conector</th><th>Si falta</th></tr></thead>
+<tbody>
+<tr><td>Renta retenida por pagar (pasivo)</td><td>Emisor DTE: «Cuenta de renta retenida por pagar», compartida con ESP-016.</td><td>Es la cuenta de la «Tax Withholding Category» con la que ERPNext retiene la renta; el conector lee la renta de la tabla de retenciones de la compra y la pone en <code>reteRenta</code> de la FSEE y del retorno.</td><td>Compra con FSEE que deduce renta: DTE-FSE-03, no se valida. Una FSEE sin retención no la necesita.</td></tr>
+<tr><td>IVA retenido a proveedores (pasivo)</td><td>Emisor DTE: «Cuenta de IVA retenido a proveedores».</td><td>El conector agrega con ella la fila que deduce el 1 % y lee esa fila para el CRE.</td><td>Compra sujeta a retención: DTE-CRE-03, no se valida.</td></tr>
+<tr><td>IVA retenido 13 % a no inscritos (pasivo)</td><td>Emisor DTE: «Cuenta de IVA retenido 13 % a no inscritos». Distinta de la del 1 %: la retención del 1 % es un anticipo del impuesto del proveedor, y la del 13 % es el impuesto mismo de la persona no inscrita (art. 162 incisos 7 y 8). Con cuentas separadas, el contador ve cada monto por su lado al preparar el F07.</td><td>El conector agrega con ella la fila que deduce el 13 % y lee esa fila para el CRE C4 (D6).</td><td>Compra con un artículo marcado para el 13 %: DTE-CRE-07, no se valida.</td></tr>
+<tr><td>IVA crédito fiscal (activo)</td><td>En la cuenta: «Tributo del MH» = 20, como en ventas.</td><td>En una compra con FSEE, una fila con esta cuenta es IVA que un sujeto excluido no cobra.</td><td>No es obligatoria para esta parte; la fila de IVA en una FSEE da DTE-FSE-02.</td></tr>
+</tbody>
+</table>
+<p>La base del CRE no sale de una cuenta: sale del documento del proveedor (venta gravada neta).</p>
+
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<table>
+<thead><tr><th>DocType</th><th>Campo</th><th>Tipo</th><th>Quién y cuándo</th><th>Ayuda que se muestra</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>Gran contribuyente</td><td>Check (el de ESP-010)</td><td>El técnico, con la clasificación del MH.</td><td>El de ESP-010. En compras, la empresa retiene el 1 % de IVA a los proveedores que no son gran contribuyente.</td></tr>
+<tr><td>Emisor DTE</td><td>Agente de retención designado por el MH</td><td>Check</td><td>El técnico, con la resolución del MH que lo designa.</td><td>«Márquela si el MH designó a esta empresa agente de retención de IVA. Entonces retiene el 1 % a todos sus proveedores, también a los grandes contribuyentes, salvo que la designación diga otra cosa.»</td></tr>
+<tr><td>Emisor DTE</td><td>Cuenta de IVA retenido a proveedores</td><td>Link a Account</td><td>El técnico, si marcó alguna de las dos casillas anteriores.</td><td>«La cuenta de pasivo donde se registra el IVA que la empresa retiene y después entera al MH.»</td></tr>
+<tr><td>Emisor DTE</td><td>Mediano contribuyente</td><td>Check</td><td>El técnico, con la clasificación que el MH dio a la empresa.</td><td>«Márquela si el MH clasificó a la empresa como mediano contribuyente. Se usa para la retención del 13 % a personas no inscritas (art. 162 inciso 7).»</td></tr>
+<tr><td>Emisor DTE</td><td>Cuenta de IVA retenido 13 % a no inscritos</td><td>Link a Account</td><td>El técnico, si marcó «Gran contribuyente» o «Mediano contribuyente».</td><td>«La cuenta de pasivo donde se registra el IVA del 13 % que la empresa retiene a personas naturales no inscritas y después entera al MH.»</td></tr>
+<tr><td>Item</td><td>Retención de IVA del 13 % a no inscritos (art. 162 inciso 7)</td><td>Check</td><td>Quien crea el artículo: arrendamiento, transporte de carga, intereses, dietas, café, caña o leche en estado natural, carne.</td><td>«Márquela si comprar este artículo a una persona natural no inscrita en el IVA obliga a retener el 13 %.»</td></tr>
+<tr><td>Emisor DTE</td><td>Cuenta de renta retenida por pagar</td><td>Link a Account</td><td>El técnico, si habilita la FSEE. Es la cuenta de la «Tax Withholding Category» de la renta; ESP-016 la reutiliza para todas las compras.</td><td>«La cuenta de pasivo donde se registra la renta que la empresa retiene a sus proveedores y después entera al MH.»</td></tr>
+<tr><td>Supplier</td><td>Domiciliado en El Salvador para impuestos</td><td>Check</td><td>Se prellena marcada, salvo que la dirección principal sea de otro país; quien crea el proveedor la puede cambiar. Si elige pasaporte como documento, el conector pregunta al guardar si la persona está domiciliada aquí.</td><td>«Márquela si el proveedor vive en El Salvador más de 200 días seguidos en el año o tiene aquí su negocio principal (Código Tributario, art. 53). La nacionalidad no cuenta.» Decide si se ofrece la FSEE (nunca sin marcar). ESP-016 la reutiliza para la renta.</td></tr>
+<tr><td>Supplier</td><td>Sujeto excluido del IVA</td><td>Check</td><td>Quien crea el proveedor.</td><td>«Márquela si este proveedor no está inscrito en IVA. Sus compras dan una factura de sujeto excluido.»</td></tr>
+<tr><td>Supplier</td><td>Gran contribuyente</td><td>Check</td><td>Quien crea el proveedor, con su tarjeta o su constancia.</td><td>«Márquela si el MH clasificó a este proveedor como gran contribuyente. A un gran contribuyente solo le retiene una empresa que el MH designó agente de retención.»</td></tr>
+<tr><td>Supplier</td><td>Tipo de documento de identificación, NRC, Actividad económica</td><td>Los mismos del Customer (ESP-005)</td><td>Quien crea el proveedor.</td><td>Las del Customer.</td></tr>
+<tr><td>Purchase Invoice</td><td>Sección «Facturación electrónica (MH)»</td><td>La de ESP-007</td><td>El conector la muestra si la compra da un DTE.</td><td>—</td></tr>
+<tr><td>Purchase Invoice</td><td>Documento del proveedor</td><td>Select: Comprobante de crédito fiscal, Factura, Otro</td><td>Quien registra la compra, si la empresa retiene (alguna de sus dos casillas).</td><td>«El documento que le dio el proveedor. Pega en "Supplier Invoice No" su código de generación (o su número, si es de papel).»</td></tr>
+</tbody>
+</table>
+<p><strong>Cuándo se ven estos campos.</strong> Todos se crean al instalar o actualizar el conector, en todos los sitios, aunque la empresa no esté autorizada para la FSEE (14) o el CRE (07). Quedan ocultos hasta que el técnico habilita el tipo en la tabla «Tipos de DTE» del Emisor DTE; quitarlo los vuelve a ocultar sin borrar datos. El servidor decide qué tipos tiene habilitados cada empresa y el formulario solo dibuja (R13). Así se ve cada uno:</p>
+<table>
+<thead><tr><th>Dónde</th><th>Se muestra si…</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE: «Agente de retención designado por el MH» y «Cuenta de IVA retenido a proveedores» («Gran contribuyente» se ve siempre, por ESP-010)</td><td>Su tabla «Tipos de DTE» tiene el CRE.</td></tr>
+<tr><td>Emisor DTE: «Cuenta de renta retenida por pagar»</td><td>Su tabla «Tipos de DTE» tiene la FSEE.</td></tr>
+<tr><td>Emisor DTE: «Mediano contribuyente» y «Cuenta de IVA retenido 13 % a no inscritos»; Item: «Retención de IVA del 13 % a no inscritos»</td><td>Su tabla «Tipos de DTE» tiene la FSEE y el CRE.</td></tr>
+<tr><td>Supplier: «Domiciliado en El Salvador para impuestos»</td><td>Alguna empresa del sitio tiene habilitada la FSEE (ESP-016 agrega: o calcula la renta).</td></tr>
+<tr><td>Supplier: «Sujeto excluido del IVA»</td><td>Alguna empresa del sitio tiene habilitada la FSEE. El proveedor no pertenece a una empresa, por eso basta una.</td></tr>
+<tr><td>Supplier: «Gran contribuyente»</td><td>Alguna empresa del sitio tiene habilitado el CRE.</td></tr>
+<tr><td>Supplier: tipo de documento, NRC y actividad económica</td><td>Alguna empresa del sitio tiene habilitada la FSEE o el CRE.</td></tr>
+<tr><td>Purchase Invoice: sección «Facturación electrónica (MH)» y «Documento del proveedor»</td><td>La empresa de la compra tiene habilitada la FSEE o el CRE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>«Formato del MH» suma: en el grupo «Documento de origen», las filas FSEE y CRE con «Purchase Invoice»; esquemas y versiones de la FSEE (2) y del CRE (2) con su SHA-256; el código de retención 22, su tasa del 1 % y su base mínima de USD 100.00; la regla del tipo de generación; y las filas nuevas de la tabla de plazos de invalidación, de retorno y de nota.</p>
+<p><strong>Lo que el conector no hace, a la vista.</strong> «Formato del MH» tiene un grupo «Lo que el conector no hace», para que el técnico, el contador o un auditor vean qué no soporta esta versión sin leer el código. Sale de la constante <code>NO_SE_HACE</code> de <code>reglas/configuracion.py</code>, con una fila por caso: el tipo de DTE, lo que no se hace y qué pasa en su lugar. Las filas de la FSEE y el CRE:</p>
+<table>
+<thead><tr><th>DTE</th><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>14 · FSEE</td><td>Compras a proveedores que venden desde el exterior (CT art. 161).</td><td>Solo se emite a sujetos excluidos domiciliados en El Salvador (CT art. 53), de cualquier nacionalidad.</td></tr>
+<tr><td>07 · CRE</td><td>CRE mensual que junta varias compras (D4).</td><td>Un CRE por compra.</td></tr>
+<tr><td>07 · CRE</td><td>Nota de débito sobre un CRE (D5).</td><td>Una retención que aumenta se documenta con otro CRE.</td></tr>
+<tr><td>07 · CRE</td><td>Retención C9, casos especiales (D6).</td><td>Solo las retenciones de IVA del 1 % (22) y del 13 % (C4).</td></tr>
+<tr><td>03 · CCFE, 01 · FE</td><td>Retención de renta en compras con crédito fiscal o factura.</td><td>El DTE del proveedor no la lleva (Normativa 2.0); el cálculo lo define ESP-016.</td></tr>
+<tr><td>14 · FSEE y 07 · CRE</td><td>Fusiones.</td><td>El campo <code>fusion</code> va vacío (null).</td></tr>
+</tbody>
+</table>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-FSE-01</td><td>Al validar una compra con FSEE cuyo proveedor no tiene tipo o número de documento, nombre o dirección completa, o tiene NRC (está inscrito en IVA).</td><td>Quien valida.</td><td>Completar el dato en el proveedor.</td></tr>
+<tr><td class="c">DTE-FSE-02</td><td>Compra con FSEE que trae IVA.</td><td>Quien valida.</td><td>Quitar la fila de IVA o revisar el proveedor.</td></tr>
+<tr><td class="c">DTE-FSE-03</td><td>Compra con FSEE con retención de renta y el Emisor DTE sin su cuenta.</td><td>Quien valida; copia al técnico.</td><td>El técnico elige la cuenta.</td></tr>
+<tr><td class="c">DTE-CRE-01</td><td>Compra sujeta a retención sin «Documento del proveedor», número o fecha.</td><td>Quien valida.</td><td>Llenar los tres datos.</td></tr>
+<tr><td class="c">DTE-CRE-02</td><td>Compra sujeta a retención cuyo proveedor no tiene NIT, actividad o dirección completa.</td><td>Quien valida.</td><td>Completar el proveedor.</td></tr>
+<tr><td class="c">DTE-CRE-03</td><td>Empresa que retiene (gran contribuyente o agente designado) sin «Cuenta de IVA retenido a proveedores».</td><td>Quien valida; copia al técnico.</td><td>El técnico elige la cuenta.</td></tr>
+<tr><td class="c">DTE-CRE-07</td><td>Compra a un sujeto excluido con un artículo marcado para el 13 %, de una empresa grande o mediana, sin «Cuenta de IVA retenido 13 % a no inscritos».</td><td>Quien valida; copia al técnico.</td><td>El técnico elige la cuenta.</td></tr>
+<tr><td class="c">DTE-CRE-04</td><td>Documento del proveedor de un mes anterior al de la compra: confirmar el CRE con la fecha del documento (D8).</td><td>Quien valida; copia a los administradores DTE.</td><td>Declarar la retención en el F07 del mes del documento, con modificatoria si ya se presentó.</td></tr>
+<tr><td class="c">DTE-CRE-08</td><td>CRE que repetiría proveedor y número de documento de otro CRE vigente.</td><td>Quien valida.</td><td>Revisar si la compra ya se registró.</td></tr>
+<tr><td class="c">DTE-CRE-06</td><td>Devolución de una compra con CRE después de 3 meses desde el CRE: no se emite la NCE.</td><td>Administradores DTE; copia a quien valida.</td><td>Declarar el ajuste de la retención fuera del conector.</td></tr>
+<tr><td class="c">DTE-CRE-05</td><td>Se cambió a mano la fila de retención que agregó el conector.</td><td>Quien valida.</td><td>Dejar el monto que calcula el conector; el CRE debe coincidir con la compra.</td></tr>
+</tbody>
+</table>
+<p>DTE-RET-01 a 04 y DTE-NOTA-02 a 05 son los de ESP-010, con el texto ampliado a compras. Cada código tiene su texto exacto en <code>reglas/</code> con su prueba (regla R7).</p>
+
+<h2 id="roles">Roles y permisos</h2>
+<p>Quien puede validar una factura de compra puede validar las que dan FSEE o CRE; ERPNext ya lo decide con sus permisos de compras. Los campos nuevos del Emisor DTE son del técnico (System Manager). Los administradores DTE reciben los avisos de estos documentos igual que los de ventas.</p>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Documento de origen genérico.</strong> Lo que ESP-007 hizo para Sales Invoice (sección, hooks de validación y envío, botones) se generaliza para que Purchase Invoice entre por el mismo camino, sin copiar bloques (regla R1). Los hooks de Purchase Invoice van en <code>eventos.py</code>.</li>
+<li><strong>Reglas puras.</strong> <code>reglas/fse.py</code> (armado y totales de la FSEE) y <code>reglas/cre.py</code> (cuándo se retiene, base, tipo de generación, armado); el retorno sobre FSEE extiende <code>reglas/retorno.py</code> de ESP-010, y la NCE sobre el CRE extiende <code>reglas/notas.py</code> de ESP-010.</li>
+<li><strong>Esquemas.</strong> <code>fe-fse-v2.json</code> y <code>fe-cr-v2.json</code> con sus archivos de nombres de campo.</li>
+<li><strong>Lectura.</strong> <code>lectura.py</code> lee la compra, el proveedor y las filas de retención.</li>
+<li><strong>Invalidación.</strong> La tabla de <code>reglas/invalidacion.py</code> gana las filas 14 y 07.</li>
+</ul>
+
+<h2 id="verificar">Lo que se verifica en el MH</h2>
+<p>Pruebas nuevas para ESP-001, en el ambiente de pruebas, antes del código. Los proveedores son ficticios; el CRE de prueba relaciona un crédito fiscal de papel, porque en el ambiente de pruebas la empresa no tiene un proveedor real que le emita un crédito fiscal electrónico.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envía</th><th>Qué se decide</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-56</td><td>FSEE de contado de un servicio con retención de renta de 10 %, proveedor con DUI.</td><td>Forma de la FSEE y del total a pagar.</td><td>Sellada sin observaciones: 500.00 de compra, 50.00 de renta, 450.00 a pagar.</td></tr>
+<tr><td class="c">PMH-57</td><td>FSEE a crédito, proveedor con NIT y sin actividad (null).</td><td>Pagos a crédito en la FSEE; si el MH acepta la actividad vacía.</td><td>Con el NIT de un contribuyente inscrito: 007 «VALOR NO ES PERMITIDO». Con un NIT no inscrito, a crédito a 30 días y sin actividad: sellada.</td></tr>
+<tr><td class="c">PMH-58</td><td>Retorno sobre la FSEE de PMH-56, con la renta devuelta (10 % de lo devuelto).</td><td>Forma del retorno sobre FSEE.</td><td>Con <code>subTotalVentas</code> en 0: 020. Con la compra devuelta (250.00), la renta (25.00) y 225.00 a pagar: sellado.</td></tr>
+<tr><td class="c">PMH-59</td><td>Invalidar la FSEE con el retorno vigente; después el retorno y la FSEE.</td><td>Que el bloqueo 028 aplica a la FSEE.</td><td>FSEE con retorno vigente: 028. Retorno invalidado y después la FSEE: procesados.</td></tr>
+<tr><td class="c">PMH-60</td><td>CRE sobre un crédito fiscal de papel (tipo de generación 1) y otro sobre un código de generación de un CCFE sellado por la empresa de pruebas a otro NIT.</td><td>Las dos formas del documento relacionado; si el MH revisa que el documento exista y sea del receptor.</td><td>Sobre un crédito fiscal de papel: sellado con <code>totalIva</code> 0.00 (con 10.00 o 130.00, 020). Con 2 % en el código 22: 020. Sobre un CCFE electrónico emitido por la empresa de pruebas: 027 «DATO NO COINCIDE CON DTE»: el MH cruza las partes del DTE relacionado.</td></tr>
+<tr><td class="c">PMH-61</td><td>CRE sobre una factura (tipo 01), con base = venta gravada entre 1.13.</td><td>Si el MH acepta un CRE sobre factura y cómo calcula el IVA.</td><td>Sobre una FE electrónica de la empresa de pruebas: 027 (el receptor del CRE debe ser el emisor de la FE). Sobre una factura de papel, base 33.90 / 1.13 = 30.00: sellado. La base sobre una FE electrónica real no se pudo probar.</td></tr>
+<tr><td class="c">PMH-62</td><td>CRE con una línea de crédito fiscal y otra de factura.</td><td>El rechazo por mezclar tipos (el conector ya lo impide).</td><td>026 «NO SE PERMITEN VALORES DIFERENTES», con documentos electrónicos y de papel.</td></tr>
+<tr><td class="c">PMH-63</td><td>NCE sobre el CRE de PMH-60; invalidar el CRE con la nota vigente.</td><td>Forma de la nota sobre CRE; bloqueo 028.</td><td><strong>No se selló.</strong> Línea gravada con tributo 20: 003. Sin tributo: 020 en el monto total. Línea exenta: 096. El MH no acepta una NCE sobre un CRE en ninguna forma probada; la invalidación del CRE con nota vigente no se pudo probar.</td></tr>
+<tr><td class="c">PMH-63d</td><td>NCE sobre el CRE de PMH-60 con las reglas del Anexo IV.</td><td>Forma de la nota sobre CRE.</td><td>22/12/2026: con <code>totalPagar</code> 0.00, 020. Con <code>ivaRete</code> 0.10, código 22, <code>tributos</code> null, <code>montoTotalOperacion</code> y <code>totalPagar</code> 0.10: sellada sin observaciones.</td></tr>
+<tr><td class="c">PMH-92</td><td>FSEE de arrendamiento y CRE de 13 % (C4) al mismo sujeto excluido.</td><td>Documento relacionado del CRE C4 (D6).</td><td>22/12/2026: con la FSEE relacionada, electrónica o física, 096 en <code>tipoDte</code>; solo con la fecha, 096 en <code>fechaEmision</code>; sin documento relacionado (los cuatro campos null): sellado, con IVA 13 % 65.00 y con 0.00.</td></tr>
+<tr><td class="c">PMH-93</td><td>Devolución de una compra con FSEE y CRE C4: retorno sobre la FSEE y NCE sobre el CRE C4 con <code>codigoRetencionMH</code> C4.</td><td>Forma de la NCE sobre un CRE C4.</td><td>FSEE de $500.00, CRE C4 de $65.00 y retorno de $100.00 con renta $10.00: sellados sin observaciones. NCE sobre el CRE con <code>ivaRete</code> 13.00 y código C4: sellada con observaciones (002): receptor no contribuyente de IVA, y cálculo incorrecto en <code>ivaRete</code> de la línea y en <code>totalIva</code>.</td></tr>
+<tr><td class="c">PMH-94</td><td>Invalidar un CRE con una NCE vigente.</td><td>Que el MH rechaza con 028 (el conector ya no ofrece el botón).</td><td>Rechazada con 028 «[documento] DTE ESTA RELACIONADO CON OTRO DTE».</td></tr>
+<tr><td class="c">PMH-95</td><td>Retorno sobre una FSEE cuya renta no fue el 10 % de toda la compra.</td><td>La fórmula de <code>reteRenta</code> del retorno (Anexo V, campo 86).</td><td>FSEE de un bien de $200.00 y un servicio de $300.00 con renta $30.00: sellada con la observación «Error en calculo de renta retenida». Retornos de $100.00: del servicio con renta $10.00, del bien con 0.00 y del bien con $6.00, los tres sellados sin observaciones. El MH no obliga a ninguna fórmula.</td></tr>
+<tr><td class="c">PMH-64</td><td>FSEE y CRE en un evento de contingencia y en un lote.</td><td>Que entran en contingencia como la factura.</td><td>Un evento con FSEE y CRE, y un lote versión 2 con los dos: ambos sellados.</td></tr>
+<tr><td class="c">PMH-90</td><td>CRE de hoy sobre un crédito fiscal físico del mes anterior; control con la fecha del CRE en ese mes.</td><td>Si el MH acepta el CRE fuera del mes (D8).</td><td>21/12/2026: con fecha de hoy y crédito fiscal del 28/11/2026, rechazado 007 «fechaEmision Fuera del plazo permitido». Con fecha del CRE 30/11/2026: sellado con la observación 002 (fecha distinta a la del envío). 22/12/2026, con la fecha del CRE igual a la del crédito fiscal: 28/11, 15/10 y 20/09 sellados con la observación 002 (PMH-90e, 90f y 90g). El MH no detecta CRE repetidos sobre el mismo crédito fiscal de papel.</td></tr>
+</tbody>
+</table>
+<p>Pruebas mínimas del MH antes de autorizar: 25 FSEE y 50 CRE (MF XXIV).</p>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Origen</td><td>Cada fila de <a href="#origen">De qué documento sale cada tipo</a>; la sección del conector aparece solo cuando la compra da un DTE.</td></tr>
+<tr><td class="c">FSEE</td><td>El ejemplo de la pintura; renta leída de la tabla de retenciones (con anticipo y sin retención); advertencia del 10 %; IVA bloqueado; pagos de contado, crédito y parcial; cada dato faltante del proveedor.</td></tr>
+<tr><td class="c">CRE</td><td>Cada fila de <a href="#quien-retiene">Quién retiene</a>; las condiciones de retención y su borde (USD 99.99 y 100.00); base con crédito fiscal y con factura; tipo de generación por formato; documento de otro mes; fila de retención cambiada a mano.</td></tr>
+<tr><td class="c">Retorno y devolución</td><td>Retorno sobre FSEE con la renta del campo 86, <code>subTotalVentas</code> = compra devuelta y tope; devolución con CRE dentro y fuera del plazo, también con un CRE fechado atrás; devolución de una compra con FSEE y CRE C4; esperas del sello del original.</td></tr>
+<tr><td class="c">CRE del 13 %</td><td>Cada fila del 13 % en <a href="#quien-retiene">Quién retiene</a> (sin NRC, con NRC y comprador grande, con NRC y comprador mediano); mínimo de USD 100.00 compra por compra ($99.99 y $100.00); CRE C4 con los cuatro campos del documento relacionado en null e IVA 13 % = monto × 13 %; DTE-CRE-07; espera del sello de la FSEE; dos DTE en la sección; uno rechazado con el otro sellado; cancelar la compra solo con los dos invalidados.</td></tr>
+<tr><td class="c">Invalidación</td><td>Filas 14 y 07: motivos, fecha del evento, plazo, orden y bloqueo por dependientes.</td></tr>
+<tr><td class="c">Dos DTE</td><td>Cada caso de <a href="#dos-dte">Dos DTE en un mismo documento</a>: FSEE rechazada con el CRE en espera (el CRE pasa a Descartado y la compra modificada da dos DTE nuevos); CRE rechazado con FSEE sellada (sin «Corregir»); cancelación solo sin DTE vigente; plazo del CRE vencido (12/02/2027 ofrece invalidar, 15/02/2027 ya no y muestra el texto de la devolución).</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<ol>
+<li>Habilitar FSEE y CRE, marcar la empresa como gran contribuyente y elegir las dos cuentas. Probar después con la casilla «Agente de retención designado por el MH» y un proveedor gran contribuyente.</li>
+<li>Registrar la compra a un proveedor sujeto excluido con retención de renta: la FSEE se sella y el proveedor recibe el correo.</li>
+<li>Desde esa compra, «Retorno» por una parte: el retorno se sella y la FSEE no se puede invalidar hasta invalidarlo.</li>
+<li>Registrar una compra de USD 1,000.00 más IVA a un proveedor contribuyente con su crédito fiscal: el conector agrega la retención de $10.00 y el CRE se sella. Otra de USD 80.00 no da CRE.</li>
+<li>Devolver parte de la compra con CRE: se sella la NCE sobre el CRE por la retención revertida. Invalidar la NCE y después el CRE; invalidar el retorno y la FSEE. Todo se sella.</li>
+<li>Marcar la empresa como mediano contribuyente y registrar el alquiler de un local de $500.00 a una persona natural sin NRC, con el artículo marcado para el 13 %: se sella la FSEE con $50.00 de renta y después el CRE C4 con $65.00, los dos en la sección de la compra. Invalidar los dos: la compra se cancela al sellarse el segundo.</li>
+<li>Revisar el JSON y el PDF del retorno: <code>documentoRelacionado</code> trae la FSEE de «Return Against» y el PDF la muestra en una línea. En el CRE, el documento del proveedor sale de «Supplier Invoice No» y «Supplier Invoice Date» de la compra.</li>
+</ol>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el PR de esta especificación: requisitos RF-050, RF-070, RF-110 y RF-175 (lo decidido en D1 a D8); modelo de datos (campos de proveedor, compra y emisor); casos de uso (la empresa como emisor en compras); guía de instalación (agente de retención, cuentas, proveedores sujetos excluidos); ESP-001 (PMH-56 a PMH-64, PMH-90, PMH-92 a PMH-95); ESP-009 (filas 14 y 07); trazabilidad.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>D1. Una especificación para los dos documentos de compras</strong> (decidida). Se agrupan porque comparten lo nuevo: la factura de compra como documento de origen, el proveedor como receptor y sus campos. Se construyen en PR separados (ver <a href="#orden">Orden</a>).</p>
+<p><strong>D2. El tipo lo propone el conector</strong> (decidida). En ventas el tipo lo informa la persona. En compras, el conector lo propone con dos datos que no cambian de una compra a otra (proveedor sujeto excluido, empresa que retiene) y la persona puede quitarlo solo si no aplica (por ejemplo, un proveedor que se inscribió en IVA).</p>
+<p><strong>D3. Renta en la FSEE</strong> (decidida). <code>reteRenta</code> sale de la renta de la operación que ERPNext calculó en la compra (tabla de retenciones, ver <a href="#renta-fsee">Retención de renta</a>), la persona la puede cambiar y el conector da una sola advertencia, sin bloquear, si no es el 10 % de los servicios, también cuando ERPNext no retuvo nada. El cálculo de la renta en todas las compras, la constancia de retención (CT art. 145) y la renta que retienen a la empresa en sus ventas van en una especificación aparte, ESP-016. Ejemplo: pintura de bodega por $300.00; ERPNext calcula $30.00 de renta (10 %, CT art. 156); la FSEE dice compra $300.00, retención de renta $30.00 y total a pagar $270.00.</p>
+<p><strong>D4. Un CRE por compra</strong> (decidido). Uno por factura de compra, al validarla, para que el proveedor lo reciba enseguida y quede en el mismo mes. El Código Tributario admite además un comprobante que reúna las retenciones de un período (art. 112, literal c: un comprobante consolidado por mes y por contribuyente). El CRE del MH acepta hasta 500 documentos relacionados. Ese CRE mensual por proveedor no se construye; se agrega si un emisor lo pide.</p>
+<p><strong>D5. Devolución de una compra con CRE</strong> (decidida el 22/12/2026 por la documentación: CT art. 119-E inciso cuarto, NCT 13.1.1.2 y PMH-63d). La devolución se documenta con una NCE sobre el CRE, como dice <a href="#nota-cre">Devolución</a>. Antes, con PMH-63, el MH había rechazado la nota en tres formas.</p>
+<p>El rechazo puede venir de cómo se armó la nota. La Normativa, Anexo IV, pide para una NCE o NDE sobre un CRE (verificado en las imágenes de las páginas 106, 111, 116 y 120):</p>
+<ul>
+<li>Receptor: el mismo tipo y número de documento que el receptor del CRE (campos 38 regla 2 y 39 regla 6).</li>
+<li>Cada línea: cantidad 1 (campo 82 regla 3) y «Tributo sujeto a cálculo de IVA» en null (campo 84 regla 4).</li>
+<li>IVA percibido en 0.00 (campo 99 regla 2). El IVA 13 % no puede pasar el del CRE (campo 100 regla 2), y el CRE lo tiene en 0.00, así que la nota tampoco lleva IVA 13 %: ni en la línea ni en <code>tributos</code>.</li>
+<li>IVA retenido: el ajuste, con tope en el «Total IVA retenido» del CRE (campo 101 regla 3).</li>
+<li>Monto total de la operación: el IVA retenido de la nota, no el monto sujeto a retención (campo 150 regla 5). Ejemplo: devolución de $100.00 de un CRE de 1 %: línea gravada 100.00, <code>ivaRete1</code> 1.00, <code>montoTotalOperacion</code> 1.00, total a pagar 0.00 (campo 153 regla 3).</li>
+<li>Código de retención MH: el mismo del CRE, 22 (campo 144 regla 1).</li>
+</ul>
+<p>Las tres formas de PMH-63 incumplían estas reglas. Ninguna llevaba IVA retenido (<code>ivaRete</code> en 0.00) ni el código de retención (<code>codigoRetencionMH</code> en null), y todas ponían el monto devuelto como monto total: 11.30 con IVA (003 por el tributo 20) o 10.00 sin él (020, «montoTotalOperacion CALCULO INCORRECTO»).</p>
+<p><strong>PMH-63d, 22/12/2026: el MH sella la nota sobre un CRE</strong> armada con esas reglas: receptor copiado del CRE, línea gravada 10.00 con cantidad 1 y <code>tributos</code> null, <code>ivaRete</code> 0.10 en la línea y el resumen, <code>codigoRetencionMH</code> «22», <code>montoTotalOperacion</code> 0.10 y <code>totalPagar</code> 0.10. Con <code>totalPagar</code> 0.00, que es lo que da la fórmula del campo 153 regla 3, el MH rechazó con 020: el total a pagar es el IVA retenido que se revierte. No se comprobó cuál de los cambios es indispensable ni cómo queda el saldo del CRE.</p>
+
+<p><strong>D6. Retención del 13 % a personas naturales no inscritas</strong> (decidida). El Código Tributario, art. 162 inciso 7, obliga a los grandes y medianos contribuyentes a retener 13 % de IVA cuando compran a una persona natural no inscrita en el IVA: caña de azúcar, café o leche en estado natural; carne en pie o en canal; intereses de préstamos; arrendamiento; transporte de carga; dietas y emolumentos parecidos. Lo retenido es impuesto pagado (inciso 8). Si la persona se inscribe, la retención baja a 1 %. La Normativa lo prevé: el CRE con código C4 de CAT-006 lleva IVA 13 % = monto sujeto × 13 % (Anexo IV, campo 157 reglas 3 y 4, p. 121). Estas compras son justo las de una FSEE, así que una empresa grande o mediana que compra leche a un productor o alquila un local a una persona natural tiene que emitir la FSEE y un CRE de 13 %.</p>
+<p><strong>PMH-92, 22/12/2026: el MH sella el CRE de 13 % solo sin documento relacionado.</strong> Después de una FSEE de arrendamiento de $500.00 (renta $50.00), el CRE con código C4, monto sujeto 500.00 e IVA retenido 65.00 se rechazó con 096 al relacionar la FSEE electrónica o física («Valor ingresado no es de los permitidos en … tipoDte»), y con la fecha llena y lo demás en null («fechaEmision contiene un valor inválido»). Se selló con <code>tipoDte</code>, <code>tipoGeneracion</code>, <code>numeroDocumento</code> y <code>fechaEmision</code> en null. El MH no revisa el IVA 13 % del resumen con C4: selló con 65.00 y con 0.00; el conector pone 65.00, como pide el campo 157.</p>
+<p>Cómo queda: en una compra a un proveedor «Sujeto excluido del IVA» cuyo artículo está marcado «Retención de IVA del 13 % a no inscritos (art. 162 inciso 7)», y con el Emisor DTE marcado «Gran contribuyente» o «Mediano contribuyente», el conector emite la FSEE y después el CRE C4, los dos desde la misma factura de compra. El CRE no puede llevar el código de la FSEE, así que el vínculo queda en ERPNext: los dos DTE apuntan a la misma factura de compra. La retención es una fila que deduce el 13 % con una cuenta propia del Emisor DTE, «Cuenta de IVA retenido 13 % a no inscritos», distinta de la del 1 % (ver <a href="#cuentas">Cuentas</a>). Mencionar la FSEE en la <code>descripcion</code> del CRE no se probó.</p>
+<p>Opciones: incluirlo (FSEE + CRE C4 en la misma compra, con la prueba en el MH antes), o dejarlo fuera con una advertencia en la compra cuando el emisor sea grande o mediano y el artículo esté marcado. Decidido: incluirlo, porque la ley lo exige y el MH ya tiene el código. C9 (casos especiales) queda fuera hasta que un emisor lo necesite.</p>
+<p>Dos detalles del texto del art. 162 que la regla debe cubrir:</p>
+<ul>
+<li><strong>Persona inscrita por opción</strong> (decidido). La persona natural que se dedica solo a esos bienes o servicios no está obligada a inscribirse en el IVA; si opta por inscribirse, «la retención a aplicar será del uno por ciento» (inciso 7). No hace falta una casilla: el NRC lo dice. Con un artículo marcado para el 13 %:
+<ul>
+<li>Persona natural sin NRC y comprador grande o mediano: FSEE y CRE de 13 % (C4).</li>
+<li>Persona natural con NRC y comprador grande: 1 % con CRE 22, por el inciso 1, como en <a href="#quien-retiene">Quién retiene</a>.</li>
+<li>Persona natural con NRC y comprador mediano: el conector propone 1 % con CRE 22 y avisa: «La ley pide esta retención solo si el proveedor se dedica exclusivamente a estas operaciones (art. 162 inciso 7). Quítela si no es así». La persona la puede quitar.</li>
+</ul></li>
+<li><strong>Mínimo de $100</strong> (decidido). El inciso 2 dice: «La retención a que se refiere este Artículo será aplicable en operaciones en que el precio de venta … sea igual o superior a cien dólares». Leído al pie de la letra, el mínimo vale para todo el artículo, también para el 13 % del inciso 7, que se agregó después. Decidido, siguiendo la ley: el conector aplica el mínimo de $100 también al 13 %, compra por compra. La «Tax Withholding Category» de ERPNext no sirve para esto: suma las compras anteriores del proveedor (con compras de $60.00, $99.99 y $100.00 no retuvo en las dos primeras y en la tercera retuvo $33.80 en vez de $13.00). La duda va en la consulta escrita al MH, porque no retener cuando correspondía tiene multa del 75 % de lo no retenido (art. 246 b).</li>
+</ul>
+
+<p id="cre-mes-anterior"><strong>D8. Crédito fiscal de un mes anterior</strong> (decidida). La Normativa pide que el CRE sea del mismo período que el crédito fiscal o la factura (Anexo IV, campo 81 regla 2, p. 111) y permite en un CRE una fecha anterior al envío «en casos especiales» (campo 10 regla 2, p. 103; las dos verificadas en la imagen). El glosario de la NCT define la fecha de generación como «la fecha en que realiza la operación», y la retención ocurre con la adquisición (CT art. 162).</p>
+<p>Qué hace el conector. Ejemplo: el crédito fiscal es del 28/11/2026 y la compra se registra el 03/12/2026.</p>
+<ul>
+<li>Antes de validar, la compra muestra DTE-CRE-04 y pide confirmar: «El crédito fiscal del proveedor es del 28/11/2026. El comprobante de retención saldrá con esa fecha, porque el MH lo exige en el mismo mes. La retención de $10.00 va en el F07 de noviembre; si ya se presentó, hay que presentar una modificatoria». Confirma quien valida la compra; el aviso también llega a los administradores DTE.</li>
+<li>El CRE sale con fecha de emisión = «Supplier Invoice Date» y la hora de la validación. La hora no importa al MH en ese caso.</li>
+<li>El MH lo sella con la observación 002 «fecEmi DIFIERE DE LA FECHA DE ENVIO». El conector la guarda, como cualquier observación.</li>
+<li>Si el MH lo rechaza, la compra sigue validada, el CRE queda Rechazado y el aviso sigue en pie.</li>
+</ul>
+<p>Comprobado en el ambiente de pruebas: un CRE de hoy sobre un crédito fiscal del 28/11 se rechaza (PMH-90a, 007). Con la fecha del crédito fiscal se sellan los de uno, dos y tres meses atrás (PMH-90c, 90e, 90f y 90g, hasta 92 días). No se probaron fechas más antiguas.</p>
+<p>Cambios en el código de main que esto pide:</p>
+<ul>
+<li><code>emision._revisar</code>, paso 4, deja en espera con DTE-FECHA-02 todo DTE con más de un día de diferencia (<code>reglas/fe.dentro_de_tolerancia</code>). Hace falta una excepción en <code>reglas/</code> para el CRE con fecha del crédito fiscal: su tolerancia se mide desde la validación, no desde la fecha de emisión.</li>
+<li>Ese CRE no entra en contingencia, porque su fecha no cabe en el período del evento. Si el MH no responde, espera en la cola y se reintenta, como el CLE y el CDE.</li>
+</ul>
+<p id="cre-repetido"><strong>Un solo CRE por documento del proveedor.</strong> El MH no detecta dos retenciones sobre el mismo crédito fiscal de papel: en PMH-90 se sellaron cuatro CRE con el mismo número de crédito fiscal y el mismo proveedor. El conector no valida una compra cuyo CRE repetiría proveedor y número de documento de otro CRE vigente (DTE-CRE-08: «Ya existe el comprobante de retención DTE-07-… sobre el crédito fiscal 1234 de este proveedor»). ERPNext ayuda con la casilla «Check Supplier Invoice Number Uniqueness» de Accounts Settings, que la guía de instalación recomienda.</p>
+<p id="tipo-documento"><strong>D7. DUI o NIT según el tipo de persona</strong> (decidida el 22/12/2026: el conector propone y advierte, no impone). La Normativa, Anexo II, campo 38 (p. 54, verificado en la imagen), dice para el receptor de la FE, NRE, NCE, NDE, CRE, CLE, FEXE, FSEE y CDE: «Se ingresará el código 13-DUI para el caso de las personas naturales que no poseen NRC». Desde la homologación de 2021-2022, el NIT de una persona natural salvadoreña con DUI es el mismo número de su DUI, de 9 dígitos. Los menores de edad, los extranjeros y las personas jurídicas conservan el NIT que se les asignó, de 14 dígitos (Boletín 01-2022 de la Sección del Notariado de la CSJ, 09/03/2022). Hoy el código de main, <code>formatos.tipo_documento_propuesto</code>, propone 36-NIT solo a un cliente de tipo «Company» y 13-DUI a todo lo demás, también a una persona natural con NRC y a una «Partnership».</p>
+<p>Decidido: el conector propone el tipo y la persona lo puede cambiar. Si lo elegido no sigue la regla, sale una advertencia que no impide guardar. La regla es una sola para clientes y proveedores, vive en <code>reglas/</code> y usa el «Customer Type» o «Supplier Type» de ERPNext y el NRC:</p>
+<ul>
+<li>Persona natural sin NRC: 13-DUI. Es el caso normal del sujeto excluido de una FSEE.</li>
+<li>Persona natural con NRC: 36-NIT, con su número de DUI de 9 dígitos.</li>
+<li>Persona jurídica: 36-NIT, de 14 dígitos.</li>
+<li>Persona natural extranjera: carné de residente (02), pasaporte (03) u otro (37). ERPNext no guarda la nacionalidad, así que el conector no la deduce: propone por las reglas de arriba, y la persona cambia a 02 o 03. Elegir 02, 03 o 37 en una persona natural nunca da advertencia.</li>
+<li>Proveedor o cliente no domiciliado en El Salvador: el conector no propone; la persona elige.</li>
+</ul>
+<p>Nacionalidad, domicilio y dirección son cosas distintas. El campo «Country» del Supplier no decide nada: el domicilio para impuestos lo dice «Domiciliado en El Salvador para impuestos» (prellenado con la dirección principal), y el tipo de documento identifica a la persona. Ejemplo: una hondureña que vive en San Miguel y alquila un local a la empresa, sin NRC, tiene dirección en El Salvador y recibe una FSEE con su carné de residente (02).</p>
+<p id="en-el-salvador"><strong>Una sola regla para «está en El Salvador».</strong> Cuando un tipo de DTE necesita saber si el cliente o el proveedor está en El Salvador (para proponer el tipo de documento, prellenar el domicilio, ofrecer la FEXE o marcar un mandante), lo decide una sola función pura de <code>reglas/formatos.py</code> con el país de la dirección principal: vacío o El Salvador es «sí». La usan ESP-010 a ESP-015; ninguna mira el campo «Country» del cliente o del proveedor ni la dirección de facturación.</p>
+<p>Cuándo propone: al crear el cliente o el proveedor, y cada vez que cambia su tipo de persona o su NRC, solo si la persona no eligió el tipo a mano. Ejemplo de advertencia: «Juan Pérez es persona natural con NRC: el MH espera NIT, no DUI (Normativa, Anexo II, campo 38). Puede guardar igual». La advertencia se ve en la ficha y en la factura o la compra antes de validar. El MH tiene la última palabra: si rechaza, el rechazo sigue el camino normal de ESP-007.</p>
+<p><strong>Persona natural o jurídica.</strong> La persona ve los términos de El Salvador. ERPNext guarda «Individual» y «Company», y su código compara con esos valores, por ejemplo al crear el contacto de un cliente. Por eso no se cambian los valores, solo lo que se ve en español:</p>
+<ul>
+<li>«Individual» se ve como «Persona natural».</li>
+<li>«Company» se ve como «Persona jurídica».</li>
+</ul>
+<p>La lista de Frappe v16 traduce cada opción con el DocType como contexto (<code>__(valor, null, doctype)</code>). La app entrega esas dos traducciones solo para el contexto «Customer» y «Supplier», así que «Company» no cambia en el resto del sistema. «Partnership» sobra, porque una sociedad también es persona jurídica. Lo mismo vale para los dos campos, el tipo de cliente (<code>customer_type</code>) y el tipo de proveedor (<code>supplier_type</code>), que en ERPNext v16 tienen las mismas tres opciones: un parche cambia los clientes y proveedores que tienen «Partnership» a «Company», y un Property Setter deja cada campo en esas dos opciones. El conector decide persona natural o jurídica con ese campo en los dos casos. Comprobado en Frappe v16:</p>
+<ul>
+<li>El texto nuevo sale en el formulario y la creación rápida de clientes y proveedores, en el filtro del botón «Filtrar», en la vista de reporte y en la impresión estándar.</li>
+<li>La columna de la lista, el filtro fijo de arriba y los mensajes de error Frappe los traduce sin contexto, y ahí saldría «Company» o «Persona física». ERPNext 16 trae el diseño de lista «Activo», que muestra esa columna aunque <code>in_list_view</code> esté en 0, así que ocultarla no basta. La app los resuelve así:
+<ul>
+<li>Columna y filtro fijo: un <code>formatter</code> y unas líneas en el <code>onload</code> de la configuración de lista de Customer y Supplier, que la app entrega con <code>doctype_list_js</code> y que muestran «Persona natural» o «Persona jurídica». Hacer clic en el valor sigue filtrando bien. Probado con un Client Script de lista; la entrega por <code>doctype_list_js</code> no se probó.</li>
+<li>Errores: un <code>validate</code> de la app en Customer y Supplier que sale antes que el de Frappe, con el mensaje «El tipo de cliente debe ser Persona natural o Persona jurídica.» (y «de proveedor»). Sale en el formulario y en la API.</li>
+<li>Importación: Frappe revisa el archivo antes de cualquier validación y avisa con los valores en inglés. La tabla de equivalencias del Data Import resuelve los datos: «Persona natural» → Individual; «Persona jurídica» y «Partnership» → Company. La guía de instalación lo explica.</li>
+</ul></li>
+<li>Quedan en inglés, y se aceptan: los informes «Tax Withholding Details» y «TDS Computation Summary» (los únicos de ERPNext que muestran el tipo), el CSV que se exporta desde la vista de reporte y el aviso de la importación. La búsqueda y los tableros no muestran el tipo. Los diseños de lista «Compañías» y «Personas» del menú de clientes conservan su nombre.</li>
+<li>«Company» no cambia en el resto del sistema: menú, DocType Company, campo Company de una factura y buscador.</li>
+<li>La app entrega las traducciones en <code>erpnext_dte_sv/locale/es.po</code>, con bloques <code>msgctxt "Customer"</code> / <code>msgid "Company"</code> / <code>msgstr "Persona jurídica"</code> (y lo mismo para «Supplier» e «Individual»). Se compilan con <code>bench build</code>.</li>
+<li>Con las opciones en «Company» e «Individual», guardar un cliente que todavía tiene «Partnership» falla («Customer Type cannot be "Partnership"…»), y en el formulario el campo sale vacío. Por eso el parche cambia los registros a «Company» antes de poner el Property Setter, en el mismo <code>bench migrate</code>.</li>
+<li>Un «Partnership» que llega por la API recibe HTTP 417 con ese mensaje. En una importación, la fila no se crea y el aviso dice «"Partnership" is not valid — row 2. Allowed: Company, Individual».</li>
+</ul>
+
+<p>El cambio en los clientes corresponde a la parte del crédito fiscal (ESP-010), que es la primera que necesita receptores con NRC. Esta especificación lo usa para los proveedores.</p>
+<p id="no-se-hace"><strong>No se hace.</strong> Lo que toca a un DTE se ve también en «Formato del MH», grupo «Lo que el conector no hace». CRE mensual (D4); NDE sobre CRE (D5); retención C9 (D6); FSEE a quien vende desde el exterior; importar los DTE de los proveedores; el campo <code>fusion</code>.</p>
+</main>
+</body>
+</html>

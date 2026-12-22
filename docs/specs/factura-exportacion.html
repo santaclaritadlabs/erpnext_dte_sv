@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: factura de exportación · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-011</p>
+<h1>Factura de exportación</h1>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005), la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006), la <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007), los <a href="reintentos-y-contingencia.html">reintentos y la contingencia</a> (ESP-008), la <a href="invalidacion.html">invalidación</a> (ESP-009) y el crédito fiscal, las notas y el retorno (ESP-010), que trae el Evento de Retorno, los días hábiles y la separación del código común por tipo. Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Con esta parte, el conector emite la Factura de Exportación Electrónica (FEXE) cuando la empresa vende bienes o servicios a un cliente fuera de El Salvador, o a una zona franca, y reporta con un Evento de Retorno lo que vuelve o pierde valor después de exportado. Sale de la misma factura de venta de ERPNext que la factura (FE), con el tipo «Factura de exportación» y una sección con los datos aduaneros que el MH pide cuando se exportan bienes: recinto fiscal, régimen, Incoterm, seguro y flete.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-011, RF-012, RF-016, RF-017, RF-100, RF-101, RF-121, RF-122, RF-123, RF-136, RF-140, RF-141, RF-142, RF-175, RNF-090 a RNF-098.</dd>
+<dt>Se basa en</dt><dd>ESP-005 (Emisor DTE, tipos habilitados, correlativo único para todos los tipos), ESP-006 (firma, token), ESP-007 (sección «Facturación electrónica (MH)» de la factura, trabajo de emisión, condición y pagos, archivos, bitácora, representación gráfica, entrega por correo), ESP-008 (reintentos, contingencia y lotes), ESP-009 (invalidación de la factura, plazos de tres meses y de dos años para medicamentos) y ESP-010 (Evento de Retorno sobre la factura, botones por tipo, <code>reglas/documento.py</code>).</dd>
+<dt>Fuentes del MH</dt><dd>Normativa de Cumplimiento v2.0 (NCT) 4, 9 (cuadros 4 y 5), 13.1 (cuadro 6 y 13.1.1.1), 13.2 (cuadro 7), 13.3 (cuadro 8) y Anexo II (campos de la FEXE: tipo de exportación, recinto fiscal, tipo de régimen, régimen, país destino, tipo de persona, seguro, flete, Incoterms); Manual Funcional v2.0, revisión del 4 de noviembre de 2026 (MF), VII, X (retorno sobre FEXE), XIV (tributo C3), XVI (otros documentos asociados de la FEXE) y XXIV (90 FEXE de prueba); esquemas <code>fe-fex-v3.json</code> y <code>fe-eret-v1.json</code> (paquete del 11/08/2026); Catálogos v1.1: CAT-011, CAT-015, CAT-020, CAT-021, CAT-022, CAT-027, CAT-028, CAT-029, CAT-030, CAT-031 y CAT-033.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Corridas el 20/12/2026, de 09:34 a 09:50 (hora de El Salvador). PMH-48 a PMH-55 concluidas; resultados en <a href="#verificar">Lo que se verifica en el MH</a>.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16. La Sales Invoice de ERPNext v16 ya trae el campo «Incoterm» (enlace al DocType Incoterm, con los once términos de 2020) y «Named Place»; el conector los usa en lugar de crear campos propios.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: en el ambiente de pruebas se sellan una FEXE de bienes y una de servicios, un retorno sobre la de bienes, y las dos se invalidan dentro de su plazo.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte o no se hace</th></tr></thead>
+<tbody>
+<tr><td>FEXE (11) desde una factura de venta (Sales Invoice) con tipo «Factura de exportación», de bienes o de servicios, a un cliente del extranjero o a uno domiciliado en El Salvador que compra desde una zona franca o un depósito para perfeccionamiento activo.</td><td>Exportar desde la pantalla del punto de venta (POS Invoice): no se ofrece (D1).</td></tr>
+<tr><td>Datos aduaneros cuando hay bienes: recinto fiscal (CAT-027), régimen (CAT-028) y su tipo (CAT-033), Incoterm (CAT-031), seguro y flete.</td><td>Relacionar Notas de Remisión en la FEXE (RF-101): llega con la Nota de Remisión (ESP-013).</td></tr>
+<tr><td>Otros documentos asociados: permisos, licencias o contratos del exportador o del cliente, y los transportes del envío, uno por vehículo, hasta 20 entre los dos (MF XVI).</td><td>Venta por cuenta de terceros en la FEXE: llega con las liquidaciones (ESP-014). Compra por cuenta de terceros: no se hace (D8).</td></tr>
+<tr><td>Evento de Retorno sobre una FEXE: bienes que se reimportan, valor exportado que disminuye por pérdida, merma o daño, y devoluciones (NCT 13.3, cuadro 8).</td><td>Nota de débito sobre una FEXE: no existe en la norma; se invalida y se emite otra (D7).</td></tr>
+<tr><td>Invalidar la FEXE con las reglas de la factura de ESP-009 (tres meses, o dos años en medicamentos), y el bloqueo cuando tiene un retorno vigente.</td><td>Tributos especiales por ítem (combustibles, cemento y otros de las secciones 2 y 3 de CAT-015): igual que en la factura, no se hacen.</td></tr>
+<tr><td>Emitir la FEXE y su retorno en contingencia, como la factura (ESP-008).</td><td>—</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>Ejemplo: el 11/01/2027 la empresa vende 200 quintales de café oro a «Green Coffee Imports LLC», de Estados Unidos, en términos FOB por el puerto de Acajutla, con $350.00 de flete interno y $80.00 de seguro cobrados al cliente. La factura se valida con tipo «Factura de exportación»; la persona llena recinto fiscal «Marítima de Acajutla» y régimen «Exportación Definitiva, Régimen Común», y la FEXE se sella. En febrero el cliente reclama 2 quintales dañados en el viaje: desde la factura, «Retorno» abre la devolución de ERPNext, la persona deja 2 quintales y la valida, y el Evento de Retorno se sella con el recinto y el régimen de la FEXE. Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. Factura de venta, tipo «Factura de exportación»"] --> B{"2. ¿Lleva bienes?"}
+  B -- "Sí" --> C["3. Datos aduaneros: recinto, régimen, Incoterm, seguro y flete"]
+  B -- "Solo servicios" --> D["3. Sin datos aduaneros"]
+  C --> E["4. El conector emite la FEXE: sin IVA, tributo C3 al 0 %"]
+  D --> E
+  E --> F{"5. ¿Qué pasa después?"}
+  F -- "Vuelven bienes o el valor baja por pérdida, merma o daño" --> G["6. «Retorno»: devolución de ERPNext → Evento de Retorno"]
+  F -- "Error en los datos o se deshace la venta" --> H["7. «Invalidar DTE», hasta tres meses"]
+  click A "#origen"
+  click C "#aduana"
+  click E "#fexe"
+  click G "#retorno"
+  click H "#invalidar"
+</pre>
+
+<h2 id="orden">Orden de construcción</h2>
+<p>Dos PR, cada uno después de sus pruebas en el MH:</p>
+<ol>
+<li><strong>FEXE</strong>: catálogos nuevos, campos de exportación, armado, validación con <code>fe-fex-v3.json</code>, representación gráfica, contingencia e invalidación.</li>
+<li><strong>Retorno sobre FEXE</strong>: lo que el Evento de Retorno de ESP-010 necesita para una FEXE (datos aduaneros copiados, seguro y flete por línea) y el bloqueo de invalidar una FEXE con retornos vigentes.</li>
+</ol>
+
+<h2 id="origen">De qué documento sale cada tipo</h2>
+<table>
+<thead><tr><th>Documento de ERPNext</th><th>Contra una factura con…</th><th>DTE que sale</th><th>Si no se puede</th></tr></thead>
+<tbody>
+<tr><td>Sales Invoice hecha fuera de la caja, tipo «Factura de exportación»</td><td>—</td><td>FEXE (11)</td><td>Cliente sin los datos que pide la FEXE: DTE-FEX-01. Factura con IVA: DTE-FEX-02.</td></tr>
+<tr><td>Venta de caja: POS Invoice, o Sales Invoice hecha en la pantalla del punto de venta (<code>is_pos</code>)</td><td>—</td><td>Ninguno. La lista «Tipo de DTE» de una venta de caja no ofrece «Factura de exportación» (D1).</td><td>Si llega por API o importación, no se valida (DTE-FEX-08).</td></tr>
+<tr><td>Devolución (<code>is_return</code>, «Return Against» lleno)</td><td>FEXE</td><td>Evento de Retorno (18)</td><td>Como el retorno sobre una factura en ESP-010 (DTE-RET-01 a 04).</td></tr>
+<tr><td>Nota de débito (<code>is_debit_note</code>)</td><td>FEXE</td><td>Ninguno: no se valida (DTE-NOTA-01).</td><td>La FEXE no admite nota de débito: si se cobró de menos, se invalida con motivo 3 y se emite otra (ESP-010, D7).</td></tr>
+</tbody>
+</table>
+<p><strong>Dónde se ve esta regla.</strong> En la sección «Formato del MH» del Emisor DTE, grupo «Documento de origen» (ESP-005), la fila de la FEXE dice: «11 · Factura de exportación: factura de venta, nunca una venta de caja». La fila sale de la misma constante <code>ORIGENES</code> de <code>reglas/configuracion.py</code> que usa el conector para armar la lista «Tipo de DTE» (R9). Hace falta decir «nunca una venta de caja» porque, cuando POS Settings crea facturas de venta, una venta de caja también es una Sales Invoice: el conector las distingue por <code>is_pos</code>.</p>
+<p><strong>Los botones de la factura.</strong> En una factura con FEXE sellada, el menú «Crear» muestra «Retorno» e «Invalidar DTE», cada uno solo cuando aplica, y quita «Return / Credit Note» y «Debit Note» de ERPNext, como ESP-010 hace con la factura (RNF-098).</p>
+<p><strong>Tipo habilitado.</strong> La FEXE se emite solo si el técnico la habilitó en el Emisor DTE; sale siempre de la Sales Invoice, sin que nadie lo elija (ESP-005, RF-017). El campo «Tipo de DTE» de la factura propone «Factura de exportación» cuando el «Tipo de DTE habitual» del cliente es ese, y lo sugiere (sin cambiarlo) cuando el cliente no está en El Salvador según la regla única de ESP-012 (país de la dirección principal).</p>
+
+<h2 id="fexe">Factura de Exportación Electrónica (FEXE)</h2>
+<p>La FEXE documenta una exportación, que está gravada con IVA a tasa cero: el cliente no paga IVA y la empresa conserva el derecho a su crédito fiscal. Se arma como la factura de ESP-007, con estas diferencias:</p>
+<table>
+<thead><tr><th>Tema</th><th>Factura (FE)</th><th>Factura de exportación (FEXE)</th></tr></thead>
+<tbody>
+<tr><td>Esquema</td><td><code>fe-f-v2.json</code>, versión 2.</td><td><code>fe-fex-v3.json</code>, versión 3.</td></tr>
+<tr><td>Cliente</td><td>Puede ir sin identificar por debajo de USD 25,000.</td><td>Siempre identificado: nombre, tipo y número de documento, país, dirección, tipo de persona y descripción de su actividad (ver <a href="#fexe-cliente">Datos del cliente</a>).</td></tr>
+<tr><td>Líneas</td><td>Ventas gravadas, exentas o no sujetas, con IVA incluido.</td><td>Solo <code>ventaGravada</code>, sin IVA, y cada línea con <code>tributos: ["C3"]</code> (IVA de exportaciones, 0 %). No hay exentas ni no sujetas en el esquema.</td></tr>
+<tr><td>IVA</td><td>En <code>totalIva</code>.</td><td>No se cobra. <code>resumen.tributos</code> lleva una entrada C3, «Impuesto al Valor Agregado (exportaciones) 0%», con valor 0.00, porque el MF XIV pide detallarla aunque valga cero.</td></tr>
+<tr><td>Totales</td><td>Monto total, retención, total a pagar.</td><td>Monto total de la operación = venta gravada − descuento global + seguro + flete (Anexo II). No hay retención de IVA. Total a pagar = monto total de la operación.</td></tr>
+<tr><td>Emisor</td><td>Datos de la empresa.</td><td>Los mismos, más el tipo de exportación (<code>tipoItemExpor</code>) y, si hay bienes, recinto fiscal, tipo de régimen y régimen.</td></tr>
+<tr><td>Condición y pagos</td><td colspan="2">Iguales: contado, crédito u otro, con las reglas de pagos verificadas en ESP-007. Una factura en otra moneda se emite con sus montos en USD (<code>base_</code>), como la factura.</td></tr>
+</tbody>
+</table>
+<p><strong>Una exportación no cobra IVA.</strong> Si la factura trae una fila de impuesto que no es seguro, flete ni la fila de IVA al 0 % de la plantilla «Exportación 0 %», no se valida (DTE-FEX-02): «Una factura de exportación no lleva IVA. Usa la plantilla de impuestos de exportación (IVA al 0 %) o cambia el tipo de DTE.» La guía de instalación pide crear la plantilla de artículo «Exportación 0 %» con la cuenta de IVA débito fiscal al 0 %, para que ERPNext registre la venta como gravada a tasa cero y no como exenta.</p>
+<p><strong>Ejemplo de cálculo.</strong> 200 quintales a $250.00, sin descuento: venta gravada $50,000.00; seguro $80.00; flete $350.00; monto total de la operación y total a pagar $50,430.00; C3 = 0.00. PMH-48 confirmó estas fórmulas: con otro monto total, el MH rechaza con 020.</p>
+
+<h3 id="fexe-cliente">Datos del cliente</h3>
+<p>Los datos salen del Customer y de su dirección de facturación:</p>
+<table>
+<thead><tr><th>Campo del MH</th><th>De dónde sale</th><th>Regla</th></tr></thead>
+<tbody>
+<tr><td>Nombre, nombre comercial, teléfono, correo</td><td>Customer y su contacto, como en ESP-007.</td><td>Teléfono y correo, si existen.</td></tr>
+<tr><td>Tipo y número de documento</td><td>«Tipo de documento de identificación» (ya existe, ESP-005) y «Tax ID» del Customer.</td><td>Un cliente del extranjero usa 37 «Otro» con el número fiscal de su país (por ejemplo, el EIN de Estados Unidos), o 03 «Pasaporte» si es una persona natural identificada con pasaporte. NIT (36) y DUI (13) solo se aceptan si el país es El Salvador: el MH busca ese número en su registro de contribuyentes y rechaza uno que no existe con 009, y uno sin la forma de NIT con 096 (DTE-FEX-03, PMH-49). El número se envía tal como está, sin quitarle letras ni guiones, salvo NIT y DUI, que van solo con dígitos.</td></tr>
+<tr><td>País y nombre del país</td><td>«Country» de la dirección de facturación.</td><td>Código de CAT-020 (es el código ISO de dos letras de ERPNext) y el nombre que da el catálogo del MH, no el de ERPNext.</td></tr>
+<tr><td>Dirección</td><td>Líneas, ciudad, estado y código postal de la misma dirección.</td><td>Se unen en <code>complemento</code>, hasta 200 caracteres. Un cliente del extranjero no lleva departamento, municipio ni distrito.</td></tr>
+<tr><td>Tipo de persona (CAT-029)</td><td>«Customer Type» del Customer.</td><td>«Individual» → 1, persona natural; «Company» → 2, persona jurídica (ESP-012 quita «Partnership»).</td></tr>
+<tr><td>Actividad</td><td>Campo nuevo del Customer «Actividad del cliente (texto)», que se muestra cuando el país de su dirección no es El Salvador; si el cliente es de El Salvador, el nombre de su «Actividad económica» (ESP-005).</td><td>De 5 a 150 caracteres, por ejemplo «Importación y tostado de café». El esquema no pide código para un cliente de la FEXE, solo la descripción.</td></tr>
+</tbody>
+</table>
+<p>Si falta un dato, la factura no se valida y el mensaje dice cuál falta y dónde llenarlo. Ejemplo: «DTE-FEX-01: Para emitir una factura de exportación a Green Coffee Imports LLC falta la actividad del cliente. Llénala en el cliente, sección Facturación electrónica (MH).»</p>
+
+<h3 id="aduana">Datos aduaneros</h3>
+<p>El tipo de exportación (CAT-011) lo calcula el conector con el «Tipo de ítem» de cada artículo (ESP-005): todos bienes → 1; todos servicios → 2.</p>
+<p><strong>Una FEXE no mezcla bienes y servicios</strong> (D4). El MH no acepta el tipo 3 («ambos») de CAT-011 (096, PMH-51). Si una factura mixta saliera como bienes, el servicio quedaría declarado como mercadería y la FEXE no cuadraría con la declaración de mercancías de la aduana. Ejemplo: una máquina de $10,000.00 y su instalación de $2,000.00 se facturan en dos FEXE: una de bienes por $10,000.00, con recinto, régimen e Incoterm, y otra de servicios por $2,000.00, sin datos aduaneros.</p>
+<ul>
+<li><strong>En el conector.</strong> La regla es una función pura de <code>reglas/fex.py</code> y se muestra en «Formato del MH» junto a la regla del tipo de exportación. Al validar una factura de tipo «Factura de exportación» con artículos de los dos tipos, la factura no se valida (DTE-FEX-09): «Esta factura de exportación mezcla bienes (Máquina empacadora) y servicios (Instalación). El MH no acepta las dos cosas en una FEXE. Haz una factura con los bienes y otra con los servicios.»</li>
+<li><strong>En ERPNext, antes de validar.</strong> Mientras la factura está en borrador, la sección «Facturación electrónica (MH)» muestra ese mismo texto en cuanto el tipo es «Factura de exportación» y las líneas tienen bienes y servicios, para que la persona separe las líneas antes de llegar al error. Lo decide el servidor, en el mismo lugar que decide el resto de la sección; el JavaScript solo lo dibuja (regla R13).</li>
+</ul>
+<p>Los datos aduaneros dependen del tipo:</p>
+<table>
+<thead><tr><th>Dato</th><th>Dónde se llena</th><th>Con bienes (1)</th><th>Solo servicios (2)</th></tr></thead>
+<tbody>
+<tr><td>Recinto fiscal (CAT-027)</td><td>Campo nuevo de la factura «Recinto fiscal», con la lista del MH (por ejemplo «02 · Marítima de Acajutla»).</td><td>Obligatorio (DTE-FEX-04).</td><td>No se muestra; va null.</td></tr>
+<tr><td>Régimen (CAT-028)</td><td>Campo nuevo de la factura «Régimen de exportación», con la lista del MH (por ejemplo «1000.000 · Exportación Definitiva, Régimen Común»).</td><td>Obligatorio (DTE-FEX-04).</td><td>No se muestra; va null.</td></tr>
+<tr><td>Tipo de régimen (CAT-033)</td><td>Lo calcula el conector con el primer dígito del régimen: 1 → EX-1 Exportación Definitiva, 2 → EX-2 Exportación Temporal, 3 → EX-3 Reexportación, 0 → TA-1 Tránsito Aduanero; se muestra de solo lectura (D5). El MH no compara el tipo con el régimen (PMH-52): el conector es el único control.</td><td>Se envía.</td><td>Null.</td></tr>
+<tr><td>Incoterm (CAT-031)</td><td>El campo «Incoterm» que ERPNext v16 ya tiene en la factura. Los once términos de ERPNext corresponden uno a uno con CAT-031 (EXW → 01 … CIF → 11); la tabla de correspondencia se ve en «Formato del MH».</td><td>Opcional; si se llena, se envían código y descripción del MH.</td><td>No se muestra; va null (Anexo II).</td></tr>
+<tr><td>Seguro y flete</td><td>Filas de «Sales Taxes and Charges» de tipo «Actual» cuya cuenta tiene el campo nuevo «Concepto en la exportación» = Seguro o Flete (D3).</td><td>La suma de las filas de cada concepto; 0.00 si no hay.</td><td>No se aceptan (DTE-FEX-05): el MH rechaza un flete mayor que cero con 024 y uno null con 003. Van en 0.00 (PMH-50).</td></tr>
+</tbody>
+</table>
+<p>Los campos de la factura se muestran solo cuando el tipo de DTE es «Factura de exportación» y hay alguna línea de bienes. Si se cambian las líneas y quedan solo servicios, el conector vacía recinto y régimen al validar y lo anota en la sección del conector, para no enviar un dato que el MH rechaza.</p>
+
+<h3 id="asociados">Otros documentos asociados y transporte</h3>
+<p>En el JSON, <code>otrosDocumentos</code> es una sola lista de hasta 20 elementos, pero el Anexo IV (sección 5, campos 58 a 68) pide datos distintos según «Documento asociado» (CAT-021): un documento del emisor (1) o del receptor (2) lleva identificación y descripción; el transporte (4) lleva modo, identificación del transporte y conductor. Por eso la factura los pide en dos lugares distintos, y el conector arma la lista con los dos:</p>
+<table>
+<thead><tr><th>Dónde se escribe en la factura</th><th>Qué pide</th><th>Cómo va al JSON</th></tr></thead>
+<tbody>
+<tr><td>Tabla nueva «Documentos asociados para el MH», visible solo en exportaciones.</td><td>Por fila: «A quién pertenece» (Emisor o Receptor), «Documento» (de 3 a 100 caracteres) y «Descripción» (de 3 a 300). Los tres obligatorios (campos 58 a 60). Ejemplo: Emisor · «Certificado de origen» · «N.º CEX-2027-00145».</td><td>Un elemento por fila, con código 1 o 2, <code>descDocumento</code> y <code>detalleDocumento</code>, y los cuatro campos de transporte en null (campos 65 a 68, regla 2).</td></tr>
+<tr><td>Tabla nueva «Transportes para el MH», en el grupo «Detalles de transporte» de la sección «Facturación electrónica (MH)», visible solo en exportaciones de bienes.</td><td>Una fila por vehículo (D9). Por fila: «Modo de transporte» (CAT-030: terrestre, aéreo, marítimo, férreo, multimodal o correo), «Identificación del transporte» (de 5 a 70 caracteres: placa del camión, número de contenedor o guía aérea), «Documento del conductor» y «Nombre del conductor». Los cuatro son obligatorios en cualquier modo, porque así lo pide el Anexo IV (campos 65 a 68, regla 1). Ejemplo: un envío a Guatemala en dos camiones lleva dos filas, una por placa y conductor. Ayuda de la tabla: «Si el envío no tiene conductor, por ejemplo un envío marítimo o aéreo, deja la tabla vacía: el MH pide el conductor en todo transporte.»</td><td>Un elemento por fila, con código 4, <code>modoTransp</code>, <code>placaTrans</code>, <code>numConductor</code> y <code>nombreConductor</code>, y documento y descripción en null (campos 59 y 60, regla 3 b). Sin filas, no hay elementos de transporte.</td></tr>
+</tbody>
+</table>
+<p><strong>Las dos partes son opcionales.</strong> El Anexo IV dice que la sección se envía en null cuando no se requiere (sección 5, introducción), y el esquema acepta <code>otrosDocumentos</code> en null. Una FEXE sin documentos asociados y sin transporte se sella igual; los datos aduaneros que sí son obligatorios para los bienes (recinto, régimen) están en otra parte (ver <a href="#aduana">Datos aduaneros</a>). Un envío sin conductor se deja sin transportes; no se inventa un conductor ni se envía un transporte incompleto.</p>
+<p>Una fila incompleta en cualquiera de las dos tablas no deja validar la factura (DTE-FEX-10). Las dos tablas juntas no pasan de 20 filas, el máximo de <code>otrosDocumentos</code> (DTE-FEX-06). El código 3 de CAT-021 (médico) no se ofrece: el Anexo IV lo permite solo en FE y CCFE (campo 58, regla 4). La tabla y el transporte son opcionales (D7).</p>
+<p><strong>En la representación gráfica</strong> el transporte no va dentro de «Otros documentos asociados», aunque en el JSON viaje en esa lista: tiene su propia sección, «Detalles de transporte», debajo del receptor, con una línea por transporte, y solo aparece cuando la factura tiene transportes. Sus columnas conservan los nombres del Anexo II («Modo de transporte», «Número de identificación del transporte», «Número de documento de identificación del conductor», «Nombre y apellidos del conductor»), como pide la NCT 11.3. La NCT 11.3.1 permite esa posición: la representación corresponde con el DTE cuando representa fielmente sus datos, «independientemente de la posición en que se representen». «Otros documentos asociados» queda como una tabla, sin subtítulo, de los documentos del emisor y del receptor (documento asociado, documento, descripción; una línea por documento); sin documentos, muestra «Otros documentos asociados: —». La FEXE no tiene la tabla de servicios médicos: su esquema no trae esos campos y el Anexo IV permite el código 3 (médico) solo en FE y CCFE (campo 58, regla 4). La misma regla del guion vale para toda sección que no aplica, como «Venta por cuenta de terceros: —» o «Documentos relacionados: —».</p>
+
+<h3 id="fexe-rg">Representación gráfica</h3>
+<p>La misma de ESP-007 (carta o ticket según el punto de venta), con los campos A y B del Anexo II para la FEXE: país destino, tipo de persona, tipo de exportación, recinto, régimen, Incoterm, seguro, flete, la línea C3 y los documentos asociados. <strong>Maqueta:</strong> <a href="maqueta-factura-exportacion.html">representación gráfica de la FEXE y de su retorno</a>, en carta y en ticket, con tres FEXE de bienes (marítima, terrestre con nota de remisión y camión, y aérea), una de servicios y un retorno. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III).</p>
+
+<h2 id="retorno">Evento de Retorno sobre una FEXE</h2>
+<p>El retorno es el mismo de ESP-010 (<code>fe-eret-v1.json</code>, por <code>/fesv/recepciondte</code> con tipo 18, sin número de control), con lo que cambia cuando el documento original es una FEXE:</p>
+<ul>
+<li><strong>Cuándo.</strong> Cuando se reimportan bienes de una exportación definitiva, cuando el valor exportado baja por pérdida, merma o daño, o cuando el cliente devuelve bienes (NCT 13.3, cuadro 8). En ERPNext es una devolución contra la factura: con las unidades que vuelven, o con las unidades y el precio rebajado cuando solo baja el valor, como la rebaja de ESP-010.</li>
+<li><strong>Datos aduaneros.</strong> El retorno repite cuatro datos aduaneros de la FEXE: si se exportaron bienes o servicios, el recinto fiscal por donde salió la mercadería, el régimen aduanero y su tipo. Sirven para que el MH sepa a qué salida de aduana corresponde lo que vuelve o pierde valor. Nadie los escribe: el conector los copia del JSON firmado de la FEXE, no de la devolución de ERPNext, y no deja cambiarlos, porque el MF exige que sean los mismos de la FEXE (MF X, nota; RF-142) y el MH no lo revisa (PMH-53). Ejemplo: la FEXE del café salió como bienes, por «Marítima de Acajutla», con régimen de exportación definitiva. El retorno de los 2 quintales lleva esos mismos tres datos, aunque alguien haya cambiado después el recinto en la factura de ERPNext.
+<br>Además, el retorno no tiene sección de receptor como la FEXE. En su lugar, la sección <code>documento</code> identifica al cliente extranjero: tipo y número de su documento, nombre, país, teléfono y correo. El conector también los copia de la FEXE.</li>
+<li><strong>Seguro y flete.</strong> El retorno no le cobra nada al cliente: reporta lo que la empresa le devuelve o le deja de cobrar. Si la FEXE le cobró seguro y flete, y por la devolución la empresa también le devuelve una parte de esos cargos, el retorno lo informa en los campos <code>seguro</code> y <code>flete</code>. Ejemplo: la FEXE del café cobró $50,000.00 de café, $80.00 de seguro y $350.00 de flete. El cliente devuelve 2 quintales dañados ($500.00, el 1 % del café). Si la empresa decide devolverle también el 1 % del seguro ($0.80) y del flete ($3.50), lo registra en la devolución de ERPNext como filas de cargos con esas cuentas, y el retorno sale por $504.30. Si no le devuelve nada de seguro ni flete, la devolución no trae esas filas, los dos campos van en 0.00 y el retorno sale por $500.00. Cuánto se devuelve lo decide la empresa, no el conector.
+<br>El esquema pide el seguro y el flete en cada línea del retorno, no solo en el total. Si la devolución tiene varias líneas, el conector reparte cada cargo entre ellas en proporción a su valor, y el centavo que sobra del redondeo va en la última línea. Ejemplo: el cliente devuelve café por $300.00 y por $200.00, y la empresa le devuelve $5.00 de flete: la primera línea lleva $3.00 y la segunda $2.00. Las sumas van en <code>totalSeguro</code> y <code>totalFlete</code> (D6). El MH acepta el reparto pero no lo exige (PMH-53): la regla es del conector.</li>
+<li><strong>Invalidar el retorno.</strong> Un retorno se invalida con el mismo evento de invalidación de ESP-009, por ejemplo cuando se registró por error. Dos cosas cambian con una FEXE:
+<br>1. <em>Los datos del cliente.</em> El evento de invalidación pide en su sección <code>documento</code> el tipo y número de documento y el nombre del receptor del DTE que se invalida. El retorno no tiene receptor, así que el conector pone ahí al cliente extranjero de la FEXE, copiado del retorno. Si esos datos van vacíos, el MH rechaza con 005 (PMH-54). Ejemplo: para invalidar el retorno de los 2 quintales, el evento lleva el documento de identificación fiscal del importador estadounidense y su razón social, tal como salieron en la FEXE del café.
+<br>2. <em>El orden.</em> Mientras una FEXE tenga retornos vigentes, el MH no deja invalidarla (028). Ejemplo: si la FEXE del café se emitió al cliente equivocado y ya tiene el retorno de los 2 quintales, primero se invalida el retorno y después la FEXE. El conector no muestra «Invalidar DTE» en la FEXE hasta que no le quede ningún retorno vigente, y la sección del MH dice cuáles faltan.</li>
+<li><strong>Plazo.</strong> Tres meses desde la fecha de emisión de la FEXE, o dos años si la actividad económica del emisor es una de las de medicamentos del MF X (21001, 21008, 46482, 46484, 46491 o 47721), con la misma regla que ESP-010 usa para la factura.</li>
+<li><strong>Tope.</strong> La suma de los retornos no pasa del valor de la FEXE (RF-141), como en la factura.</li>
+</ul>
+
+<h2 id="invalidar">Invalidar la FEXE</h2>
+<p>La FEXE se invalida con el botón y el cuadro de ESP-009 y las mismas reglas de la factura, porque la NCT (cuadro 6, 13.1.1.1) y el MF VII la tratan igual:</p>
+<table>
+<thead><tr><th>Documento</th><th>Motivos (CAT-024)</th><th>Fecha del evento</th><th>Transmitir hasta</th><th>Orden con el reemplazo</th><th>No se invalida si…</th></tr></thead>
+<tbody>
+<tr><td class="c">FEXE</td><td>1, 2 y 3, como la factura.</td><td>La de la solicitud, hasta tres meses después de la emisión (ESP-009, D1).</td><td>Tres meses desde el sello, o dos años en medicamentos.</td><td>Con motivo 1 o 3, primero la FEXE nueva con sello y después la invalidación.</td><td>Tiene un Evento de Retorno vigente: primero se invalida el retorno (MF VII, RF-123).</td></tr>
+<tr><td class="c">Retorno sobre FEXE</td><td colspan="5">Como el retorno sobre la factura en ESP-010.</td></tr>
+</tbody>
+</table>
+
+<h2 id="estados">Estados</h2>
+<p>Los de siempre (Pendiente, Transmitiendo, Procesado, Rechazado, Contingencia, Invalidado). La FEXE entra en contingencia como la factura: el MF VIII y la NCT (cuadro 7) la incluyen en la lista de documentos que se emiten en contingencia.</p>
+
+<h2 id="listas">Listas del DTE: de dónde sale cada elemento</h2>
+<p>Cada lista del esquema sale de un campo o de una tabla de ERPNext; ninguna queda sin origen. Cuando el elemento es un documento que emitió el conector (por ejemplo una NRE o la factura que se devuelve), nadie escribe su código: el conector sigue el vínculo que ERPNext ya guarda (la entrega de cada línea, «Return Against» o un campo Link) hasta el registro DTE de ese documento, y de ahí toma el tipo, el código de generación y la fecha. Así el elemento queda conectado desde el documento de ERPNext hasta el DTE relacionado: si ese DTE todavía no tiene sello, el nuevo espera; si está invalidado, no se relaciona. Solo se escribe a mano lo que no existe en ERPNext, como el número de un permiso o el de un documento de papel de un proveedor.</p>
+<p>En la representación gráfica cada elemento ocupa su propia línea, nunca concatenado con otros, y una lista vacía muestra un guion. Ejemplo: «Nota de remisión · B90DD6E1-1B1D-425C-A339-D40BAAE408F3 · 04/01/2027» en una línea y la segunda NRE en la siguiente.</p>
+<table>
+<thead><tr><th>Lista del JSON</th><th>Hasta</th><th>De dónde sale cada elemento</th><th>Si no hay ninguno</th></tr></thead>
+<tbody>
+<tr><td>FEXE: <code>documentoRelacionado</code></td><td>50</td><td>Las NRE de las entregas de la factura: la Delivery Note de cada línea de la Sales Invoice (campo «Delivery Note» de la línea, que llena «Get Items From») y el registro DTE de su NRE (ESP-013).</td><td>null; la factura sin entregas con NRE.</td></tr>
+<tr><td>FEXE: <code>numeroDocumento</code> de cada línea del cuerpo</td><td>1 por línea</td><td>El código de generación de la NRE de la entrega de esa línea.</td><td>null en esa línea.</td></tr>
+<tr><td>FEXE: <code>otrosDocumentos</code></td><td>20</td><td>La tabla «Documentos asociados para el MH» de la Sales Invoice (un elemento por fila, códigos 1 y 2) y la tabla «Transportes para el MH» (un elemento por fila, código 4) (ver <a href="#asociados">Otros documentos asociados y transporte</a>).</td><td>null.</td></tr>
+<tr><td>FEXE: <code>pagos</code></td><td>—</td><td>Los pagos y anticipos de la factura, con las reglas de ESP-007.</td><td>Según la condición de la operación (ESP-007).</td></tr>
+<tr><td>Retorno: <code>documentoRelacionado</code></td><td>1</td><td>La factura de «Return Against» de la devolución y el registro DTE de su FEXE (un solo documento, como en ESP-010).</td><td>No ocurre: la devolución sin «Return Against» no da retorno.</td></tr>
+<tr><td>Retorno: <code>codigoGeneracion</code> de cada línea del cuerpo</td><td>1 por línea</td><td>El código de la misma FEXE.</td><td>No ocurre.</td></tr>
+<tr><td><code>apendice</code></td><td>10</td><td>No se usa, como en la factura (ESP-007): el Anexo II marca toda la sección con C.</td><td>null.</td></tr>
+</tbody>
+</table>
+
+<h2 id="cuentas">Cuentas que deben existir en ERPNext</h2>
+<p>Solo las cuentas que el conector lee o exige para emitir los tipos de esta parte. El resto del catálogo contable es de cada empresa: el conector no lo revisa ni lo crea (regla de generalidad). El contador decide qué cuenta es; el técnico (System Manager) la elige en el campo que se indica.</p>
+<table>
+<thead><tr><th>Cuenta</th><th>Dónde se elige</th><th>Para qué la usa el conector</th><th>Si falta</th></tr></thead>
+<tbody>
+<tr><td>IVA débito fiscal (pasivo), la misma de la factura</td><td>En la cuenta: «Tributo del MH» = 20 (ESP-007). La guía de instalación la usa en la plantilla de artículo «Exportación 0 %», con tasa 0 %.</td><td>Reconoce la fila de IVA al 0 % de la exportación, que no se envía como IVA: la FEXE lleva C3 con 0.00.</td><td>Si la factura trae una fila de impuesto con otra cuenta, o con la cuenta de IVA y una tasa distinta de 0 %, y no es seguro ni flete: DTE-FEX-02.</td></tr>
+<tr><td>Seguro cobrado al cliente</td><td>En la cuenta: «Concepto en la exportación» = Seguro (campo nuevo).</td><td>Suma esas filas en <code>seguro</code> de la FEXE y del retorno.</td><td>La fila se toma como un impuesto que no corresponde: DTE-FEX-02.</td></tr>
+<tr><td>Flete cobrado al cliente</td><td>En la cuenta: «Concepto en la exportación» = Flete.</td><td>Suma esas filas en <code>flete</code>.</td><td>Igual: DTE-FEX-02.</td></tr>
+</tbody>
+</table>
+<p>Una exportación sin seguro ni flete no necesita las dos últimas.</p>
+
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<p>Cada campo visible responde las cinco preguntas de RNF-090: quién lo llena, cuándo, si conoce el término, qué tan fácil es y si se puede confundir.</p>
+<table>
+<thead><tr><th>DocType</th><th>Campo</th><th>Tipo</th><th>Quién y cuándo</th><th>Ayuda que se muestra</th></tr></thead>
+<tbody>
+<tr><td>Sales Invoice</td><td>Recinto fiscal</td><td>Link a «Recinto fiscal MH» (CAT-027)</td><td>Quien factura la exportación, con el dato de la declaración de mercancías.</td><td>«La aduana o zona franca por donde salen los bienes. Está en la declaración de mercancías.»</td></tr>
+<tr><td>Sales Invoice</td><td>Régimen de exportación</td><td>Link a «Regimen MH» (CAT-028)</td><td>Igual.</td><td>«El régimen aduanero de la salida, por ejemplo Exportación Definitiva, Régimen Común. Si no lo sabe, pregúntelo a su agente aduanal.»</td></tr>
+<tr><td>Sales Invoice</td><td>Tipo de régimen</td><td>Data, solo lectura</td><td>El conector.</td><td>—</td></tr>
+<tr><td>Sales Invoice</td><td>Documentos asociados para el MH</td><td>Tabla nueva «Documento Asociado DTE»</td><td>Quien factura, si quiere que el permiso o la licencia consten en la FEXE.</td><td>«Permisos, licencias o contratos de la exportación. Opcional.»</td></tr>
+<tr><td>Sales Invoice</td><td>Transportes para el MH</td><td>Tabla nueva «Transporte DTE»</td><td>Quien factura, cuando el envío sale con conductor.</td><td>«Un vehículo por fila, con su conductor. Opcional.»</td></tr>
+<tr><td>Customer</td><td>Actividad del cliente (texto)</td><td>Data, 5 a 150</td><td>Quien crea el cliente del extranjero.</td><td>«A qué se dedica el cliente, en pocas palabras. El MH lo pide en la factura de exportación.»</td></tr>
+<tr><td>Account</td><td>Concepto en la exportación</td><td>Select: vacío, Seguro, Flete</td><td>El técnico, al configurar las cuentas de cargos.</td><td>«Si esta cuenta registra el seguro o el flete que se cobra al cliente en una exportación.»</td></tr>
+<tr><td>DocTypes de catálogo</td><td>Recinto fiscal MH, Regimen MH, Tipo de regimen MH, Medio de transporte MH</td><td>Nuevos, de solo lectura, con el formato «código · nombre» (RNF-093)</td><td>Se cargan al instalar, del archivo de catálogos de la app.</td><td>—</td></tr>
+</tbody>
+</table>
+<p><strong>Cuándo se ven estos campos.</strong> Todos se crean al instalar o actualizar el conector, en todos los sitios, aunque la empresa no esté autorizada para la factura de exportación (11). Quedan ocultos hasta que el técnico habilita el tipo en la tabla «Tipos de DTE» del Emisor DTE; quitarlo los vuelve a ocultar sin borrar datos. El servidor decide qué tipos tiene habilitados cada empresa y el formulario solo dibuja (R13). Así se ve cada uno:</p>
+<table>
+<thead><tr><th>Dónde</th><th>Se muestra si…</th></tr></thead>
+<tbody>
+<tr><td>Sales Invoice: recinto, régimen, tipo de régimen, documentos asociados y transportes</td><td>La empresa de la factura tiene habilitada la FEXE y la factura es de tipo «Factura de exportación». Recinto, régimen, tipo de régimen y transportes, además, solo si la factura tiene alguna línea de bienes.</td></tr>
+<tr><td>Customer: «Actividad del cliente (texto)»</td><td>Alguna empresa del sitio tiene habilitada la FEXE. El cliente no pertenece a una empresa, por eso basta una.</td></tr>
+<tr><td>Account: «Concepto en la exportación»</td><td>La empresa de la cuenta tiene habilitada la FEXE.</td></tr>
+<tr><td>DocTypes de catálogo (recinto, régimen, tipo de régimen, medio de transporte)</td><td>No están en ningún menú; solo se ven al elegir un valor en los campos de arriba.</td></tr>
+</tbody>
+</table>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>La sección «Formato del MH» del Emisor DTE (RNF-097) suma, desde las mismas constantes que usa el código: el documento de origen de la FEXE (factura de venta, nunca una venta de caja; ver <a href="#origen">De qué documento sale cada tipo</a>); el esquema y la versión de la FEXE (3), con su copia y su SHA-256; el tributo C3 y su tasa; la regla del tipo de exportación y la de no mezclar bienes y servicios; la correspondencia Incoterm de ERPNext → CAT-031; la regla del tipo de régimen; el máximo de 20 documentos asociados; y las filas de la FEXE en la tabla de plazos de invalidación y de retorno.</p>
+<p><strong>Lo que el conector no hace, a la vista.</strong> «Formato del MH» tiene un grupo «Lo que el conector no hace», para que el técnico, el contador o un auditor vean qué no soporta esta versión sin leer el código. Sale de la constante <code>NO_SE_HACE</code> de <code>reglas/configuracion.py</code>, con una fila por caso: el tipo de DTE, lo que no se hace y qué pasa en su lugar. Las filas de la FEXE:</p>
+<table>
+<thead><tr><th>DTE</th><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>11 · FEXE</td><td>Emitir desde una venta de caja (D1).</td><td>«Factura de exportación» no aparece en la lista «Tipo de DTE» de la caja; se factura desde la factura de venta.</td></tr>
+<tr><td>11 · FEXE</td><td>Compra por cuenta de terceros (D8).</td><td>La sección <code>compraTercero</code> va siempre vacía (null).</td></tr>
+<tr><td>11 · FEXE</td><td>Tributos especiales por ítem.</td><td>Cada línea lleva solo C3 en 0.00.</td></tr>
+<tr><td>11 · FEXE</td><td>Cargos o abonos que no afectan la base imponible.</td><td><code>noGravado</code> va siempre en 0.00.</td></tr>
+<tr><td>11 · FEXE</td><td>Fusiones.</td><td>El campo <code>fusion</code> va vacío (null).</td></tr>
+</tbody>
+</table>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-FEX-01</td><td>Al validar una FEXE cuyo cliente no tiene tipo o número de documento, país, dirección, tipo de persona o actividad.</td><td>Quien valida.</td><td>Completar el dato en el cliente.</td></tr>
+<tr><td class="c">DTE-FEX-02</td><td>Al validar una FEXE con una fila de impuesto que no es seguro, flete ni IVA al 0 %.</td><td>Quien valida.</td><td>Usar la plantilla de exportación o cambiar el tipo de DTE.</td></tr>
+<tr><td class="c">DTE-FEX-03</td><td>Cliente con país distinto de El Salvador y tipo de documento NIT o DUI.</td><td>Quien valida.</td><td>Cambiar el tipo de documento del cliente a «Otro» o «Pasaporte».</td></tr>
+<tr><td class="c">DTE-FEX-04</td><td>FEXE con bienes sin recinto fiscal o sin régimen.</td><td>Quien valida.</td><td>Llenar los dos campos con los datos de la declaración de mercancías.</td></tr>
+<tr><td class="c">DTE-FEX-05</td><td>FEXE de solo servicios con seguro o flete.</td><td>Quien valida.</td><td>Quitar esas filas o revisar el tipo de ítem de los artículos.</td></tr>
+<tr><td class="c">DTE-FEX-06</td><td>Más de 20 filas entre «Documentos asociados para el MH» y «Transportes para el MH».</td><td>Quien valida.</td><td>Dejar 20 entre las dos.</td></tr>
+<tr><td class="c">DTE-FEX-07</td><td>Al validar una devolución que daría un retorno sobre una FEXE cuyo recinto o régimen ya no existe en el catálogo del MH.</td><td>Quien valida; copia al técnico.</td><td>Actualizar el conector (el retorno debe repetir los datos de la FEXE).</td></tr>
+<tr><td class="c">DTE-FEX-09</td><td>Al validar una factura de exportación con artículos de bienes y de servicios. El mismo texto se ve antes, en el borrador.</td><td>Quien valida.</td><td>Hacer una factura con los bienes y otra con los servicios.</td></tr>
+<tr><td class="c">DTE-FEX-10</td><td>Al validar una FEXE con una fila de documentos asociados o de transportes incompleta.</td><td>Quien valida.</td><td>Completar el dato que falta.</td></tr>
+<tr><td class="c">DTE-FEX-08</td><td>Al validar una venta de caja (POS Invoice, o Sales Invoice con <code>is_pos</code>) con tipo «Factura de exportación», que solo llega por API o importación porque la lista no lo ofrece.</td><td>Quien valida.</td><td>Facturar la exportación desde la factura de venta.</td></tr>
+</tbody>
+</table>
+<p>DTE-NOTA-01 (nota de débito contra un documento que no la admite) y DTE-RET-01 a 04 (retorno) son los de ESP-010, con el texto ampliado a la FEXE. Cada código tiene su texto exacto en <code>reglas/</code> con su prueba (regla R7).</p>
+
+<h2 id="roles">Roles y permisos</h2>
+<p>No cambian. Quien puede validar una factura puede validar una FEXE y llenar sus datos aduaneros; el campo «Concepto en la exportación» de las cuentas es del técnico (System Manager), como el resto de la configuración contable del conector.</p>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Reglas puras.</strong> <code>reglas/fex.py</code>: tipo de exportación, prohibición de mezclar bienes y servicios (DTE-FEX-09, la usan la validación y el aviso del borrador), tipo de régimen, armado de líneas, resumen y receptor de la FEXE, con lo común tomado de <code>reglas/documento.py</code> (ESP-010). La regla del tipo de documento del cliente extranjero va en <code>reglas/receptor.py</code> si ESP-010 la crea, o en <code>reglas/documento.py</code>; no se copia (regla R1).</li>
+<li><strong>Esquema.</strong> <code>esquemas/fe-fex-v3.json</code> con su archivo de nombres de campo <code>rutas-fex-v3.json</code>; <code>reglas/validacion.py</code> lo elige por tipo.</li>
+<li><strong>Lectura.</strong> <code>lectura.py</code> lee los campos de exportación, las filas de seguro y flete y la tabla de documentos asociados.</li>
+<li><strong>Retorno.</strong> <code>reglas/retorno.py</code> (ESP-010) gana el caso FEXE: copia de los datos aduaneros y reparto de seguro y flete.</li>
+<li><strong>Catálogos.</strong> CAT-027, CAT-028, CAT-030, CAT-031 y CAT-033 se agregan al archivo de catálogos de la app; los DocTypes se crean en el parche de la versión.</li>
+<li><strong>Invalidación.</strong> La tabla de <code>reglas/invalidacion.py</code> gana la fila 11, igual a la 01.</li>
+</ul>
+
+<h2 id="verificar">Lo que se verifica en el MH</h2>
+<p>Pruebas nuevas para <a href="pruebas-ambiente-mh.html">ESP-001</a>, en el ambiente de pruebas, antes del código. Ninguna usa datos de una persona real; los clientes del extranjero son ficticios.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envía</th><th>Qué se decide</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-48</td><td>FEXE de bienes, cliente del extranjero con tipo 37, recinto, régimen 1000.000 con EX-1, FOB, seguro y flete, C3 en cada línea y en el resumen con 0.00, y una fila de transporte en documentos asociados.</td><td>Las fórmulas del monto total y del total a pagar; la forma de C3.</td><td>Sellada. Monto total de la operación = total a pagar = gravada + seguro + flete; con otro monto, 020. Sin C3 en la línea, 005; C3 solo en las líneas y no en el resumen, 023.</td></tr>
+<tr><td class="c">PMH-49</td><td>La misma FEXE con el número del cliente extranjero como NIT (36); otra a un cliente de El Salvador con NIT.</td><td>El código de rechazo del primer caso (se espera 009) para explicarlo; que el segundo se sella.</td><td>Tipo 36 con un número sin forma de NIT: 096 (formato). Con 14 dígitos que no existen: 009 «NIT CONTRIBUYENTE NO EXISTE». A un cliente de El Salvador con NIT: sellada.</td></tr>
+<tr><td class="c">PMH-50</td><td>FEXE de solo servicios con recinto, régimen e Incoterm null; otra igual con recinto lleno; otra con flete.</td><td>Si el MH rechaza datos aduaneros o flete en servicios (DTE-FEX-05).</td><td>Con recinto, régimen e Incoterm null y flete 0.00: sellada. Flete null: 003. Recinto lleno: 096. Flete de 50.00: 024 «VALOR EN CAMPO NO APLICA».</td></tr>
+<tr><td class="c">PMH-51</td><td>FEXE de tipo «ambos» (3) sin recinto ni régimen.</td><td>Si el MH los exige con el tipo 3 (D4).</td><td>096 con y sin recinto: el tipo 3 no existe para el MH; solo 1 (bienes) y 2 (servicios).</td></tr>
+<tr><td class="c">PMH-52</td><td>FEXE con régimen 1000.000 y tipo de régimen EX-2.</td><td>Si el MH revisa que el tipo corresponda al régimen (D5).</td><td>Sellada: el MH no compara el régimen con su tipo.</td></tr>
+<tr><td class="c">PMH-53</td><td>Retorno sobre la FEXE de PMH-48 con datos aduaneros copiados y flete repartido; otro con un régimen distinto.</td><td>El reparto de seguro y flete (D6) y el rechazo cuando no coinciden.</td><td>Retorno con reparto proporcional (15 %): sellado. Con otro régimen: sellado. Con seguro y flete que no son proporcionales: sellado. El MH acepta el reparto pero no lo exige ni compara el régimen.</td></tr>
+<tr><td class="c">PMH-54</td><td>Invalidar la FEXE con el retorno vigente; invalidar el retorno y después la FEXE con motivo 2.</td><td>Que el MH aplica a la FEXE el mismo bloqueo 028 que a la factura.</td><td>Con retornos vigentes: 028. El evento sobre un retorno pide tipo, número y nombre del cliente extranjero en <code>documento</code> (vacío: 005). Invalidados los retornos, la FEXE con motivo 2: procesada.</td></tr>
+<tr><td class="c">PMH-55</td><td>FEXE en un evento de contingencia (<code>tipoDoc</code> 11) y en un lote.</td><td>Que entra en contingencia como la factura.</td><td>Evento recibido, lote procesado, FEXE sellada.</td></tr>
+</tbody>
+</table>
+<p>Las pruebas mínimas que el MH pide antes de autorizar a un emisor de FEXE son 90 (MF XXIV). Las pruebas de aceptación dejan algunas; el resto lo completa el emisor con su propia operación de pruebas, como dice la guía de instalación.</p>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Origen</td><td>Cada fila de <a href="#origen">De qué documento sale cada tipo</a> y los botones de la factura con FEXE.</td></tr>
+<tr><td class="c">FEXE</td><td>El ejemplo del café; tipo de exportación con bienes y con servicios; factura mixta rechazada con el texto exacto de DTE-FEX-09 y el mismo aviso en el borrador; tipo de régimen por primer dígito; Incoterm de ERPNext a CAT-031; factura en euros con montos en USD; cada dato faltante del cliente; valida contra <code>fe-fex-v3.json</code>.</td></tr>
+<tr><td class="c">Cliente extranjero</td><td>Tipo 37 y 03 aceptados; 36 y 13 bloqueados fuera de El Salvador; número sin tocar salvo NIT y DUI.</td></tr>
+<tr><td class="c">Retorno</td><td>Datos aduaneros copiados de la FEXE aunque la factura cambió; reparto de seguro y flete con redondeo; tope; plazos de tres meses y dos años.</td></tr>
+<tr><td class="c">Invalidación</td><td>Fila 11 igual a la 01; bloqueo con retorno vigente.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<p>En la instancia de desarrollo, con el emisor de pruebas y en ambiente Pruebas, con las pruebas en el MH ya hechas:</p>
+<ol>
+<li>Habilitar la FEXE en el Emisor DTE y marcar las cuentas de seguro y flete. Comprobar que una factura con la fila de IVA al 0 % se valida y otra con IVA al 13 % da DTE-FEX-02.</li>
+<li>Crear un cliente de Estados Unidos con tipo «Otro», su número fiscal y su actividad, y validar una factura de exportación de bienes con recinto, régimen, FOB, seguro y flete: la FEXE se sella y el cliente recibe el correo con el PDF.</li>
+<li>Validar una factura de exportación de servicios al mismo cliente: no pide datos aduaneros y se sella.</li>
+<li>Desde la primera, «Retorno» por una línea: el retorno se sella con los datos aduaneros de la FEXE. La FEXE no se puede invalidar hasta invalidar el retorno.</li>
+<li>Invalidar el retorno, después la FEXE de bienes con motivo 2, y la de servicios con motivo 1 emitiendo antes la nueva: todo se sella.</li>
+<li>Revisar el JSON y el PDF de la primera FEXE: cada fila de «Documentos asociados para el MH» sale como un elemento de <code>otrosDocumentos</code> y como una línea propia en la representación gráfica, cada transporte sale como un elemento con código 4 y como una línea de su propia sección, y «Documentos relacionados» muestra un guion.</li>
+<li>Crear una factura de exportación con una máquina (bien) y su instalación (servicio): el borrador ya muestra el aviso, y al validar sale DTE-FEX-09. Separarla en dos facturas: las dos FEXE se sellan, la de bienes con datos aduaneros y la de servicios sin ellos.</li>
+</ol>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el PR de esta especificación: requisitos RF-100, RF-101 y RF-142 (lo decidido en D1 a D9); modelo de datos (campos y catálogos nuevos); guía de instalación (plantilla «Exportación 0 %», cuentas de seguro y flete, clientes del extranjero); ESP-001 (PMH-48 a PMH-55); ESP-009 (fila 11 de la tabla de plazos); trazabilidad. Cada PR de código marca después «Implementado en» en la trazabilidad.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p>Se decide con la documentación técnica y el escenario conservador, sin esperar respuestas del MH.</p>
+<p><strong>D1. Solo desde la factura de venta</strong> (decidida). La FEXE sale solo de la Sales Invoice, no de la pantalla del punto de venta, porque una exportación pide datos aduaneros y del cliente extranjero que el punto de venta no tiene. Si un emisor llega a vender a extranjeros en mostrador (por ejemplo, una tienda de zona franca), se agrega en otra especificación.</p>
+<p><strong>D2. Tipo de documento del cliente extranjero</strong> (decidida por la documentación del MH, 21/12/2026). Un cliente del extranjero usa 37 «Otro» con su número fiscal, o 03 «Pasaporte» si es una persona natural; NIT (36) y DUI (13) solo si el país es El Salvador. Fuente: CAT-022, y PMH-49: el MH busca el NIT en su registro de contribuyentes y rechaza un número extranjero con 096 o 009.</p>
+<p><strong>D3. Cómo se registran seguro y flete</strong> (decidida por la documentación del MH, 21/12/2026). Como filas de cargos de la factura con una cuenta marcada «Seguro» o «Flete». Fuente: la Normativa (validaciones de la FEXE) separa seguro y flete de la venta gravada: monto total = venta gravada + seguro + flete, y PMH-48 mostró que el MH rechaza con 020 otro monto total. Si fueran artículos, el conector los sumaría a la venta gravada y la FEXE no cuadraría.</p>
+<p><strong>D4. Facturas con bienes y servicios</strong> (decidida). El MH no acepta el tipo de exportación 3 («ambos») de CAT-011: responde 096 (PMH-51). Una FEXE lleva solo bienes o solo servicios; una factura que mezcla los dos no se valida (DTE-FEX-09) y ERPNext lo avisa en el borrador (ver <a href="#aduana">Datos aduaneros</a>). Se descartó emitirla como bienes, porque el servicio quedaría declarado como mercadería y no cuadraría con la declaración de la aduana.</p>
+<p><strong>D5. Tipo de régimen calculado</strong> (decidida por las reglas de uso del conector). La persona elige solo el régimen y el conector deduce el tipo por su primer dígito. Fuente: la regla del proyecto de llenar lo que el sistema ya sabe y no ofrecer opciones que no aplican; pedir los dos datos permitiría combinaciones que no coinciden, y PMH-52 mostró que el MH no los compara.</p>
+<p><strong>D6. Seguro y flete en el retorno</strong> (decidida por la documentación del MH, 21/12/2026). Lo que la empresa devuelve de seguro y flete lo decide ella en la devolución de ERPNext; el conector lo reparte entre las líneas en proporción a su valor, y si la devolución no trae esos cargos, van en 0.00. Fuente: la Normativa (Evento de Retorno, campos 87 y 88) permite en una FEXE valores mayores o iguales a $0.00 por línea y no fija cómo repartirlos; el esquema los pide por línea y sus sumas en el resumen. PMH-53 mostró que el MH acepta el reparto.</p>
+<p><strong>D7. Documentos asociados</strong> (decidida). La FEXE tiene la tabla de documentos del emisor y del receptor y la de transportes; las dos son opcionales (ver <a href="#asociados">Otros documentos asociados y transporte</a>).</p>
+<p><strong>D8. Compra por cuenta de terceros</strong> (decidida). La FEXE tiene una sección opcional para informar al tercero por cuenta de quien se hace la compra (MF, secciones del DTE; la Normativa la pide solo cuando hay esa compra por encargo). No se construye: va siempre null, porque ERPNext no tiene un dato que la represente y es un caso raro. Se ve en «Formato del MH», grupo «Lo que el conector no hace». Se agrega cuando un emisor la necesite, con dos campos opcionales en la factura; no cambia nada de lo ya construido. La venta por cuenta de terceros llega con ESP-014.</p>
+<p><strong>D9. Varios transportes por factura</strong> (decidida). Los transportes van en una tabla, una fila por vehículo con su conductor, porque una exportación puede salir en varios camiones y el MH acepta varios elementos de transporte en <code>otrosDocumentos</code> (hasta 20 entre documentos y transportes). Se descartó un solo transporte por factura.</p>
+<p id="no-se-hace"><strong>No se hace.</strong> Lo que toca a un DTE se ve también en «Formato del MH», grupo «Lo que el conector no hace». FEXE desde el punto de venta (D1); compra por cuenta de terceros (D8); tributos especiales por ítem; cargos o abonos que no afectan la base imponible (<code>noGravado</code> siempre 0.00, como en la factura); el campo <code>fusion</code>.</p>
+</main>
+</body>
+</html>

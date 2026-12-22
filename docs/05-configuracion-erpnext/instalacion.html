@@ -164,6 +164,16 @@
 <h3 id="asuetos">Lista de asuetos del MH</h3>
 <p>El crédito fiscal, las notas de crédito y débito y el retorno tienen plazos en días hábiles. Para habilitarlos, el técnico crea una Holiday List de ERPNext propia, por ejemplo «Asuetos MH 2027», con los días inhábiles del calendario tributario del MH de ese año, y la elige en el campo «Lista de asuetos del MH» del Emisor DTE (DTE-EMISOR-09). No sirve la lista de Recursos Humanos: un día libre de la empresa sí es hábil para el MH. Crear la lista pide el rol HR Manager. Cada diciembre se agregan los días del año siguiente; el conector avisa el 1 de diciembre si faltan (DTE-HABIL-02), y un asueto de última hora se agrega a la misma lista y los plazos se recalculan.</p>
 
+<h3 id="otros-tipos">Exportación, compras, remisión, terceros y donaciones</h3>
+<p>Cada tipo se habilita en la tabla «Tipos de DTE» del Emisor DTE, y sus campos aparecen solo entonces. Lo que pide cada uno antes de emitir:</p>
+<ul>
+<li><strong>Factura de exportación (FEXE).</strong> Una plantilla de artículo «Exportación 0 %» con la cuenta de IVA débito a tasa 0 %, para los artículos que se exportan; si se cobran al cliente, una cuenta para el seguro y otra para el flete, marcadas en «Concepto en la exportación»; y los clientes del extranjero con su dirección principal en su país y tipo de documento 37 «Otro» o 03 «Pasaporte». Ver <a href="../specs/factura-exportacion.html#cuentas">ESP-011</a>.</li>
+<li><strong>Factura de sujeto excluido y comprobante de retención (FSEE y CRE).</strong> En el Emisor DTE, si la empresa es agente de retención designado, gran o mediano contribuyente, y las cuentas «Cuenta de renta retenida por pagar», «Cuenta de IVA retenido a proveedores» y «Cuenta de IVA retenido 13 % a no inscritos». En cada proveedor que no está inscrito en IVA, la casilla «Sujeto excluido del IVA» y su documento. Ver <a href="../specs/sujeto-excluido-y-retencion.html#cuentas">ESP-012</a>.</li>
+<li><strong>Nota de remisión (NRE).</strong> En cada Establecimiento DTE, sus almacenes en «Almacenes de este establecimiento»; para consignación, un almacén por cliente con «Cliente en consignación o depósito» y «Título»; y a los clientes consumidores finales sin actividad, el código 10005 «Otros» de CAT-019. Ver <a href="../specs/nota-de-remision.html#traslado">ESP-013</a>.</li>
+<li><strong>Ventas por cuenta de terceros y liquidación (CLE).</strong> Marcar «Mandante (vendemos por su cuenta)» en cada cliente que encarga vender, que debe estar en El Salvador, y elegirlo en «Se vende por cuenta de» de cada artículo suyo. Ver <a href="../specs/terceros-y-liquidaciones.html#campos">ESP-014</a>.</li>
+<li><strong>Comprobante de donación (CDE).</strong> En el Emisor DTE, la «Resolución de donatario (art. 6 LISR)» con su detalle y la «Cuenta de ingresos por donaciones»; y en cada «Mode of Payment» que reciba donaciones, su cuenta para la empresa. Ver <a href="../specs/comprobante-donacion.html#cuentas">ESP-015</a>.</li>
+</ul>
+
 <h3 id="correo-y-representacion">Correo y representación gráfica</h3>
 <ul>
 <li><strong>Correo de salida.</strong> Cada empresa necesita una cuenta de correo de salida en ERPNext (Email Account): desde ella se envía el DTE al cliente y el resumen diario de integridad.</li>
