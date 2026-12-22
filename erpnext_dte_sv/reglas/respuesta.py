@@ -8,6 +8,7 @@ import json
 import re
 from pathlib import Path
 
+from erpnext_dte_sv.reglas.configuracion import VERSIONES
 from erpnext_dte_sv.reglas.estados import PROCESADO, RECHAZADO
 
 # Salidas de una respuesta del MH: las dos primeras son también el estado en que queda el DTE.
@@ -126,10 +127,11 @@ def situacion_rechazo(primera, hasta):
 
 
 def cuerpo_recepcion(ambiente, id_envio, tipo, documento, codigo):
+	"""MT 4.2.1: «version» es la del esquema del tipo de DTE."""
 	return {
 		"ambiente": ambiente,
 		"idEnvio": id_envio,
-		"version": 2,
+		"version": VERSIONES[tipo],
 		"tipoDte": tipo,
 		"documento": documento,
 		"codigoGeneracion": codigo,

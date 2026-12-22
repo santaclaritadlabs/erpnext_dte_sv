@@ -1,4 +1,4 @@
-"""Lee de ERPNext los datos de una factura para armar la FE (reglas/fe.py). Sin decisiones de negocio:
+"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py y reglas/ccf.py). Sin decisiones de negocio:
 cuando falta un dato maestro, devuelve el mensaje DTE-JSON-01 que dice dónde completarlo."""
 
 import json
@@ -7,7 +7,9 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
+from erpnext_dte_sv.reglas import asociados, ccf
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -103,6 +105,7 @@ def emisor(empresa, establecimiento, punto_de_venta):
 
 
 def receptor(inv):
+	"""(receptor, avisos) del cliente de la factura: ver documento.receptor."""
 	c = frappe.db.get_value(
 		"Customer",
 		inv.customer,
@@ -130,7 +133,7 @@ def receptor(inv):
 			"telefono": telefono,
 			"correo": inv.get("contact_email"),
 		}
-	), cliente_retiene(inv)
+	)
 
 
 def cliente_retiene(inv):
@@ -142,6 +145,14 @@ def cliente_retiene(inv):
 		emisor_gran_contribuyente=frappe.db.get_value("Emisor DTE", inv.company, "gran_contribuyente"),
 		gran_contribuyente=cliente.dte_gran_contribuyente,
 		agente_designado=cliente.dte_agente_designado,
+	)
+
+
+def empresa_percibe(inv):
+	"""Si la empresa le percibe el 1 % de IVA al cliente en un crédito fiscal (ESP-010, «Quién retiene»)."""
+	return ccf.empresa_percibe(
+		emisor_gran_contribuyente=frappe.db.get_value("Emisor DTE", inv.company, "gran_contribuyente"),
+		gran_contribuyente=frappe.db.get_value("Customer", inv.customer, "dte_gran_contribuyente"),
 	)
 
 
@@ -175,6 +186,9 @@ def lineas(inv, iva):
 				f"La unidad de medida «{it.uom}» no tiene su equivalente del MH. Configúralo en la unidad de medida "
 				"(campo «Unidad de medida del MH»)."
 			)
+		codigo_tipo = int(_codigo("Tipo de item MH", tipo))
+		if error := rd.error_tipo_de_item(it.item_code, codigo_tipo):
+			frappe.throw(error, FaltaDato)
 		tasa = tasa_de_linea(it, iva)
 		if tasa == NO_APLICA:
 			falta(
@@ -192,7 +206,7 @@ def lineas(inv, iva):
 				"descripcion": strip_html(it.description or "") or it.item_name,
 				"cantidad": D(it.qty),
 				"unidad": int(_codigo("Unidad de medida MH", unidad)),
-				"tipo": int(_codigo("Tipo de item MH", tipo)),
+				"tipo": codigo_tipo,
 				"precio": antes,
 				"descuento": (antes - rate) * D(it.qty),
 				"importe": D(it.base_amount),
@@ -261,8 +275,32 @@ def codigo_de_condicion(inv):
 	return str((c and _codigo("Condicion de la operacion MH", c)) or c)
 
 
+def ventas(inv, iva):
+	"""Lo que reglas/fe.calcular y reglas/ccf.calcular necesitan: las líneas, el descuento de la factura y quién retiene o
+	percibe. iva: la fila de IVA de la factura."""
+	return {
+		"lineas": lineas(inv, iva),
+		"iva_incluido": bool(iva.included_in_print_rate),
+		"descuento": D(inv.base_discount_amount),
+		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
+		"porcentaje": D(inv.additional_discount_percentage),
+		"agente_retencion": cliente_retiene(inv),
+		"percibe": inv.dte_tipo_dte == CREDITO_FISCAL and empresa_percibe(inv),
+	}
+
+
+def documentos_asociados(inv, actividad_de_la_empresa):
+	"""La tabla «Documentos asociados» de la factura como va en el DTE."""
+	filas = [
+		{campo: f.get(campo) for campo in asociados.CAMPOS} for f in inv.get("dte_documentos_asociados") or []
+	]
+	if error := asociados.error_asociados(filas, actividad_de_la_empresa):
+		frappe.throw(error, FaltaDato)
+	return asociados.armar(filas)
+
+
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""Lo que reglas/fe.armar necesita. También devuelve los avisos del receptor."""
+	"""Lo que piden armar de reglas/fe.py y de reglas/ccf.py."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
 		frappe.throw(rd.error_impuestos(len(filas), None, None), FaltaDato)
@@ -274,22 +312,18 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	)
 	if error:
 		frappe.throw(error, FaltaDato)
-	(rec, avisos), retiene = receptor(inv)
+	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
 	return {
 		"identificacion": identificacion,
-		"emisor": emisor(empresa, establecimiento, punto_de_venta),
-		"receptor": rec,
-		"lineas": lineas(inv, iva),
-		"iva_incluido": bool(iva.included_in_print_rate),
-		"descuento": D(inv.base_discount_amount),
-		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
-		"porcentaje": D(inv.additional_discount_percentage),
-		"agente_retencion": retiene,
+		"emisor": datos_del_emisor,
+		"receptor": receptor(inv)[0],
+		"asociados": documentos_asociados(inv, datos_del_emisor["codActividad"]),
+		**ventas(inv, iva),
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),
 		"dias": rd.dias_de_plazo(getdate(inv.posting_date), vencimiento(inv)),
-	}, avisos
+	}
 
 
 def catalogos():

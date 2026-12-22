@@ -7376,6 +7376,50 @@
     "padre": "14-20",
     "grupo": "LA UNION SUR"
    }
+  ],
+  "Tipo de servicio medico MH": [
+   {
+    "codigo": "1",
+    "nombre": "Cirugía"
+   },
+   {
+    "codigo": "2",
+    "nombre": "Operación"
+   },
+   {
+    "codigo": "3",
+    "nombre": "Tratamiento médico"
+   },
+   {
+    "codigo": "4",
+    "nombre": "Cirugía instituto salvadoreño de Bienestar Magisterial"
+   },
+   {
+    "codigo": "5",
+    "nombre": "Operación Instituto Salvadoreño de Bienestar Magisterial"
+   },
+   {
+    "codigo": "6",
+    "nombre": "Tratamiento médico Instituto Salvadoreño de Bienestar Magisterial"
+   }
+  ],
+  "Documento asociado MH": [
+   {
+    "codigo": "1",
+    "nombre": "Emisor"
+   },
+   {
+    "codigo": "2",
+    "nombre": "Receptor"
+   },
+   {
+    "codigo": "3",
+    "nombre": "Médico (solo aplica para contribuyentes obligados a la presentación de F-958)"
+   },
+   {
+    "codigo": "4",
+    "nombre": "Transporte (solo aplica para Factura de exportación)"
+   }
   ]
  }
 }

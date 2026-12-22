@@ -11,18 +11,18 @@ from erpnext_dte_sv import bitacora, datos, lectura, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fe, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import plural
+from erpnext_dte_sv.reglas import tipos, validacion
+from erpnext_dte_sv.reglas.configuracion import titulo
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
-NUMERO_DE_MUESTRA = "DTE-01-M001P001-000000000000001"
+NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
 
 
-def identificacion_de_muestra(ambiente, fecha, hora):
+def identificacion_de_muestra(tipo, ambiente, fecha, hora):
 	return {
 		"ambiente": ambiente,
-		"numeroControl": NUMERO_DE_MUESTRA,
+		"numeroControl": NUMERO_DE_MUESTRA.format(tipo=tipo),
 		"codigoGeneracion": CODIGO_DE_MUESTRA,
 		"fecEmi": str(fecha),
 		"horEmi": hora,
@@ -30,15 +30,15 @@ def identificacion_de_muestra(ambiente, fecha, hora):
 
 
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""(documento, bytes, avisos). Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local."""
-	d, avisos = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
-	documento = fe.armar(d)
+	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local."""
+	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
+	documento = tipos.REGLAS[inv.dte_tipo_dte].armar(d)
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], lectura.total_factura(inv)))
-	return documento, contenido, avisos
+	return contenido
 
 
 def desde_copia(copia, ident):
@@ -58,7 +58,6 @@ def desde_copia(copia, ident):
 
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
-	datos.error(fe.error_tipo(inv.dte_tipo_dte, plural(inv.dte_tipo_dte)), "Facturación electrónica (MH)")
 	hoy = ahora_sv().date()
 	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
@@ -75,23 +74,30 @@ def antes_de_validar(inv):
 			lectura.D(inv.get("base_write_off_amount")),
 		)
 	)
-	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06).
-	(receptor, _), retiene = lectura.receptor(inv)
+	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06, DTE-CCF-01).
+	receptor, avisos = lectura.receptor(inv)
 	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if retencion.es_fila_de_retencion(t))
-	datos.error(fe.error_receptor(lectura.total_factura(inv) + retenido, receptor, inv.customer_name))
-	datos.error(fe.error_retencion_sin_documento(retiene, receptor, inv.customer_name))
+	datos.error(
+		tipos.REGLAS[inv.dte_tipo_dte].error_cliente(
+			{
+				"total": lectura.total_factura(inv) + retenido,
+				"receptor": receptor,
+				"retiene": lectura.cliente_retiene(inv),
+				"cliente": inv.customer_name,
+				"nit_emisor": datos.nit(inv.company),
+			}
+		)
+	)
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
-	documento, contenido, avisos = armar(
+	contenido = armar(
 		inv,
-		identificacion_de_muestra(ambiente, getdate(inv.posting_date), "00:00:00"),
+		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, getdate(inv.posting_date), "00:00:00"),
 		inv.company,
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
 	)
 	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
 	inv.flags.dte_documento_validado = contenido.decode()
-	r = documento["resumen"]
-	datos.error(fe.error_receptor(r["montoTotalOperacion"], documento["receptor"], inv.customer_name))
 	for aviso in avisos:
 		datos.aviso(aviso)
 
@@ -227,7 +233,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"envios": 0,
 				"copia_externa": None,
 				"situacion": "Pendiente de transmitir.",
-				"titulo": f"FE · Pendiente · {receptor}",
+				"titulo": titulo(inv.dte_tipo_dte, PENDIENTE, receptor),
 				"documento_validado": copia,
 				**_ajustes(inv.dte_punto_venta),
 			}

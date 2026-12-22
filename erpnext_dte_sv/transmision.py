@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.utils import cint
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, datos
+from erpnext_dte_sv import asuetos, bitacora, conexion, conservacion, datos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -29,6 +29,7 @@ from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
 
 LT = "Lote DTE"
 RUTA_RECEPCION = "/fesv/recepciondte"
@@ -167,7 +168,7 @@ def _sellar(nombre, empresa, r, filas, comunes):
 		corregir_hasta=None,
 		situacion=f"Procesado: el MH lo selló{con_obs}.",
 		**comunes,
-		**plazos_de_invalidacion(documento, comunes["fecha_procesamiento"]),
+		**plazos_de_invalidacion(empresa, documento, comunes["fecha_procesamiento"]),
 	)
 	desfase = resp.reloj_desfasado(comunes["fecha_procesamiento"], ahora_sv())
 	if desfase:
@@ -182,17 +183,19 @@ def _sellar(nombre, empresa, r, filas, comunes):
 	return h
 
 
-def plazos_de_invalidacion(documento, procesado):
+def plazos_de_invalidacion(empresa, documento, procesado):
 	"""ESP-009: los plazos para invalidar un DTE se fijan con su sello; el emisor es el del documento firmado."""
 	ident = documento.get("identificacion") or {}
 	if ident.get("tipoDte") not in ri.TIPOS or not procesado:
 		return {}
-	evento, transmitir, invalidar = ri.plazos(
-		ident["tipoDte"],
-		datetime.date.fromisoformat(ident["fecEmi"]),
-		procesado,
-		documento["emisor"].get("codActividad"),
-	)
+	tipo, fec_emi = ident["tipoDte"], datetime.date.fromisoformat(ident["fecEmi"])
+	if tipo in EN_DIAS_HABILES:
+		ultimo = asuetos.ultimo_dia(empresa, procesado.date(), asuetos.del_emisor(empresa))
+		evento, transmitir, invalidar = ri.plazos_en_dias_habiles(fec_emi, ultimo)
+	else:
+		evento, transmitir, invalidar = ri.plazos(
+			tipo, fec_emi, procesado, documento["emisor"].get("codActividad")
+		)
 	return {
 		"fecha_evento_hasta": evento,
 		"transmitir_invalidacion_hasta": transmitir,

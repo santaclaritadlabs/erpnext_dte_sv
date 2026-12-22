@@ -394,7 +394,7 @@ class TestAlValidar(PruebaFactura):
 		try:
 			si = factura(rate=113, qty=1)
 			si.insert()
-			fila = [t for t in si.taxes if t.description == retencion.ROTULO_RETENCION]
+			fila = [t for t in si.taxes if t.description == retencion.RETENCION]
 			self.assertEqual(len(fila), 1)
 			self.assertEqual(rd.r(rd.Decimal(str(fila[0].tax_amount))), rd.Decimal("-1.00"))
 			self.assertEqual(si.grand_total, 112)

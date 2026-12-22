@@ -23,18 +23,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como
-
-SOLICITUD = {
-	"motivo": "2",
-	"descripcion": "El cliente desistió de la compra antes de la entrega",
-	"solicita_nombre": "María López",
-	"solicita_tipo": "13",
-	"solicita_numero": "012345678",
-	"realiza_nombre": "Ana Pérez",
-	"realiza_tipo": "13",
-	"realiza_numero": "023456789",
-}
+from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, PruebaFactura, avisos, como
 
 
 def usuario_contable(correo="contable.dte@example.com", roles=("Administrador DTE", "Accounts Manager")):
@@ -332,8 +321,9 @@ class TestInvalidacion(PruebaFactura):
 	def test_formato_del_mh_muestra_la_invalidacion(self):
 		grupos = dict(impresion.valores(EMPRESA))
 		filas = dict(grupos["Invalidación"])
-		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01")
+		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01, 03")
 		self.assertIn("47721", filas["Plazos del tipo 01"])
+		self.assertIn("día hábil número 10", filas["Plazos del tipo 03"])
 		self.assertIn(ri.ESQUEMA, " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"]))
 		self.assertIn(ri.RUTA, json.dumps(grupos, default=str))
 

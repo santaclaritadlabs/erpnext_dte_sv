@@ -49,10 +49,9 @@ def test_confirmaciones():
 
 
 def test_tipos_del_emisor_y_del_punto_de_venta():
-	assert c.error_tipo_no_soportado("01") is None
+	assert c.error_tipo_no_soportado("01") is None and c.error_tipo_no_soportado("03") is None
 	assert (
-		c.error_tipo_no_soportado("03")
-		== "Esta versión del conector todavía no emite comprobantes de crédito fiscal."
+		c.error_tipo_no_soportado("99") == "Esta versión del conector todavía no emite documentos de tipo 99."
 	)
 	assert c.error_tipo_repetido(["01", "03"]) is None
 	assert c.error_tipo_repetido(["01", "03", "01"]) == "El tipo de DTE 01 está repetido en Tipos de DTE."
@@ -73,8 +72,10 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.sale_de("01", SI, c.VENTA) and c.sale_de("01", PI, c.VENTA)
 	assert not c.sale_de("01", SI, None)  # una devolución o la factura consolidada
 	assert not c.sale_de("01", "Delivery Note", c.VENTA)
-	assert not c.sale_de("03", SI, c.VENTA)  # tipo que esta versión todavía no emite
-	assert c.documentos_por_tipo() == {"01": ["factura de venta", "factura de punto de venta"]}
+	assert c.sale_de("03", SI, c.VENTA) and c.sale_de("03", PI, c.VENTA)
+	assert not c.sale_de("99", SI, c.VENTA)  # tipo que esta versión no emite
+	ventas = ["factura de venta", "factura de punto de venta"]
+	assert c.documentos_por_tipo() == {"01": ventas, "03": ventas}
 	assert c.tipos_del_punto_de_venta(["01", "03"], []) == ["01", "03"]
 	assert c.tipos_del_punto_de_venta(["01", "03"], ["03"]) == ["03"]
 	assert c.tipos_del_punto_de_venta(["01"], ["03"]) == []  # el emisor ya no lo tiene
@@ -309,3 +310,17 @@ def test_nit_de_empresa_que_emitio():
 		"DTE-EMISOR-06: La empresa Empresa X ya emitió DTE con "
 		"el NIT 0614-010190-101-1. El NIT de una empresa no cambia; si es otra empresa, créala aparte."
 	)
+
+
+def test_titulo_del_dte():
+	assert c.titulo("03", "DTE-03-M001P001-000000000000001", "Distribuidora El Sol") == (
+		"CCFE · DTE-03-M001P001-000000000000001 · Distribuidora El Sol"
+	)
+	assert len(c.titulo("03", "N", "x" * 200)) == 140
+
+
+def test_todo_tipo_soportado_tiene_su_version_y_sus_nombres():
+	for tipo in c.TIPOS_SOPORTADOS:
+		assert tipo in c.VERSIONES and tipo in c.NOMBRES and tipo in c.SIGLAS
+		assert not c.plural(tipo).startswith("documentos de tipo")
+		assert any(tipo in de for de, _, _ in c.NO_SE_HACE)

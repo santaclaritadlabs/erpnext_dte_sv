@@ -1,21 +1,29 @@
-"""Retención de IVA del 1 % (RF-031): la fila que el conector pone en la factura, con la misma regla del JSON."""
+"""Retención y percepción de IVA del 1 % (RF-031): las filas que el conector pone en los impuestos de la factura, con las
+mismas reglas del JSON."""
 
 import frappe
 
 from erpnext_dte_sv import datos, lectura
+from erpnext_dte_sv.reglas import ccf, tipos
 from erpnext_dte_sv.reglas import documento as rd
 
-ROTULO_RETENCION = "Retención IVA 1 % (art. 162 CT)"
+RETENCION = "Retención IVA 1 % (art. 162 CT)"
+PERCEPCION = "Percepción IVA 1 % (art. 163 CT)"
+# La cuenta del Emisor DTE en que va cada fila.
+CUENTAS = {RETENCION: "cuenta_iva_retenido", PERCEPCION: "cuenta_iva_percibido"}
 
 
 def es_fila_de_retencion(t):
-	return t.charge_type == "Actual" and t.description == ROTULO_RETENCION
+	return t.charge_type == "Actual" and t.description == RETENCION
 
 
-def poner_retencion(inv):
-	"""Fila de retención del 1 % (RF-031): la pone, cambia o quita el conector al guardar, con la misma regla pura
-	del JSON, y ERPNext recalcula los totales con la fila ya puesta. No se toca en una factura ya registrada; sí en una
-	que llega validada en un solo paso por la API (nueva con docstatus 1)."""
+def _es_del_conector(t):
+	return t.charge_type == "Actual" and t.description in CUENTAS
+
+
+def poner_filas(inv):
+	"""Las pone, cambia o quita el conector al guardar, y ERPNext recalcula los totales con ellas ya puestas. No se tocan
+	en una factura ya registrada; sí en una que llega validada en un solo paso por la API (nueva con docstatus 1)."""
 	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	if not inv.get("taxes"):
@@ -23,61 +31,77 @@ def poner_retencion(inv):
 		inv.set_taxes()
 		if inv.get("taxes"):
 			inv.calculate_taxes_and_totals()
-	monto = retencion_calculada(inv)
-	actuales = [t for t in inv.taxes if es_fila_de_retencion(t)]
-	if monto and actuales and len(actuales) == 1 and lectura.D(actuales[0].tax_amount) == -monto:
+	montos = _montos(inv)
+	actuales = [t for t in inv.taxes if _es_del_conector(t)]
+	if [(t.description, lectura.D(t.tax_amount)) for t in actuales] == list(montos.items()):
 		return
 	for t in actuales:
 		inv.remove(t)
-	if monto:
-		cuenta = frappe.db.get_value("Emisor DTE", inv.company, "cuenta_iva_retenido")
-		if not cuenta:
-			frappe.throw(rd.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
+	for rotulo, monto in montos.items():
 		inv.append(
 			"taxes",
 			{
 				"charge_type": "Actual",
-				"account_head": cuenta,
-				"description": ROTULO_RETENCION,
-				"tax_amount": -monto,
+				"account_head": _cuenta(inv.company, rotulo),
+				"description": rotulo,
+				"tax_amount": monto,
 				"cost_center": inv.get("cost_center")
 				or frappe.get_cached_value("Company", inv.company, "cost_center"),
 			},
 		)
-	if monto or actuales:
-		inv.calculate_taxes_and_totals()
+	inv.calculate_taxes_and_totals()
 
 
-def retencion_calculada(inv):
-	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no retiene."""
-	if not (inv.customer and lectura.cliente_retiene(inv)):
-		return rd.CERO
+def _montos(inv):
+	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta y la percepción suma."""
 	filas = lectura.filas_de_iva(inv)
-	if len(filas) != 1:
-		return rd.CERO
-	resumen = rd.calcular(
-		lectura.lineas(inv, filas[0]),
-		bool(filas[0].included_in_print_rate),
-		lectura.D(inv.base_discount_amount),
-		inv.apply_discount_on == "Grand Total",
-		lectura.D(inv.additional_discount_percentage),
-	)[1]
-	return rd.retencion(resumen, retiene=True)
+	if not (inv.customer and inv.dte_tipo_dte in tipos.REGLAS and len(filas) == 1):
+		return {}
+	d = lectura.ventas(inv, filas[0])
+	if not (d["agente_retencion"] or d["percibe"]):
+		return {}
+	resumen = tipos.REGLAS[inv.dte_tipo_dte].calcular(d)[1]
+	montos = {RETENCION: -resumen["ivaRete"], PERCEPCION: resumen.get("ivaPerci")}
+	return {rotulo: monto for rotulo, monto in montos.items() if monto}
+
+
+def _cuenta(empresa, rotulo):
+	cuenta = frappe.db.get_value("Emisor DTE", empresa, CUENTAS[rotulo])
+	if cuenta:
+		return cuenta
+	if rotulo == PERCEPCION:
+		_avisar_sin_cuenta(empresa)
+		datos.fallar(ccf.SIN_CUENTA_DE_PERCEPCION, ccf.CCF_02, titulo="Facturación electrónica (MH)")
+	frappe.throw(rd.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
+
+
+def _avisar_sin_cuenta(empresa):
+	"""DTE-CCF-02 con copia a los técnicos, después de que el guardado se deshace. Hace commit entonces."""
+
+	def avisar():
+		asunto = f"[{ccf.CCF_02}] Falta la cuenta de IVA percibido de {empresa}"
+		datos.avisar(datos.tecnicos(), asunto, ccf.SIN_CUENTA_DE_PERCEPCION, "Emisor DTE", empresa)
+		frappe.db.commit()
+
+	frappe.db.after_rollback.add(avisar)
 
 
 @frappe.whitelist()
-def retencion_propuesta(doc):
-	"""Para el formulario y la pantalla de caja: la misma regla del servidor, sin guardar."""
+def filas_propuestas(doc):
+	"""Para el formulario y la pantalla de caja: la misma regla del servidor, sin guardar. Devuelve los rótulos de las filas
+	del conector y las que le tocan a la factura."""
 	inv = frappe.get_doc(frappe.parse_json(doc))
 	frappe.has_permission(inv.doctype, "write" if not inv.is_new() else "create", throw=True)
 	if not datos.aplica(inv):
-		return 0
+		return None
 	inv.run_method("set_missing_values")
 	inv.calculate_taxes_and_totals()
-	poner_retencion(inv)
-	fila = next((t for t in inv.taxes if es_fila_de_retencion(t)), None)
+	poner_filas(inv)
 	return {
-		"monto": float(-lectura.D(fila.tax_amount)) if fila else 0,
-		"cuenta": fila.account_head if fila else None,
-		"rotulo": ROTULO_RETENCION,
+		"rotulos": list(CUENTAS),
+		"filas": [
+			{"description": t.description, "account_head": t.account_head, "tax_amount": t.tax_amount}
+			for t in inv.taxes
+			if _es_del_conector(t)
+		],
 	}
