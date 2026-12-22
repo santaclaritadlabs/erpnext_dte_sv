@@ -53,14 +53,19 @@
 		aviso_sellado(r.factura, dte.name, !dte.correo_receptor);
 	});
 
+	// Una venta de una caja ya cerrada que el MH no aceptó: el cajero de turno llama a su encargado.
+	frappe.realtime.on("dte_venta_no_aceptada", (r) => {
+		if (frappe.get_route()[0] !== "point-of-sale") return;
+		frappe.msgprint({ indicator: "red", title: __("Venta sin corregir"), message: frappe.utils.escape_html(r.texto) });
+	});
+
 	const esperar = (doc) => {
 		setTimeout(async () => {
 			const dte = await del_documento(doc.doctype, doc.name);
 			if (!dte || LISTO.includes(dte.estado)) return;
 			if (dte.estado === "Rechazado") {
-				return frappe.msgprint({ indicator: "red", title: __("DTE rechazado"), message: __(
-					"DTE-TX-02: El MH rechazó el DTE de {0}: {1}. Ábrelo en «Ventas recientes» y corrígelo (cancelar y corregir).",
-					[doc.name, frappe.utils.escape_html(dte.descripcion_msg || "")]) });
+				return frappe.msgprint({ indicator: "red", title: __("DTE rechazado"),
+					message: frappe.utils.escape_html(dte.aviso_caja) });
 			}
 			frappe.msgprint({ indicator: "orange", title: __("DTE sin sello todavía"), message: __(
 				"El DTE de {0} todavía no tiene sello. La venta quedó registrada. Atiende al siguiente cliente; cuando " +

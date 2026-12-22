@@ -97,6 +97,7 @@ const dte_eventos = {
 	refresh(frm) {
 		dte_proponer(frm);
 		dte_botones(frm);
+		erpnext_dte_sv.seccion_caja(frm);
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
 	return_against: (frm) => dte_proponer(frm),

@@ -257,6 +257,19 @@ def _del_original(doc):
 	}
 
 
+def _marcas_de_correccion(doc):
+	"""«Corrige a» y la marca de su devolución solo las pone «Corregir venta de caja cerrada»: quien crea el documento a
+	mano o por la API no las trae. Al enmendar una venta corregida se conservan las de la anterior."""
+	if doc.flags.dte_correccion:
+		return
+	campos = ("dte_corrige_a", "dte_correccion_no_aceptada")
+	anterior = (
+		doc.get("amended_from") and frappe.db.get_value(doc.doctype, doc.amended_from, campos, as_dict=True)
+	) or {}
+	for campo in campos:
+		doc.set(campo, anterior.get(campo))
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	if doc.is_new():
@@ -270,6 +283,7 @@ def validar_documento(doc, method=None):
 			"dte_valor_ajustado",
 		):
 			doc.set(campo, None)
+		_marcas_de_correccion(doc)
 	if not datos.aplica(doc):
 		return
 	if doc.customer and doc.has_value_changed("customer"):
@@ -334,6 +348,10 @@ def validar_documento(doc, method=None):
 			est.get("codigo_mh"),
 		)
 	)
+	if (
+		doc.flags.dte_correccion
+	):  # conserva el punto de venta del DTE rechazado, aunque se corrija en otra caja
+		return
 	del_perfil = datos.punto_de_venta_del_perfil(doc.get("pos_profile"))
 	datos.error(
 		factura.error_punto_de_venta_de_la_caja(

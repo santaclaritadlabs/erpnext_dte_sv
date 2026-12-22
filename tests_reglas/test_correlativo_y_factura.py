@@ -76,6 +76,7 @@ def test_sujeta_y_aplica():
 	assert fa.ajustes("06", "Sales Invoice") == fa.ajustes("18", "Sales Invoice") == []
 	assert fa.corresponde("18", fa.DEVOLUCION, "01") and not fa.corresponde("18", fa.DEVOLUCION, "03")
 	assert not fa.corresponde("05", fa.DEVOLUCION, "01") and not fa.corresponde("05", fa.DEVOLUCION, None)
+	assert fa.SIN_DTE == ("is_consolidated", "dte_correccion_no_aceptada")
 	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
 	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)
 	assert not fa.sujeta(1, "Sales Invoice", None)

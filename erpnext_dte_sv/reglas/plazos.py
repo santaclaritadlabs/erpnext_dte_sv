@@ -32,10 +32,15 @@ def mas_meses(fecha, meses):
 	return datetime.date(ano, mes, min(fecha.day, calendar.monthrange(ano, mes)[1]))
 
 
+def mes(fecha):
+	"""«abril»."""
+	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+	return meses[fecha.month - 1]
+
+
 def periodo(fecha):
 	"""«abril de 2026»."""
-	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
-	return f"{meses[fecha.month - 1]} de {fecha.year}"
+	return f"{mes(fecha)} de {fecha.year}"
 
 
 def mes_siguiente(fecha):
