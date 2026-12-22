@@ -33,7 +33,7 @@ erpnext_dte_sv.seccion_invalidacion = async function (frm, doctype, name, grupo)
 function inv_personas(d) {
 	return [
 		{ fieldtype: "Section Break", label: __("Quién la solicita"),
-			description: __("Quién pidió la invalidación. Si fue el cliente en persona, sus datos; si fue alguien en nombre del cliente (por ejemplo, su encargado de compras), los de esa persona; si tu empresa encontró el error, los de quien lo pidió dentro de tu empresa (por ejemplo, el contador).") },
+			description: __("Quién pidió la invalidación. Si fue quien recibió el DTE, sus datos; si fue alguien en su nombre (por ejemplo, su encargado de compras), los de esa persona; si tu empresa encontró el error, los de quien lo pidió dentro de tu empresa (por ejemplo, el contador).") },
 		{ fieldname: "solicita_nombre", fieldtype: "Data", label: __("Nombre"), reqd: 1, length: 100, default: d.solicita?.nombre },
 		{ fieldtype: "Column Break" },
 		{ fieldname: "solicita_tipo", fieldtype: "Link", options: INV_TIPO_DOC, label: __("Tipo de documento"), reqd: 1,
@@ -53,10 +53,11 @@ function inv_personas(d) {
 // El cuadro «Invalidar DTE»: motivo, descripción, reemplazo (crear o elegir), quién solicita y quién realiza.
 erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 	const d = await frappe.xcall(`${INV}.datos_del_cuadro`, { nombre });
+	const contraparte = frappe.utils.to_title_case(__(d.contraparte));
 	const resumen = [
 		d.numero_control ? [__("Número de control"), d.numero_control] : [__("Código de generación"), d.codigo_generacion],
 		[__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
-		[__("Cliente"), d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
+		[contraparte, d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
 		[__("Invalidar hasta"), inv_fecha_hora(d.invalidar_hasta)],
 	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("");
 	const motivos_con_reemplazo = JSON.stringify(d.con_reemplazo);
@@ -71,14 +72,14 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 				onchange: () => cuadro.refresh_dependency(),
 				description: d.ayuda_de_motivos },
 			{ fieldname: "descripcion", fieldtype: "Small Text", label: __("Descripción"), reqd: 1, length: 200,
-				description: __("Qué dato está mal o qué pasó. Ejemplo: El nombre del cliente es Juana Pérez, no Juan Pérez. El MH lo lee en el evento.") },
+				description: __("Qué dato está mal o qué pasó. Ejemplo: El nombre es Juana Pérez, no Juan Pérez. El MH lo lee en el evento.") },
 			{ fieldtype: "Section Break", label: __("Factura de reemplazo"), depends_on: con_reemplazo },
 			{ fieldname: "reemplazo_modo", fieldtype: "Select", label: __("Reemplazo"), default: "crear",
 				options: [{ value: "crear", label: __("Crear la factura de reemplazo") },
 					{ value: "elegir", label: __("Elegir una factura ya emitida") }],
-				description: __("La factura correcta de esta venta. Con \"Crear\", el conector abre una copia de esta factura para que la corrijas y la valides; la invalidación sale sola cuando la nueva tenga sello."),
+				description: __("La factura correcta de esta operación. Con \"Crear\", el conector abre una copia de esta factura para que la corrijas y la valides; la invalidación sale sola cuando la nueva tenga sello."),
 				onchange: () => cargar() },
-			{ fieldname: "otros_clientes", fieldtype: "Check", label: __("Mostrar facturas de otros clientes"),
+			{ fieldname: "otros_clientes", fieldtype: "Check", label: __("Mostrar facturas de cualquier {0}", [__(d.contraparte)]),
 				depends_on: elegir, onchange: () => cargar() },
 			{ fieldname: "reemplazo", fieldtype: "Select", label: __("Factura de reemplazo"), depends_on: elegir,
 				mandatory_depends_on: elegir, onchange: () => comparar() },
@@ -117,7 +118,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 	function comparar() {
 		const b = lista.find((f) => f.value === cuadro.get_value("reemplazo"));
 		const html = !b ? "" : [
-			[__("Cliente"), d.cliente, b.cliente],
+			[contraparte, d.cliente, b.cliente],
 			[__("Fecha"), frappe.datetime.str_to_user(d.fecha), frappe.datetime.str_to_user(b.fecha)],
 			[__("Total"), format_currency(d.total), format_currency(b.total)],
 		].map(([a, x, y]) => `<div>${inv_esc(a)}: ${inv_esc(x)} → <b>${inv_esc(y)}</b>${x !== y ? ` <span class="text-warning">${inv_esc(__("distinto"))}</span>` : ""}</div>`).join("");

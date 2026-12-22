@@ -157,7 +157,7 @@ def salidas():
 		"error_receptor": fe.error_receptor(D("25000.5"), {}, "Cliente X"),
 		"error_agente": fe.error_retencion_sin_documento(True, {}, "Cliente X"),
 		"pagos": [
-			rd.error_pagos(c, D(100), D(s_), dias, D(aj))
+			rd.error_ajuste(D(aj)) or rd.error_pagos(c, D(100), D(s_), dias)
 			for c, s_, dias, aj in (
 				("1", 0, 0, "0.5"),
 				("1", "0.5", 30, 0),

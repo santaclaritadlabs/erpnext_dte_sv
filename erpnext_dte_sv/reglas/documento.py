@@ -282,6 +282,13 @@ def receptor(c):
 	}, avisos
 
 
+def datos_que_faltan(faltan):
+	"""(«falta su NIT» o «faltan su NIT y su NRC», «Llénalo» o «Llénalos»), para el mensaje de cada tipo."""
+	varios = len(faltan) > 1
+	lista = " y ".join(filter(None, (", ".join(faltan[:-1]), faltan[-1])))
+	return f"{'faltan' if varios else 'falta'} {lista}", "Llénalos" if varios else "Llénalo"
+
+
 def receptor_con_documento(c):
 	"""El receptor de un DTE con su tipo y número de documento. El del crédito fiscal lleva solo «nit», y quien tiene NRC
 	se identifica con su NIT (NCT Anexo II, campo 38)."""
@@ -409,33 +416,41 @@ def receptor_de(documento):
 	return documento["documento" if "documento" in documento else "receptor"]
 
 
-def armar(d, fijos, cuerpo, resumen):
-	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
-	emisor, receptor, relacionados, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
-	retención y su percepción."""
-	resumen["totalPagar"] = (
-		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
-	)
+def cerrar_resumen(d, resumen):
+	"""Total en letras, condición y pagos de un resumen que ya tiene su totalPagar. d: condicion, cobros, saldo y dias."""
 	resumen["totalLetras"] = total_en_letras(resumen["totalPagar"])
 	resumen["condicionOperacion"] = int(d["condicion"])
 	resumen["pagos"] = pagos(d["condicion"], d.get("cobros", []), d.get("saldo", CERO), d.get("dias"))
-	ident = d["identificacion"]
+
+
+def identificacion(ident, fijo):
+	"""La sección identificacion. ident: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi}; fijo: {campo: valor}."""
+	return {
+		"version": fijo["version"],
+		"ambiente": ident["ambiente"],
+		"tipoDte": fijo["tipoDte"],
+		"numeroControl": ident["numeroControl"],
+		"codigoGeneracion": ident["codigoGeneracion"],
+		"tipoModelo": fijo["tipoModelo"],
+		"tipoOperacion": fijo["tipoOperacion"],
+		"tipoContingencia": fijo["tipoContingencia"],
+		"motivoContin": fijo["motivoContin"],
+		"fecEmi": ident["fecEmi"],
+		"horEmi": ident["horEmi"],
+		"tipoMoneda": fijo["tipoMoneda"],
+	}
+
+
+def armar(d, fijos, cuerpo, resumen):
+	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados, asociados y lo que pide
+	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con su retención y su percepción."""
+	resumen["totalPagar"] = (
+		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
+	)
+	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
 	return {
-		"identificacion": {
-			"version": fijo["version"],
-			"ambiente": ident["ambiente"],
-			"tipoDte": fijo["tipoDte"],
-			"numeroControl": ident["numeroControl"],
-			"codigoGeneracion": ident["codigoGeneracion"],
-			"tipoModelo": fijo["tipoModelo"],
-			"tipoOperacion": fijo["tipoOperacion"],
-			"tipoContingencia": fijo["tipoContingencia"],
-			"motivoContin": fijo["motivoContin"],
-			"fecEmi": ident["fecEmi"],
-			"horEmi": ident["horEmi"],
-			"tipoMoneda": fijo["tipoMoneda"],
-		},
+		"identificacion": identificacion(d["identificacion"], fijo),
 		"documentoRelacionado": d.get("relacionados"),
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
@@ -481,17 +496,34 @@ def leer(contenido):
 # --- Revisiones al validar la factura (mensajes DTE-FE, DTE-FECHA y DTE-JSON) ---
 
 
+# Cómo se nombra lo que se paga: una venta se cobra y una compra se paga.
+COBRO = {
+	"operacion": "venta",
+	"nombre": "cobro",
+	"pendiente": "por cobrar",
+	"hecho": "cobraron",
+	"todo": "cobró",
+}
+PAGO = {
+	"operacion": "compra",
+	"nombre": "pago",
+	"pendiente": "por pagar",
+	"hecho": "pagaron",
+	"todo": "pagó",
+}
+
+
 def fecha_sv(fecha):
 	return fecha.strftime("%d/%m/%Y")
 
 
-def error_fecha(fecha, hoy):
+def error_fecha(fecha, hoy, palabras=COBRO):
 	"""DTE-FECHA-01: el DTE se emite con la fecha del día (RF-170)."""
 	if fecha == hoy:
 		return None
 	return (
 		f"DTE-FECHA-01: La factura tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
-		f"transmite (hoy, {fecha_sv(hoy)}). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se "
+		f"transmite (hoy, {fecha_sv(hoy)}). Cambia la fecha de la factura a hoy. Si la {palabras['operacion']} ocurrió otro día y no se "
 		"documentó, consulta con tu contador cómo regularizarla."
 	)
 
@@ -502,29 +534,35 @@ def error_moneda(empresa, moneda):
 	return f"DTE-FE-02: La empresa {empresa} lleva su contabilidad en {moneda}. El MH solo acepta documentos en dólares (USD)."
 
 
-def error_pagos(condicion, total, saldo, dias, ajuste):
-	"""DTE-FE-04, 05, 07 y 08: la condición tiene que coincidir con lo cobrado y el plazo caber en el MH."""
-	if ajuste:
-		return (
-			f"DTE-FE-07: Esta factura tiene un ajuste (write-off) de USD {miles(ajuste)}. El MH no tiene una forma de "
-			"pago para ajustes: quita el ajuste y registra el cobro completo, o deja ese monto por cobrar."
-		)
+def error_ajuste(ajuste, palabras=COBRO):
+	"""DTE-FE-07: el MH no tiene una forma de pago para lo que ERPNext da de baja (write-off)."""
+	if not ajuste:
+		return None
+	return (
+		f"DTE-FE-07: Esta factura tiene un ajuste (write-off) de USD {miles(ajuste)}. El MH no tiene una forma de "
+		f"pago para ajustes: quita el ajuste y registra el {palabras['nombre']} completo, o deja ese monto "
+		f"{palabras['pendiente']}."
+	)
+
+
+def error_pagos(condicion, total, saldo, dias, palabras=COBRO):
+	"""DTE-FE-04, 05 y 08: la condición tiene que coincidir con lo cobrado o pagado y el plazo caber en el MH."""
 	if condicion == CONTADO and saldo > 0:
 		return (
-			f"DTE-FE-05: La condición es Contado, pero quedan USD {miles(saldo)} por cobrar. Cámbiala a Otro (cobro "
-			"parcial) o registra el pago completo."
+			f"DTE-FE-05: La condición es Contado, pero quedan USD {miles(saldo)} {palabras['pendiente']}. Cámbiala a Otro "
+			f"({palabras['nombre']} parcial) o registra el pago completo."
 		)
 	if condicion == CREDITO and saldo < total:
 		return (
-			f"DTE-FE-05: La condición es A crédito, pero ya se cobraron USD {miles(total - saldo)}. Cámbiala a Otro "
-			"(cobro parcial) o a Contado si se cobró todo."
+			f"DTE-FE-05: La condición es A crédito, pero ya se {palabras['hecho']} USD {miles(total - saldo)}. Cámbiala a "
+			f"Otro ({palabras['nombre']} parcial) o a Contado si se {palabras['todo']} todo."
 		)
 	if condicion == OTRO and saldo <= 0:
-		return "DTE-FE-05: La condición es Otro, pero no queda nada por cobrar. Cámbiala a Contado."
+		return f"DTE-FE-05: La condición es Otro, pero no queda nada {palabras['pendiente']}. Cámbiala a Contado."
 	if saldo > 0 and dias <= 0:
 		return (
-			f"DTE-FE-04: Esta factura queda con USD {miles(saldo)} por cobrar y vence hoy. El MH pide el plazo del "
-			"crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago."
+			f"DTE-FE-04: Esta factura queda con USD {miles(saldo)} {palabras['pendiente']} y vence hoy. El MH pide el "
+			"plazo del crédito en días: pon una fecha de vencimiento posterior a hoy o elige unos términos de pago."
 		)
 	if saldo > 0 and dias > MAX_DIAS:
 		return (

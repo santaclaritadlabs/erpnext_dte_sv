@@ -259,17 +259,13 @@ def test_pagos_y_credito():
 
 def test_item():
 	i = rd._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
-	it = rg.item(i, nombres)
+	it = rg.item(i, nombres, rg.MONTOS)
 	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "Unidad", "A1")
-	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == (
-		"75.3333",
-		"0.00",
-		"113.00",
-		"0.00",
-	)
+	assert (it["precio"], it["descuento"]) == ("75.3333", "0.00")
+	assert it["montos"] == ["0.00", "0.00", "113.00"]
 	assert it["extras"] == []
-	assert rg.item({**i, "codigo": None, "noGravado": 2}, nombres)["codigo"] == rg.GUION
-	assert rg.item({**i, "noGravado": 2}, nombres, ["noGravado"])["extras"] == ["2.00"]
+	assert rg.item({**i, "codigo": None, "noGravado": 2}, nombres, rg.MONTOS)["codigo"] == rg.GUION
+	assert rg.item({**i, "noGravado": 2}, nombres, rg.MONTOS, ["noGravado"])["extras"] == ["2.00"]
 
 
 def test_iniciales():

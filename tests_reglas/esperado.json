@@ -286,7 +286,7 @@
  "etiquetas": {
   "cuerpoDocumento.11.ivaItem": "IVA de la línea 12",
   "emisor.direccion.zzz.yyy": "Dirección del establecimiento",
-  "receptor.nombre": "Nombre del cliente",
+  "receptor.nombre": "Nombre del cliente o proveedor",
   "resumen.totalPagar": "Total a pagar",
   "zzz": null
  },
@@ -823,7 +823,7 @@
    "tipo": "01 · Factura",
    "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
   },
-  "pago_sin_asignar": "Al cancelar la factura SINV-1, ERPNext desenlazó $1,234.50 cobrados, que quedan como anticipo del cliente. Una persona con permisos de contabilidad los asigna a la factura de reemplazo SINV-2 con «Payment Reconciliation». El conector no mueve pagos.",
+  "pago_sin_asignar": "Al cancelar la factura SINV-1, ERPNext desenlazó sus pagos por $1,234.50, que quedan como anticipo sin asignar. Una persona con permisos de contabilidad los asigna a la factura de reemplazo SINV-2 con «Payment Reconciliation». El conector no mueve pagos.",
   "periodo": "diciembre de 2026",
   "por_que_no": [
    "DTE-INV-01: Para invalidar necesitas el rol Administrador DTE o System Manager.",
@@ -884,7 +884,7 @@
   "bit_02": "DTE-BIT-02: El resumen diario de integridad de EMPRESA del 18/12/2026 no se pudo enviar en todo el día (eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee). Revise la cuenta de correo de salida de la empresa.",
   "caja_05": "DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: A, B. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a registrarla. Después cierra la caja.",
   "cancelar": {
-   "Contingencia": "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. No se cancela: cuando tenga sello del MH, se invalida.",
+   "Contingencia": "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y ya se entregó. No se cancela: cuando tenga sello del MH, se invalida.",
    "Descartado": null,
    "Invalidado": null,
    "Pendiente": null,
@@ -960,11 +960,13 @@
     "codigo": "G-1",
     "descripcion": "Artículo",
     "descuento": "13.00",
-    "exenta": "0.00",
     "extras": [],
-    "gravada": "226.00",
+    "montos": [
+     "0.00",
+     "0.00",
+     "226.00"
+    ],
     "n": 1,
-    "no_sujeta": "0.00",
     "precio": "112.47058824",
     "unidad": "Unidad"
    },
@@ -973,11 +975,13 @@
     "codigo": "A1",
     "descripcion": "Libro de texto",
     "descuento": "0.00",
-    "exenta": "50.00",
     "extras": [],
-    "gravada": "0.00",
+    "montos": [
+     "0.00",
+     "50.00",
+     "0.00"
+    ],
     "n": 2,
-    "no_sujeta": "0.00",
     "precio": "50.00",
     "unidad": "Unidad"
    },
@@ -986,16 +990,23 @@
     "codigo": "A1",
     "descripcion": "Artículo",
     "descuento": "0.00",
-    "exenta": "0.00",
     "extras": [],
-    "gravada": "0.00",
+    "montos": [
+     "50.00",
+     "0.00",
+     "0.00"
+    ],
     "n": 3,
-    "no_sujeta": "50.00",
     "precio": "50.00",
     "unidad": "99"
    }
   ],
   "letras": "TRESCIENTOS CUATRO 12/100 USD",
+  "montos": [
+   "Ventas no sujetas",
+   "Ventas exentas",
+   "Ventas gravadas"
+  ],
   "numero_control": "DTE-01-M001P001-000000000000001",
   "pagos": [
    {
@@ -1158,18 +1169,25 @@
     "codigo": "A1",
     "descripcion": "Artículo",
     "descuento": "0.00",
-    "exenta": "0.00",
     "extras": [
      "2.00"
     ],
-    "gravada": "113.00",
+    "montos": [
+     "0.00",
+     "0.00",
+     "113.00"
+    ],
     "n": 1,
-    "no_sujeta": "0.00",
     "precio": "113.00",
     "unidad": "Unidad"
    }
   ],
   "letras": "CIENTO TRECE 00/100 USD",
+  "montos": [
+   "Ventas no sujetas",
+   "Ventas exentas",
+   "Ventas gravadas"
+  ],
   "numero_control": "DTE-01-M001P001-000000000000001",
   "pagos": [
    {
@@ -1243,7 +1261,7 @@
    [
     [
      "[receptor.numDocumento] MAL",
-     "Número de documento del cliente (identificación fiscal)",
+     "Número de documento del cliente o proveedor (identificación fiscal)",
      "Un dato no tiene el formato o la combinación que pide el MH. Revisa el campo que indica el mensaje."
     ],
     [
@@ -1355,7 +1373,7 @@
   ],
   [
    "cuerpoDocumento.0.precioUni",
-   "cantidad × precio − descuento no da la venta de la línea"
+   "cantidad × precio − descuento no da el monto de la línea"
   ],
   [
    "resumen.totalNoSuj",

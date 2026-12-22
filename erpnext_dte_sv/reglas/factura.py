@@ -3,6 +3,7 @@ propuestos y validaciones."""
 
 from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.configuracion import (
+	COMPRA,
 	CREDITO_FISCAL,
 	DEBITO,
 	DEVOLUCION,
@@ -38,18 +39,22 @@ AJUSTE = {
 }
 
 
-def condicion(*, es_devolucion, es_nota_de_debito, sin_dte):
+def condicion(*, es_devolucion, es_nota_de_debito, es_compra, sin_dte):
 	"""La condición del documento en ORIGENES. None si no da un DTE (SIN_DTE)."""
 	if sin_dte:
 		return None
 	if es_devolucion:
 		return DEVOLUCION
+	if es_compra:
+		return COMPRA
 	return DEBITO if es_nota_de_debito else VENTA
 
 
-def corresponde(tipo, condicion_, tipo_del_original):
-	"""Si el tipo es uno que ese documento puede emitir: una venta, el que elija la persona; una devolución o una nota
-	de débito, solo el que fija su factura original."""
+def corresponde(tipo, condicion_, tipo_del_original, del_proveedor=()):
+	"""Si el tipo es uno que ese documento puede emitir: una venta, el que elija la persona; una compra, los de su proveedor
+	(proveedores.tipos_de_la_compra); una devolución o una nota de débito, solo el que fija su factura original."""
+	if condicion_ == COMPRA:
+		return tipo in del_proveedor
 	return condicion_ == VENTA or tipo == AJUSTE.get((tipo_del_original, condicion_))
 
 
@@ -72,8 +77,11 @@ def aplica(sujeta, habilitados):
 	return bool(sujeta) and bool(habilitados)
 
 
-def tipo_propuesto(habitual, habilitados):
-	"""El habitual del cliente; si no tiene, factura. Vacío si el propuesto no está habilitado."""
+def tipo_propuesto(habitual, habilitados, *, es_compra=False):
+	"""En una venta, el habitual del cliente; si no tiene, factura; vacío si el propuesto no está habilitado. En una compra, el
+	primero de los que admite."""
+	if es_compra:
+		return next(iter(habilitados), "")
 	propuesto = habitual or FACTURA
 	return propuesto if propuesto in habilitados else ""
 
@@ -136,7 +144,7 @@ def error_al_cancelar(estado_del_dte):
 	return {
 		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la "
 		"respuesta o pide a un administrador DTE que lo consulte en el MH.",
-		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. "
+		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y ya se entregó. "
 		"No se cancela: cuando tenga sello del MH, se invalida.",
 		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
 	}.get(estado_del_dte)

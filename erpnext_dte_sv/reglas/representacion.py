@@ -4,7 +4,14 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO, RETORNO
+from erpnext_dte_sv.reglas.configuracion import (
+	CREDITO_FISCAL,
+	FACTURA,
+	NOTA_CREDITO,
+	NOTA_DEBITO,
+	RETORNO,
+	SUJETO_EXCLUIDO,
+)
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
@@ -15,8 +22,16 @@ TIPOS_DTE = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
+	SUJETO_EXCLUIDO: "Factura de sujeto excluido",
 	RETORNO: "Evento de Retorno",
 }
+# Las columnas de montos del detalle: las de una venta y la de una compra a un sujeto excluido.
+MONTOS = {
+	"ventaNoSuj": "Ventas no sujetas",
+	"ventaExenta": "Ventas exentas",
+	"ventaGravada": "Ventas gravadas",
+}
+MONTOS_DE_COMPRA = {"compra": "Compras"}
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
 	"noGravado": "Cargos/abonos que no afectan la base imponible",
@@ -151,6 +166,16 @@ def resumen_del_retorno(r):
 	return filas
 
 
+def resumen_de_compra(r):
+	"""Anexo II, resumen de la FSEE: todos con la letra A."""
+	return [
+		("Total de operaciones", _monto(r["totalCompra"])),
+		("Descuento global al total de operaciones", _monto(r["descu"])),
+		("Sub total", _monto(r["subTotal"])),
+		("Retención renta", _monto(r["reteRenta"])),
+	]
+
+
 def pagos(r, nombres):
 	filas = []
 	for p in r.get("pagos") or []:
@@ -182,8 +207,8 @@ def credito(r):
 	return rd.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
 
 
-def item(i, nombres, columnas=()):
-	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle."""
+def item(i, nombres, montos, columnas=()):
+	"""montos: los campos de MONTOS o de MONTOS_DE_COMPRA; columnas: los de COLUMNAS_CON_DATO que lleva el detalle."""
 	return {
 		"n": i["numItem"],
 		"cantidad": rd.cifra(i["cantidad"]),
@@ -192,9 +217,7 @@ def item(i, nombres, columnas=()):
 		"descripcion": i["descripcion"],
 		"precio": rd.cifra(i["precioUni"], 2),
 		"descuento": _monto(i["montoDescu"]),
-		"no_sujeta": _monto(i["ventaNoSuj"]),
-		"exenta": _monto(i["ventaExenta"]),
-		"gravada": _monto(i["ventaGravada"]),
+		"montos": [_monto(i[campo]) for campo in montos],
 		"extras": [_monto(i[campo]) for campo in columnas],
 	}
 
@@ -222,7 +245,7 @@ def _receptor(rec, nombres, *, con_actividad=False):
 	if con_dato(rec.get("nrc")):
 		filas.append(("NRC", rec["nrc"], False))
 	if con_actividad:
-		filas.append(("Actividad económica", rec["descActividad"], True))
+		filas.append(("Actividad económica", rec["descActividad"] or GUION, True))
 	if con_dato(rec.get("telefono")):
 		filas.append(("Teléfono", rec["telefono"], False))
 	if con_dato(rec.get("correo")):
@@ -309,7 +332,16 @@ def modelo(archivo_dte, nombres):
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
-		"resumen": resumen(r),
+		**({"resumen": resumen(r)} if tipo != SUJETO_EXCLUIDO else _de_la_compra(r)),
+	}
+
+
+def _de_la_compra(r):
+	"""Lo propio de la factura de sujeto excluido: su esquema no tiene documentos relacionados ni ventas por cuenta de terceros."""
+	return {
+		"titulo_receptor": "Receptor (sujeto excluido)",
+		"sin_relacionados": True,
+		"resumen": resumen_de_compra(r),
 	}
 
 
@@ -343,6 +375,7 @@ def _comun(archivo_dte, nombres):
 	est_mh, pdv_mh = codigos_mh(archivo_dte)
 	cuerpo = archivo_dte["cuerpoDocumento"]
 	columnas = [campo for campo in COLUMNAS_CON_DATO if any(con_dato(i.get(campo)) for i in cuerpo)]
+	montos = MONTOS_DE_COMPRA if tipo == SUJETO_EXCLUIDO else MONTOS
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
@@ -369,7 +402,8 @@ def _comun(archivo_dte, nombres):
 			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
-		"items": [item(i, nombres, columnas) for i in cuerpo],
+		"items": [item(i, nombres, montos, columnas) for i in cuerpo],
+		"montos": list(montos.values()),
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"letras": archivo_dte["resumen"]["totalLetras"],
 		"total": _monto(archivo_dte["resumen"]["totalPagar"]),

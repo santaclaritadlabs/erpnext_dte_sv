@@ -102,6 +102,7 @@ def valores_propuestos(
 	doctype,
 	company,
 	customer=None,
+	supplier=None,
 	pos_profile=None,
 	posting_date=None,
 	due_date=None,
@@ -117,6 +118,8 @@ def valores_propuestos(
 	doc = _dict(
 		doctype=doctype,
 		company=company,
+		customer=customer,
+		supplier=supplier,
 		is_return=cint(is_return),
 		is_debit_note=cint(is_debit_note),
 		is_consolidated=cint(is_consolidated),
@@ -125,16 +128,15 @@ def valores_propuestos(
 	if not datos.aplica(doc):
 		return {"aplica": False}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
-	propuestos = _propuestos(
-		habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta
-	)
-	return {"aplica": True, "tipo_fijo": condicion != conf.VENTA, **propuestos, **_del_original(doc)}
+	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
+	return {"aplica": True, "tipo_fijo": condicion not in conf.PRIMERAS, **propuestos, **_del_original(doc)}
 
 
-def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None):
+def _propuestos(doc, habilitados, pos_profile, fechas, punto_de_venta=None):
 	"""habilitados: los tipos que el emisor emite desde este documento. fechas: (fecha del documento, vencimiento)."""
 	posting_date, due_date = fechas
-	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
+	company, contraparte = doc.company, datos.contraparte(doc)
+	habitual = contraparte and contraparte.get("dte_tipo_dte_habitual")
 	del_perfil = datos.punto_de_venta_del_perfil(pos_profile)
 	pdv = factura.punto_de_venta_propuesto(
 		del_perfil,
@@ -144,7 +146,7 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 	habilitados = conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(pdv))
 	return {
 		"habilitados": habilitados,
-		"dte_tipo_dte": factura.tipo_propuesto(habitual, habilitados),
+		"dte_tipo_dte": factura.tipo_propuesto(habitual, habilitados, es_compra=datos.es_compra(doc)),
 		"dte_punto_venta": pdv,
 		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
 		"dte_condicion_operacion": factura.condicion_propuesta(
@@ -159,9 +161,9 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 
 def _del_original(doc):
 	"""El tipo de DTE y la condición de la operación de una devolución o de una nota de débito, que fija su factura
-	original. Vacío en una venta."""
+	original. Vacío en una venta o una compra."""
 	condicion = datos.condicion(doc)
-	if condicion == conf.VENTA:
+	if condicion in conf.PRIMERAS:
 		return {}
 	return {
 		"dte_tipo_dte": factura.AJUSTE[datos.tipo_del_original(doc), condicion],
@@ -186,16 +188,14 @@ def validar_documento(doc, method=None):
 			doc.set(campo, None)
 	if not datos.aplica(doc):
 		return
-	if doc.customer and doc.has_value_changed("customer"):
-		datos.aviso(
-			formatos.aviso_tipo_de_documento(datos.persona(frappe.get_cached_doc("Customer", doc.customer)))
-		)
+	contraparte = datos.contraparte(doc)
+	if contraparte and doc.has_value_changed(conf.CONTRAPARTE[doc.doctype]):
+		datos.aviso(formatos.aviso_tipo_de_documento(datos.persona(contraparte)))
 	habilitados = datos.habilitados(doc)
 	doc.update(_del_original(doc))
 	propuestos = _propuestos(
+		doc,
 		habilitados,
-		doc.company,
-		doc.get("customer"),
 		doc.get("pos_profile"),
 		(doc.posting_date, doc.get("due_date")),
 		doc.dte_punto_venta,
@@ -203,10 +203,13 @@ def validar_documento(doc, method=None):
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	retencion.poner_filas(doc)
+	if not datos.es_compra(doc):
+		retencion.poner_filas(doc)
+	elif doc.docstatus == 0:
+		datos.aviso(lectura.aviso_de_renta(doc))
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
-		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
+		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_a_pagar(doc), lectura.saldo(doc))
 
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	est = (
@@ -277,9 +280,10 @@ def antes_de_validar_documento(doc, method=None):
 	débito, y los cuatro campos obligatorios."""
 	if not datos.sujeta(doc):
 		return
-	if datos.condicion(doc) == conf.VENTA:
+	condicion = datos.condicion(doc)
+	if condicion == conf.VENTA:
 		_revisar_caja(doc)
-	else:
+	elif condicion not in conf.PRIMERAS:
 		notas.revisar_original(doc)
 	if not datos.aplica(doc):
 		return

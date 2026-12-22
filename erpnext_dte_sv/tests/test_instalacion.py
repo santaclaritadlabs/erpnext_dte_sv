@@ -66,6 +66,7 @@ class TestInstalacion(PruebaDTE):
 			"Account",
 			"Sales Invoice",
 			"POS Invoice",
+			"Purchase Invoice",
 		):
 			pestanas = [[]]
 			for d in frappe.get_meta(dt).fields:

@@ -34,6 +34,7 @@ ACEPTADOS = {
 		"survived",
 	): 1,  # `* 101`: con dos decimales los centavos salen iguales
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
+	(P + "fse.x_calcular", "survived"): 3,  # con tasa cero, los precios con IVA y sin IVA son iguales
 	(
 		P + "respuesta.x_se_puede_reutilizar",
 		"survived",

@@ -11,8 +11,8 @@ from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import fse, tipos, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas import tipos, validacion
 from erpnext_dte_sv.reglas.configuracion import AJUSTES, NOTA_DEBITO, RETORNO, SIN_NUMERO_DE_CONTROL, titulo
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
@@ -43,7 +43,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext.
-	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
+	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_a_pagar(inv))))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -67,10 +67,10 @@ def desde_copia(copia, ident):
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
 	hoy = ahora_sv().date()
-	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
+	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy, _palabras(inv)))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
-	avisos = [] if inv.dte_tipo_dte in AJUSTES else _revisar_venta(inv)
+	avisos = _revisar_operacion(inv)
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
 		inv,
@@ -85,21 +85,36 @@ def antes_de_validar(inv):
 		datos.aviso(aviso)
 
 
-def _revisar_venta(inv):
-	"""Lo que solo se revisa en una venta: los pagos y el cliente. Una nota o un retorno los toma de su original. Devuelve los
-	avisos sobre el cliente."""
+def _palabras(inv):
+	return rd.PAGO if datos.es_compra(inv) else rd.COBRO
+
+
+def _revisar_operacion(inv):
+	"""Lo que se revisa en una venta o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original.
+	Devuelve los avisos sobre el receptor."""
+	if inv.dte_tipo_dte in AJUSTES:
+		return []
+	_revisar_pagos(inv)
+	return _revisar_compra(inv) if datos.es_compra(inv) else _revisar_cliente(inv)
+
+
+def _revisar_pagos(inv):
 	# Los pagos se revisan antes del formato: su mensaje dice qué corregir en la factura (DTE-FE-04 a 08).
+	datos.error(rd.error_ajuste(lectura.D(inv.get("base_write_off_amount")), _palabras(inv)))
 	condicion = lectura.codigo_de_condicion(inv)
 	dias = rd.dias_de_plazo(getdate(inv.posting_date), lectura.vencimiento(inv))
 	datos.error(
 		rd.error_pagos(
 			condicion,
-			lectura.total_factura(inv),
+			lectura.total_a_pagar(inv),
 			lectura.saldo(inv),
 			dias,
-			lectura.D(inv.get("base_write_off_amount")),
+			_palabras(inv),
 		)
 	)
+
+
+def _revisar_cliente(inv):
 	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06, DTE-CCF-01).
 	receptor, avisos = lectura.receptor(inv)
 	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if retencion.es_fila_de_retencion(t))
@@ -114,6 +129,19 @@ def _revisar_venta(inv):
 			}
 		)
 	)
+	return avisos
+
+
+def _revisar_compra(inv):
+	"""DTE-FSE-01 a 03: una compra a un sujeto excluido."""
+	datos.error(fse.error_iva(lectura.filas_de_iva(inv)))
+	receptor, avisos = lectura.receptor(inv)
+	datos.error(tipos.REGLAS[inv.dte_tipo_dte].error_proveedor(receptor, inv.supplier_name))
+	sin_cuenta = not frappe.db.get_value("Emisor DTE", inv.company, "cuenta_renta_retenida")
+	if sin_cuenta and lectura.renta(inv)["operacion"]:
+		datos.fallar_con_copia(
+			inv.company, fse.FSE_03, "Falta la cuenta de renta retenida", fse.SIN_CUENTA_DE_RENTA
+		)
 	return avisos
 
 
@@ -247,7 +275,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento": documento or inv.name,
 				"receptor": receptor,
 				"documento_original": _original(inv),
-				"total_pagar": abs(lectura.total_factura(inv)),
+				"total_pagar": abs(lectura.total_a_pagar(inv)),
 				"fecha_emision": getdate(inv.posting_date),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,

@@ -5,7 +5,7 @@ from erpnext_dte_sv.reglas import plazos
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
 RETENCION, SUJETO_EXCLUIDO = "07", "14"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, RETORNO: 1}
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, SUJETO_EXCLUIDO: 2, RETORNO: 1}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -13,6 +13,7 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	SUJETO_EXCLUIDO: "Factura de sujeto excluido electrónica",
 	RETORNO: "Evento de Retorno",
 }
 SIGLAS = {
@@ -40,8 +41,13 @@ PLURALES = {
 	"15": "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
-DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
-VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
+DOCUMENTOS = {
+	"Sales Invoice": "factura de venta",
+	"POS Invoice": "factura de punto de venta",
+	"Purchase Invoice": "factura de compra",
+}
+VENTA, COMPRA, DEVOLUCION, DEBITO = "venta", "compra", "devolución", "nota de débito"
+PRIMERAS = (VENTA, COMPRA)  # las condiciones de un documento que no ajusta a otro
 VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
 COMPRAS = (SUJETO_EXCLUIDO, RETENCION)  # los que documentan una compra; los emite quien compra
 # Los tipos por los que un cliente o un proveedor lleva los datos del MH: sin una empresa que los emita, no se muestran.
@@ -61,10 +67,12 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
-CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer"}
+CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer", "Purchase Invoice": "supplier"}
+NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor"}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -198,8 +206,18 @@ NO_SE_HACE = (
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
 	),
-	(VENTAS + AJUSTES, "Apéndice.", "apendice va vacío (null)."),
+	((*VENTAS, *AJUSTES, SUJETO_EXCLUIDO), "Apéndice.", "apendice va vacío (null)."),
 	(AJUSTES, "Fusiones.", "fusion va vacío (null)."),
+	(
+		(SUJETO_EXCLUIDO,),
+		"Compras a proveedores que venden desde el exterior (CT art. 161).",
+		"Solo se emite a sujetos excluidos domiciliados en El Salvador (CT art. 53), de cualquier nacionalidad.",
+	),
+	(
+		(SUJETO_EXCLUIDO,),
+		"Calcular la renta que se retiene.",
+		"reteRenta lleva la que ERPNext calculó en la compra con su «Tax Withholding Category».",
+	),
 	(
 		AJUSTES,
 		"Varios documentos relacionados en una nota o un retorno.",
@@ -248,7 +266,7 @@ def documentos_por_tipo():
 	"""{tipo de DTE: [los documentos de ERPNext de los que sale]}, para «Formato del MH»."""
 	salida = {}
 	for doctype, condicion, tipo in ORIGENES:
-		nombre = documento(doctype) if condicion == VENTA else f"{condicion} de una {documento(doctype)}"
+		nombre = documento(doctype) if condicion in PRIMERAS else f"{condicion} de una {documento(doctype)}"
 		salida.setdefault(tipo, []).append(nombre)
 	return salida
 

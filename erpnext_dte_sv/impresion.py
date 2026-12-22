@@ -15,7 +15,18 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, notas, plazos, respuesta, retorno, tipos
+from erpnext_dte_sv.reglas import (
+	archivo,
+	autenticacion,
+	ccf,
+	fe,
+	fse,
+	notas,
+	plazos,
+	respuesta,
+	retorno,
+	tipos,
+)
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -84,6 +95,12 @@ ARCHIVOS_APP = (
 		"esquemas/fe-nd-v4.json",
 	),
 	(
+		"Esquema de la Factura de Sujeto Excluido",
+		"fe-fse-v2.json",
+		conf.VERSIONES[conf.SUJETO_EXCLUIDO],
+		"esquemas/fe-fse-v2.json",
+	),
+	(
 		"Esquema del Evento de Retorno",
 		"fe-eret-v1.json",
 		conf.VERSIONES[conf.RETORNO],
@@ -115,7 +132,7 @@ def _anterior():
 def lleva_leyenda(doc):
 	if not doc or doc.get("doctype") not in conf.DOCTYPES_DE_ORIGEN:
 		return False
-	return bool(datos.aplica(doc))
+	return bool(doc.get("dte") or datos.aplica(doc))
 
 
 def pdf_body_html(template, args, **kwargs):
@@ -190,6 +207,11 @@ def valores(empresa=None):
 					"Percepción de IVA 1 %",
 					f"solo en el crédito fiscal, sobre los bienes (nunca los servicios) y desde una base de USD "
 					f"{ccf.UMBRAL_PERCEPCION} sin IVA, si la empresa es gran contribuyente y el cliente no",
+				),
+				(
+					f"Retención de renta {fse.TASA_RENTA:.0%}",
+					"solo en la factura de sujeto excluido: la que ERPNext calculó en la compra. El conector advierte, sin bloquear, si no "
+					f"es ese porcentaje de los ítems de tipo {' y '.join(fse.CON_RENTA)} de una persona natural (CT art. 156)",
 				),
 				(
 					"Retención y percepción en una nota o un retorno",

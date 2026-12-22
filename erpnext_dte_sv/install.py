@@ -8,12 +8,37 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 
 from erpnext_dte_sv import __version__, bitacora, datos
 from erpnext_dte_sv.catalogos import sincronizar
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, VENTAS, campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.configuracion import (
+	CONTRAPARTE,
+	DOCTYPES_DE_ORIGEN,
+	VENTAS,
+	campo_antes_de_la_seccion,
+)
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
 TIPO_DE_PERSONA = {"Customer": "customer_type", "Supplier": "supplier_type"}
+
+# Una compra no los lleva: el esquema de la factura de sujeto excluido no tiene «otrosDocumentos».
+DOCUMENTOS_ASOCIADOS = [
+	{
+		"fieldname": "dte_seccion_asociados",
+		"fieldtype": "Section Break",
+		"label": "Documentos asociados del DTE",
+		"collapsible": 1,
+		"collapsible_depends_on": "eval:(doc.dte_documentos_asociados || []).length",
+		"depends_on": f"eval:(doc.__dte_aplica || doc.dte) && [{', '.join(repr(t) for t in VENTAS)}].includes(doc.dte_tipo_dte)",
+	},
+	{
+		"fieldname": "dte_documentos_asociados",
+		"fieldtype": "Table",
+		"label": "Documentos asociados",
+		"options": "Documento Asociado DTE",
+		"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
+		"compra o un contrato. Opcional.",
+	},
+]
 
 
 def _vigentes(doctype, *extra):
@@ -295,7 +320,6 @@ def campos_de_documento(dt):
 			"read_only": 1,
 		},
 	]
-	con_asociados = f"[{', '.join(repr(t) for t in VENTAS)}].includes(doc.dte_tipo_dte)"
 	return {
 		dt: cadena(
 			dt,
@@ -311,22 +335,7 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
 					},
-					{
-						"fieldname": "dte_seccion_asociados",
-						"fieldtype": "Section Break",
-						"label": "Documentos asociados del DTE",
-						"collapsible": 1,
-						"collapsible_depends_on": "eval:(doc.dte_documentos_asociados || []).length",
-						"depends_on": f"eval:(doc.__dte_aplica || doc.dte) && {con_asociados}",
-					},
-					{
-						"fieldname": "dte_documentos_asociados",
-						"fieldtype": "Table",
-						"label": "Documentos asociados",
-						"options": "Documento Asociado DTE",
-						"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
-						"compra o un contrato. Opcional.",
-					},
+					*([] if CONTRAPARTE[dt] == "supplier" else DOCUMENTOS_ASOCIADOS),
 					# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
 					{
 						"fieldname": "dte_seccion_notas",

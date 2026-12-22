@@ -60,13 +60,16 @@ def test_numero_de_control():
 
 
 def test_sujeta_y_aplica():
-	nada = {"es_devolucion": 0, "es_nota_de_debito": 0, "sin_dte": False}
+	nada = {"es_devolucion": 0, "es_nota_de_debito": 0, "es_compra": False, "sin_dte": False}
 	assert fa.condicion(**nada) == fa.VENTA
 	assert fa.condicion(**{**nada, "es_devolucion": 1}) == fa.DEVOLUCION
 	assert fa.condicion(**{**nada, "es_nota_de_debito": 1}) == fa.DEBITO
+	assert fa.condicion(**{**nada, "es_compra": True}) == fa.COMPRA
+	assert fa.condicion(**{**nada, "es_compra": True, "es_devolucion": 1}) == fa.DEVOLUCION
 	for campo in ("es_devolucion", "es_nota_de_debito"):
 		assert fa.condicion(**{**nada, campo: 1, "sin_dte": True}) is None
 	assert fa.corresponde("03", fa.VENTA, None)
+	assert fa.corresponde("14", fa.COMPRA, None, ("14",)) and not fa.corresponde("14", fa.COMPRA, None)
 	assert fa.corresponde("05", fa.DEVOLUCION, "03")
 	assert fa.corresponde("06", fa.DEBITO, "03")
 	assert not fa.corresponde("05", fa.DEBITO, "03") and not fa.corresponde("06", fa.DEBITO, "01")
@@ -112,6 +115,8 @@ def test_tipo_propuesto():
 	assert fa.tipo_propuesto("03", ["01", "03"]) == "03"
 	assert fa.tipo_propuesto("03", ["01"]) == ""
 	assert fa.tipo_propuesto(None, ["03"]) == ""
+	assert fa.tipo_propuesto(None, ["14"], es_compra=True) == "14"
+	assert fa.tipo_propuesto(None, [], es_compra=True) == ""
 
 
 def test_punto_de_venta_propuesto():

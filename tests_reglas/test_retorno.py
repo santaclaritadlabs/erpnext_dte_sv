@@ -183,7 +183,10 @@ def test_error_original(cambio, texto):
 def test_todo_original_tiene_su_ajuste_o_su_mensaje():
 	"""Un tipo de DTE nuevo que no diga con qué se ajusta detiene esta prueba, no la devolución de una persona."""
 	for tipo in tipos.REGLAS:
+		documentos = {doctype for doctype, _, t in conf.ORIGENES if t == tipo}
 		for condicion in (conf.DEVOLUCION, conf.DEBITO):
+			if not any(factura.sujeta(1, doctype, condicion) for doctype in documentos):
+				continue  # ERPNext no crea ese documento, o el conector no lo revisa
 			mensaje = tipos.DE_AJUSTE.get(tipo, notas).error_original(
 				{**ORIGINAL, "tipo": tipo, "condicion": condicion}
 			)
@@ -270,7 +273,7 @@ def test_representacion_grafica():
 	assert m["relacionados"] == [("Factura", FACTURA, "18/12/2026")]
 	assert m["extras"] == ["Compras a sujetos excluidos", "IVA retenido"]
 	(linea,) = m["items"]
-	assert (linea["extras"], linea["codigo_dte"], linea["gravada"]) == (["0.00", "0.50"], FACTURA, "56.50")
+	assert (linea["extras"], linea["codigo_dte"], linea["montos"][-1]) == (["0.00", "0.50"], FACTURA, "56.50")
 	assert m["resumen"] == [
 		("Total de operaciones no sujetas", "0.00"),
 		("Total de operaciones exentas", "0.00"),

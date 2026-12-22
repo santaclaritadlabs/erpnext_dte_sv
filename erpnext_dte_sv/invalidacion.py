@@ -23,7 +23,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones, asociados, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, NOMBRE_DE_CONTRAPARTE
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
@@ -138,6 +138,7 @@ def datos_del_cuadro(nombre):
 		"numero_control": dte.numero_control,
 		"codigo_generacion": dte.name,
 		"fecha": dte.fecha_emision,
+		"contraparte": NOMBRE_DE_CONTRAPARTE[CONTRAPARTE[dte.documento_tipo]],
 		"cliente": dte.receptor,
 		"total": dte.total_pagar,
 		"sello": dte.sello,
@@ -290,8 +291,10 @@ def _factura_de_reemplazo(a):
 	b.payment_schedule = []
 	b.dte_reemplaza_a = a.documento
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
+	if original.get("is_paid"):  # una compra pagada al validarla: ERPNext copia el modo de pago, no el monto
+		b.paid_amount, b.base_paid_amount = original.paid_amount, original.base_paid_amount
 	b.dte_tipo_dte = original.dte_tipo_dte
-	for fila in original.dte_documentos_asociados:
+	for fila in original.get("dte_documentos_asociados") or []:
 		b.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
 	b.insert()
 	return b.name
