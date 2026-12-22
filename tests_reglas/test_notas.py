@@ -323,6 +323,18 @@ def test_con_el_iva_incluido_las_notas_tambien_suman_el_credito_fiscal(precio, c
 		assert abs(ventas + iva - n * D(precio)) <= rd.DOS  # si no, DTE-JSON-01
 
 
+@pytest.mark.parametrize(
+	"precio,cantidades,esperado",
+	[
+		("1.50", [1, 1], [("1.33", "0.17"), ("1.32", "0.17")]),
+		("1.26", [1, 2], [("1.12", "0.14"), ("2.23", "0.29")]),
+	],
+)
+def test_el_centavo_del_total_se_reparte_entre_ventas_e_iva(precio, cantidades, esperado):
+	partes, _ = por_partes(cantidades, original=original, precio=precio, iva_incluido=True)
+	assert partes == [(D(ventas), D(iva)) for ventas, iva in esperado]
+
+
 def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
 	o = original(lineas=[l(50, precio=50, tasa=0), l(50, precio=50)])
 	o["resumen"]["totalExenta"] = o["resumen"]["totalGravada"] = D("49.99")
@@ -353,10 +365,27 @@ def test_fuera_de_la_holgura_la_nota_no_se_valida():
 
 def test_sin_saldo_la_nota_muestra_sus_montos_sin_ajustar():
 	o = original(lineas=[l(50, precio=50)])
-	for cuanto, montos in ((D("50.02"), (D("50.01"), D("6.50"))), (60, (60, D("7.80")))):
-		r = nota([l(-cuanto, precio=cuanto)], original=o, previas=[])["resumen"]
-		assert notas.montos(r) == montos
+	casos = (("50.02", "50.01", "6.50"), ("50.03", "50.03", "6.50"), ("60", "60", "7.80"))
+	for cuanto, ventas, iva in casos:
+		r = nota([l(-D(cuanto), precio=D(cuanto))], original=o, previas=[])["resumen"]
+		assert notas.montos(r) == (D(ventas), D(iva))
 		assert notas.error_tope("SINV-1", r, notas.montos(o["resumen"]))
+
+
+def test_la_nota_no_pasa_de_un_centavo_sobre_sus_lineas():
+	"""56.51 con IVA son 50.00885 sin él: aunque al crédito fiscal le queden 50.03, la nota llega a 50.01."""
+	o = original(lineas=[l("56.51", precio="56.51")], iva_incluido=True)
+	o["resumen"]["totalGravada"] = D("50.03")
+	r = nota([l("-56.51", precio="56.51")], original=o, previas=[], iva_incluido=True)["resumen"]
+	assert notas.montos(r) == (D("50.01"), D("6.50"))
+
+
+def test_un_descuento_cambiado_a_mano_no_sigue_al_original():
+	"""El original rebajó 10.00: hasta dos centavos de diferencia son redondeos de ERPNext."""
+	o = original(lineas=[l(100, precio=100, tasa=0)], descuento=D(10))
+	for descuento, venta in (("-10.02", "90"), ("-10.03", "89.97"), ("-60", "40")):
+		d = nota([l(-100, precio=100, tasa=0)], original=o, previas=[], descuento=D(descuento))
+		assert d["cuerpoDocumento"][0]["ventaExenta"] == D(venta)
 
 
 def test_el_porcentaje_de_descuento_se_reparte_sin_redondear():

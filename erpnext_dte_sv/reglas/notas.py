@@ -209,7 +209,8 @@ def _metas(original, todas, resumenes):
 	dejo = 1 - _parte_del_original(original)
 
 	def parte(campos):
-		return _suma(todas, campos) / ((_suma(original["cuerpoDocumento"], campos) * dejo) or 1)
+		vendido = _suma(original["cuerpoDocumento"], campos) * dejo
+		return _suma(todas, campos) / vendido if vendido else CERO
 
 	return ventas * parte(VENTAS) + ajustadas, iva * parte(["ventaGravada"]) + iva_ajustado
 
