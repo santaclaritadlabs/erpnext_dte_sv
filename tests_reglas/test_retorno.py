@@ -370,6 +370,7 @@ def test_representacion_grafica():
 	d = rd.leer(rd.compacto(er(agente_retencion=True)))
 	m = rg.modelo({**d, "selloRecibido": "SELLO"}, nombres)
 	assert (m["evento"], m["tipo"], m["numero_control"]) == (True, "Evento de Retorno", None)
+	assert "titulo_receptor" not in m
 	assert [a for a, _ in m["identificacion"]][:2] == ["Fecha del evento", "Hora del evento"]
 	assert m["emisor"] == {
 		"nombre": EMISOR["nombre"],

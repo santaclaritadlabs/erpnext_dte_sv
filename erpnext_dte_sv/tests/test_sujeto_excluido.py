@@ -270,6 +270,24 @@ class TestRentaRetenida(PruebaRetornoDeCompra):
 		self.assertEqual([p["montoPago"] for p in resumen["pagos"]], [90, 180])
 		self.assertEqual(resumen["condicionOperacion"], 3)
 
+	def test_reemplazo_con_renta(self):
+		"""El reemplazo se copia mientras la compra original sigue validada y con el anticipo: calcula su propia renta y sale a
+		crédito."""
+		self.anticipo()
+		with mh(sin_esperas=True):
+			pi = self.validar(self.servicio(allocate_advances_automatically=1))
+			emision.emitir(pi.dte)
+			r = invalidacion.invalidar(
+				pi.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
+			)
+			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			nueva.submit()
+			nueva.reload()
+		self.assertEqual([p["montoPago"] for p in self.json(pi)["pagos"]], [90, 180])
+		resumen = self.json(nueva)
+		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["montoPago"]), (2, 0))
+
 	def test_retorno_con_renta(self):
 		"""De 100 unidades se devuelven 40, USD 120.00 con 12.00 de renta. ERPNext la devuelve o no según la categoría."""
 		for sin_umbral, del_retorno in ((1, -120), (0, -108)):
