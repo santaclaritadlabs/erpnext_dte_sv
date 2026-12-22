@@ -24,7 +24,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, NOMBRE_DE_CONTRAPARTE
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
@@ -139,6 +139,7 @@ def datos_del_cuadro(nombre):
 		"numero_control": dte.numero_control,
 		"codigo_generacion": dte.name,
 		"fecha": dte.fecha_emision,
+		"contraparte": NOMBRE_DE_CONTRAPARTE[CONTRAPARTE[dte.documento_tipo]],
 		"cliente": dte.receptor,
 		"total": dte.total_pagar,
 		"sello": dte.sello,

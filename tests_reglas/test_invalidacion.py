@@ -91,13 +91,14 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "11", "18"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "11", "14", "18"}
 	assert ri.REGLAS["11"] == ri.REGLAS["01"] and ri.AYUDA_DE_MOTIVOS["11"] == ri.AYUDA_DE_MOTIVOS["01"]
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
+	assert ri.REGLAS["14"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["18"]["motivos"] == (ri.ERROR,)
-	tipos = ("01", "03", "05", "06", "18")
-	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in tipos] == [True, True, False, True, False]
+	tipos = ("01", "03", "05", "06", "14", "18")
+	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in tipos] == [True, True, False, True, True, False]
 	assert ri.lleva_reemplazo("01", ri.OTRO) and not ri.lleva_reemplazo("01", ri.RESCINDIR)
 	assert ri.error_solicitud("03", ri.OTRO, "x", []) == "Elige el motivo de la invalidación."
 
@@ -482,10 +483,10 @@ def test_toca_revisar():
 
 
 def test_cobrado():
-	assert ri.cobrado(113, 13, es_pos=False) == 100
-	assert ri.cobrado(113, 113, es_pos=False) == 0
-	assert ri.cobrado(113, 120, es_pos=False) == 0
-	assert ri.cobrado(113, 0, es_pos=True) == 0
+	assert ri.cobrado(113, 13, con_pago_propio=False) == 100
+	assert ri.cobrado(113, 113, con_pago_propio=False) == 0
+	assert ri.cobrado(113, 120, con_pago_propio=False) == 0
+	assert ri.cobrado(113, 0, con_pago_propio=True) == 0
 
 
 def test_rechazo_de_medicamentos():

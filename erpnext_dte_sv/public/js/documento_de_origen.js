@@ -1,4 +1,4 @@
-// Sección «Facturación electrónica (MH)» de la factura de venta y la de punto de venta.
+// Sección «Facturación electrónica (MH)» de la factura de venta, la de punto de venta y la de compra.
 // Los valores los propone el servidor (erpnext_dte_sv.eventos); aquí solo se muestran.
 const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion"];
 const DTE_SECCION = "Facturación electrónica (MH)";
@@ -19,6 +19,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			doctype: frm.doctype,
 			company: frm.doc.company,
 			customer: frm.doc.customer,
+			supplier: frm.doc.supplier,
 			pos_profile: frm.doc.pos_profile,
 			posting_date: frm.doc.posting_date,
 			due_date: frm.doc.due_date,
@@ -118,6 +119,7 @@ const dte_eventos = {
 		frm.set_query("dte_punto_venta", () => ({
 			filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 },
 		}));
+		if (!frm.fields_dict.dte_documentos_asociados) return; // una factura de compra no los lleva
 		frm.set_query("de_quien", "dte_documentos_asociados", () => ({
 			filters: { name: ["in", frm.__dte_asociados || []] },
 		}));
@@ -134,6 +136,7 @@ const dte_eventos = {
 		dte_proponer(frm, ["dte_tipo_dte"]);
 		dte_retencion(frm);
 	},
+	supplier: (frm) => dte_proponer(frm, ["dte_tipo_dte"]),
 	before_save: (frm) => dte_retencion_ya(frm),
 	pos_profile: (frm) => dte_proponer(frm, ["dte_establecimiento", "dte_punto_venta"]),
 	// Al marcar «Incluir pago (POS)», ERPNext pone el perfil en el servidor sin disparar su evento
@@ -161,6 +164,7 @@ const dte_eventos = {
 
 frappe.ui.form.on("Sales Invoice", dte_eventos);
 frappe.ui.form.on("POS Invoice", dte_eventos);
+frappe.ui.form.on("Purchase Invoice", dte_eventos);
 for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	const cambio = (frm) => {
 		dte_exportacion(frm);

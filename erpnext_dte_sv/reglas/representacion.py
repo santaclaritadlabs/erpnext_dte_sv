@@ -13,6 +13,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 )
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
@@ -25,15 +26,18 @@ TIPOS_DTE = {
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
 	EXPORTACION: "Factura de exportación",
+	SUJETO_EXCLUIDO: "Factura de sujeto excluido",
 	RETORNO: "Evento de Retorno",
 }
-# Las columnas de ventas del detalle; la exportación lleva las suyas (Anexo II).
-VENTAS = {
+# Las columnas de montos del detalle: las de una venta, y las propias de la exportación y de la compra (Anexo II).
+MONTOS = {
 	"ventaNoSuj": "Ventas no sujetas",
 	"ventaExenta": "Ventas exentas",
 	"ventaGravada": "Ventas gravadas",
 }
-VENTAS_DE_EXPORTACION = {"noGravado": "Otros montos no afectos", "ventaGravada": "Ventas gravadas"}
+MONTOS_DE_EXPORTACION = {"noGravado": "Otros montos no afectos", "ventaGravada": "Ventas gravadas"}
+MONTOS_DE_COMPRA = {"compra": "Compras"}
+MONTOS_POR_TIPO = {EXPORTACION: MONTOS_DE_EXPORTACION, SUJETO_EXCLUIDO: MONTOS_DE_COMPRA}
 TIPOS_DE_EXPORTACION = {fex.BIENES: "Bienes", fex.SERVICIOS: "Servicios"}  # CAT-011
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
@@ -196,6 +200,16 @@ def resumen_de_exportacion(r):
 	]
 
 
+def resumen_de_compra(r):
+	"""Anexo II, resumen de la FSEE: todos con la letra A."""
+	return [
+		("Total de operaciones", _monto(r["totalCompra"])),
+		("Descuento global al total de operaciones", _monto(r["descu"])),
+		("Sub total", _monto(r["subTotal"])),
+		("Retención renta", _monto(r["reteRenta"])),
+	]
+
+
 def pagos(r, nombres):
 	filas = []
 	for p in r.get("pagos") or []:
@@ -227,8 +241,8 @@ def credito(r):
 	return rd.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
 
 
-def item(i, nombres, columnas=(), ventas=VENTAS):
-	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle; ventas: sus columnas de ventas."""
+def item(i, nombres, columnas=(), montos=MONTOS):
+	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle; montos: los de sus columnas de montos."""
 	return {
 		"n": i["numItem"],
 		"cantidad": rd.cifra(i["cantidad"]),
@@ -237,7 +251,7 @@ def item(i, nombres, columnas=(), ventas=VENTAS):
 		"descripcion": i["descripcion"],
 		"precio": rd.cifra(i["precioUni"], 2),
 		"descuento": _monto(i["montoDescu"]),
-		"ventas": [_monto(i[campo]) for campo in ventas],
+		"montos": [_monto(i[campo]) for campo in montos],
 		"extras": [_monto(i[campo]) for campo in columnas],
 	}
 
@@ -265,7 +279,7 @@ def _receptor(rec, nombres, *, con_actividad=False):
 	if con_dato(rec.get("nrc")):
 		filas.append(("NRC", rec["nrc"], False))
 	if con_actividad:
-		filas.append(("Actividad económica", rec["descActividad"], True))
+		filas.append(("Actividad económica", rec["descActividad"] or GUION, True))
 	if con_dato(rec.get("telefono")):
 		filas.append(("Teléfono", rec["telefono"], False))
 	if con_dato(rec.get("correo")):
@@ -355,6 +369,8 @@ def modelo(archivo_dte, nombres):
 	}
 	if tipo == EXPORTACION:
 		return venta | _de_exportacion(archivo_dte, nombres)
+	if tipo == SUJETO_EXCLUIDO:
+		return venta | _de_la_compra(r)
 	return venta | {"resumen": resumen(r)}
 
 
@@ -404,6 +420,15 @@ def _de_exportacion(archivo, nombres):
 	}
 
 
+def _de_la_compra(r):
+	"""Lo propio de la factura de sujeto excluido: su esquema no tiene documentos relacionados ni ventas por cuenta de terceros."""
+	return {
+		"titulo_receptor": "Receptor (sujeto excluido)",
+		"sin_relacionados": True,
+		"resumen": resumen_de_compra(r),
+	}
+
+
 def _del_retorno(archivo, nombres, comun):
 	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
 	compras a sujetos excluidos y el código de generación del DTE que se retorna. Sobre una exportación, también sus datos
@@ -442,11 +467,11 @@ def _comun(archivo_dte, nombres):
 	de_que = "del evento" if tipo == RETORNO else "de generación"
 	est_mh, pdv_mh = codigos_mh(archivo_dte)
 	cuerpo = archivo_dte["cuerpoDocumento"]
-	ventas = VENTAS_DE_EXPORTACION if tipo == EXPORTACION else VENTAS
+	montos = MONTOS_POR_TIPO.get(tipo, MONTOS)
 	columnas = [
 		campo
 		for campo in COLUMNAS_CON_DATO
-		if campo not in ventas and any(con_dato(i.get(campo)) for i in cuerpo)
+		if campo not in montos and any(con_dato(i.get(campo)) for i in cuerpo)
 	]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
@@ -475,8 +500,8 @@ def _comun(archivo_dte, nombres):
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
 		"titulo_receptor": "Receptor",
-		"ventas": list(ventas.values()),
-		"items": [item(i, nombres, columnas, ventas) for i in cuerpo],
+		"montos": list(montos.values()),
+		"items": [item(i, nombres, columnas, montos) for i in cuerpo],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"letras": archivo_dte["resumen"]["totalLetras"],
 		"total": _monto(archivo_dte["resumen"]["totalPagar"]),

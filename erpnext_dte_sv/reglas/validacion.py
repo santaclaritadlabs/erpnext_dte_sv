@@ -18,6 +18,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 )
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
@@ -33,6 +34,7 @@ ESQUEMAS = {
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
 	EXPORTACION: "fe-fex-v3.json",
+	SUJETO_EXCLUIDO: "fe-fse-v2.json",
 	RETORNO: "fe-eret-v1.json",
 }
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
@@ -44,6 +46,7 @@ ETIQUETAS = {
 		"rutas-nc-v4.json",
 		"rutas-fex-v3.json",
 		"rutas-eret-v1.json",
+		"rutas-fse-v2.json",
 	)
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
@@ -141,9 +144,9 @@ def _revisar_lineas(documento, catalogos):
 		base = f"cuerpoDocumento.{i}"
 		if c["uniMedida"] not in catalogos["unidades"]:
 			p.append((f"{base}.uniMedida", f"el código {c['uniMedida']} no está en el catálogo de unidades"))
-		venta = sum(c.get(campo, CERO) for campo in ("ventaNoSuj", "ventaExenta", "ventaGravada"))
+		venta = sum(c.get(campo, CERO) for campo in ("ventaNoSuj", "ventaExenta", "ventaGravada", "compra"))
 		if not _cerca(c["cantidad"] * c["precioUni"] - c["montoDescu"], venta):
-			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da la venta de la línea"))
+			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da el monto de la línea"))
 	return p
 
 
@@ -218,6 +221,28 @@ def _revisar_totales(documento, catalogos):
 			),
 		)
 		if campo in r and not _cerca(r[campo], calculado)
+	]
+
+
+def _revisar_totales_de_compra(documento, catalogos):
+	r, cuerpo = documento["resumen"], documento["cuerpoDocumento"]
+	return [
+		(f"resumen.{campo}", problema)
+		for campo, calculado, problema in (
+			("totalCompra", sum(c["compra"] for c in cuerpo), "no es la suma de las líneas"),
+			(
+				"totalDescu",
+				sum(c["montoDescu"] for c in cuerpo) + r["descu"],
+				"no suma los descuentos de las líneas y el de la compra",
+			),
+			(
+				"subTotal",
+				r["totalCompra"] - r["descu"],
+				"no es el total de compras menos el descuento de la compra",
+			),
+			("totalPagar", r["subTotal"] - r["reteRenta"], "no es el subtotal menos la retención de renta"),
+		)
+		if not _cerca(r[campo], calculado)
 	]
 
 
@@ -326,6 +351,13 @@ REVISIONES = {
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	EXPORTACION: (*COMUNES, _revisar_exportacion),
+	SUJETO_EXCLUIDO: (
+		_revisar_textos,
+		_revisar_emisor_y_receptor,
+		_revisar_lineas,
+		_revisar_totales_de_compra,
+		_revisar_pagos,
+	),
 	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_retorno, _revisar_ajuste),
 }
 

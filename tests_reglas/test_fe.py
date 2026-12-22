@@ -387,25 +387,38 @@ def test_error_retencion_sin_documento():
 
 
 def test_error_pagos():
-	assert rd.error_pagos("1", D(100), D(0), 0, D("0.5")).startswith(
-		"DTE-FE-07"
-	) and "0.50" in rd.error_pagos("1", D(100), D(0), 0, D("0.5"))
-	assert rd.error_pagos("1", D(100), D(0), 0, 0) is None
-	assert rd.error_pagos("1", D(100), D("10"), 30, 0).startswith(
+	assert rd.error_ajuste(D("0.5")).startswith("DTE-FE-07") and "0.50" in rd.error_ajuste(D("0.5"))
+	assert rd.error_ajuste(D(0)) is None
+	assert rd.error_pagos("1", D(100), D(0), 0) is None
+	assert rd.error_pagos("1", D(100), D("10"), 30).startswith(
 		"DTE-FE-05: La condición es Contado, pero quedan USD 10"
 	)
-	assert rd.error_pagos("2", D(100), D(100), 30, 0) is None
-	assert rd.error_pagos("2", D(100), D(60), 30, 0).startswith(
+	assert rd.error_pagos("2", D(100), D(100), 30) is None
+	assert rd.error_pagos("2", D(100), D(60), 30).startswith(
 		"DTE-FE-05: La condición es A crédito, pero ya se cobraron USD 40.00"
 	)
-	assert rd.error_pagos("3", D(100), D(0), 30, 0).startswith("DTE-FE-05: La condición es Otro")
-	assert rd.error_pagos("3", D(100), D(40), 30, 0) is None
-	assert rd.error_pagos("2", D(100), D(100), 0, 0).startswith("DTE-FE-04")
-	assert rd.error_pagos("2", D(100), D(100), 999, 0) is None
-	assert rd.error_pagos("2", D(100), D(100), 1000, 0).startswith(
-		"DTE-FE-08: El crédito vence en 1,000 días"
+	assert rd.error_pagos("3", D(100), D(0), 30).startswith("DTE-FE-05: La condición es Otro")
+	assert rd.error_pagos("3", D(100), D(40), 30) is None
+	assert rd.error_pagos("2", D(100), D(100), 0).startswith("DTE-FE-04")
+	assert rd.error_pagos("2", D(100), D(100), 999) is None
+	assert rd.error_pagos("2", D(100), D(100), 1000).startswith("DTE-FE-08: El crédito vence en 1,000 días")
+	assert rd.error_pagos("2", D(100), D(100), 1) is None
+
+
+def test_pagos_de_una_compra():
+	"""Los mismos códigos, con las palabras de quien paga."""
+	assert rd.error_ajuste(D(1), rd.PAGO).endswith("registra el pago completo, o deja ese monto por pagar.")
+	assert rd.error_pagos("1", D(100), D(10), 30, rd.PAGO) == (
+		"DTE-FE-05: La condición es Contado, pero quedan USD 10.00 por pagar. Cámbiala a Otro (pago parcial) o registra el "
+		"pago completo."
 	)
-	assert rd.error_pagos("2", D(100), D(100), 1, 0) is None
+	assert rd.error_pagos("2", D(100), D(60), 30, rd.PAGO) == (
+		"DTE-FE-05: La condición es A crédito, pero ya se pagaron USD 40.00. Cámbiala a Otro (pago parcial) o a Contado si se "
+		"pagó todo."
+	)
+	assert rd.error_pagos("3", D(100), D(0), 30, rd.PAGO) == (
+		"DTE-FE-05: La condición es Otro, pero no queda nada por pagar. Cámbiala a Contado."
+	)
 
 
 def test_error_impuestos():
