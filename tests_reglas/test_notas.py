@@ -343,10 +343,40 @@ def test_la_ultima_nota_cede_el_centavo_del_descuento():
 	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [(50, D("6.50")), (D("49.99"), D("6.49"))]
 
 
-def test_fuera_de_la_holgura_la_nota_no_cambia():
+def test_fuera_de_la_holgura_la_nota_no_se_valida():
 	o = original(lineas=[l(50, precio=50)])
 	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("49.98"), D("6.48")
-	assert notas.montos(nota([l(-50, precio=50)], original=o, previas=[])["resumen"]) == (50, D("6.50"))
+	r = nota([l(-50, precio=50)], original=o, previas=[])["resumen"]
+	assert notas.montos(r) == (D("49.99"), D("6.50"))
+	assert notas.error_tope("SINV-1", r, notas.montos(o["resumen"]))
+
+
+def test_el_porcentaje_de_descuento_se_reparte_sin_redondear():
+	"""El 5 % de 12.30 es 0.615 y ERPNext resta 0.62 en cada devolución: cuatro suman 2.48, y la factura descontó 2.46."""
+	o = original(
+		lineas=[l("49.20", cantidad=4, precio="12.30")], descuento=D("2.46"), descuento_con_iva=False
+	)
+	previas = []
+	for _ in range(4):
+		una = {"descuento": D("-0.62"), "descuento_con_iva": False, "porcentaje": D(5)}
+		previas.append(nota([l("-12.30", precio="12.30")], original=o, previas=previas, **una))
+	assert previas[0]["cuerpoDocumento"][0]["ventaGravada"] == D("11.685")
+	partes = [notas.montos(n["resumen"]) for n in previas]
+	assert [ventas for ventas, _ in partes] == [D("11.69"), D("11.68"), D("11.69"), D("11.68")]
+	assert tuple(map(sum, zip(*partes, strict=True))) == notas.montos(o["resumen"]) == (D("46.74"), D("6.08"))
+
+
+def test_un_descuento_cambiado_a_mano_no_sigue_el_porcentaje():
+	d = nota([l(-100, precio=100)], descuento=D(-7), descuento_con_iva=False, porcentaje=D(5))
+	assert d["cuerpoDocumento"][0]["ventaGravada"] == D(93)
+
+
+def test_el_centavo_que_sobra_entre_dos_columnas():
+	"""Al crédito fiscal le quedan 0.02 menos en ventas exentas y nada de más en las gravadas: ceden un centavo cada una."""
+	o = original(lineas=[l(50, precio=50, tasa=0), l(50, precio=50)])
+	o["resumen"]["totalExenta"] = D("49.98")
+	r = nota([l(-50, precio=50, tasa=0), l(-50, precio=50)], original=o, previas=[])["resumen"]
+	assert (r["totalExenta"], r["totalGravada"], r["subTotalVentas"]) == (D("49.99"), D("49.99"), D("99.98"))
 
 
 def test_montos_sin_iva():
