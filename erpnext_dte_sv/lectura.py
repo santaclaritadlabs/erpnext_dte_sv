@@ -10,9 +10,16 @@ from frappe.utils import cstr, getdate, strip_html
 from erpnext_dte_sv import compras, conservacion
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, clientes, cre, fex, fse, nota_retencion
+from erpnext_dte_sv.reglas import asociados, ccf, clientes, cre, fex, fse, nota_retencion, tercero
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETENCION, RETORNO, SIN_RETENCION
+from erpnext_dte_sv.reglas.configuracion import (
+	AJUSTES,
+	EXPORTACION,
+	LIQUIDACION,
+	RETENCION,
+	RETORNO,
+	SIN_RETENCION,
+)
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 
@@ -122,21 +129,28 @@ def _del_extranjero(inv):
 	}
 
 
+def _de_la_ficha(persona):
+	"""Lo que documento.receptor toma de la ficha del cliente o del proveedor."""
+	cod, desc = actividad(persona.dte_actividad_economica)
+	return {
+		"nombre": persona.customer_name if persona.doctype == "Customer" else persona.supplier_name,
+		"tipo_documento": persona.dte_tipo_documento_identificacion,
+		"numero": persona.tax_id,
+		"nrc": persona.dte_nrc,
+		"cod_actividad": cod,
+		"desc_actividad": desc,
+	}
+
+
 def receptor(inv):
 	"""(receptor, avisos) del cliente o del proveedor de la factura: ver documento.receptor y fex.receptor. La dirección del
 	cliente es la de la factura; la del proveedor, su dirección principal."""
 	c = base.contraparte(inv)
-	cod, desc = actividad(c.dte_actividad_economica)
 	telefono = inv.get("contact_mobile") or (
 		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
-	persona = {
+	persona = _de_la_ficha(c) | {
 		"nombre": base.nombre_de_contraparte(inv),
-		"tipo_documento": c.dte_tipo_documento_identificacion,
-		"numero": c.tax_id,
-		"nrc": c.dte_nrc,
-		"cod_actividad": cod,
-		"desc_actividad": desc,
 		"direccion": direccion(base.direccion_principal(c) if base.es_compra(inv) else inv.customer_address),
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
@@ -144,6 +158,52 @@ def receptor(inv):
 	if inv.dte_tipo_dte == EXPORTACION:
 		return fex.receptor(persona | _del_extranjero(inv))
 	return rd.receptor(persona)
+
+
+def receptor_mandante(cliente):
+	"""(receptor, avisos) de un mandante, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
+	ficha = frappe.get_cached_doc("Customer", cliente)
+	return rd.receptor(
+		_de_la_ficha(ficha)
+		| {
+			"direccion": direccion(base.direccion_principal(ficha)),
+			"telefono": ficha.mobile_no,
+			"correo": ficha.email_id,
+		}
+	)
+
+
+def mandantes(inv):
+	"""[{nombre, mandante, nombre_mandante}] de las líneas de la factura, como lo pide reglas/tercero; vacío si la empresa no
+	emite el comprobante de liquidación, porque entonces no vende por cuenta de nadie."""
+	if not base.emite(inv.company, LIQUIDACION):
+		return []
+	filas = [it for it in inv.get("items") or [] if it.item_code]
+	mandante_de = dict(
+		frappe.get_all(
+			"Item",
+			filters={"name": ["in", {it.item_code for it in filas}], "dte_mandante": ["is", "set"]},
+			fields=["name", "dte_mandante"],
+			as_list=True,
+		)
+	)
+	nombres = {m: frappe.get_cached_value("Customer", m, "customer_name") for m in set(mandante_de.values())}
+	return [
+		{"nombre": it.item_name, "mandante": m, "nombre_mandante": nombres.get(m)}
+		for it, m in ((it, mandante_de.get(it.item_code)) for it in filas)
+	]
+
+
+def venta_por_cuenta_de(inv):
+	"""La sección ventaTercero de una venta; None si es propia. El mandante lo puso el servidor en la factura al guardarla."""
+	if error := tercero.error_mezcla(mandantes(inv)):
+		frappe.throw(error, FaltaDato)
+	if not inv.dte_mandante:
+		return None
+	datos_del_mandante, _ = receptor_mandante(inv.dte_mandante)
+	if error := tercero.error_datos(datos_del_mandante["nombre"] or inv.dte_mandante, datos_del_mandante):
+		frappe.throw(error, FaltaDato)
+	return tercero.armar(datos_del_mandante)
 
 
 def cliente_retiene(inv):

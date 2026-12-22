@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import cint, escape_html, get_link_to_form
 
 from erpnext_dte_sv import compras, datos
-from erpnext_dte_sv.reglas import clientes, fex, formatos, proveedores
+from erpnext_dte_sv.reglas import clientes, fex, formatos, proveedores, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
 
 TIPO_DE_DOCUMENTO = "dte_tipo_documento_identificacion"
@@ -14,6 +14,11 @@ DOMICILIADO, EXCLUIDO = "dte_domiciliado", "dte_sujeto_excluido"
 def validar_cliente(doc, method=None):
 	_validar_persona(doc)
 	datos.error(fex.error_actividad_del_cliente(doc.get("dte_actividad_texto")))
+	datos.error(
+		tercero.error_fuera_del_pais(
+			escape_html(doc.customer_name), datos.pais(doc), es_mandante=doc.get("dte_es_mandante")
+		)
+	)
 	if doc.tax_id and doc.has_value_changed("tax_id"):
 		tipo = doc.get(TIPO_DE_DOCUMENTO)
 		datos.aviso(
@@ -86,7 +91,7 @@ def _excluido_propuesto(doc):
 @frappe.whitelist()
 def propuestas(doc):
 	"""Para el formulario del cliente o del proveedor, sin guardar: {campo: valor propuesto}, la advertencia del tipo de
-	documento elegido, si se pide la actividad de un cliente del extranjero y, en el proveedor, la pregunta por su
+	documento elegido, si se pide la actividad de un cliente del extranjero, si puede ser mandante y, en el proveedor, la pregunta por su
 	domicilio."""
 	doc = frappe.get_doc(frappe.parse_json(doc))
 	if doc.doctype not in conf.TIPOS_POR_PERSONA:
@@ -101,7 +106,12 @@ def propuestas(doc):
 		"advertencia": formatos.aviso_tipo_de_documento(persona),
 		"pide_actividad": conf.EXPORTACION in tipos and not persona["en_el_salvador"],
 	}
-	if doc.doctype == "Supplier":
+	if doc.doctype == "Customer":
+		# Marcada en un cliente que pasó a otro país se sigue viendo: hay que poder quitarla (DTE-TER-03).
+		salida["ofrece_mandante"] = conf.LIQUIDACION in datos.tipos_del_sitio() and bool(
+			persona["en_el_salvador"] or doc.get("dte_es_mandante")
+		)
+	else:
 		salida["propuestos"] |= {DOMICILIADO: _domicilio_propuesto(doc), EXCLUIDO: _excluido_propuesto(doc)}
 		salida["pregunta"] = proveedores.pregunta_domicilio(escape_html(doc.supplier_name or "El proveedor"))
 	return salida
@@ -129,17 +139,7 @@ def tipos_configurados(doctype="Customer"):
 	"""Los tipos de DTE por los que un cliente (los de venta) o un proveedor (los de compra) lleva los datos del MH, entre
 	los que emite algún emisor activo del sitio. Vacío, el formulario no muestra la sección del MH. Sin permiso propio: lo
 	lee quien edita un cliente o un proveedor y solo devuelve códigos de tipo de DTE."""
-	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
-	return frappe.get_all(
-		"Tipo DTE Emisor",
-		filters={
-			"parenttype": "Emisor DTE",
-			"parent": ["in", activos],
-			"tipo_documento": ["in", conf.TIPOS_POR_PERSONA[doctype]],
-		},
-		pluck="tipo_documento",
-		distinct=True,
-	)
+	return [tipo for tipo in datos.tipos_del_sitio() if tipo in conf.TIPOS_POR_PERSONA[doctype]]
 
 
 @frappe.whitelist()

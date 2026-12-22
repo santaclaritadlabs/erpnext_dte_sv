@@ -576,6 +576,7 @@ def _comun(archivo_dte, nombres):
 			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
+		"tercero": archivo_dte.get("ventaTercero"),
 		"titulo_receptor": "Receptor",
 		"montos": list(montos.values()),
 		"items": [
