@@ -108,7 +108,8 @@ def linea(l, *, iva_incluido, con_iva):
 		"ventaNoSuj": venta if no_sujeta else CERO,
 		"ventaExenta": CERO if gravada or no_sujeta else venta,
 		"ventaGravada": venta if gravada else CERO,
-		"tributos": None if con_iva or not gravada else [TRIBUTO_IVA],
+		# Una línea gravada de 0.00, como un artículo gratis, no lleva el tributo (Anexo IV, campo 96, regla 4).
+		"tributos": [TRIBUTO_IVA] if gravada and venta and not con_iva else None,
 		"psv": CERO,
 		"noGravado": CERO,
 	}
@@ -128,7 +129,7 @@ def _repartir_descuento(d, ventas, *, con_iva):
 	if not (total and descuento):
 		return CERO, CERO, CERO
 	no_suj = r(descuento * ventas["ventaNoSuj"] / total)
-	exenta = r(descuento * ventas["ventaExenta"] / total)
+	exenta = min(r(descuento * ventas["ventaExenta"] / total), descuento - no_suj)
 	resto = (descuento - no_suj - exenta) * factor(iva_incluido=incluye, con_iva=con_iva)
 	# Se redondea la venta ya descontada, no el descuento, para que el total no se aleje más de un centavo.
 	return no_suj, exenta, r(gravada) - r(gravada - resto)
