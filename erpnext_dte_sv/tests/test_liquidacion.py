@@ -162,7 +162,7 @@ class TestLiquidacion(PruebaLiquidacion):
 		with mh(), patch.object(cle, "MAXIMO", 1):
 			fe, otra = self.factura_sellada(), self.factura_sellada()
 			doc = self.nueva()
-			self.assertIn("DTE-CLE-02: Hay 2 documentos por liquidar", doc.traer_documentos())
+			self.assertIn("DTE-CLE-02: Hay 2 renglones por liquidar", doc.traer_documentos())
 			self.assertEqual([f.dte for f in doc.documentos], [fe.dte])
 			self.validar(doc)
 			siguiente = self.nueva()
@@ -193,6 +193,32 @@ class TestLiquidacion(PruebaLiquidacion):
 				self.firmado(doc.dte)["cuerpoDocumento"][0]["observaciones"], "DOCUMENTO INVALIDADO"
 			)
 			entrega.generar_y_entregar(doc.dte)
+			self.assertEqual(self.nueva().traer_documentos(), cle.NADA_POR_LIQUIDAR)
+
+	def test_lo_invalidado_antes_de_liquidar_va_en_dos_renglones(self):
+		"""En el mismo mes: activo y con el signo contrario, que suman cero. El evento de otro mes no lo trae."""
+		with mh(sin_esperas=True):
+			fe = self.factura_sellada()
+			evento = self.invalidar(fe)["evento"]
+			con_uno = self.nueva(documentos=[{"dte": fe.dte}])
+			with self.assertRaises(frappe.ValidationError) as cm:
+				con_uno.insert()
+			self.assertIn("va en dos renglones", str(cm.exception))
+			doc = self.emitida(self.liquidar())
+			self.assertEqual(
+				[(f.dte, f.gravadas, f.iva, f.invalidado) for f in doc.documentos],
+				[(fe.dte, 100, 13, 0), (fe.dte, -100, -13, 1)],
+			)
+			self.assertEqual((doc.total, doc.total_iva), (0, 0))
+			self.assertEqual(
+				[i["observaciones"] for i in self.firmado(doc.dte)["cuerpoDocumento"]],
+				[None, "DOCUMENTO INVALIDADO"],
+			)
+			self.assertEqual(self.nueva().traer_documentos(), cle.NADA_POR_LIQUIDAR)
+			self.invalidar(doc)
+			self.assertIsNone(self.nueva().traer_documentos())
+			for nombre in (fe.dte, evento):
+				frappe.db.set_value("DTE", nombre, "fecha_emision", add_months(fe.posting_date, -1))
 			self.assertEqual(self.nueva().traer_documentos(), cle.NADA_POR_LIQUIDAR)
 
 	def test_si_el_mh_no_responde_espera_en_la_cola(self):
@@ -282,6 +308,23 @@ class TestInvalidarUnaLiquidacion(PruebaLiquidacion):
 			frappe.db.commit()
 			copia.reload()
 			self.emitida(copia)
+
+	def test_primero_se_invalida_la_que_resta(self):
+		"""Si no, al mandante le quedaría solo el renglón que resta."""
+		with mh(sin_esperas=True):
+			fe = self.factura_sellada()
+			primera = self.emitida(self.liquidar())
+			self.invalidar(fe)
+			self.credito_sellado()
+			segunda = self.emitida(self.liquidar())
+			error = invalidacion.por_que_no(primera.dte, "Administrator")
+			self.assertIn(f"La liquidación {segunda.name} ya informa como invalidado", error)
+			self.assertIsNone(invalidacion.por_que_no(segunda.dte, "Administrator"))
+			self.invalidar(segunda)
+			invalidacion.invalidar(primera.dte, json.dumps(SOLICITUD))  # en curso: todavía sin sello
+			with self.assertRaises(frappe.ValidationError) as cm:
+				self.nueva(documentos=[{"dte": fe.dte}]).insert()
+			self.assertIn("que tiene una invalidación en curso", str(cm.exception))
 
 	def test_aviso_al_invalidar_un_documento_de_un_mes_cerrado(self):
 		administrador_dte()

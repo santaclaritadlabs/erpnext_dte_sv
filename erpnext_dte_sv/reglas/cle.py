@@ -27,7 +27,7 @@ from erpnext_dte_sv.reglas.fex import NOMBRE_TRIBUTO, TRIBUTO_EXPORTACION
 from erpnext_dte_sv.reglas.formatos import TIPO_NIT
 from erpnext_dte_sv.reglas.tercero import DOMICILIADO
 
-MAXIMO = 500  # documentos por comprobante, del esquema
+MAXIMO = 500  # renglones por comprobante, del esquema
 MAX_OBSERVACIONES = 3000
 OBSERVACION = "DOCUMENTO INVALIDADO"
 # Los que se liquidan (Anexo IV, campo 81, regla 5); la nota de remisión lleva el mandante y no se liquida.
@@ -198,15 +198,31 @@ def _ya_esta_en(dte):
 	return dte["invalidado_en"] if dte["estado"] == INVALIDADO else dte["activo_en"]
 
 
+def estados_por_informar(dte):
+	"""Un valor por renglón: si informa al documento como invalidado. El que se invalidó en su mismo mes sin haberse liquidado va
+	en dos renglones, uno activo y otro invalidado (campos 90 y 91, regla 11; 92, regla 12, y 93, regla 8)."""
+	if dte["estado"] != INVALIDADO:
+		return (False,)
+	return (True,) if dte["activo_en"] else (False, True)
+
+
+def _no_se_informa(dte):
+	"""Invalidado fuera del conector, o en un mes posterior al suyo sin que se haya informado activo."""
+	if dte["estado"] != INVALIDADO:
+		return False
+	evento = dte["invalidado_el"]
+	return not evento or not (dte["activo_en"] or periodo(evento) == periodo(dte["fecha"]))
+
+
 def error_de_documento(dte, mandante, fecha):
 	"""Por qué un DTE no entra en la liquidación de ese mandante y esa fecha; None si entra. dte: {codigo, tipo, estado, fecha,
-	invalidado_el, mandante, activo_en, invalidado_en}; los dos últimos, la liquidación vigente que ya lo trae."""
-	sin_informar = dte["estado"] == INVALIDADO and not (dte["activo_en"] and dte["invalidado_el"])
+	invalidado_el, mandante, activo_en, invalidado_en, se_invalida}; activo_en e invalidado_en, la liquidación vigente que ya lo
+	trae; se_invalida, si la primera tiene una invalidación en curso."""
 	if (
 		dte["mandante"] != mandante
 		or dte["tipo"] not in LIQUIDABLES
 		or dte["estado"] not in (PROCESADO, INVALIDADO)
-		or sin_informar
+		or _no_se_informa(dte)
 	):
 		return (
 			f"DTE-CLE-01: El documento {dte['codigo']} no se puede liquidar: tiene que ser una venta por cuenta de este "
@@ -216,6 +232,11 @@ def error_de_documento(dte, mandante, fecha):
 		return (
 			f"DTE-CLE-01: El documento {dte['codigo']} ya está en la liquidación {_ya_esta_en(dte)}. Pulsa otra vez «Traer "
 			"documentos»."
+		)
+	if dte["estado"] == INVALIDADO and dte["se_invalida"]:
+		return (
+			f"DTE-CLE-01: El documento {dte['codigo']} está en la liquidación {dte['activo_en']}, que tiene una invalidación en "
+			"curso. Espera a que termine y pulsa otra vez «Traer documentos»."
 		)
 	if periodo(_del_periodo(dte)) != periodo(fecha):
 		return (
@@ -227,35 +248,52 @@ def error_de_documento(dte, mandante, fecha):
 
 
 def por_liquidar(dtes, mandante, fecha):
-	"""Los códigos de los que entran, en el orden en que llegan."""
-	return [d["codigo"] for d in dtes if not error_de_documento(d, mandante, fecha)]
+	"""El código de cada renglón de los que entran, en el orden en que llegan."""
+	return [
+		d["codigo"]
+		for d in dtes
+		if not error_de_documento(d, mandante, fecha)
+		for _ in estados_por_informar(d)
+	]
+
+
+def los_que_caben(codigos):
+	"""Los primeros, hasta el máximo del MH, sin separar los dos renglones de un documento."""
+	parte = len(codigos) > MAXIMO and codigos[MAXIMO - 1] == codigos[MAXIMO]
+	return codigos[: MAXIMO - 1 if parte else MAXIMO]
 
 
 SIN_DOCUMENTOS = "DTE-CLE-01: Esta liquidación no tiene documentos. Pulsa «Traer documentos»."
 NADA_POR_LIQUIDAR = "No hay documentos de este mandante por liquidar en el mes."
 
 
-def aviso_de_maximo(cuantos):
-	"""DTE-CLE-02."""
+def aviso_de_maximo(cuantos, traidos):
+	"""DTE-CLE-02. cuantos: los renglones por liquidar."""
 	if cuantos <= MAXIMO:
 		return None
 	return (
-		f"DTE-CLE-02: Hay {cuantos:,} documentos por liquidar y el MH acepta {MAXIMO} por comprobante. Esta liquidación trae los "
-		f"primeros {MAXIMO}: valídala y crea otra del mismo mes para los demás."
+		f"DTE-CLE-02: Hay {cuantos:,} renglones por liquidar y el MH acepta {MAXIMO} por comprobante. Esta liquidación trae los "
+		f"primeros {traidos}: valídala y crea otra del mismo mes para los demás."
 	)
 
 
 def error_de_maximo(cuantos):
 	if cuantos <= MAXIMO:
 		return None
-	return f"DTE-CLE-02: Esta liquidación tiene {cuantos:,} documentos y el MH acepta {MAXIMO}. Pulsa otra vez «Traer documentos»."
+	return f"DTE-CLE-02: Esta liquidación tiene {cuantos:,} renglones y el MH acepta {MAXIMO}. Pulsa otra vez «Traer documentos»."
 
 
-def error_repetido(codigos):
-	repetido = next((c for i, c in enumerate(codigos) if c in codigos[:i]), None)
-	return repetido and (
-		f"DTE-CLE-01: El documento {repetido} está dos veces. Pulsa otra vez «Traer documentos»."
-	)
+def error_de_renglones(dte, cuantos):
+	"""cuantos: los renglones de la liquidación que son de ese documento."""
+	deben = len(estados_por_informar(dte))
+	if cuantos > deben:
+		return f"DTE-CLE-01: El documento {dte['codigo']} está repetido. Pulsa otra vez «Traer documentos»."
+	if cuantos < deben:
+		return (
+			f"DTE-CLE-01: El documento {dte['codigo']} se invalidó antes de liquidarse y va en dos renglones, uno activo y otro "
+			"invalidado. Pulsa otra vez «Traer documentos»."
+		)
+	return None
 
 
 CLE_05 = "DTE-CLE-05"

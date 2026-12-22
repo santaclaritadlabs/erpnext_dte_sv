@@ -387,11 +387,12 @@ def _liquidacion():
 	return [
 		(
 			"Documentos por comprobante",
-			f"hasta {cle.MAXIMO}, de los tipos {', '.join(cle.LIQUIDABLES)}; todos del mes de la fecha del comprobante",
+			f"hasta {cle.MAXIMO} renglones, de los tipos {', '.join(cle.LIQUIDABLES)}; todos del mes de la fecha del comprobante",
 		),
 		(
 			"Mes de un documento invalidado",
-			"el de su evento de invalidación, si una liquidación vigente ya lo informó activo",
+			"el de su evento de invalidación, si una liquidación vigente ya lo informó activo; si se invalidó en su mismo mes "
+			"antes de liquidarse, va en dos renglones que suman cero, uno activo y otro invalidado",
 		),
 		(
 			"Signo de los montos",

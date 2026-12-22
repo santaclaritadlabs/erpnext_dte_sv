@@ -1,12 +1,15 @@
 """La liquidación a un mandante (ESP-014): qué DTE se le deben liquidar, los renglones y los totales del documento, el armado del
 comprobante de liquidación y sus avisos. Las decisiones están en reglas/cle.py; el envío es el de cualquier DTE (emision.py)."""
 
+from collections import Counter
+
 import frappe
 from frappe.utils import getdate
 
 from erpnext_dte_sv import asuetos, datos, emision_validar, lectura
+from erpnext_dte_sv import invalidacion_envio as envio
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDADO, PROCESADO
+from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, INVALIDADO, PROCESADO
 from erpnext_dte_sv.reglas import cle, plazos, tercero, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION, LIQUIDACION_A_MANDANTE
@@ -52,6 +55,18 @@ def ya_liquidados(dtes, *, bloquear=False):
 	return salida
 
 
+def la_que_resta(nombre):
+	"""La liquidación vigente que ya informa como invalidado un documento que esta informó activo, o None. Mientras exista, esta no
+	se invalida: al mandante le quedaría solo el renglón que resta."""
+	activos = frappe.get_all(RENGLON, filters={"parent": nombre, "invalidado": 0}, pluck="dte")
+	otras = {por_estado.get(1) for por_estado in ya_liquidados(activos).values()} - {None, nombre}
+	return min(otras, default=None)
+
+
+def _se_invalida(nombre):
+	return bool(envio.en_curso(frappe.db.get_value(LIQUIDACION_A_MANDANTE, nombre, "dte")))
+
+
 def _leer(empresa, filtros, *, bloquear=False, or_filters=None):
 	"""Los registros DTE de la empresa en su ambiente, como los piden las reglas de cle."""
 	dtes = frappe.get_all(
@@ -75,6 +90,12 @@ def _leer(empresa, filtros, *, bloquear=False, or_filters=None):
 		)
 	)
 	liquidados = ya_liquidados([d.name for d in dtes], bloquear=bloquear)
+	activos = {d.name: liquidados.get(d.name, {}).get(0) for d in dtes}
+	invalidandose = {
+		nombre
+		for nombre in {activos[d.name] for d in dtes if d.estado == INVALIDADO} - {None}
+		if _se_invalida(nombre)
+	}
 	return [
 		{
 			"codigo": d.name,
@@ -83,20 +104,24 @@ def _leer(empresa, filtros, *, bloquear=False, or_filters=None):
 			"fecha": getdate(d.fecha_emision),
 			"invalidado_el": eventos.get(d.invalidado_por),
 			"mandante": d.mandante,
-			"activo_en": liquidados.get(d.name, {}).get(0),
+			"activo_en": activos[d.name],
 			"invalidado_en": liquidados.get(d.name, {}).get(1),
+			"se_invalida": activos[d.name] in invalidandose,
 		}
 		for d in dtes
 	]
 
 
 def _del_mes(empresa, fecha, **filtros):
-	"""Los candidatos: los emitidos en el mes y los invalidados, que se liquidan en el mes de su evento."""
-	mes = [fecha.replace(day=1), plazos.fin_de_mes(fecha)]
+	"""Los candidatos: los emitidos en el mes y los que tienen en él su evento de invalidación."""
+	mes = ["between", [fecha.replace(day=1), plazos.fin_de_mes(fecha)]]
+	eventos = frappe.get_all(
+		DT, filters={"empresa": empresa, "clase": INVALIDACION, "fecha_emision": mes}, pluck="name"
+	)
 	return _leer(
 		empresa,
 		{"estado": ["in", (PROCESADO, INVALIDADO)], "tipo_dte": ["in", cle.LIQUIDABLES], **filtros},
-		or_filters=[["fecha_emision", "between", mes], ["estado", "=", INVALIDADO]],
+		or_filters=[["fecha_emision", *mes], *([["invalidado_por", "in", eventos]] if eventos else [])],
 	)
 
 
@@ -109,23 +134,25 @@ def traer_documentos(doc):
 		_del_mes(doc.company, doc.posting_date, mandante=doc.customer), doc.customer, doc.posting_date
 	)
 	doc.documentos = []
-	for codigo in codigos[: cle.MAXIMO]:
+	caben = cle.los_que_caben(codigos)
+	for codigo in caben:
 		doc.append("documentos", {"dte": codigo})
 	completar(doc)
-	return cle.aviso_de_maximo(len(codigos)) if codigos else cle.NADA_POR_LIQUIDAR
+	return cle.aviso_de_maximo(len(codigos), len(caben)) if codigos else cle.NADA_POR_LIQUIDAR
 
 
 def completar(doc):
 	"""Las filas y los totales, siempre desde los DTE: nadie los escribe. Se detiene en el primer documento que no se puede
 	liquidar. Al validar bloquea al mandante: dos liquidaciones a la vez no se llevan el mismo documento."""
 	codigos, al_validar = [f.dte for f in doc.documentos], doc.docstatus == 1
-	datos.error(cle.error_de_maximo(len(codigos)) or cle.error_repetido(codigos))
+	datos.error(cle.error_de_maximo(len(codigos)))
 	if al_validar:
 		frappe.db.get_value("Customer", doc.customer, "name", for_update=True)
 	dtes = {d["codigo"]: d for d in _leer(doc.company, {"name": ["in", codigos]}, bloquear=al_validar)}
-	for codigo in codigos:
+	for codigo, cuantos in Counter(codigos).items():
 		dte = dtes.get(codigo) or {"codigo": codigo, "mandante": None, "tipo": None, "estado": None}
 		datos.error(cle.error_de_documento(dte, doc.customer, doc.posting_date))
+		datos.error(cle.error_de_renglones(dte, cuantos))
 	renglones = _renglones(dtes, codigos)
 	for fila, l in zip(doc.documentos, renglones, strict=True):
 		fila.update({campo: l[del_dte] for campo, del_dte in COLUMNAS.items()})
@@ -146,6 +173,8 @@ def completar(doc):
 
 
 def _renglones(dtes, codigos):
+	"""Un renglón por código; si uno está dos veces, la primera es activo y la segunda, invalidado."""
+	invalidado = {codigo: iter(cle.estados_por_informar(dtes[codigo])) for codigo in dtes}
 	documentos = dict(
 		frappe.get_all(
 			DT, filters={"name": ["in", codigos]}, fields=["name", "documento_validado"], as_list=True
@@ -157,7 +186,7 @@ def _renglones(dtes, codigos):
 				"documento": rd.leer(documentos[codigo]),
 				"codigo": codigo,
 				"fecha": dtes[codigo]["fecha"],
-				"invalidado": dtes[codigo]["estado"] == INVALIDADO,
+				"invalidado": next(invalidado[codigo]),
 			}
 		)
 		for codigo in codigos
