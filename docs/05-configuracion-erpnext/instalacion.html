@@ -190,7 +190,7 @@
 <h3 id="retencion-a-proveedores">Retención del 1 % de IVA a proveedores</h3>
 <p>Una empresa gran contribuyente le retiene el 1 % de IVA a todo proveedor que no lo es, y una empresa que el MH designó agente de retención se lo retiene a todos, desde USD 100.00 de venta gravada sin IVA (Código Tributario, art. 162). El conector agrega la retención a la factura de compra (Purchase Invoice) y, al validarla, emite el comprobante de retención. Para habilitarlo, el técnico configura el Emisor DTE:</p>
 <ul>
-<li>elige la «Lista de asuetos del MH» y agrega «07 · Comprobante de retención» en «Tipos de DTE»; si un Punto de venta DTE limita sus tipos, lo agrega también ahí;</li>
+<li>elige la «Lista de asuetos del MH» y agrega «07 · Comprobante de retención» en «Tipos de DTE»; si un Punto de venta DTE limita sus tipos, lo agrega también ahí. Agrega a la vez «05 · Nota de crédito electrónica»: sin ella, la devolución de una compra con comprobante de retención no se valida;</li>
 <li>marca «Gran contribuyente» o «Agente de retención designado por el MH», según la clasificación o la designación de la empresa;</li>
 <li>elige la «Cuenta de IVA retenido a proveedores», una cuenta de pasivo.</li>
 </ul>
@@ -207,6 +207,23 @@
 <li><strong>Documento de un mes anterior:</strong> el comprobante sale con la fecha del documento del proveedor, porque el MH lo exige en el mismo mes. El formulario pide confirmarlo (DTE-CRE-04). Ese comprobante no entra en contingencia: si el MH no responde, el conector lo sigue enviando en cada revisión periódica.</li>
 <li><strong>Devolución:</strong> la compra muestra «Nota de crédito» en «Create». La devolución revierte la parte de la retención que le toca y, al validarla, emite una nota de crédito sobre el comprobante. Ejemplo: devolver $200.00 de los $1,000.00 revierte $2.00; el proveedor devuelve $224.00 y la nota sale por $2.00. La empresa necesita «05 · Nota de crédito electrónica» en «Tipos de DTE». Una devolución que no revierte retención, por ejemplo la de un producto exento, no lleva nota. Tampoco la lleva una devolución más de tres meses después de la fecha del comprobante: se valida sin DTE y el conector avisa (DTE-CRE-06).</li>
 <li><strong>Invalidación:</strong> solo para errores, con los motivos 1 y 2, hasta el décimo día hábil del mes siguiente al del sello. Si el comprobante tiene una nota de crédito, primero se invalida la nota.</li>
+</ul>
+
+<h3 id="retencion-a-no-inscritos">Retención del 13 % de IVA a personas no inscritas</h3>
+<p>Una empresa gran o mediana contribuyente que le compra a una persona natural no inscrita en IVA alguna de las operaciones del art. 162, inciso 7, del Código Tributario (arrendamiento, transporte de carga, intereses de préstamos, dietas, caña de azúcar, café o leche en estado natural, y carne en pie o en canal) le retiene el 13 % desde USD 100.00. Esa compra da dos DTE: la factura de sujeto excluido y, después de su sello, el comprobante de retención. Para habilitarlo:</p>
+<ol>
+<li>El técnico habilita los tipos 14 y 07, como en las dos secciones anteriores.</li>
+<li>El técnico marca «Gran contribuyente» o «Mediano contribuyente» en el Emisor DTE, según la clasificación del MH, y elige la «Cuenta de IVA retenido 13 % a no inscritos». Es una cuenta de pasivo distinta de la del 1 %: el 1 % es un anticipo del impuesto del proveedor y el 13 % es el impuesto de la persona no inscrita.</li>
+<li>Quien edita los artículos marca «Retención de IVA del 13 % a no inscritos (art. 162 inciso 7)» en el artículo (Item) de cada una de esas operaciones.</li>
+</ol>
+<p>Ejemplo: la empresa le paga $500.00 de alquiler a una persona no inscrita. El conector agrega a la compra la fila de la retención, −$65.00, y el total queda en $435.00. La factura de sujeto excluido sale por $500.00, porque la retención de IVA no la reduce; si la compra se paga al validarla, dice $435.00 en efectivo y $65.00 con la forma de pago «Otro» y la referencia «IVA retenido 13 %». El comprobante de retención sale por $65.00. Los $100.00 se miden en cada compra: una de $99.00 no lleva retención.</p>
+<ul>
+<li><strong>Los dos DTE en la compra:</strong> la sección «Facturación electrónica (MH)» muestra una tabla con el estado de cada uno, y cada uno tiene sus propios botones, «FSEE» y «CRE».</li>
+<li><strong>Factura rechazada:</strong> el comprobante todavía no se envió. Se cancela la compra, se corrige y se valida de nuevo.</li>
+<li><strong>Comprobante rechazado con la factura sellada:</strong> la compra dice «Procesado · CRE rechazado». Se invalida la factura; con ese sello el conector cancela la compra y descarta el comprobante rechazado.</li>
+<li><strong>Invalidación:</strong> la compra se cancela cuando están invalidados los dos DTE. Un solo reemplazo sirve para los dos. Si a uno se le venció el plazo, el conector no ofrece invalidar el otro, porque la compra no se podría cancelar.</li>
+<li><strong>Devolución:</strong> da el retorno de la factura y la nota de crédito del comprobante, así que la empresa necesita también los tipos 18 y 05. Ejemplo: devolver $100.00 revierte $13.00.</li>
+<li><strong>Persona natural inscrita en IVA:</strong> por esos mismos artículos, una empresa mediana contribuyente le retiene el 1 %. La ley lo pide solo si la persona se dedica exclusivamente a esas operaciones; el formulario lo avisa, y «Otro» en «Documento del proveedor» quita la retención.</li>
 </ul>
 
 <h3 id="notas">Notas de crédito y de débito</h3>
@@ -330,6 +347,7 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-CRE-04</td><td>Al validar una compra con retención cuyo documento del proveedor es de un mes anterior. Avisa también a los Administradores DTE.</td><td>Confirmar que el comprobante salga con la fecha del documento, y declarar la retención en el F07 de ese mes, con una modificatoria si ya se presentó.</td></tr>
 <tr><td>DTE-CRE-05</td><td>Al validar una compra cuya fila de retención no tiene el monto que calcula el conector.</td><td>Guardar la compra de nuevo y dejar el monto del conector.</td></tr>
 <tr><td>DTE-CRE-06</td><td>Al validar la devolución de una compra más de tres meses después de la fecha de su comprobante de retención: sale sin nota de crédito. Avisa también a los Administradores DTE.</td><td>Consultar con el contador cómo declarar la retención que se revierte.</td></tr>
+<tr><td>DTE-CRE-07</td><td>Al guardar una compra con retención del 13 % sin la «Cuenta de IVA retenido 13 % a no inscritos». Avisa también a los System Manager.</td><td>El técnico elige la cuenta en el Emisor DTE (ver <a href="#retencion-a-no-inscritos">Retención del 13 %</a>).</td></tr>
 <tr><td>DTE-CRE-08</td><td>Al validar una compra con retención por un documento del proveedor que ya tiene un comprobante de retención vigente.</td><td>Revisar si la compra ya se registró.</td></tr>
 <tr><td>DTE-RET-04</td><td>Aviso a los Administradores DTE: un retorno esperaba el sello de su factura, y el DTE de esa factura quedó rechazado, descartado o invalidado.</td><td>Cancelar la devolución. Si el MH rechazó la factura, corregirla y crear la devolución de nuevo desde ella.</td></tr>
 <tr><td>DTE-FECHA-02</td><td>Un DTE pendiente salió de la tolerancia de fecha antes de firmarse.</td><td>Cancelar la factura y emitirla de nuevo con la fecha de hoy.</td></tr>
