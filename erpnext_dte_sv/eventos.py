@@ -290,6 +290,7 @@ def validar_documento(doc, method=None):
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
 	retencion.poner_filas(doc)
+	retencion.avisar_ambos(doc)
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))

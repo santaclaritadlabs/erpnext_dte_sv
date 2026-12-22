@@ -126,6 +126,25 @@ def test_percepcion_solo_sobre_bienes_y_desde_100():
 	)
 
 
+def test_aviso_de_bienes_y_servicios_en_una_linea():
+	"""Avisa solo si, con los bienes de la línea aparte, la percepción podría cambiar."""
+
+	def aviso(*lineas, percibe=True):
+		cuerpo, resumen = ccf.calcular({"lineas": lineas, "iva_incluido": False, "percibe": percibe})
+		return ccf.aviso_ambos(cuerpo, resumen, percibe)
+
+	ambos = l(100, tipo=ccf.AMBOS)
+	assert aviso(l(50), ambos) == (
+		"DTE-CCF-04: Estas líneas son de tipo «Ambos (Bienes y Servicios)» y no llevan la percepción del 1 % de IVA, que "
+		"solo va sobre los bienes: 2 (A1). Si los bienes y el servicio tienen cada uno su precio, divide la línea en dos: "
+		"una con un artículo de tipo «Bienes» y otra con uno de tipo «Servicios»."
+	)
+	assert ": 1 (A1), 3 (A1). Si" in aviso(ambos, l(200), ambos)
+	assert aviso(ambos, percibe=False) is None
+	assert aviso(l(99, tipo=ccf.AMBOS)) is None  # ni con todo en bienes llega a USD 100
+	assert aviso(l(200), l(500, tipo=rd.SERVICIO)) is None
+
+
 @pytest.mark.parametrize(
 	"emisor,cliente,percibe", [(1, 0, True), (1, 1, False), (0, 0, False), (0, 1, False)]
 )
