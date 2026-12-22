@@ -218,7 +218,8 @@ def valores(empresa=None):
 				(
 					f"Retención de renta {fse.TASA_RENTA:.0%}",
 					"solo en la factura de sujeto excluido: la que ERPNext calculó en la compra. El conector advierte, sin bloquear, si no "
-					f"es ese porcentaje de los ítems de tipo {' y '.join(fse.CON_RENTA)} de una persona natural (CT art. 156)",
+					f"es ese porcentaje de los ítems de tipo {' y '.join(fse.CON_RENTA)} de una persona natural (CT art. 156). En un "
+					"retorno, ese porcentaje de las líneas a las que se les retuvo, sin pasar de la renta de la factura",
 				),
 				(
 					"Retención y percepción en una nota o un retorno",
@@ -294,7 +295,7 @@ def valores(empresa=None):
 					"Plazo para emitir un retorno",
 					f"{retorno.MESES} meses desde la fecha de emisión de la factura y {retorno.MESES} desde su sello, el que venza antes; "
 					f"{retorno.MESES_MEDICAMENTOS} meses desde la emisión si la actividad del emisor en la factura es "
-					f"{', '.join(plazos.MEDICAMENTOS)}",
+					f"{', '.join(plazos.MEDICAMENTOS)}, menos sobre una factura de sujeto excluido",
 				),
 				("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}"),
 			],

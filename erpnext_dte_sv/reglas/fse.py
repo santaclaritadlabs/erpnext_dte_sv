@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, VERSIONES
-from erpnext_dte_sv.reglas.documento import CERO, DOS, miles, r
+from erpnext_dte_sv.reglas.documento import DOS, miles, r
 from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
 
 # Valores fijos de la FSEE v2. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
@@ -64,9 +64,8 @@ TASA_RENTA = Decimal("0.10")  # Código Tributario art. 156
 
 def calcular(d):
 	"""Cuerpo y resumen sin pagos. d: lineas, descuento de la compra y renta, la de la operación que calculó ERPNext. Un sujeto
-	excluido no cobra IVA: la compra se calcula como una venta que no lo lleva, y va en una sola columna."""
-	lineas = [{**l, "tasa": CERO} for l in d["lineas"]]
-	cuerpo, venta = documento.calcular({**d, "lineas": lineas, "iva_incluido": False}, con_iva=True)
+	excluido no cobra IVA: sus líneas llegan con tasa cero, y la compra va en una sola columna."""
+	cuerpo, venta = documento.calcular(d, con_iva=True)
 	return [{campo: c[campo] for campo in ITEM} | {"compra": c["ventaExenta"]} for c in cuerpo], {
 		"totalCompra": venta["totalExenta"],
 		"descu": venta["descuExenta"],
