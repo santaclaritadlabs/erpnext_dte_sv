@@ -19,6 +19,7 @@ from erpnext_dte_sv.reglas import (
 	archivo,
 	autenticacion,
 	ccf,
+	cre,
 	fe,
 	fex,
 	fse,
@@ -94,6 +95,12 @@ ARCHIVOS_APP = (
 		"fe-nd-v4.json",
 		conf.VERSIONES[conf.NOTA_DEBITO],
 		"esquemas/fe-nd-v4.json",
+	),
+	(
+		"Esquema del Comprobante de Retención",
+		"fe-cr-v2.json",
+		conf.VERSIONES[conf.RETENCION],
+		"esquemas/fe-cr-v2.json",
 	),
 	(
 		"Esquema de la Factura de Exportación",
@@ -209,6 +216,17 @@ def valores(empresa=None):
 					"Retención de IVA 1 %",
 					f"desde una base de USD {rd.UMBRAL_RETENCION} sin IVA, si retiene el cliente: gran contribuyente y la empresa no, o "
 					"agente de retención designado por el MH",
+				),
+				(
+					"Retención de IVA 1 % a un proveedor (comprobante de retención)",
+					f"código {cre.FIJOS['codigoRetencionMH'][0]}, {rd.TASA_RETENCION:.0%} de la venta gravada sin IVA, desde una base "
+					f"de USD {rd.UMBRAL_RETENCION}, si la empresa es gran contribuyente y el proveedor no, o si es agente de retención "
+					"designado por el MH",
+				),
+				(
+					"Documento del proveedor en el comprobante de retención",
+					f"{'; '.join(f'{nombre}: tipo {tipo}' for nombre, tipo in cre.TIPOS.items())}; tipo de generación "
+					f"{cre.ELECTRONICO} si su número es un código de generación y {cre.EN_PAPEL} si no",
 				),
 				(
 					"Percepción de IVA 1 %",

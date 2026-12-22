@@ -15,6 +15,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	NOTAS,
+	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
 	plural,
@@ -50,6 +51,8 @@ REGLAS = {
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# Solo para errores. Una devolución se ajusta con una nota (CT art. 162, inciso 11).
+	RETENCION: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
 	# Como la factura, sin los dos años de los medicamentos (MF X).
 	SUJETO_EXCLUIDO: {
 		"motivos": (ERROR, RESCINDIR, OTRO),
@@ -85,6 +88,9 @@ AYUDA_DE_MOTIVOS = {
 	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
 	"de débito correcta. 2: el cargo no correspondía; no hay nota que la reemplace.",
+	RETENCION: "1: un dato del comprobante está mal, por ejemplo el proveedor, el número de su documento o el monto; antes debes "
+	"emitir el comprobante de retención correcto. 2: la compra se deshizo por completo o no había que retener; no hay "
+	"comprobante que lo reemplace. Si devolviste parte de la compra, no se invalida.",
 	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
 	"si hace falta, emite el retorno correcto desde la factura.",
 }

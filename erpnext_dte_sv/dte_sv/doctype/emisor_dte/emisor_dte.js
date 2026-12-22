@@ -29,7 +29,7 @@ frappe.ui.form.on("Emisor DTE", {
 		frm.set_query("tipo_documento", "tipos_dte", () => ({
 			filters: { name: ["in", frm.__tipos_soportados || []] },
 		}));
-		["cuenta_iva_retenido", "cuenta_iva_percibido", "cuenta_renta_retenida"].forEach((campo) =>
+		["cuenta_iva_retenido", "cuenta_iva_percibido", "cuenta_iva_retenido_proveedores", "cuenta_renta_retenida"].forEach((campo) =>
 			frm.set_query(campo, () => ({ filters: { company: frm.doc.empresa, is_group: 0 } }))
 		);
 	},

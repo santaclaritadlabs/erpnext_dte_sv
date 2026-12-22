@@ -1,0 +1,10 @@
+{
+ "cuerpoDocumento.tipoGeneracion": "Tipo de generación del documento del proveedor",
+ "cuerpoDocumento.numeroDocumento": "Número del documento del proveedor",
+ "cuerpoDocumento.fechaEmision": "Fecha del documento del proveedor",
+ "cuerpoDocumento.montoSujetoGrav": "Monto sujeto a retención",
+ "cuerpoDocumento.codigoRetencionMH": "Código de retención",
+ "cuerpoDocumento.ivaRetenido": "IVA retenido",
+ "resumen.totalSujetoRetencion": "Total del monto sujeto a retención",
+ "resumen.totalIvaRetenido": "Total del IVA retenido"
+}

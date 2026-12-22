@@ -5,7 +5,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import ccf, fe, fex, fse, nde, notas, retorno, tipos, validacion
+from erpnext_dte_sv.reglas import ccf, cre, fe, fex, fse, nde, notas, retorno, tipos, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from tests_reglas.test_fe import EMISOR, IDENT, calcular, l, linea
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
@@ -194,6 +194,7 @@ def test_fijos_coinciden_con_el_armado():
 		"03": ccf,
 		"05": notas,
 		"06": nde,
+		"07": cre,
 		"11": fex,
 		"14": fse,
 		"18": retorno,
