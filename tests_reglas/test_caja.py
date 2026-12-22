@@ -54,6 +54,47 @@ def test_el_boton_no_aparece(cambio):
 	assert caja.puede_corregir({**VENTA, **cambio}) is False
 
 
+A_MANO = {**VENTA, "devuelta": True, "no_regresa": False}
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{},
+		{"estado": estados.PENDIENTE, "motivo_espera": factura.FUERA_DE_TOLERANCIA},
+		{"devuelta": False, "no_regresa": True},
+		{"devuelta": False, "mismo_modo": False},
+		{"es_encargado": False, "turnos": []},
+	],
+)
+def test_devolucion_a_mano_sin_dte(cambio):
+	assert caja.devolucion_sin_dte({**A_MANO, **cambio}) is True
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{"devuelta": False},  # la corrige el botón
+		{"devuelta": False, "turnos": []},  # la corrige el botón, en el próximo turno
+		{"en_cierre": False},  # se cancela y se corrige
+		{"estado": estados.PENDIENTE},
+		{"estado": estados.TRANSMITIENDO},
+		{"estado": estados.CONTINGENCIA},
+		{"estado": estados.PROCESADO},
+		{"estado": estados.DESCARTADO},
+	],
+)
+def test_devolucion_a_mano_con_su_dte(cambio):
+	assert caja.devolucion_sin_dte({**A_MANO, **cambio}) is False
+
+
+def test_aviso_de_la_devolucion_a_mano():
+	assert caja.msg_devolucion_sin_dte("POS-0042") == (
+		"Esta devolución no se envía al MH, porque el MH no aceptó la venta POS-0042. Falta registrar la venta con los datos "
+		"correctos, que llevará un DTE nuevo. Si es de un artículo con lote o serie, regístrala después de cerrar esta caja."
+	)
+
+
 def test_conserva_el_dte_dentro_de_las_24_horas():
 	assert caja.conserva_dte(RECHAZADO, EMISION, AHORA)
 

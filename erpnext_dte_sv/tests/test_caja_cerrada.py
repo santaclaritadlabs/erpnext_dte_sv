@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import make_closing_entry_from_opening
+from erpnext.controllers.sales_and_purchase_return import make_return_doc
 from erpnext.stock.utils import get_stock_balance
 from frappe.utils import add_to_date, get_first_day, nowdate
 
@@ -236,6 +237,61 @@ class CasosDeCorreccion:
 
 	# --- La corrección y el cierre no se cruzan ---
 
+	def devolver_a_mano(self, venta, cantidad=1, **valores):
+		"""Como la registra el encargado, sin validar."""
+		with como(ENCARGADO):
+			devolucion = make_return_doc(venta.doctype, venta.name)
+			devolucion.update({"pos_profile": self.perfil.name, **valores})
+			devolucion.items[0].qty = -cantidad
+			devolucion.payments = devolucion.payments[:1]
+			devolucion.payments[0].amount = -20 * cantidad
+			return devolucion.insert()
+
+	def validar_sin_dte(self, devolucion):
+		"""La devolución se valida, no crea ningún DTE y avisa que falta la venta corregida."""
+		self.assertTrue(devolucion.dte_correccion_no_aceptada)
+		dtes = frappe.db.count("DTE")
+		frappe.clear_messages()
+		with como(ENCARGADO):
+			devolucion.submit()
+		self.assertFalse(devolucion.get("dte"))
+		self.assertEqual(frappe.db.count("DTE"), dtes)
+		self.assertIn(
+			rcj.msg_devolucion_sin_dte(devolucion.return_against),
+			[m.message for m in frappe.local.message_log],
+		)
+
+	def test_a_mano_se_devuelve_lo_que_falta_sin_enviarlo_al_mh(self):
+		for estado in (
+			{"estado": "Rechazado"},
+			{"estado": "Pendiente", "motivo_espera": factura.FUERA_DE_TOLERANCIA},
+		):
+			venta = self.vender(self.con_existencias("TETERA-DTE-2", 2), 2)
+			self.cerrar(self.turno)
+			self.turno = self.abrir()
+			# La primera se devolvió antes de la respuesta del MH.
+			primera = self.devolver_a_mano(venta)
+			self.assertFalse(primera.dte_correccion_no_aceptada)
+			frappe.db.set_value(venta.doctype, primera.name, "docstatus", 1)
+			frappe.db.set_value("DTE", venta.dte, estado)
+			self.validar_sin_dte(self.devolver_a_mano(venta))
+
+	def test_a_mano_no_se_devuelve_lo_que_se_corrige_de_la_forma_normal(self):
+		venta = self.vender()
+		self.rechazar(venta)
+		# En un turno abierto se cancela y se corrige; en una caja cerrada, con el botón. La API no pone la marca.
+		devolucion = self.devolver_a_mano(venta, dte_correccion_no_aceptada=1)
+		self.assertFalse(devolucion.dte_correccion_no_aceptada)
+		devolucion.dte_correccion_no_aceptada = 1
+		self.assertFalse(devolucion.save().dte_correccion_no_aceptada)
+		devolucion.delete()
+		frappe.db.set_value("DTE", venta.dte, "estado", "Transmitiendo")
+		self.cerrar(self.turno)
+		self.turno = self.abrir()
+		frappe.db.set_value("DTE", venta.dte, "estado", "Rechazado")
+		self.assertEqual(self.boton(venta), rcj.BOTON)
+		self.assertFalse(self.devolver_a_mano(venta).dte_correccion_no_aceptada)
+
 	def en_otra_conexion(self, venta, resultado):
 		sitio = frappe.local.site
 
@@ -306,6 +362,11 @@ class TestCorreccionFacturaDePuntoDeVenta(CasosDeCorreccion, PruebaCaja):
 		self.assertEqual(mensaje(cm), rcj.LOTE_O_SERIE_SIN_REGRESAR)
 		frappe.db.rollback()
 		self.assertFalse(frappe.db.exists(PI, {"return_against": venta.name}))
+		# A mano sí: la devolución en este turno y la venta corregida en el siguiente.
+		self.validar_sin_dte(self.devolver_a_mano(venta))
+		self.cerrar(self.turno)
+		self.turno = self.abrir()
+		self.assertTrue(self.vender(venta.items[0].item_code).dte)
 
 
 class TestAvisosDelCierre(PruebaCaja):

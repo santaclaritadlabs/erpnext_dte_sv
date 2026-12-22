@@ -4,7 +4,8 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, lectura, reemplazo, retencion
+from erpnext_dte_sv import caja, datos, emision, emision_validar, lectura, reemplazo, retencion
+from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -164,8 +165,9 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 
 
 def _marcas_de_correccion(doc):
-	"""«Corrige a» y la marca de su devolución solo las pone «Corregir venta de caja cerrada»: quien crea el documento a
-	mano o por la API no las trae. Al enmendar una venta corregida se conservan las de la anterior."""
+	"""«Corrige a» solo la pone «Corregir venta de caja cerrada»; la marca de la devolución, el botón o el conector, si el
+	botón no puede corregir esa venta. Quien guarda el documento a mano o por la API no las cambia. Al enmendar una venta
+	corregida se conservan las de la anterior."""
 	if doc.flags.dte_correccion:
 		return
 	campos = ("dte_corrige_a", "dte_correccion_no_aceptada")
@@ -174,6 +176,8 @@ def _marcas_de_correccion(doc):
 	) or {}
 	for campo in campos:
 		doc.set(campo, anterior.get(campo))
+	if not doc.dte_correccion_no_aceptada:
+		doc.dte_correccion_no_aceptada = caja.devolucion_sin_dte(doc)
 
 
 def validar_documento(doc, method=None):
@@ -182,7 +186,7 @@ def validar_documento(doc, method=None):
 		# «Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector.
 		for campo in ("dte", "dte_estado", "dte_situacion", "dte_numero_control", "dte_codigo_generacion"):
 			doc.set(campo, None)
-		_marcas_de_correccion(doc)
+	_marcas_de_correccion(doc)
 	if not datos.aplica(doc):
 		return
 	habilitados = datos.habilitados(doc.company, doc.doctype, datos.condicion(doc))
@@ -299,6 +303,8 @@ def al_validar_documento(doc, method=None):
 	reemplazo.al_validar(doc)
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
+	elif doc.dte_correccion_no_aceptada and not doc.flags.dte_correccion:
+		datos.aviso(rcj.msg_devolucion_sin_dte(doc.return_against))
 
 
 def antes_de_cancelar_documento(doc, method=None):
