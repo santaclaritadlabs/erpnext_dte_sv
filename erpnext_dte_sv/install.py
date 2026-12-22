@@ -6,7 +6,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-from erpnext_dte_sv import __version__, bitacora
+from erpnext_dte_sv import __version__, bitacora, datos
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
 	DOCTYPES_DE_ORIGEN,
@@ -21,6 +21,7 @@ from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
+TIPO_DE_PERSONA = {"Customer": "customer_type", "Supplier": "supplier_type"}
 
 
 def _vigentes(doctype, *extra):
@@ -71,6 +72,54 @@ NRC = {
 }
 
 
+def _identificacion(quien):
+	"""El tipo de documento, el NRC y la actividad económica de un cliente o de un proveedor."""
+	return [
+		_link(
+			"dte_tipo_documento_identificacion",
+			"Tipo de documento de identificación",
+			"Tipo de documento de identificacion MH",
+			description=f"El número va en el campo de identificación fiscal (Tax ID) del {quien}.",
+		),
+		NRC,
+		_link(
+			"dte_actividad_economica",
+			"Actividad económica",
+			"Actividad economica MH",
+			description=f"La que aparece en la tarjeta de IVA del {quien}.",
+		),
+	]
+
+
+CAMPOS_DEL_PROVEEDOR = [
+	{
+		"fieldname": "dte_domiciliado",
+		"fieldtype": "Check",
+		"label": "Domiciliado en El Salvador para impuestos",
+		"default": "1",
+		"description": "Márquela si el proveedor vive en El Salvador más de 200 días seguidos en el año o tiene aquí su "
+		"negocio principal (Código Tributario, art. 53). La nacionalidad no cuenta.",
+	},
+	{
+		"fieldname": "dte_sujeto_excluido",
+		"fieldtype": "Check",
+		"label": "Sujeto excluido del IVA",
+		"default": "0",
+		"depends_on": "eval:doc.dte_domiciliado",
+		"description": "Márquela si este proveedor no está inscrito en IVA. Sus compras dan una factura de sujeto "
+		"excluido.",
+	},
+	{
+		"fieldname": "dte_gran_contribuyente",
+		"fieldtype": "Check",
+		"label": "Gran contribuyente",
+		"default": "0",
+		"description": "Márquela si el MH clasificó a este proveedor como gran contribuyente. A un gran contribuyente solo "
+		"le retiene una empresa que el MH designó agente de retención.",
+	},
+]
+
+
 def campos_de_erpnext():
 	"""Campos que la app agrega a los registros maestros de ERPNext. Ninguno es obligatorio al guardar."""
 	sv = "eval:doc.country=='El Salvador'"
@@ -97,19 +146,7 @@ def campos_de_erpnext():
 		"Customer": cadena(
 			"Customer",
 			[
-				_link(
-					"dte_tipo_documento_identificacion",
-					"Tipo de documento de identificación",
-					"Tipo de documento de identificacion MH",
-					description="El número va en el campo de identificación fiscal (Tax ID) del cliente.",
-				),
-				NRC,
-				_link(
-					"dte_actividad_economica",
-					"Actividad económica",
-					"Actividad economica MH",
-					description="La que aparece en la tarjeta de IVA del cliente.",
-				),
+				*_identificacion("cliente"),
 				{
 					# La marca __dte_pide_actividad la pone el formulario con lo que dice el servidor.
 					"fieldname": "dte_actividad_texto",
@@ -145,6 +182,7 @@ def campos_de_erpnext():
 				},
 			],
 		),
+		"Supplier": cadena("Supplier", [*_identificacion("proveedor"), *CAMPOS_DEL_PROVEEDOR]),
 		"Address": cadena(
 			"Address",
 			[
@@ -475,22 +513,37 @@ def after_install():
 
 def after_migrate():
 	sincronizar()
+	con_domicilio = frappe.db.has_column("Supplier", "dte_domiciliado")
 	create_custom_fields(campos_de_erpnext())
+	if not con_domicilio:
+		domicilio_de_los_proveedores()
 	for dt in DOCTYPES_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
-	personas_del_cliente()
+	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
 	anotar_version()
 
 
-def personas_del_cliente():
-	"""El cliente es persona natural o jurídica (ESP-010). ERPNext ofrece además «Partnership»: una sociedad también es
-	persona jurídica. Primero se pasan los clientes, porque uno con un valor que la lista ya no tiene no se puede guardar."""
-	frappe.db.set_value(
-		"Customer", {"customer_type": "Partnership"}, "customer_type", PERSONA_JURIDICA, update_modified=False
-	)
+def domicilio_de_los_proveedores():
+	"""La casilla del domicilio nace marcada: se quita a los proveedores que ya existían con su dirección principal en otro
+	país."""
+	fuera = [
+		s
+		for s in frappe.get_all("Supplier", pluck="name")
+		if not datos.direccion_en_el_salvador(frappe.get_doc("Supplier", s))
+	]
+	if fuera:
+		frappe.db.set_value("Supplier", {"name": ["in", fuera]}, "dte_domiciliado", 0, update_modified=False)
+
+
+def tipos_de_persona():
+	"""El cliente y el proveedor son persona natural o jurídica (ESP-010 y ESP-012). ERPNext ofrece además «Partnership»:
+	una sociedad también es persona jurídica. Primero se pasan los registros, porque uno con un valor que la lista ya no
+	tiene no se puede guardar."""
 	opciones = f"{PERSONA_JURIDICA}\n{PERSONA_NATURAL}"
-	make_property_setter("Customer", "customer_type", "options", opciones, "Text")
+	for dt, campo in TIPO_DE_PERSONA.items():
+		frappe.db.set_value(dt, {campo: "Partnership"}, campo, PERSONA_JURIDICA, update_modified=False)
+		make_property_setter(dt, campo, "options", opciones, "Text")
 
 
 def anotar_version():
@@ -515,6 +568,5 @@ def before_uninstall():
 	print("Se borran los campos que la app agregó a ERPNext. Los datos guardados en esos campos se pierden.")
 	for nombre in _campos_de_la_app():
 		frappe.delete_doc("Custom Field", nombre, ignore_permissions=True, ignore_missing=True)
-	frappe.db.delete(
-		"Property Setter", {"doc_type": "Customer", "field_name": "customer_type", "property": "options"}
-	)
+	for dt, campo in TIPO_DE_PERSONA.items():
+		frappe.db.delete("Property Setter", {"doc_type": dt, "field_name": campo, "property": "options"})

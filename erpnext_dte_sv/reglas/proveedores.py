@@ -1,0 +1,18 @@
+"""Reglas del proveedor (Supplier): su domicilio para impuestos y si es sujeto excluido del IVA (ESP-012)."""
+
+from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
+
+
+def excluido_propuesto(tipo_de_persona, nrc, *, domiciliado):
+	"""Si se propone «Sujeto excluido del IVA»: una persona natural domiciliada en El Salvador y sin NRC, de cualquier
+	nacionalidad (LIVA art. 28; CT art. 119 c)."""
+	return bool(domiciliado) and tipo_de_persona == PERSONA_NATURAL and not nrc
+
+
+def pregunta_domicilio(nombre):
+	"""Lo que se pregunta al guardar un proveedor que se identifica con pasaporte."""
+	return (
+		f"¿{nombre} está domiciliado en El Salvador para impuestos? Lo está si vive aquí más de 200 días seguidos en el año "
+		"o si tiene aquí su negocio principal (Código Tributario, art. 53). Quien vino unos días y dio la dirección de su "
+		"hotel no lo está."
+	)

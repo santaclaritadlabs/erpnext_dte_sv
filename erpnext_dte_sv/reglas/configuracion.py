@@ -3,7 +3,7 @@
 from erpnext_dte_sv.reglas import plazos
 
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
-EXPORTACION = "11"
+EXPORTACION, RETENCION, SUJETO_EXCLUIDO = "11", "07", "14"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
 VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, EXPORTACION: 3, RETORNO: 1}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
@@ -22,9 +22,9 @@ SIGLAS = {
 	"04": "NRE",
 	NOTA_CREDITO: "NCE",
 	NOTA_DEBITO: "NDE",
-	"07": "CRE",
+	RETENCION: "CRE",
 	EXPORTACION: "FEXE",
-	"14": "FSEE",
+	SUJETO_EXCLUIDO: "FSEE",
 	RETORNO: "ER",
 }
 PLURALES = {
@@ -33,11 +33,11 @@ PLURALES = {
 	"04": "notas de remisión",
 	NOTA_CREDITO: "notas de crédito",
 	NOTA_DEBITO: "notas de débito",
-	"07": "comprobantes de retención",
+	RETENCION: "comprobantes de retención",
 	"08": "comprobantes de liquidación",
 	"09": "documentos contables de liquidación",
 	EXPORTACION: "facturas de exportación",
-	"14": "facturas de sujeto excluido",
+	SUJETO_EXCLUIDO: "facturas de sujeto excluido",
 	"15": "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
@@ -48,6 +48,14 @@ VENTAS = (*VENTAS_LOCALES, EXPORTACION)  # los tipos que documentan una venta y 
 # Una venta de caja también puede ser una Sales Invoice: estos tipos solo salen de la hecha fuera de la caja (ESP-011).
 NUNCA_EN_CAJA = (EXPORTACION,)
 SIN_RETENCION = (EXPORTACION,)  # sin IVA no hay retención ni percepción
+COMPRAS = (SUJETO_EXCLUIDO, RETENCION)  # los que documentan una compra; los emite quien compra
+# Los tipos por los que un cliente o un proveedor lleva los datos del MH: sin una empresa que los emita, no se muestran.
+TIPOS_POR_PERSONA = {"Customer": VENTAS, "Supplier": COMPRAS}
+# Los campos del proveedor que solo sirven a un tipo de DTE: sin una empresa que lo emita, tampoco se muestran.
+CAMPOS_DE_UN_TIPO = {
+	SUJETO_EXCLUIDO: ("dte_domiciliado", "dte_sujeto_excluido"),
+	RETENCION: ("dte_gran_contribuyente",),
+}
 NOTAS = (NOTA_CREDITO, NOTA_DEBITO)
 AJUSTES = (*NOTAS, RETORNO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
 SIN_NUMERO_DE_CONTROL = (RETORNO,)  # un evento se identifica solo con su código de generación

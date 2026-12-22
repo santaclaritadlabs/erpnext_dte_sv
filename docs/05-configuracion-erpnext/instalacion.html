@@ -164,7 +164,17 @@
 <h3 id="credito-fiscal">Crédito fiscal</h3>
 <p>Para emitir crédito fiscal, el técnico elige en el Emisor DTE la «Lista de asuetos del MH» y agrega «03 · Comprobante de crédito fiscal» en «Tipos de DTE». Quien factura elige «Tipo de DTE» en la factura de venta o en la de punto de venta; el «Tipo de DTE habitual» del cliente lo propone. El cliente necesita NIT, NRC, actividad económica y una dirección con departamento, municipio y distrito; sin alguno de ellos la factura no se valida (DTE-CCF-01).</p>
 <p>En la tabla «Documentos asociados» de la factura se puede anotar un documento que respalda la venta, como la orden de compra del cliente; sale en el DTE y en su representación gráfica. La opción «Médico» aparece solo si la actividad económica de la empresa es de salud (división 86).</p>
-<p>Al instalar o actualizar, el conector deja el tipo de cliente de ERPNext («Customer Type») con dos opciones, «Persona natural» y «Persona jurídica»; los clientes que eran «Partnership» pasan a persona jurídica.</p>
+<p>Al instalar o actualizar, el conector deja el tipo de cliente («Customer Type») y el de proveedor («Supplier Type») de ERPNext con dos opciones, «Persona natural» y «Persona jurídica»; los que eran «Partnership» pasan a persona jurídica. En una importación se escriben los valores de ERPNext: Individual para persona natural y Company para persona jurídica. La tabla de equivalencias de la importación de datos («Data Import») convierte los de un archivo propio.</p>
+
+<h3 id="proveedores">Proveedores</h3>
+<p>El proveedor (Supplier) tiene su propia sección «Facturación electrónica (MH)», que se ve cuando alguna empresa del sitio emite facturas de sujeto excluido o comprobantes de retención. Quien crea el proveedor llena:</p>
+<ul>
+<li><strong>Tipo de documento de identificación, NRC y actividad económica:</strong> los mismos datos del cliente. El tipo se propone: DUI a una persona natural sin NRC y NIT a los demás.</li>
+<li><strong>Domiciliado en El Salvador para impuestos:</strong> nace marcada, salvo que la dirección principal del proveedor esté en otro país. Se marca a quien vive aquí más de 200 días seguidos en el año o tiene aquí su negocio principal (Código Tributario, art. 53); la nacionalidad no cuenta. Si el proveedor se identifica con pasaporte, el formulario lo pregunta al guardar.</li>
+<li><strong>Sujeto excluido del IVA:</strong> se propone marcada a una persona natural domiciliada y sin NRC. Un proveedor sin domicilio en El Salvador no puede ser sujeto excluido.</li>
+<li><strong>Gran contribuyente:</strong> si el MH clasificó al proveedor como gran contribuyente.</li>
+</ul>
+<p>Al actualizar, los proveedores que ya existían quedan domiciliados si su dirección principal está en El Salvador o no tienen dirección, y ninguno queda marcado como sujeto excluido: se marcan a mano o con una importación. Un proveedor que llega por la API o por una importación lleva las casillas que traiga; las propuestas al crear son del formulario.</p>
 
 <h3 id="notas">Notas de crédito y de débito</h3>
 <p>Para emitir notas de crédito, el técnico agrega «05 · Nota de crédito electrónica» en «Tipos de DTE» del Emisor DTE. Desde un crédito fiscal con sello, «Crear» › «Nota de crédito» abre la devolución de ERPNext con el tipo de DTE y la condición ya puestos; quien factura deja las cantidades que se devuelven, o rebaja el precio, y la valida. El cliente, la retención y la percepción de la nota salen del crédito fiscal, no de los datos de hoy del cliente.</p>

@@ -111,6 +111,27 @@ def test_aviso_si_el_tipo_de_documento_no_es_el_que_espera_el_mh():
 		assert aviso_de_tipo(extranjero, nrc="1-2") is None
 
 
+def test_error_tipo_de_persona():
+	assert f.error_tipo_de_persona("Customer", "Partnership") == (
+		"El tipo de cliente debe ser Persona natural o Persona jurídica."
+	)
+	assert f.error_tipo_de_persona("Supplier", "Otro") == (
+		"El tipo de proveedor debe ser Persona natural o Persona jurídica."
+	)
+	for bueno in ("Company", "Individual", None, ""):
+		assert f.error_tipo_de_persona("Supplier", bueno) is None
+
+
+def test_tras_un_cambio_solo_se_sigue_la_propuesta_si_nadie_eligio_otro_valor():
+	def cambio(actual, guardado, antes):
+		return f.tras_un_cambio(actual, guardado=guardado, propuesto_antes=antes, propuesto="36")
+
+	assert cambio("13", "13", "13") == "36"
+	assert cambio("03", "13", "13") == "03"  # lo cambia en este guardado
+	assert cambio("13", "03", "13") == "13"  # venía de otro que había elegido
+	assert cambio("03", "03", "13") == "03"  # lo había elegido antes
+
+
 def test_solo_digitos():
 	assert f.solo_digitos("0614-010190-101-1") == "06140101901011"
 	assert f.solo_digitos(None) == ""
