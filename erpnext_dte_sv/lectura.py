@@ -569,6 +569,8 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		comunes["original"] = documento_original(inv)
 	if inv.dte_tipo_dte == RETENCION:
 		return {**comunes, **documento_del_proveedor(inv), "receptor": receptor(inv)[0]}
+	if base.devuelve_retencion(inv):
+		return {**comunes, "base": compras.base_devuelta(inv), "compra": inv.return_against}
 	if base.es_compra(inv):
 		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
 	if inv.dte_tipo_dte in AJUSTES:

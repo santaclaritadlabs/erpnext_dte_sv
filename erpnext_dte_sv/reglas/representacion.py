@@ -149,6 +149,11 @@ def _tributos(r):
 	return [(t["descripcion"], _monto(t["valor"])) for t in r.get("tributos") or []]
 
 
+def resumen_de_nota_de_retencion(r):
+	"""El de la nota sobre un comprobante de retención: su total es el IVA retenido que revierte, y no lo resta."""
+	return [*resumen({**r, "ivaRete": 0}), ("Total IVA retenido", _monto(r["ivaRete"]))]
+
+
 def resumen(r):
 	"""Una nota no tiene «Sub total» ni descuentos globales, y nombra «Total» a la retención y a la percepción."""
 	es_nota = "subTotal" not in r
@@ -417,6 +422,8 @@ def modelo(archivo_dte, nombres):
 		return venta | _de_exportacion(archivo_dte, nombres)
 	if tipo == SUJETO_EXCLUIDO:
 		return venta | _de_la_compra(r)
+	if rd.ajusta_retencion(archivo_dte):
+		return venta | _de_la_nota_de_retencion(r)
 	return venta | {"resumen": resumen(r)}
 
 
@@ -475,6 +482,14 @@ def _de_la_retencion(r):
 		"columnas": COLUMNAS_DE_RETENCION,
 		"resumen": resumen_de_retencion(r),
 		"rotulo_total": "Total IVA retenido",
+	}
+
+
+def _de_la_nota_de_retencion(r):
+	return {
+		"titulo_emisor": AGENTE,
+		"titulo_receptor": RETENIDO,
+		"resumen": resumen_de_nota_de_retencion(r),
 	}
 
 

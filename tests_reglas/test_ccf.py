@@ -5,7 +5,19 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import ccf, cre, fe, fex, fse, nde, notas, retorno, tipos, validacion
+from erpnext_dte_sv.reglas import (
+	ccf,
+	cre,
+	fe,
+	fex,
+	fse,
+	nde,
+	nota_retencion,
+	notas,
+	retorno,
+	tipos,
+	validacion,
+)
 from erpnext_dte_sv.reglas import documento as rd
 from tests_reglas.test_fe import EMISOR, IDENT, calcular, l, linea
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
@@ -199,7 +211,7 @@ def test_fijos_coinciden_con_el_armado():
 		"14": fse,
 		"18": retorno,
 	}
-	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas, "11": retorno, "14": retorno}
+	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas, "07": nota_retencion, "11": retorno, "14": retorno}
 
 
 def test_revision_del_iva_aparte():

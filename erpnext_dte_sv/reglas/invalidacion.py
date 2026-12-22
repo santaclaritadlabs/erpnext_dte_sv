@@ -85,12 +85,13 @@ AYUDA_DE_MOTIVOS = {
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
 	"crédito o Nota de débito.",
 	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
-	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
+	"emite la nota correcta desde el documento original. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
 	"de débito correcta. 2: el cargo no correspondía; no hay nota que la reemplace.",
 	RETENCION: "1: un dato del comprobante está mal, por ejemplo el proveedor, el número de su documento o el monto; antes debes "
 	"emitir el comprobante de retención correcto. 2: la compra se deshizo por completo o no había que retener; no hay "
-	"comprobante que lo reemplace. Si devolviste parte de la compra, no se invalida.",
+	"comprobante que lo reemplace. Si devolviste la compra, toda o en parte, no se invalida: usa Nota de "
+	"crédito.",
 	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
 	"si hace falta, emite el retorno correcto desde la factura.",
 }
@@ -176,9 +177,9 @@ def por_que_no(c):
 		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
 	if c["devolucion"]:
 		return msg_inv_01(
-			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
-			"del MH."
-			if c["tipo"] == CREDITO_FISCAL
+			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
+			f"{c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello del MH."
+			if c["tipo"] in (CREDITO_FISCAL, RETENCION)
 			else f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
 			"tiene sello del MH."
 		)

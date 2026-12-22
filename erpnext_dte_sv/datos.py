@@ -4,7 +4,7 @@ import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
 from erpnext_dte_sv import compras
-from erpnext_dte_sv.reglas import clientes, configuracion, factura, proveedores
+from erpnext_dte_sv.reglas import clientes, configuracion, factura, nota_retencion, proveedores
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -299,20 +299,39 @@ def es_compra(doc):
 
 
 def condicion(doc):
-	# La devolución de una compra sin factura de sujeto excluido no es del conector: el documento lo emite el proveedor.
-	ajena = es_compra(doc) and doc.get("is_return") and not factura.se_retorna(tipo_del_original(doc))
 	return factura.condicion(
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
-		sin_dte=ajena or any(doc.get(campo) for campo in factura.SIN_DTE),
+		sin_dte=_devolucion_sin_dte(doc) or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
 
-def tipo_del_original(doc):
-	"""El tipo del DTE de la factura de «Return Against», o None."""
+def _devolucion_sin_dte(doc):
+	"""La devolución de una compra solo da un DTE si ajusta uno del conector: el documento de las demás compras es del proveedor."""
+	if not (es_compra(doc) and doc.get("is_return")):
+		return False
+	tipo, emision = _del_original(doc, ["tipo_dte", "fecha_emision"]) or (None, None)
+	if tipo != configuracion.RETENCION:
+		return not factura.ajustes(tipo, doc.doctype)
+	return nota_retencion.sin_nota(
+		emision, frappe.utils.getdate(doc.get("posting_date")), compras.base_devuelta(doc)
+	)
+
+
+def _del_original(doc, campos):
+	"""Los campos del DTE de la factura de «Return Against», o None."""
 	dte = doc.get("return_against") and frappe.db.get_value(doc.doctype, doc.return_against, "dte")
-	return dte and frappe.db.get_value("DTE", dte, "tipo_dte")
+	return dte and frappe.db.get_value("DTE", dte, campos)
+
+
+def tipo_del_original(doc):
+	return _del_original(doc, "tipo_dte")
+
+
+def devuelve_retencion(doc):
+	"""Si el documento es la devolución de una compra con comprobante de retención."""
+	return bool(es_compra(doc) and doc.get("is_return")) and tipo_del_original(doc) == configuracion.RETENCION
 
 
 def en_caja(doc):

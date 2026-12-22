@@ -3,7 +3,7 @@ compra, con las mismas reglas del JSON."""
 
 import frappe
 
-from erpnext_dte_sv import datos, lectura
+from erpnext_dte_sv import datos, lectura, notas
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import SIN_RETENCION
@@ -33,7 +33,7 @@ def poner_filas(inv):
 	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	es_compra = datos.es_compra(inv)
-	if es_compra and inv.get("is_return"):  # ERPNext copia la fila de la compra que se devuelve
+	if es_compra and inv.get("is_return") and not datos.devuelve_retencion(inv):
 		return
 	if not es_compra and not inv.get("taxes"):
 		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
@@ -65,8 +65,19 @@ def poner_filas(inv):
 	inv.calculate_taxes_and_totals()
 
 
+def lleva_retencion(compra):
+	"""Si el conector decide la fila de retención de la compra o de la devolución."""
+	if compra.get("is_return"):
+		return datos.emisor_activo(compra.company) and datos.devuelve_retencion(compra)
+	return datos.empresa_retiene(compra.company)
+
+
 def _montos_de_la_compra(inv):
-	"""{rótulo: monto} de la fila que le deduce al proveedor lo que la empresa le retiene."""
+	"""{rótulo: monto} de la fila que le deduce al proveedor lo que la empresa le retiene o, en una devolución, la parte que se
+	revierte: ERPNext copia en ella la fila completa de la compra."""
+	if inv.get("is_return"):
+		revertido = notas.retencion_que_se_revierte(inv)
+		return {AL_PROVEEDOR: -revertido} if revertido else {}
 	if configuracion.RETENCION not in datos.habilitados(inv):
 		return {}
 	return {AL_PROVEEDOR: lectura.retencion_al_proveedor(inv)[1]}
@@ -135,12 +146,12 @@ def filas_propuestas(doc):
 	inv = frappe.get_doc(frappe.parse_json(doc))
 	frappe.has_permission(inv.doctype, "write" if not inv.is_new() else "create", throw=True)
 	es_compra = datos.es_compra(inv)
-	if not (datos.empresa_retiene(inv.company) and inv.supplier if es_compra else datos.aplica(inv)):
+	if not (inv.supplier and lleva_retencion(inv) if es_compra else datos.aplica(inv)):
 		return None
 	inv.run_method("set_missing_values")
 	inv.calculate_taxes_and_totals()
 	poner_filas(inv)
-	retenido = es_compra and retenido_al_proveedor(inv)
+	retenido = es_compra and not inv.is_return and retenido_al_proveedor(inv)
 	return {
 		"total_al_proveedor": cre.aviso_del_total(inv.dte_documento_proveedor, lectura.total_factura(inv))
 		if retenido
