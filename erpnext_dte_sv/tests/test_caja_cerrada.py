@@ -82,7 +82,9 @@ class CasosDeCorreccion:
 
 		self.assertEqual(get_stock_balance(self.articulo, ALMACEN), 0)
 		cierre = self.cerrar(self.turno)
-		self.assertEqual(self.ventas_del(cierre), {devolucion.name, nueva.name})
+		self.assertEqual(
+			(self.ventas_del(cierre), cierre.dte_fuera_del_cierre or ""), self.en_el_cierre(devolucion, nueva)
+		)
 		self.assertEqual(self.efectivo(cierre), 0)
 		self.assertEqual(self.efectivo(frappe.get_doc("POS Closing Entry", self.cierre.name)), 20)
 		self.assertEqual(get_stock_balance(self.articulo, ALMACEN), 0)
@@ -205,23 +207,16 @@ class CasosDeCorreccion:
 		self.vende_con_lote_o_serie()
 		self.corregir_y_comparar_el_lote(self.con_existencias("TETERA-LOTE", 2, **LOTE), 1)
 
+	def test_sale_con_la_misma_serie(self):
+		self.vende_con_lote_o_serie()
+		self.corregir_y_comparar_el_lote(self.con_existencias("TETERA-SERIE", 1, **SERIE), 0)
+
 	def test_aviso_a_los_cajeros_con_turno_abierto(self):
 		venta = self.rechazada_y_cerrada()
 		self.assertIn(CAJERO, avisos(f"Venta {venta.name} sin corregir"))
 		abierta = self.vender(self.con_existencias("TETERA-DTE-2", 1))
 		self.rechazar(abierta)
 		self.assertFalse(avisos(f"Venta {abierta.name} sin corregir"))
-
-	def test_la_correccion_rechazada_se_enmienda_en_su_turno(self):
-		venta = self.rechazada_y_cerrada()
-		nueva = self.corregir(venta)
-		self.rechazar(nueva)
-		nueva.reload()
-		nueva.cancel()
-		otra = frappe.copy_doc(nueva, ignore_no_copy=False)
-		otra.update({"docstatus": 0, "amended_from": nueva.name})
-		otra.insert()
-		self.assertEqual(otra.dte_corrige_a, venta.name)
 
 	def test_a_mano_no_se_pueden_poner_las_marcas(self):
 		venta = self.vender()
@@ -323,7 +318,7 @@ class CasosDeCorreccion:
 		self.assertEqual(mensaje(cm), rcj.CAJA_08)
 		frappe.db.rollback()
 		cierre = self.cerrar(self.turno)
-		self.assertIn(resultado[0], self.ventas_del(cierre))
+		self.assertIn(resultado[0], f"{self.ventas_del(cierre)} {cierre.dte_fuera_del_cierre}")
 		self.assertEqual(self.efectivo(cierre), 0)
 
 	def test_la_correccion_espera_al_cierre_y_falla_limpia(self):
@@ -344,27 +339,41 @@ class CasosDeCorreccion:
 class TestCorreccionFacturaDeVenta(CasosDeCorreccion, PruebaCaja):
 	modo = SI
 
-	def test_sale_con_la_misma_serie(self):
-		self.vende_con_lote_o_serie()
-		self.corregir_y_comparar_el_lote(self.con_existencias("TETERA-SERIE", 1, **SERIE), 0)
+	def en_el_cierre(self, devolucion, nueva):
+		"""Las ventas del cierre y lo que muestra fuera de él."""
+		return {devolucion.name, nueva.name}, ""
+
+	def test_la_correccion_rechazada_se_enmienda_en_su_turno(self):
+		venta = self.rechazada_y_cerrada()
+		nueva = self.corregir(venta)
+		self.rechazar(nueva)
+		nueva.reload()
+		nueva.cancel()
+		otra = frappe.copy_doc(nueva, ignore_no_copy=False)
+		otra.update({"docstatus": 0, "amended_from": nueva.name})
+		otra.insert()
+		self.assertEqual(otra.dte_corrige_a, venta.name)
 
 
 class TestCorreccionFacturaDePuntoDeVenta(CasosDeCorreccion, PruebaCaja):
 	modo = PI
 
-	def test_la_serie_no_ha_regresado_al_inventario(self):
+	def en_el_cierre(self, devolucion, nueva):
+		"""Las dos se consolidaron al corregir: el cierre no las toma y las muestra aparte."""
+		return set(), rcj.msg_correccion_fuera_del_cierre(
+			nueva.dte_corrige_a, (devolucion.name, -20), (nueva.name, 20)
+		)
+
+	def test_la_correccion_rechazada_se_corrige_con_el_boton(self):
 		self.vende_con_lote_o_serie()
 		venta = self.rechazada_y_cerrada(articulo=self.con_existencias("TETERA-SERIE", 1, **SERIE))
-		with self.assertRaises(frappe.ValidationError) as cm:
-			self.corregir(venta)
-		self.assertEqual(mensaje(cm), rcj.LOTE_O_SERIE_SIN_REGRESAR)
-		frappe.db.rollback()
-		self.assertFalse(frappe.db.exists(PI, {"return_against": venta.name}))
-		# A mano sí: la devolución en este turno y la venta corregida en el siguiente.
-		self.validar_sin_dte(self.devolver_a_mano(venta))
-		self.cerrar(self.turno)
-		self.turno = self.abrir()
-		self.assertTrue(self.vender(venta.items[0].item_code).dte)
+		nueva = self.corregir(venta)
+		self.rechazar(nueva)
+		self.assertEqual(self.boton(nueva), rcj.BOTON)
+		otra = self.corregir(nueva.reload())
+		self.assertEqual((otra.dte, otra.dte_corrige_a), (venta.dte, nueva.name))
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((self.ventas_del(cierre), len(cierre.dte_fuera_del_cierre.splitlines())), (set(), 2))
 
 
 class TestAvisosDelCierre(PruebaCaja):

@@ -267,13 +267,6 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS,
-		"Corregir con «Corregir venta de caja cerrada» una venta con número de serie, o con lo último de un lote, si POS "
-		"Settings guarda las ventas de caja como «POS Invoice».",
-		"No se registra nada y un mensaje lo explica: la devolución se registra a mano en ese turno y la venta corregida en "
-		"el siguiente, con un DTE nuevo.",
-	),
-	(
-		VENTAS,
 		"Rehacer solo un cierre de caja de 10 ventas o más, si POS Settings guarda las ventas de caja como «POS Invoice», para "
 		"cancelar una factura que ese cierre tomó.",
 		"La invalidación espera con DTE-INV-07: una persona cancela el cierre, la invalidación sale y la persona crea el "
