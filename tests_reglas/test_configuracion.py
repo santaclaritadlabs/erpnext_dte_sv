@@ -336,3 +336,9 @@ def test_todo_tipo_soportado_tiene_su_version_y_sus_nombres():
 		assert tipo in c.VERSIONES and tipo in c.NOMBRES and tipo in c.SIGLAS
 		assert not c.plural(tipo).startswith("documentos de tipo")
 		assert any(tipo in de for de, _, _ in c.NO_SE_HACE)
+
+
+def test_como_lo_llaman_los_mensajes():
+	assert c.en_corto(c.LIQUIDACION_A_MANDANTE) == "liquidación"
+	assert c.en_corto("Sales Invoice") == c.en_corto("POS Invoice") == "factura"
+	assert c.documento(c.LIQUIDACION_A_MANDANTE) == "liquidación a mandante"

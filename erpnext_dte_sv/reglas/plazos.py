@@ -49,7 +49,7 @@ def fin_de_mes(fecha):
 
 def _habil(desde, cuantos, inhabiles, *, paso=1):
 	"""El día hábil número `cuantos` contando desde ese día, hacia adelante o, con paso -1, hacia atrás."""
-	dias = (desde + datetime.timedelta(days=n * paso) for n in itertools.count())
+	dias = (desde + n * datetime.timedelta(days=paso) for n in itertools.count())
 	habiles = (dia for dia in dias if dia.weekday() < SABADO and dia not in inhabiles)
 	return next(itertools.islice(habiles, cuantos - 1, None))
 
