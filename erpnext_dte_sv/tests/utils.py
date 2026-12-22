@@ -12,6 +12,7 @@ EMPRESA = "_Test Company"
 EMPRESA_2 = "_Test Company 1"
 NIT = "0614-010190-101-1"
 SI, PI = "Sales Invoice", "POS Invoice"
+COMPRA = "Purchase Invoice"
 
 
 IVA = "_Test Account VAT"
@@ -65,6 +66,7 @@ def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 		},
 	)
 	frappe.clear_document_cache("Company", empresa)
+	frappe.flags.company_currency = None  # ERPNext guarda aquí la moneda que otra prueba ya leyó
 	return frappe.get_doc(
 		{
 			"doctype": "Emisor DTE",
@@ -213,21 +215,31 @@ def limpiar():
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
-	for dt in ("Sales Invoice", "POS Invoice"):
-		facturas = frappe.get_all(dt, filters={"dte_establecimiento": ["is", "set"]}, pluck="name")
-		if facturas:
-			for hija in (
-				"Sales Invoice Item",
-				"Sales Taxes and Charges",
-				"Sales Invoice Payment",
-				"POS Invoice Item",
-				"Documento Asociado DTE",
-				"Transporte DTE",
-			):
-				frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
-			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
-				frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
-			frappe.db.delete(dt, {"name": ["in", facturas]})
+	for dt in (SI, PI, COMPRA):
+		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
+
+
+def borrar_facturas(dt, filtros):
+	"""Las borra con sus filas y sus asientos, estén como estén."""
+	facturas = frappe.get_all(dt, filters=filtros, pluck="name")
+	if not facturas:
+		return
+	for hija in (
+		"Sales Invoice Item",
+		"Sales Taxes and Charges",
+		"Sales Invoice Payment",
+		"POS Invoice Item",
+		"Purchase Invoice Item",
+		"Purchase Taxes and Charges",
+		"Purchase Invoice Advance",
+		"Tax Withholding Entry",
+		"Documento Asociado DTE",
+		"Transporte DTE",
+	):
+		frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
+	for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
+		frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
+	frappe.db.delete(dt, {"name": ["in", facturas]})
 
 
 class PruebaDTE(ERPNextTestSuite):
@@ -587,4 +599,92 @@ class PruebaExportacion(PruebaContingencia):
 	def de_servicios(self, **kw):
 		return self.exportacion(
 			seguro=0, flete=0, item_code="Instalación DTE", **{"qty": 1, "rate": 2000, **kw}
+		)
+
+
+class PruebaSujetoExcluido(PruebaContingencia):
+	"""Compras a Juan Pérez, persona natural sin inscripción en IVA, con dirección en Apaneca."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("14")
+		# Las cuentas de la empresa de prueba llevan INR, como la empresa antes de emisor().
+		for cuenta in ("Creditors - _TC", "Cash - _TC"):
+			frappe.db.set_value("Account", cuenta, "account_currency", "USD")
+		frappe.clear_cache()
+		self.proveedor = frappe.get_doc(
+			{
+				"doctype": "Supplier",
+				"supplier_name": "Juan Pérez",
+				"supplier_type": "Individual",
+				"supplier_group": "_Test Supplier Group",
+				"tax_id": "01234567-8",
+				"dte_tipo_documento_identificacion": "13",
+				"dte_domiciliado": 1,
+				"dte_sujeto_excluido": 1,
+			}
+		).insert()
+		self.direccion = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "Juan Pérez",
+				"address_type": "Billing",
+				"address_line1": "Cantón El Rosario",
+				"city": "Apaneca",
+				"country": "El Salvador",
+				"dte_distrito": "01-14-02",
+				"links": [{"link_doctype": "Supplier", "link_name": self.proveedor.name}],
+			}
+		).insert()
+		self.proveedor.db_set("supplier_primary_address", self.direccion.name)
+		self.addCleanup(self._borrar_proveedor)
+		self.addCleanup(frappe.db.set_value, "Item", "_Test Item", "dte_tipo_item", "1")
+
+	def _borrar_proveedor(self):
+		borrar_facturas(COMPRA, {"supplier": self.proveedor.name})
+		for dt in ("Payment Ledger Entry", "GL Entry", "Payment Entry"):
+			frappe.db.delete(dt, {"party": self.proveedor.name})
+		for dt, nombre in (("Supplier", self.proveedor.name), ("Address", self.direccion.name)):
+			frappe.delete_doc(dt, nombre, force=True)
+		frappe.db.commit()
+
+	def compra(self, tipo_de_item="1", **kw):
+		"""Cien libras de café a USD 3.00, pagadas en efectivo al validar."""
+		frappe.db.set_value("Item", "_Test Item", "dte_tipo_item", tipo_de_item)
+		hoy = bitacora.ahora_sv().date()
+		cuentas = frappe.get_cached_value(
+			"Company", EMPRESA, ["default_payable_account", "cost_center"], as_dict=True
+		)
+		return frappe.get_doc(
+			{
+				"doctype": COMPRA,
+				"company": EMPRESA,
+				"supplier": self.proveedor.name,
+				"currency": "USD",
+				"conversion_rate": 1,
+				"credit_to": cuentas.default_payable_account,
+				"posting_date": hoy,
+				"set_posting_time": 1,
+				"due_date": add_days(hoy, 30),
+				"disable_rounded_total": 1,
+				"contact_email": "juan@example.com",
+				"is_paid": 1,
+				"paid_amount": 300,
+				"base_paid_amount": 300,
+				"mode_of_payment": "Cash",
+				"cash_bank_account": "Cash - _TC",
+				"items": [
+					{
+						"item_code": "_Test Item",
+						"qty": 100,
+						"rate": 3,
+						"uom": "Nos",
+						"conversion_factor": 1,
+						"expense_account": "_Test Account Cost for Goods Sold - _TC",
+						"cost_center": cuentas.cost_center,
+						"warehouse": "_Test Warehouse - _TC",
+					}
+				],
+				**kw,
+			}
 		)

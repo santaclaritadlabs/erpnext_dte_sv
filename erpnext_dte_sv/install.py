@@ -9,6 +9,7 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from erpnext_dte_sv import __version__, bitacora, datos
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
+	CONTRAPARTE,
 	DOCTYPES_DE_ORIGEN,
 	EXPORTACION,
 	VENTA,
@@ -22,6 +23,26 @@ from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
 TIPO_DE_PERSONA = {"Customer": "customer_type", "Supplier": "supplier_type"}
+
+# Una compra no los lleva: el esquema de la factura de sujeto excluido no tiene «otrosDocumentos».
+DOCUMENTOS_ASOCIADOS = [
+	{
+		"fieldname": "dte_seccion_asociados",
+		"fieldtype": "Section Break",
+		"label": "Documentos asociados del DTE",
+		"collapsible": 1,
+		"collapsible_depends_on": "eval:(doc.dte_documentos_asociados || []).length",
+		"depends_on": f"eval:(doc.__dte_aplica || doc.dte) && [{', '.join(repr(t) for t in VENTAS)}].includes(doc.dte_tipo_dte)",
+	},
+	{
+		"fieldname": "dte_documentos_asociados",
+		"fieldtype": "Table",
+		"label": "Documentos asociados",
+		"options": "Documento Asociado DTE",
+		"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
+		"compra, un contrato o, en una exportación, un permiso o una licencia. Opcional.",
+	},
+]
 
 
 def _vigentes(doctype, *extra):
@@ -323,8 +344,42 @@ def _campos_de_exportacion():
 	]
 
 
+def _campos_de_correccion(dt):
+	"""Los del reemplazo de una venta y de «Corregir venta de caja cerrada» (ESP-009)."""
+	return [
+		{
+			"fieldname": "dte_entrega_pendiente",
+			"fieldtype": "Check",
+			"label": "El inventario sale al cancelar la factura que reemplaza",
+			"read_only": 1,
+			"depends_on": "dte_entrega_pendiente",
+			"description": "Los bienes ya salieron con la factura que esta reemplaza. Al cancelarla, el conector crea la "
+			"entrega de esta.",
+		},
+		{
+			"fieldname": "dte_corrige_a",
+			"fieldtype": "Link",
+			"label": "Corrige a",
+			"options": dt,
+			"read_only": 1,
+			"depends_on": "dte_corrige_a",
+			"description": "La venta de una caja ya cerrada que el MH no aceptó y que esta venta corrige.",
+		},
+		{
+			"fieldname": "dte_correccion_no_aceptada",
+			"fieldtype": "Check",
+			"label": "Corrección de una venta que el MH no aceptó",
+			"read_only": 1,
+			"depends_on": "dte_correccion_no_aceptada",
+			"description": "Devolución que solo deshace la venta en ERPNext: no se envía al MH, que nunca aceptó esa "
+			"venta.",
+		},
+	]
+
+
 def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
+	es_compra = CONTRAPARTE[dt] == "supplier"
 	campos = [
 		_link("dte_tipo_dte", "Tipo de DTE", "Tipo de documento MH"),
 		_link(
@@ -374,7 +429,6 @@ def campos_de_documento(dt):
 			"read_only": 1,
 		},
 	]
-	con_asociados = f"[{', '.join(repr(t) for t in VENTAS)}].includes(doc.dte_tipo_dte)"
 	return {
 		dt: cadena(
 			dt,
@@ -391,22 +445,7 @@ def campos_de_documento(dt):
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
 					},
 					*(_campos_de_exportacion() if sale_de(EXPORTACION, dt, VENTA) else ()),
-					{
-						"fieldname": "dte_seccion_asociados",
-						"fieldtype": "Section Break",
-						"label": "Documentos asociados del DTE",
-						"collapsible": 1,
-						"collapsible_depends_on": "eval:(doc.dte_documentos_asociados || []).length",
-						"depends_on": f"eval:(doc.__dte_aplica || doc.dte) && {con_asociados}",
-					},
-					{
-						"fieldname": "dte_documentos_asociados",
-						"fieldtype": "Table",
-						"label": "Documentos asociados",
-						"options": "Documento Asociado DTE",
-						"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
-						"compra, un contrato o, en una exportación, un permiso o una licencia. Opcional.",
-					},
+					*([] if es_compra else DOCUMENTOS_ASOCIADOS),
 					# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
 					{
 						"fieldname": "dte_seccion_notas",
@@ -427,33 +466,7 @@ def campos_de_documento(dt):
 						"retornos, más las notas de débito, sin contar los invalidados ni los rechazados. Es el valor de hoy, aunque una "
 						"nota o un retorno sea de otro mes.",
 					},
-					{
-						"fieldname": "dte_entrega_pendiente",
-						"fieldtype": "Check",
-						"label": "El inventario sale al cancelar la factura que reemplaza",
-						"read_only": 1,
-						"depends_on": "dte_entrega_pendiente",
-						"description": "Los bienes ya salieron con la factura que esta reemplaza. Al cancelarla, el conector crea la "
-						"entrega de esta.",
-					},
-					{
-						"fieldname": "dte_corrige_a",
-						"fieldtype": "Link",
-						"label": "Corrige a",
-						"options": dt,
-						"read_only": 1,
-						"depends_on": "dte_corrige_a",
-						"description": "La venta de una caja ya cerrada que el MH no aceptó y que esta venta corrige.",
-					},
-					{
-						"fieldname": "dte_correccion_no_aceptada",
-						"fieldtype": "Check",
-						"label": "Corrección de una venta que el MH no aceptó",
-						"read_only": 1,
-						"depends_on": "dte_correccion_no_aceptada",
-						"description": "Devolución que solo deshace la venta en ERPNext: no se envía al MH, que nunca aceptó esa "
-						"venta.",
-					},
+					*([] if es_compra else _campos_de_correccion(dt)),
 				]
 			],
 			depends_on="eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",

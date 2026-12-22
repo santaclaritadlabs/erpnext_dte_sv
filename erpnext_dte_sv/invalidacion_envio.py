@@ -671,7 +671,7 @@ def cancelar_factura(codigo):
 			cobrado = ri.cobrado(
 				factura.get("rounded_total") or factura.get("grand_total") or 0,
 				factura.get("outstanding_amount") or 0,
-				es_pos=bool(factura.get("is_pos")),
+				con_pago_propio=bool(factura.get("is_pos") or factura.get("is_paid")),
 			)
 			reemplazo.cancelar(factura)
 		bitacora.anotar(

@@ -61,8 +61,7 @@ def _revisar_aduana(doc):
 		catalogos["regimenes"],
 	)
 	if error:
-		datos.avisar_al_deshacer(f"[{fex.FEX_07}] Actualizar el conector", error, doc.company)
-		datos.error(error)
+		datos.fallar_con_copia(doc.company, fex.FEX_07, "Actualizar el conector", error)
 
 
 def _limite(original):

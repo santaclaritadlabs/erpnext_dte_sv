@@ -1,0 +1,227 @@
+"""ESP-012: la factura de sujeto excluido de punta a punta desde la factura de compra, con su renta, su contingencia y su
+invalidación. El MH se simula: ninguna prueba sale a la red."""
+
+import json
+
+import frappe
+
+from erpnext_dte_sv import conexion, conservacion, emision, entrega, invalidacion, invalidacion_envio
+from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.reglas import fse
+from erpnext_dte_sv.tests.simulador_mh import mh
+from erpnext_dte_sv.tests.utils import (
+	COMPRA,
+	EMPRESA,
+	SOLICITUD,
+	PruebaSujetoExcluido,
+	avisos,
+	datos_mh,
+	mensaje,
+)
+
+CREDITO = {
+	"is_paid": 0,
+	"paid_amount": 0,
+	"base_paid_amount": 0,
+	"mode_of_payment": None,
+	"cash_bank_account": None,
+}
+
+
+class TestSujetoExcluido(PruebaSujetoExcluido):
+	def propuesta(self, **kw):
+		return valores_propuestos(COMPRA, EMPRESA, **{"supplier": self.proveedor.name, **kw})
+
+	def test_compra_sellada_y_entregada(self):
+		with mh() as simulador:
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+			enviado = simulador.recibidos[0]
+			entrega.generar_y_entregar(pi.dte)
+		self.assertEqual((enviado["tipoDte"], enviado["version"]), ("14", 2))
+		dte = frappe.get_doc("DTE", pi.dte)
+		self.assertEqual((dte.estado, dte.receptor, dte.total_pagar), ("Procesado", "Juan Pérez", 300))
+		self.assertTrue(dte.titulo.startswith(f"FSEE · {dte.numero_control}"))
+		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		self.assertEqual(json_["receptor"]["numDocumento"], "012345678")
+		self.assertEqual(json_["receptor"]["direccion"]["distrito"], "02")
+		self.assertEqual(json_["cuerpoDocumento"][0]["compra"], 300)
+		self.assertEqual([p["montoPago"] for p in json_["resumen"]["pagos"]], [300])
+		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertIn(
+			dte.numero_control,
+			frappe.db.get_value("Email Queue", dte.correo_cola, "message").replace("=\n", ""),
+		)
+
+	def test_solo_se_ofrece_a_un_sujeto_excluido_domiciliado(self):
+		v = self.propuesta()
+		self.assertEqual((v["aplica"], v["tipo_fijo"], v["habilitados"]), (True, False, ["14"]))
+		self.assertEqual(v["dte_tipo_dte"], "14")
+		self.assertEqual(self.propuesta(supplier=None), {"aplica": False})
+		for casilla in ("dte_sujeto_excluido", "dte_domiciliado"):
+			self.proveedor.db_set(casilla, 0)
+			frappe.clear_document_cache("Supplier", self.proveedor.name)
+			self.assertEqual(self.propuesta(), {"aplica": False})
+			self.assertIsNone(self.validar(self.compra()).dte)
+			self.proveedor.db_set(casilla, 1)
+			frappe.clear_document_cache("Supplier", self.proveedor.name)
+
+	def test_datos_que_faltan(self):
+		self.direccion.db_set("dte_distrito", None)
+		self.assertIn(
+			"DTE-FSE-01: Para emitir la factura de sujeto excluido a Juan Pérez falta el distrito de su dirección. Llénalo en la "
+			"dirección del proveedor.",
+			self.error_al_validar(self.compra()),
+		)
+
+	def test_no_lleva_iva(self):
+		iva = {
+			"category": "Total",
+			"add_deduct_tax": "Add",
+			"charge_type": "On Net Total",
+			"account_head": datos_mh(),
+			"rate": 13,
+			"description": "IVA 13 %",
+			"cost_center": "_Test Cost Center - _TC",
+		}
+		self.assertIn("DTE-FSE-02", self.error_al_validar(self.compra(taxes=[iva], **CREDITO)))
+
+	def test_contingencia(self):
+		with mh(sin_esperas=True) as simulador:
+			conexion.obtener_token(EMPRESA)
+			pi = self.validar(self.compra())
+			self.caer(simulador, pi)
+			self.assertEqual(frappe.db.get_value("DTE", pi.dte, "estado"), "Contingencia")
+			with self.assertRaises(frappe.ValidationError) as cm:
+				pi.cancel()
+			self.assertIn("se emitió en contingencia y ya se entregó", mensaje(cm))
+
+	def test_se_invalida_con_reemplazo(self):
+		with mh(sin_esperas=True) as simulador:
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+			cuadro = invalidacion.datos_del_cuadro(pi.dte)
+			self.assertEqual([m["value"] for m in cuadro["motivos"]], ["1", "2", "3"])
+			self.assertEqual((cuadro["con_reemplazo"], cuadro["contraparte"]), (["1", "3"], "proveedor"))
+			r = invalidacion.invalidar(
+				pi.dte, json.dumps({**SOLICITUD, "motivo": "3", "reemplazo_modo": "crear"})
+			)
+			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			self.assertEqual((nueva.dte_reemplaza_a, nueva.dte_tipo_dte), (pi.name, "14"))
+			nueva.items[0].rate = 2
+			nueva.paid_amount = nueva.base_paid_amount = 200
+			nueva.save()
+			nueva.submit()
+			frappe.db.commit()
+			nueva.reload()
+			emision.emitir(nueva.dte)
+			invalidacion_envio.transmitir(r["evento"])
+			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+		self.assertEqual(evento["documento"]["tipoDte"], "14")
+		self.assertEqual(evento["documento"]["codigoGeneracionR"], nueva.dte)
+		self.assertEqual(frappe.db.get_value("DTE", pi.dte, "estado"), "Invalidado")
+		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 2)
+
+
+class TestRentaRetenida(PruebaSujetoExcluido):
+	"""USD 300.00 de servicios con el 10 % de renta que calcula ERPNext (Tax Withholding)."""
+
+	def setUp(self):
+		super().setUp()
+		self.cuenta = frappe.db.get_value(
+			"Account", {"company": EMPRESA, "is_group": 0, "root_type": "Liability", "account_type": ""}
+		)
+		frappe.db.set_value("Account", self.cuenta, "account_currency", "USD")
+		hoy = frappe.utils.getdate()
+		frappe.get_doc({"doctype": "Tax Withholding Group", "group_name": "Renta 10 %"}).insert(
+			ignore_if_duplicate=True
+		)
+		self.categoria = frappe.get_doc(
+			{
+				"doctype": "Tax Withholding Category",
+				"__newname": "Renta de servicios",
+				"name": "Renta de servicios",
+				"category_name": "Renta de servicios",
+				"tax_on_excess_amount": 0,
+				"disable_cumulative_threshold": 1,
+				"disable_transaction_threshold": 1,
+				"rates": [
+					{
+						"from_date": f"{hoy.year}-01-01",
+						"to_date": f"{hoy.year}-12-31",
+						"tax_withholding_group": "Renta 10 %",
+						"tax_withholding_rate": 10,
+					}
+				],
+				"accounts": [{"company": EMPRESA, "account": self.cuenta}],
+			}
+		).insert()
+		self.proveedor.reload()
+		self.proveedor.tax_withholding_category = self.categoria.name
+		self.proveedor.tax_withholding_group = "Renta 10 %"
+		self.proveedor.save()
+		self.addCleanup(self._borrar_categoria)
+		frappe.db.set_value("Emisor DTE", EMPRESA, "cuenta_renta_retenida", self.cuenta)
+
+	def _borrar_categoria(self):
+		frappe.delete_doc("Tax Withholding Category", self.categoria.name, force=True)
+		frappe.delete_doc("Tax Withholding Group", "Renta 10 %", force=True)
+		frappe.db.commit()
+
+	def servicio(self, **kw):
+		return self.compra("2", apply_tds=1, **{**CREDITO, **kw})
+
+	def json(self, pi):
+		return json.loads(frappe.db.get_value("DTE", pi.dte, "documento_validado"))["resumen"]
+
+	def test_sin_anticipo(self):
+		resumen = self.json(self.validar(self.servicio()))
+		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["periodo"]), (2, 30))
+
+	def test_con_anticipo(self):
+		"""De 300.00, un anticipo de 100.00 que ya retuvo 10.00: la renta de la operación es 30.00 y el pago, de 90.00."""
+		pago = frappe.get_doc(
+			{
+				"doctype": "Payment Entry",
+				"payment_type": "Pay",
+				"company": EMPRESA,
+				"party_type": "Supplier",
+				"party": self.proveedor.name,
+				"posting_date": frappe.utils.getdate(),
+				"mode_of_payment": "Cash",
+				"paid_from": "Cash - _TC",
+				"paid_to": "Creditors - _TC",
+				"paid_amount": 100,
+				"received_amount": 100,
+				"source_exchange_rate": 1,
+				"target_exchange_rate": 1,
+				"apply_tds": 1,
+				"tax_withholding_category": self.categoria.name,
+				"tax_withholding_group": "Renta 10 %",
+			}
+		).insert()
+		pago.submit()
+		resumen = self.json(self.validar(self.servicio(allocate_advances_automatically=1)))
+		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		self.assertEqual([p["montoPago"] for p in resumen["pagos"]], [90, 180])
+		self.assertEqual(resumen["condicionOperacion"], 3)
+
+	def test_sin_la_cuenta_no_se_valida(self):
+		frappe.db.set_value("Emisor DTE", EMPRESA, "cuenta_renta_retenida", None)
+		with self.assertRaises(frappe.ValidationError) as cm:
+			self.servicio().insert().submit()
+		self.assertEqual(mensaje(cm), fse.SIN_CUENTA_DE_RENTA)
+		frappe.db.rollback()
+		self.assertTrue(avisos("DTE-FSE-03"))
+
+	def test_aviso_si_no_es_el_diez_por_ciento(self):
+		frappe.clear_messages()
+		self.compra("2", apply_tds=0, **CREDITO).insert()
+		texto = json.dumps(frappe.get_message_log(), ensure_ascii=False, default=str)
+		self.assertIn("tiene servicios por $300.00 y una retención de renta de $0.00", texto)
+		frappe.clear_messages()
+		self.servicio().insert()
+		self.assertNotIn(
+			"retención de renta", json.dumps(frappe.get_message_log(), ensure_ascii=False, default=str)
+		)
