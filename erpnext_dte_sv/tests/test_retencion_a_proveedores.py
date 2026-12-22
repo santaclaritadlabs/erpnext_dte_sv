@@ -147,6 +147,15 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		propuesta = retencion.filas_propuestas(json.dumps(sin_retener.as_dict(), default=str))
 		self.assertEqual((propuesta["filas"], propuesta["total_al_proveedor"]), ([], ""))
 
+	def test_elegir_el_proveedor_con_una_linea_sin_articulo(self):
+		pi = self.compra()
+		pi.items = []
+		pi.append("items", {})
+		compra = json.dumps(pi.as_dict(), default=str)
+		v = valores_propuestos(COMPRA, EMPRESA, supplier=self.proveedor.name, compra=compra)
+		self.assertEqual((v["retiene"], v.get("dte_tipo_dte")), (True, None))
+		self.assertEqual(retencion.filas_propuestas(compra)["filas"], [])
+
 	def test_datos_que_faltan(self):
 		self.assertIn(
 			"DTE-CRE-01",

@@ -4,6 +4,7 @@ invalidación, y la propuesta del tipo de documento del cliente. El MH se simula
 import json
 
 import frappe
+from erpnext.accounts.doctype.pos_profile.test_pos_profile import make_pos_profile
 from frappe.utils import getdate
 
 from erpnext_dte_sv import (
@@ -16,7 +17,7 @@ from erpnext_dte_sv import (
 	invalidacion_envio,
 	retencion,
 )
-from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.eventos import borrador, valores_propuestos
 from erpnext_dte_sv.personas import propuestas
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.tests.simulador_mh import mh
@@ -25,6 +26,7 @@ from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	NIT,
 	ORDEN,
+	PI,
 	SI,
 	SOLICITUD,
 	PruebaCreditoFiscal,
@@ -83,6 +85,20 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		with self.assertRaises(frappe.ValidationError) as cm:
 			si.submit()
 		self.assertIn("En «Documentos asociados», fila 1: falta la descripción.", mensaje(cm))
+
+	def test_elegir_el_cliente_con_una_linea_sin_articulo(self):
+		make_pos_profile(currency="USD")  # ERPNext lo pide en una POS Invoice
+		self.cuenta("cuenta_iva_retenido", "Asset")
+		frappe.db.set_value("Customer", CLIENTE, "dte_gran_contribuyente", 1)
+		for doctype in (SI, PI):
+			si = frappe.get_doc({**self.borrador().as_dict(), "doctype": doctype})
+			si.append("items", {})
+			propuesta = retencion.filas_propuestas(json.dumps(si.as_dict(), default=str))
+			self.assertEqual([f["tax_amount"] for f in propuesta["filas"]], [-2])
+			si.items = si.items[1:]  # así abre ERPNext una factura nueva: una línea vacía
+			datos = json.dumps(si.as_dict(), default=str)
+			self.assertEqual(retencion.filas_propuestas(datos)["filas"], [])
+			self.assertIsNone(borrador(datos)["mandante"])
 
 	def test_retencion_de_un_gran_contribuyente(self):
 		cuenta = self.cuenta("cuenta_iva_retenido", "Asset")
