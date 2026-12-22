@@ -1,4 +1,4 @@
-"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py, reglas/ccf.py, reglas/fex.py y reglas/notas.py). Sin decisiones de negocio:
+"""Lee de ERPNext los datos de una factura de venta o de compra para armar su DTE (reglas/tipos.py). Sin decisiones de negocio:
 cuando falta un dato maestro, devuelve el mensaje DTE-JSON-01 que dice dónde completarlo."""
 
 import json
@@ -8,10 +8,11 @@ import frappe
 from frappe.utils import cstr, getdate, strip_html
 
 from erpnext_dte_sv import conservacion
+from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex
+from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex, fse
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION, SUJETO_EXCLUIDO
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -124,36 +125,27 @@ def _del_extranjero(inv):
 
 
 def receptor(inv):
-	"""(receptor, avisos) del cliente de la factura: ver documento.receptor y fex.receptor."""
-	c = frappe.db.get_value(
-		"Customer",
-		inv.customer,
-		[
-			"tax_id",
-			"dte_tipo_documento_identificacion",
-			"dte_nrc",
-			"dte_actividad_economica",
-		],
-		as_dict=True,
-	)
+	"""(receptor, avisos) del cliente o del proveedor de la factura: ver documento.receptor y fex.receptor. La dirección del
+	cliente es la de la factura; la del proveedor, su dirección principal."""
+	c = base.contraparte(inv)
 	cod, desc = actividad(c.dte_actividad_economica)
 	telefono = inv.get("contact_mobile") or (
 		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
-	cliente = {
-		"nombre": inv.customer_name,
+	persona = {
+		"nombre": base.nombre_de_contraparte(inv),
 		"tipo_documento": c.dte_tipo_documento_identificacion,
 		"numero": c.tax_id,
 		"nrc": c.dte_nrc,
 		"cod_actividad": cod,
 		"desc_actividad": desc,
-		"direccion": direccion(inv.customer_address),
+		"direccion": direccion(base.direccion_principal(c) if base.es_compra(inv) else inv.customer_address),
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
 	}
 	if inv.dte_tipo_dte == EXPORTACION:
-		return fex.receptor(cliente | _del_extranjero(inv))
-	return rd.receptor(cliente)
+		return fex.receptor(persona | _del_extranjero(inv))
+	return rd.receptor(persona)
 
 
 def cliente_retiene(inv):
@@ -193,26 +185,49 @@ def tasa_de_linea(item, iva):
 	return NO_APLICA if tasa == NO_APLICA else D(tasa)
 
 
-def lineas(inv, iva):
-	resultado = []
+def _linea(it):
+	"""Lo que una línea de venta o de compra lleva al DTE, sin su IVA."""
+	if not it.item_code:
+		falta(f"La línea {it.idx} no tiene artículo. Elige uno con su «Tipo de ítem» del MH.")
+	tipo = frappe.db.get_value("Item", it.item_code, "dte_tipo_item")
+	if not tipo:
+		falta(
+			f"El artículo {it.item_code} no tiene su tipo de ítem del MH. Complétalo en el artículo (campo «Tipo de ítem»)."
+		)
+	unidad = frappe.db.get_value("UOM", it.uom, "dte_unidad_medida")
+	if not unidad:
+		falta(
+			f"La unidad de medida «{it.uom}» no tiene su equivalente del MH. Configúralo en la unidad de medida "
+			"(campo «Unidad de medida del MH»)."
+		)
+	codigo_tipo = int(_codigo("Tipo de item MH", tipo))
+	if error := rd.error_tipo_de_item(it.item_code, codigo_tipo):
+		frappe.throw(error, FaltaDato)
+	precio, rate = D(it.base_price_list_rate), D(it.base_rate)
+	antes = precio if precio > rate else rate
+	return {
+		"codigo": it.item_code,
+		"nombre": it.item_name,
+		"descripcion": strip_html(it.description or "") or it.item_name,
+		"cantidad": D(it.qty),
+		"unidad": int(_codigo("Unidad de medida MH", unidad)),
+		"tipo": codigo_tipo,
+		"precio": antes,
+		"descuento": (antes - rate) * D(it.qty),
+		"importe": D(it.base_amount),
+	}
+
+
+def _revisar_cuantas_lineas(inv):
 	if len(inv.items) > rd.MAX_ITEMS:
 		falta(f"La factura tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
+
+
+def lineas(inv, iva):
+	_revisar_cuantas_lineas(inv)
+	resultado = []
 	for it in inv.items:
-		tipo = frappe.db.get_value("Item", it.item_code, "dte_tipo_item")
-		if not tipo:
-			falta(
-				f"El artículo {it.item_code} no tiene su tipo de ítem del MH. Complétalo en el artículo (campo «Tipo de ítem»)."
-			)
-		unidad = frappe.db.get_value("UOM", it.uom, "dte_unidad_medida")
-		if not unidad:
-			falta(
-				f"La unidad de medida «{it.uom}» no tiene su equivalente del MH. Configúralo en la unidad de medida "
-				"(campo «Unidad de medida del MH»)."
-			)
-		codigo_tipo = int(_codigo("Tipo de item MH", tipo))
-		if error := rd.error_tipo_de_item(it.item_code, codigo_tipo):
-			frappe.throw(error, FaltaDato)
-		tasa = tasa_de_linea(it, iva)
+		linea, tasa = _linea(it), tasa_de_linea(it, iva)
 		if tasa == NO_APLICA:
 			falta(
 				f"La línea {it.idx} ({it.item_code}) tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
@@ -221,26 +236,10 @@ def lineas(inv, iva):
 		error = rd.error_tasa_de_linea(it.item_code, tasa)
 		if error:
 			frappe.throw(error, FaltaDato)
-		precio, rate = D(it.base_price_list_rate), D(it.base_rate)
-		antes = precio if precio > rate else rate
-		resultado.append(
-			{
-				"codigo": it.item_code,
-				"nombre": it.item_name,
-				"descripcion": strip_html(it.description or "") or it.item_name,
-				"cantidad": D(it.qty),
-				"unidad": int(_codigo("Unidad de medida MH", unidad)),
-				"tipo": codigo_tipo,
-				"precio": antes,
-				"descuento": (antes - rate) * D(it.qty),
-				"importe": D(it.base_amount),
-				"tasa": tasa,
-				"no_sujeta": bool(
-					it.item_tax_template
-					and frappe.db.get_value("Item Tax Template", it.item_tax_template, "dte_no_sujeta")
-				),
-			}
+		no_sujeta = it.item_tax_template and frappe.db.get_value(
+			"Item Tax Template", it.item_tax_template, "dte_no_sujeta"
 		)
+		resultado.append({**linea, "tasa": tasa, "no_sujeta": bool(no_sujeta)})
 	return resultado
 
 
@@ -255,7 +254,8 @@ def _forma_de_pago(modo):
 
 
 def cobros(inv):
-	"""[(forma de pago, monto aplicado, referencia)]: pagos de la factura sin el vuelto, y anticipos."""
+	"""[(forma de pago, monto aplicado, referencia)]: pagos de la factura sin el vuelto, y anticipos sin la renta que se les
+	retuvo."""
 	resultado = []
 	vuelto = D(inv.get("base_change_amount"))
 	pagos = [p for p in (inv.get("payments") or []) if D(p.base_amount)]
@@ -263,6 +263,16 @@ def cobros(inv):
 	for p in pagos:
 		monto = D(p.base_amount) - (vuelto if p is efectivo else 0)
 		resultado.append((_forma_de_pago(p.mode_of_payment), monto, p.get("reference_no")))
+	# Una compra pagada al validarla. ERPNext solo llena base_paid_amount desde el formulario.
+	if inv.get("is_paid") and D(inv.paid_amount):
+		if not inv.mode_of_payment:
+			falta(
+				"La compra está marcada como pagada («Is Paid») y no tiene modo de pago. Elígelo en la compra."
+			)
+		resultado.append(
+			(_forma_de_pago(inv.mode_of_payment), D(inv.paid_amount) * D(inv.conversion_rate or 1), None)
+		)
+	retenida = renta(inv)["por_anticipo"]
 	for a in inv.get("advances") or []:
 		if not D(a.allocated_amount):
 			continue
@@ -273,12 +283,52 @@ def cobros(inv):
 		) or (None, None)
 		if not modo:
 			falta(f"El anticipo {a.reference_name} no tiene modo de pago. Complétalo en la entrada de pago.")
-		resultado.append((_forma_de_pago(modo), D(a.allocated_amount) * D(inv.conversion_rate or 1), ref))
+		monto = D(a.allocated_amount) * D(inv.conversion_rate or 1) - retenida.get(a.reference_name, 0)
+		resultado.append((_forma_de_pago(modo), monto, ref))
 	return resultado
 
 
+def renta(inv):
+	"""La renta retenida en una compra, de la tabla «Tax Withholding Entries» de ERPNext: operacion, la de toda la compra;
+	en_la_compra, lo que esta factura descuenta en sus impuestos; y por_anticipo, {pago: la que ya se retuvo en él}."""
+	propias = [
+		e
+		for e in inv.get("tax_withholding_entries") or []
+		if e.taxable_name == inv.name and e.withholding_name
+	]
+	por_anticipo = {}
+	for e in propias:
+		if e.withholding_name != inv.name:
+			por_anticipo[e.withholding_name] = por_anticipo.get(e.withholding_name, 0) + D(
+				e.withholding_amount
+			)
+	return {
+		"operacion": sum((D(e.withholding_amount) for e in propias), D(0)),
+		"en_la_compra": sum(
+			(D(t.base_tax_amount) for t in inv.taxes if t.get("is_tax_withholding_account")), D(0)
+		),
+		"por_anticipo": por_anticipo,
+	}
+
+
+def aviso_de_renta(inv):
+	"""El aviso de fse.aviso_renta de una compra, o None."""
+	servicios = sum(
+		D(it.base_net_amount)
+		for it in inv.items
+		if it.item_code and frappe.db.get_value("Item", it.item_code, "dte_tipo_item") in fse.CON_RENTA
+	)
+	proveedor = base.contraparte(inv)
+	return fse.aviso_renta(
+		frappe.utils.escape_html(proveedor.supplier_name),
+		proveedor.supplier_type,
+		servicios,
+		renta(inv)["operacion"],
+	)
+
+
 def saldo(inv):
-	"""Lo que queda por cobrar, en moneda de la empresa."""
+	"""Lo que queda por cobrar o por pagar, en moneda de la empresa."""
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	factor = 1 if (inv.get("party_account_currency") or moneda) == moneda else D(inv.conversion_rate or 1)
 	return rd.r(D(inv.outstanding_amount) * factor)
@@ -304,6 +354,16 @@ def vencimiento(inv):
 def total_factura(inv):
 	redondeado = not inv.get("disable_rounded_total") and D(inv.get("base_rounded_total"))
 	return D(inv.base_rounded_total) if redondeado else D(inv.base_grand_total)
+
+
+def total_a_pagar(inv):
+	"""El total a pagar del DTE. En una compra con renta retenida en un anticipo, el total de la factura solo descuenta el
+	resto: de USD 300.00 con renta de 30.00 y 10.00 ya retenidos, la factura dice 280.00 y el DTE 270.00."""
+	total = total_factura(inv)
+	if not base.es_compra(inv):
+		return total
+	r = renta(inv)
+	return total + r["en_la_compra"] - r["operacion"]
 
 
 def codigo_de_condicion(inv):
@@ -379,6 +439,27 @@ def documentos_asociados(inv, actividad_de_la_empresa):
 	return asociados.armar(filas)
 
 
+def compra(inv):
+	"""Lo que calcular de la factura de sujeto excluido necesita."""
+	_revisar_cuantas_lineas(inv)
+	return {
+		"lineas": [_linea(it) for it in inv.items],
+		"descuento": D(inv.base_discount_amount),
+		"renta": renta(inv)["operacion"],
+	}
+
+
+def _operacion(inv):
+	"""El receptor, la condición y los pagos de una venta o de una compra."""
+	return {
+		"receptor": receptor(inv)[0],
+		"condicion": codigo_de_condicion(inv),
+		"cobros": cobros(inv),
+		"saldo": saldo(inv),
+		"dias": rd.dias_de_plazo(getdate(inv.posting_date), vencimiento(inv)),
+	}
+
+
 def _fila_de_iva(inv):
 	"""La única fila de IVA que lleva una factura local, con su 13 % sobre el neto."""
 	filas = filas_de_iva(inv)
@@ -445,6 +526,13 @@ def _exportacion(inv):
 
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Lo que pide armar de cada tipo."""
+	if inv.dte_tipo_dte == SUJETO_EXCLUIDO:
+		return {
+			"identificacion": identificacion,
+			"emisor": emisor(empresa, establecimiento, punto_de_venta),
+			**compra(inv),
+			**_operacion(inv),
+		}
 	exporta = inv.dte_tipo_dte == EXPORTACION
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
 	if exporta:
@@ -462,11 +550,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
 	return {
 		**comunes,
-		"receptor": receptor(inv)[0],
-		"condicion": codigo_de_condicion(inv),
-		"cobros": cobros(inv),
-		"saldo": saldo(inv),
-		"dias": rd.dias_de_plazo(getdate(inv.posting_date), vencimiento(inv)),
+		**_operacion(inv),
 	}
 
 
