@@ -72,12 +72,21 @@ class TestListaDeAsuetos(Prueba):
 		)
 		self.assertEqual(len(lineas), 1)
 		detalle = json.loads(lineas[0])
-		self.assertEqual(detalle["dte"], ["A-1", "A-2"])
-		self.assertEqual(detalle["invalidar_hasta"], [str(VIEJO), "2026-05-15 23:59:59"])
+		self.assertEqual(detalle["invalidar_hasta_anterior"], {"A-1": str(VIEJO), "A-2": str(VIEJO)})
+		self.assertEqual(detalle["invalidar_hasta"], "2026-05-15 23:59:59")
 		self.assertFalse(avisos("DTE-HABIL-01"))
 		asueto.save()  # sin cambios en el plazo no se anota otra vez
 		bitacora.escribir()
 		self.assertEqual(frappe.db.count("Bitacora DTE", {"tipo": "Plazo de invalidación recalculado"}), 1)
+
+	def test_un_asueto_cargado_tarde_alarga_un_plazo_ya_vencido(self):
+		asueto = lista()
+		emisor(lista_asuetos=asueto.name)
+		dte("A-1", "2026-04-25 09:00:00")
+		with patch.object(bitacora, "ahora_sv", return_value=datetime.datetime(2026, 5, 15, 9, 0)):
+			asueto.append("holidays", {"holiday_date": "2026-05-01", "description": "Día del Trabajo"})
+			asueto.save()
+		self.assertEqual(hasta("A-1")[0], "2026-05-15 23:59:59")
 
 	def test_lista_que_no_cubre_el_periodo_cuenta_fines_de_semana_y_avisa(self):
 		asueto = lista("2026-04-02", hasta="2026-04-30")
@@ -101,7 +110,7 @@ class TestListaDeAsuetos(Prueba):
 	def test_formato_del_mh_muestra_la_lista(self):
 		emisor(lista_asuetos=lista("2026-05-01").name)
 		self.assertIn(
-			"Asuetos MH de prueba: del 01/01/2026 al 31/12/2026; días inhábiles: 1",
+			"Asuetos MH de prueba: del 01/01/2026 al 31/12/2026; días inhábiles: 1. Un medio día libre cuenta como hábil.",
 			impresion.formato_mh_html(EMPRESA),
 		)
 

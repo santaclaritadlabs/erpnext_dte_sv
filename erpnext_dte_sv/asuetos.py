@@ -5,7 +5,7 @@ import datetime
 from collections import defaultdict
 
 import frappe
-from frappe.utils import get_datetime
+from frappe.utils import add_months, get_datetime
 
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.registro import DT
@@ -25,8 +25,8 @@ def del_emisor(empresa):
 	return leer(frappe.db.get_value("Emisor DTE", empresa, "lista_asuetos"))
 
 
-def ultimo_dia(empresa, sello, asuetos):
-	"""El último día del plazo en días hábiles de un DTE sellado ese día; avisa (DTE-HABIL-01) si la lista no lo cubre."""
+def vencimiento(empresa, sello, asuetos):
+	"""Fecha y hora en que vence el plazo en días hábiles de un DTE sellado ese día; avisa (DTE-HABIL-01) si la lista no lo cubre."""
 	ultimo, cubierto = plazos.limite(sello, asuetos)
 	if not cubierto:
 		datos.avisar(
@@ -35,20 +35,22 @@ def ultimo_dia(empresa, sello, asuetos):
 			plazos.msg_habil_01(empresa, asuetos, sello, ultimo),
 			nombre=empresa,
 		)
-	return ultimo
+	return datetime.datetime.combine(ultimo, plazos.FIN_DEL_DIA)
 
 
 def recalcular(empresa):
-	"""Vuelve a contar «Invalidar hasta» de los DTE de la empresa con plazo en días hábiles que todavía no venció. El
+	"""Vuelve a contar «Invalidar hasta» de los DTE de la empresa con plazo en días hábiles, si no venció el que tienen
+	o el que les toca con la lista de ahora: un asueto cargado tarde puede alargar un plazo que ya se daba por vencido. El
 	plazo depende solo del mes del sello, así que se escribe y se anota en la bitácora una vez por mes."""
-	por_mes = defaultdict(list)
+	ahora, por_mes = bitacora.ahora_sv(), defaultdict(list)
 	for d in frappe.get_all(
 		DT,
 		filters={
 			"empresa": empresa,
 			"tipo_dte": ["in", plazos.EN_DIAS_HABILES],
-			"invalidar_hasta": [">=", bitacora.ahora_sv()],
-			"fecha_procesamiento": ["is", "set"],
+			# El plazo vence el mes siguiente al del sello: los sellos anteriores al mes pasado ya vencieron.
+			"fecha_procesamiento": [">=", add_months(ahora.date(), -1).replace(day=1)],
+			"invalidar_hasta": ["is", "set"],
 		},
 		fields=["name", "fecha_procesamiento", "invalidar_hasta"],
 		order_by="name",
@@ -56,8 +58,12 @@ def recalcular(empresa):
 		por_mes[get_datetime(d.fecha_procesamiento).date().replace(day=1)].append(d)
 	asuetos = por_mes and del_emisor(empresa)
 	for mes, dtes in sorted(por_mes.items()):
-		hasta = datetime.datetime.combine(ultimo_dia(empresa, mes, asuetos), plazos.FIN_DEL_DIA)
-		cambian = [d for d in dtes if get_datetime(d.invalidar_hasta) != hasta]
+		hasta = datetime.datetime.combine(plazos.limite(mes, asuetos)[0], plazos.FIN_DEL_DIA)
+		vigentes = [d for d in dtes if max(hasta, get_datetime(d.invalidar_hasta)) >= ahora]
+		if not vigentes:
+			continue
+		hasta = vencimiento(empresa, mes, asuetos)
+		cambian = [d for d in vigentes if get_datetime(d.invalidar_hasta) != hasta]
 		if not cambian:
 			continue
 		frappe.db.set_value(
@@ -71,8 +77,8 @@ def recalcular(empresa):
 			detalle={
 				"lista": asuetos and asuetos.lista,
 				"sellados_en": plazos.periodo(mes),
-				"invalidar_hasta": [str(cambian[0].invalidar_hasta), str(hasta)],
-				"dte": [d.name for d in cambian],
+				"invalidar_hasta": str(hasta),
+				"invalidar_hasta_anterior": {d.name: str(d.invalidar_hasta) for d in cambian},
 			},
 		)
 

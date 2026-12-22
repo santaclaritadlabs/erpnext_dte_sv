@@ -57,7 +57,7 @@ def test_falta_el_ano():
 def test_textos():
 	assert plazos.texto_de_la_lista(None) == "sin elegir"
 	assert plazos.texto_de_la_lista(lista(*ABRIL)) == (
-		"Asuetos MH: del 01/01/2026 al 31/12/2026; días inhábiles: 4"
+		"Asuetos MH: del 01/01/2026 al 31/12/2026; días inhábiles: 4. Un medio día libre cuenta como hábil."
 	)
 	assert plazos.msg_habil_01("Muebles", lista(), D(2026, 12, 5), D(2027, 1, 14)) == (
 		"DTE-HABIL-01: En Muebles, la «Lista de asuetos del MH» (Asuetos MH) cubre del 01/01/2026 al 31/12/2026, y el "
