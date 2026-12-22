@@ -19,7 +19,7 @@ FIJOS = {
 }
 UMBRAL_PERCEPCION = Decimal(100)  # Código Tributario art. 163, inciso 2
 TASA_PERCEPCION = Decimal("0.01")
-BIEN = 1  # CAT-011
+BIEN, AMBOS = 1, 3  # CAT-011
 
 
 def calcular(d):
@@ -57,14 +57,27 @@ def empresa_percibe(*, emisor_gran_contribuyente, gran_contribuyente):
 	return bool(emisor_gran_contribuyente and not gran_contribuyente)
 
 
-def percepcion(cuerpo, resumen, percibe):
+def percepcion(cuerpo, resumen, percibe, tipos=(BIEN,)):
 	"""IVA percibido del 1 % (art. 163 CT): solo sobre los bienes, nunca sobre los servicios, y desde una base de USD 100
 	sin IVA, ya con su parte del descuento de la factura."""
-	bienes = sum(c["ventaGravada"] for c in cuerpo if c["tipoItem"] == BIEN)
+	bienes = sum(c["ventaGravada"] for c in cuerpo if c["tipoItem"] in tipos)
 	if not (percibe and bienes):
 		return CERO
 	base = r(bienes - resumen["descuGravada"] * bienes / resumen["totalGravada"])
 	return r(base * TASA_PERCEPCION) if base >= UMBRAL_PERCEPCION else CERO
+
+
+def aviso_ambos(cuerpo, resumen, percibe):
+	"""DTE-CCF-04, sin bloquear: las líneas de bienes y servicios juntos no llevan percepción, y con sus bienes aparte la venta
+	podría llevarla o llevar más. cuerpo y resumen: los de calcular."""
+	if percepcion(cuerpo, resumen, percibe, (BIEN, AMBOS)) == resumen["ivaPerci"]:
+		return None
+	lineas = ", ".join(f"{c['numItem']} ({c['codigo']})" for c in cuerpo if c["tipoItem"] == AMBOS)
+	return (
+		"DTE-CCF-04: Estas líneas son de tipo «Ambos (Bienes y Servicios)» y no llevan la percepción del 1 % de IVA, que solo va "
+		f"sobre los bienes: {lineas}. Si los bienes y el servicio tienen cada uno su precio, divide la línea en dos: una con "
+		"un artículo de tipo «Bienes» y otra con uno de tipo «Servicios»."
+	)
 
 
 # --- Revisiones al validar la factura (mensajes DTE-CCF) ---
