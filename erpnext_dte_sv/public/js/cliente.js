@@ -2,6 +2,8 @@ frappe.ui.form.on("Customer", {
 	setup(frm) {
 		frappe.xcall("erpnext_dte_sv.eventos.tipos_configurados").then((tipos) => {
 			frm.set_query("dte_tipo_dte_habitual", () => ({ filters: { name: ["in", tipos] } }));
+			// Sin una empresa que emita DTE, el cliente no muestra la sección del MH.
+			frm.toggle_display("dte_seccion", tipos.length > 0);
 		});
 	},
 	onload(frm) {

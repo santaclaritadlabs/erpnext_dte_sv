@@ -12,6 +12,7 @@
   "columna_empresa",
   "nombre_empresa",
   "actividad_economica",
+  "gran_contribuyente",
   "activo",
   "seccion_ambiente",
   "ambiente",
@@ -35,6 +36,7 @@
   "sitio_autorizado",
   "seccion_tipos",
   "tipos_dte",
+  "lista_asuetos",
   "seccion_correlativo",
   "numeracion",
   "seccion_proteccion",
@@ -156,6 +158,14 @@
    "label": "Actividad económica",
    "options": "Actividad economica MH",
    "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Márquela si el MH clasificó a esta empresa como gran contribuyente (tiene la tarjeta de gran contribuyente). Entonces sus clientes grandes contribuyentes no le retienen, y sus créditos fiscales con bienes por USD 100.00 o más a clientes que no lo son llevan percepción del 1 %.",
+   "fieldname": "gran_contribuyente",
+   "fieldtype": "Check",
+   "label": "Gran contribuyente",
+   "permlevel": 1
   },
   {
    "default": "1",
@@ -308,6 +318,15 @@
    "fieldtype": "Table",
    "label": "Tipos de DTE",
    "options": "Tipo DTE Emisor",
+   "permlevel": 1
+  },
+  {
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"03\", \"05\", \"06\", \"18\"].includes(t.tipo_documento))",
+   "description": "La lista de días inhábiles para el MH. Usa una lista propia, no la de Recursos Humanos: un día libre de la empresa sí es hábil para el MH.",
+   "fieldname": "lista_asuetos",
+   "fieldtype": "Link",
+   "label": "Lista de asuetos del MH",
+   "options": "Holiday List",
    "permlevel": 1
   },
   {
@@ -516,7 +535,7 @@
    "fieldtype": "Link",
    "label": "Cuenta de IVA retenido por clientes",
    "options": "Account",
-   "description": "Cuenta de activo donde queda el 1 % que retienen los clientes agentes de retención. La elige el contador.",
+   "description": "Cuenta de activo donde queda el 1 % que retienen los clientes. La elige el contador.",
    "permlevel": 1
   },
   {
@@ -869,7 +888,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-22 08:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

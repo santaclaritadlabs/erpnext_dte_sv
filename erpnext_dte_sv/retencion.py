@@ -49,8 +49,8 @@ def poner_retencion(inv):
 
 
 def retencion_calculada(inv):
-	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no es agente de retención."""
-	if not (inv.customer and frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")):
+	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no retiene."""
+	if not (inv.customer and lectura.cliente_retiene(inv)):
 		return rd.CERO
 	filas = lectura.filas_de_iva(inv)
 	if len(filas) != 1:
@@ -62,7 +62,7 @@ def retencion_calculada(inv):
 		inv.apply_discount_on == "Grand Total",
 		lectura.D(inv.additional_discount_percentage),
 	)[1]
-	return rd.retencion(resumen, agente=True)
+	return rd.retencion(resumen, retiene=True)
 
 
 @frappe.whitelist()

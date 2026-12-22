@@ -107,13 +107,21 @@ def campos_de_erpnext():
 					"fiscal si este cliente siempre lo pide.",
 				),
 				{
-					"fieldname": "dte_agente_retencion",
+					"fieldname": "dte_gran_contribuyente",
 					"fieldtype": "Check",
-					"label": "Agente de retención de IVA (1 %)",
+					"label": "Gran contribuyente",
 					"default": "0",
-					"description": "Márquela si este cliente le retiene el 1 % de IVA a esta empresa: un gran "
-					"contribuyente, cuando esta empresa no lo es, o un agente designado por el MH. El cliente lo indica y lo "
-					"respalda con su designación.",
+					"description": "Márquela si el MH clasificó a este cliente como gran contribuyente. El conector calcula "
+					"con esto la retención y la percepción del 1 %.",
+				},
+				{
+					"fieldname": "dte_agente_designado",
+					"fieldtype": "Check",
+					"label": "Agente de retención designado por el MH",
+					"default": "0",
+					"description": "Márquela si el MH designó a este cliente para retener el 1 % de IVA a todos sus "
+					"proveedores, como una alcaldía, un ministerio o una institución autónoma. No hace falta si ya marcó "
+					"«Gran contribuyente» y no tiene esa designación.",
 				},
 			],
 		),

@@ -374,10 +374,12 @@ def test_error_receptor_desde_25000():
 	assert msg.startswith("DTE-FE-01") and "25,000.00" in msg and "Cliente X" in msg
 
 
-def test_error_agente_sin_documento():
-	assert fe.error_agente_sin_documento(False, {}, "C") is None
-	assert fe.error_agente_sin_documento(True, {"tipoDocumento": "36", "numDocumento": "1"}, "C") is None
-	assert fe.error_agente_sin_documento(True, {}, "Cliente X").startswith("DTE-FE-06: El cliente Cliente X")
+def test_error_retencion_sin_documento():
+	assert fe.error_retencion_sin_documento(False, {}, "C") is None
+	assert fe.error_retencion_sin_documento(True, {"tipoDocumento": "36", "numDocumento": "1"}, "C") is None
+	assert fe.error_retencion_sin_documento(True, {}, "Cliente X").startswith(
+		"DTE-FE-06: El cliente Cliente X"
+	)
 
 
 def test_error_pagos():

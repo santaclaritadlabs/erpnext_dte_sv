@@ -1,5 +1,7 @@
 """Reglas de la configuración del emisor, sus establecimientos, puntos de venta y direcciones."""
 
+from erpnext_dte_sv.reglas import plazos
+
 FACTURA = "01"
 # Tipos que esta versión del conector sabe emitir. Crece con cada entrega.
 TIPOS_SOPORTADOS = {FACTURA}
@@ -100,6 +102,17 @@ def error_sin_tipos(empresa, activo, tipos):
 	if not activo or tipos:
 		return None
 	return f"Agrega al menos un tipo de DTE para activar la facturación electrónica de {empresa}."
+
+
+def error_sin_asuetos(tipos, lista):
+	"""DTE-EMISOR-09: los plazos de invalidación de esos tipos se cuentan en días hábiles."""
+	tipos = plazos.en_dias_habiles(tipos)
+	if not tipos or lista:
+		return None
+	return (
+		f"DTE-EMISOR-09: Para emitir {' y '.join(plural(t) for t in tipos)} elige la «Lista de asuetos del MH»: sus plazos "
+		"de invalidación se cuentan en días hábiles."
+	)
 
 
 def error_tipo_en_punto_de_venta(tipo, punto_de_venta):

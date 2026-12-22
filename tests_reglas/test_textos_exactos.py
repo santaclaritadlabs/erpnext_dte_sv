@@ -20,6 +20,7 @@ from erpnext_dte_sv.reglas import (
 	estados,
 	factura,
 	fe,
+	plazos,
 	respuesta,
 	validacion,
 )
@@ -155,7 +156,7 @@ def salidas():
 		"error_moneda": rd.error_moneda("Empresa", "INR"),
 		"error_tipo": fe.error_tipo("03", "el Comprobante de crédito fiscal"),
 		"error_receptor": fe.error_receptor(D("25000.5"), {}, "Cliente X"),
-		"error_agente": fe.error_agente_sin_documento(True, {}, "Cliente X"),
+		"error_agente": fe.error_retencion_sin_documento(True, {}, "Cliente X"),
 		"pagos": [
 			rd.error_pagos(c, D(100), D(s_), dias, D(aj))
 			for c, s_, dias, aj in (
@@ -377,7 +378,7 @@ def salidas():
 			),
 		],
 		"confirmacion": ri.confirmacion("DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001"),
-		"periodo": ri.periodo(ahora),
+		"periodo": plazos.periodo(ahora),
 		"por_que_no_cancela": [
 			ri.por_que_no_cancela(m) for m in ("Cannot cancel: POS Closing Entry X", "raro")
 		],
