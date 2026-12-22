@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.6.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega las pruebas de ESP-011 a ESP-015 (factura de exportación, sujeto excluido y retención, nota de remisión, terceros y liquidaciones, y comprobante de donación): PMH-48 a PMH-99, salvo PMH-79, 80 y 86, que no se usan, y PMH-91, que es de ESP-009, ejecutadas del 20 al 22 de diciembre de 2026 salvo las pendientes. También agrega PMH-91, de la versión 1.2 de ESP-009. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.7.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega las pruebas de ESP-011 a ESP-015 (factura de exportación, sujeto excluido y retención, nota de remisión, terceros y liquidaciones, y comprobante de donación): PMH-48 a PMH-99, salvo PMH-79, 80 y 86, que no se usan, y PMH-91, que es de ESP-009, ejecutadas del 20 al 22 de diciembre de 2026 salvo las pendientes. También agrega PMH-91, de la versión 1.2 de ESP-009. La 0.7 agrega PMH-100, de la versión 1.1 de ESP-014. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -143,6 +143,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-88">PMH-88</a></td><td>Factura de diciembre invalidada en enero</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-98">PMH-98</a></td><td>CLE con fecha del mes anterior</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-99">PMH-99</a></td><td>CLE invalidado y reemplazado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-100">PMH-100</a></td><td>CLE con un documento en dos renglones</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge">Pendiente</span></td></tr>
 <tr><td><a href="#pmh-89">PMH-89</a></td><td>Crédito fiscal liquidado e invalidado</td><td>—</td><td>Terceros y liquidaciones</td><td><span class="badge warn">En parte</span></td></tr>
 <tr><td><a href="#pmh-81">PMH-81</a></td><td>CDE en efectivo</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-82">PMH-82</a></td><td>CDE de un bien usado y un servicio</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
@@ -1035,6 +1036,13 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Pasos.</strong> Dentro de un mismo mes: CLE A con una FE; A invalidado con motivo 1 y CLE B de reemplazo con la misma FE; luego la FE invalidada y un CLE C que la informa.</p>
 <p><strong>Qué se decide.</strong> Si la asociación de un CLE invalidado cuenta para el límite de dos (<a href="terceros-y-liquidaciones.html#fin-de-mes">Fin de mes</a>).</p>
 <p><strong>Resultado observado.</strong> Resuelta con la secuencia de PMH-75 y PMH-77, del 20/12/2026: CLE con una FE sellado e invalidado con motivo 1; CLE de reemplazo con la misma FE, sellado; FE invalidada y CLE que la informa, sellado; el siguiente CLE con esa FE, 003 «asociado mas de dos veces». El CLE invalidado no cuenta.</p>
+</section>
+
+<section class="prueba" id="pmh-100">
+<h3>PMH-100 · CLE con un documento en dos renglones</h3>
+<p><strong>Pasos.</strong> CLE con una FE que se invalidó en el mes sin haberse liquidado, en dos renglones, uno en positivo y otro en negativo con «DOCUMENTO INVALIDADO», junto a otra venta; y otro CLE solo con los dos renglones de otra FE, con total 0.00.</p>
+<p><strong>Qué se decide.</strong> Si el MH sella un CLE con el mismo DTE en <a href="terceros-y-liquidaciones.html#dos-renglones">dos renglones</a> (Anexo IV, campos 90 a 93), y con total 0.00.</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
 </section>
 
 <section class="prueba" id="pmh-89">
