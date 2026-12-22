@@ -31,7 +31,7 @@ frappe.ui.form.on("Donacion recibida DTE", {
 		}));
 		frm.set_query("payment_entry", () => ({
 			filters: { company: frm.doc.company, docstatus: 1, payment_type: "Receive", party_type: "Customer",
-				party: frm.doc.customer, name: ["not in", ["", ...(frm.__entradas_usadas || [])]] },
+				party: frm.doc.customer, total_allocated_amount: 0, name: ["not in", ["", ...(frm.__entradas_usadas || [])]] },
 		}));
 		frm.set_query("registrado_en", "lineas", (doc, cdt, cdn) => {
 			const cancelable = { docstatus: ["<", 2], company: doc.company };
