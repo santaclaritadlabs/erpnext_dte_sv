@@ -1,0 +1,94 @@
+"""Plazos en días hábiles (ESP-010, «Días hábiles»): reglas puras. Los días inhábiles llegan ya leídos de la «Lista de
+asuetos del MH» del Emisor DTE."""
+
+import datetime
+import itertools
+from typing import NamedTuple
+
+FIN_DEL_DIA = datetime.time(23, 59, 59)
+SABADO = 5
+# NCT 13.1, cuadro 6: crédito fiscal, nota de crédito, nota de débito y retorno se invalidan hasta el décimo día hábil
+# del mes siguiente al del sello.
+EN_DIAS_HABILES = ("03", "05", "06", "18")
+DIAS_HABILES = 10
+
+
+class Asuetos(NamedTuple):
+	"""La lista de asuetos: su nombre, el período que cubre y sus días inhábiles."""
+
+	lista: str
+	desde: datetime.date
+	hasta: datetime.date
+	dias: frozenset
+
+
+def periodo(fecha):
+	"""«abril de 2026»."""
+	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+	return f"{meses[fecha.month - 1]} de {fecha.year}"
+
+
+def mes_siguiente(fecha):
+	"""El primer día del mes siguiente."""
+	return datetime.date(fecha.year + fecha.month // 12, fecha.month % 12 + 1, 1)
+
+
+def _decimo_habil(primero, inhabiles):
+	dias = (primero + datetime.timedelta(days=n) for n in itertools.count())
+	habiles = (dia for dia in dias if dia.weekday() < SABADO and dia not in inhabiles)
+	return next(itertools.islice(habiles, DIAS_HABILES - 1, None))
+
+
+def limite(sello, asuetos):
+	"""(último día, si la lista cubre el conteo): el décimo día hábil del mes siguiente al del sello. Si algún día del
+	conteo queda fuera del período de la lista, o no hay lista (None), solo son inhábiles los sábados y domingos: la
+	fecha sale igual o anterior a la real, nunca posterior."""
+	primero = mes_siguiente(sello)
+	if asuetos:
+		ultimo = _decimo_habil(primero, asuetos.dias)
+		if asuetos.desde <= primero and ultimo <= asuetos.hasta:
+			return ultimo, True
+	return _decimo_habil(primero, ()), False
+
+
+def en_dias_habiles(tipos):
+	return [tipo for tipo in tipos if tipo in EN_DIAS_HABILES]
+
+
+def falta_el_ano(asuetos, ano):
+	"""Si la lista no cubre entero ese año."""
+	return asuetos.desde > datetime.date(ano, 1, 1) or asuetos.hasta < datetime.date(ano, 12, 31)
+
+
+def texto_de_la_lista(asuetos):
+	"""La lista elegida, para «Formato del MH»."""
+	if not asuetos:
+		return "sin elegir"
+	return (
+		f"{asuetos.lista}: del {asuetos.desde:%d/%m/%Y} al {asuetos.hasta:%d/%m/%Y}; días inhábiles: {len(asuetos.dias)}. "
+		"Un medio día libre cuenta como hábil."
+	)
+
+
+def msg_habil_01(empresa, asuetos, sello, ultimo):
+	"""DTE-HABIL-01: el plazo se contó sin la lista."""
+	lista = (
+		f"la «Lista de asuetos del MH» ({asuetos.lista}) cubre del {asuetos.desde:%d/%m/%Y} al {asuetos.hasta:%d/%m/%Y}"
+		if asuetos
+		else "el Emisor DTE no tiene «Lista de asuetos del MH»"
+	)
+	return (
+		f"DTE-HABIL-01: En {empresa}, {lista}, y el plazo para invalidar los DTE sellados en {periodo(sello)} se cuenta en "
+		f"{periodo(ultimo)}. El conector contó como inhábiles solo los sábados y domingos: el plazo vence el "
+		f"{ultimo:%d/%m/%Y}, igual o antes que la fecha real. Agrega a la lista los días inhábiles del calendario "
+		"tributario del MH; al guardarla, el conector recalcula el plazo."
+	)
+
+
+def msg_habil_02(empresa, asuetos, ano):
+	"""DTE-HABIL-02: la lista no cubre el año siguiente."""
+	return (
+		f"DTE-HABIL-02: La «Lista de asuetos del MH» de {empresa} ({asuetos.lista}) cubre del {asuetos.desde:%d/%m/%Y} al "
+		f"{asuetos.hasta:%d/%m/%Y} y no cubre todo {ano}. Agrega los días inhábiles de {ano} del calendario tributario del MH "
+		f"y extiende la lista hasta el 31/12/{ano}: sin ellos, los plazos en días hábiles se cuentan solo con sábados y domingos."
+	)

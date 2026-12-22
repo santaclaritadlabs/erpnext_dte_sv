@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.contingencia import error_responsable
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
+from erpnext_dte_sv.reglas.plazos import FIN_DEL_DIA
 from erpnext_dte_sv.reglas.representacion import codigos_mh, fecha_dmy
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -32,7 +33,6 @@ REGLAS = {
 	},
 }
 TIPOS = tuple(REGLAS)
-FIN_DEL_DIA = datetime.time(23, 59, 59)
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
 REENVIOS = 2  # reenvíos seguidos en el mismo trabajo cuando el MH no responde
@@ -90,12 +90,6 @@ def plazos(tipo, fec_emi, sello, actividad):
 		transmitir if medicamentos else min(datetime.datetime.combine(evento_hasta, FIN_DEL_DIA), transmitir)
 	)
 	return evento_hasta, transmitir, invalidar
-
-
-def periodo(fecha):
-	"""Mes en que se declara la invalidación (NCT 13.1.2): el de la fecha del evento."""
-	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
-	return f"{meses[fecha.month - 1]} de {fecha.year}"
 
 
 # --- Cuándo se puede invalidar ---
