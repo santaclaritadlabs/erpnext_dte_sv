@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.5.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 de diciembre de 2026 salvo las pendientes. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.5.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -89,14 +89,14 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-35">PMH-35</a></td><td>Receptor del evento distinto del DTE</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-36">PMH-36</a></td><td>CCFE con líneas gravadas, exentas y no sujetas</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-37">PMH-37</a></td><td>CCFE con retención y con percepción</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
-<tr><td><a href="#pmh-38">PMH-38</a></td><td>CCFE con DUI en el NIT</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-38">PMH-38</a></td><td>CCFE con DUI en el NIT</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge warn">En parte</span></td></tr>
 <tr><td><a href="#pmh-39">PMH-39</a></td><td>NCE con y sin retención</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-40">PMH-40</a></td><td>Forma de la NDE</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-41">PMH-41</a></td><td>Evento de Retorno sobre una factura</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-42">PMH-42</a></td><td>Nota o retorno por más que el original</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-43">PMH-43</a></td><td>Invalidar con notas o retornos vigentes</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
-<tr><td><a href="#pmh-44">PMH-44</a></td><td>Fecha del evento al invalidar un CCFE</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge warn">En parte</span></td></tr>
-<tr><td><a href="#pmh-45">PMH-45</a></td><td>Invalidar un CCFE después de dos días hábiles</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-44">PMH-44</a></td><td>Fecha del evento al invalidar un CCFE</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-45">PMH-45</a></td><td>Invalidar un CCFE después de dos días hábiles</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-46">PMH-46</a></td><td>Retorno en contingencia</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-47">PMH-47</a></td><td>Invalidar una NCE y un retorno</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
@@ -601,7 +601,7 @@ td.r{white-space:nowrap;font-weight:500}
 <h3>PMH-38 · CCFE con DUI en el NIT</h3>
 <p><strong>Pasos.</strong> CCFE a una persona natural con su DUI de 9 dígitos en <code>nit</code>.</p>
 <p><strong>Qué se decide.</strong> Si se admite el DUI homologado.</p>
-<p><strong>Resultado observado.</strong> Pendiente.</p>
+<p><strong>Resultado observado.</strong> 22/12/2026: rechazado con 009 «[receptor.nit] NIT CONTRIBUYENTE NO EXISTE», con NRC y sin él. El MH busca el número en su registro de contribuyentes, y el DUI usado no está inscrito como contribuyente en el ambiente de pruebas. Falta repetirla con el DUI de un contribuyente inscrito en el IVA.</p>
 </section>
 
 <section class="prueba" id="pmh-39">
@@ -643,14 +643,14 @@ td.r{white-space:nowrap;font-weight:500}
 <h3>PMH-44 · Fecha del evento al invalidar un CCFE</h3>
 <p><strong>Pasos.</strong> Invalidar un CCFE con fecha del evento igual a su emisión, y otro con la fecha del día siguiente.</p>
 <p><strong>Qué se decide.</strong> Si el MH sigue al MF («la misma fecha») o a la NCT («hasta el día posterior») (D4).</p>
-<p><strong>Resultado observado.</strong> 44a: 028 por la NDE vigente; invalidada la NDE, el CCFE se invalidó con la fecha de emisión. 44b (fecha del día siguiente): pendiente.</p>
+<p><strong>Resultado observado.</strong> 44a: 028 por la NDE vigente; invalidada la NDE, el CCFE se invalidó con la fecha de emisión. 44b (22/12/2026): la fecha del día siguiente se rechazó con 027 «[identificacion.fecEmi] DATO NO COINCIDE CON DTE». El MH sigue al MF.</p>
 </section>
 
 <section class="prueba" id="pmh-45">
 <h3>PMH-45 · Invalidar un CCFE después de dos días hábiles</h3>
 <p><strong>Pasos.</strong> Invalidar un CCFE dos o más días hábiles después de su sello.</p>
 <p><strong>Qué se decide.</strong> Descarta el plazo de «1 día» del Anexo V, campo 47 (D5).</p>
-<p><strong>Resultado observado.</strong> Pendiente.</p>
+<p><strong>Resultado observado.</strong> Un CCFE sellado el domingo 20/12/2026 se invalidó el martes 22 con 001 y sin observaciones: el MH no aplica el día único. Entre el sello y la invalidación hubo un solo día hábil completo.</p>
 </section>
 
 <section class="prueba" id="pmh-46">
