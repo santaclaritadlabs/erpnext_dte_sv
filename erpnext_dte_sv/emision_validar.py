@@ -7,13 +7,13 @@ import uuid
 import frappe
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, datos, lectura, retencion
+from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import tipos, validacion
-from erpnext_dte_sv.reglas.configuracion import titulo
+from erpnext_dte_sv.reglas.configuracion import NOTAS, titulo
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
@@ -37,7 +37,8 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
-	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], lectura.total_factura(inv)))
+	# El total de una devolución es negativo en ERPNext.
+	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
 	return contenido
 
 
@@ -62,6 +63,26 @@ def antes_de_validar(inv):
 	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
+	avisos = [] if inv.dte_tipo_dte in NOTAS else _revisar_venta(inv)
+	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
+	contenido = armar(
+		inv,
+		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, getdate(inv.posting_date), "00:00:00"),
+		inv.company,
+		inv.dte_establecimiento,
+		inv.dte_punto_venta,
+	)
+	if inv.dte_tipo_dte in NOTAS:
+		notas.revisar_tope(inv, contenido)
+	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
+	inv.flags.dte_documento_validado = contenido.decode()
+	for aviso in avisos:
+		datos.aviso(aviso)
+
+
+def _revisar_venta(inv):
+	"""Lo que solo se revisa en una venta: los pagos y el cliente. Una nota toma los dos de su crédito fiscal. Devuelve los
+	avisos sobre el cliente."""
 	# Los pagos se revisan antes del formato: su mensaje dice qué corregir en la factura (DTE-FE-04 a 08).
 	condicion = lectura.codigo_de_condicion(inv)
 	dias = rd.dias_de_plazo(getdate(inv.posting_date), lectura.vencimiento(inv))
@@ -88,18 +109,7 @@ def antes_de_validar(inv):
 			}
 		)
 	)
-	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
-	contenido = armar(
-		inv,
-		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, getdate(inv.posting_date), "00:00:00"),
-		inv.company,
-		inv.dte_establecimiento,
-		inv.dte_punto_venta,
-	)
-	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
-	inv.flags.dte_documento_validado = contenido.decode()
-	for aviso in avisos:
-		datos.aviso(aviso)
+	return avisos
 
 
 def _ajustes(punto_de_venta):
@@ -175,6 +185,7 @@ def al_validar(inv):
 			situacion="Corrección pendiente de transmitir.",
 			motivo_espera=None,
 			documento_validado=_copia(inv),
+			documento_original=_original(inv),
 			correo_receptor=inv.get("contact_email"),
 			receptor=datos.nombre_de_contraparte(inv),
 		)
@@ -194,7 +205,13 @@ def al_validar(inv):
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
+	registro.guardar_valor_ajustado(_original(inv) or nombre)
 	frappe.db.after_commit.add(lambda: encolar_emision(nombre))
+
+
+def _original(inv):
+	"""El código del DTE que ajusta la nota; None en una venta."""
+	return lectura.original(inv).name if inv.dte_tipo_dte in NOTAS else None
 
 
 def _copia(inv):
@@ -223,7 +240,8 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento_tipo": inv.doctype,
 				"documento": documento or inv.name,
 				"receptor": receptor,
-				"total_pagar": lectura.total_factura(inv),
+				"documento_original": _original(inv),
+				"total_pagar": abs(lectura.total_factura(inv)),
 				"fecha_emision": getdate(inv.posting_date),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,

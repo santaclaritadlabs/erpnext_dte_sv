@@ -289,6 +289,25 @@ def campos_de_documento(dt):
 						"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
 						"compra o un contrato. Opcional.",
 					},
+					# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
+					{
+						"fieldname": "dte_seccion_notas",
+						"fieldtype": "Section Break",
+						"label": "Notas sobre este crédito fiscal",
+						"depends_on": "eval:doc.__dte_notas",
+					},
+					{"fieldname": "dte_notas", "fieldtype": "HTML", "label": "Notas"},
+					{
+						"fieldname": "dte_valor_ajustado",
+						"fieldtype": "Currency",
+						"label": "Valor ajustado (MH)",
+						"options": "currency",
+						"read_only": 1,
+						"allow_on_submit": 1,
+						"in_standard_filter": 1,
+						"description": "Total de la operación del crédito fiscal, menos las notas de crédito, sin contar las "
+						"invalidadas ni las rechazadas. Es el valor de hoy, aunque una nota sea de otro mes.",
+					},
 				]
 			],
 			depends_on="eval:doc.__dte_aplica || doc.dte",

@@ -8,7 +8,7 @@ import uuid
 import frappe
 from frappe.utils import add_days, cint, get_datetime, getdate
 
-from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos, entrega
+from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos, entrega, lectura, notas
 from erpnext_dte_sv import invalidacion_envio as envio
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
@@ -44,6 +44,7 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"estado": dte.estado,
 			"en_curso": envio.en_curso(nombre),
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
+			"nota_hasta": notas.fecha_limite(dte),
 			"ahora": ahora_sv(),
 			"devolucion": frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
@@ -129,7 +130,7 @@ def datos_del_cuadro(nombre):
 	if error:
 		frappe.throw(error)
 	dte = envio.leer_dte(nombre)
-	documento = envio.firmado_vigente(nombre)
+	documento = lectura.firmado_vigente(nombre)
 	momento = _momento(dte)
 	nombre_s, tipo_s, numero_s = ri.solicitante_propuesto(documento.get("receptor"))
 	return {
@@ -148,9 +149,9 @@ def datos_del_cuadro(nombre):
 		),
 		"fecha_evento": momento,
 		"periodo": plazos.periodo(momento),
-		"con_reemplazo": [str(m) for m in ri.CON_REEMPLAZO],
+		"con_reemplazo": [str(m) for m in ri.REGLAS[dte.tipo_dte]["con_reemplazo"]],
 		"tipo_dui": TIPO_DUI,
-		"confirmacion": ri.confirmacion(dte.numero_control, dte.documento),
+		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.numero_control, dte.documento),
 	}
 
 
@@ -317,16 +318,17 @@ def invalidar(nombre, solicitud):
 	if envio.en_curso(nombre, bloquear=True):
 		frappe.throw(ri.msg_inv_01(ri.EN_CURSO))
 	reemplazo = None
-	if s["motivo"] in ri.CON_REEMPLAZO:
+	con_reemplazo = ri.lleva_reemplazo(a.tipo_dte, s["motivo"])
+	if con_reemplazo:
 		if s.get("reemplazo_modo") == "elegir":
 			reemplazo = s.get("reemplazo") and _elegida(a, s["reemplazo"])
 		else:
 			reemplazo = _factura_de_reemplazo(a)
-		datos.error(ri.error_reemplazo(s["motivo"], reemplazo))
+		datos.error(ri.error_reemplazo(a.tipo_dte, s["motivo"], reemplazo))
 	codigo = _crear_evento(a, s, reemplazo)
 	_agregar_responsable(a.empresa, s)
 	frappe.db.after_commit.add(lambda: envio.encolar(codigo))
-	creada = reemplazo if s["motivo"] in ri.CON_REEMPLAZO and s.get("reemplazo_modo") != "elegir" else None
+	creada = reemplazo if con_reemplazo and s.get("reemplazo_modo") != "elegir" else None
 	return {"evento": codigo, "factura_reemplazo": creada, "doctype": a.documento_tipo}
 
 
@@ -413,7 +415,7 @@ def corregir(codigo, solicitud):
 	valores = {k: s[k] for k in ("solicita_nombre", "solicita_tipo", "solicita_numero")}
 	valores |= {k: s[k] for k in ("realiza_nombre", "realiza_tipo", "realiza_numero")}
 	if (
-		cint(ev.motivo_invalidacion) in ri.CON_REEMPLAZO
+		ri.lleva_reemplazo(a.tipo_dte, cint(ev.motivo_invalidacion))
 		and s.get("reemplazo")
 		and s["reemplazo"] != ev.factura_reemplazo
 	):

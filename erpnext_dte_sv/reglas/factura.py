@@ -2,7 +2,15 @@
 propuestos y validaciones."""
 
 from erpnext_dte_sv.reglas import estados
-from erpnext_dte_sv.reglas.configuracion import FACTURA, ORIGENES, VENTA, plural
+from erpnext_dte_sv.reglas.configuracion import (
+	CREDITO_FISCAL,
+	DEVOLUCION,
+	FACTURA,
+	NOTA_CREDITO,
+	ORIGENES,
+	VENTA,
+	plural,
+)
 
 CONTADO = "1"
 A_CREDITO = "2"
@@ -14,10 +22,26 @@ CAMPOS = (
 )
 
 
-def condicion(es_devolucion, es_consolidada):
-	"""La condición del documento en ORIGENES. None si no da un DTE: una devolución o la factura consolidada del cierre
-	de caja."""
-	return None if es_devolucion or es_consolidada else VENTA
+# Los documentos que no emiten DTE, por el campo de ERPNext que los marca. Una devolución de esta lista tampoco pasa por
+# las revisiones de una nota (ESP-010, «Devoluciones que no emiten DTE»).
+# El cierre de caja junta ventas o devoluciones que ya emitieron cada una su DTE.
+CONSOLIDADA = "is_consolidated"
+SIN_DTE = (CONSOLIDADA,)
+# El DTE que da una devolución, según el de la factura original. Una devolución de los demás todavía no emite DTE.
+AJUSTE = {CREDITO_FISCAL: NOTA_CREDITO}
+
+
+def condicion(*, es_devolucion, sin_dte):
+	"""La condición del documento en ORIGENES. None si no da un DTE (SIN_DTE)."""
+	if sin_dte:
+		return None
+	return DEVOLUCION if es_devolucion else VENTA
+
+
+def corresponde(tipo, condicion_, tipo_del_original):
+	"""Si el tipo es uno que ese documento puede emitir: una venta, el que elija la persona; una devolución, solo el que
+	fija su factura original."""
+	return condicion_ == VENTA or tipo == AJUSTE.get(tipo_del_original)
 
 
 def sujeta(emisor_activo, doctype, condicion_):

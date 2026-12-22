@@ -1,4 +1,4 @@
-"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py y reglas/ccf.py). Sin decisiones de negocio:
+"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py, reglas/ccf.py y reglas/notas.py). Sin decisiones de negocio:
 cuando falta un dato maestro, devuelve el mensaje DTE-JSON-01 que dice dónde completarlo."""
 
 import json
@@ -7,9 +7,11 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
+from erpnext_dte_sv import conservacion
+from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import asociados, ccf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, NOTAS
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -275,17 +277,53 @@ def codigo_de_condicion(inv):
 	return str((c and _codigo("Condicion de la operacion MH", c)) or c)
 
 
+def firmado_vigente(nombre):
+	"""El JSON firmado vigente del DTE: lo que se emitió, no los datos actuales de ERPNext."""
+	jws = conservacion.leer(nombre, jws_vigente(nombre)).decode()
+	return rd.leer(conservacion.contenido_firmado(jws))
+
+
+def original(inv):
+	"""El registro DTE de la factura de «Return Against», o None. fecha_emision como fecha."""
+	dte = inv.get("return_against") and frappe.db.get_value(inv.doctype, inv.return_against, "dte")
+	return dte and frappe.db.get_value(
+		DT, dte, ["name", "estado", "ambiente", "tipo_dte", "fecha_emision", "documento"], as_dict=True
+	)
+
+
+def documento_original(inv):
+	"""El JSON del DTE que ajusta una nota: el firmado o, mientras no se firme, la copia tomada al validar su factura, con
+	su código y su fecha."""
+	dte = original(inv)
+	if conservacion.existe(dte.name, jws_vigente(dte.name)):
+		return firmado_vigente(dte.name)
+	documento = rd.leer(frappe.db.get_value(DT, dte.name, "documento_validado"))
+	documento["identificacion"].update(codigoGeneracion=dte.name, fecEmi=str(dte.fecha_emision))
+	return documento
+
+
+def _quien_retiene(inv):
+	"""{agente_retencion, percibe}: por las casillas del cliente y de la empresa; en una nota, lo que llevó el crédito
+	fiscal que ajusta."""
+	if inv.dte_tipo_dte in NOTAS:
+		resumen = documento_original(inv)["resumen"]
+		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen["ivaPerci"] > 0}
+	return {
+		"agente_retencion": cliente_retiene(inv),
+		"percibe": inv.dte_tipo_dte == CREDITO_FISCAL and empresa_percibe(inv),
+	}
+
+
 def ventas(inv, iva):
-	"""Lo que reglas/fe.calcular y reglas/ccf.calcular necesitan: las líneas, el descuento de la factura y quién retiene o
-	percibe. iva: la fila de IVA de la factura."""
+	"""Lo que calcular de cada tipo necesita: las líneas, el descuento de la factura y quién retiene o percibe. En una
+	devolución, los montos van en negativo, como en ERPNext. iva: la fila de IVA de la factura."""
 	return {
 		"lineas": lineas(inv, iva),
 		"iva_incluido": bool(iva.included_in_print_rate),
 		"descuento": D(inv.base_discount_amount),
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
-		"agente_retencion": cliente_retiene(inv),
-		"percibe": inv.dte_tipo_dte == CREDITO_FISCAL and empresa_percibe(inv),
+		**_quien_retiene(inv),
 	}
 
 
@@ -300,7 +338,7 @@ def documentos_asociados(inv, actividad_de_la_empresa):
 
 
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""Lo que piden armar de reglas/fe.py y de reglas/ccf.py."""
+	"""Lo que pide armar de cada tipo."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
 		frappe.throw(rd.error_impuestos(len(filas), None, None), FaltaDato)
@@ -313,12 +351,13 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if error:
 		frappe.throw(error, FaltaDato)
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
+	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **ventas(inv, iva)}
+	if inv.dte_tipo_dte in NOTAS:
+		return {**comunes, "original": documento_original(inv)}
 	return {
-		"identificacion": identificacion,
-		"emisor": datos_del_emisor,
+		**comunes,
 		"receptor": receptor(inv)[0],
 		"asociados": documentos_asociados(inv, datos_del_emisor["codActividad"]),
-		**ventas(inv, iva),
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),

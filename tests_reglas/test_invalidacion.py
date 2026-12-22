@@ -91,7 +91,10 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05"}
+	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
+	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in ("01", "03", "05")] == [True, True, False]
+	assert ri.lleva_reemplazo("01", ri.OTRO) and not ri.lleva_reemplazo("01", ri.RESCINDIR)
 	assert ri.error_solicitud("03", ri.OTRO, "x", []) == "Elige el motivo de la invalidación."
 
 
@@ -240,9 +243,12 @@ def test_error_reemplazo_elegido(cambio, razon):
 
 
 def test_error_reemplazo():
-	assert ri.error_reemplazo(ri.ERROR, None).startswith("DTE-INV-02: ")
-	assert ri.error_reemplazo(ri.OTRO, "SINV-2") is None
-	assert ri.error_reemplazo(ri.RESCINDIR, None) is None
+	assert ri.error_reemplazo("01", ri.ERROR, None).startswith("DTE-INV-02: ")
+	assert ri.error_reemplazo("01", ri.OTRO, "SINV-2") is None
+	assert ri.error_reemplazo("01", ri.RESCINDIR, None) is None
+	assert (
+		ri.error_reemplazo("05", ri.ERROR, None) is None
+	)  # primero se invalida; la nota correcta va después
 
 
 @pytest.mark.parametrize(

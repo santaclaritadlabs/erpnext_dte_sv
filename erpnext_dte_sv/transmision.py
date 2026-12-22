@@ -19,6 +19,7 @@ from erpnext_dte_sv.registro import (
 	VIGENTE_ORIGINAL,
 	destinatarios_con_quien_valido,
 	encolar_entrega,
+	encolar_notas,
 	escribir,
 	jws_vigente,
 	observaciones,
@@ -146,6 +147,7 @@ def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False)
 	frappe.db.commit()
 	if salida == resp.PROCESADO:
 		despues_del_sello(nombre)
+	encolar_notas(nombre)
 	revisar_invalidaciones()  # el DTE o la factura de reemplazo de una invalidación que espera
 	return salida
 
