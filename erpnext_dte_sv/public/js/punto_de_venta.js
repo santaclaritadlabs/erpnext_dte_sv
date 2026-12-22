@@ -70,7 +70,7 @@
 			frappe.msgprint({ indicator: "orange", title: __("DTE sin sello todavía"), message: __(
 				"El DTE de {0} todavía no tiene sello. La venta quedó registrada. Atiende al siguiente cliente; cuando " +
 				"llegue el sello aparecerá el aviso para imprimir. Si el cliente no puede esperar, imprímelo después desde " +
-				"\"Ventas recientes\" y entrégaselo cuando vuelva, o envíaselo por correo.", [doc.name]) });
+				"\"{1}\" y entrégaselo cuando vuelva, o envíaselo por correo.", [doc.name, __("Recent Orders")]) });
 		}, ESPERA_SELLO);
 	};
 
@@ -105,11 +105,22 @@
 		const { nota } = await frappe.xcall("erpnext_dte_sv.eventos.borrador", { doc });
 		if (nota) frappe.show_alert({ indicator: "orange", message: frappe.utils.escape_html(nota) }, 15);
 	};
+	// «Cierre el POS» solo para quien puede crear el cierre: a los demás ERPNext les responde «No permitido».
+	const quitar_cierre = (page) => {
+		if (frappe.model.can_create("POS Closing Entry")) return;
+		page.menu.find(`[data-label="${encodeURIComponent(__("Close the POS"))}"]`).closest("li").remove();
+	};
 	const instalar_tope = () => {
 		const Caja = erpnext.PointOfSale && erpnext.PointOfSale.Controller;
 		if (!Caja || Caja.prototype.__dte) return !!Caja;
 		const original = Caja.prototype.on_cart_update;
+		const menu = Caja.prototype.prepare_menu;
 		Caja.prototype.__dte = true;
+		Caja.prototype.prepare_menu = function () {
+			menu.call(this);
+			quitar_cierre(this.page);
+		};
+		if (window.cur_pos) quitar_cierre(window.cur_pos.page); // el menú pudo armarse antes de instalar esto
 		Caja.prototype.on_cart_update = async function (args) {
 			const nueva = args && args.item && $.isEmptyObject(this.get_item_from_frm(args.item));
 			const maximo = nueva && this.frm.doc.pos_profile ? await tope(this.frm.doc.pos_profile) : 0;
