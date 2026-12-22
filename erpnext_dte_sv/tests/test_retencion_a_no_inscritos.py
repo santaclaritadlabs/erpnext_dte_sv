@@ -254,6 +254,19 @@ class TestDosDTE(PruebaNoInscritos):
 			invalidacion_envio.transmitir(evento)
 		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 2)
 		self.assertEqual(self.estados(pi), [("14", "Invalidado"), ("07", "Descartado")])
+		# El ensayo de cancelación también descarta el CRE, pero se deshace: en la bitácora solo queda la cancelación real.
+		self.assertEqual(
+			frappe.get_all(
+				"Bitacora DTE",
+				filters={
+					"dte": ["in", [evento, comprobante]],
+					"tipo": ["in", ["Descarte", "Envío de invalidación"]],
+				},
+				pluck="tipo",
+				order_by="numero asc",
+			),
+			["Envío de invalidación", "Descarte"],
+		)
 
 	def invalidar(self, codigo, motivo, **kw):
 		return invalidacion.invalidar(codigo, json.dumps({**SOLICITUD, "motivo": motivo, **kw}))["evento"]

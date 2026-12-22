@@ -171,6 +171,7 @@ def ensayar_cancelacion(nombre, usuario):
 			frappe.db.after_rollback,
 		):
 			callbacks.reset()
+		bitacora.olvidar()
 		del frappe.local.message_log[mensajes:]
 		if frappe.db.get_value(doc.documento_tipo, doc.documento, "docstatus") != 1:
 			frappe.log_error(
