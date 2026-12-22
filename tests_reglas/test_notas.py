@@ -334,21 +334,29 @@ def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
 	assert d["resumen"]["montoTotalOperacion"] == D("106.47")
 
 
-def test_la_ultima_nota_cede_el_centavo_del_descuento():
-	"""El crédito fiscal quedó un centavo por debajo de sus líneas: la primera nota no lo sabe y la última lo absorbe."""
+def test_las_notas_se_reparten_los_centavos_que_faltan():
+	"""El crédito fiscal quedó un centavo por debajo de sus líneas en ventas y otro en IVA: cada nota cede uno."""
 	o = original(lineas=[l(100, cantidad=2, precio=50)])
 	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("99.99"), D("12.99")
 	una = nota([l(-50, precio=50)], original=o, previas=[])
 	otra = nota([l(-50, precio=50)], original=o, previas=[una])
-	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [(50, D("6.50")), (D("49.99"), D("6.49"))]
+	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [(D("49.99"), D("6.50")), (50, D("6.49"))]
 
 
 def test_fuera_de_la_holgura_la_nota_no_se_valida():
 	o = original(lineas=[l(50, precio=50)])
-	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("49.98"), D("6.48")
+	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("49.98"), D("6.49")
 	r = nota([l(-50, precio=50)], original=o, previas=[])["resumen"]
-	assert notas.montos(r) == (D("49.99"), D("6.50"))
-	assert notas.error_tope("SINV-1", r, notas.montos(o["resumen"]))
+	assert notas.montos(r) == (D("49.99"), D("6.49"))
+	assert notas.error_tope("SINV-1", r, (D("49.98"), D("6.49")))
+
+
+def test_sin_saldo_la_nota_muestra_sus_montos_sin_ajustar():
+	o = original(lineas=[l(50, precio=50)])
+	for cuanto, montos in ((D("50.02"), (D("50.01"), D("6.50"))), (60, (60, D("7.80")))):
+		r = nota([l(-cuanto, precio=cuanto)], original=o, previas=[])["resumen"]
+		assert notas.montos(r) == montos
+		assert notas.error_tope("SINV-1", r, notas.montos(o["resumen"]))
 
 
 def test_el_porcentaje_de_descuento_se_reparte_sin_redondear():
