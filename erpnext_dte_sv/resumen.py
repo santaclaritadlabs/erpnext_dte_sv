@@ -8,7 +8,7 @@ from markupsafe import escape
 
 from erpnext_dte_sv import bitacora, datos, verificacion
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
-from erpnext_dte_sv.registro import EVENTO
+from erpnext_dte_sv.registro import DT, EVENTO, EVENTO_DE_RETORNO
 from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
 from erpnext_dte_sv.reglas.estados import CONECTOR, ESTADOS
 
@@ -41,11 +41,9 @@ def contenido(empresa, dia, verificacion):
 	)
 	conteo = dict(estados)
 	filas.append(("DTE del día por estado", ", ".join(f"{e} {conteo.get(e, 0)}" for e in ESTADOS)))
-	eventos = frappe.db.sql(
-		"select count(*) from `tabDTE` where empresa=%s and fecha_emision=%s and clase=%s",
-		(empresa, dia, EVENTO),
-	)[0][0]
-	filas.append(("Eventos de contingencia del día", str(eventos)))
+	for clase, rotulo in ((EVENTO, "Eventos de contingencia"), (EVENTO_DE_RETORNO, "Eventos de retorno")):
+		eventos = frappe.db.count(DT, {"empresa": empresa, "fecha_emision": dia, "clase": clase})
+		filas.append((f"{rotulo} del día", str(eventos)))
 	numeros = frappe.db.sql(
 		"select min(numero_control), max(numero_control) from `tabDTE` where empresa=%s and "
 		"fecha_emision=%s and numero_control is not null and clase='Documento'",

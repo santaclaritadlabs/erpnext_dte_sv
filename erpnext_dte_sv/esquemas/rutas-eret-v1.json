@@ -1,0 +1,6 @@
+{
+ "emisor.codEstableMH": "Código del MH del establecimiento",
+ "emisor.codPuntoVentaMH": "Código del MH del punto de venta",
+ "documento": "Datos del cliente en la factura original",
+ "cuerpoDocumento.codigoGeneracion": "Factura original de la línea"
+}

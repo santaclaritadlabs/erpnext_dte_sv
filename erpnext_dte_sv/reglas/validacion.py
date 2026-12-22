@@ -11,8 +11,9 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO, RETORNO
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
+from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
@@ -22,11 +23,12 @@ ESQUEMAS = {
 	CREDITO_FISCAL: "fe-ccf-v4.json",
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
+	RETORNO: "fe-eret-v1.json",
 }
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
 ETIQUETAS = {
 	ruta: nombre
-	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json", "rutas-nc-v4.json")
+	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json", "rutas-nc-v4.json", "rutas-eret-v1.json")
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -66,7 +68,7 @@ def etiqueta(ruta):
 
 def esquema(documento):
 	"""[(ruta, problema)] contra el esquema del MH de su tipo de DTE."""
-	return contra_esquema(ESQUEMAS[documento["identificacion"]["tipoDte"]], documento)
+	return contra_esquema(ESQUEMAS[tipo_de(documento)], documento)
 
 
 def _cerca(a, b):
@@ -139,7 +141,7 @@ def _revisar_iva_incluido(documento, catalogos):
 		if c["ventaGravada"] == 0 and c["ivaItem"] != 0:
 			p.append((f"{base}.ivaItem", "una venta exenta o no sujeta no lleva IVA"))
 	r = documento["resumen"]
-	iva = sum(c["ivaItem"] for c in documento["cuerpoDocumento"]) - r["descuGravada"] * TASA_IVA / (
+	iva = sum(c["ivaItem"] for c in documento["cuerpoDocumento"]) - r.get("descuGravada", CERO) * TASA_IVA / (
 		100 + TASA_IVA
 	)
 	if not _cerca(r["totalIva"], iva):
@@ -231,17 +233,19 @@ def _revisar_identificacion_del_cliente(documento, catalogos):
 	return []
 
 
-def _revisar_nota(documento, catalogos):
-	"""Lo propio de una nota: cada línea cita el documento relacionado, y la retención y la percepción van por línea."""
-	relacionados = {d["numeroDocumento"] for d in documento["documentoRelacionado"]}
+def _revisar_ajuste(documento, catalogos):
+	"""Lo propio de una nota o un retorno: cada línea cita el documento relacionado, y la retención y la percepción van por
+	línea."""
+	cita = "codigoGeneracion" if tipo_de(documento) == RETORNO else "numeroDocumento"
+	relacionados = {d[cita] for d in documento["documentoRelacionado"]}
 	cuerpo, r = documento["cuerpoDocumento"], documento["resumen"]
 	p = [
-		(f"cuerpoDocumento.{i}.numeroDocumento", "no es el documento relacionado de la nota")
+		(f"cuerpoDocumento.{i}.{cita}", "no es el documento relacionado")
 		for i, c in enumerate(cuerpo)
-		if c["numeroDocumento"] not in relacionados
+		if c[cita] not in relacionados
 	]
 	for campo in ("ivaPerci", "ivaRete"):
-		if not _cerca(r[campo], sum(c[campo] for c in cuerpo)):
+		if campo in r and not _cerca(r[campo], sum(c[campo] for c in cuerpo)):
 			p.append((f"resumen.{campo}", "no es la suma de las líneas"))
 	return p
 
@@ -251,8 +255,9 @@ COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisa
 REVISIONES = {
 	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
-	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_nota),
-	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_nota),
+	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
+	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
+	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_iva_incluido, _revisar_ajuste),
 }
 
 
@@ -260,9 +265,7 @@ def reglas(documento, catalogos):
 	"""[(ruta, problema)] según el Anexo IV y los catálogos, con las revisiones de su tipo de DTE.
 	catalogos: {unidades, formas_pago, actividades, documentos, distritos: {(dep, mun, dis)}}."""
 	return [
-		problema
-		for revision in REVISIONES[documento["identificacion"]["tipoDte"]]
-		for problema in revision(documento, catalogos)
+		problema for revision in REVISIONES[tipo_de(documento)] for problema in revision(documento, catalogos)
 	]
 
 

@@ -22,7 +22,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
-	DOCUMENTO,
+	DE_ORIGEN,
 	DT,
 	EVENTO,
 	RECHAZADO,
@@ -229,7 +229,7 @@ def reintentar(nombre):
 			["estado", "empresa", "ambiente", "tipo_dte", "envios", "rechazo_004", "clase"],
 			as_dict=True,
 		)
-		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase != DOCUMENTO:
+		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase not in DE_ORIGEN:
 			return
 		# ESP-008 1.1, DTE en vuelo: si otro DTE ya inició la contingencia, este pasa directo, sin pausa ni consulta; la
 		# consulta previa al evento detecta si el MH selló el original.
@@ -394,7 +394,7 @@ def revisar():
 		DT,
 		filters={
 			"estado": TRANSMITIENDO,
-			"clase": DOCUMENTO,
+			"clase": ["in", DE_ORIGEN],
 			"rechazo_004": 0,
 			"ultimo_envio": ["<", limite],
 		},
@@ -565,7 +565,7 @@ def eventos_de(nombre, **filtros):
 def dtes_de(nombre, **filtros):
 	return frappe.get_all(
 		DT,
-		filters={"contingencia": nombre, "estado": CONTINGENCIA, "clase": DOCUMENTO, **filtros},
+		filters={"contingencia": nombre, "estado": CONTINGENCIA, "clase": ["in", DE_ORIGEN], **filtros},
 		pluck="name",
 	)
 
@@ -619,7 +619,9 @@ def actualizar_estado(nombre, detenida=None):
 		return
 	if not dtes_de(nombre):
 		eventos = eventos_de(nombre)
-		rechazados = frappe.db.count(DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": DOCUMENTO})
+		rechazados = frappe.db.count(
+			DT, {"contingencia": nombre, "estado": RECHAZADO, "clase": ["in", DE_ORIGEN]}
+		)
 		escribir_contingencia(
 			nombre,
 			estado=rc.CERRADA,

@@ -11,7 +11,7 @@ from erpnext_dte_sv import conservacion
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import asociados, ccf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import NOTAS
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, RETORNO
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -262,6 +262,18 @@ def saldo(inv):
 	return rd.r(D(inv.outstanding_amount) * factor)
 
 
+def codigos_del_mh(establecimiento, punto_de_venta):
+	"""Los códigos con que el MH conoce el establecimiento y el punto de venta. Un DTE los lleva en su número de control."""
+	return {
+		"codEstableMH": _codigo_mh("Establecimiento DTE", establecimiento),
+		"codPuntoVentaMH": _codigo_mh("Punto de Venta DTE", punto_de_venta),
+	}
+
+
+def _codigo_mh(doctype, nombre):
+	return frappe.db.get_value(doctype, nombre, "codigo_mh")
+
+
 def vencimiento(inv):
 	cuotas = [getdate(c.due_date) for c in inv.get("payment_schedule") or [] if c.due_date]
 	return max(cuotas) if cuotas else (getdate(inv.due_date) if inv.get("due_date") else None)
@@ -287,12 +299,15 @@ def original(inv):
 	"""El registro DTE de la factura de «Return Against», o None. fecha_emision como fecha."""
 	dte = inv.get("return_against") and frappe.db.get_value(inv.doctype, inv.return_against, "dte")
 	return dte and frappe.db.get_value(
-		DT, dte, ["name", "estado", "ambiente", "tipo_dte", "fecha_emision", "documento"], as_dict=True
+		DT,
+		dte,
+		["name", "estado", "ambiente", "tipo_dte", "fecha_emision", "documento", "retornar_hasta"],
+		as_dict=True,
 	)
 
 
 def documento_original(inv):
-	"""El JSON del DTE que ajusta una nota: el firmado o, mientras no se firme, la copia tomada al validar su factura, con
+	"""El JSON del DTE que ajusta una nota o un retorno: el firmado o, mientras no se firme, la copia tomada al validar su factura, con
 	su código y su fecha."""
 	dte = original(inv)
 	if conservacion.existe(dte.name, jws_vigente(dte.name)):
@@ -303,11 +318,11 @@ def documento_original(inv):
 
 
 def _quien_retiene(inv):
-	"""{agente_retencion, percibe}: por las casillas del cliente y de la empresa; en una nota, lo que llevó el crédito
-	fiscal que ajusta."""
-	if inv.dte_tipo_dte in NOTAS:
+	"""{agente_retencion, percibe}: por las casillas del cliente y de la empresa; en una nota o un retorno, lo que
+	llevó el DTE que ajusta."""
+	if inv.dte_tipo_dte in AJUSTES:
 		resumen = documento_original(inv)["resumen"]
-		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen["ivaPerci"] > 0}
+		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen.get("ivaPerci", 0) > 0}
 	return {
 		"agente_retencion": cliente_retiene(inv),
 		"percibe": empresa_percibe(inv),  # la factura (FE) no la lleva: fe.calcular no la usa
@@ -352,7 +367,9 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		frappe.throw(error, FaltaDato)
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
 	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **ventas(inv, iva)}
-	if inv.dte_tipo_dte in NOTAS:
+	if inv.dte_tipo_dte == RETORNO:
+		datos_del_emisor |= codigos_del_mh(establecimiento, punto_de_venta)
+	if inv.dte_tipo_dte in AJUSTES:
 		return {**comunes, "original": documento_original(inv)}
 	return {
 		**comunes,

@@ -833,7 +833,7 @@
    "DTE-INV-01: Este DTE ya está invalidado.",
    "DTE-INV-01: Ya hay una invalidación en curso para este DTE.",
    "DTE-INV-03: El plazo para invalidar este DTE venció el 20/12/2026.",
-   "DTE-INV-01: Esta factura tiene la devolución SINV-RET-1 validada; no se puede invalidar.",
+   "DTE-INV-01: Esta factura tiene la devolución SINV-RET-1: primero invalida su Evento de Retorno, o cancélala si no tiene sello del MH.",
    "DTE-INV-01: Este sitio no está autorizado para emitir: desde aquí no se invalida."
   ],
   "por_que_no_cancela": [

@@ -1,5 +1,5 @@
-"""Notas sobre un crédito fiscal (ESP-010): las revisiones contra el documento original al validar la nota, y lo que la
-factura original muestra de sus notas. Las decisiones están en reglas/notas.py."""
+"""Notas sobre un crédito fiscal y retornos sobre una factura (ESP-010): las revisiones contra el documento original al
+validarlos, y lo que la factura original muestra de ellos. Las decisiones están en reglas/notas.py y reglas/retorno.py."""
 
 import frappe
 from frappe import _dict
@@ -11,20 +11,20 @@ from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PROCESADO
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura
-from erpnext_dte_sv.reglas import notas as reglas
+from erpnext_dte_sv.reglas import factura, retorno, tipos
+from erpnext_dte_sv.reglas import notas as rn
 
 SI = "Sales Invoice"
 
 
 def revisar_original(doc):
-	"""Una devolución o una nota de débito ajusta un crédito fiscal del conector, del mismo cliente y ambiente, y vigente
-	(DTE-NOTA-01 y 02), dentro de su plazo (DTE-NOTA-03) y con un tipo que la empresa emite. La devolución de una factura
-	(FE) no emite DTE: no se revisa."""
+	"""Una devolución o una nota de débito ajusta un DTE del conector, del mismo cliente y ambiente, y vigente (DTE-NOTA-01 y
+	02, DTE-RET-01), dentro de su plazo (DTE-NOTA-03, DTE-RET-02) y con un tipo que la empresa emite."""
 	condicion = datos.condicion(doc)
 	original = lectura.original(doc) or _dict()
 	if original.tipo_dte == conf.FACTURA:
-		return datos.error(reglas.error_sobre_factura(condicion, doc.return_against))
+		datos.error(rn.error_sobre_factura(condicion, doc.return_against))
+	reglas = tipos.DE_AJUSTE.get(original.tipo_dte, rn)
 	ambiente = frappe.db.get_value("Emisor DTE", doc.company, "ambiente")
 	datos.error(
 		reglas.error_original(
@@ -44,12 +44,27 @@ def revisar_original(doc):
 	tipo = factura.AJUSTE[original.tipo_dte, condicion]
 	datos.error(conf.error_empresa_no_emite(doc.company, tipo, datos.tipos(doc.company)))
 	datos.error(
-		reglas.error_plazo(doc.return_against, getdate(original.fecha_emision), getdate(doc.posting_date))
+		reglas.error_plazo(
+			doc.return_against, getdate(original.fecha_emision), getdate(doc.posting_date), _limite(original)
+		)
 	)
 
 
+def _limite(original):
+	"""El último día para emitir una nota o un retorno sobre el DTE. original: name, tipo_dte, fecha_emision y
+	retornar_hasta."""
+	emision = getdate(original.fecha_emision)
+	if original.tipo_dte != conf.FACTURA:
+		return rn.limite(emision)
+	if original.retornar_hasta:
+		return getdate(original.retornar_hasta)
+	# Todavía sin sello: solo corre el plazo desde la emisión.
+	copia = rd.leer(frappe.db.get_value(DT, original.name, "documento_validado"))
+	return retorno.limite(emision, None, copia["emisor"]["codActividad"]).date()
+
+
 def _de(original, *, bloquear=False):
-	"""Los registros DTE de las notas sobre un DTE. Con bloquear, la lectura ve lo último confirmado: dos notas a la vez no
+	"""Los registros DTE de las notas o los retornos sobre un DTE. Con bloquear, la lectura ve lo último confirmado: dos notas a la vez no
 	pasan juntas del tope."""
 	if bloquear:
 		frappe.db.get_value(DT, original, "name", for_update=True)
@@ -78,14 +93,14 @@ def _resumen(copia):
 
 def _por_acreditar(original, notas):
 	"""Lo que las notas dejan sin acreditar del DTE original, según las copias con que se firmaron."""
-	copia = frappe.db.get_value(DT, original, "documento_validado")
-	return reglas.por_acreditar(
+	tipo, copia = frappe.db.get_value(DT, original, ["tipo_dte", "documento_validado"])
+	return tipos.DE_AJUSTE[tipo].por_acreditar(
 		_resumen(copia), [(n.tipo_dte, n.estado, _resumen(n.documento_validado)) for n in notas]
 	)
 
 
 def por_acreditar(doc):
-	"""Lo que queda por acreditar de la factura original sin contar esta nota de crédito."""
+	"""Lo que queda por acreditar de la factura original sin contar esta nota de crédito o este retorno."""
 	original = lectura.original(doc).name
 	# La corrección de una nota rechazada reutiliza su registro, que como rechazado ya no cuenta.
 	return _por_acreditar(original, _de(original, bloquear=True))
@@ -93,24 +108,30 @@ def por_acreditar(doc):
 
 @frappe.whitelist()
 def de_la_factura(doctype, name):
-	"""Lo que una factura con DTE muestra de sus notas: si la sección aplica, una fila por nota, y los tipos de nota con botón,
-	que reemplazan al de devolución de ERPNext. Una nota no se ajusta con otra: no muestra la sección ni los botones."""
+	"""Lo que una factura con DTE muestra de sus notas o retornos: si la sección aplica, sus textos, una fila por cada uno, y
+	los tipos con botón, que reemplazan al de devolución de ERPNext. Una nota o un retorno no se ajusta: no muestra la
+	sección ni los botones."""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	empresa, dte = frappe.db.get_value(doctype, name, ["company", "dte"])
 	original = dte and frappe.db.get_value(
-		DT, dte, ["name", "tipo_dte", "estado", "fecha_emision"], as_dict=True
+		DT, dte, ["name", "tipo_dte", "estado", "fecha_emision", "retornar_hasta"], as_dict=True
 	)
-	if not original or original.tipo_dte == conf.FACTURA or not datos.emisor_activo(empresa):
+	if not original or not datos.emisor_activo(empresa):
 		return None
-	tipos = datos.tipos(empresa)
+	emitidas = datos.tipos(empresa)
+	reglas = tipos.DE_AJUSTE.get(original.tipo_dte)
+	if not reglas:
+		return {"con_valor_ajustado": False, "seccion": rn.SECCION, "filas": [], "se_ofrecen": []}
 	notas = _de(dte)
+	habilitadas = [t for t in factura.ajustes(original.tipo_dte, doctype) if t in emitidas]
 	return {
-		"con_valor_ajustado": original.tipo_dte in conf.VENTAS and any(t in tipos for t in conf.NOTAS),
+		"con_valor_ajustado": bool(habilitadas),
+		"seccion": reglas.SECCION,
 		"filas": [
 			{
 				"tipo": conf.NOMBRES[n.tipo_dte],
 				"fecha": n.fecha_emision,
-				"numero_control": n.numero_control,
+				"referencia": n.numero_control or n.name,
 				"monto": _resumen(n.documento_validado)["montoTotalOperacion"],
 				"estado": n.estado,
 				"doctype": n.documento_tipo,
@@ -118,13 +139,13 @@ def de_la_factura(doctype, name):
 			}
 			for n in notas
 		],
-		"se_ofrecen": reglas.se_ofrecen(
+		"se_ofrecen": rn.se_ofrecen(
 			{
 				"estado": original.estado,
-				"habilitadas": [t for t in factura.ajustes(original.tipo_dte, doctype) if t in tipos],
+				"habilitadas": habilitadas,
 				"puede_crear": frappe.has_permission(doctype, "create"),
 				"en_invalidacion": bool(invalidacion_envio.en_curso(dte)),
-				"emision": getdate(original.fecha_emision),
+				"limite": _limite(original),
 				"hoy": ahora_sv().date(),
 				"quedan": _por_acreditar(dte, notas),
 			}
@@ -133,14 +154,13 @@ def de_la_factura(doctype, name):
 
 
 def todavia_se_ajusta(dte):
-	"""(los tipos de nota, el último día) con que se puede ajustar el DTE, o None si ya no se puede o la empresa no las
+	"""(los tipos de nota o el retorno, el último día) con que se puede ajustar el DTE, o None si ya no se puede o la empresa no las
 	emite."""
 	emitidas = datos.tipos(dte.empresa)
-	tipos = [t for t in factura.ajustes(dte.tipo_dte, dte.documento_tipo) if t in emitidas]
-	limite = reglas.limite(getdate(dte.fecha_emision))
-	if not tipos or dte.estado != PROCESADO or ahora_sv().date() > limite:
+	ajustes = [t for t in factura.ajustes(dte.tipo_dte, dte.documento_tipo) if t in emitidas]
+	if not ajustes or dte.estado != PROCESADO or ahora_sv().date() > _limite(dte):
 		return None
-	return tipos, limite
+	return ajustes, _limite(dte)
 
 
 @frappe.whitelist()

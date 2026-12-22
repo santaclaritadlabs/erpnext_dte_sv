@@ -149,10 +149,11 @@ def test_iva_incluido():
 def test_revisiones_propias_de_la_nota():
 	d = nota()
 	d["cuerpoDocumento"][0]["numeroDocumento"] = CODIGO.replace(CODIGO[0], "F", 1)
-	d["resumen"]["ivaRete"] = D(1)
+	d["resumen"] |= {"ivaRete": D(1), "ivaPerci": D(1)}
 	assert {
-		("cuerpoDocumento.0.numeroDocumento", "no es el documento relacionado de la nota"),
+		("cuerpoDocumento.0.numeroDocumento", "no es el documento relacionado"),
 		("resumen.ivaRete", "no es la suma de las líneas"),
+		("resumen.ivaPerci", "no es la suma de las líneas"),
 	} <= set(problemas(d))
 
 
@@ -167,7 +168,7 @@ ESTADOS_CON_ERROR = {
 	"sin factura": (
 		{"factura": None, "estado": None},
 		"DTE-NOTA-02: Esta devolución no dice a qué factura corresponde. Créala desde la factura original, con el botón "
-		"«Nota de crédito».",
+		"«Nota de crédito» o «Retorno».",
 	),
 	"sin DTE": (
 		{"estado": None},
@@ -188,6 +189,10 @@ ESTADOS_CON_ERROR = {
 		{"tipo": "06"},
 		"DTE-NOTA-02: La factura SINV-1 es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el "
 		"crédito fiscal, o invalida esa nota.",
+	),
+	"una nota sobre un retorno": (
+		{"tipo": "18", "condicion": conf.DEBITO},
+		"DTE-NOTA-02: La factura SINV-1 es un retorno, que no se ajusta. Si está mal, invalida ese retorno.",
 	),
 	"otro cliente": (
 		{"mismo_cliente": False},
@@ -232,8 +237,9 @@ def test_una_factura_no_admite_nota_de_debito():
 def test_plazo_de_tres_meses():
 	assert notas.limite(FECHA) == datetime.date(2027, 3, 19)
 	assert notas.limite(datetime.date(2026, 11, 30)) == datetime.date(2027, 2, 28)
-	assert notas.error_plazo("SINV-1", FECHA, datetime.date(2027, 3, 19)) is None
-	assert notas.error_plazo("SINV-1", FECHA, datetime.date(2027, 3, 20)) == (
+	hasta = datetime.date(2027, 3, 19)
+	assert notas.error_plazo("SINV-1", FECHA, hasta, hasta) is None
+	assert notas.error_plazo("SINV-1", FECHA, datetime.date(2027, 3, 20), hasta) == (
 		"DTE-NOTA-03: El crédito fiscal de la factura SINV-1 es del 19/12/2026, y una nota se emite como máximo tres meses "
 		"después: el plazo venció el 19/03/2027. Consulta con tu contador cómo documentar este ajuste."
 	)
@@ -325,6 +331,8 @@ def test_montos_sin_iva():
 		({"hoy": datetime.date(2027, 3, 20)}, []),
 		({"quedan": (D(0), D(0))}, ["06"]),
 		({"quedan": (D("0.01"), D(0))}, ["05", "06"]),
+		({"habilitadas": ["18"], "quedan": (D("0.01"),)}, ["18"]),
+		({"habilitadas": ["18"], "quedan": (D(0),)}, []),
 	],
 )
 def test_notas_que_se_ofrecen(cambio, ofrece):
@@ -333,7 +341,7 @@ def test_notas_que_se_ofrecen(cambio, ofrece):
 		"habilitadas": ["05", "06"],
 		"puede_crear": True,
 		"en_invalidacion": False,
-		"emision": FECHA,
+		"limite": datetime.date(2027, 3, 19),
 		"hoy": FECHA,
 		"quedan": (D(100), D(13)),
 	}
@@ -345,12 +353,12 @@ def test_espera_del_sello_del_original():
 	for estado in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA):
 		assert notas.espera(estado) == "Esperando el sello del documento original"
 	for estado in (estados.RECHAZADO, estados.DESCARTADO, estados.INVALIDADO):
-		assert notas.espera(estado) == "DTE-NOTA-05"
-	assert notas.msg_nota_05("SINV-2", "SINV-1", estados.RECHAZADO) == (
+		assert notas.espera(estado) == notas.NO_HABRA_SELLO
+	assert notas.msg_original_rechazado("SINV-2", "SINV-1", estados.RECHAZADO) == (
 		"DTE-NOTA-05: La nota SINV-2 esperaba el sello del crédito fiscal de la factura SINV-1, y ese crédito fiscal quedó "
 		"Rechazado. Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
 	)
-	assert notas.msg_nota_05("SINV-2", "SINV-1", estados.INVALIDADO) == (
+	assert notas.msg_original_rechazado("SINV-2", "SINV-1", estados.INVALIDADO) == (
 		"DTE-NOTA-05: La nota SINV-2 esperaba el sello del crédito fiscal de la factura SINV-1, y ese crédito fiscal quedó "
 		"Invalidado. Cancela la nota: ese crédito fiscal ya no se ajusta."
 	)
@@ -364,4 +372,5 @@ def test_valor_ajustado():
 		("06", estados.PROCESADO, D(5)),
 		("05", estados.RECHAZADO, D(100)),
 	]
+	assert notas.valor_ajustado(D(113), [("18", estados.PROCESADO, D(13))]) == D(100)
 	assert notas.valor_ajustado(D(226), sobre_la_factura) == D("175.80")

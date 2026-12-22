@@ -184,33 +184,36 @@ async function dte_botones(frm) {
 	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
 }
 
-// --- Notas sobre un crédito fiscal: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
+// --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
 async function dte_notas(frm) {
 	frm.doc.__dte_notas = false;
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {
 		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
 		if (n) {
 			for (const boton of [__("Return / Credit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
-			if (n.se_ofrecen.includes("05")) {
-				frm.add_custom_button(__("Nota de crédito"), () => frm.cscript.make_sales_return(), __("Create"));
+			for (const [tipo, boton] of [["05", __("Nota de crédito")], ["18", __("Retorno")]]) {
+				if (n.se_ofrecen.includes(tipo)) {
+					frm.add_custom_button(boton, () => frm.cscript.make_sales_return(), __("Create"));
+				}
 			}
 			if (n.se_ofrecen.includes("06")) {
 				frm.add_custom_button(__("Nota de débito"), () =>
 					frappe.model.open_mapped_doc({ method: "erpnext_dte_sv.notas.nota_de_debito", frm }), __("Create"));
 			}
 			frm.doc.__dte_notas = n.con_valor_ajustado;
-			frm.get_field("dte_notas").html(dte_tabla_de_notas(n.filas, frm.doc.currency));
+			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, frm.doc.currency));
+			frm.set_df_property("dte_seccion_notas", "label", __(n.seccion.titulo));
 		}
 	}
 	for (const campo of ["dte_seccion_notas", "dte_notas", "dte_valor_ajustado"]) frm.refresh_field(campo);
 }
 
-function dte_tabla_de_notas(filas, moneda) {
-	if (!filas.length) return `<p class="text-muted">${__("Este crédito fiscal no tiene notas.")}</p>`;
+function dte_tabla_de_notas({ filas, seccion }, moneda) {
+	if (!filas.length) return `<p class="text-muted">${__(seccion.vacia)}</p>`;
 	const esc = (t) => frappe.utils.escape_html(t || "");
-	const columnas = [__("Tipo"), __("Fecha"), __("Número de control"), __("Monto total"), __("Estado del DTE"), __("Nota")];
+	const columnas = [__("Tipo"), __("Fecha"), __(seccion.referencia), __("Monto total"), __("Estado del DTE"), __(seccion.documento)];
 	const cuerpo = filas.map((f) => `<tr><td>${esc(f.tipo)}</td><td>${frappe.datetime.str_to_user(f.fecha)}</td>
-		<td>${esc(f.numero_control)}</td><td class="text-right">${format_currency(f.monto, moneda)}</td><td>${esc(f.estado)}</td>
+		<td>${esc(f.referencia)}</td><td class="text-right">${format_currency(f.monto, moneda)}</td><td>${esc(f.estado)}</td>
 		<td><a href="${frappe.utils.get_form_link(f.doctype, f.documento)}">${esc(f.documento)}</a></td></tr>`);
 	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
 		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${cuerpo.join("")}</tbody></table></div>`;

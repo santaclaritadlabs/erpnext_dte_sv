@@ -2,7 +2,7 @@
 {% if nota %}<p><b>{{ nota }}</b></p>{% endif %}
 <table>
 <tr><td>Código de generación</td><td><b>{{ codigo }}</b></td></tr>
-<tr><td>Número de control</td><td>{{ numero }}</td></tr>
+{% if numero %}<tr><td>Número de control</td><td>{{ numero }}</td></tr>{% endif %}
 <tr><td>Fecha de emisión</td><td>{{ fecha }}</td></tr>
 <tr><td>Total</td><td>USD {{ total }}</td></tr>
 </table>
