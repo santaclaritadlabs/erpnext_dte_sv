@@ -19,6 +19,7 @@ from erpnext_dte_sv.reglas import (
 	archivo,
 	autenticacion,
 	ccf,
+	cle,
 	cre,
 	factura,
 	fe,
@@ -35,6 +36,7 @@ from erpnext_dte_sv.reglas import (
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
@@ -118,6 +120,12 @@ ARCHIVOS_APP = (
 		"esquemas/fe-fse-v2.json",
 	),
 	(
+		"Esquema del Comprobante de Liquidación",
+		"fe-cl-v2.json",
+		conf.VERSIONES[conf.LIQUIDACION],
+		"esquemas/fe-cl-v2.json",
+	),
+	(
 		"Esquema del Evento de Retorno",
 		"fe-eret-v1.json",
 		conf.VERSIONES[conf.RETORNO],
@@ -132,9 +140,9 @@ ARCHIVOS_APP = (
 	),
 	(
 		"Esquema del Evento de Invalidación",
-		ri.ESQUEMA,
-		str(ri.VERSION),
-		f"esquemas/{ri.ESQUEMA}",
+		rei.ESQUEMA,
+		str(rei.VERSION),
+		f"esquemas/{rei.ESQUEMA}",
 	),
 )
 
@@ -283,11 +291,13 @@ def valores(empresa=None):
 		),
 		("Exportación", _exportacion()),
 		("Ventas por cuenta de terceros", _terceros()),
+		("Liquidación a mandantes", _liquidacion()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
 				("CAT-003 Modelo de facturación", _lista(rg.MODELOS)),
 				("CAT-004 Tipo de transmisión", _lista(rg.TRANSMISIONES)),
+				("CAT-007 Tipo de generación", _lista(rg.GENERACIONES)),
 				("CAT-018 Plazo", _lista(rg.PLAZOS)),
 			],
 		),
@@ -411,7 +421,7 @@ def sin_leyenda():
 	"""Formatos de factura que no pasan por pdf_body_html: constructor nuevo (beta) u otro generador de PDF."""
 	return frappe.get_all(
 		"Print Format",
-		filters={"doc_type": ["in", conf.DOCTYPES_DE_ORIGEN], "disabled": 0},
+		filters={"doc_type": ["in", conf.DOCTYPES_DE_ERPNEXT], "disabled": 0},
 		or_filters={"print_format_builder_beta": 1, "pdf_generator": ["in", ("WeasyPrint", "Typst")]},
 		pluck="name",
 		order_by="name",
@@ -431,6 +441,31 @@ def _terceros():
 			f"siempre {tercero.DOMICILIADO}, domiciliado: el conector solo acepta mandantes de El Salvador",
 		),
 		("Notas y retornos", "repiten el mandante del documento que ajustan"),
+	]
+
+
+def _liquidacion():
+	"""ESP-014, valores del MH a la vista: las mismas constantes de reglas/cle."""
+	return [
+		(
+			"Documentos por comprobante",
+			f"hasta {cle.MAXIMO} renglones, de los tipos {', '.join(cle.LIQUIDABLES)}; todos del mes de la fecha del comprobante",
+		),
+		(
+			"Mes de un documento invalidado",
+			"el de su evento de invalidación, si una liquidación vigente ya lo informó activo; si se invalidó en su mismo mes "
+			"antes de liquidarse, va en dos renglones que suman cero, uno activo y otro invalidado",
+		),
+		(
+			"Signo de los montos",
+			f"negativo en los tipos {', '.join(cle.RESTAN)}; un documento invalidado cambia de signo y lleva la observación "
+			f"«{cle.OBSERVACION}»",
+		),
+		("Contingencia", "no la admite: si el MH no responde, el comprobante espera en la cola"),
+		(
+			f"Aviso {cle.CLE_04}",
+			f"{cle.DIAS_DE_AVISO} días hábiles antes de fin de mes y el último día, si quedan documentos por liquidar",
+		),
 	]
 
 
@@ -482,7 +517,7 @@ def _servicios():
 		("evento de contingencia", RUTA_EVENTO),
 		("recepción de lote", RUTA_LOTE),
 		("consulta de lote", RUTA_CONSULTA_LOTE),
-		("invalidación", ri.RUTA),
+		("invalidación", rei.RUTA),
 	)
 
 
@@ -566,11 +601,11 @@ def _invalidacion(empresa):
 		),
 		(
 			"Valores fijos del evento",
-			f"versión {ri.VERSION}; fusion null; sale desde el establecimiento y punto de venta del DTE",
+			f"versión {rei.VERSION}; fusion null; sale desde el establecimiento y punto de venta del DTE",
 		),
 		(
 			"Reintentos",
-			f"hasta {ri.REENVIOS} reenvíos seguidos (un {ri.CODIGO_YA_EXISTE} después de un envío sin respuesta lo da "
+			f"hasta {ri.REENVIOS} reenvíos seguidos (un {rei.CODIGO_YA_EXISTE} después de un envío sin respuesta lo da "
 			f"por recibido), pausa de {rc.PAUSA} s, revisión periódica cada {respuesta.REVISION_CADA} min",
 		),
 		(

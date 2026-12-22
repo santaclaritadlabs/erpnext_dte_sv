@@ -16,11 +16,20 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETORNO,
 	VERSIONES,
 )
-from erpnext_dte_sv.reglas.documento import CERO, DOS, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.documento import (
+	CERO,
+	DOS,
+	GENERACION_ELECTRONICA,
+	OCHO,
+	TASA_RETENCION,
+	TRIBUTO_IVA,
+	fecha_sv,
+	miles,
+	r,
+)
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
 MESES = 3  # RF-050 y RF-060: desde la fecha de emisión del crédito fiscal
-GENERACION_ELECTRONICA = 2  # CAT-007
 # Valores fijos de la nota de crédito v4. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
 FIJOS = {
 	"version": (VERSIONES[NOTA_CREDITO], "Versión 4 del esquema fe-nc-v4.json."),
@@ -171,21 +180,13 @@ def armar(d, fijos=FIJOS):
 def armar_con(d, fijos, cuerpo, resumen):
 	"""El JSON de una nota con su cuerpo y su resumen ya calculados. d: lo que pide armar, y condicion."""
 	original = d["original"]["identificacion"]
-	for c in cuerpo:
-		c["numeroDocumento"] = original["codigoGeneracion"]
 	receptor = documento.receptor_con_documento(d["original"]["receptor"])
-	relacionado = {
-		"tipoDocumento": original["tipoDte"],
-		"tipoGeneracion": FIJOS["tipoGeneracion"][0],
-		"numeroDocumento": original["codigoGeneracion"],
-		"fechaEmision": original["fecEmi"],
-	}
 	nota = documento.armar(
 		{
 			**d,
 			"emisor": {campo: d["emisor"][campo] for campo in EMISOR},
 			"receptor": {campo: receptor[campo] for campo in RECEPTOR},
-			"relacionados": [relacionado],
+			"relacionado": (original["tipoDte"], original["codigoGeneracion"], original["fecEmi"]),
 			"tercero": d["original"].get("ventaTercero"),
 		},
 		fijos,

@@ -1,0 +1,7 @@
+{
+ "receptor.codDomiciliado": "Domicilio fiscal del mandante",
+ "cuerpoDocumento.numeroDocumento": "Documento que se liquida en la línea",
+ "cuerpoDocumento.exportaciones": "Exportaciones de la línea",
+ "resumen.exportacion": "Total de operaciones de exportación",
+ "resumen.total": "Total"
+}

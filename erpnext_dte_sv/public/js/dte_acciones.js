@@ -1,4 +1,4 @@
-// Botones del DTE para la factura y para el registro DTE (RNF-098: cada botón una sola acción, solo cuando aplica).
+// Botones del DTE para su documento de origen y para el registro DTE (RNF-098: cada botón una sola acción, solo cuando aplica).
 // Qué acciones aplican lo decide el servidor (reglas/acciones.py); aquí solo se dibujan.
 frappe.provide("erpnext_dte_sv");
 
@@ -48,6 +48,61 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 		frm.add_custom_button(rotulo, accion, grupo_propio || grupo);
 	});
 };
+
+// Los botones del DTE en su documento de origen: una factura o una liquidación a un mandante.
+const DTE_GRUPO = "DTE";
+// El registro DTE tiene además las acciones sobre la representación gráfica y los eventos.
+const DTE_EN_EL_DOCUMENTO = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
+
+erpnext_dte_sv.botones_del_documento = async function (frm) {
+	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
+	const todos = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name });
+	const varios = todos.length > 1;
+	if (frm.fields_dict.dte_lista) {
+		dte_marcar(frm, "__dte_varios", varios);
+		if (varios) frm.get_field("dte_lista").html(dte_tabla(todos));
+		frm.refresh_field("dte_lista");
+	}
+	if (todos.some((d) => ["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado))) {
+		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
+		frm.page.clear_secondary_action();
+	}
+	todos.forEach((d) => dte_botones_de(frm, d, varios));
+};
+
+function dte_botones_de(frm, d, varios) {
+	const grupo = varios ? d.sigla : DTE_GRUPO;
+	const roles = frappe.user_roles;
+	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
+	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", d.name), grupo);
+	if (d.estado === "Contingencia") {
+		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
+			d.etapa_contingencia || "")]));
+	}
+	erpnext_dte_sv.botones_del_dte(frm, { nombre: d.name, correo: d.correo_receptor, grupo,
+		acciones: (d.acciones || []).filter((a) => DTE_EN_EL_DOCUMENTO.includes(a)) });
+	erpnext_dte_sv.seccion_invalidacion(frm, { doctype: frm.doc.doctype, name: frm.doc.name, dte: d.name, grupo,
+		titulo: varios ? d.tipo : "" });
+}
+
+// Los DTE de un documento que da más de uno, el principal primero.
+function dte_tabla(todos) {
+	const esc = (t) => frappe.utils.escape_html(t || "");
+	const filas = todos.map((d) => `<tr><td>${esc(d.tipo)}</td><td>${esc(d.numero_control || d.name)}</td>
+		<td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td></tr>`);
+	return dte_tabla_html([__("Tipo"), __("Número de control"), __("Estado"), __("Situación")], filas);
+}
+
+function dte_tabla_html(columnas, filas) {
+	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
+		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table></div>`;
+}
+
+// Lo que el servidor dice que se ve. No enumerable: Frappe borra del documento lo que el servidor no conoce cada vez que lo
+// recalcula, por ejemplo al elegir un artículo, y la sección se escondería.
+function dte_marcar(frm, marca, valor) {
+	Object.defineProperty(frm.doc, marca, { value: valor, writable: true, configurable: true, enumerable: false });
+}
 
 // El mismo botón en el Emisor DTE y en la Contingencia DTE.
 erpnext_dte_sv.boton_terminar_contingencia = function (frm, nombre, grupo) {

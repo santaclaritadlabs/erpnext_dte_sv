@@ -294,7 +294,7 @@ class TestNotaDeDebito(PruebaNota):
 			r = invalidacion.invalidar(
 				nota.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
 			)
-			nueva = frappe.get_doc(SI, r["factura_reemplazo"])
+			nueva = frappe.get_doc(SI, r["borrador"])
 			self.assertEqual((nueva.is_debit_note, nueva.return_against), (1, si.name))
 			nueva.items[0].rate = 6
 			nueva.submit()

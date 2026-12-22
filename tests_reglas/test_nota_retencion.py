@@ -245,6 +245,7 @@ def test_no_se_invalida_un_comprobante_con_nota():
 		"en_curso": False,
 		"invalidar_hasta": None,
 		"devolucion": "PINV-2",
+		"otra_liquidacion": None,
 	}
 	assert invalidacion.por_que_no(caso) == (
 		"DTE-INV-01: Este comprobante de retención tiene la nota PINV-2: primero invalida esa nota, o cancélala si no tiene "

@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
+	LIQUIDACION,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETENCION,
@@ -27,6 +28,7 @@ TIPOS_DTE = {
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
 	RETENCION: "Comprobante de retención",
+	LIQUIDACION: "Comprobante de liquidación",
 	EXPORTACION: "Factura de exportación",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido",
 	RETORNO: "Evento de Retorno",
@@ -68,9 +70,25 @@ COLUMNAS_DE_RETENCION = (
 	"Monto sujeto a retención",
 	"IVA retenido",
 )
+# Cómo dibuja la plantilla una tabla de documentos: su clase, la columna del código de cada documento y la clase de una celda.
+TABLA_DE_RETENCION = {"clase": "dr", "columna_del_codigo": 3, "celda": {5: "ds"}}
+TABLA_DE_LIQUIDACION = {"clase": "liq", "columna_del_codigo": 4, "celda": {4: "mono"}}
 AGENTE, RETENIDO = "Emisor (agente de retención)", "Receptor (sujeto de retención)"
 # La que lleva además, aunque sea cero, si se retorna una factura de sujeto excluido.
 RENTA = "Retención renta"
+# Los nombres del Anexo II para el comprobante de liquidación; las observaciones, solo si algún documento las trae.
+GENERACIONES = {1: "Físico", rd.GENERACION_ELECTRONICA: "Electrónico"}  # CAT-007
+COLUMNAS_DE_LIQUIDACION = (
+	"N.º de ítem",
+	"Tipo de documento relacionado",
+	"Tipo de generación",
+	"N.º de documento relacionado",
+	"Fecha de generación",
+	"Ventas no sujetas",
+	"Ventas exentas",
+	"Ventas gravadas",
+	"Exportaciones",
+)
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -143,6 +161,10 @@ def _monto(valor):
 
 def _negativo(valor):
 	return "−" + _monto(valor)
+
+
+def _con_signo(valor):
+	return _negativo(-valor) if valor < 0 else _monto(valor)
 
 
 def _tributos(r):
@@ -238,6 +260,20 @@ def resumen_de_retencion(r):
 	return [
 		("Total monto sujeto a retención", _monto(r["totalSujetoRetencion"])),
 		("IVA generado 13 %", _monto(r["totalIva"])),
+	]
+
+
+def resumen_de_liquidacion(r):
+	"""Anexo II, CLE: todos sus montos se muestran, también en 0.00; cada clase de venta puede quedar negativa."""
+	return [
+		("Total de operaciones no sujetas", _con_signo(r["totalNoSuj"])),
+		("Total de operaciones exentas", _con_signo(r["totalExenta"])),
+		("Total de operaciones gravadas", _con_signo(r["totalGravada"])),
+		("Total de operaciones de exportación", _con_signo(r["exportacion"])),
+		("Suma de operaciones", _monto(r["subTotalVentas"])),
+		*_tributos(r),
+		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
+		("IVA percibido", _con_signo(r["ivaPerci"])),
 	]
 
 
@@ -400,8 +436,6 @@ def modelo(archivo_dte, nombres):
 		return comun | _del_retorno(archivo_dte, nombres, comun)
 	comunes = comun | {
 		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
-		"admite_asociados": "otrosDocumentos" in archivo_dte,
-		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"emisor": comun["emisor"]
 		| {
 			"comercial": em.get("nombreComercial") if con_dato(em.get("nombreComercial")) else None,
@@ -415,8 +449,14 @@ def modelo(archivo_dte, nombres):
 	}
 	if tipo == RETENCION:
 		return comunes | _de_la_retencion(r)
-	venta = comunes | {
+	con_condicion = comunes | {
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
+	}
+	if tipo == LIQUIDACION:
+		return con_condicion | _de_liquidacion(archivo_dte)
+	venta = con_condicion | {
+		"admite_asociados": "otrosDocumentos" in archivo_dte,
+		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
 	}
@@ -482,8 +522,9 @@ def _de_la_retencion(r):
 		"titulo_receptor": RETENIDO,
 		"sin_relacionados": True,
 		"columnas": COLUMNAS_DE_RETENCION,
+		**TABLA_DE_RETENCION,
 		"resumen": resumen_de_retencion(r),
-		"rotulo_total": "Total IVA retenido",
+		"titulo_total": "Total IVA retenido",
 	}
 
 
@@ -501,6 +542,39 @@ def _de_la_compra(r):
 		"titulo_receptor": SUJETO,
 		"sin_relacionados": True,
 		"resumen": resumen_de_compra(r),
+	}
+
+
+def _de_liquidacion(archivo):
+	"""Lo propio del CLE (Anexo II): cada línea es un documento liquidado, y no hay documentos relacionados, terceros ni pagos."""
+	cuerpo, r = archivo["cuerpoDocumento"], archivo["resumen"]
+	observadas = any(i["observaciones"] for i in cuerpo)
+	return {
+		"sin_relacionados": True,
+		"titulo_emisor": "Emisor (comisionista)",
+		"titulo_receptor": "Receptor (mandante)",
+		"columnas": [*COLUMNAS_DE_LIQUIDACION, *(["Observaciones"] if observadas else [])],
+		**TABLA_DE_LIQUIDACION,
+		"items": [
+			{
+				"n": i["numItem"],
+				"celdas": [
+					i["numItem"],
+					TIPOS_DTE[i["tipoDte"]],
+					GENERACIONES[i["tipoGeneracion"]],
+					i["numeroDocumento"],
+					fecha_dmy(i["fechaEmision"]),
+					*(
+						_con_signo(i[c])
+						for c in ("ventaNoSuj", "ventaExenta", "ventaGravada", "exportaciones")
+					),
+					*([i["observaciones"] or GUION] if observadas else []),
+				],
+			}
+			for i in cuerpo
+		],
+		"observaciones": r["observaciones"] or GUION,
+		"resumen": resumen_de_liquidacion(r),
 	}
 
 
@@ -543,13 +617,6 @@ def _comun(archivo_dte, nombres):
 	ident, em, tipo = archivo_dte["identificacion"], archivo_dte["emisor"], rd.tipo(archivo_dte)
 	de_que = "del evento" if tipo == RETORNO else "de generación"
 	est_mh, pdv_mh = codigos_mh(archivo_dte)
-	cuerpo = archivo_dte["cuerpoDocumento"]
-	montos = MONTOS_POR_TIPO.get(tipo, MONTOS)
-	columnas = [
-		campo
-		for campo in COLUMNAS_CON_DATO
-		if campo not in montos and any(con_dato(i.get(campo)) for i in cuerpo)
-	]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
@@ -578,14 +645,28 @@ def _comun(archivo_dte, nombres):
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
 		"tercero": archivo_dte.get("ventaTercero"),
 		"titulo_receptor": "Receptor",
+		"titulo_total": "Total" if tipo == LIQUIDACION else "Total a pagar",
+		**({} if tipo == LIQUIDACION else _detalle(archivo_dte["cuerpoDocumento"], tipo, nombres)),
+		"letras": archivo_dte["resumen"]["totalLetras"],
+		"total": _monto(rd.total(archivo_dte["resumen"])),
+		"url": url_consulta(ident),
+	}
+
+
+def _detalle(cuerpo, tipo, nombres):
+	"""Las líneas de productos y servicios, con las columnas que lleva ese tipo de DTE."""
+	montos = MONTOS_POR_TIPO.get(tipo, MONTOS)
+	columnas = [
+		campo
+		for campo in COLUMNAS_CON_DATO
+		if campo not in montos and any(con_dato(i.get(campo)) for i in cuerpo)
+	]
+	return {
 		"montos": list(montos.values()),
 		"items": [
 			linea_de_retencion(i) if tipo == RETENCION else item(i, nombres, columnas, montos) for i in cuerpo
 		],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
-		"letras": archivo_dte["resumen"]["totalLetras"],
-		"total": _monto(rd.total(archivo_dte["resumen"])),
-		"url": url_consulta(ident),
 	}
 
 

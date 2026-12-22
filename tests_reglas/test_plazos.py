@@ -82,3 +82,15 @@ def test_tipos_que_piden_la_lista():
 		"DTE-EMISOR-09: Para emitir comprobantes de crédito fiscal y notas de crédito elige la «Lista de asuetos del MH»: "
 		"sus plazos de invalidación se cuentan en días hábiles."
 	)
+
+
+def test_fin_de_mes():
+	assert plazos.fin_de_mes(datetime.date(2027, 2, 1)) == datetime.date(2027, 2, 28)
+	assert plazos.fin_de_mes(datetime.date(2026, 12, 31)) == datetime.date(2026, 12, 31)
+
+
+def test_dias_habiles_antes_de_fin_de_mes():
+	"""Enero de 2027 termina un domingo."""
+	hoy = datetime.date(2027, 1, 5)
+	assert plazos.habiles_antes_de_fin_de_mes(hoy, 1, None) == datetime.date(2027, 1, 29)
+	assert plazos.habiles_antes_de_fin_de_mes(hoy, 5, None) == datetime.date(2027, 1, 25)

@@ -104,8 +104,18 @@ def test_contingencia_manual_valida(tipo, motivo, hasta):
 )
 def test_siguiente_paso_de_los_reintentos(consulta, envios, paso):
 	assert c.siguiente_paso(consulta, envios) == paso
-	sin_contingencia = c.REENVIAR if paso == c.CONTINGENCIA else paso
-	assert c.siguiente_paso(consulta, envios, con_contingencia=False) == sin_contingencia
+	sin_contingencia = c.ESPERAR if paso == c.CONTINGENCIA else paso
+	assert c.siguiente_paso(consulta, envios, admite=False) == sin_contingencia
+
+
+def test_un_tipo_sin_contingencia_espera_al_mh():
+	"""El comprobante de liquidación se queda en la cola y vuelve a salir cuando el MH contesta que no lo tiene."""
+	assert c.siguiente_paso(None, c.MAX_ENVIOS - 1, admite=False) == c.REENVIAR
+	assert c.siguiente_paso(None, c.MAX_ENVIOS, admite=False) == c.ESPERAR
+	assert c.siguiente_paso(None, c.MAX_ENVIOS, admite=False, responde=True) == c.REENVIAR
+	assert c.siguiente_paso(None, c.MAX_ENVIOS, responde=True) == c.CONTINGENCIA
+	assert c.siguiente_paso("Procesado", c.MAX_ENVIOS, admite=False) == c.GUARDAR
+	assert c.SIN_CONTINGENCIA == "El MH no responde; este documento no admite contingencia"
 
 
 def test_nunca_mas_de_tres_envios():

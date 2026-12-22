@@ -179,7 +179,7 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 			r = invalidacion.invalidar(
 				pi.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
 			)
-			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			nueva = frappe.get_doc(COMPRA, r["borrador"])
 			self.assertEqual((nueva.bill_no, str(nueva.bill_date)), (pi.bill_no, str(pi.bill_date)))
 			nueva.submit()  # el mismo documento del proveedor, en la compra que reemplaza a la otra
 		self.assertEqual(frappe.db.get_value(COMPRA, nueva.name, "dte_tipo_dte"), "07")
@@ -318,14 +318,14 @@ class TestDocumentoDeOtroMes(PruebaRetencion):
 		self.assertIsNone(retencion.aviso_al_validar(json.dumps(borrador.as_dict(), default=str)))
 
 	def test_no_entra_en_contingencia(self):
-		"""Sin respuesta del MH sigue en Transmitiendo, con un reenvío en cada revisión después de los tres primeros envíos."""
+		"""Sin respuesta del MH sigue en Transmitiendo, y después de tres envíos espera a que el MH conteste que no lo tiene."""
 		with mh(sin_esperas=True) as simulador:
 			conexion.obtener_token(EMPRESA)
 			pi = self.validar(self.compra(bill_date=self.fecha))
 			self.caer(simulador, pi)
-			self.assertEqual(frappe.db.get_value("DTE", pi.dte, ["estado", "envios"]), ("Transmitiendo", 4))
+			self.assertEqual(frappe.db.get_value("DTE", pi.dte, ["estado", "envios"]), ("Transmitiendo", 3))
 			contingencia.reintentar(pi.dte)
-			self.assertEqual(frappe.db.get_value("DTE", pi.dte, ["estado", "envios"]), ("Transmitiendo", 5))
+			self.assertEqual(frappe.db.get_value("DTE", pi.dte, ["estado", "envios"]), ("Transmitiendo", 3))
 			simulador.caido = False
 			contingencia.reintentar(pi.dte)
 			self.assertEqual(frappe.db.get_value("DTE", pi.dte, "estado"), "Procesado")

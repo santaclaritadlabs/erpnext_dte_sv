@@ -44,6 +44,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
@@ -334,13 +335,13 @@ def _no_deja_cancelar(ev, a, mensaje):
 def _version(codigo):
 	"""La siguiente versión firmada: 1 la primera, 2 la primera corrección…"""
 	n = 1
-	while conservacion.existe(codigo, ri.jws(codigo, n)):
+	while conservacion.existe(codigo, rei.jws(codigo, n)):
 		n += 1
 	return n
 
 
 def _jws_actual(codigo):
-	return ri.jws(codigo, _version(codigo) - 1)
+	return rei.jws(codigo, _version(codigo) - 1)
 
 
 def _solicitud(ev):
@@ -384,8 +385,8 @@ def _firmar(codigo):
 		return False
 	a = leer_dte(ev.dte_invalidado)
 	momento = get_datetime(f"{getdate(ev.fecha_emision)} {ev.hora_emision}")
-	documento = ri.evento(codigo, momento, _documento_firmado(a), a.sello, _solicitud(ev))
-	problemas = ri.problemas(documento)
+	documento = rei.evento(codigo, momento, _documento_firmado(a), a.sello, _solicitud(ev))
+	problemas = rei.problemas(documento)
 	try:
 		if problemas:
 			datos.fallar(ri.msg_json_01(problemas), rd.JSON_01)
@@ -394,7 +395,7 @@ def _firmar(codigo):
 		frappe.db.rollback()
 		_sin_enviar(ev, e)
 		return False
-	archivo = ri.jws(codigo, _version(codigo))
+	archivo = rei.jws(codigo, _version(codigo))
 	h = conservacion.guardar(codigo, archivo, firmado.encode())
 	envios = cint(ev.envios) + 1
 	escribir(
@@ -437,12 +438,12 @@ def _enviar(codigo, envios, *, reenvio=False):
 			)
 			frappe.db.commit()
 		http, r, token = conexion.llamar_mh(
-			ev.empresa, ev.ambiente, ri.RUTA, ri.cuerpo(AMBIENTES[ev.ambiente], cint(envios), firmado)
+			ev.empresa, ev.ambiente, rei.RUTA, rei.cuerpo(AMBIENTES[ev.ambiente], cint(envios), firmado)
 		)
-		salida = ri.clasificar(
+		salida = rei.clasificar(
 			http, r, token_rechazado=token, hubo_sin_respuesta=reenvio or bool(ev.sin_respuesta_desde)
 		)
-		if salida != ri.SIN_RESPUESTA:
+		if salida != rei.SIN_RESPUESTA:
 			break
 		if not ev.sin_respuesta_desde:
 			ev.sin_respuesta_desde = now_datetime()
@@ -467,7 +468,7 @@ def _anotar_fallo(ev, http, salida):
 
 def _guardar_respuesta(ev, salida, r, http):
 	"""Hace commit."""
-	if salida == ri.TOKEN:
+	if salida == rei.TOKEN:
 		escribir(
 			ev.name,
 			situacion="Invalidación sin enviar: el MH no aceptó las credenciales. Saldrá cuando se corrijan.",
@@ -483,7 +484,7 @@ def _guardar_respuesta(ev, salida, r, http):
 		"Respuesta a la invalidación",
 		ev.empresa,
 		ev.name,
-		"Correcto" if salida in (ri.PROCESADO, ri.YA_LO_TENIA) else "Error",
+		"Correcto" if salida in (rei.PROCESADO, rei.YA_LO_TENIA) else "Error",
 		{
 			"estado": r.get("estado"),
 			"codigoMsg": r.get("codigoMsg"),
@@ -495,10 +496,10 @@ def _guardar_respuesta(ev, salida, r, http):
 		"Conector",
 	)
 	{
-		ri.PROCESADO: _sellado,
-		ri.YA_LO_TENIA: _ya_lo_tenia,
-		ri.YA_INVALIDADO: _invalidado_fuera,
-		ri.RECHAZADO: _rechazado,
+		rei.PROCESADO: _sellado,
+		rei.YA_LO_TENIA: _ya_lo_tenia,
+		rei.YA_INVALIDADO: _invalidado_fuera,
+		rei.RECHAZADO: _rechazado,
 	}[salida](ev, r)
 
 
@@ -521,7 +522,7 @@ def _sellado(ev, r, *, con_sello=True):
 	sello = r.get("selloRecibido") if con_sello else None
 	firmado = conservacion.leer(ev.name, _jws_actual(ev.name)).decode()
 	contenido = json.dumps(
-		ri.archivo(json.loads(conservacion.contenido_firmado(firmado)), firmado, sello),
+		rei.archivo(json.loads(conservacion.contenido_firmado(firmado)), firmado, sello),
 		ensure_ascii=False,
 		separators=(",", ":"),
 	).encode()
@@ -615,7 +616,7 @@ def _rechazado(ev, r):
 	)
 	a = leer_dte(ev.dte_invalidado)
 	documento = lectura.firmado_vigente(a.name)
-	medicamentos = ri.rechazo_de_medicamentos(
+	medicamentos = rei.rechazo_de_medicamentos(
 		r.get("codigoMsg"),
 		documento["emisor"].get("codActividad"),
 		getdate(ev.fecha_emision),

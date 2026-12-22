@@ -158,7 +158,7 @@ class TestInvalidarCreditoFiscal(PruebaCreditoFiscal):
 			r = invalidacion.invalidar(
 				si.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
 			)
-			nueva = frappe.get_doc(SI, r["factura_reemplazo"])
+			nueva = frappe.get_doc(SI, r["borrador"])
 			self.assertEqual(nueva.dte_tipo_dte, "03")
 			self.assertEqual(
 				[{c: f.get(c) for c in ORDEN} for f in nueva.dte_documentos_asociados],

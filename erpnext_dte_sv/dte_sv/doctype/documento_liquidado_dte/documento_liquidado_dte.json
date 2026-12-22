@@ -1,0 +1,118 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "dte",
+  "tipo",
+  "fecha",
+  "no_sujetas",
+  "exentas",
+  "gravadas",
+  "exportacion",
+  "iva",
+  "tributos",
+  "invalidado"
+ ],
+ "fields": [
+  {
+   "fieldname": "dte",
+   "fieldtype": "Link",
+   "label": "Código de generación",
+   "options": "DTE",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "search_index": 1
+  },
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Data",
+   "label": "Tipo",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "fecha",
+   "fieldtype": "Date",
+   "label": "Fecha",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "no_sujetas",
+   "fieldtype": "Currency",
+   "label": "No sujetas",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "exentas",
+   "fieldtype": "Currency",
+   "label": "Exentas",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "gravadas",
+   "fieldtype": "Currency",
+   "label": "Gravadas",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "exportacion",
+   "fieldtype": "Currency",
+   "label": "Exportación",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "iva",
+   "fieldtype": "Currency",
+   "label": "IVA",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "tributos",
+   "fieldtype": "Data",
+   "label": "Tributos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invalidado",
+   "fieldtype": "Check",
+   "label": "Invalidado",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Documento Liquidado DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

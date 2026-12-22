@@ -307,6 +307,7 @@
   "error_moneda": "DTE-FE-02: La empresa Empresa lleva su contabilidad en INR. El MH solo acepta documentos en dólares (USD).",
   "error_receptor": "DTE-FE-01: Esta factura es de USD 25,000.50. Desde USD 25,000 la ley exige el nombre y el NIT o DUI del cliente. Elige un cliente con esos datos o complétalos en el cliente Cliente X.",
   "fecha_02": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy.",
+  "fecha_02_liquidacion": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la liquidación y emítela de nuevo con la fecha de hoy.",
   "fecha_sv": "18/12/2026",
   "impuestos": [
    "DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la empresa.",
@@ -892,6 +893,15 @@
    "Rechazado": null,
    "Transmitiendo": "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la respuesta o pide a un administrador DTE que lo consulte en el MH."
   },
+  "cancelar_liquidacion": {
+   "Contingencia": "DTE-ORIGEN-01: El DTE de esta liquidación se emitió en contingencia y ya se entregó. No se cancela: cuando tenga sello del MH, se invalida.",
+   "Descartado": null,
+   "Invalidado": null,
+   "Pendiente": null,
+   "Procesado": "DTE-ORIGEN-02: Esta liquidación tiene un DTE con sello del MH. No se cancela: se invalida.",
+   "Rechazado": null,
+   "Transmitiendo": "DTE-ORIGEN-01: El DTE de esta liquidación se envió al MH y todavía no hay respuesta. Espera la respuesta o pide a un administrador DTE que lo consulte en el MH."
+  },
   "emisor_07": "DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».",
   "ent_01": "DTE-ENT-01: No se pudo enviar el DTE COD a a@b.c: m. El DTE sigue Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».",
   "json_01": [
@@ -1115,6 +1125,7 @@
   "tercero": null,
   "tipo": "Factura",
   "titulo_receptor": "Receptor",
+  "titulo_total": "Total a pagar",
   "total": "304.12",
   "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
  },
@@ -1256,6 +1267,7 @@
   "tercero": null,
   "tipo": "Factura",
   "titulo_receptor": "Receptor",
+  "titulo_total": "Total a pagar",
   "total": "113.00",
   "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=01&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
  },

@@ -7,6 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import (
 	ccf,
+	cle,
 	cre,
 	fe,
 	fex,
@@ -207,6 +208,7 @@ def test_fijos_coinciden_con_el_armado():
 		"05": notas,
 		"06": nde,
 		"07": cre,
+		"08": cle,
 		"11": fex,
 		"14": fse,
 		"18": retorno,

@@ -5,13 +5,13 @@ Todas las horas son de El Salvador, sin zona.
 
 import datetime
 
-from erpnext_dte_sv.reglas import estados, validacion
-from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.configuracion import (
 	COMPRAS,
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
+	LIQUIDACION,
 	NOMBRES,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
@@ -23,16 +23,11 @@ from erpnext_dte_sv.reglas.configuracion import (
 	plural,
 )
 from erpnext_dte_sv.reglas.contingencia import error_responsable
-from erpnext_dte_sv.reglas.documento import receptor_con_documento, receptor_de
-from erpnext_dte_sv.reglas.documento import tipo as tipo_de
+from erpnext_dte_sv.reglas.documento import receptor_con_documento
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA, MEDICAMENTOS, mas_meses
-from erpnext_dte_sv.reglas.representacion import codigos_mh, fecha_dmy
+from erpnext_dte_sv.reglas.representacion import fecha_dmy
 
-# Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
-ESQUEMA = "invalidacion-schema-v3.json"
-VERSION = 3
-RUTA = "/fesv/anulardte"
 ERROR, RESCINDIR, OTRO = 1, 2, 3  # CAT-024
 # Tabla de plazos por tipo de DTE (ESP-009, «Tabla de plazos por tipo de documento»): motivos de CAT-024, meses desde
 # la emisión para la fecha del evento (Anexo V, campo 9, regla 5) y meses desde el sello para transmitir (NCT 13.1,
@@ -62,6 +57,8 @@ REGLAS = {
 		"meses_evento": 3,
 		"meses_transmitir": 3,
 	},
+	# Primero se invalida el comprobante, que es lo que libera sus documentos, y después se emite el nuevo (MF VII).
+	LIQUIDACION: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	# Solo por errores en su contenido (NCT 13.1, cuadro 6, fila 4) y sin reemplazo (MF VII).
 	RETORNO: {"motivos": (ERROR,), "con_reemplazo": ()},
 }
@@ -94,6 +91,9 @@ AYUDA_DE_MOTIVOS = {
 	"emitir el comprobante de retención correcto. 2: la compra se deshizo por completo o no había que retener; no hay "
 	"comprobante que lo reemplace. Si devolviste la compra, toda o en parte, no se invalida: usa Nota de "
 	"crédito.",
+	LIQUIDACION: "1: un dato del comprobante está mal, por ejemplo la dirección del mandante; invalídalo primero y después emite el "
+	"correcto en la copia que abre el conector. 2: la liquidación no correspondía; no hay comprobante que la reemplace. En los "
+	"dos casos sus documentos quedan libres para otra liquidación.",
 	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
 	"si hace falta, emite el retorno correcto desde la factura.",
 }
@@ -106,7 +106,7 @@ RETOMAR_DESPUES = datetime.timedelta(
 )  # una cancelación interrumpida se retoma en la revisión periódica
 MAX_DESCRIPCION = 200
 MAX_NOMBRE = 100
-CODIGO_YA_EXISTE, CODIGO_YA_INVALIDADO, CODIGO_FUERA_DE_PLAZO = "004", "015", "018"
+CODIGO_FUERA_DE_PLAZO = "018"  # lo que el MH responde a un evento fuera de plazo
 
 # Motivos de espera de una invalidación Pendiente, en el orden en que se resuelven.
 ESPERA_MH = "Esperando que vuelva el MH"
@@ -117,16 +117,6 @@ ESPERA_CANCELAR = "Esperando que ERPNext deje cancelar la factura"
 DESCARTAR = "descartar"
 # Qué hace el trabajo de envío con el evento (que_hacer).
 ESPERAR, ENVIAR, REENVIAR = "esperar", "enviar", "reenviar"
-
-# Salidas de una respuesta del MH al evento. TOKEN: el MH no aceptó las credenciales; el evento no llegó.
-PROCESADO, YA_LO_TENIA, YA_INVALIDADO, RECHAZADO, SIN_RESPUESTA, TOKEN = (
-	estados.PROCESADO,
-	"Ya lo tenía",
-	"Ya invalidado",
-	estados.RECHAZADO,
-	resp.SIN_RESPUESTA,
-	resp.TOKEN,
-)
 
 
 # --- Plazos (MF VII; ESP-009, «Cómo se calcula cada plazo») ---
@@ -162,7 +152,8 @@ def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
 	estado, en_curso, otro_vencido (lo que pide error_otro_vencido, o None), primero_invalidado (si es el segundo DTE del documento y el primero ya se
 	invalidó), invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
-	se ajusta, hasta cuándo) o None), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
+	se ajusta, hasta cuándo) o None), ahora, devolucion, otra_liquidacion (la vigente que ya informa invalidado un documento de
+	esta), sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
@@ -178,14 +169,8 @@ def por_que_no(c):
 		return msg_inv_01(EN_CURSO)
 	if vencido := _fuera_de_plazo(c):
 		return vencido
-	if c["devolucion"]:
-		return msg_inv_01(
-			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
-			f"{c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello del MH."
-			if c["tipo"] in (CREDITO_FISCAL, RETENCION)
-			else f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
-			"tiene sello del MH."
-		)
+	if primero := _va_primero(c):
+		return msg_inv_01(primero)
 	if not c["sitio_ok"]:
 		return msg_inv_01("Este sitio no está autorizado para emitir: desde aquí no se invalida.")
 	return None
@@ -235,6 +220,26 @@ def _fuera_de_plazo(c):
 			return error_primero_invalidado(c["tipo"], c["invalidar_hasta"])
 		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
 	return None
+
+
+def _va_primero(c):
+	"""El documento que depende de este y se invalida antes, o None."""
+	if c["otra_liquidacion"]:
+		return (
+			f"La liquidación {c['otra_liquidacion']} ya informa como invalidado un documento de esta: primero invalida esa "
+			"liquidación, o cancélala si no tiene sello del MH."
+		)
+	if not c["devolucion"]:
+		return None
+	if c["tipo"] in (CREDITO_FISCAL, RETENCION):
+		return (
+			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
+			f"{c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello del MH."
+		)
+	return (
+		f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
+		"tiene sello del MH."
+	)
 
 
 EN_CURSO = "Ya hay una invalidación en curso para este DTE."
@@ -349,114 +354,6 @@ def espera_del_reemplazo(r):
 	if estado == estados.RECHAZADO and not r["en_lote"] and r["corregir_hasta"]:
 		return ESPERA_SELLO_REEMPLAZO if r["ahora"] <= r["corregir_hasta"] else DESCARTAR
 	return DESCARTAR
-
-
-# --- El evento (esquema invalidacion-schema-v3.json) ---
-
-EMISOR = (
-	"nit",
-	"nombre",
-	"codEstableMH",
-	"codEstable",
-	"codPuntoVentaMH",
-	"codPuntoVenta",
-	"telefono",
-	"correo",
-)
-RECEPTOR = ("tipoDocumento", "numDocumento", "nombre", "telefono", "correo")
-
-
-def evento(codigo, momento, dte, sello, s):
-	"""El JSON del evento, armado del documento firmado vigente del DTE (dte) y de la solicitud (s): tipo, descripcion,
-	reemplazo (código de generación o None), realiza y solicita ((nombre, tipo, número))."""
-	ident, emisor, tipo = dte["identificacion"], dte["emisor"], tipo_de(dte)
-	receptor = receptor_con_documento(receptor_de(dte)) or {}
-	(nr, tr, dr), (ns, ts, ds) = s["realiza"], s["solicita"]
-	numero = ident.get("numeroControl")
-	establecimiento, punto_de_venta = codigos_mh(dte)
-	return {
-		"identificacion": {
-			"version": VERSION,
-			"ambiente": ident["ambiente"],
-			"codigoGeneracion": codigo,
-			"fecEmi": momento.strftime("%Y-%m-%d"),
-			"horEmi": momento.strftime("%H:%M:%S"),
-			"fusion": None,
-		},
-		"emisor": {k: emisor.get(k) for k in EMISOR}
-		| {"codEstableMH": establecimiento, "codPuntoVentaMH": punto_de_venta},
-		"documento": {
-			"tipoDte": tipo,
-			"codigoGeneracion": ident["codigoGeneracion"],
-			"selloRecibido": sello,
-			"numeroControl": numero,
-			"fecEmi": ident["fecEmi"],
-			"codigoGeneracionR": s["reemplazo"] if lleva_reemplazo(tipo, s["tipo"]) else None,
-			**{k: receptor.get(k) for k in RECEPTOR},
-		},
-		"motivo": {
-			"tipoAnulacion": s["tipo"],
-			"motivoAnulacion": s["descripcion"],
-			"nombreResponsable": nr,
-			"tipDocResponsable": tr,
-			"numDocResponsable": dr,
-			"nombreSolicita": ns,
-			"tipDocSolicita": ts,
-			"numDocSolicita": ds,
-		},
-	}
-
-
-def problemas(documento):
-	"""[(ruta, problema)] contra el esquema, más la regla del reemplazo, que el esquema publicado no exige y el
-	validador del MH sí (096, PMH-34)."""
-	lista = validacion.contra_esquema(ESQUEMA, documento)
-	if (
-		lleva_reemplazo(documento["documento"]["tipoDte"], documento["motivo"]["tipoAnulacion"])
-		and not documento["documento"]["codigoGeneracionR"]
-	):
-		lista.append(("documento.codigoGeneracionR", "obligatorio con el motivo 1 o 3 (Anexo V, campo 48)"))
-	return lista
-
-
-def cuerpo(ambiente, envio, firmado):
-	"""MT 4.5: idEnvio es un entero a discreción del emisor; el conector usa el número de envío del evento."""
-	return {"ambiente": ambiente, "idEnvio": envio, "version": VERSION, "documento": firmado}
-
-
-def archivo(firmado_json, firmado, sello):
-	"""El Archivo DTE del evento (Anexo III, campo 121): el JSON firmado con firmaElectronica y selloRecibido."""
-	return resp.archivo_dte(firmado_json, firmado, sello)
-
-
-def jws(codigo, version):
-	"""<código>.jws la primera versión firmada; <código>-2.jws la corrección, y así."""
-	return f"{codigo}.jws" if version <= 1 else f"{codigo}-{version}.jws"
-
-
-# --- Respuesta del MH ---
-
-
-def clasificar(http, r, *, token_rechazado, hubo_sin_respuesta):
-	"""Por estado y sello, como la recepción. Un 004 después de un envío sin respuesta = el MH lo registró en ese
-	envío (PMH-11); un 015 = otro evento ya invalidó el DTE (PMH-11b)."""
-	salida, r = resp.clasificar(http, r, token_rechazado)
-	if salida != estados.RECHAZADO:
-		return salida
-	codigo = str(r.get("codigoMsg"))
-	if codigo == CODIGO_YA_EXISTE and hubo_sin_respuesta:
-		return YA_LO_TENIA
-	if codigo == CODIGO_YA_INVALIDADO:
-		return YA_INVALIDADO
-	return RECHAZADO
-
-
-def rechazo_de_medicamentos(codigo_msg, actividad, fecha_evento, evento_hasta):
-	"""Si un rechazo es el 018 de una factura de medicamentos pedida después de los tres meses de la fecha del evento:
-	la duda que ESP-009 deja abierta, con su propio texto de DTE-INV-04."""
-	return (
-		str(codigo_msg) == CODIGO_FUERA_DE_PLAZO and actividad in MEDICAMENTOS and fecha_evento > evento_hasta
-	)
 
 
 # --- Cuando ERPNext no deja cancelar ---
@@ -626,9 +523,26 @@ def correo(numero, fecha, reemplazo=None):
 	return texto
 
 
+def lleva_copia(tipo, motivo):
+	"""Si la invalidación deja preparado el borrador del documento correcto, que se emite después de ella."""
+	return tipo == LIQUIDACION and motivo == ERROR
+
+
+def msg_borrador(tipo, nombre):
+	"""Qué hacer con el borrador que crea «Invalidar DTE»: el reemplazo sale antes que la invalidación y la copia, después."""
+	if tipo == LIQUIDACION:
+		return (
+			f"Se creó el borrador {nombre}. Cuando el MH selle la invalidación, ábrelo, pulsa «Traer documentos», corrige lo que "
+			"estaba mal y valídalo."
+		)
+	return f"Se creó el borrador {nombre}. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle."
+
+
 def confirmacion(tipo, numero, factura, *, con_otro=False):
 	"""con_otro: si el documento tiene otro DTE vigente, que también hay que invalidar."""
-	que = "nota" if tipo in NOTAS else "devolución" if tipo == RETORNO else "factura"
+	que = {RETORNO: "devolución", LIQUIDACION: "liquidación", **dict.fromkeys(NOTAS, "nota")}.get(
+		tipo, "factura"
+	)
 	cuando = " cuando se invalide también su otro DTE" if con_otro else ""
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
