@@ -2,13 +2,13 @@
 
 import frappe
 from frappe.model.rename_doc import rename_doc
-from frappe.utils import getdate
+from frappe.utils import escape_html, get_link_to_form, getdate
 
 from erpnext_dte_sv import datos, emision, emision_validar, lectura, retencion
+from erpnext_dte_sv.reglas import clientes, factura, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura, formatos
 
 # --- Registros maestros ---
 
@@ -63,6 +63,30 @@ def validar_cliente(doc, method=None):
 	datos.error(
 		formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id)
 	)
+	if doc.tax_id and doc.has_value_changed("tax_id"):
+		tipo = doc.get("dte_tipo_documento_identificacion")
+		datos.aviso(
+			clientes.aviso_duplicado(
+				tipo, escape_html(doc.tax_id), _clientes_con_el_documento(doc.name, tipo, doc.tax_id)
+			)
+		)
+
+
+def _clientes_con_el_documento(cliente, tipo, numero):
+	"""[(enlace al cliente, deshabilitado)] de los demás clientes, de cualquier empresa, con ese documento."""
+	documento = clientes.documento_comparable(tipo, numero)
+	# La base de datos descarta los demás sin leerlos; la regla decide según el tipo de documento de cada uno.
+	candidatos = frappe.db.sql(
+		"""select name, customer_name, disabled, tax_id, dte_tipo_documento_identificacion as tipo from `tabCustomer`
+		where replace(replace(tax_id, '-', ''), ' ', '') = %s and name != %s order by disabled, name""",
+		(documento.replace("-", ""), cliente),
+		as_dict=True,
+	)
+	return [
+		(get_link_to_form("Customer", c.name, escape_html(c.customer_name)), c.disabled)
+		for c in candidatos
+		if clientes.documento_comparable(c.tipo, c.tax_id) == documento
+	]
 
 
 def validar_direccion(doc, method=None):
@@ -92,10 +116,15 @@ def proponer_tipo_de_item(doc, method=None):
 
 @frappe.whitelist()
 def tipos_configurados():
-	"""Tipos de DTE que emite algún emisor del sitio: los que se ofrecen como tipo habitual del cliente. Sin permiso
-	propio: lo lee quien edita un cliente y solo devuelve códigos de tipo de DTE."""
+	"""Tipos de DTE que emite algún emisor activo del sitio: los que se ofrecen como tipo habitual del cliente. Vacío,
+	el cliente no muestra la sección del MH. Sin permiso propio: lo lee quien edita un cliente y solo devuelve códigos
+	de tipo de DTE."""
+	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
 	return frappe.get_all(
-		"Tipo DTE Emisor", filters={"parenttype": "Emisor DTE"}, pluck="tipo_documento", distinct=True
+		"Tipo DTE Emisor",
+		filters={"parenttype": "Emisor DTE", "parent": ["in", activos]},
+		pluck="tipo_documento",
+		distinct=True,
 	)
 
 

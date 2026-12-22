@@ -258,6 +258,15 @@ def test_cada_documento_de_origen_esta_conectado():
 		assert f'frappe.ui.form.on("{doctype}", dte_eventos)' in formulario, doctype
 
 
+def test_la_lista_de_asuetos_se_muestra_con_los_tipos_que_la_piden():
+	"""La condición del formulario repite la constante: si cambia una, cambia la otra."""
+	from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
+
+	doctype = json.loads((APP / "dte_sv" / "doctype" / "emisor_dte" / "emisor_dte.json").read_text("utf-8"))
+	campo = next(c for c in doctype["fields"] if c["fieldname"] == "lista_asuetos")
+	assert tuple(re.findall(r'"(\d\d)"', campo["depends_on"])) == EN_DIAS_HABILES
+
+
 def test_la_atribucion_de_claude_en_un_pr_se_reconoce():
 	from tests_calidad.revisar_atribucion import hallada
 

@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
-from erpnext_dte_sv import conexion, conservacion, datos, impresion, llaves, resumen
+from erpnext_dte_sv import asuetos, conexion, conservacion, datos, impresion, llaves, resumen
 from erpnext_dte_sv.reglas import archivo, firma, invalidacion
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
@@ -119,6 +119,7 @@ class EmisorDTE(Document):
 			datos.error(reglas.error_tipo_no_soportado(tipo))
 		datos.error(reglas.error_tipo_repetido(tipos))
 		datos.error(reglas.error_sin_tipos(self.empresa, self.activo, tipos))
+		datos.error(reglas.error_sin_asuetos(tipos, self.lista_asuetos))
 		for tipo in set(datos.tipos(self.name)) - set(tipos):
 			datos.error(
 				reglas.error_tipo_en_punto_de_venta(tipo, datos.punto_de_venta_con_tipo(self.empresa, tipo))
@@ -206,6 +207,8 @@ class EmisorDTE(Document):
 		for destinatarios, texto in self.flags.get("avisos") or []:
 			datos.avisar(destinatarios(), texto, texto, self.doctype, self.name)
 		resumen.destinatarios_cambiados(self)
+		if self.has_value_changed("lista_asuetos"):
+			asuetos.recalcular(self.name)
 		if self.flags.get("cambio_de_copia"):
 			conservacion.cambio_de_opcion(self.empresa, *self.flags.cambio_de_copia)
 

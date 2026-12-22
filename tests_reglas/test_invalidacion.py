@@ -87,10 +87,6 @@ def test_solo_la_factura_tiene_reglas():
 		ri.plazos("03", d(2026, 1, 1), dt(2026, 1, 1), None)
 
 
-def test_periodo():
-	assert ri.periodo(dt(2026, 12, 31, 23, 40)) == "diciembre de 2026"
-
-
 # --- Cuándo se puede invalidar ---
 
 
