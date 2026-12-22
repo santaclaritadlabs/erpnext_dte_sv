@@ -39,6 +39,8 @@ const NAV = [
     { titulo: "Reintentos y contingencia", href: "specs/reintentos-y-contingencia.html" },
     { titulo: "Invalidación", href: "specs/invalidacion.html" },
     { titulo: "Maqueta del Evento de Invalidación", href: "specs/maqueta-invalidacion.html" },
+    { titulo: "Crédito fiscal, notas y retorno", href: "specs/credito-fiscal-notas-y-retorno.html" },
+    { titulo: "Maqueta del crédito fiscal, notas y retorno", href: "specs/maqueta-credito-fiscal-notas-retorno.html" },
   ]},
 ];
 
