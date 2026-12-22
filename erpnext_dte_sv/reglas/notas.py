@@ -135,14 +135,14 @@ COLUMNAS = (
 
 
 def _suma(filas, campos):
-	return sum((fila.get(campo, CERO) for fila in filas for campo in campos), CERO)
+	return sum(fila.get(campo, CERO) for fila in filas for campo in campos)
 
 
 def _al_centavo(exacto, meta, queda):
 	"""El centavo de abajo o de arriba de exacto, el más cercano a meta. Si pasa de lo que queda por un redondeo, toma lo que
 	queda: un centavo es la holgura del MH (NCT 7.3). Lo que pase de eso lo detiene error_tope."""
 	valor = min(max(meta, exacto.quantize(DOS, ROUND_FLOOR)), exacto.quantize(DOS, ROUND_CEILING))
-	return queda if valor > queda >= exacto - DOS else valor
+	return min(valor, queda) if queda >= exacto - DOS else valor
 
 
 def ajustar_ventas(cuerpo, resumen, d):

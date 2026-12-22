@@ -334,6 +334,15 @@ def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
 	assert d["resumen"]["montoTotalOperacion"] == D("106.47")
 
 
+def test_la_ultima_nota_cede_el_centavo_del_descuento():
+	"""El crédito fiscal quedó un centavo por debajo de sus líneas: la primera nota no lo sabe y la última lo absorbe."""
+	o = original(lineas=[l(100, cantidad=2, precio=50)])
+	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("99.99"), D("12.99")
+	una = nota([l(-50, precio=50)], original=o, previas=[])
+	otra = nota([l(-50, precio=50)], original=o, previas=[una])
+	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [(50, D("6.50")), (D("49.99"), D("6.49"))]
+
+
 def test_fuera_de_la_holgura_la_nota_no_cambia():
 	o = original(lineas=[l(50, precio=50)])
 	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("49.98"), D("6.48")
