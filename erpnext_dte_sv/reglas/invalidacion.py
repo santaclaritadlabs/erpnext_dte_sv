@@ -14,12 +14,14 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	NOTAS,
+	RETORNO,
 	plural,
 )
 from erpnext_dte_sv.reglas.contingencia import error_responsable
-from erpnext_dte_sv.reglas.documento import receptor_con_documento
+from erpnext_dte_sv.reglas.documento import receptor_con_documento, receptor_de
+from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
-from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA, mas_meses
+from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA, MEDICAMENTOS, mas_meses
 from erpnext_dte_sv.reglas.representacion import codigos_mh, fecha_dmy
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -27,8 +29,6 @@ ESQUEMA = "invalidacion-schema-v3.json"
 VERSION = 3
 RUTA = "/fesv/anulardte"
 ERROR, RESCINDIR, OTRO = 1, 2, 3  # CAT-024
-# Anexo V, campo 9, regla 7: actividades del emisor con dos años para transmitir la invalidación.
-MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
 # Tabla de plazos por tipo de DTE (ESP-009, «Tabla de plazos por tipo de documento»): motivos de CAT-024, meses desde
 # la emisión para la fecha del evento (Anexo V, campo 9, regla 5) y meses desde el sello para transmitir (NCT 13.1,
 # cuadro 6, filas 2 y 3); con_reemplazo, los motivos que piden antes el DTE que lo reemplaza (Anexo V, campo 48,
@@ -46,6 +46,8 @@ REGLAS = {
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# Solo por errores en su contenido (NCT 13.1, cuadro 6, fila 4) y sin reemplazo (MF VII).
+	RETORNO: {"motivos": (ERROR,), "con_reemplazo": ()},
 }
 TIPOS = tuple(REGLAS)
 # Lo que el cuadro explica junto a los motivos de cada tipo.
@@ -63,6 +65,8 @@ AYUDA_DE_MOTIVOS = {
 	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
 	"de débito correcta. 2: el cargo no correspondía; no hay nota que la reemplace.",
+	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
+	"si hace falta, emite el retorno correcto desde la factura.",
 }
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
@@ -149,7 +153,8 @@ def por_que_no(c):
 			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
 			"del MH."
 			if c["tipo"] == CREDITO_FISCAL
-			else f"Esta factura tiene la devolución {c['devolucion']} validada; no se puede invalidar."
+			else f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
+			"tiene sello del MH."
 		)
 	if not c["sitio_ok"]:
 		return msg_inv_01("Este sitio no está autorizado para emitir: desde aquí no se invalida.")
@@ -288,11 +293,11 @@ RECEPTOR = ("tipoDocumento", "numDocumento", "nombre", "telefono", "correo")
 def evento(codigo, momento, dte, sello, s):
 	"""El JSON del evento, armado del documento firmado vigente del DTE (dte) y de la solicitud (s): tipo, descripcion,
 	reemplazo (código de generación o None), realiza y solicita ((nombre, tipo, número))."""
-	ident, emisor = dte["identificacion"], dte["emisor"]
-	receptor = receptor_con_documento(dte.get("receptor")) or {}
+	ident, emisor, tipo = dte["identificacion"], dte["emisor"], tipo_de(dte)
+	receptor = receptor_con_documento(receptor_de(dte)) or {}
 	(nr, tr, dr), (ns, ts, ds) = s["realiza"], s["solicita"]
-	# El DTE no lleva los códigos del MH del establecimiento y del punto de venta: van en su número de control.
-	establecimiento, punto_de_venta = codigos_mh(ident["numeroControl"])
+	numero = ident.get("numeroControl")
+	establecimiento, punto_de_venta = codigos_mh(dte)
 	return {
 		"identificacion": {
 			"version": VERSION,
@@ -305,12 +310,12 @@ def evento(codigo, momento, dte, sello, s):
 		"emisor": {k: emisor.get(k) for k in EMISOR}
 		| {"codEstableMH": establecimiento, "codPuntoVentaMH": punto_de_venta},
 		"documento": {
-			"tipoDte": ident["tipoDte"],
+			"tipoDte": tipo,
 			"codigoGeneracion": ident["codigoGeneracion"],
 			"selloRecibido": sello,
-			"numeroControl": ident["numeroControl"],
+			"numeroControl": numero,
 			"fecEmi": ident["fecEmi"],
-			"codigoGeneracionR": s["reemplazo"] if lleva_reemplazo(ident["tipoDte"], s["tipo"]) else None,
+			"codigoGeneracionR": s["reemplazo"] if lleva_reemplazo(tipo, s["tipo"]) else None,
 			**{k: receptor.get(k) for k in RECEPTOR},
 		},
 		"motivo": {
@@ -526,7 +531,7 @@ def pago_sin_asignar(factura, reemplazo, monto):
 
 
 def correo(numero, fecha, reemplazo=None):
-	"""Texto del correo al receptor. reemplazo: (número de control, fecha) de la factura que la reemplaza, solo si es
+	"""Texto del correo al receptor. numero: el de control, o el código de generación de un retorno. reemplazo: (número de control, fecha) de la factura que la reemplaza, solo si es
 	del mismo receptor (al cliente no se le muestra el documento de otro)."""
 	texto = (
 		f"El Ministerio de Hacienda registró la invalidación del DTE {numero} del {fecha_dmy(fecha)}. Ese documento "
@@ -538,7 +543,7 @@ def correo(numero, fecha, reemplazo=None):
 
 
 def confirmacion(tipo, numero, factura):
-	que = "nota" if tipo in NOTAS else "factura"
+	que = "nota" if tipo in NOTAS else "devolución" if tipo == RETORNO else "factura"
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
 		f"{que} {factura} se cancela en ERPNext. Una invalidación sellada no se puede deshacer."
@@ -554,13 +559,13 @@ def msg_inv_02(texto):
 
 
 def msg_inv_03(hasta, ajuste=None):
-	"""ajuste: (los tipos de nota, el último día) con que todavía se ajusta, la alternativa que sigue abierta (RF-122)."""
+	"""ajuste: (los tipos de nota o el retorno, el último día) con que todavía se ajusta, la alternativa que sigue abierta (RF-122)."""
 	vencido = f"DTE-INV-03: El plazo para invalidar este DTE venció el {hasta:%d/%m/%Y}."
 	if not ajuste:
 		return vencido
 	tipos, limite = ajuste
-	notas = " o ".join(f"una {NOMBRES[t].lower()}" for t in tipos)
-	return f"{vencido} Todavía puedes ajustarlo con {notas}, hasta el {limite:%d/%m/%Y}."
+	ajustes = " o ".join(f"{'un' if t == RETORNO else 'una'} {NOMBRES[t].lower()}" for t in tipos)
+	return f"{vencido} Todavía puedes ajustarlo con {ajustes}, hasta el {limite:%d/%m/%Y}."
 
 
 def msg_inv_04(numero, motivo, hasta, *, medicamentos=False):

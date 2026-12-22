@@ -12,6 +12,7 @@ from erpnext_dte_sv.tests.utils import (
 	direccion,
 	emisor,
 	establecimiento,
+	lista,
 	mensaje,
 	punto_de_venta,
 )
@@ -174,7 +175,7 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 		set_default_account_for_mode_of_payment(
 			frappe.get_doc("Mode of Payment", "Bank Draft"), EMPRESA, "_Test Bank - _TC"
 		)
-		emisor()
+		emisor(tipos=("01", "18"), lista_asuetos=lista().name)
 		est = establecimiento(direccion=direccion().name)
 		try:
 			usuario, perfil = init_user_and_profile()
@@ -232,4 +233,4 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 		self._cerrar_caja(())
 
 	def test_caja_limitada_a_la_factura(self):
-		self._cerrar_caja(("01",))
+		self._cerrar_caja(("01", "18"))

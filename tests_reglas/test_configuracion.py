@@ -80,6 +80,7 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 		"03": ventas,
 		"05": [f"devolución de una {venta}" for venta in ventas],
 		"06": ["nota de débito de una factura de venta"],
+		"18": [f"devolución de una {venta}" for venta in ventas],
 	}
 	assert c.sale_de("05", SI, c.DEVOLUCION) and not c.sale_de("05", SI, c.VENTA)
 	assert not c.sale_de("03", PI, c.DEVOLUCION)

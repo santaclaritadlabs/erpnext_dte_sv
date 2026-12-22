@@ -4,8 +4,8 @@
  "004": "El código de generación o el número de control ya existe en el MH. No se reutilizan: al corregir, el conector emite un DTE nuevo, con código y número nuevos.",
  "008": "El NRC del cliente no corresponde a su NIT en el MH. Revisa los dos en la tarjeta de IVA del cliente y corrige el cliente; después corrige la factura.",
  "009": "El MH no tiene el NIT del cliente en su registro de contribuyentes. Revísalo en la tarjeta de IVA del cliente y corrige el cliente; después corrige la factura. Si el cliente no está inscrito en IVA, usa Factura.",
- "016": "Los montos pasan de lo que documentó el documento original. Reduce las cantidades o los precios de la nota.",
+ "016": "Los montos pasan de lo que documentó el documento original. Reduce las cantidades o los precios de la nota o del retorno.",
  "020": "El MH calculó un valor distinto. Revisa precios, descuentos e impuestos de la factura.",
- "028": "Este DTE tiene otro que depende de él, por ejemplo una nota de crédito sobre un crédito fiscal. Invalida primero ese otro DTE.",
+ "028": "Este DTE tiene otro que depende de él, por ejemplo una nota de crédito sobre un crédito fiscal o un retorno sobre una factura. Invalida primero ese otro DTE.",
  "096": "Un dato no tiene el formato o la combinación que pide el MH. Revisa el campo que indica el mensaje."
 }

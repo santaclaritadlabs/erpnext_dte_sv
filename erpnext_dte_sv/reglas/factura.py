@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	ORIGENES,
+	RETORNO,
 	VENTA,
 	plural,
 )
@@ -29,9 +30,12 @@ CAMPOS = (
 # El cierre de caja junta ventas o devoluciones que ya emitieron cada una su DTE.
 CONSOLIDADA = "is_consolidated"
 SIN_DTE = (CONSOLIDADA,)
-# El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo. La devolución de una factura (FE)
-# todavía no emite DTE.
-AJUSTE = {(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO, (CREDITO_FISCAL, DEBITO): NOTA_DEBITO}
+# El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo.
+AJUSTE = {
+	(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO,
+	(CREDITO_FISCAL, DEBITO): NOTA_DEBITO,
+	(FACTURA, DEVOLUCION): RETORNO,
+}
 
 
 def condicion(*, es_devolucion, es_nota_de_debito, sin_dte):

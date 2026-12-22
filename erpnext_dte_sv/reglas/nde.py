@@ -11,7 +11,6 @@ FIJOS = {
 	"numPagoElectronico": documento.FIJOS["numPagoElectronico"],
 }
 calcular = notas.calcular
-error_cliente = notas.error_cliente
 
 
 def armar(d):

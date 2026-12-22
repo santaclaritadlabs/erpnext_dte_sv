@@ -15,7 +15,7 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, notas, plazos, respuesta, tipos
+from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, notas, plazos, respuesta, retorno, tipos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -82,6 +82,12 @@ ARCHIVOS_APP = (
 		"fe-nd-v4.json",
 		conf.VERSIONES[conf.NOTA_DEBITO],
 		"esquemas/fe-nd-v4.json",
+	),
+	(
+		"Esquema del Evento de Retorno",
+		"fe-eret-v1.json",
+		conf.VERSIONES[conf.RETORNO],
+		"esquemas/fe-eret-v1.json",
 	),
 	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"),
 	(
@@ -186,8 +192,8 @@ def valores(empresa=None):
 					f"{ccf.UMBRAL_PERCEPCION} sin IVA, si la empresa es gran contribuyente y el cliente no",
 				),
 				(
-					"Retención y percepción en una nota",
-					"las que llevó el crédito fiscal que ajusta, sobre la venta gravada de la nota y sin base mínima",
+					"Retención y percepción en una nota o un retorno",
+					"las que llevó el documento que ajusta, sobre su propia venta gravada y sin base mínima",
 				),
 			],
 		),
@@ -248,6 +254,12 @@ def valores(empresa=None):
 				(
 					"Plazo para emitir una nota",
 					f"{notas.MESES} meses desde la fecha de emisión del crédito fiscal",
+				),
+				(
+					"Plazo para emitir un retorno",
+					f"{retorno.MESES} meses desde la fecha de emisión de la factura y {retorno.MESES} desde su sello, el que venza antes; "
+					f"{retorno.MESES_MEDICAMENTOS} meses desde la emisión si la actividad del emisor en la factura es "
+					f"{', '.join(plazos.MEDICAMENTOS)}",
 				),
 				("Identificación obligatoria del receptor", f"desde USD {fe.UMBRAL_IDENTIFICACION:,}"),
 			],
@@ -323,7 +335,7 @@ def sin_leyenda():
 def _servicios():
 	return (
 		("autenticación", "/seguridad/auth"),
-		("recepción", RUTA_RECEPCION),
+		("recepción, también del Evento de Retorno", RUTA_RECEPCION),
 		("consulta", RUTA_CONSULTA),
 		("evento de contingencia", RUTA_EVENTO),
 		("recepción de lote", RUTA_LOTE),
