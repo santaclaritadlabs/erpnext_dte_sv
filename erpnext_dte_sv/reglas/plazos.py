@@ -64,7 +64,10 @@ def texto_de_la_lista(asuetos):
 	"""La lista elegida, para «Formato del MH»."""
 	if not asuetos:
 		return "sin elegir"
-	return f"{asuetos.lista}: del {asuetos.desde:%d/%m/%Y} al {asuetos.hasta:%d/%m/%Y}; días inhábiles: {len(asuetos.dias)}"
+	return (
+		f"{asuetos.lista}: del {asuetos.desde:%d/%m/%Y} al {asuetos.hasta:%d/%m/%Y}; días inhábiles: {len(asuetos.dias)}. "
+		"Un medio día libre cuenta como hábil."
+	)
 
 
 def msg_habil_01(empresa, asuetos, sello, ultimo):

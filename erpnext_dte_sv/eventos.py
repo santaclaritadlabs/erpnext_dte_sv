@@ -66,7 +66,9 @@ def validar_cliente(doc, method=None):
 	if doc.tax_id and doc.has_value_changed("tax_id"):
 		tipo = doc.get("dte_tipo_documento_identificacion")
 		datos.aviso(
-			clientes.aviso_duplicado(tipo, doc.tax_id, _clientes_con_el_documento(doc.name, tipo, doc.tax_id))
+			clientes.aviso_duplicado(
+				tipo, escape_html(doc.tax_id), _clientes_con_el_documento(doc.name, tipo, doc.tax_id)
+			)
 		)
 
 
