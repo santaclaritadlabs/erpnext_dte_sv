@@ -4,12 +4,14 @@ contingencia y la entrega; no depende de ninguna de ellas."""
 import datetime
 
 import frappe
+from frappe.utils import getdate
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import cre, notas
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import notas
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, SUJETO_EXCLUIDO, VENTAS
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, RETENCION, SUJETO_EXCLUIDO, VENTAS
 from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -27,6 +29,7 @@ DT = "DTE"
 DOCUMENTO, EVENTO, INVALIDACION = "Documento", "Evento de Contingencia", "Evento de Invalidación"
 EVENTO_DE_RETORNO = "Evento de Retorno"
 DE_ORIGEN = (DOCUMENTO, EVENTO_DE_RETORNO)  # las clases que salen de una factura, una nota o una devolución
+VIGENTES = (PENDIENTE, TRANSMITIENDO, CONTINGENCIA, PROCESADO)
 CAMPOS_FACTURA = {
 	"estado": "dte_estado",
 	"situacion": "dte_situacion",
@@ -49,6 +52,40 @@ def escribir(nombre, **valores):
 			frappe.db.set_value(tipo, doc, espejo, update_modified=False)
 	if "estado" in valores and (original := frappe.db.get_value(DT, nombre, "documento_original")):
 		guardar_valor_ajustado(original)
+
+
+def compra_con_el_mismo_documento(inv):
+	"""Otra compra con un comprobante de retención vigente por el mismo documento de ese proveedor, o None. No cuenta la que esta
+	reemplaza."""
+	otras = frappe.get_all(
+		inv.doctype,
+		filters={
+			"supplier": inv.supplier,
+			"company": inv.company,
+			"bill_no": cre.numero(inv.bill_no),
+			"dte_tipo_dte": RETENCION,
+			"docstatus": 1,
+			"name": ["not in", [inv.name, inv.get("dte_reemplaza_a") or ""]],
+		},
+		fields=["name", "dte"],
+	)
+	return next((o.name for o in otras if frappe.db.get_value(DT, o.dte, "estado") in VIGENTES), None)
+
+
+def dia_de_validacion(dte):
+	"""El día en que se validó el documento de origen, desde el que se cuenta la tolerancia de fecha: el de la emisión, salvo en
+	un comprobante de retención, que puede llevar la fecha de un mes anterior. dte: tipo_dte, fecha_emision, documento_tipo y
+	documento."""
+	if dte.tipo_dte != RETENCION:
+		return getdate(dte.fecha_emision)
+	return getdate(frappe.db.get_value(dte.documento_tipo, dte.documento, "posting_date"))
+
+
+def admite_contingencia(dte):
+	"""dte: lo que pide dia_de_validacion."""
+	return rc.admite(
+		dte.tipo_dte, de_otro_mes=cre.es_de_otro_mes(getdate(dte.fecha_emision), dia_de_validacion(dte))
+	)
 
 
 def guardar_valor_ajustado(nombre):

@@ -30,8 +30,14 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_pos: frm.doc.is_pos,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
+			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor.
+			compra: dte_es_compra(frm) ? frm.doc : null,
 		})
 		.then(async (v) => {
+			dte_marcar(frm, "__dte_retiene", v.retiene);
+			frm.refresh_field("dte_documento_proveedor");
+			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
+			if (v.retiene && v.aplica) frm.fields_dict.supplier_invoice_details.collapse(false);
 			dte_marcar(frm, "__dte_aplica", v.aplica);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
@@ -65,6 +71,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			}
 			dte_exportacion(frm);
 			dte_mostrar(frm);
+			if (dte_es_compra(frm)) dte_retencion_ya(frm);
 		});
 }
 
@@ -86,6 +93,10 @@ function dte_exportacion(frm) {
 			frm.refresh_field(campo);
 		}
 	}, 600);
+}
+
+function dte_es_compra(frm) {
+	return frm.doctype === "Purchase Invoice";
 }
 
 // Frappe no vuelve a dibujar el título de una sección cuando cambia su «label».
@@ -113,8 +124,10 @@ async function dte_mostrar(frm) {
 	);
 	const [tipo, est, pdv, cond] = titulos.map((t, i) => t || frm.doc[DTE_CAMPOS[i]]);
 	const sin_codigo = (t) => t.split(" · ").pop();
-	const linea = [sin_codigo(tipo), est.replace(" · ", " "), pdv.replace(" · ", " "), sin_codigo(cond)].join(" · ");
-	dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${linea}`);
+	const linea = [sin_codigo(tipo), est.replace(" · ", " "), pdv.replace(" · ", " ")];
+	// Un comprobante de retención no lleva la condición de la operación.
+	if (frm.fields_dict.dte_condicion_operacion.disp_status !== "None") linea.push(sin_codigo(cond));
+	dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${linea.join(" · ")}`);
 }
 
 const dte_eventos = {
@@ -144,7 +157,19 @@ const dte_eventos = {
 		dte_retencion(frm);
 	},
 	supplier: (frm) => dte_proponer(frm, ["dte_tipo_dte"]),
+	dte_documento_proveedor: (frm) => dte_proponer(frm),
 	before_save: (frm) => dte_retencion_ya(frm),
+	async before_submit(frm) {
+		if (!dte_es_compra(frm)) return;
+		const aviso = await frappe.xcall("erpnext_dte_sv.retencion.aviso_al_validar", { doc: frm.doc });
+		if (!aviso) return;
+		await new Promise((seguir) =>
+			frappe.confirm(`${frappe.utils.escape_html(aviso)}<br><br>${__("¿Validar la compra?")}`, seguir, () => {
+				frappe.validated = false;
+				seguir();
+			})
+		);
+	},
 	pos_profile: (frm) => dte_proponer(frm, ["dte_establecimiento", "dte_punto_venta"]),
 	// Al marcar «Incluir pago (POS)», ERPNext pone el perfil en el servidor sin disparar su evento
 	// y al terminar dispara update_stock.
@@ -179,21 +204,34 @@ for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	};
 	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: cambio, items_remove: cambio });
 }
+frappe.ui.form.on("Purchase Invoice Item", {
+	qty: dte_retencion,
+	rate: dte_retencion,
+	item_code: dte_retencion,
+	items_remove: dte_retencion,
+});
 
 // --- Retención y percepción de IVA del 1 %: las mismas reglas del servidor, para ver el total antes de cobrar ---
 function dte_retencion(frm) {
 	frm = frm.doc ? frm : cur_frm;
-	if (!frm || frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica) return;
+	if (!frm || frm.doc.docstatus !== 0 || !dte_con_filas(frm)) return;
 	clearTimeout(frm.__dte_retencion);
-	frm.__dte_retencion = setTimeout(() => dte_retencion_ya(frm), 600);
+	// En una compra, las líneas dicen además si da un DTE.
+	frm.__dte_retencion = setTimeout(() => (dte_es_compra(frm) ? dte_proponer(frm) : dte_retencion_ya(frm)), 600);
+}
+
+// Si el documento puede llevar filas del conector.
+function dte_con_filas(frm) {
+	return dte_es_compra(frm) ? frm.doc.__dte_retiene && frm.doc.supplier : frm.doc.__dte_aplica && frm.doc.customer;
 }
 
 function dte_retencion_ya(frm) {
-	if (frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica || !frm.doc.customer) return;
+	if (frm.doc.docstatus !== 0 || !dte_con_filas(frm)) return;
 	return frappe
 		.xcall("erpnext_dte_sv.retencion.filas_propuestas", { doc: frm.doc })
 		.then((r) => {
 			if (!r) return;
+			if (dte_es_compra(frm)) frm.set_df_property("grand_total", "description", r.total_al_proveedor);
 			const del_conector = (t) => t.charge_type === "Actual" && r.rotulos.includes(t.description);
 			const actuales = (frm.doc.taxes || []).filter(del_conector);
 			const clave = (filas) => filas.map((t) => `${t.description} ${flt(t.tax_amount, 2)}`).join();

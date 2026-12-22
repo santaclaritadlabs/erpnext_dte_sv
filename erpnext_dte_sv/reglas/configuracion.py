@@ -10,6 +10,7 @@ VERSIONES = {
 	CREDITO_FISCAL: 4,
 	NOTA_CREDITO: 4,
 	NOTA_DEBITO: 4,
+	RETENCION: 2,
 	EXPORTACION: 3,
 	SUJETO_EXCLUIDO: 2,
 	RETORNO: 1,
@@ -21,6 +22,7 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	RETENCION: "Comprobante de retención electrónico",
 	EXPORTACION: "Factura de exportación electrónica",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido electrónica",
 	RETORNO: "Evento de Retorno",
@@ -86,6 +88,7 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	("Purchase Invoice", COMPRA, RETENCION),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 	("Purchase Invoice", DEVOLUCION, RETORNO),
 )
@@ -240,8 +243,8 @@ NO_SE_HACE = (
 		"La invalidación espera con DTE-INV-07: una persona cancela el cierre, la invalidación sale y la persona crea el "
 		"cierre de nuevo.",
 	),
-	((*VENTAS, *AJUSTES, SUJETO_EXCLUIDO), "Apéndice.", "apendice va vacío (null)."),
-	(AJUSTES, "Fusiones.", "fusion va vacío (null)."),
+	((*VENTAS, *AJUSTES, *COMPRAS), "Apéndice.", "apendice va vacío (null)."),
+	((*AJUSTES, RETENCION), "Fusiones.", "fusion va vacío (null)."),
 	(
 		(SUJETO_EXCLUIDO,),
 		"Compras a proveedores que venden desde el exterior (CT art. 161).",
@@ -251,6 +254,21 @@ NO_SE_HACE = (
 		(SUJETO_EXCLUIDO,),
 		"Calcular la renta que se retiene.",
 		"reteRenta lleva la que ERPNext calculó en la compra con su «Tax Withholding Category».",
+	),
+	(
+		(RETENCION,),
+		"Comprobante de retención mensual que junte varias compras.",
+		"Se emite uno por cada compra, al validarla.",
+	),
+	(
+		(RETENCION,),
+		"Nota de débito sobre un comprobante de retención.",
+		"Una retención que aumenta se documenta con otro comprobante de retención.",
+	),
+	(
+		(RETENCION,),
+		"Retenciones de IVA distintas del 1 % (código 22 del CAT-006).",
+		"La compra no da un comprobante de retención.",
 	),
 	(
 		AJUSTES,

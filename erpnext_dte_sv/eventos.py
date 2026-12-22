@@ -6,7 +6,7 @@ from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, getdate
 
 from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, reemplazo, retencion
-from erpnext_dte_sv.reglas import asociados, factura, fex, formatos
+from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -119,11 +119,13 @@ def valores_propuestos(
 	return_against=None,
 	punto_de_venta=None,
 	is_pos=0,
+	compra=None,
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
-	eligió la persona, que limita los tipos de DTE."""
+	eligió la persona, que limita los tipos de DTE. compra: el documento entero, porque sus líneas dicen si se retiene."""
 	frappe.has_permission(doctype, "create", throw=True)
 	doc = _dict(
+		frappe.parse_json(compra) or {},
 		doctype=doctype,
 		company=company,
 		customer=customer,
@@ -134,11 +136,18 @@ def valores_propuestos(
 		return_against=return_against,
 		is_pos=cint(is_pos),
 	)
+	retiene = datos.es_compra(doc) and datos.empresa_retiene(company)
 	if not datos.aplica(doc):
-		return {"aplica": False}
+		return {"aplica": False, "retiene": retiene}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
-	return {"aplica": True, "tipo_fijo": condicion not in conf.PRIMERAS, **propuestos, **_del_original(doc)}
+	return {
+		"aplica": True,
+		"retiene": retiene,
+		"tipo_fijo": condicion not in conf.PRIMERAS,
+		**propuestos,
+		**_del_original(doc),
+	}
 
 
 def _propuestos(doc, habilitados, pos_profile, fechas, punto_de_venta=None):
@@ -259,10 +268,24 @@ def _sin_el_dte_de_otro(doc):
 	_marcas_de_correccion(doc)
 
 
+def _preparar_compra(doc):
+	"""El tipo de DTE de una compra depende de sus líneas y de su proveedor: el que ya no le toca se vuelve a proponer. La fila de
+	retención se pone o se quita aunque la compra ya no dé un DTE."""
+	if not datos.sujeta(doc):
+		return
+	if doc.dte_tipo_dte and doc.dte_tipo_dte not in datos.habilitados(doc):
+		doc.dte_tipo_dte = None
+	if datos.empresa_retiene(doc.company):
+		doc.bill_no = cre.numero(doc.bill_no)
+		retencion.poner_filas(doc)
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	if doc.is_new():
 		_sin_el_dte_de_otro(doc)
+	if datos.es_compra(doc):
+		_preparar_compra(doc)
 	if not datos.aplica(doc):
 		return
 	contraparte = datos.contraparte(doc)
@@ -292,6 +315,11 @@ def validar_documento(doc, method=None):
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	if doc.meta.has_field("dte_nota"):
 		_completar_exportacion(doc, habilitados)
+	_revisar_punto_de_venta(doc, habilitados)
+
+
+def _revisar_punto_de_venta(doc, habilitados):
+	"""El establecimiento y el punto de venta son de la empresa, están activos y emiten ese tipo de DTE."""
 	est = (
 		frappe.db.get_value(
 			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True

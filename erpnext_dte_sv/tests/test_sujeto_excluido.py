@@ -59,11 +59,11 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 		v = self.propuesta()
 		self.assertEqual((v["aplica"], v["tipo_fijo"], v["habilitados"]), (True, False, ["14"]))
 		self.assertEqual(v["dte_tipo_dte"], "14")
-		self.assertEqual(self.propuesta(supplier=None), {"aplica": False})
+		self.assertFalse(self.propuesta(supplier=None)["aplica"])
 		for casilla in ("dte_sujeto_excluido", "dte_domiciliado"):
 			self.proveedor.db_set(casilla, 0)
 			frappe.clear_document_cache("Supplier", self.proveedor.name)
-			self.assertEqual(self.propuesta(), {"aplica": False})
+			self.assertFalse(self.propuesta()["aplica"])
 			self.assertIsNone(self.validar(self.compra()).dte)
 			self.proveedor.db_set(casilla, 1)
 			frappe.clear_document_cache("Supplier", self.proveedor.name)
@@ -179,7 +179,7 @@ class TestRetornoDeUnaCompra(PruebaRetornoDeCompra):
 		frappe.clear_document_cache("Supplier", self.proveedor.name)
 		pi = self.validar(self.compra())
 		self.assertIsNone(pi.dte)
-		self.assertEqual(self.propuesta_de_devolucion(pi), {"aplica": False})
+		self.assertFalse(self.propuesta_de_devolucion(pi)["aplica"])
 		self.assertIsNone(self.validar(self.devolucion(pi, 40)).dte)
 
 

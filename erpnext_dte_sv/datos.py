@@ -3,6 +3,7 @@
 import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
+from erpnext_dte_sv import compras
 from erpnext_dte_sv.reglas import clientes, configuracion, factura, proveedores
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
@@ -298,8 +299,8 @@ def es_compra(doc):
 
 
 def condicion(doc):
-	# La devolución de una compra sin DTE no es del conector: el documento lo emite el proveedor.
-	ajena = es_compra(doc) and doc.get("is_return") and not tipo_del_original(doc)
+	# La devolución de una compra sin factura de sujeto excluido no es del conector: el documento lo emite el proveedor.
+	ajena = es_compra(doc) and doc.get("is_return") and not factura.se_retorna(tipo_del_original(doc))
 	return factura.condicion(
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
@@ -322,11 +323,19 @@ def _tipos_del_proveedor(doc):
 	proveedor = contraparte(doc) if es_compra(doc) else None
 	return (
 		proveedores.tipos_de_la_compra(
-			domiciliado=proveedor.dte_domiciliado, sujeto_excluido=proveedor.dte_sujeto_excluido
+			domiciliado=proveedor.dte_domiciliado,
+			sujeto_excluido=proveedor.dte_sujeto_excluido,
+			con_retencion=compras.retencion_al_proveedor(doc, proveedor),
 		)
 		if proveedor
 		else ()
 	)
+
+
+def empresa_retiene(empresa):
+	"""Si la empresa emite comprobantes de retención y les retiene el 1 % de IVA a proveedores."""
+	casillas = frappe.db.get_value("Emisor DTE", empresa, ["gran_contribuyente", "agente_retencion"])
+	return emisor_activo(empresa) and any(casillas) and configuracion.RETENCION in tipos(empresa)
 
 
 def habilitados(doc):

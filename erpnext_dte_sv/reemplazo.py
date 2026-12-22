@@ -57,6 +57,9 @@ def crear(a):
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
 	if original.get("is_paid"):  # una compra pagada al validarla: ERPNext copia el modo de pago, no el monto
 		b.paid_amount, b.base_paid_amount = original.paid_amount, original.base_paid_amount
+	if datos.es_compra(original):  # el documento del proveedor es el mismo; ERPNext no lo copia
+		for campo in ("bill_no", "bill_date", "dte_documento_proveedor"):
+			b.set(campo, original.get(campo))
 	copiar_datos_del_dte(original, b)
 	b.set(ENTREGA_PENDIENTE, int(_movio_inventario(original)))
 	for fila, copia in zip(original.items, b.items, strict=True):
