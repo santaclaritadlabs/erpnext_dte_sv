@@ -36,6 +36,21 @@ def tipos(empresa):
 	return _tipos(empresa, "Emisor DTE")
 
 
+def emite(empresa, tipo):
+	return emisor_activo(empresa) and tipo in tipos(empresa)
+
+
+def tipos_del_sitio():
+	"""Los tipos de DTE que emite algún emisor activo del sitio."""
+	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
+	return frappe.get_all(
+		"Tipo DTE Emisor",
+		filters={"parenttype": "Emisor DTE", "parent": ["in", activos]},
+		pluck="tipo_documento",
+		distinct=True,
+	)
+
+
 def tipos_del_punto_de_venta(punto_de_venta):
 	"""Su lista «Tipos de DTE que emite»: vacía si emite todos los del emisor."""
 	return _tipos(punto_de_venta, "Punto de Venta DTE") if punto_de_venta else []
@@ -275,10 +290,14 @@ def direccion_principal(persona):
 	)
 
 
-def direccion_en_el_salvador(persona):
-	"""Por el país de su dirección principal."""
+def pais(persona):
+	"""El de su dirección principal."""
 	direccion = direccion_principal(persona)
-	return clientes.esta_en_el_salvador(direccion and frappe.db.get_value("Address", direccion, "country"))
+	return direccion and frappe.db.get_value("Address", direccion, "country")
+
+
+def direccion_en_el_salvador(persona):
+	return clientes.esta_en_el_salvador(pais(persona))
 
 
 def tipo_de_persona(persona):

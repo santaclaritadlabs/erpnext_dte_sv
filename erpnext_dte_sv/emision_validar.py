@@ -312,6 +312,7 @@ def _reutilizar(nombre, inv, anterior, **fecha):
 		documento_validado=_copia(inv),
 		documento_original=_original(inv),
 		correo_receptor=inv.get("contact_email"),
+		mandante=inv.get("dte_mandante"),
 		receptor=datos.nombre_de_contraparte(inv),
 		**fecha,
 	)
@@ -444,6 +445,7 @@ def crear(inv, ahora, copia=None, espera_a=None):
 				"documento_tipo": inv.doctype,
 				"documento": inv.name,
 				"receptor": receptor,
+				"mandante": inv.get("dte_mandante"),
 				"documento_original": _original(inv),
 				"espera_a": espera_a,
 				"total_pagar": rd.total(rd.leer(copia)["resumen"]),
