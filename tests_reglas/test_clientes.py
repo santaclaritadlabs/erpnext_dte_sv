@@ -61,3 +61,8 @@ def test_quien_retiene(emisor, gran_contribuyente, designado, retiene):
 		)
 		is retiene
 	)
+
+
+def test_esta_en_el_salvador():
+	assert clientes.esta_en_el_salvador("El Salvador") and clientes.esta_en_el_salvador(None)
+	assert not clientes.esta_en_el_salvador("Guatemala")

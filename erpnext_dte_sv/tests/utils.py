@@ -14,6 +14,17 @@ SI, PI = "Sales Invoice", "POS Invoice"
 
 
 IVA = "_Test Account VAT"
+# Lo que se escribe en el cuadro «Invalidar DTE».
+SOLICITUD = {
+	"motivo": "2",
+	"descripcion": "El cliente desistió de la compra antes de la entrega",
+	"solicita_nombre": "María López",
+	"solicita_tipo": "13",
+	"solicita_numero": "012345678",
+	"realiza_nombre": "Ana Pérez",
+	"realiza_tipo": "13",
+	"realiza_numero": "023456789",
+}
 
 
 def datos_mh(empresa=EMPRESA):
@@ -102,6 +113,19 @@ def punto_de_venta(est, codigo="P001", **kw):
 	).insert()
 
 
+def lista(*dias, desde="2026-01-01", hasta="2026-12-31", nombre="Asuetos MH de prueba"):
+	"""«Lista de asuetos del MH»."""
+	return frappe.get_doc(
+		{
+			"doctype": "Holiday List",
+			"holiday_list_name": nombre,
+			"from_date": desde,
+			"to_date": hasta,
+			"holidays": [{"holiday_date": d, "description": "Asueto"} for d in dias],
+		}
+	).insert()
+
+
 def configurado(empresa=EMPRESA, tipos=("01",), **kw):
 	"""Emisor activo con un establecimiento y un punto de venta."""
 	em = emisor(empresa, tipos, **kw)
@@ -186,6 +210,7 @@ def limpiar():
 				"Sales Taxes and Charges",
 				"Sales Invoice Payment",
 				"POS Invoice Item",
+				"Documento Asociado DTE",
 			):
 				frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
 			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):

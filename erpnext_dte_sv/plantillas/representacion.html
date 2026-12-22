@@ -30,8 +30,9 @@
   <dl class="kv">{% for a, b in c.identificacion[:4] %}<dt>{{ a }}</dt><dd>{{ b }}</dd>{% endfor %}
   <dt>{{ c.identificacion[4][0] }}</dt><dd>{{ c.identificacion[4][1] }}<span class="par"><span class="lbl2">{{ c.identificacion[5][0] }}</span> {{ c.identificacion[5][1] }}</span></dd></dl>
  </div></section></div>
- <section class="sec"><h3>Receptor</h3><dl class="rc">{% for a, b, ancho in c.receptor %}<div class="kv{{ ' full' if ancho }}"><dt>{{ a }}</dt><dd><span class="{{ 'br' if ancho else 'nw' if a in ('NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></dd></div>{% endfor %}</dl></section>
- <dl class="rc rel"><div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div><div class="kv"><dt>Documentos asociados</dt><dd>—</dd></div><div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div></dl></div>
+ <section class="sec"><h3>Receptor</h3><dl class="rc">{% for a, b, ancho in c.receptor %}<div class="kv{{ ' full' if ancho }}"><dt>{{ a }}</dt><dd><span class="{{ 'br' if ancho else 'nw' if a in ('NIT', 'NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></dd></div>{% endfor %}</dl></section>
+ {%- if c.asociados %}<section class="sec"><h3>Otros documentos asociados</h3>{% for s in c.asociados %}{% if s.titulo %}<h4 class="sub">{{ s.titulo }}</h4>{% endif %}<table class="pg aso"><thead><tr>{% for x in s.columnas %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody>{% for f in s.filas %}<tr>{% for x in f %}<td>{{ x }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% endfor %}</section>{% endif %}
+ <dl class="rc rel"><div class="kv"><dt>Documentos relacionados</dt><dd>—</dd></div>{% if not c.asociados %}<div class="kv"><dt>Otros documentos asociados</dt><dd>—</dd></div>{% endif %}<div class="kv"><dt>Ventas por cuenta de terceros</dt><dd>—</dd></div></dl></div>
 <div hidden id="t-corta"><div class="sh"><span class="n">{{ E.nombre }}</span><span>NIT <span class="tn nw">{{ E.nit }}</span></span>
  <span><span class="lbl">Tipo de documento:</span> {{ c.tipo }}</span><span></span>
  <span><span class="lbl">Código de generación:</span> <span class="mono">{{ c.codigo }}</span></span><span></span>
@@ -56,7 +57,7 @@ window.addEventListener("load",function(){
  const nueva=(conTabla=true)=>{const p=t("t-hoja").firstElementChild,n=hojas.length+1;host.append(p);
   if(n>1)p.querySelector(".corta").append(t("t-corta"));else p.querySelector(".corta").remove();
   const body=p.querySelector(".pbody");if(n===1)body.append(t("t-cabeza"));
-  let tb=null;if(conTabla){body.append(t("t-tabla"));tb=body.querySelector("tbody");
+  let tb=null;if(conTabla){body.append(t("t-tabla"));tb=body.querySelector(".it tbody");
    if(n>1)body.querySelector(".cont").textContent=", continuación de la página "+(n-1)}
   const x={p,n,body,tb};hojas.push(x);return x};
  const llena=x=>x.body.scrollHeight>x.body.clientHeight;
@@ -101,8 +102,10 @@ for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])docu
  <div class="l">Sello de recepción</div><div class="mono"><b>{{ c.sello }}</b></div>
  {% for a, b in c.identificacion %}<div><span class="l">{{ a }}:</span> {{ b }}</div>{% endfor %}
  <hr><div class="st">Receptor</div>
- {% for a, b, ancho in c.receptor %}<div><span class="l">{{ a }}:</span> <span class="{{ 'br' if ancho else 'nw' if a in ('NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></div>{% endfor %}
- <hr><div class="r"><span>Documentos relacionados</span><span>—</span></div><div class="r"><span>Documentos asociados</span><span>—</span></div><div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>
+ {% for a, b, ancho in c.receptor %}<div><span class="l">{{ a }}:</span> <span class="{{ 'br' if ancho else 'nw' if a in ('NIT', 'NRC', 'Teléfono', 'Número de documento de identificación') }}">{{ b }}</span></div>{% endfor %}
+ <hr><div class="r"><span>Documentos relacionados</span><span>—</span></div>
+ {%- if c.asociados %}<div class="st">Otros documentos asociados</div>{% for s in c.asociados %}{% if s.titulo %}<div class="l"><b>{{ s.titulo }}</b></div>{% endif %}{% for f in s.filas %}<div class="it">{% for x in f %}<div><span class="l">{{ s.columnas[loop.index0] }}:</span> {{ x }}</div>{% endfor %}</div>{% endfor %}{% endfor %}
+ {%- else %}<div class="r"><span>Otros documentos asociados</span><span>—</span></div>{% endif %}<div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>
  <hr><div class="st">Cuerpo del documento (detalle)</div>
  <div class="th"><div>N.º de ítem | Cantidad | Unidad de medida | Código | Descripción</div>{% if not angosto %}<div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div>{% endif %}</div>
  {% for i in c['items'] %}<div class="ti"><div>{{ i.n }} | {{ i.cantidad }} | {{ i.unidad }} | <span class="mono">{{ i.codigo }}</span> | {{ i.descripcion }}</div>

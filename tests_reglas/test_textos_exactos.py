@@ -29,7 +29,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
-from tests_reglas.test_fe import doc, l
+from tests_reglas.test_fe import calcular, doc, l, linea
 from tests_reglas.test_invalidacion import archivo_del_evento, condiciones, reemplazo
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
@@ -154,7 +154,6 @@ def salidas():
 		),
 		"error_fecha": rd.error_fecha(datetime.date(2026, 12, 17), HOY),
 		"error_moneda": rd.error_moneda("Empresa", "INR"),
-		"error_tipo": fe.error_tipo("03", "el Comprobante de crédito fiscal"),
 		"error_receptor": fe.error_receptor(D("25000.5"), {}, "Cliente X"),
 		"error_agente": fe.error_retencion_sin_documento(True, {}, "Cliente X"),
 		"pagos": [
@@ -324,7 +323,7 @@ def salidas():
 			for c in (
 				{"es_admin": False},
 				{"puede_cancelar": False},
-				{"tipo": "03"},
+				{"tipo": "07"},
 				{"estado": estados.RECHAZADO},
 				{"estado": estados.INVALIDADO},
 				{"en_curso": "X"},
@@ -496,7 +495,7 @@ def test_reloj_en_minutos_enteros():
 
 
 def test_linea_con_mas_decimales():
-	c = rd.linea({**l(100, cantidad="1.123", descuento="0.125", descripcion="x" * 1600), "num": 1}, True)
+	c = linea(l(100, cantidad="1.123", descuento="0.125", descripcion="x" * 1600), True)
 	assert c["cantidad"] == D("1.12300000")
 	assert c["montoDescu"] == D("0.12500000")
 	assert c["ivaItem"] == D("11.50442478")
@@ -504,12 +503,12 @@ def test_linea_con_mas_decimales():
 
 
 def test_calcular_con_ventas_en_cero_y_descuento():
-	_, r = rd.calcular([l(0)], True, descuento=D(1))
+	_, r = calcular([l(0)], True, descuento=D(1))
 	assert (r["descuGravada"], r["subTotal"]) == (0, 0)
 
 
 def test_base_y_condicion_en_bordes():
-	_, r = rd.calcular([l(226)], True, descuento=D(13))
+	_, r = calcular([l(226)], True, descuento=D(13))
 	assert rd.base_de_retencion(r) == D("188.50")
 	assert rd.condicion_propuesta(D(100), D("0.5")) == rd.OTRO
 	assert rd.pagos(rd.CONTADO, [("01", D(1), "R" * 60)], 0, 0)[0]["referencia"] == "R" * 50

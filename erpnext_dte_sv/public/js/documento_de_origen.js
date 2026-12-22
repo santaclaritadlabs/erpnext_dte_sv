@@ -24,6 +24,7 @@ function dte_proponer(frm, sobrescribir = []) {
 		.then(async (v) => {
 			frm.doc.__dte_aplica = v.aplica;
 			frm.__dte_habilitados = v.habilitados || [];
+			frm.__dte_asociados = v.documentos_asociados || [];
 			if (v.aplica) {
 				// Al reabrir un borrador: una condición guardada distinta de la propuesta la eligió la persona.
 				const guardada = frm.doc.dte_condicion_operacion;
@@ -82,6 +83,9 @@ const dte_eventos = {
 		frm.set_query("dte_punto_venta", () => ({
 			filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 },
 		}));
+		frm.set_query("de_quien", "dte_documentos_asociados", () => ({
+			filters: { name: ["in", frm.__dte_asociados || []] },
+		}));
 	},
 	refresh(frm) {
 		dte_proponer(frm);
@@ -107,7 +111,11 @@ const dte_eventos = {
 		if (!frm.__dte_poniendo && frm.doc.dte_punto_venta) frm.set_value("dte_punto_venta", "");
 		dte_mostrar(frm);
 	},
-	dte_tipo_dte: (frm) => dte_mostrar(frm),
+	dte_tipo_dte(frm) {
+		frm.refresh_field("dte_seccion_asociados");
+		dte_retencion(frm); // la percepción es solo del crédito fiscal
+		return dte_mostrar(frm);
+	},
 	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
 
@@ -117,9 +125,7 @@ for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: dte_retencion, items_remove: dte_retencion });
 }
 
-// --- Retención de IVA del 1 %: la misma regla del servidor, para ver el total antes de cobrar ---
-const DTE_ROTULO_RETENCION = "Retención IVA 1 % (art. 162 CT)";
-
+// --- Retención y percepción de IVA del 1 %: las mismas reglas del servidor, para ver el total antes de cobrar ---
 function dte_retencion(frm) {
 	frm = frm.doc ? frm : cur_frm;
 	if (!frm || frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica) return;
@@ -130,19 +136,16 @@ function dte_retencion(frm) {
 function dte_retencion_ya(frm) {
 	if (frm.doc.docstatus !== 0 || !frm.doc.__dte_aplica || !frm.doc.customer) return;
 	return frappe
-		.xcall("erpnext_dte_sv.retencion.retencion_propuesta", { doc: frm.doc })
+		.xcall("erpnext_dte_sv.retencion.filas_propuestas", { doc: frm.doc })
 		.then((r) => {
 			if (!r) return;
-			const filas = (frm.doc.taxes || []).filter((t) => t.description === r.rotulo && t.charge_type === "Actual");
-			const igual = filas.length === 1 && flt(filas[0].tax_amount, 2) === -flt(r.monto, 2);
-			if (igual || (!filas.length && !r.monto)) return;
-			filas.forEach((t) => frm.get_field("taxes").grid.grid_rows_by_docname[t.name]?.remove());
-			frm.doc.taxes = (frm.doc.taxes || []).filter((t) => !filas.includes(t));
-			if (r.monto) {
-				frm.add_child("taxes", {
-					charge_type: "Actual", account_head: r.cuenta, description: r.rotulo, tax_amount: -r.monto,
-				});
-			}
+			const del_conector = (t) => t.charge_type === "Actual" && r.rotulos.includes(t.description);
+			const actuales = (frm.doc.taxes || []).filter(del_conector);
+			const clave = (filas) => filas.map((t) => `${t.description} ${flt(t.tax_amount, 2)}`).join();
+			if (clave(actuales) === clave(r.filas)) return;
+			actuales.forEach((t) => frm.get_field("taxes").grid.grid_rows_by_docname[t.name]?.remove());
+			frm.doc.taxes = (frm.doc.taxes || []).filter((t) => !actuales.includes(t));
+			r.filas.forEach((fila) => frm.add_child("taxes", { charge_type: "Actual", ...fila }));
 			frm.refresh_field("taxes");
 			frm.trigger("calculate_taxes_and_totals");
 		});

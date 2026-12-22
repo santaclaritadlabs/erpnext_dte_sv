@@ -177,6 +177,7 @@ def test_ayudas():
 	)
 	assert rg.codigo_y_nombre("01", "Factura") == "01 · Factura"
 	assert rg.codigo_y_nombre(5, None) == "5"
+	assert (rg.solo_nombre("01", "Factura"), rg.solo_nombre(5, None)) == ("Factura", "5")
 	assert rg.fecha_dmy("2026-12-05") == "05/12/2026"
 	assert rg.codigos_mh("DTE-01-M001P002-000000000000001") == ("M001", "P002")
 	assert rg.documento_del_receptor("13", "012345678") == "01234567-8"
@@ -238,12 +239,12 @@ def test_resumen():
 def test_pagos_y_credito():
 	r = rd._a_json(doc([l(113)], cobros=[("01", D(113), "R1")]))["resumen"]
 	assert rg.pagos(r, nombres) == [
-		{"forma": "01 · Billetes y monedas", "monto": "113.00", "referencia": "R1", "plazo": rg.GUION}
+		{"forma": "Billetes y monedas", "monto": "113.00", "referencia": "R1", "plazo": rg.GUION}
 	]
 	assert rg.credito(r) is None
 	credito = rd._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30))["resumen"]
 	assert rg.pagos(credito, nombres) == [
-		{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION, "plazo": "01 · Días · 30"}
+		{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION, "plazo": "30 días"}
 	]
 	assert rg.credito(credito) == "A crédito: USD 113.00 a 30 días"
 	otro = rd._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))[
@@ -256,7 +257,7 @@ def test_pagos_y_credito():
 def test_item():
 	i = rd._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
 	it = rg.item(i, nombres)
-	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "59 · Unidad", "A1")
+	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "Unidad", "A1")
 	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == (
 		"75.3333",
 		"0.00",
@@ -288,7 +289,7 @@ def test_modelo():
 	m = rg.modelo(a, nombres)
 	assert m["prueba"] is True
 	assert (m["tipo"], m["sello"], m["codigo"]) == (
-		"01 · Factura",
+		"Factura",
 		"SELLO",
 		a["identificacion"]["codigoGeneracion"],
 	)
@@ -297,7 +298,7 @@ def test_modelo():
 	assert m["emisor"]["nrc"] == "1234567"
 	assert dict((k, v) for k, v, _ in m["receptor"]) == {
 		"Nombre": "Cliente",
-		"Tipo de documento de identificación": "13 · DUI",
+		"Tipo de documento de identificación": "DUI",
 		"Número de documento de identificación": "01234567-8",
 		"NRC": "123",
 		"Teléfono": "22220000",
@@ -305,10 +306,10 @@ def test_modelo():
 		"Dirección": "Col. X. Distrito San Salvador Centro, municipio San "
 		"Salvador Centro, departamento San Salvador",
 	}
-	assert dict(m["identificacion"])["Modelo de facturación"] == "1 · Modelo Facturación previo"
-	assert dict(m["identificacion"])["Tipo de transmisión"] == "1 · Transmisión normal"
+	assert dict(m["identificacion"])["Modelo de facturación"] == "Modelo Facturación previo"
+	assert dict(m["identificacion"])["Tipo de transmisión"] == "Transmisión normal"
 	assert dict(m["identificacion"])["Fecha de generación"] == "18/12/2026"
-	assert m["condicion"] == "1 · Contado"
+	assert m["condicion"] == "Contado"
 	assert (m["total"], m["letras"], m["cargos"]) == ("113.00", "CIENTO TRECE 00/100 USD", False)
 	assert m["url"].endswith("fechaEmi=2026-12-18")
 	assert len(m["items"]) == 1
@@ -341,3 +342,47 @@ def test_falta_verificacion_completa():
 	assert not bitacora.falta_completa(None, None, ahora)  # sin líneas
 	assert "verificación completa desde el 10/12/2026." in bitacora.msg_bit_03("E", dias(9))
 	assert "verificación completa nunca." in bitacora.msg_bit_03("E", None)
+
+
+def test_modelo_de_un_credito_fiscal():
+	from tests_reglas.test_ccf import documento_ccf
+
+	m = rg.modelo(respuesta.archivo_dte(rd._a_json(documento_ccf(percibe=True)), "a.b.c", "SELLO"), nombres)
+	assert m["tipo"] == "Comprobante de crédito fiscal"
+	assert [(k, ancho) for k, _, ancho in m["receptor"]] == [
+		("Nombre", False),
+		("NIT", False),
+		("NRC", False),
+		("Actividad económica", True),
+		("Correo electrónico", True),
+		("Dirección", True),
+	]
+	assert dict((k, v) for k, v, _ in m["receptor"])["NIT"] == "06140101901013"
+	assert m["resumen"][-3:] == [
+		("Impuesto al Valor Agregado 13%", "26.00"),
+		("Monto total de la operación", "226.00"),
+		("IVA percibido", "+2.00"),
+	]
+	assert (m["total"], m["asociados"]) == ("228.00", [])
+	orden = {"codDocAsociado": 2, "descDocumento": "OC-1", "detalleDocumento": "Orden", "medico": None}
+	con_orden = respuesta.archivo_dte(rd._a_json(documento_ccf(asociados=[orden])), "a.b.c", "SELLO")
+	assert rg.modelo(con_orden, nombres)["asociados"][0]["filas"] == [("2", "OC-1", "Orden")]
+	retenido = rd._a_json(documento_ccf(agente_retencion=True))["resumen"]
+	assert rg.resumen(retenido)[-1] == ("IVA retenido", "−2.00")
+
+
+def test_un_codigo_que_el_catalogo_no_tiene_se_muestra_como_codigo():
+	a = archivo_dte(cobros=[("77", D(113), None)])
+	a["identificacion"].update({"tipoDte": "77", "tipoModelo": 77, "tipoOperacion": 78})
+	a["receptor"].update({"tipoDocumento": "79", "numDocumento": "1"})
+	m = rg.modelo(a, lambda *_: None)
+	ident = dict(m["identificacion"])
+	assert (m["tipo"], ident["Modelo de facturación"], ident["Tipo de transmisión"]) == ("77", "77", "78")
+	assert m["receptor"][1][1] == "79"
+	assert m["pagos"][0]["forma"] == "77"
+	assert (
+		rg.pagos({"pagos": [{"codigo": None, "montoPago": 0, "plazo": "77", "periodo": 3}]}, lambda *_: None)[
+			0
+		]["plazo"]
+		== "3 77"
+	)

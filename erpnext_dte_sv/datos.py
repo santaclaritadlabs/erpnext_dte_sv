@@ -1,8 +1,9 @@
 """Lecturas de la base de datos que usan los controladores y los hooks. Sin decisiones."""
 
 import frappe
+from frappe.contacts.doctype.address.address import get_default_address
 
-from erpnext_dte_sv.reglas import configuracion, factura
+from erpnext_dte_sv.reglas import clientes, configuracion, factura
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -237,6 +238,25 @@ def codigo_de_contraparte(dte):
 	return frappe.db.get_value(
 		dte.documento_tipo, dte.documento, configuracion.CONTRAPARTE[dte.documento_tipo]
 	)
+
+
+def cliente_en_el_salvador(cliente):
+	"""Por el país de su dirección principal (ESP-010); si no la eligió, la que ERPNext toma por defecto."""
+	direccion = cliente.get("customer_primary_address") or (
+		not cliente.is_new() and get_default_address("Customer", cliente.name)
+	)
+	return clientes.esta_en_el_salvador(direccion and frappe.db.get_value("Address", direccion, "country"))
+
+
+def persona(cliente):
+	"""Lo que formatos.aviso_tipo_de_documento necesita de un cliente."""
+	return {
+		"nombre": frappe.utils.escape_html(cliente.customer_name),
+		"tipo_de_persona": cliente.customer_type,
+		"nrc": cliente.get("dte_nrc"),
+		"en_el_salvador": cliente_en_el_salvador(cliente),
+		"tipo": cliente.get("dte_tipo_documento_identificacion"),
+	}
 
 
 def nombre_de_contraparte(doc):

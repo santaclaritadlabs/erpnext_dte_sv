@@ -84,6 +84,7 @@ def leer_dte(nombre):
 			"documento",
 			"numero_control",
 			"fecha_emision",
+			"hora_emision",
 			"receptor",
 			"total_pagar",
 			"sello",
