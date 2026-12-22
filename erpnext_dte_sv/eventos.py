@@ -182,7 +182,7 @@ def valores_propuestos(
 	eligió la persona, que limita los tipos de DTE. compra: el documento entero, porque sus líneas dicen si se retiene."""
 	frappe.has_permission(doctype, "create", throw=True)
 	doc = _dict(
-		frappe.parse_json(compra) or {},
+		frappe.parse_json(compra or None) or {},  # El navegador envía null como texto vacío.
 		doctype=doctype,
 		company=company,
 		customer=customer,
