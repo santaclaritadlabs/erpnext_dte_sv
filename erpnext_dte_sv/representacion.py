@@ -41,6 +41,8 @@ CATALOGOS = {
 	"transporte": "Medio de transporte MH",
 	"servicio_medico": "Tipo de servicio medico MH",
 	"motivo": "Motivo de invalidacion MH",
+	"tipo_donacion": "Tipo de donacion MH",
+	"pais": "Pais MH",
 }
 AJUSTES = ("margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")
 POR_OMISION = {

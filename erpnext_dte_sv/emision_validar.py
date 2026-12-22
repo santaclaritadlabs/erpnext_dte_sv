@@ -18,6 +18,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
+	DONACION,
 	NOTA_DEBITO,
 	RETENCION,
 	RETORNO,
@@ -62,7 +63,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		inv.dte_tipo_dte != RETENCION
 	):  # su total es lo retenido: _revisar_retencion lo compara con la compra
 		de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
-		datos.error(rd.error_cuadre(resumen["totalPagar"], de_la_factura))
+		datos.error(rd.error_cuadre(rd.total(resumen), de_la_factura))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -98,7 +99,7 @@ def _dia_de_validacion(inv):
 
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
-	datos.error(rd.error_fecha(_dia_de_validacion(inv), ahora_sv().date(), _palabras(inv)))
+	datos.error(rd.error_fecha(_dia_de_validacion(inv), ahora_sv().date()))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
 	avisos = _preparar(inv)
@@ -166,9 +167,10 @@ def _palabras(inv):
 
 
 def _revisar_operacion(inv):
-	"""Lo que se revisa en una venta o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original.
+	"""Lo que se revisa en una venta o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original, y
+	una donación revisa los suyos en su formulario.
 	Devuelve los avisos sobre el receptor."""
-	if inv.dte_tipo_dte in AJUSTES:
+	if inv.dte_tipo_dte in (*AJUSTES, DONACION):
 		return []
 	if inv.dte_tipo_dte == RETENCION:
 		return _revisar_retencion(inv)
@@ -403,8 +405,8 @@ def _corregir_venta_de_caja(inv, correccion, ahora):
 
 def avisar_cambio_de_mes(inv, nombre):
 	"""DTE-CAJA-07: el DTE de una venta de caja corregida, o del reemplazo de una invalidada, quedó en otro mes que la
-	venta."""
-	if datos.es_compra(inv) or not (inv.get("dte_corrige_a") or inv.get("dte_reemplaza_a")):
+	venta. Solo una venta tiene «Corrige a»; una compra y una donación no."""
+	if not inv.meta.has_field("dte_corrige_a") or not (inv.dte_corrige_a or inv.dte_reemplaza_a):
 		return
 	original = inv.name
 	while anterior := frappe.db.get_value(inv.doctype, original, "dte_corrige_a"):

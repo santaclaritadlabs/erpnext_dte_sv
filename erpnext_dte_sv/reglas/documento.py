@@ -452,8 +452,10 @@ def cerrar_resumen(d, resumen):
 
 
 def total(resumen):
-	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención o el total de uno de liquidación."""
-	return next(resumen[campo] for campo in ("totalPagar", "totalIvaRetenido", "total") if campo in resumen)
+	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención, el total de uno de liquidación o lo
+	donado."""
+	campos = ("totalPagar", "totalIvaRetenido", "total", "valorTotal")
+	return next(resumen[campo] for campo in campos if campo in resumen)
 
 
 def monto_total(resumen):
@@ -554,14 +556,12 @@ def leer(contenido):
 
 # Cómo se nombra lo que se paga: una venta se cobra y una compra se paga.
 COBRO = {
-	"operacion": "venta",
 	"nombre": "cobro",
 	"pendiente": "por cobrar",
 	"hecho": "cobraron",
 	"todo": "cobró",
 }
 PAGO = {
-	"operacion": "compra",
 	"nombre": "pago",
 	"pendiente": "por pagar",
 	"hecho": "pagaron",
@@ -573,13 +573,13 @@ def fecha_sv(fecha):
 	return fecha.strftime("%d/%m/%Y")
 
 
-def error_fecha(fecha, hoy, palabras=COBRO):
+def error_fecha(fecha, hoy):
 	"""DTE-FECHA-01: el DTE se emite con la fecha del día (RF-170)."""
 	if fecha == hoy:
 		return None
 	return (
-		f"DTE-FECHA-01: La factura tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
-		f"transmite (hoy, {fecha_sv(hoy)}). Cambia la fecha de la factura a hoy. Si la {palabras['operacion']} ocurrió otro día y no se "
+		f"DTE-FECHA-01: El documento tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
+		f"transmite (hoy, {fecha_sv(hoy)}). Cambia su fecha a hoy. Si la operación ocurrió otro día y no se "
 		"documentó, consulta con tu contador cómo regularizarla."
 	)
 
@@ -660,7 +660,7 @@ def error_cuadre(total_dte, total_factura):
 	if abs(total_dte - total_factura) <= DOS:
 		return None
 	return (
-		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total de la factura (USD "
+		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total del documento (USD "
 		f"{miles(total_factura)}). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte."
 	)
 
@@ -730,10 +730,10 @@ def error_tipo_de_item(articulo, tipo):
 
 
 SIN_COPIA_AL_EMITIR = msg_json_01(
-	"El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
-	"y corrígela (amend) para que el conector tome una copia nueva."
+	"El DTE no tiene la copia de los datos tomada al validar el documento. Cancela el documento "
+	"y corrígelo (amend) para que el conector tome una copia nueva."
 )
-SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar la factura.")
+SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar el documento.")
 SIN_CUENTA_DE_RETENCION = msg_json_01(
 	"El cliente retiene el 1 % de IVA a esta empresa y falta la «Cuenta de IVA retenido por "
 	"clientes» del Emisor DTE. Pide al técnico que la configure."

@@ -165,7 +165,7 @@ flowchart TB
 <p>El flujo guiado de ESP-009 (D6) se adapta: con motivo 1, el diálogo invalida el CLE y después abre una copia de la liquidación para corregir y validar. Invalidar el CLE cancela la «Liquidación a mandante DTE».</p>
 
 <h2 id="estados">Estados</h2>
-<p>Los de siempre, sin Contingencia para el CLE. Un CLE que espera porque el MH no responde queda en Pendiente con el motivo «El MH no responde; este documento no admite contingencia».</p>
+<p>Los de siempre, sin Contingencia para el CLE. Un CLE que espera porque el MH no responde lo dice en su situación: «El MH no responde; este documento no admite contingencia». Si no se llegó a enviar, queda en Pendiente; si se envió sin respuesta, en Transmitiendo, porque puede que el MH ya lo tenga, y el conector lo consulta antes de reenviarlo.</p>
 
 <h2 id="entrega">Entrega y representación gráfica</h2>
 <p>El CLE sale por correo al mandante con los archivos de ESP-007. Las facturas por cuenta de terceros muestran en su representación gráfica el bloque «Venta por cuenta de terceros» con el NIT y el nombre del mandante. <strong>Maqueta:</strong> <a href="maqueta-liquidaciones.html">representación gráfica del CLE</a>, en carta y en ticket. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III). El bloque del mandante en la FE y el CCFE se agrega a sus maquetas (ESP-007 y crédito fiscal) en el PR de esta parte.</p>

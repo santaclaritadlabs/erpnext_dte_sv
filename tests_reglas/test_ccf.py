@@ -7,6 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import (
 	ccf,
+	cde,
 	cle,
 	cre,
 	fe,
@@ -211,6 +212,7 @@ def test_fijos_coinciden_con_el_armado():
 		"08": cle,
 		"11": fex,
 		"14": fse,
+		"15": cde,
 		"18": retorno,
 	}
 	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas, "07": nota_retencion, "11": retorno, "14": retorno}

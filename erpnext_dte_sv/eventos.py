@@ -109,10 +109,11 @@ def con_mandantes():
 
 
 @frappe.whitelist()
-def empresas_que_liquidan():
-	"""Para el formulario de la liquidación a un mandante: las empresas que emiten su comprobante."""
-	frappe.has_permission(conf.LIQUIDACION_A_MANDANTE, "create", throw=True)
-	return [e for e in frappe.get_list("Company", pluck="name") if datos.emite(e, conf.LIQUIDACION)]
+def empresas_que_emiten(doctype):
+	"""Para el formulario de una liquidación o de una donación: las empresas que emiten su comprobante."""
+	frappe.has_permission(doctype, "create", throw=True)
+	tipo = conf.DEL_CONECTOR[doctype]
+	return [e for e in frappe.get_list("Company", pluck="name") if datos.emite(e, tipo)]
 
 
 @frappe.whitelist()
@@ -123,12 +124,15 @@ def empresa_exporta(empresa):
 
 
 def menu(bootinfo):
-	"""Quita la liquidación a mandantes del menú y del buscador si ninguna empresa del sitio emite su comprobante."""
-	if conf.LIQUIDACION in datos.tipos_del_sitio():
-		return
-	for campo, valor in bootinfo["user"].items():
-		if campo.startswith("can_") and conf.LIQUIDACION_A_MANDANTE in valor:
-			valor.remove(conf.LIQUIDACION_A_MANDANTE)
+	"""Quita del menú y del buscador la liquidación a mandantes y la donación, si ninguna empresa del sitio emite su
+	comprobante."""
+	del_sitio = datos.tipos_del_sitio()
+	for doctype, tipo in conf.DEL_CONECTOR.items():
+		if tipo in del_sitio:
+			continue
+		for campo, valor in bootinfo["user"].items():
+			if campo.startswith("can_") and doctype in valor:
+				valor.remove(doctype)
 
 
 # --- Ventas de caja sin DTE ---
@@ -430,7 +434,7 @@ def validar_documento(doc, method=None):
 
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
-	if doc.meta.has_field("dte_nota"):
+	if not datos.es_compra(doc):
 		if doc.dte_tipo_dte not in conf.VENTAS_LOCALES:
 			doc.set("dte_liquidacion", None)  # solo una factura o un crédito fiscal la relaciona
 		_completar_borrador(doc, habilitados)

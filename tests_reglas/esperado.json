@@ -301,9 +301,9 @@
    "A crédito: USD 1,112.00 a 30 días",
    "Saldo a crédito: USD 40.00 a 1 días"
   ],
-  "cuadre": "DTE-JSON-01: El total a pagar del DTE (USD 100.00) no coincide con el total de la factura (USD 1,100.02). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte.",
+  "cuadre": "DTE-JSON-01: El total a pagar del DTE (USD 100.00) no coincide con el total del documento (USD 1,100.02). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte.",
   "error_agente": "DTE-FE-06: El cliente Cliente X le retiene el 1 % de IVA a esta empresa, pero no tiene NIT ni DUI. Complétalo en el cliente.",
-  "error_fecha": "DTE-FECHA-01: La factura tiene fecha 17/12/2026. Un DTE se emite con la fecha del día en que se transmite (hoy, 18/12/2026). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se documentó, consulta con tu contador cómo regularizarla.",
+  "error_fecha": "DTE-FECHA-01: El documento tiene fecha 17/12/2026. Un DTE se emite con la fecha del día en que se transmite (hoy, 18/12/2026). Cambia su fecha a hoy. Si la operación ocurrió otro día y no se documentó, consulta con tu contador cómo regularizarla.",
   "error_moneda": "DTE-FE-02: La empresa Empresa lleva su contabilidad en INR. El MH solo acepta documentos en dólares (USD).",
   "error_receptor": "DTE-FE-01: Esta factura es de USD 25,000.50. Desde USD 25,000 la ley exige el nombre y el NIT o DUI del cliente. Elige un cliente con esos datos o complétalos en el cliente Cliente X.",
   "fecha_02": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy.",
@@ -906,8 +906,8 @@
   "ent_01": "DTE-ENT-01: No se pudo enviar el DTE COD a a@b.c: m. El DTE sigue Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».",
   "json_01": [
    "DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: r0: p; r1: p; r2: p; r3: p; r4: p",
-   "DTE-JSON-01: El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura y corrígela (amend) para que el conector tome una copia nueva.",
-   "DTE-JSON-01: No se tomó la copia de los datos del DTE al validar la factura.",
+   "DTE-JSON-01: El DTE no tiene la copia de los datos tomada al validar el documento. Cancela el documento y corrígelo (amend) para que el conector tome una copia nueva.",
+   "DTE-JSON-01: No se tomó la copia de los datos del DTE al validar el documento.",
    "DTE-JSON-01: El cliente retiene el 1 % de IVA a esta empresa y falta la «Cuenta de IVA retenido por clientes» del Emisor DTE. Pide al técnico que la configure.",
    "DTE-JSON-01: La fila de IVA tiene que calcularse sobre el total neto (On Net Total)."
   ],

@@ -7,7 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import estados, factura, notas, retorno, tipos, validacion
+from erpnext_dte_sv.reglas import estados, factura, notas, resumenes, retorno, tipos, validacion
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
@@ -406,7 +406,7 @@ def test_representacion_grafica():
 	assert ("Tipo de documento de identificación", "DUI", False) in rg.modelo(
 		{**d, "selloRecibido": None}, nombres
 	)["receptor"]
-	assert rg.resumen_del_retorno(er()["resumen"])[-1][0].startswith("IVA 13%")
+	assert resumenes.resumen_del_retorno(er()["resumen"])[-1][0].startswith("IVA 13%")
 
 
 def test_invalidar_un_retorno():

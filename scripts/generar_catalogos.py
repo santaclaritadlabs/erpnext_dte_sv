@@ -150,6 +150,7 @@ datos["Recinto fiscal MH"] = simples("CAT-027", 2)
 datos["Regimen MH"] = simples("CAT-028")
 datos["Tipo de regimen MH"] = simples("CAT-033")
 datos["Medio de transporte MH"] = simples("CAT-030")
+datos["Tipo de donacion MH"] = simples("CAT-026")
 
 salida = {
 	"version": VERSION,

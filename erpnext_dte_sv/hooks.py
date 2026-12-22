@@ -28,6 +28,7 @@ doctype_js = {
 	},
 	configuracion.LIQUIDACION_A_MANDANTE: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
+	configuracion.DONACION_RECIBIDA: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
@@ -103,7 +104,7 @@ override_whitelisted_methods = {
 # La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.
 pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
 
-# La liquidación a mandantes está en el menú solo si alguna empresa emite su comprobante.
+# La liquidación a mandantes y la donación están en el menú solo si alguna empresa emite su comprobante.
 extend_bootinfo = ["erpnext_dte_sv.eventos.menu"]
 
 page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
