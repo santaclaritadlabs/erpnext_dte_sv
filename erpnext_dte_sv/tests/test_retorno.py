@@ -162,6 +162,18 @@ class TestCuandoNoSeEmite(PruebaRetorno):
 		frappe.db.set_value("DTE", en_espera.dte, "fecha_emision", add_days(add_months(getdate(), -3), -3))
 		self.assertIn("DTE-RET-02", self.error_al_validar(self.devolucion(en_espera)))
 
+	def test_devoluciones_parciales_hasta_la_ultima(self):
+		"""De cuatro unidades de 12.50 más IVA, una por retorno: cada una vale 14.125 y las cuatro suman 56.50."""
+		with mh():
+			si = factura(rate=12.5, qty=4)
+			si.disable_rounded_total = 1
+			si.taxes[0].included_in_print_rate = 0
+			self.validar(si)
+			emision.emitir(si.dte)
+			for _ in range(4):
+				self.retorno(si)
+		self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 0)
+
 	def test_no_se_retorna_mas_de_lo_facturado(self):
 		with mh():
 			si = self.factura(sellada=False)
