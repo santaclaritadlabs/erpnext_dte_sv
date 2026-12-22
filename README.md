@@ -40,6 +40,8 @@ cd frappe-bench/apps/erpnext_dte_sv
 PATH=$PWD/../../env/bin:$PATH mutmut run
 ```
 
+La carpeta `tests_propiedades/` prueba las reglas con datos que genera Hypothesis: ventas, devoluciones y respuestas del MH al azar. `python -m pytest` corre 300 ejemplos de cada propiedad; para buscar con 5,000: `../../env/bin/python -m pytest tests_propiedades --hypothesis-profile=largo`.
+
 Las pruebas de integración, incluidas las de compatibilidad con ERPNext (CMP-01 a CMP-03), corren en un sitio de pruebas con ERPNext y la app instalados:
 
 ```bash

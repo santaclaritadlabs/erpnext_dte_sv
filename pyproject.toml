@@ -26,6 +26,7 @@ build-backend = "flit_core.buildapi"
 pytest = "~=9.0"
 mutmut = "~=3.10"
 moto = "~=5.1"
+hypothesis = "~=6.0"
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
@@ -33,7 +34,7 @@ erpnext = ">=16.0.0,<17.0.0"
 
 # Pruebas de las reglas, sin sitio de Frappe: python -m pytest
 [tool.pytest.ini_options]
-testpaths = ["tests_reglas", "tests_calidad"]
+testpaths = ["tests_reglas", "tests_propiedades", "tests_calidad"]
 pythonpath = ["."]
 
 # Pruebas de mutación de las reglas: mutmut run
@@ -116,6 +117,7 @@ typing-modules = ["frappe.types.DF"]
 # Las pruebas llaman a las reglas con valores sueltos y miran por dentro de lo que prueban.
 "**/tests/*" = ["FBT003", "SLF001", "PLR0913", "BLE001", "C901"]
 "tests_reglas/*" = ["FBT003", "SLF001", "PLR0913"]
+"tests_propiedades/*" = ["SLF001"]
 
 [tool.ruff.format]
 quote-style = "double"
