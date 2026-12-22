@@ -1,0 +1,17 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: erpnext_dte_sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Language: es\n"
+
+# El contexto deja «Company» como está en el resto del sistema.
+msgctxt "Customer"
+msgid "Company"
+msgstr "Persona jurídica"
+
+msgctxt "Customer"
+msgid "Individual"
+msgstr "Persona natural"

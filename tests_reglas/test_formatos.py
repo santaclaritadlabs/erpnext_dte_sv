@@ -68,10 +68,47 @@ def test_documento_identificacion_segun_tipo():
 	assert f.error_documento_identificacion("03", "A" * 21) == f.MSG_OTRO_DOCUMENTO
 
 
-def test_tipo_documento_propuesto():
-	assert f.tipo_documento_propuesto("Company") == "36"
-	assert f.tipo_documento_propuesto("Individual") == "13"
-	assert f.tipo_documento_propuesto("Partnership") == "13"
+@pytest.mark.parametrize(
+	"persona,nrc,en_el_salvador,tipo",
+	[
+		(f.PERSONA_NATURAL, None, True, "13"),
+		(f.PERSONA_NATURAL, "1234567", True, "36"),
+		(f.PERSONA_JURIDICA, None, True, "36"),
+		(f.PERSONA_JURIDICA, "1234567", True, "36"),
+		(f.PERSONA_NATURAL, None, False, None),
+		(f.PERSONA_JURIDICA, "1234567", False, None),
+	],
+)
+def test_tipo_de_documento_que_espera_el_mh(persona, nrc, en_el_salvador, tipo):
+	assert f.tipo_de_documento(persona, nrc, en_el_salvador=en_el_salvador) == tipo
+
+
+def aviso_de_tipo(tipo, persona=f.PERSONA_NATURAL, nrc=None, en_el_salvador=True):
+	return f.aviso_tipo_de_documento(
+		{
+			"nombre": "Ana",
+			"tipo_de_persona": persona,
+			"nrc": nrc,
+			"en_el_salvador": en_el_salvador,
+			"tipo": tipo,
+		}
+	)
+
+
+def test_aviso_si_el_tipo_de_documento_no_es_el_que_espera_el_mh():
+	assert aviso_de_tipo("36") == (
+		"Ana es persona natural sin NRC: el MH espera DUI, no NIT (Normativa, Anexo II, campo 38). Puede guardar igual."
+	)
+	assert "natural con NRC: el MH espera NIT, no DUI" in aviso_de_tipo("13", nrc="1-2")
+	assert "jurídica: el MH espera NIT, no DUI" in aviso_de_tipo("13", f.PERSONA_JURIDICA)
+	assert "jurídica: el MH espera NIT, no otro documento" in aviso_de_tipo("03", f.PERSONA_JURIDICA)
+	assert aviso_de_tipo("13") is None
+	assert aviso_de_tipo("36", nrc="1-2") is None
+	assert aviso_de_tipo(None) is None
+	assert aviso_de_tipo("36", en_el_salvador=False) is None
+	for extranjero in ("02", "03", "37"):
+		assert aviso_de_tipo(extranjero) is None
+		assert aviso_de_tipo(extranjero, nrc="1-2") is None
 
 
 def test_solo_digitos():

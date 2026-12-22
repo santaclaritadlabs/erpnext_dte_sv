@@ -81,10 +81,33 @@ def test_plazos_de_medicamentos():
 	assert set(ri.MEDICAMENTOS) == {"21001", "21008", "46482", "46484", "46491", "47721"}
 
 
-def test_solo_la_factura_tiene_reglas():
-	assert ri.TIPOS == ("01",)
-	with pytest.raises(KeyError):
-		ri.plazos("03", d(2026, 1, 1), dt(2026, 1, 1), None)
+def test_momento_del_evento():
+	emision, despues = dt(2026, 12, 20, 9, 30), dt(2026, 12, 22, 8, 0)
+	assert ri.momento_del_evento("01", emision, despues) == despues
+	assert ri.momento_del_evento("03", emision, despues) == emision
+	assert ri.momento_del_evento("03", emision, dt(2026, 12, 20, 11, 0)) == dt(2026, 12, 20, 11, 0)
+
+
+def test_motivos_y_ayuda_de_cada_tipo():
+	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
+	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03"}
+	assert ri.error_solicitud("03", ri.OTRO, "x", []) == "Elige el motivo de la invalidación."
+
+
+def test_evento_de_un_credito_fiscal_lleva_el_nit_como_documento():
+	from tests_reglas.test_ccf import documento_ccf
+
+	evento = ri.evento(CODIGO, AHORA, rd._a_json(documento_ccf()), "SELLO" * 8, solicitud())
+	assert (evento["documento"]["tipoDocumento"], evento["documento"]["numDocumento"]) == (
+		"36",
+		"06140101901013",
+	)
+	assert ri.solicitante_propuesto({"nombre": "Sol", "nit": "06140101901013"}) == (
+		"Sol",
+		"36",
+		"06140101901013",
+	)
 
 
 # --- Cuándo se puede invalidar ---
@@ -112,7 +135,7 @@ def condiciones(**kw):
 		({"estado": estados.CONTINGENCIA, "invalidar_hasta": None}, None),
 		({"es_admin": False}, "Administrador DTE"),
 		({"puede_cancelar": False}, "Accounts Manager"),
-		({"tipo": "03"}, "solo invalida facturas"),
+		({"tipo": "07"}, "todavía no invalida comprobantes de retención"),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
 		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),
@@ -452,3 +475,14 @@ def test_situacion_con_el_reemplazo_en_borrador():
 
 def test_el_dte_invalidado_no_tiene_acciones():
 	assert acciones.del_dte(estados.INVALIDADO, es_administrador=True) == []
+
+
+def test_texto_de_plazos():
+	assert ri.texto_de_plazos("01") == (
+		"motivos 1, 2, 3; fecha del evento hasta 3 meses después de la emisión; transmisión hasta 3 meses después del sello, "
+		"a las 23:59:59; 24 meses si la actividad del emisor en el DTE es 21001, 21008, 46482, 46484, 46491, 47721"
+	)
+	assert ri.texto_de_plazos("03") == (
+		"motivos 1, 2; fecha del evento: la de emisión del DTE; transmisión hasta el día hábil número 10 del mes siguiente al "
+		"del sello, a las 23:59:59"
+	)

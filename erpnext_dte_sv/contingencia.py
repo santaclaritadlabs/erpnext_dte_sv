@@ -285,7 +285,7 @@ def reintentar(nombre):
 def _a_contingencia(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
 	if dte.tipo_dte not in rc.ADMITEN:
-		# shortcut: hoy solo se emite la factura (01), que admite contingencia; los demás tipos aún no se emiten.
+		# shortcut: todos los tipos que emite esta versión admiten contingencia; falta decidir qué hace el que no la admita.
 		return
 	cont = iniciar(
 		dte.empresa,

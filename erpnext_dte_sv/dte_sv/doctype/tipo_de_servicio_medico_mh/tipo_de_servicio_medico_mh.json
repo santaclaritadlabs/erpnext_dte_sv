@@ -1,0 +1,81 @@
+{
+ "actions": [],
+ "autoname": "prompt",
+ "creation": "2026-12-22 12:00:00.000000",
+ "description": "Catálogo CAT-010 del MH. Solo lo actualiza la app.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "codigo",
+  "nombre",
+  "titulo",
+  "vigente",
+  "version_catalogo"
+ ],
+ "fields": [
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Código",
+   "read_only": 1
+  },
+  {
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Nombre",
+   "length": 200,
+   "read_only": 1
+  },
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Título",
+   "length": 220,
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "description": "Las listas solo ofrecen los valores vigentes.",
+   "fieldname": "vigente",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Vigente",
+   "read_only": 1
+  },
+  {
+   "fieldname": "version_catalogo",
+   "fieldtype": "Data",
+   "label": "Versión del catálogo",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Tipo de servicio medico MH",
+ "naming_rule": "Set by user",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "Desk User"
+  },
+  {
+   "read": 1,
+   "role": "System Manager"
+  }
+ ],
+ "read_only": 1,
+ "show_title_field_in_link": 1,
+ "sort_field": "codigo",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "titulo"
+}

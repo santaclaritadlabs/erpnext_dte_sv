@@ -25,6 +25,7 @@ from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	PruebaFactura,
+	datos_mh,
 	factura,
 	mensaje,
 )
@@ -394,7 +395,7 @@ class TestAlValidar(PruebaFactura):
 		try:
 			si = factura(rate=113, qty=1)
 			si.insert()
-			fila = [t for t in si.taxes if t.description == retencion.ROTULO_RETENCION]
+			fila = [t for t in si.taxes if t.description == retencion.RETENCION]
 			self.assertEqual(len(fila), 1)
 			self.assertEqual(rd.r(rd.Decimal(str(fila[0].tax_amount))), rd.Decimal("-1.00"))
 			self.assertEqual(si.grand_total, 112)
@@ -618,6 +619,38 @@ class TestPreciosSinIva(PruebaFactura):
 				documento = rd.leer(frappe.db.get_value("DTE", {"documento": si.name}, "documento_validado"))
 				self.assertEqual(documento["resumen"]["totalPagar"], rd.Decimal(str(si.grand_total)))
 				self.assertEqual(len(documento["cuerpoDocumento"]), lineas)
+				frappe.db.rollback()
+
+	def test_descuento_sobre_el_neto_con_una_linea_exenta(self):
+		"""El descuento de la factura sobre el neto baja cada línea en la misma proporción de su precio sin IVA."""
+		for incluido in (0, 1):
+			with self.subTest(iva_incluido=incluido):
+				exenta = frappe.get_doc(
+					{
+						"doctype": "Item Tax Template",
+						"title": "Venta exenta de prueba",
+						"company": EMPRESA,
+						"taxes": [{"tax_type": datos_mh(), "tax_rate": 0}],
+					}
+				).insert()
+				si = factura(rate=113, qty=1)
+				si.append(
+					"items", {**frappe.copy_doc(si.items[0]).as_dict(), "item_tax_template": exenta.name}
+				)
+				si.items[1].rate = 50
+				si.taxes[0].included_in_print_rate = incluido
+				si.disable_rounded_total = 1
+				si.apply_discount_on, si.discount_amount = "Net Total", 15
+				si.contact_email = "cliente@example.com"
+				si.insert()
+				si.submit()
+				copia = frappe.db.get_value("DTE", {"documento": si.name}, "documento_validado")
+				resumen = rd.leer(copia)["resumen"]
+				self.assertEqual(resumen["totalPagar"], rd.Decimal(str(si.grand_total)))
+				self.assertEqual(
+					resumen["totalExenta"] - resumen["descuExenta"],
+					rd.r(rd.Decimal(str(si.items[1].net_amount))),
+				)
 				frappe.db.rollback()
 
 

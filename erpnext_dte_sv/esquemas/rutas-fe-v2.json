@@ -65,5 +65,6 @@
  "resumen.pagos.montoPago": "Monto del pago",
  "resumen.pagos.referencia": "Referencia del pago",
  "resumen.pagos.plazo": "Plazo del crédito",
- "resumen.pagos.periodo": "Días de crédito (fecha de vencimiento)"
+ "resumen.pagos.periodo": "Días de crédito (fecha de vencimiento)",
+ "otrosDocumentos": "Documentos asociados"
 }

@@ -6,12 +6,30 @@ frappe.ui.form.on("Customer", {
 			frm.toggle_display("dte_seccion", tipos.length > 0);
 		});
 	},
-	onload(frm) {
-		if (frm.is_new()) frm.trigger("customer_type");
+	refresh(frm) {
+		delete frm.__dte_propuesto; // el formulario se reutiliza entre clientes
+		dte_documento_del_cliente(frm);
 	},
-	customer_type(frm) {
-		// Valor propuesto, el mismo de erpnext_dte_sv.reglas.formatos.tipo_documento_propuesto.
-		if (!frm.fields_dict.dte_tipo_documento_identificacion || !frm.is_new()) return;
-		frm.set_value("dte_tipo_documento_identificacion", frm.doc.customer_type === "Company" ? "36" : "13");
-	},
+	customer_type: (frm) => dte_documento_del_cliente(frm),
+	dte_nrc: (frm) => dte_documento_del_cliente(frm),
+	customer_primary_address: (frm) => dte_documento_del_cliente(frm),
+	dte_tipo_documento_identificacion: (frm) => dte_documento_del_cliente(frm),
 });
+
+// El tipo de documento que propone el servidor (reglas/formatos.py) y su advertencia, que no impide guardar.
+async function dte_documento_del_cliente(frm) {
+	const campo = "dte_tipo_documento_identificacion";
+	if (!frm.fields_dict[campo]) return;
+	const r = await frappe.xcall("erpnext_dte_sv.eventos.documento_del_cliente", { cliente: frm.doc });
+	const anterior = frm.__dte_propuesto;
+	frm.__dte_propuesto = r.propuesto;
+	// Se propone en un cliente nuevo y cuando cambia la propuesta, solo si nadie eligió otro tipo a mano.
+	const sin_tocar = !frm.doc[campo] || frm.doc[campo] === anterior;
+	const cambio = anterior === undefined ? frm.is_new() : anterior !== r.propuesto;
+	if (r.propuesto && cambio && sin_tocar && frm.doc[campo] !== r.propuesto) {
+		return frm.set_value(campo, r.propuesto); // vuelve a pasar por aquí, con la advertencia al día
+	}
+	frm.set_df_property(campo, "description", r.advertencia
+		? `<span class="text-warning">${r.advertencia}</span>`
+		: __("El número va en el campo de identificación fiscal (Tax ID) del cliente."));
+}

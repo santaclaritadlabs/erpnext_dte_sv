@@ -5,7 +5,7 @@ from frappe.model.rename_doc import rename_doc
 from frappe.utils import escape_html, get_link_to_form, getdate
 
 from erpnext_dte_sv import datos, emision, emision_validar, lectura, retencion
-from erpnext_dte_sv.reglas import clientes, factura, formatos
+from erpnext_dte_sv.reglas import asociados, clientes, factura, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -57,8 +57,7 @@ def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=F
 
 
 def validar_cliente(doc, method=None):
-	if doc.is_new() and not doc.get("dte_tipo_documento_identificacion"):
-		doc.dte_tipo_documento_identificacion = formatos.tipo_documento_propuesto(doc.customer_type)
+	_proponer_tipo_de_documento(doc)
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(
 		formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id)
@@ -70,6 +69,42 @@ def validar_cliente(doc, method=None):
 				tipo, escape_html(doc.tax_id), _clientes_con_el_documento(doc.name, tipo, doc.tax_id)
 			)
 		)
+
+
+def _proponer_tipo_de_documento(doc):
+	"""Al crear el cliente sin tipo de documento, y al cambiar su tipo de persona o su NRC si el tipo que tiene era el
+	propuesto: uno que eligió una persona no se cambia."""
+	campo, en_el_salvador = "dte_tipo_documento_identificacion", datos.cliente_en_el_salvador(doc)
+	propuesto = formatos.tipo_de_documento(
+		doc.customer_type, doc.get("dte_nrc"), en_el_salvador=en_el_salvador
+	)
+	antes = doc.get_doc_before_save()
+	if not antes:
+		doc.set(campo, doc.get(campo) or propuesto)
+		return
+	anterior = formatos.tipo_de_documento(
+		antes.customer_type, antes.get("dte_nrc"), en_el_salvador=en_el_salvador
+	)
+	if propuesto != anterior and doc.get(campo) == antes.get(campo) == anterior:
+		# Con el número que ya tiene, el tipo nuevo puede no ser válido: entonces se queda el anterior, con su advertencia.
+		if not formatos.error_documento_identificacion(propuesto, doc.tax_id):
+			doc.set(campo, propuesto)
+
+
+@frappe.whitelist()
+def documento_del_cliente(cliente):
+	"""Para el formulario del cliente, sin guardar: el tipo de documento que se propone y la advertencia del elegido."""
+	doc = frappe.get_doc(frappe.parse_json(cliente))
+	frappe.has_permission(
+		"Customer", "create" if doc.is_new() else "read", None if doc.is_new() else doc.name, throw=True
+	)
+	p = datos.persona(doc)
+	return {
+		"propuesto": formatos.tipo_de_documento(
+			p["tipo_de_persona"], p["nrc"], en_el_salvador=p["en_el_salvador"]
+		),
+		"advertencia": formatos.aviso_tipo_de_documento(p),
+	}
 
 
 def _clientes_con_el_documento(cliente, tipo, numero):
@@ -189,6 +224,9 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 			getdate(posting_date), due_date and getdate(due_date)
 		),
 		"punto_de_venta_fijo": bool(del_perfil),
+		"documentos_asociados": asociados.opciones(
+			frappe.db.get_value("Company", company, "dte_actividad_economica")
+		),
 	}
 
 
@@ -200,6 +238,10 @@ def validar_documento(doc, method=None):
 			doc.set(campo, None)
 	if not datos.aplica(doc):
 		return
+	if doc.customer and doc.has_value_changed("customer"):
+		datos.aviso(
+			formatos.aviso_tipo_de_documento(datos.persona(frappe.get_cached_doc("Customer", doc.customer)))
+		)
 	habilitados = datos.habilitados(doc.company, doc.doctype, datos.condicion(doc))
 	propuestos = _propuestos(
 		habilitados,
@@ -212,7 +254,7 @@ def validar_documento(doc, method=None):
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	retencion.poner_retencion(doc)
+	retencion.poner_filas(doc)
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))

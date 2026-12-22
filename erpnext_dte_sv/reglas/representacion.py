@@ -4,12 +4,13 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
 TRANSMISIONES = {1: "Transmisión normal", 2: "Transmisión por contingencia"}  # CAT-004
 PLAZOS = {"01": "Días", "02": "Meses", "03": "Años"}  # CAT-018
-TIPOS_DTE = {"01": "Factura"}
+TIPOS_DTE = {FACTURA: "Factura", CREDITO_FISCAL: "Comprobante de crédito fiscal"}
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -25,7 +26,14 @@ def url_consulta(ident):
 
 
 def codigo_y_nombre(codigo, nombre):
+	"""Para el Evento de Invalidación; un DTE muestra solo el nombre."""
 	return f"{codigo} · {nombre}" if nombre else str(codigo)
+
+
+def solo_nombre(codigo, nombre):
+	"""En un DTE los códigos de catálogo son opcionales (Anexo II, letra C): va el nombre, y el código solo si el catálogo no lo
+	tiene."""
+	return nombre or str(codigo)
 
 
 def fecha_dmy(iso):
@@ -95,10 +103,11 @@ def resumen(r):
 		filas.append((t["descripcion"], _monto(t["valor"])))
 	if con_dato(r.get("totalNoGravado")):
 		filas.append(("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])))
-	filas += [
-		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
-		("IVA 13% (incluido en ventas gravadas)", _monto(r["totalIva"])),
-	]
+	filas.append(("Monto total de la operación", _monto(r["montoTotalOperacion"])))
+	if "totalIva" in r:
+		filas.append(("IVA 13% (incluido en ventas gravadas)", _monto(r["totalIva"])))
+	if con_dato(r.get("ivaPerci")):
+		filas.append(("IVA percibido", "+" + _monto(r["ivaPerci"])))
 	if con_dato(r.get("ivaRete")):
 		filas.append(("IVA retenido", _negativo(r["ivaRete"])))
 	return filas
@@ -109,10 +118,10 @@ def pagos(r, nombres):
 	for p in r.get("pagos") or []:
 		plazo = GUION
 		if p.get("plazo"):
-			plazo = f"{codigo_y_nombre(p['plazo'], PLAZOS.get(p['plazo']))} · {p.get('periodo')}"
+			plazo = f"{p.get('periodo')} {solo_nombre(p['plazo'], PLAZOS.get(p['plazo'])).lower()}"
 		filas.append(
 			{
-				"forma": codigo_y_nombre(p["codigo"], nombres("forma_pago", p["codigo"]))
+				"forma": solo_nombre(p["codigo"], nombres("forma_pago", p["codigo"]))
 				if p.get("codigo")
 				else GUION,
 				"monto": _monto(p["montoPago"]),
@@ -139,7 +148,7 @@ def item(i, nombres):
 	return {
 		"n": i["numItem"],
 		"cantidad": rd.cifra(i["cantidad"]),
-		"unidad": codigo_y_nombre(i["uniMedida"], nombres("unidad", str(i["uniMedida"]))),
+		"unidad": solo_nombre(i["uniMedida"], nombres("unidad", str(i["uniMedida"]))),
 		"codigo": i.get("codigo") or GUION,
 		"descripcion": i["descripcion"],
 		"precio": rd.cifra(i["precioUni"], 2),
@@ -156,52 +165,92 @@ def iniciales(nombre):
 	return "".join(p[0] for p in palabras[:2]) or nombre[:2].upper()
 
 
+def _receptor(rec, nombres):
+	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo."""
+	if "nit" in rec:
+		filas = [("NIT", rec["nit"], False)]
+	else:
+		tipo, numero = rec.get("tipoDocumento"), rec.get("numDocumento")
+		filas = [
+			(
+				"Tipo de documento de identificación",
+				solo_nombre(tipo, nombres("documento", tipo)) if tipo else GUION,
+				False,
+			),
+			("Número de documento de identificación", documento_del_receptor(tipo, numero), False),
+		]
+	if con_dato(rec.get("nrc")):
+		filas.append(("NRC", rec["nrc"], False))
+	if "nit" in rec:
+		filas.append(("Actividad económica", rec["descActividad"], True))
+	if con_dato(rec.get("telefono")):
+		filas.append(("Teléfono", rec["telefono"], False))
+	if con_dato(rec.get("correo")):
+		filas.append(("Correo electrónico", rec["correo"], True))
+	if rec.get("direccion"):
+		filas.append(("Dirección", direccion(rec["direccion"], nombres), True))
+	return [("Nombre", rec["nombre"], False), *filas]
+
+
+def documentos_asociados(otros, nombres):
+	"""Las subtablas de «Otros documentos asociados», una por tipo de documento y solo las que tienen filas: la de emisor y
+	receptor va primero y sin título (ESP-010, «Documentos asociados»)."""
+	otros = otros or []
+	documentos = [
+		(
+			solo_nombre(o["codDocAsociado"], nombres("documento_asociado", str(o["codDocAsociado"]))),
+			o["descDocumento"],
+			o["detalleDocumento"],
+		)
+		for o in otros
+		if not o["medico"]
+	]
+	medicos = [
+		(
+			m["nombre"],
+			m["nit"] or m["docIdentificacion"],
+			solo_nombre(m["tipoServicio"], nombres("servicio_medico", str(m["tipoServicio"]))),
+		)
+		for m in (o["medico"] for o in otros)
+		if m
+	]
+	subtablas = (
+		(
+			None,
+			(
+				"Documento asociado",
+				"Identificación del documento asociado",
+				"Descripción de documento asociado",
+			),
+			documentos,
+		),
+		(
+			"Servicios médicos",
+			("Nombre del médico", "NIT o documento de identificación del médico", "Servicio realizado"),
+			medicos,
+		),
+	)
+	return [{"titulo": t, "columnas": c, "filas": f} for t, c, f in subtablas if f]
+
+
 def modelo(archivo_dte, nombres):
 	"""archivo_dte: el Archivo DTE (JSON + firmaElectronica + selloRecibido). nombres(catalogo, codigo) → nombre."""
-	ident, em, rec, r = (
-		archivo_dte["identificacion"],
-		archivo_dte["emisor"],
-		archivo_dte["receptor"],
-		archivo_dte["resumen"],
-	)
+	ident, em, r = archivo_dte["identificacion"], archivo_dte["emisor"], archivo_dte["resumen"]
 	est_mh, pdv_mh = codigos_mh(ident["numeroControl"])
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
-	receptor = [
-		("Nombre", rec["nombre"], False),
-		(
-			"Tipo de documento de identificación",
-			codigo_y_nombre(rec["tipoDocumento"], nombres("documento", rec["tipoDocumento"]))
-			if rec.get("tipoDocumento")
-			else GUION,
-			False,
-		),
-		(
-			"Número de documento de identificación",
-			documento_del_receptor(rec.get("tipoDocumento"), rec.get("numDocumento")),
-			False,
-		),
-	]
-	if con_dato(rec.get("nrc")):
-		receptor.append(("NRC", rec["nrc"], False))
-	if con_dato(rec.get("telefono")):
-		receptor.append(("Teléfono", rec["telefono"], False))
-	if con_dato(rec.get("correo")):
-		receptor.append(("Correo electrónico", rec["correo"], True))
-	if rec.get("direccion"):
-		receptor.append(("Dirección", direccion(rec["direccion"], nombres), True))
 	return {
 		"prueba": ident["ambiente"] == "00",
-		"tipo": codigo_y_nombre(ident["tipoDte"], TIPOS_DTE.get(ident["tipoDte"])),
+		"tipo": solo_nombre(ident["tipoDte"], TIPOS_DTE.get(ident["tipoDte"])),
 		"codigo": ident["codigoGeneracion"],
 		"numero_control": ident["numeroControl"],
 		"sello": archivo_dte["selloRecibido"] or GUION,  # sin sello en contingencia (Anexo II: guion)
 		"identificacion": [
 			("Fecha de generación", fecha_dmy(ident["fecEmi"])),
 			("Hora de generación", ident["horEmi"]),
-			("Modelo de facturación", codigo_y_nombre(ident["tipoModelo"], MODELOS.get(ident["tipoModelo"]))),
+			("Modelo de facturación", solo_nombre(ident["tipoModelo"], MODELOS.get(ident["tipoModelo"]))),
 			(
 				"Tipo de transmisión",
-				codigo_y_nombre(ident["tipoOperacion"], TRANSMISIONES.get(ident["tipoOperacion"])),
+				solo_nombre(ident["tipoOperacion"], TRANSMISIONES.get(ident["tipoOperacion"])),
 			),
 			("Tipo de moneda", ident["tipoMoneda"]),
 			("Versión", str(ident["version"])),
@@ -212,19 +261,18 @@ def modelo(archivo_dte, nombres):
 			"iniciales": iniciales(em.get("nombreComercial") or em["nombre"]),
 			"nit": em["nit"],
 			"nrc": em["nrc"] if con_dato(em.get("nrc")) else None,
-			"actividad": codigo_y_nombre(em["codActividad"], em["descActividad"]),
+			"actividad": em["descActividad"],
 			"direccion": direccion(em["direccion"], nombres),
 			"telefono": em["telefono"],
 			"correo": em["correo"],
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
-		"receptor": receptor,
+		"receptor": _receptor(archivo_dte["receptor"], nombres),
+		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"items": [item(i, nombres) for i in archivo_dte["cuerpoDocumento"]],
 		"cargos": any(con_dato(i.get("noGravado")) for i in archivo_dte["cuerpoDocumento"]),
-		"condicion": codigo_y_nombre(
-			r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))
-		),
+		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
 		"letras": r["totalLetras"],

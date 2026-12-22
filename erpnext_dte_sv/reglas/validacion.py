@@ -11,13 +11,19 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.configuracion import FACTURA
-from erpnext_dte_sv.reglas.documento import CONTADO, CREDITO, DOS, OTRO, TASA_IVA
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA
+from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
-ESQUEMAS = {FACTURA: "fe-f-v2.json"}  # el esquema del MH de cada tipo de DTE
-ETIQUETAS = json.loads((CARPETA / "rutas-fe-v2.json").read_text(encoding="utf-8"))
+# El esquema del MH de cada tipo de DTE.
+ESQUEMAS = {FACTURA: "fe-f-v2.json", CREDITO_FISCAL: "fe-ccf-v4.json"}
+# El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
+ETIQUETAS = {
+	ruta: nombre
+	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json")
+	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
+}
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -115,10 +121,40 @@ def _revisar_lineas(documento, catalogos):
 		venta = c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"]
 		if not _cerca(c["cantidad"] * c["precioUni"] - c["montoDescu"], venta):
 			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da la venta de la línea"))
+	return p
+
+
+def _revisar_iva_incluido(documento, catalogos):
+	"""El IVA de la factura: dentro del precio, en ivaItem de cada línea y en totalIva."""
+	p = []
+	for i, c in enumerate(documento["cuerpoDocumento"]):
+		base = f"cuerpoDocumento.{i}"
 		if not _cerca(c["ivaItem"], c["ventaGravada"] * TASA_IVA / (100 + TASA_IVA)):
 			p.append((f"{base}.ivaItem", "el IVA de la línea no es el 13 % incluido en la venta gravada"))
 		if c["ventaGravada"] == 0 and c["ivaItem"] != 0:
 			p.append((f"{base}.ivaItem", "una venta exenta o no sujeta no lleva IVA"))
+	r = documento["resumen"]
+	iva = sum(c["ivaItem"] for c in documento["cuerpoDocumento"]) - r["descuGravada"] * TASA_IVA / (
+		100 + TASA_IVA
+	)
+	if not _cerca(r["totalIva"], iva):
+		p.append(("resumen.totalIva", "no es el IVA de las líneas menos el del descuento de la factura"))
+	return p
+
+
+def _revisar_iva_aparte(documento, catalogos):
+	"""El IVA del crédito fiscal: fuera del precio, en resumen.tributos, y el tributo 20 en cada línea gravada."""
+	p = [
+		(f"cuerpoDocumento.{i}.tributos", "solo una línea gravada lleva el tributo 20, y siempre lo lleva")
+		for i, c in enumerate(documento["cuerpoDocumento"])
+		if (c["tributos"] == [TRIBUTO_IVA]) != (c["ventaGravada"] > 0)
+	]
+	r = documento["resumen"]
+	iva = sum(t["valor"] for t in r["tributos"] or [])
+	if not _cerca(iva, (r["totalGravada"] - r["descuGravada"]) * TASA_IVA / 100):
+		p.append(("resumen.tributos", "el IVA no es el 13 % de las ventas gravadas menos su descuento"))
+	if not _cerca(r["montoTotalOperacion"], r["subTotal"] + iva):
+		p.append(("resumen.montoTotalOperacion", "no es el subtotal más el IVA"))
 	return p
 
 
@@ -130,7 +166,6 @@ def _revisar_totales(documento, catalogos):
 		return sum(c[campo] for c in cuerpo)
 
 	globales = r["descuNoSuj"] + r["descuExenta"] + r["descuGravada"]
-	iva = suma("ivaItem") - r["descuGravada"] * TASA_IVA / (100 + TASA_IVA)
 	return [
 		(f"resumen.{campo}", problema)
 		for campo, calculado, problema in (
@@ -152,11 +187,10 @@ def _revisar_totales(documento, catalogos):
 				r["subTotalVentas"] - globales,
 				"no es la suma de las ventas menos los descuentos de la factura",
 			),
-			("totalIva", iva, "no es el IVA de las líneas menos el del descuento de la factura"),
 			(
 				"totalPagar",
-				r["montoTotalOperacion"] - r["ivaRete"],
-				"no es el monto total menos el IVA retenido",
+				r["montoTotalOperacion"] + r.get("ivaPerci", CERO) - r["ivaRete"],
+				"no es el monto total más el IVA percibido menos el IVA retenido",
 			),
 		)
 		if not _cerca(r[campo], calculado)
@@ -192,15 +226,10 @@ def _revisar_identificacion_del_cliente(documento, catalogos):
 
 
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
+COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
-	FACTURA: (
-		_revisar_textos,
-		_revisar_emisor_y_receptor,
-		_revisar_lineas,
-		_revisar_totales,
-		_revisar_pagos,
-		_revisar_identificacion_del_cliente,
-	),
+	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
+	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
 }
 
 
