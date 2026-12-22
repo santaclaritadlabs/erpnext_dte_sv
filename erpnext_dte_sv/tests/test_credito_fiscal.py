@@ -116,6 +116,25 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[0]["documento"]))
 		self.assertEqual((firmado["resumen"]["ivaPerci"], firmado["resumen"]["totalPagar"]), (2, 228))
 
+	def test_aviso_de_un_articulo_de_bienes_y_servicios(self):
+		self.cuenta("cuenta_iva_percibido", "Liability")
+		frappe.db.set_value("Emisor DTE", EMPRESA, "gran_contribuyente", 1)
+		si = self.borrador()
+		articulo = si.items[0].item_code
+		self.addCleanup(frappe.db.set_value, "Item", articulo, "dte_tipo_item", "1")
+		frappe.db.set_value("Item", articulo, "dte_tipo_item", "3")
+
+		def avisado():
+			return "DTE-CCF-04" in str(frappe.local.message_log)
+
+		frappe.clear_messages()
+		si.insert()
+		self.assertTrue(avisado())  # y se guardó
+		self.assertFalse([t for t in si.taxes if t.description == retencion.PERCEPCION])
+		frappe.clear_messages()
+		si.submit()
+		self.assertFalse(avisado())  # ya validada, la línea no se puede dividir
+
 	def test_percepcion_sin_cuenta_avisa_al_tecnico(self):
 		frappe.db.set_value("Emisor DTE", EMPRESA, "gran_contribuyente", 1)
 		with self.assertRaises(frappe.ValidationError) as cm:

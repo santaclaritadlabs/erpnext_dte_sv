@@ -439,6 +439,7 @@ def validar_documento(doc, method=None):
 		doc.set(campo, doc.get(campo) or propuestos[campo])
 	if not datos.es_compra(doc):
 		retencion.poner_filas(doc)
+		retencion.avisar_ambos(doc)
 	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
 		datos.aviso(lectura.aviso_de_renta(doc))
 	if sin_condicion:
