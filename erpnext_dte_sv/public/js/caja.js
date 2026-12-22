@@ -14,8 +14,8 @@ erpnext_dte_sv.seccion_caja = async function (frm) {
 			"blue", true);
 	}
 	if (s.por_que_no && !s.corregida_por) frm.dashboard.add_comment(caja_esc(s.por_que_no), "orange", true);
+	if (s.en_cierre) frm.page.clear_secondary_action(); // ERPNext no deja cancelar una venta que ya está en un cierre
 	if (!s.boton) return;
-	frm.page.clear_secondary_action(); // ERPNext no deja cancelar una venta que ya está en un cierre
 	frm.add_custom_button(s.boton, () => erpnext_dte_sv.cuadro_corregir_caja(frm));
 };
 
@@ -26,7 +26,8 @@ erpnext_dte_sv.cuadro_corregir_caja = async function (frm) {
 		.map(([dt, n]) => `<a href="${frappe.utils.get_form_link(dt, n)}" target="_blank">${caja_esc(n)}</a>`).join(" · ");
 	const codigo = d.conserva ? __("La venta corregida conserva el código, el número de control y la fecha de su DTE.") :
 		__("La venta corregida llevará un DTE nuevo, con la fecha de hoy.");
-	const cuadro = new frappe.ui.Dialog({
+	let cuadro = null; // Frappe llama al onchange de «cliente» mientras arma el cuadro
+	cuadro = new frappe.ui.Dialog({
 		title: d.titulo,
 		size: "large",
 		fields: [
@@ -38,7 +39,7 @@ erpnext_dte_sv.cuadro_corregir_caja = async function (frm) {
 				default: d.turnos[0].value, description: __("Solo aparecen las cajas con el turno abierto hoy.") },
 			{ fieldtype: "Section Break", label: __("Datos de la venta") },
 			{ fieldname: "cliente", fieldtype: "Link", options: "Customer", label: __("Cliente"), reqd: 1, default: d.cliente,
-				onchange: () => cuadro.get_value("cliente") !== d.cliente && cuadro.set_value("direccion", "") },
+				onchange: () => cuadro && cuadro.get_value("cliente") !== d.cliente && cuadro.set_value("direccion", "") },
 			{ fieldname: "direccion", fieldtype: "Link", options: "Address", label: __("Dirección"), default: d.direccion,
 				get_query: () => ({ query: "frappe.contacts.doctype.address.address.address_query",
 					filters: { link_doctype: "Customer", link_name: cuadro.get_value("cliente") } }) },
