@@ -11,7 +11,7 @@ from erpnext_dte_sv import conservacion
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import asociados, ccf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, NOTAS
+from erpnext_dte_sv.reglas.configuracion import NOTAS
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -310,7 +310,7 @@ def _quien_retiene(inv):
 		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen["ivaPerci"] > 0}
 	return {
 		"agente_retencion": cliente_retiene(inv),
-		"percibe": inv.dte_tipo_dte == CREDITO_FISCAL and empresa_percibe(inv),
+		"percibe": empresa_percibe(inv),  # la factura (FE) no la lleva: fe.calcular no la usa
 	}
 
 
