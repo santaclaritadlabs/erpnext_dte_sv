@@ -232,11 +232,6 @@ def error_original(o):
 			f"La factura {factura} es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el crédito "
 			"fiscal, o invalida esa nota."
 		)
-	if o["tipo"] == EXPORTACION:
-		return _nota_02(
-			f"La factura {factura} es una factura de exportación, y esta versión del conector todavía no emite su retorno. "
-			"Documéntalo desde el Sitio de Emisores del MH."
-		)
 	if o["tipo"] == RETORNO:
 		return _nota_02(
 			f"La factura {factura} es un retorno, que no se ajusta. Si está mal, invalida ese retorno."
