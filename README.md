@@ -2,11 +2,13 @@
 
 App de Frappe que conecta ERPNext con el Sistema de Transmisión de Documentos Tributarios Electrónicos (DTE) del Ministerio de Hacienda de El Salvador.
 
-La documentación técnica está en [`docs/`](docs/index.html) y se publica con GitHub Pages.
+Desarrollado por [Santa Clarita Digital Labs](https://santaclaritadlabs.com).
+
+La documentación técnica se lee en [santaclaritadlabs.github.io/erpnext_dte_sv](https://santaclaritadlabs.github.io/erpnext_dte_sv/).
 
 ## Estado
 
-Está construida la parte de [app y configuración del emisor](docs/specs/app-y-configuracion.html): catálogos del MH, emisor por empresa, establecimientos, puntos de venta, correlativo del número de control y campos agregados a ERPNext. Todavía no firma ni transmite. El avance por requisito está en la [matriz de trazabilidad](docs/trazabilidad.html#avance).
+Está construida la parte de [app y configuración del emisor](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/app-y-configuracion.html): catálogos del MH, emisor por empresa, establecimientos, puntos de venta, correlativo del número de control y campos agregados a ERPNext. Todavía no firma ni transmite. El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
 
 Versiones soportadas: ERPNext y Frappe v16.
 
@@ -18,7 +20,7 @@ bench get-app https://github.com/santaclaritadlabs/erpnext_dte_sv --branch main
 bench --site <sitio> install-app erpnext_dte_sv
 ```
 
-La configuración paso a paso está en [Instalación y conexión](docs/05-configuracion-erpnext/instalacion.html).
+La configuración paso a paso está en [Instalación y conexión](https://santaclaritadlabs.github.io/erpnext_dte_sv/05-configuracion-erpnext/instalacion.html).
 
 ## Catálogos del MH
 
@@ -46,6 +48,14 @@ Las pruebas de integración, incluidas las de compatibilidad con ERPNext (CMP-01
 bench --site <sitio-de-pruebas> set-config allow_tests true
 bench --site <sitio-de-pruebas> run-tests --app erpnext_dte_sv
 ```
+
+## Autoría
+
+Este conector lo desarrolla [Santa Clarita Digital Labs](https://santaclaritadlabs.com), un estudio digital de Santa Tecla, El Salvador.
+
+Ayudamos a pequeños negocios a que sus clientes los encuentren, entiendan lo que ofrecen y puedan contactarlos. Escuchamos antes de proponer, y proponemos solo lo que cada negocio pueda mantener.
+
+¿Tienes un negocio y quieres que te encuentren? La primera conversación es sin costo: [cuéntanos tu caso](https://santaclaritadlabs.com/contacto).
 
 ## Licencia
 
