@@ -264,9 +264,9 @@ def test_item():
 		"113.00",
 		"0.00",
 	)
-	assert it["no_gravado"] is None
+	assert it["extras"] == []
 	assert rg.item({**i, "codigo": None, "noGravado": 2}, nombres)["codigo"] == rg.GUION
-	assert rg.item({**i, "noGravado": 2}, nombres)["no_gravado"] == "2.00"
+	assert rg.item({**i, "noGravado": 2}, nombres, ["noGravado"])["extras"] == ["2.00"]
 
 
 def test_iniciales():
@@ -310,9 +310,39 @@ def test_modelo():
 	assert dict(m["identificacion"])["Tipo de transmisión"] == "Transmisión normal"
 	assert dict(m["identificacion"])["Fecha de generación"] == "18/12/2026"
 	assert m["condicion"] == "Contado"
-	assert (m["total"], m["letras"], m["cargos"]) == ("113.00", "CIENTO TRECE 00/100 USD", False)
+	assert (m["total"], m["letras"], m["extras"]) == ("113.00", "CIENTO TRECE 00/100 USD", [])
 	assert m["url"].endswith("fechaEmi=2026-12-18")
 	assert len(m["items"]) == 1
+
+
+def test_modelo_de_una_nota():
+	from tests_reglas.test_notas import CODIGO, nota
+
+	lineas = [l(-40, cantidad=-2, precio=20), l(-10, cantidad=-1, precio=10, tipo=2)]
+	a = {**rd._a_json(nota(lineas, agente_retencion=True, percibe=True)), "selloRecibido": "SELLO"}
+	m = rg.modelo(a, nombres)
+	assert (m["tipo"], m["condicion"], m["pagos"]) == ("Nota de crédito", "A crédito", [])
+	assert m["relacionados"] == [("Comprobante de crédito fiscal", CODIGO, "18/12/2026")]
+	assert m["admite_asociados"] is False
+	assert ("Actividad económica", "Programación informática", True) in m["receptor"]
+	assert [i["descuento"] for i in m["items"]] == ["0.00", "0.00"]
+	assert m["extras"] == ["IVA percibido", "IVA retenido"]
+	assert [i["extras"] for i in m["items"]] == [["0.40", "0.40"], ["0.00", "0.10"]]
+	assert m["resumen"] == [
+		("Total de operaciones no sujetas", "0.00"),
+		("Total de operaciones exentas", "0.00"),
+		("Total de operaciones gravadas", "50.00"),
+		("Suma de operaciones", "50.00"),
+		("Total de descuentos (informativo, ya restados)", "0.00"),
+		("Impuesto al Valor Agregado 13%", "6.50"),
+		("Monto total de la operación", "56.50"),
+		("Total IVA percibido", "+0.40"),
+		("Total IVA retenido", "−0.50"),
+	]
+	desconocido = {"tipoDocumento": "99", "numeroDocumento": "N", "fechaEmision": "2026-12-18"}
+	assert rg.documentos_relacionados([desconocido]) == [("99", "N", "18/12/2026")]
+	factura = rg.modelo(archivo_dte(), nombres)
+	assert (factura["relacionados"], factura["admite_asociados"]) == ([], True)
 
 
 def test_modelo_receptor_minimo_y_produccion():

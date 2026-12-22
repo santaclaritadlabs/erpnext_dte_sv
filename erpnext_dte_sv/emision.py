@@ -37,7 +37,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas import factura, notas
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, titulo
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
@@ -104,6 +104,7 @@ SITUACIONES = {
 	"DTE-LLAVE-01": "En espera: la llave externa que protege las credenciales no está disponible.",
 	"DTE-LLAVE-02": "En espera: falta aceptar el riesgo de guardar las credenciales sin protección adicional.",
 	"DTE-LLAVE-03": "En espera: la llave externa que protege las credenciales no está disponible.",
+	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. La nota saldrá sola.",
 }
 
 
@@ -118,7 +119,7 @@ def _situacion_de_espera(codigo):
 def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 	"""Queda Pendiente con el código de la causa en «Motivo de espera»; avisa una vez por causa."""
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA):
+	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, notas.ORIGINAL_RECHAZADO):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -225,6 +226,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 			"envios",
 			"tipo_dte",
 			"documento_validado",
+			"documento_original",
 		],
 		as_dict=True,
 		for_update=True,
@@ -234,6 +236,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	# Y la contingencia, con el mismo bloqueo que usa quien la termina: si terminó mientras esto esperaba, camino normal.
 	cont = dte.tipo_dte in rc.ADMITEN and contingencia.activa(dte.empresa, dte.ambiente, bloquear=True)
 	_revisar(nombre, dte, usuario)
+	_revisar_original(nombre, dte, cont)
 	numero, documento, contenido = _armar(nombre, dte, cont)
 	# 7. Firma.
 	try:
@@ -313,6 +316,22 @@ def _revisar(nombre, dte, usuario):
 	if dte.numero_control and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
 		_corregida_vencida(nombre, inv, dte)
 		raise _Fin
+
+
+def _revisar_original(nombre, dte, cont):
+	"""Una nota espera el sello del DTE que ajusta. En contingencia se firma como los demás, y espera antes del lote."""
+	if not dte.documento_original:
+		return
+	original = frappe.db.get_value(DT, dte.documento_original, ["estado", "documento"], as_dict=True)
+	espera = notas.espera(original.estado)
+	if espera == notas.ORIGINAL_RECHAZADO:
+		raise _Espera(
+			notas.msg_nota_05(dte.documento, original.documento, original.estado),
+			espera,
+			datos.administradores(),
+		)
+	if espera and not cont:
+		raise _Espera(espera, espera)
 
 
 def _armar(nombre, dte, cont):

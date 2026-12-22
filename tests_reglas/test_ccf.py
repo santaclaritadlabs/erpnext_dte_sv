@@ -5,7 +5,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import ccf, fe, tipos, validacion
+from erpnext_dte_sv.reglas import ccf, fe, notas, tipos, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from tests_reglas.test_fe import EMISOR, IDENT, calcular, l, linea
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
@@ -189,7 +189,7 @@ def test_fijos_coinciden_con_el_armado():
 		assert d["identificacion"][campo] == ccf.FIJOS[campo][0]
 	for regla in tipos.REGLAS.values():
 		assert {"FIJOS", "calcular", "armar", "error_cliente"} <= set(dir(regla))
-	assert tipos.REGLAS == {"01": fe, "03": ccf}
+	assert tipos.REGLAS == {"01": fe, "03": ccf, "05": notas}
 
 
 def test_revision_del_iva_aparte():

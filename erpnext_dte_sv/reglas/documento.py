@@ -67,7 +67,7 @@ def texto(valor, maximo=None):
 # --- Cálculos ---
 
 
-def _factor(*, iva_incluido, con_iva):
+def factor(*, iva_incluido, con_iva):
 	"""Por cuánto se multiplica un monto gravado para pasarlo de como viene (con el IVA incluido o no) a como va."""
 	if iva_incluido == con_iva:
 		return Decimal(1)
@@ -82,8 +82,8 @@ def linea(l, *, iva_incluido, con_iva):
 	crédito fiscal). La venta conserva sus decimales (Manual Funcional: solo el resumen va a 2 decimales).
 	Ejemplo: 2.50 + IVA = 2.825."""
 	gravada = l["tasa"] == TASA_IVA
-	factor = _factor(iva_incluido=iva_incluido, con_iva=con_iva) if gravada else Decimal(1)
-	venta = r(l["importe"] * factor, OCHO)
+	por = factor(iva_incluido=iva_incluido, con_iva=con_iva) if gravada else Decimal(1)
+	venta = r(l["importe"] * por, OCHO)
 	no_sujeta = not gravada and bool(l.get("no_sujeta"))
 	codigo = l.get("codigo") or None
 	item = {
@@ -95,8 +95,8 @@ def linea(l, *, iva_incluido, con_iva):
 		"codTributo": None,
 		"uniMedida": UNIDAD_SERVICIO if l["tipo"] == SERVICIO else l["unidad"],
 		"descripcion": texto(l["descripcion"], MAX_DESCRIPCION),
-		"precioUni": r(l["precio"] * factor, OCHO),
-		"montoDescu": r(l["descuento"] * factor, OCHO),
+		"precioUni": r(l["precio"] * por, OCHO),
+		"montoDescu": r(l["descuento"] * por, OCHO),
 		"ventaNoSuj": venta if no_sujeta else CERO,
 		"ventaExenta": CERO if gravada or no_sujeta else venta,
 		"ventaGravada": venta if gravada else CERO,
@@ -115,15 +115,13 @@ def _repartir_descuento(d, ventas, *, con_iva):
 	descuento, incluye = Decimal(d.get("descuento") or 0), d.get("descuento_con_iva", True)
 	gravada = ventas["ventaGravada"]
 	total = (
-		ventas["ventaNoSuj"]
-		+ ventas["ventaExenta"]
-		+ gravada * _factor(iva_incluido=con_iva, con_iva=incluye)
+		ventas["ventaNoSuj"] + ventas["ventaExenta"] + gravada * factor(iva_incluido=con_iva, con_iva=incluye)
 	)
 	if not (total and descuento):
 		return CERO, CERO, CERO
 	no_suj = r(descuento * ventas["ventaNoSuj"] / total)
 	exenta = r(descuento * ventas["ventaExenta"] / total)
-	resto = (descuento - no_suj - exenta) * _factor(iva_incluido=incluye, con_iva=con_iva)
+	resto = (descuento - no_suj - exenta) * factor(iva_incluido=incluye, con_iva=con_iva)
 	# Se redondea la venta ya descontada, no el descuento, para que el total no se aleje más de un centavo.
 	return no_suj, exenta, r(gravada) - r(gravada - resto)
 
@@ -402,7 +400,7 @@ def dui_con_guion(numero):
 
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
-	emisor, receptor, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
+	emisor, receptor, relacionados, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
 	retención y su percepción."""
 	resumen["totalPagar"] = (
 		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
@@ -427,7 +425,7 @@ def armar(d, fijos, cuerpo, resumen):
 			"horEmi": ident["horEmi"],
 			"tipoMoneda": fijo["tipoMoneda"],
 		},
-		"documentoRelacionado": fijo["documentoRelacionado"],
+		"documentoRelacionado": d.get("relacionados"),
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,

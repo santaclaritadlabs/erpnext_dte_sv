@@ -75,7 +75,13 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.sale_de("03", SI, c.VENTA) and c.sale_de("03", PI, c.VENTA)
 	assert not c.sale_de("99", SI, c.VENTA)  # tipo que esta versión no emite
 	ventas = ["factura de venta", "factura de punto de venta"]
-	assert c.documentos_por_tipo() == {"01": ventas, "03": ventas}
+	assert c.documentos_por_tipo() == {
+		"01": ventas,
+		"03": ventas,
+		"05": [f"devolución de una {venta}" for venta in ventas],
+	}
+	assert c.sale_de("05", SI, c.DEVOLUCION) and not c.sale_de("05", SI, c.VENTA)
+	assert not c.sale_de("03", PI, c.DEVOLUCION)
 	assert c.tipos_del_punto_de_venta(["01", "03"], []) == ["01", "03"]
 	assert c.tipos_del_punto_de_venta(["01", "03"], ["03"]) == ["03"]
 	assert c.tipos_del_punto_de_venta(["01"], ["03"]) == []  # el emisor ya no lo tiene
