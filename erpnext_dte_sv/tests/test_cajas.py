@@ -3,6 +3,7 @@
 import frappe
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	PI,
@@ -63,7 +64,7 @@ class TestVentasDeCajaSinDTE(PruebaDTE):
 			ajustes = frappe.get_single("POS Settings")
 			ajustes.invoice_type = doctype
 			ajustes.save()  # el conector sigue POS Settings: nada que repetir en el Emisor DTE
-			self.assertEqual(datos.habilitados(EMPRESA, doctype), ["01"])
+			self.assertEqual(datos.habilitados(EMPRESA, doctype, conf.VENTA), ["01"])
 
 	def test_caso_4_venta_bloqueada_si_se_quita_la_factura_por_fuera(self):
 		from erpnext.accounts.doctype.pos_invoice.test_pos_invoice import create_pos_invoice
