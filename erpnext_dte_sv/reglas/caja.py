@@ -30,14 +30,17 @@ LOTE_O_SERIE_SIN_REGRESAR = (
 )
 
 
+def _cerrada_y_no_aceptada(c):
+	efecto = factura.en_el_cierre_de_caja(c["estado"], c["motivo_espera"])
+	return efecto == factura.BLOQUEA_EL_CIERRE and c["en_cierre"]
+
+
 def puede_corregir(c):
 	"""Si «Corregir venta de caja cerrada» aplica. c: estado y motivo_espera del DTE, en_cierre (la venta está en un cierre
 	validado o consolidada), devuelta (ya tiene una devolución), es_encargado (cancela ventas y abre la caja), turnos
 	abiertos hoy en la empresa y mismo_modo (el sitio todavía guarda las ventas de caja en ese documento)."""
-	no_aceptada = factura.en_el_cierre_de_caja(c["estado"], c["motivo_espera"]) == factura.BLOQUEA_EL_CIERRE
 	return bool(
-		no_aceptada
-		and c["en_cierre"]
+		_cerrada_y_no_aceptada(c)
 		and not c["devuelta"]
 		and c["es_encargado"]
 		and c["turnos"]
@@ -49,6 +52,21 @@ def por_que_no(c):
 	"""Por qué no aparece el botón cuando lo único que lo impide es una devolución; si no, None. c: como en
 	puede_corregir."""
 	return CON_DEVOLUCION if c["devuelta"] and puede_corregir({**c, "devuelta": False}) else None
+
+
+def devolucion_sin_dte(c):
+	"""Si la devolución que una persona registra de la venta solo la deshace en ERPNext: el MH no la aceptó, su caja cerró y
+	el botón no puede corregirla, ni ahora ni en otro turno. Si el botón puede, o la caja sigue abierta, no: la venta se
+	corrige de la forma normal. c: estado, motivo_espera, en_cierre, devuelta y mismo_modo, como en puede_corregir, y
+	no_regresa (tiene lote o serie, y ERPNext no deja venderlos otra vez hasta cerrar la caja)."""
+	return bool(_cerrada_y_no_aceptada(c) and (c["devuelta"] or not c["mismo_modo"] or c["no_regresa"]))
+
+
+def msg_devolucion_sin_dte(venta):
+	return (
+		f"Esta devolución no se envía al MH, porque el MH no aceptó la venta {venta}. Falta registrar la venta con los datos "
+		"correctos, que llevará un DTE nuevo. Si es de un artículo con lote o serie, regístrala después de cerrar esta caja."
+	)
 
 
 def conserva_dte(rechazado, emision, ahora):
