@@ -381,7 +381,7 @@ def campos_de_documento(dt):
 						"fieldname": "dte_valor_ajustado",
 						"fieldtype": "Currency",
 						"label": "Valor ajustado (MH)",
-						"options": "currency",
+						"options": "Company:company:default_currency",
 						"read_only": 1,
 						"allow_on_submit": 1,
 						"in_standard_filter": 1,

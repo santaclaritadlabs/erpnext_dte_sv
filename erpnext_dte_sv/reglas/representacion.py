@@ -125,6 +125,10 @@ def _negativo(valor):
 	return "−" + _monto(valor)
 
 
+def _tributos(r):
+	return [(t["descripcion"], _monto(t["valor"])) for t in r.get("tributos") or []]
+
+
 def resumen(r):
 	"""Una nota no tiene «Sub total» ni descuentos globales, y nombra «Total» a la retención y a la percepción."""
 	es_nota = "subTotal" not in r
@@ -145,8 +149,7 @@ def resumen(r):
 	filas.append(("Total de descuentos (informativo, ya restados)", _monto(r["totalDescu"])))
 	if not es_nota:
 		filas.append(("Sub total", _monto(r["subTotal"])))
-	for t in r.get("tributos") or []:
-		filas.append((t["descripcion"], _monto(t["valor"])))
+	filas += _tributos(r)
 	if con_dato(r.get("totalNoGravado")):
 		filas.append(("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])))
 	filas.append(("Monto total de la operación", _monto(r["montoTotalOperacion"])))
@@ -159,17 +162,20 @@ def resumen(r):
 	return filas
 
 
-def resumen_del_retorno(r):
-	"""Anexo III, campos 89 a 108: A siempre y B solo con dato."""
+def resumen_del_retorno(r, *, exporta=False):
+	"""Anexo III, campos 89 a 108: A siempre y B solo con dato. exporta: si el DTE que se retorna es una exportación."""
+	cargos = [("Total seguro", _monto(r["totalSeguro"])), ("Total flete", _monto(r["totalFlete"]))]
+	iva = [("IVA 13% (informativo, incluido en ventas gravadas)", _monto(r["totalIva"]))]
 	filas = [
 		("Total de operaciones no sujetas", _monto(r["totalNoSuj"])),
 		("Total de operaciones exentas", _monto(r["totalExenta"])),
 		("Total de operaciones gravadas", _monto(r["totalGravada"])),
 		("Total compras a sujetos excluidos", _monto(r["totalCompraExcluidos"])),
 		("Suma de operaciones", _monto(r["subTotalVentas"])),
+		*([*cargos, *_tributos(r)] if exporta else []),
 		("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])),
 		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
-		("IVA 13% (informativo, incluido en ventas gravadas)", _monto(r["totalIva"])),
+		*([] if exporta else iva),
 	]
 	if con_dato(r["ivaRete"]):
 		filas.append(("Total IVA retenido", _negativo(r["ivaRete"])))
@@ -184,7 +190,7 @@ def resumen_de_exportacion(r):
 		("Descuento global a ventas gravadas", descuento(r["descuGravada"])),
 		("Seguro", _monto(r["seguro"])),
 		("Flete", _monto(r["flete"])),
-		*((t["descripcion"], _monto(t["valor"])) for t in r["tributos"]),
+		*_tributos(r),
 		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
 		("Total otros montos no afectos", _monto(r["totalNoGravado"])),
 	]
@@ -352,18 +358,14 @@ def modelo(archivo_dte, nombres):
 	return venta | {"resumen": resumen(r)}
 
 
-def _de_exportacion(archivo, nombres):
-	"""Lo propio de la FEXE (Anexo II): los datos del cliente del extranjero y de la aduana, los transportes y su resumen."""
-	em, rec, r = archivo["emisor"], archivo["receptor"], archivo["resumen"]
-	receptor = [
-		*_receptor(rec, nombres, con_actividad=True),
-		("Tipo de persona", fex.NOMBRES_DE_PERSONA[rec["tipoPersona"]], False),
-		("País destino de la exportación", rec["nombrePais"], False),
-		("Dirección", rec["complemento"], True),
-		("Tipo de exportación", TIPOS_DE_EXPORTACION[em["tipoItemExpor"]], False),
-	]
-	receptor += [
-		(rotulo, solo_nombre(em[campo], nombres(catalogo, em[campo])), False)
+TITULOS_DE_EXPORTACION = {"titulo_emisor": "Emisor (exportador)", "titulo_receptor": "Receptor (cliente)"}
+PAIS_DESTINO = "País destino de la exportación"
+
+
+def _aduana(em, nombres):
+	"""(rótulo, valor) de los datos aduaneros; una exportación de servicios no los lleva."""
+	return [
+		(rotulo, solo_nombre(em[campo], nombres(catalogo, em[campo])))
 		for rotulo, campo, catalogo in (
 			("Recinto fiscal", "recintoFiscal", "recinto"),
 			("Tipo de régimen", "tipoRegimen", "tipo_regimen"),
@@ -371,9 +373,20 @@ def _de_exportacion(archivo, nombres):
 		)
 		if em[campo]
 	]
-	return {
-		"titulo_emisor": "Emisor (exportador)",
-		"titulo_receptor": "Receptor (cliente)",
+
+
+def _de_exportacion(archivo, nombres):
+	"""Lo propio de la FEXE (Anexo II): los datos del cliente del extranjero y de la aduana, los transportes y su resumen."""
+	em, rec, r = archivo["emisor"], archivo["receptor"], archivo["resumen"]
+	receptor = [
+		*_receptor(rec, nombres, con_actividad=True),
+		("Tipo de persona", fex.NOMBRES_DE_PERSONA[rec["tipoPersona"]], False),
+		(PAIS_DESTINO, rec["nombrePais"], False),
+		("Dirección", rec["complemento"], True),
+		("Tipo de exportación", TIPOS_DE_EXPORTACION[em["tipoItemExpor"]], False),
+		*((rotulo, valor, False) for rotulo, valor in _aduana(em, nombres)),
+	]
+	return TITULOS_DE_EXPORTACION | {
 		"receptor": receptor,
 		"transportes": [
 			(
@@ -393,24 +406,33 @@ def _de_exportacion(archivo, nombres):
 
 def _del_retorno(archivo, nombres, comun):
 	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
-	compras a sujetos excluidos y el código de generación del DTE que se retorna."""
-	receptor = {
-		campo: archivo["documento"][campo] for campo in ("nombre", "tipoDocumento", "numDocumento", "correo")
-	}
-	cuerpo = archivo["cuerpoDocumento"]
-	return {
+	compras a sujetos excluidos y el código de generación del DTE que se retorna. Sobre una exportación, también sus datos
+	aduaneros, el país y el teléfono del cliente, y el seguro y el flete."""
+	cliente, cuerpo = archivo["documento"], archivo["cuerpoDocumento"]
+	exporta = archivo["documentoRelacionado"][0]["tipoDocumento"] == EXPORTACION
+	campos = ("nombre", "tipoDocumento", "numDocumento", "correo", *(["telefono"] if exporta else []))
+	receptor = _receptor({campo: cliente[campo] for campo in campos}, nombres)
+	propias = {"compra": COMPRAS}
+	de_exportacion = {}
+	if exporta:
+		receptor.insert(3, (PAIS_DESTINO, cliente["nombrePais"], False))
+		propias |= {"seguro": "Seguro", "flete": "Flete"}
+		de_exportacion = TITULOS_DE_EXPORTACION | {
+			"emisor": comun["emisor"] | {"aduana": _aduana(archivo["emisor"], nombres)}
+		}
+	return de_exportacion | {
 		"evento": True,
-		"receptor": _receptor(receptor, nombres),
+		"receptor": receptor,
 		"items": [
 			i
 			| {
-				"extras": [_monto(cuerpo[n]["compra"]), *i["extras"]],
+				"extras": [*(_monto(cuerpo[n][campo]) for campo in propias), *i["extras"]],
 				"codigo_dte": cuerpo[n]["codigoGeneracion"],
 			}
 			for n, i in enumerate(comun["items"])
 		],
-		"extras": [COMPRAS, *comun["extras"]],
-		"resumen": resumen_del_retorno(archivo["resumen"]),
+		"extras": [*propias.values(), *comun["extras"]],
+		"resumen": resumen_del_retorno(archivo["resumen"], exporta=exporta),
 	}
 
 

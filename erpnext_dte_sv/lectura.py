@@ -345,8 +345,8 @@ def _quien_retiene(inv):
 	if inv.dte_tipo_dte in SIN_RETENCION:
 		return {}
 	if inv.dte_tipo_dte in AJUSTES:
-		resumen = documento_original(inv)["resumen"]
-		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen.get("ivaPerci", 0) > 0}
+		resumen = documento_original(inv)["resumen"]  # el de una exportación no trae ninguna de las dos
+		return {"agente_retencion": resumen.get("ivaRete", 0) > 0, "percibe": resumen.get("ivaPerci", 0) > 0}
 	return {
 		"agente_retencion": cliente_retiene(inv),
 		"percibe": empresa_percibe(inv),  # la factura (FE) no la lleva: fe.calcular no la usa
@@ -406,8 +406,8 @@ def articulos(inv):
 	return resultado
 
 
-def _exportacion(inv):
-	"""Lo que una exportación agrega a la venta: sus cargos, sus datos aduaneros y las filas de sus dos tablas."""
+def _a_tasa_cero(inv):
+	"""Las ventas de una exportación o de su devolución, con el seguro y el flete de sus cargos."""
 	filas_iva = filas_de_iva(inv)
 	filas = [
 		{
@@ -425,10 +425,13 @@ def _exportacion(inv):
 	def cargos(concepto):
 		return sum((f["monto"] for f in filas if f["concepto"] == concepto and f["fija"]), rd.CERO)
 
+	return {**ventas(inv, None), "seguro": cargos(fex.SEGURO), "flete": cargos(fex.FLETE)}
+
+
+def _exportacion(inv):
+	"""Lo que una exportación agrega a la venta: sus cargos, sus datos aduaneros y las filas de sus dos tablas."""
 	d = {
-		**ventas(inv, None),
-		"seguro": cargos(fex.SEGURO),
-		"flete": cargos(fex.FLETE),
+		**_a_tasa_cero(inv),
 		"recinto": _codigo("Recinto fiscal MH", inv.dte_recinto_fiscal),
 		"regimen": _codigo("Regimen MH", inv.dte_regimen),
 		"incoterm": inv.incoterm,
@@ -443,9 +446,13 @@ def _exportacion(inv):
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Lo que pide armar de cada tipo."""
 	exporta = inv.dte_tipo_dte == EXPORTACION
-	iva = None if exporta else _fila_de_iva(inv)
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
-	venta = _exportacion(inv) if exporta else ventas(inv, iva)
+	if exporta:
+		venta = _exportacion(inv)
+	elif inv.dte_tipo_dte in AJUSTES and original(inv).tipo_dte == EXPORTACION:
+		venta = _a_tasa_cero(inv)
+	else:
+		venta = ventas(inv, _fila_de_iva(inv))
 	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **venta}
 	if inv.dte_tipo_dte == RETORNO:
 		datos_del_emisor |= codigos_del_mh(establecimiento, punto_de_venta)

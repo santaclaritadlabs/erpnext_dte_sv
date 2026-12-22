@@ -250,8 +250,8 @@ NO_SE_HACE = (
 	),
 	(
 		(RETORNO,),
-		"Venta y compra por cuenta de terceros, y los campos de exportación y de sujeto excluido.",
-		"ventaTercero y compraTercero van vacíos (null); seguro, flete, compra y reteRenta van en 0.00, y psv y noGravado también.",
+		"Venta y compra por cuenta de terceros, y los campos de sujeto excluido.",
+		"ventaTercero y compraTercero van vacíos (null); compra y reteRenta van en 0.00, y psv y noGravado también.",
 	),
 	(
 		(RETORNO,),
