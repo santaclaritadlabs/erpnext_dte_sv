@@ -25,6 +25,8 @@ from erpnext_dte_sv.reglas.estados import (
 
 DT = "DTE"
 DOCUMENTO, EVENTO, INVALIDACION = "Documento", "Evento de Contingencia", "Evento de Invalidación"
+EVENTO_DE_RETORNO = "Evento de Retorno"
+DE_ORIGEN = (DOCUMENTO, EVENTO_DE_RETORNO)  # las clases que salen de una factura, una nota o una devolución
 CAMPOS_FACTURA = {
 	"estado": "dte_estado",
 	"situacion": "dte_situacion",

@@ -240,10 +240,10 @@ flowchart TB
 <table>
 <thead><tr><th>Condición</th><th>Si no se cumple</th></tr></thead>
 <tbody>
-<tr><td>La factura original tiene una FE emitida por el conector, en el mismo ambiente, ni Rechazada ni Invalidada. No aplica a las <a href="#devoluciones-sin-dte">devoluciones que no emiten DTE</a>.</td><td>No se valida: DTE-RET-01.</td></tr>
+<tr><td>La factura original tiene una FE emitida por el conector, de la misma empresa, del mismo cliente y en el mismo ambiente, ni Rechazada ni Invalidada. No aplica a las <a href="#devoluciones-sin-dte">devoluciones que no emiten DTE</a>.</td><td>No se valida: DTE-RET-01.</td></tr>
 <tr><td>La fecha del retorno (la de la devolución, que es hoy, como en toda emisión) cae desde la fecha de emisión de la factura hasta tres meses después; dos años si la actividad del emisor en el JSON de la factura es una de las seis de medicamentos (MF X).</td><td>No se valida: DTE-RET-02, con la fecha límite. Sin retorno, la devolución no se puede documentar en el conector; el mensaje dice que se consulte con el contador.</td></tr>
 <tr><td>El retorno se transmite dentro de los tres meses desde el sello de la factura (NCT 13.3, cuadro 8). El conector guarda en el DTE de la factura la fecha «Retornar hasta», la más próxima de las dos.</td><td>Igual que la fila anterior.</td></tr>
-<tr><td>La suma de los retornos vigentes no pasa del monto total de la factura (MF X, condición 4; RF-141).</td><td>No se valida: DTE-RET-03, con lo que todavía se puede retornar.</td></tr>
+<tr><td>La suma de los retornos vigentes no pasa del monto total de la factura (MF X, condición 4; RF-141). Como en las notas, la devolución completa puede dar un centavo de más por el redondeo del descuento; el retorno se lo descuenta a su línea mayor.</td><td>No se valida: DTE-RET-03, con lo que todavía se puede retornar.</td></tr>
 <tr><td>La factura tiene sello. Si está en Contingencia o Transmitiendo, la devolución se valida y el retorno espera (NCT 9.2; MF X, condición 6: no se aplica a documentos en estado transitorio).</td><td>El retorno queda Pendiente con «Esperando el sello del documento original» (D9). Así no se detiene un reembolso en caja durante una caída del MH.</td></tr>
 </tbody>
 </table>

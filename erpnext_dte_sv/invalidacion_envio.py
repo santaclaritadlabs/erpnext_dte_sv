@@ -31,7 +31,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 ENSAYO = "dte_ensayo_cancelacion"
@@ -70,7 +70,8 @@ def leer_evento(codigo, bloquear=False):
 
 
 def leer_dte(nombre):
-	return frappe.db.get_value(
+	"""referencia: con qué se le nombra a una persona, su número de control o, si no tiene, su código de generación."""
+	dte = frappe.db.get_value(
 		DT,
 		nombre,
 		[
@@ -93,9 +94,13 @@ def leer_dte(nombre):
 			"invalidado_por",
 			"contingencia",
 			"correo_receptor",
+			"retornar_hasta",
 		],
 		as_dict=True,
 	)
+	if dte:
+		dte.referencia = dte.numero_control or dte.name
+	return dte
 
 
 def en_curso(nombre, *, bloquear=False):
@@ -187,7 +192,7 @@ def descartar_evento(ev, causa):
 		usuario="Conector" if causa else None,
 	)
 	if causa:
-		numero = frappe.db.get_value(DT, ev.dte_invalidado, "numero_control")
+		numero = leer_dte(ev.dte_invalidado).referencia
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores()),
 			f"[DTE-INV-10] Invalidación {ev.name} descartada",
@@ -422,6 +427,16 @@ def _codigo_documento(tipo):
 	return frappe.db.get_value("Tipo de documento de identificacion MH", tipo, "codigo") or tipo
 
 
+def _documento_firmado(a):
+	"""El JSON firmado vigente del DTE que se invalida. El emisor de un retorno no lleva teléfono ni correo, que el evento de
+	invalidación pide: van los de su factura original."""
+	documento = lectura.firmado_vigente(a.name)
+	if a.tipo_dte == RETORNO:
+		original = lectura.firmado_vigente(documento["documentoRelacionado"][0]["codigoGeneracion"])
+		documento["emisor"] = original["emisor"] | documento["emisor"]
+	return documento
+
+
 def _firmar(codigo):
 	"""Arma el evento desde el documento firmado vigente del DTE, lo valida, lo firma y lo deja en Transmitiendo con
 	«Envíos» + 1 antes de enviarlo (RNF-031). Devuelve False si algo lo detiene. Hace commit."""
@@ -431,7 +446,7 @@ def _firmar(codigo):
 		return False
 	a = leer_dte(ev.dte_invalidado)
 	momento = get_datetime(f"{getdate(ev.fecha_emision)} {ev.hora_emision}")
-	documento = ri.evento(codigo, momento, lectura.firmado_vigente(a.name), a.sello, _solicitud(ev))
+	documento = ri.evento(codigo, momento, _documento_firmado(a), a.sello, _solicitud(ev))
 	problemas = ri.problemas(documento)
 	try:
 		if problemas:
@@ -671,7 +686,7 @@ def _rechazado(ev, r):
 	datos.avisar(
 		quien_pidio_y(ev, datos.administradores_y_tecnicos()),
 		f"[DTE-INV-04] Invalidación {ev.name} rechazada",
-		ri.msg_inv_04(a.numero_control, frappe.utils.escape_html(motivo), hasta, medicamentos=medicamentos),
+		ri.msg_inv_04(a.referencia, frappe.utils.escape_html(motivo), hasta, medicamentos=medicamentos),
 		DT,
 		ev.name,
 	)
@@ -700,7 +715,7 @@ def _invalidado_fuera(ev, r):
 		detalle={"evento_del_conector": ev.name},
 		usuario="Conector",
 	)
-	numero = frappe.db.get_value(DT, ev.dte_invalidado, "numero_control")
+	numero = leer_dte(ev.dte_invalidado).referencia
 	datos.avisar(
 		datos.administradores_y_tecnicos(),
 		f"[DTE-INV-08] DTE {numero} invalidado fuera del conector",

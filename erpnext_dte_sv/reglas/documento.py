@@ -398,6 +398,17 @@ def dui_con_guion(numero):
 # --- JSON ---
 
 
+def tipo(documento):
+	"""El tipo del DTE; el Evento de Retorno lo llama tipoEvento. None si el JSON no tiene identificación."""
+	ident = documento.get("identificacion") or {}
+	return ident.get("tipoEvento") or ident.get("tipoDte")
+
+
+def receptor_de(documento):
+	"""La sección del receptor: el Evento de Retorno la llama «documento»."""
+	return documento["documento" if "documento" in documento else "receptor"]
+
+
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
 	emisor, receptor, relacionados, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su

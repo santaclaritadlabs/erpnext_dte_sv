@@ -4,7 +4,7 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO, RETORNO
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
@@ -15,6 +15,7 @@ TIPOS_DTE = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
+	RETORNO: "Evento de Retorno",
 }
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
@@ -23,6 +24,8 @@ COLUMNAS_CON_DATO = {
 	"totalIva": "IVA 13 %",
 	"ivaRete": "IVA retenido",
 }
+# La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
+COMPRAS = "Compras a sujetos excluidos"
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -73,9 +76,13 @@ def direccion(d, nombres):
 	)
 
 
-def codigos_mh(numero_control):
-	"""Establecimiento y punto de venta del MH, que van en el número de control (DTE-01-M001P001-…)."""
-	parte = numero_control.split("-")[2]
+def codigos_mh(documento):
+	"""Establecimiento y punto de venta del MH: un DTE los lleva en su número de control (DTE-01-M001P001-…) y un Evento de
+	Retorno, que no tiene, en su emisor."""
+	numero = documento["identificacion"].get("numeroControl")
+	if not numero:
+		return documento["emisor"]["codEstableMH"], documento["emisor"]["codPuntoVentaMH"]
+	parte = numero.split("-")[2]
 	return parte[:4], parte[4:]
 
 
@@ -124,6 +131,23 @@ def resumen(r):
 		filas.append((f"{total} percibido", "+" + _monto(r["ivaPerci"])))
 	if con_dato(r.get("ivaRete")):
 		filas.append((f"{total} retenido", _negativo(r["ivaRete"])))
+	return filas
+
+
+def resumen_del_retorno(r):
+	"""Anexo III, campos 89 a 108: A siempre y B solo con dato."""
+	filas = [
+		("Total de operaciones no sujetas", _monto(r["totalNoSuj"])),
+		("Total de operaciones exentas", _monto(r["totalExenta"])),
+		("Total de operaciones gravadas", _monto(r["totalGravada"])),
+		("Total compras a sujetos excluidos", _monto(r["totalCompraExcluidos"])),
+		("Suma de operaciones", _monto(r["subTotalVentas"])),
+		("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])),
+		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
+		("IVA 13% (informativo, incluido en ventas gravadas)", _monto(r["totalIva"])),
+	]
+	if con_dato(r["ivaRete"]):
+		filas.append(("Total IVA retenido", _negativo(r["ivaRete"])))
 	return filas
 
 
@@ -180,7 +204,7 @@ def iniciales(nombre):
 	return "".join(p[0] for p in palabras[:2]) or nombre[:2].upper()
 
 
-def _receptor(rec, nombres, *, con_actividad):
+def _receptor(rec, nombres, *, con_actividad=False):
 	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo. con_actividad:
 	si su actividad económica es obligatoria (Anexo II: en todos menos la factura)."""
 	if "nit" in rec:
@@ -205,15 +229,15 @@ def _receptor(rec, nombres, *, con_actividad):
 		filas.append(("Correo electrónico", rec["correo"], True))
 	if rec.get("direccion"):
 		filas.append(("Dirección", direccion(rec["direccion"], nombres), True))
-	return [("Nombre", rec["nombre"], False), *filas]
+	return [("Nombre", rec["nombre"] or GUION, False), *filas]
 
 
 def documentos_relacionados(relacionados):
-	"""(tipo, número, fecha de generación) de cada documento que ajusta una nota."""
+	"""(tipo, número, fecha de generación) de cada documento que ajusta una nota o un retorno."""
 	return [
 		(
 			solo_nombre(d["tipoDocumento"], TIPOS_DTE.get(d["tipoDocumento"])),
-			d["numeroDocumento"],
+			d.get("numeroDocumento") or d["codigoGeneracion"],
 			fecha_dmy(d["fechaEmision"]),
 		)
 		for d in relacionados or []
@@ -263,20 +287,72 @@ def documentos_asociados(otros, nombres):
 
 def modelo(archivo_dte, nombres):
 	"""archivo_dte: el Archivo DTE (JSON + firmaElectronica + selloRecibido). nombres(catalogo, codigo) → nombre."""
-	ident, em, r = archivo_dte["identificacion"], archivo_dte["emisor"], archivo_dte["resumen"]
-	est_mh, pdv_mh = codigos_mh(ident["numeroControl"])
+	em, r = archivo_dte["emisor"], archivo_dte["resumen"]
+	tipo = rd.tipo(archivo_dte)
+	comun = _comun(archivo_dte, nombres)
+	if tipo == RETORNO:
+		return comun | _del_retorno(archivo_dte, nombres, comun)
+	return comun | {
+		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
+		"admite_asociados": "otrosDocumentos" in archivo_dte,
+		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
+		"emisor": comun["emisor"]
+		| {
+			"comercial": em.get("nombreComercial") if con_dato(em.get("nombreComercial")) else None,
+			"iniciales": iniciales(em.get("nombreComercial") or em["nombre"]),
+			"nrc": em["nrc"] if con_dato(em.get("nrc")) else None,
+			"actividad": em["descActividad"],
+			"direccion": direccion(em["direccion"], nombres),
+			"telefono": em["telefono"],
+			"correo": em["correo"],
+		},
+		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
+		"pagos": pagos(r, nombres),
+		"credito": credito(r),
+		"resumen": resumen(r),
+	}
+
+
+def _del_retorno(archivo, nombres, comun):
+	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
+	compras a sujetos excluidos y el código de generación del DTE que se retorna."""
+	receptor = {
+		campo: archivo["documento"][campo] for campo in ("nombre", "tipoDocumento", "numDocumento", "correo")
+	}
+	cuerpo = archivo["cuerpoDocumento"]
+	return {
+		"evento": True,
+		"receptor": _receptor(receptor, nombres),
+		"items": [
+			i
+			| {
+				"extras": [_monto(cuerpo[n]["compra"]), *i["extras"]],
+				"codigo_dte": cuerpo[n]["codigoGeneracion"],
+			}
+			for n, i in enumerate(comun["items"])
+		],
+		"extras": [COMPRAS, *comun["extras"]],
+		"resumen": resumen_del_retorno(archivo["resumen"]),
+	}
+
+
+def _comun(archivo_dte, nombres):
+	"""Lo que llevan todas las representaciones gráficas."""
+	ident, em, tipo = archivo_dte["identificacion"], archivo_dte["emisor"], rd.tipo(archivo_dte)
+	de_que = "del evento" if tipo == RETORNO else "de generación"
+	est_mh, pdv_mh = codigos_mh(archivo_dte)
 	cuerpo = archivo_dte["cuerpoDocumento"]
 	columnas = [campo for campo in COLUMNAS_CON_DATO if any(con_dato(i.get(campo)) for i in cuerpo)]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
-		"tipo": solo_nombre(ident["tipoDte"], TIPOS_DTE.get(ident["tipoDte"])),
+		"tipo": solo_nombre(tipo, TIPOS_DTE.get(tipo)),
 		"codigo": ident["codigoGeneracion"],
-		"numero_control": ident["numeroControl"],
+		"numero_control": ident.get("numeroControl"),
 		"sello": archivo_dte["selloRecibido"] or GUION,  # sin sello en contingencia (Anexo II: guion)
 		"identificacion": [
-			("Fecha de generación", fecha_dmy(ident["fecEmi"])),
-			("Hora de generación", ident["horEmi"]),
+			(f"Fecha {de_que}", fecha_dmy(ident["fecEmi"])),
+			(f"Hora {de_que}", ident["horEmi"]),
 			("Modelo de facturación", solo_nombre(ident["tipoModelo"], MODELOS.get(ident["tipoModelo"]))),
 			(
 				"Tipo de transmisión",
@@ -287,29 +363,16 @@ def modelo(archivo_dte, nombres):
 		],
 		"emisor": {
 			"nombre": em["nombre"],
-			"comercial": em.get("nombreComercial") if con_dato(em.get("nombreComercial")) else None,
-			"iniciales": iniciales(em.get("nombreComercial") or em["nombre"]),
+			"iniciales": iniciales(em["nombre"]),
 			"nit": em["nit"],
-			"nrc": em["nrc"] if con_dato(em.get("nrc")) else None,
-			"actividad": em["descActividad"],
-			"direccion": direccion(em["direccion"], nombres),
-			"telefono": em["telefono"],
-			"correo": em["correo"],
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
-		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=ident["tipoDte"] != FACTURA),
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
-		"admite_asociados": "otrosDocumentos" in archivo_dte,
-		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"items": [item(i, nombres, columnas) for i in cuerpo],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
-		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
-		"pagos": pagos(r, nombres),
-		"credito": credito(r),
-		"letras": r["totalLetras"],
-		"resumen": resumen(r),
-		"total": _monto(r["totalPagar"]),
+		"letras": archivo_dte["resumen"]["totalLetras"],
+		"total": _monto(archivo_dte["resumen"]["totalPagar"]),
 		"url": url_consulta(ident),
 	}
 
@@ -343,7 +406,7 @@ def modelo_evento(archivo, nombres):
 	]
 	aplicacion = [
 		("Tipo de DTE", codigo_y_nombre(doc["tipoDte"], TIPOS_DTE.get(doc["tipoDte"]))),
-		("Número de control", doc["numeroControl"]),
+		("Número de control", doc["numeroControl"] or GUION),
 		("Código de generación aplicado", doc["codigoGeneracion"]),
 		("Sello de recepción", doc["selloRecibido"]),
 		("Fecha de generación", fecha_dmy(doc["fecEmi"])),

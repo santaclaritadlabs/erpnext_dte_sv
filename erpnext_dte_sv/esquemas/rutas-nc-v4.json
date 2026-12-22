@@ -1,5 +1,5 @@
 {
- "documentoRelacionado": "Documento relacionado (el crédito fiscal que se ajusta)",
+ "documentoRelacionado": "Documento relacionado (el DTE que se ajusta)",
  "cuerpoDocumento.numeroDocumento": "Documento relacionado de la línea",
  "cuerpoDocumento.ivaPerci": "IVA percibido de la línea",
  "cuerpoDocumento.ivaRete": "IVA retenido de la línea",

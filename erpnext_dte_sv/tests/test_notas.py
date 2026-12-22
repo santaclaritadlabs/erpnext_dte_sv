@@ -23,7 +23,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.eventos import tipos_configurados, valores_propuestos
 from erpnext_dte_sv.patches import valor_ajustado
 from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
-from erpnext_dte_sv.tests.utils import CLIENTE, EMPRESA, SI, SOLICITUD, PruebaCreditoFiscal, avisos, mensaje
+from erpnext_dte_sv.tests.utils import CLIENTE, EMPRESA, SI, SOLICITUD, PruebaCreditoFiscal, avisos
 
 
 def estado(dte):
@@ -37,10 +37,7 @@ def ajustado(si):
 class PruebaNota(PruebaCreditoFiscal):
 	def setUp(self):
 		super().setUp()
-		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		for tipo in ("05", "06"):
-			em.append("tipos_dte", {"tipo_documento": tipo})
-		em.save()
+		self.habilitar("05", "06")
 
 	def credito_fiscal(self, *, sellado=True, **kw):
 		si = self.validar(self.borrador(**kw))
@@ -59,14 +56,6 @@ class PruebaNota(PruebaCreditoFiscal):
 		nota.items = nota.items[:1]
 		nota.items[0].update({"qty": 1, "rate": precio, "price_list_rate": precio})
 		return nota
-
-	def error_al_validar(self, nota):
-		with self.assertRaises(frappe.ValidationError) as cm:
-			nota.insert()
-			nota.submit()
-		texto = mensaje(cm)
-		frappe.db.rollback()
-		return texto
 
 
 class TestNotaDeCredito(PruebaNota):
@@ -125,7 +114,7 @@ class TestNotaDeCredito(PruebaNota):
 			de_la_nota = notas.de_la_factura(SI, nota.name)
 			self.assertEqual((de_la_nota["con_valor_ajustado"], de_la_nota["se_ofrecen"]), (False, []))
 			de_consumidor = self.validada()
-			self.assertIsNone(notas.de_la_factura(SI, de_consumidor.name))
+			self.assertFalse(notas.de_la_factura(SI, de_consumidor.name)["con_valor_ajustado"])
 
 	def test_valores_propuestos_de_una_nota(self):
 		with mh():
@@ -326,9 +315,7 @@ class TestEsperaDelSello(PruebaNota):
 			emision.emitir(nota.dte)
 			self.assertEqual((estado(nota.dte), simulador.recibidos), ("Pendiente", []))
 			nota.reload()
-			self.assertEqual(
-				nota.dte_situacion, "Esperando el sello del documento original. La nota saldrá sola."
-			)
+			self.assertEqual(nota.dte_situacion, "Esperando el sello del documento original. Saldrá solo.")
 			simulador.cola.clear()
 			emision.emitir(si.dte)
 			self.assertIn(nota.dte, str(simulador.cola))  # el sello del crédito fiscal la pone en la cola

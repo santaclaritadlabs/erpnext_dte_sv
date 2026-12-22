@@ -91,10 +91,12 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "18"}
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in ("01", "03", "05", "06")] == [True, True, False, True]
+	assert ri.REGLAS["18"]["motivos"] == (ri.ERROR,)
+	tipos = ("01", "03", "05", "06", "18")
+	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in tipos] == [True, True, False, True, False]
 	assert ri.lleva_reemplazo("01", ri.OTRO) and not ri.lleva_reemplazo("01", ri.RESCINDIR)
 	assert ri.error_solicitud("03", ri.OTRO, "x", []) == "Elige el motivo de la invalidación."
 
@@ -254,10 +256,14 @@ def test_un_credito_fiscal_con_nota_o_fuera_de_plazo():
 		"DTE-INV-03: El plazo para invalidar este DTE venció el 10/12/2026. Todavía puedes ajustarlo con una nota de "
 		"crédito electrónica o una nota de débito electrónica, hasta el 10/03/2027."
 	)
+	assert ri.por_que_no({**vencido, "ajuste": (["18"], d(2027, 3, 10))}).endswith(
+		"Todavía puedes ajustarlo con un evento de retorno, hasta el 10/03/2027."
+	)
 
 
 def test_la_confirmacion_nombra_la_nota():
 	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2")
+	assert "la devolución SINV-2 se cancela en ERPNext" in ri.confirmacion("18", "COD", "SINV-2")
 	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1")
 
 

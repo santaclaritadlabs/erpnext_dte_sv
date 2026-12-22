@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
-from erpnext_dte_sv.reglas.configuracion import DEBITO, NOTA_CREDITO, NOTA_DEBITO, NOTAS, VERSIONES
+from erpnext_dte_sv.reglas.configuracion import DEBITO, NOTA_CREDITO, NOTA_DEBITO, NOTAS, RETORNO, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, DOS, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
@@ -73,7 +73,7 @@ RESUMEN = (
 # --- Armado ---
 
 
-def _lineas(d):
+def lineas_sin_signo(d):
 	"""Las líneas del documento de ERPNext sin signo, con el precio de la línea y su parte del descuento de la factura: la nota no
 	tiene descuentos globales. El descuento de ERPNext rebaja todas las líneas en la misma proporción."""
 	con_iva = d.get("descuento_con_iva", True)
@@ -103,12 +103,13 @@ def _cantidad(l):
 	return abs(l["cantidad"]) or Decimal(1)
 
 
-def _quitar_centavo(lineas, sobra, iva_incluido):
-	"""Las líneas con lo que sobra, en ventas sin IVA, rebajado de la línea mayor."""
+def quitar_centavo(lineas, sobra, *, iva_incluido, con_iva):
+	"""Las líneas con lo que sobra rebajado de la línea mayor. sobra viene como las ventas del DTE, con_iva o sin él; las líneas,
+	como las de ERPNext, con iva_incluido o no."""
 	mayor = max(range(len(lineas)), key=lambda i: lineas[i]["importe"])
 	l = lineas[mayor]
 	gravada = l["tasa"] == documento.TASA_IVA
-	sobra *= documento.factor(iva_incluido=False, con_iva=iva_incluido) if gravada else 1
+	sobra *= documento.factor(iva_incluido=con_iva, con_iva=iva_incluido) if gravada else 1
 	rebajada = {**l, "importe": l["importe"] - sobra, "descuento": l["descuento"] + sobra}
 	return [*lineas[:mayor], rebajada, *lineas[mayor + 1 :]]
 
@@ -123,7 +124,7 @@ def _sin_pasar(lineas, iva_incluido, quedan):
 	ventas, iva = quedan
 	sobra = resumen["subTotalVentas"] - ventas
 	if sobra == DOS:
-		lineas = _quitar_centavo(lineas, sobra, iva_incluido)
+		lineas = quitar_centavo(lineas, sobra, iva_incluido=iva_incluido, con_iva=False)
 		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=False)
 	exacto = resumen["totalGravada"] * documento.TASA_IVA / 100
 	for tributo in resumen["tributos"] or []:
@@ -138,7 +139,7 @@ def calcular(d):
 	"""Cuerpo y resumen de la nota. d: lo que pide documento.calcular, con los signos de ERPNext; agente_retencion y
 	percibe: si el crédito fiscal llevó retención o percepción; y quedan: por_acreditar sin contar esta nota, None si no tiene tope. Si las llevó,
 	la nota aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
-	cuerpo, resumen = _sin_pasar(_lineas(d), d["iva_incluido"], d.get("quedan"))
+	cuerpo, resumen = _sin_pasar(lineas_sin_signo(d), d["iva_incluido"], d.get("quedan"))
 	for c in cuerpo:
 		del c["psv"]
 		percibe = d.get("percibe") and c["tipoItem"] == BIEN
@@ -183,11 +184,6 @@ def armar(d, fijos=FIJOS):
 	return nota
 
 
-def error_cliente(v):
-	"""El cliente de una nota es el del crédito fiscal, que ya se revisó."""
-	return None
-
-
 # --- Cuándo se emite una nota (mensajes DTE-NOTA) ---
 
 
@@ -210,9 +206,9 @@ def error_original(o):
 	DTE, None si no tiene), mismo_cliente (y empresa) y mismo_ambiente."""
 	factura, que = o["factura"], o["condicion"]
 	if not factura:
-		boton = "Nota de débito" if que == DEBITO else "Nota de crédito"
+		boton = "«Nota de débito»" if que == DEBITO else "«Nota de crédito» o «Retorno»"
 		return _nota_02(
-			f"Esta {que} no dice a qué factura corresponde. Créala desde la factura original, con el botón «{boton}»."
+			f"Esta {que} no dice a qué factura corresponde. Créala desde la factura original, con el botón {boton}."
 		)
 	if o["estado"] in (None, estados.DESCARTADO):
 		return _nota_02(
@@ -223,6 +219,10 @@ def error_original(o):
 		return _nota_02(
 			f"La factura {factura} es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el crédito "
 			"fiscal, o invalida esa nota."
+		)
+	if o["tipo"] == RETORNO:
+		return _nota_02(
+			f"La factura {factura} es un retorno, que no se ajusta. Si está mal, invalida ese retorno."
 		)
 	if not o["mismo_cliente"]:
 		return _nota_02(
@@ -247,12 +247,12 @@ def limite(emision):
 	return mas_meses(emision, MESES)
 
 
-def error_plazo(factura, emision, fecha):
-	if fecha <= limite(emision):
+def error_plazo(factura, emision, fecha, hasta):
+	if fecha <= hasta:
 		return None
 	return (
 		f"DTE-NOTA-03: El crédito fiscal de la factura {factura} es del {fecha_sv(emision)}, y una nota se emite como máximo "
-		f"tres meses después: el plazo venció el {fecha_sv(limite(emision))}. Consulta con tu contador cómo documentar este "
+		f"tres meses después: el plazo venció el {fecha_sv(hasta)}. Consulta con tu contador cómo documentar este "
 		"ajuste."
 	)
 
@@ -273,9 +273,14 @@ def tiene_efecto(estado):
 def por_acreditar(credito_fiscal, notas):
 	"""(ventas, IVA) que las notas de crédito vigentes dejan sin acreditar. credito_fiscal: su resumen; notas: [(tipo,
 	estado, resumen)]."""
-	vigentes = [montos(n) for tipo, estado, n in notas if tipo == NOTA_CREDITO and tiene_efecto(estado)]
-	ventas, iva = montos(credito_fiscal)
-	return ventas - sum(v for v, _ in vigentes), iva - sum(i for _, i in vigentes)
+	return lo_que_queda(credito_fiscal, [n for n in notas if n[0] == NOTA_CREDITO], montos)
+
+
+def lo_que_queda(original, ajustes, montos_):
+	"""Los montos del DTE original menos los de sus ajustes con efecto. ajustes: [(tipo, estado, resumen)]; montos_: la función
+	que da los montos de un resumen."""
+	restan = [montos_(resumen) for _, estado, resumen in ajustes if tiene_efecto(estado)]
+	return tuple(total - sum(ajuste) for total, *ajuste in zip(montos_(original), *restan, strict=True))
 
 
 def error_tope(factura, nota, quedan):
@@ -292,35 +297,35 @@ def error_tope(factura, nota, quedan):
 
 
 def se_ofrecen(c):
-	"""Los tipos de nota con botón en la factura. c: estado (del DTE), habilitadas (las notas que el emisor emite sobre esa
-	factura), puede_crear, en_invalidacion, emision, hoy y quedan (por_acreditar). Una nota de débito no tiene tope."""
+	"""Los tipos de nota o el retorno con botón en la factura. c: estado (del DTE), habilitadas (los ajustes que el emisor
+	emite sobre esa factura), puede_crear, en_invalidacion, limite, hoy y quedan (por_acreditar). Una nota de débito no tiene tope."""
 	if (
 		c["estado"] != estados.PROCESADO
 		or not c["puede_crear"]
 		or c["en_invalidacion"]
-		or c["hoy"] > limite(c["emision"])
+		or c["hoy"] > c["limite"]
 	):
 		return []
-	return [t for t in c["habilitadas"] if t != NOTA_CREDITO or c["quedan"][0] > 0]
+	return [t for t in c["habilitadas"] if t == NOTA_DEBITO or c["quedan"][0] > 0]
 
 
 # --- La nota espera el sello de su original (NCT 9.2: primero el documento afectado) ---
 
 ESPERA_ORIGINAL = "Esperando el sello del documento original"
+NO_HABRA_SELLO = "El documento original no tendrá sello"
 ORIGINAL_RECHAZADO = "DTE-NOTA-05"
 
 
 def espera(estado_del_original):
-	"""Motivo de espera de la nota: ESPERA_ORIGINAL mientras el original puede recibir su sello, ORIGINAL_RECHAZADO si ya
-	no, y None si lo tiene."""
+	"""ESPERA_ORIGINAL mientras el original puede recibir su sello, NO_HABRA_SELLO si ya no, y None si lo tiene."""
 	if estado_del_original == estados.PROCESADO:
 		return None
 	en_camino = (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA)
-	return ESPERA_ORIGINAL if estado_del_original in en_camino else ORIGINAL_RECHAZADO
+	return ESPERA_ORIGINAL if estado_del_original in en_camino else NO_HABRA_SELLO
 
 
-def msg_nota_05(nota, factura, estado):
-	"""estado: el del crédito fiscal."""
+def msg_original_rechazado(nota, factura, estado):
+	"""DTE-NOTA-05. estado: el del crédito fiscal."""
 	que_hacer = (
 		"Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
 		if estado == estados.RECHAZADO
@@ -334,11 +339,19 @@ def msg_nota_05(nota, factura, estado):
 
 # --- El valor de la factura con sus notas ---
 
-SIGNO = {NOTA_CREDITO: -1, NOTA_DEBITO: 1}
+# Lo que el crédito fiscal muestra de sus notas: el título de la sección, el texto sin filas y dos de sus columnas.
+SECCION = {
+	"titulo": "Notas sobre este crédito fiscal",
+	"vacia": "Este crédito fiscal no tiene notas.",
+	"referencia": "Número de control",
+	"documento": "Nota",
+}
+
+SIGNO = {NOTA_CREDITO: -1, NOTA_DEBITO: 1, RETORNO: -1}
 
 
 def valor_ajustado(total, notas):
-	"""«Valor ajustado (MH)»: el monto total de la operación de la factura, menos sus notas de crédito y más
-	sus notas de débito, solo las que tienen efecto.
+	"""«Valor ajustado (MH)»: el monto total de la operación de la factura, menos sus notas de crédito o sus
+	retornos y más sus notas de débito, solo las que tienen efecto.
 	notas: [(tipo, estado, monto total de la operación)]."""
 	return total + sum(SIGNO[tipo] * monto for tipo, estado, monto in notas if tiene_efecto(estado))

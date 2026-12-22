@@ -22,8 +22,8 @@ from erpnext_dte_sv.emision_validar import crear, desde_copia, identificacion_de
 from erpnext_dte_sv.registro import (
 	CONECTOR,
 	CONTINGENCIA,
+	DE_ORIGEN,
 	DESCARTADO,
-	DOCUMENTO,
 	DT,
 	INVALIDADO,
 	PENDIENTE,
@@ -37,9 +37,9 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura, notas
+from erpnext_dte_sv.reglas import factura, notas, tipos
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, titulo
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SIN_NUMERO_DE_CONTROL, titulo
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
@@ -58,7 +58,7 @@ def al_cancelar(inv):
 	if not inv.get("dte"):
 		return
 	dte = frappe.db.get_value(
-		DT, inv.dte, ["estado", "numero_control", "corregir_hasta", "factura_sin_cancelar"], as_dict=True
+		DT, inv.dte, ["estado", "envios", "corregir_hasta", "factura_sin_cancelar"], as_dict=True
 	)
 	if dte.estado == INVALIDADO and dte.factura_sin_cancelar:  # la cancelaron a mano después del sello
 		escribir(inv.dte, factura_sin_cancelar=0)
@@ -68,7 +68,7 @@ def al_cancelar(inv):
 		return
 	if dte.estado != PENDIENTE:
 		return
-	if dte.numero_control:
+	if dte.envios:  # una corrección de un rechazado
 		situacion = (
 			f"Rechazado por el MH. Se puede corregir hasta el {get_datetime(dte.corregir_hasta):%d/%m/%Y %H:%M}."
 			if dte.corregir_hasta
@@ -104,8 +104,11 @@ SITUACIONES = {
 	"DTE-LLAVE-01": "En espera: la llave externa que protege las credenciales no está disponible.",
 	"DTE-LLAVE-02": "En espera: falta aceptar el riesgo de guardar las credenciales sin protección adicional.",
 	"DTE-LLAVE-03": "En espera: la llave externa que protege las credenciales no está disponible.",
-	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. La nota saldrá sola.",
+	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. Saldrá solo.",
 }
+
+
+ORIGINAL_RECHAZADO = tuple(reglas.ORIGINAL_RECHAZADO for reglas in tipos.DE_AJUSTE.values())
 
 
 def _situacion_de_espera(codigo):
@@ -119,7 +122,7 @@ def _situacion_de_espera(codigo):
 def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 	"""Queda Pendiente con el código de la causa en «Motivo de espera»; avisa una vez por causa."""
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, notas.ORIGINAL_RECHAZADO):
+	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, *ORIGINAL_RECHAZADO):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -218,6 +221,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 			"documento_tipo",
 			"documento",
 			"numero_control",
+			"receptor",
 			"fecha_emision",
 			"hora_emision",
 			"corregir_hasta",
@@ -246,17 +250,19 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	# 8. Guardar y confirmar.
 	jws = f"{nombre}.jws"
 	envios = cint(dte.envios)
-	if envios and dte.numero_control:  # corrección: el firmado rechazado se conserva con otro nombre
+	if envios:  # corrección: el firmado rechazado se conserva con otro nombre
 		conservacion.renombrar_anterior(nombre, jws, "rechazado")
 	h = conservacion.guardar(nombre, jws, firmado.encode())
 	resumen = documento["resumen"]
+	# El retorno lleva el receptor de la factura, que puede no tener nombre: queda el del cliente.
+	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
 	comunes = dict(
 		numero_control=numero,
 		total_pagar=resumen["totalPagar"],
-		receptor=documento["receptor"]["nombre"],
+		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,
-		titulo=titulo(dte.tipo_dte, numero, documento["receptor"]["nombre"]),
+		titulo=titulo(dte.tipo_dte, numero, receptor),
 	)
 	bitacora.anotar(
 		"Firma",
@@ -313,21 +319,24 @@ def _revisar(nombre, dte, usuario):
 		)
 	inv = frappe.get_doc(dte.documento_tipo, dte.documento)
 	# 6 (primero la decisión): una corrección vencida no se transmite con el código y número viejos.
-	if dte.numero_control and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
+	if dte.envios and dte.corregir_hasta and get_datetime(dte.corregir_hasta) < ahora_sv():
 		_corregida_vencida(nombre, inv, dte)
 		raise _Fin
 
 
 def _revisar_original(nombre, dte, cont):
-	"""Una nota espera el sello del DTE que ajusta. En contingencia se firma como los demás, y espera antes del lote."""
+	"""Una nota o un retorno espera el sello del DTE que ajusta. En contingencia se firma como los demás, y espera antes del lote."""
 	if not dte.documento_original:
 		return
-	original = frappe.db.get_value(DT, dte.documento_original, ["estado", "documento"], as_dict=True)
+	original = frappe.db.get_value(
+		DT, dte.documento_original, ["estado", "documento", "tipo_dte"], as_dict=True
+	)
 	espera = notas.espera(original.estado)
-	if espera == notas.ORIGINAL_RECHAZADO:
+	if espera == notas.NO_HABRA_SELLO:
+		reglas = tipos.DE_AJUSTE[original.tipo_dte]
 		raise _Espera(
-			notas.msg_nota_05(dte.documento, original.documento, original.estado),
-			espera,
+			reglas.msg_original_rechazado(dte.documento, original.documento, original.estado),
+			reglas.ORIGINAL_RECHAZADO,
 			datos.administradores(),
 		)
 	if espera and not cont:
@@ -335,7 +344,8 @@ def _revisar_original(nombre, dte, cont):
 
 
 def _armar(nombre, dte, cont):
-	"""Paso 5: (número de control, documento, contenido por firmar). Toma el número siguiente si el DTE no tiene."""
+	"""Paso 5: (número de control, documento, contenido por firmar). Toma el número siguiente si el DTE no tiene; un
+	retorno no lleva número."""
 	codigo_amb = AMBIENTES[dte.ambiente]
 	# 5. Armado y validación desde la copia tomada al validar la factura, con el número que corresponda.
 	try:
@@ -351,14 +361,15 @@ def _armar(nombre, dte, cont):
 	except frappe.ValidationError as e:
 		raise _Espera(str(e), _codigo(e), destinatarios_con_quien_valido(nombre))
 	numero = dte.numero_control
-	if not numero:
+	con_numero = dte.tipo_dte not in SIN_NUMERO_DE_CONTROL
+	if con_numero and not numero:
 		n = siguiente_numero(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
 		est = frappe.db.get_value("Establecimiento DTE", dte.establecimiento, "codigo_mh")
 		pdv = frappe.db.get_value("Punto de Venta DTE", dte.punto_de_venta, "codigo_mh")
 		numero = numero_de_control(dte.tipo_dte, est, pdv, n)
 	ident = {
 		"ambiente": codigo_amb,
-		"numeroControl": numero,
+		**({"numeroControl": numero} if con_numero else {}),
 		"codigoGeneracion": nombre,
 		"fecEmi": str(getdate(dte.fecha_emision)),
 		"horEmi": hora(dte.hora_emision).strftime("%H:%M:%S"),
@@ -453,7 +464,7 @@ def revisar_pendientes():
 	ahora = ahora_sv()
 	for d in frappe.get_all(
 		DT,
-		filters={"estado": PENDIENTE, "clase": DOCUMENTO},
+		filters={"estado": PENDIENTE, "clase": ["in", DE_ORIGEN]},
 		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera"],
 	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:

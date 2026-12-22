@@ -17,7 +17,7 @@ from erpnext_dte_sv.invalidacion_envio import (
 	transmision_vencida,
 )
 from erpnext_dte_sv.registro import (
-	DOCUMENTO,
+	DE_ORIGEN,
 	DT,
 	INVALIDACION,
 	INVALIDADO,
@@ -62,7 +62,7 @@ def _retomar_cancelaciones():
 	for d in frappe.get_all(
 		DT,
 		filters={
-			"clase": DOCUMENTO,
+			"clase": ["in", DE_ORIGEN],
 			"estado": INVALIDADO,
 			"invalidado_fuera": 0,
 			"factura_sin_cancelar": 0,
@@ -80,7 +80,7 @@ def _retomar_cancelaciones():
 def _avisos_de_plazo(ev, a, ahora):
 	"""DTE-INV-05, 06, 07 (6 horas antes de «Invalidar hasta»), 09 y 11; una vez por causa, cada una con su asunto
 	(datos.avisar no repite un asunto en 24 horas)."""
-	numero = a.numero_control
+	numero = a.referencia
 	pidio_y_admins = quien_pidio_y(ev, datos.administradores())
 	transmitir = a.transmitir_invalidacion_hasta and get_datetime(a.transmitir_invalidacion_hasta)
 	invalidar = a.invalidar_hasta and get_datetime(a.invalidar_hasta)
