@@ -168,10 +168,10 @@ def test_una_exportacion_de_servicios_no_lleva_aduana():
 	assert [o["codDocAsociado"] for o in d["otrosDocumentos"]] == [1]  # sin el transporte
 
 
-def test_sin_cargos_incoterm_ni_documentos():
-	d = documento_fex(seguro=None, flete=None, incoterm=None, asociados=[], transportes=[])
+def test_sin_cargos_ni_documentos():
+	d = documento_fex(seguro=None, flete=None, asociados=[], transportes=[])
 	assert problemas(d) == []
-	assert (d["resumen"]["codIncoterms"], d["otrosDocumentos"]) == (None, None)
+	assert d["otrosDocumentos"] is None
 	assert d["resumen"]["totalPagar"] == 50000
 
 
@@ -364,12 +364,14 @@ def test_no_se_mezclan_bienes_y_servicios():
 
 
 def test_datos_aduaneros():
-	assert exportacion() is None and exportacion(incoterm=None) is None
-	assert exportacion(recinto=None, regimen=None) == (
-		"DTE-FEX-04: A esta factura de exportación de bienes le faltan el recinto fiscal y el régimen de exportación. Llena "
-		"los dos campos con los datos de la declaración de mercancías."
+	assert exportacion() is None
+	assert exportacion(recinto=None, regimen=None, incoterm=None) == (
+		"DTE-FEX-04: A esta factura de exportación de bienes le faltan el recinto fiscal, el régimen de exportación y "
+		"el Incoterm. El recinto y el régimen están en la declaración de mercancías; el Incoterm es el término de entrega que "
+		"acordaste con el cliente."
 	)
-	assert "le falta el régimen de exportación. Llena" in exportacion(regimen=None)
+	assert "le falta el régimen de exportación. El" in exportacion(regimen=None)
+	assert "le falta el Incoterm. El" in exportacion(incoterm=None)
 	assert exportacion(incoterm="DAT") == (
 		"DTE-JSON-01: El Incoterm DAT no está en el catálogo del MH. Usa uno de estos: EXW, FCA, CPT, CIP, DAP, DPU, DDP, "
 		"FAS, FOB, CFR, CIF."

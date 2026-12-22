@@ -380,6 +380,11 @@ def total_en_letras(total):
 # --- Formatos para la representación gráfica ---
 
 
+def enumerar(nombres):
+	"""«a», «a y b» o «a, b y c»."""
+	return " y ".join(filter(None, (", ".join(nombres[:-1]), nombres[-1])))
+
+
 def miles(valor, decimales=2):
 	return f"{r(valor, Decimal(1).scaleb(-decimales)):,.{decimales}f}"
 
