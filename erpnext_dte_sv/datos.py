@@ -138,6 +138,16 @@ def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 		frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
+def avisar_al_deshacer(asunto, texto, empresa):
+	"""Avisa a los técnicos de lo que detuvo un guardado. Hace commit después de que ese guardado se deshace."""
+
+	def enviar():
+		avisar(tecnicos(), asunto, texto, "Emisor DTE", empresa)
+		frappe.db.commit()
+
+	frappe.db.after_rollback.add(enviar)
+
+
 def hay_numeros_en_el_ano(empresa, ano):
 	return bool(
 		frappe.db.exists("Correlativo DTE", {"empresa": empresa, "ejercicio": ano, "ultimo_numero": [">", 0]})

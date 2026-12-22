@@ -1,9 +1,11 @@
-"""ESP-011: la factura de exportación de punta a punta, con sus datos aduaneros, sus revisiones, su contingencia y su
-invalidación. El MH se simula: ninguna prueba sale a la red."""
+"""ESP-011: la factura de exportación de punta a punta, con sus datos aduaneros, sus revisiones, su contingencia, su
+invalidación y su Evento de Retorno. El MH se simula: ninguna prueba sale a la red."""
 
 import json
 
 import frappe
+from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+from frappe.utils import add_months, get_datetime, getdate
 
 from erpnext_dte_sv import (
 	conexion,
@@ -13,6 +15,7 @@ from erpnext_dte_sv import (
 	impresion,
 	invalidacion,
 	invalidacion_envio,
+	notas,
 )
 from erpnext_dte_sv.eventos import documento_del_cliente, empresa_exporta, exportacion, valores_propuestos
 from erpnext_dte_sv.reglas import fex
@@ -24,14 +27,16 @@ from erpnext_dte_sv.tests.utils import (
 	SI,
 	SOLICITUD,
 	PruebaExportacion,
+	avisos,
 	mensaje,
 )
 
 
-class TestFacturaDeExportacion(PruebaExportacion):
-	def json_de(self, dte):
-		return json.loads(conservacion.leer(dte, f"{dte}.json"))
+def json_de(dte):
+	return json.loads(conservacion.leer(dte, f"{dte}.json"))
 
+
+class TestFacturaDeExportacion(PruebaExportacion):
 	def test_exportacion_de_bienes_sellada(self):
 		with mh() as simulador:
 			si = self.validar(self.de_bienes())
@@ -44,7 +49,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		dte = frappe.get_doc("DTE", si.dte)
 		self.assertEqual(dte.estado, "Procesado")
 		self.assertTrue(dte.titulo.startswith("FEXE · DTE-11-M001P001-"))
-		j = self.json_de(si.dte)
+		j = json_de(si.dte)
 		self.assertEqual((j["resumen"]["montoTotalOperacion"], si.grand_total), (50430, 50430))
 		self.assertEqual((j["resumen"]["seguro"], j["resumen"]["flete"]), (80, 350))
 		self.assertEqual(
@@ -72,7 +77,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		with mh():
 			emision.emitir(si.dte)
 			entrega.generar_y_entregar(si.dte)
-		j = self.json_de(si.dte)
+		j = json_de(si.dte)
 		self.assertEqual((j["emisor"]["tipoItemExpor"], j["emisor"]["recintoFiscal"]), (2, None))
 		self.assertEqual((j["resumen"]["codIncoterms"], j["resumen"]["totalPagar"]), (None, 2000))
 
@@ -95,7 +100,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		with mh():
 			emision.emitir(si.dte)
 			entrega.generar_y_entregar(si.dte)
-		j = self.json_de(si.dte)
+		j = json_de(si.dte)
 		self.assertEqual(j["cuerpoDocumento"][0]["precioUni"], 275)
 		self.assertEqual((j["resumen"]["seguro"], j["resumen"]["montoTotalOperacion"]), (110, 55110))
 
@@ -215,3 +220,110 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		)
 		self.assertEqual(evento["documento"]["numDocumento"], "84-1234567")
 		self.assertEqual(frappe.db.get_value(SI, si.name, "docstatus"), 2)
+
+
+class TestRetornoDeUnaExportacion(PruebaExportacion):
+	def setUp(self):
+		super().setUp()
+		self.habilitar("18")
+
+	def fexe(self):
+		"""Doscientos quintales de café, 80.00 de seguro y 350.00 de flete, con su sello."""
+		si = self.validar(self.de_bienes())
+		emision.emitir(si.dte)
+		return si
+
+	def devolucion(self, si, quintales=2, seguro=0.8, flete=3.5):
+		nota = make_sales_return(si.name)
+		nota.items[0].qty = -quintales
+		cargos = dict(zip((self.cargos["Seguro"], self.cargos["Flete"]), (seguro, flete), strict=True))
+		for t in nota.taxes:
+			t.tax_amount = -cargos[t.account_head]
+		return nota
+
+	def test_dos_quintales_danados(self):
+		"""El retorno repite la aduana de la FEXE firmada, aunque después cambie la factura de ERPNext."""
+		with mh() as simulador:
+			si = self.fexe()
+			frappe.db.set_value(SI, si.name, {"dte_recinto_fiscal": None, "dte_regimen": None})
+			antes = notas.de_la_factura(SI, si.name)
+			nota = self.validar(self.devolucion(si))
+			emision.emitir(nota.dte)
+			entrega.generar_y_entregar(nota.dte)
+			self.assertEqual(simulador.recibidos[1]["tipoDte"], "18")
+		self.assertEqual((antes["se_ofrecen"], antes["con_valor_ajustado"]), (["18"], True))
+		self.assertEqual((nota.dte_tipo_dte, nota.grand_total), ("18", -504.3))
+		j = json_de(nota.dte)
+		self.assertEqual(
+			[j["emisor"][c] for c in ("tipoItemExpor", "recintoFiscal", "tipoRegimen", "regimen")],
+			[1, "02", "EX-1", "1000.000"],
+		)
+		r = j["resumen"]
+		self.assertEqual(
+			(r["totalSeguro"], r["totalFlete"], r["totalIva"], r["totalPagar"]), (0.8, 3.5, 0, 504.3)
+		)
+		self.assertEqual((j["documento"]["codPais"], j["documento"]["numDocumento"]), ("US", "84-1234567"))
+		dte = frappe.get_doc("DTE", nota.dte)
+		self.assertEqual((dte.estado, dte.documento_original), ("Procesado", si.dte))
+		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 49925.7)
+		self.assertEqual(
+			frappe.db.get_value("DTE", si.dte, "retornar_hasta"),
+			get_datetime(f"{add_months(getdate(si.posting_date), 3)} 23:59:59"),
+		)
+
+	def test_todo_y_nada_mas(self):
+		"""La devolución de ERPNext trae las filas completas de seguro y flete: sirve para la devolución completa."""
+		with mh():
+			si = self.fexe()
+			nota = self.validar(make_sales_return(si.name))
+			emision.emitir(nota.dte)
+			self.assertEqual(json_de(nota.dte)["resumen"]["totalPagar"], 50430)
+			self.assertEqual(notas.de_la_factura(SI, si.name)["se_ofrecen"], [])
+			otra = self.fexe()
+			de_mas = self.devolucion(otra, quintales=200, seguro=80, flete=351)
+			self.assertIn(
+				"DTE-RET-03: Este retorno es por USD 50,431.00 y a la factura", self.error_al_validar(de_mas)
+			)
+
+	def test_sin_devolver_cargos(self):
+		with mh():
+			nota = self.validar(self.devolucion(self.fexe(), seguro=0, flete=0))
+			emision.emitir(nota.dte)
+		r = json_de(nota.dte)["resumen"]
+		self.assertEqual((r["totalSeguro"], r["totalFlete"], r["totalPagar"]), (0, 0, 500))
+
+	def test_el_recinto_ya_no_esta_en_el_catalogo(self):
+		with mh():
+			si = self.fexe()
+		recinto = si.dte_recinto_fiscal
+		frappe.db.set_value("Recinto fiscal MH", recinto, "vigente", 0)
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(frappe.db.set_value, "Recinto fiscal MH", recinto, "vigente", 1)
+		frappe.db.commit()
+		texto = self.error_al_validar(self.devolucion(si))
+		self.assertIn(f"DTE-FEX-07: La factura de exportación {si.name} se emitió con el recinto", texto)
+		self.assertTrue(avisos("DTE-FEX-07"))
+
+	def test_primero_se_invalida_el_retorno_y_despues_la_exportacion(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.fexe()
+			nota = self.validar(self.devolucion(si))
+			emision.emitir(nota.dte)
+			self.assertIn(
+				f"Esta factura tiene la devolución {nota.name}: primero invalida su Evento de Retorno",
+				invalidacion.de_la_factura(SI, si.name)["por_que_no"],
+			)
+			r = invalidacion.invalidar(nota.dte, json.dumps({**SOLICITUD, "motivo": "1"}))
+			invalidacion_envio.transmitir(r["evento"])
+			documento = json.loads(
+				conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"])
+			)["documento"]
+			self.assertIsNone(invalidacion.de_la_factura(SI, si.name)["por_que_no"])
+			r = invalidacion.invalidar(si.dte, json.dumps({**SOLICITUD, "motivo": "2"}))
+			invalidacion_envio.transmitir(r["evento"])
+		self.assertEqual(
+			[documento[c] for c in ("tipoDte", "tipoDocumento", "numDocumento", "nombre")],
+			["18", "37", "84-1234567", si.customer_name],
+		)
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Invalidado")

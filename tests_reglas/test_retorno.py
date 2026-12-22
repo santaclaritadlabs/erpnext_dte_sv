@@ -51,7 +51,7 @@ def test_una_licuadora_defectuosa():
 	assert (r["montoTotalOperacion"], r["totalIva"], r["totalPagar"]) == (D("56.50"), D("6.50"), D("56.50"))
 	assert r["totalLetras"] == "CINCUENTA Y SEIS 50/100 USD"
 	assert [c[campo] for campo in ("compra", "seguro", "flete", "reteRenta", "ivaRete")] == [0] * 5
-	assert [r[campo] for campo in retorno.EN_CERO] == [0] * 5
+	assert [r[campo] for campo in (*retorno.EN_CERO, *retorno.CARGOS.values())] == [0] * 5
 	assert d["identificacion"] == {
 		**SIN_NUMERO,
 		"version": 1,
@@ -301,7 +301,7 @@ def test_representacion_grafica():
 		("Total IVA retenido", "−0.50"),
 	]
 	assert (m["total"], m["letras"]) == ("56.00", "CINCUENTA Y SEIS 00/100 USD")
-	d["documento"].update(nombre=None, correo=None)
+	d["documento"].update(nombre=None, correo=None, telefono="2222-0000")  # el teléfono es opcional
 	sin_cliente = rg.modelo({**d, "selloRecibido": None}, nombres)
 	assert sin_cliente["receptor"][0] == ("Nombre", rg.GUION, False) and len(sin_cliente["receptor"]) == 3
 	d["documento"].update(tipoDocumento="13", numDocumento="012345678")

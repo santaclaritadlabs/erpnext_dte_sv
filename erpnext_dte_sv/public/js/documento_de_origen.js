@@ -236,7 +236,7 @@ async function dte_notas(frm) {
 					frappe.model.open_mapped_doc({ method: "erpnext_dte_sv.notas.nota_de_debito", frm }), __("Create"));
 			}
 			dte_marcar(frm, "__dte_notas", n.con_valor_ajustado);
-			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, frm.doc.currency));
+			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, erpnext.get_currency(frm.doc.company))); // el DTE va en dólares, la factura puede ir en otra moneda
 			frm.set_df_property("dte_seccion_notas", "label", __(n.seccion.titulo));
 		}
 	}
