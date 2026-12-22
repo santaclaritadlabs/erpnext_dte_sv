@@ -173,6 +173,8 @@ def filas_propuestas(doc):
 	es_compra = datos.es_compra(inv)
 	if not (inv.supplier and lleva_retencion(inv) if es_compra else datos.aplica(inv)):
 		return None
+	if not es_compra:
+		inv.items = [it for it in inv.items if it.item_code]  # ERPNext abre la venta con una línea vacía
 	inv.run_method("set_missing_values")
 	inv.calculate_taxes_and_totals()
 	poner_filas(inv)
