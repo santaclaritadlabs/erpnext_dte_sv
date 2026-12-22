@@ -127,6 +127,8 @@ def test_reglas_pagos():
 def test_reglas_umbral_de_identificacion():
 	d = doc([l(25000)], cobros=[("01", D(25000), None)])
 	assert "receptor.numDocumento" in rutas(d)
+	d["receptor"].update(tipoDocumento="13", numDocumento="012345678")
+	assert "receptor.numDocumento" not in rutas(d)
 	menor = doc([l("24999.99")], cobros=[("01", D("24999.99"), None)])
 	assert rutas(menor) == []
 
