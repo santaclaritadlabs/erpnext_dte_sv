@@ -91,6 +91,7 @@ ORIGENES = (
 	("Purchase Invoice", COMPRA, RETENCION),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 	("Purchase Invoice", DEVOLUCION, RETORNO),
+	("Purchase Invoice", DEVOLUCION, NOTA_CREDITO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -281,14 +282,19 @@ NO_SE_HACE = (
 		"El botón no aparece; ese documento se ajusta desde el Sitio de Emisores del MH.",
 	),
 	(
-		NOTAS,
-		"Notas sobre un comprobante de retención.",
-		"El comprobante de retención no muestra los botones de nota.",
+		(NOTA_CREDITO,),
+		"Nota sobre un comprobante de retención de más de tres meses.",
+		"La devolución de la compra se valida sin DTE y el conector avisa a los administradores DTE (DTE-CRE-06).",
 	),
 	(
 		NOTAS,
-		"Cargos o abonos que no afectan la base imponible y código de retención del MH.",
-		"noGravado y totalNoGravado van en 0.00, y codigoRetencionMH vacío (null).",
+		"Cargos o abonos que no afectan la base imponible.",
+		"noGravado y totalNoGravado van en 0.00.",
+	),
+	(
+		NOTAS,
+		"Código de retención del MH en una nota sobre un crédito fiscal.",
+		"codigoRetencionMH va vacío (null); solo lo lleva la nota sobre un comprobante de retención.",
 	),
 	((NOTA_DEBITO,), "Número de pago electrónico.", "numPagoElectronico va vacío (null)."),
 	(

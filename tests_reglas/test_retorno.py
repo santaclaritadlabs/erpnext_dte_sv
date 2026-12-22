@@ -209,8 +209,6 @@ def test_error_original(cambio, texto):
 def test_todo_original_tiene_su_ajuste_o_su_mensaje():
 	"""Un tipo de DTE nuevo que no diga con qué se ajusta detiene esta prueba, no la devolución de una persona."""
 	for tipo in tipos.REGLAS:
-		if tipo == conf.RETENCION:
-			continue  # la devolución de su compra no da un DTE (datos.condicion)
 		documentos = {doctype for doctype, _, t in conf.ORIGENES if t == tipo}
 		for condicion in (conf.DEVOLUCION, conf.DEBITO):
 			if not any(factura.sujeta(1, doctype, condicion) for doctype in documentos):

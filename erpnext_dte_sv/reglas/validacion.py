@@ -30,6 +30,7 @@ from erpnext_dte_sv.reglas.documento import (
 	TASA_IVA,
 	TASA_RETENCION,
 	TRIBUTO_IVA,
+	ajusta_retencion,
 )
 from erpnext_dte_sv.reglas.documento import r as redondear
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
@@ -287,6 +288,22 @@ def _revisar_retencion(documento, catalogos):
 	return p
 
 
+def _revisar_nota_de_retencion(documento, catalogos):
+	"""La nota sobre un comprobante de retención lleva como total el IVA retenido que revierte."""
+	r, cuerpo = documento["resumen"], documento["cuerpoDocumento"]
+	p = [
+		(f"cuerpoDocumento.{i}.ivaRete", "pasa del 1 % de la venta gravada de la línea")
+		for i, c in enumerate(cuerpo)
+		if c["ivaRete"] > redondear(c["ventaGravada"] * TASA_RETENCION)
+	]
+	retenido = sum(c["ivaRete"] for c in cuerpo)
+	return p + [
+		(f"resumen.{campo}", "no es el IVA retenido de las líneas")
+		for campo in ("ivaRete", "montoTotalOperacion", "totalPagar")
+		if r[campo] != retenido
+	]
+
+
 def _revisar_pagos(documento, catalogos):
 	p = []
 	r = documento["resumen"]
@@ -404,12 +421,22 @@ REVISIONES = {
 }
 
 
+REVISIONES_DE_LA_NOTA_DE_RETENCION = (
+	_revisar_textos,
+	_revisar_emisor_y_receptor,
+	_revisar_lineas,
+	_revisar_nota_de_retencion,
+	_revisar_ajuste,
+)
+
+
 def reglas(documento, catalogos):
 	"""[(ruta, problema)] según el Anexo IV y los catálogos, con las revisiones de su tipo de DTE.
 	catalogos: {unidades, formas_pago, actividades, documentos, recintos, regimenes, paises, distritos: {(dep, mun, dis)}}."""
-	return [
-		problema for revision in REVISIONES[tipo_de(documento)] for problema in revision(documento, catalogos)
-	]
+	revisiones = (
+		REVISIONES_DE_LA_NOTA_DE_RETENCION if ajusta_retencion(documento) else REVISIONES[tipo_de(documento)]
+	)
+	return [problema for revision in revisiones for problema in revision(documento, catalogos)]
 
 
 def revisar(contenido, catalogos):
