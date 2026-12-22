@@ -12,7 +12,7 @@ from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex, fse
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION, SUJETO_EXCLUIDO
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -359,11 +359,12 @@ def total_factura(inv):
 def total_a_pagar(inv):
 	"""El total a pagar del DTE. En una compra con renta retenida en un anticipo, el total de la factura solo descuenta el
 	resto: de USD 300.00 con renta de 30.00 y 10.00 ya retenidos, la factura dice 280.00 y el DTE 270.00."""
-	total = total_factura(inv)
-	if not base.es_compra(inv):
-		return total
-	r = renta(inv)
-	return total + r["en_la_compra"] - r["operacion"]
+	return total_sin_renta(inv) - renta(inv)["operacion"]
+
+
+def total_sin_renta(inv):
+	"""El total de la factura antes de restar la renta que ERPNext puso en sus impuestos."""
+	return total_factura(inv) + renta(inv)["en_la_compra"]
 
 
 def codigo_de_condicion(inv):
@@ -440,13 +441,22 @@ def documentos_asociados(inv, actividad_de_la_empresa):
 
 
 def compra(inv):
-	"""Lo que calcular de la factura de sujeto excluido necesita."""
+	"""Lo que calcular de la factura de sujeto excluido, o de su retorno, necesita. Un sujeto excluido no cobra IVA."""
 	_revisar_cuantas_lineas(inv)
 	return {
-		"lineas": [_linea(it) for it in inv.items],
+		"lineas": [{**_linea(it), "tasa": D(0), "con_renta": _llevo_renta(it)} for it in inv.items],
+		"iva_incluido": False,
 		"descuento": D(inv.base_discount_amount),
 		"renta": renta(inv)["operacion"],
 	}
+
+
+def _llevo_renta(it):
+	"""Si a la línea de la compra que esta devuelve le aplicaba una retención de renta. Falso fuera de una devolución."""
+	marcas = it.get("purchase_invoice_item") and frappe.db.get_value(
+		it.doctype, it.purchase_invoice_item, ["apply_tds", "tax_withholding_category"]
+	)
+	return bool(marcas and all(marcas))
 
 
 def _operacion(inv):
@@ -526,32 +536,23 @@ def _exportacion(inv):
 
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Lo que pide armar de cada tipo."""
-	if inv.dte_tipo_dte == SUJETO_EXCLUIDO:
-		return {
-			"identificacion": identificacion,
-			"emisor": emisor(empresa, establecimiento, punto_de_venta),
-			**compra(inv),
-			**_operacion(inv),
-		}
-	exporta = inv.dte_tipo_dte == EXPORTACION
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
-	if exporta:
-		venta = _exportacion(inv)
-	elif inv.dte_tipo_dte in AJUSTES and original(inv).tipo_dte == EXPORTACION:
-		venta = _a_tasa_cero(inv)
-	else:
-		venta = ventas(inv, _fila_de_iva(inv))
-	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **venta}
 	if inv.dte_tipo_dte == RETORNO:
 		datos_del_emisor |= codigos_del_mh(establecimiento, punto_de_venta)
+	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor}
 	if inv.dte_tipo_dte in AJUSTES:
-		return {**comunes, "original": documento_original(inv)}
-	if not exporta:
+		comunes["original"] = documento_original(inv)
+	if base.es_compra(inv):
+		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
+	if inv.dte_tipo_dte in AJUSTES:
+		exporto = rd.tipo(comunes["original"]) == EXPORTACION
+		return {**comunes, **(_a_tasa_cero(inv) if exporto else ventas(inv, _fila_de_iva(inv)))}
+	if inv.dte_tipo_dte == EXPORTACION:
+		comunes |= _exportacion(inv)
+	else:
+		comunes |= ventas(inv, _fila_de_iva(inv))
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
-	return {
-		**comunes,
-		**_operacion(inv),
-	}
+	return {**comunes, **_operacion(inv)}
 
 
 def catalogos():

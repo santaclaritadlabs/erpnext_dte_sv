@@ -1,5 +1,6 @@
-"""Notas sobre un crédito fiscal y retornos sobre una factura (ESP-010) o una exportación (ESP-011): las revisiones
-contra el documento original al validarlos, y lo que la factura original muestra de ellos. Las decisiones están en reglas/notas.py y reglas/retorno.py."""
+"""Notas sobre un crédito fiscal y retornos sobre una factura (ESP-010), una exportación (ESP-011) o una factura de sujeto
+excluido (ESP-012): las revisiones contra el documento original al validarlos, y lo que la factura original muestra de
+ellos. Las decisiones están en reglas/notas.py y reglas/retorno.py."""
 
 import frappe
 from frappe import _dict
@@ -20,7 +21,7 @@ SI = "Sales Invoice"
 def revisar_original(doc):
 	"""Una devolución o una nota de débito ajusta un DTE del conector, del mismo cliente y ambiente, y vigente (DTE-NOTA-01 y
 	02, DTE-RET-01), dentro de su plazo (DTE-NOTA-03, DTE-RET-02) y con un tipo que la empresa emite."""
-	condicion = datos.condicion(doc)
+	condicion, contraparte = datos.condicion(doc), conf.CONTRAPARTE[doc.doctype]
 	original = lectura.original(doc) or _dict()
 	datos.error(rn.error_sin_nota_de_debito(condicion, doc.get("return_against"), original.tipo_dte))
 	reglas = tipos.DE_AJUSTE.get(original.tipo_dte, rn)
@@ -32,10 +33,11 @@ def revisar_original(doc):
 				"factura": doc.get("return_against"),
 				"tipo": original.tipo_dte,
 				"estado": original.estado,
+				"contraparte": conf.NOMBRE_DE_CONTRAPARTE[contraparte],
 				"mismo_cliente": frappe.db.get_value(
-					doc.doctype, doc.get("return_against"), ["company", "customer"]
+					doc.doctype, doc.get("return_against"), ["company", contraparte]
 				)
-				== (doc.company, doc.customer),
+				== (doc.company, doc.get(contraparte)),
 				"mismo_ambiente": original.ambiente == ambiente,
 			}
 		)
@@ -68,13 +70,13 @@ def _limite(original):
 	"""El último día para emitir una nota o un retorno sobre el DTE. original: name, tipo_dte, fecha_emision y
 	retornar_hasta."""
 	emision = getdate(original.fecha_emision)
-	if tipos.DE_AJUSTE[original.tipo_dte] is not retorno:
+	if not factura.se_retorna(original.tipo_dte):
 		return rn.limite(emision)
 	if original.retornar_hasta:
 		return getdate(original.retornar_hasta)
 	# Todavía sin sello: solo corre el plazo desde la emisión.
 	copia = rd.leer(frappe.db.get_value(DT, original.name, "documento_validado"))
-	return retorno.limite(emision, None, copia["emisor"]["codActividad"]).date()
+	return retorno.limite(original.tipo_dte, emision, None, copia["emisor"]["codActividad"]).date()
 
 
 def _de(original, *, bloquear=False):

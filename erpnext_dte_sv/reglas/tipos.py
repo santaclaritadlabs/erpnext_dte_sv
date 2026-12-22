@@ -21,6 +21,6 @@ REGLAS = {
 	SUJETO_EXCLUIDO: fse,
 	RETORNO: retorno,
 }
-# Las reglas con que se ajusta cada tipo de venta. Los dos módulos tienen error_original, error_plazo, por_acreditar,
+# Las reglas con que se ajusta cada tipo de venta o de compra. Los dos módulos tienen error_original, error_plazo, por_acreditar,
 # error_tope, ORIGINAL_RECHAZADO, SECCION y msg_original_rechazado.
-DE_AJUSTE = {FACTURA: retorno, CREDITO_FISCAL: notas, EXPORTACION: retorno}
+DE_AJUSTE = {FACTURA: retorno, EXPORTACION: retorno, SUJETO_EXCLUIDO: retorno, CREDITO_FISCAL: notas}

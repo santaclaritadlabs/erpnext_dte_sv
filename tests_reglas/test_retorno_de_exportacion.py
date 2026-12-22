@@ -124,8 +124,8 @@ def test_una_linea_no_sujeta_tambien_va_gravada_a_tasa_cero():
 
 def test_tope_con_seguro_y_flete():
 	fexe, uno = original()["resumen"], er(seguro=D("-0.80"), flete=D("-3.50"))["resumen"]
-	assert retorno.por_acreditar(fexe, []) == (50430,)
-	assert retorno.por_acreditar(fexe, [("18", estados.PROCESADO, uno)]) == (D("49925.70"),)
+	assert retorno.por_acreditar(fexe, []) == (50430, 0)
+	assert retorno.por_acreditar(fexe, [("18", estados.PROCESADO, uno)]) == (D("49925.70"), 0)
 
 
 def test_problemas_propios():
