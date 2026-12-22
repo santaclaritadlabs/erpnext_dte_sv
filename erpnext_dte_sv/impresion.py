@@ -15,7 +15,18 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, notas, plazos, respuesta, retorno, tipos
+from erpnext_dte_sv.reglas import (
+	archivo,
+	autenticacion,
+	ccf,
+	fe,
+	fex,
+	notas,
+	plazos,
+	respuesta,
+	retorno,
+	tipos,
+)
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -82,6 +93,12 @@ ARCHIVOS_APP = (
 		"fe-nd-v4.json",
 		conf.VERSIONES[conf.NOTA_DEBITO],
 		"esquemas/fe-nd-v4.json",
+	),
+	(
+		"Esquema de la Factura de Exportación",
+		"fe-fex-v3.json",
+		conf.VERSIONES[conf.EXPORTACION],
+		"esquemas/fe-fex-v3.json",
 	),
 	(
 		"Esquema del Evento de Retorno",
@@ -195,8 +212,14 @@ def valores(empresa=None):
 					"Retención y percepción en una nota o un retorno",
 					"las que llevó el documento que ajusta, sobre su propia venta gravada y sin base mínima",
 				),
+				(
+					f"Tributo {fex.TRIBUTO_EXPORTACION} · {fex.NOMBRE_TRIBUTO}",
+					f"en cada línea y en el resumen de la factura de exportación, con valor {fex.TASA_EXPORTACION}.00; sin retención "
+					"ni percepción",
+				),
 			],
 		),
+		("Exportación", _exportacion()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
@@ -330,6 +353,41 @@ def sin_leyenda():
 		pluck="name",
 		order_by="name",
 	)
+
+
+def _exportacion():
+	"""ESP-011, valores del MH a la vista: las mismas constantes de reglas/fex."""
+	return [
+		(
+			"Tipo de exportación (CAT-011)",
+			f"{fex.BIENES} si todos los artículos son bienes, {fex.SERVICIOS} si todos son servicios, por su «Tipo de ítem». Una "
+			f"factura no mezcla los dos: el MH no acepta el tipo {fex.AMBOS}, «ambos», en una factura de exportación",
+		),
+		(
+			"Tipo de régimen (CAT-033)",
+			"por el primer dígito del régimen (CAT-028): "
+			+ ", ".join(f"{digito} → {tipo}" for digito, tipo in fex.TIPOS_DE_REGIMEN.items()),
+		),
+		(
+			"Incoterm de ERPNext → CAT-031",
+			", ".join(
+				f"{termino} → {codigo} ({nombre})" for termino, (codigo, nombre) in fex.INCOTERMS.items()
+			),
+		),
+		("Tipo de persona (CAT-029)", ", ".join(f"{k} → {v}" for k, v in fex.TIPOS_DE_PERSONA.items())),
+		(
+			"Monto total de la operación",
+			"ventas gravadas, menos el descuento de la factura, más seguro y flete",
+		),
+		(
+			"Seguro y flete",
+			"la suma de los cargos de la factura en cuentas con ese «Concepto en la exportación»; en 0.00 si son servicios",
+		),
+		(
+			"Otros documentos asociados",
+			f"hasta {fex.MAX_ASOCIADOS} entre documentos y transportes; el transporte va con el código {fex.TRANSPORTE} de CAT-021",
+		),
+	]
 
 
 def _servicios():

@@ -3,8 +3,9 @@
 from erpnext_dte_sv.reglas import plazos
 
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
+EXPORTACION = "11"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, RETORNO: 1}
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, EXPORTACION: 3, RETORNO: 1}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -12,6 +13,7 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	EXPORTACION: "Factura de exportación electrónica",
 	RETORNO: "Evento de Retorno",
 }
 SIGLAS = {
@@ -21,7 +23,7 @@ SIGLAS = {
 	NOTA_CREDITO: "NCE",
 	NOTA_DEBITO: "NDE",
 	"07": "CRE",
-	"11": "FEXE",
+	EXPORTACION: "FEXE",
 	"14": "FSEE",
 	RETORNO: "ER",
 }
@@ -34,14 +36,18 @@ PLURALES = {
 	"07": "comprobantes de retención",
 	"08": "comprobantes de liquidación",
 	"09": "documentos contables de liquidación",
-	"11": "facturas de exportación",
+	EXPORTACION: "facturas de exportación",
 	"14": "facturas de sujeto excluido",
 	"15": "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
 VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
-VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
+VENTAS_LOCALES = (FACTURA, CREDITO_FISCAL)
+VENTAS = (*VENTAS_LOCALES, EXPORTACION)  # los tipos que documentan una venta y admiten documentos asociados
+# Una venta de caja también puede ser una Sales Invoice: estos tipos solo salen de la hecha fuera de la caja (ESP-011).
+NUNCA_EN_CAJA = (EXPORTACION,)
+SIN_RETENCION = (EXPORTACION,)  # sin IVA no hay retención ni percepción
 NOTAS = (NOTA_CREDITO, NOTA_DEBITO)
 AJUSTES = (*NOTAS, RETORNO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
 SIN_NUMERO_DE_CONTROL = (RETORNO,)  # un evento se identifica solo con su código de generación
@@ -52,6 +58,7 @@ ORIGENES = (
 	("POS Invoice", VENTA, FACTURA),
 	("Sales Invoice", VENTA, CREDITO_FISCAL),
 	("POS Invoice", VENTA, CREDITO_FISCAL),
+	("Sales Invoice", VENTA, EXPORTACION),
 	("Sales Invoice", DEVOLUCION, NOTA_CREDITO),
 	("POS Invoice", DEVOLUCION, NOTA_CREDITO),
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
@@ -166,15 +173,15 @@ def error_empresa_no_emite(empresa, tipo, tipos_del_emisor):
 	return f"La empresa {empresa} no emite {plural(tipo)}."
 
 
-def sale_de(tipo, doctype, condicion):
-	return (doctype, condicion, tipo) in ORIGENES
+def sale_de(tipo, doctype, condicion, *, en_caja=False):
+	return (doctype, condicion, tipo) in ORIGENES and not (en_caja and tipo in NUNCA_EN_CAJA)
 
 
 # Lo que esta versión del conector no hace: (tipos de DTE, qué no se hace, qué pasa en su lugar). «Formato del MH» lo
 # muestra, para que un técnico, un contador o un auditor lo vea sin leer el código.
 NO_SE_HACE = (
 	(
-		VENTAS,
+		VENTAS_LOCALES,
 		"Ítems de tipo 4 («otros tributos») y tributos distintos del IVA.",
 		"La factura no se valida, con un mensaje que dice por qué.",
 	),
@@ -185,7 +192,7 @@ NO_SE_HACE = (
 	),
 	(VENTAS + NOTAS, "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
 	(
-		VENTAS,
+		VENTAS_LOCALES,
 		"Precio sugerido de venta y cargos o abonos que no afectan la base imponible.",
 		"psv y noGravado van en 0.00 en cada línea, y totalNoGravado en 0.00.",
 	),
@@ -233,7 +240,7 @@ NO_SE_HACE = (
 	((NOTA_DEBITO,), "Número de pago electrónico.", "numPagoElectronico va vacío (null)."),
 	(
 		(NOTA_DEBITO,),
-		"Nota de débito sobre una factura.",
+		"Nota de débito sobre una factura o una factura de exportación.",
 		"El botón no aparece; la factura se invalida con motivo 3 y se emite otra.",
 	),
 	(
@@ -251,6 +258,19 @@ NO_SE_HACE = (
 		"Retorno sobre un crédito fiscal.",
 		"El crédito fiscal no muestra «Retorno»; la devolución se documenta con una nota de crédito.",
 	),
+	(
+		(EXPORTACION,),
+		"Emitir desde una venta de caja.",
+		"«Factura de exportación» no aparece en la lista «Tipo de DTE» de la caja; se factura desde la factura de venta.",
+	),
+	((EXPORTACION,), "Compra por cuenta de terceros.", "compraTercero va siempre vacía (null)."),
+	((EXPORTACION,), "Tributos especiales por ítem.", "Cada línea lleva solo C3 en 0.00."),
+	(
+		(EXPORTACION,),
+		"Cargos o abonos que no afectan la base imponible.",
+		"noGravado va siempre en 0.00.",
+	),
+	((EXPORTACION,), "Fusiones.", "fusion va vacío (null)."),
 )
 
 
@@ -259,6 +279,8 @@ def documentos_por_tipo():
 	salida = {}
 	for doctype, condicion, tipo in ORIGENES:
 		nombre = documento(doctype) if condicion == VENTA else f"{condicion} de una {documento(doctype)}"
+		if tipo in NUNCA_EN_CAJA:
+			nombre += ", nunca una venta de caja"
 		salida.setdefault(tipo, []).append(nombre)
 	return salida
 
@@ -379,8 +401,9 @@ def error_caja_02(empresa, emisor_activo, tipos, tecnicos):
 	)
 
 
-def es_venta_de_caja(doctype, pos_profile):
-	return doctype == "POS Invoice" or bool(pos_profile)
+def es_venta_de_caja(doctype, caja):
+	"""caja: el perfil de punto de venta o la marca «is_pos» del documento."""
+	return doctype == "POS Invoice" or bool(caja)
 
 
 def error_caja_04(empresa, doctype, pos_profile, tipos, punto_de_venta):

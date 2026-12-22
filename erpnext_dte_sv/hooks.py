@@ -31,6 +31,7 @@ doctype_js = {
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
 	"Customer": "public/js/cliente.js",
+	"Account": "public/js/cuenta.js",
 }
 
 DOCUMENTO_DE_ORIGEN = {

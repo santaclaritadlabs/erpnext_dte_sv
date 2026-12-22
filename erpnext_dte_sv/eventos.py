@@ -6,7 +6,7 @@ from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, escape_html, get_link_to_form, getdate
 
 from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, reemplazo, retencion
-from erpnext_dte_sv.reglas import asociados, clientes, factura, formatos
+from erpnext_dte_sv.reglas import asociados, clientes, factura, fex, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -60,6 +60,7 @@ def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=F
 def validar_cliente(doc, method=None):
 	_proponer_tipo_de_documento(doc)
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
+	datos.error(fex.error_actividad_del_cliente(doc.get("dte_actividad_texto")))
 	datos.error(
 		formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id)
 	)
@@ -105,6 +106,7 @@ def documento_del_cliente(cliente):
 			p["tipo_de_persona"], p["nrc"], en_el_salvador=p["en_el_salvador"]
 		),
 		"advertencia": formatos.aviso_tipo_de_documento(p),
+		"pide_actividad": conf.EXPORTACION in tipos_configurados() and not p["en_el_salvador"],
 	}
 
 
@@ -168,6 +170,13 @@ def tipos_configurados():
 	)
 
 
+@frappe.whitelist()
+def empresa_exporta(empresa):
+	"""Si la empresa emite facturas de exportación: su cuenta muestra «Concepto en la exportación»."""
+	frappe.has_permission("Account", "read", throw=True)
+	return bool(datos.emisor_activo(empresa)) and conf.EXPORTACION in datos.tipos(empresa)
+
+
 # --- Ventas de caja sin DTE ---
 
 
@@ -196,6 +205,7 @@ def valores_propuestos(
 	is_consolidated=0,
 	return_against=None,
 	punto_de_venta=None,
+	is_pos=0,
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE."""
@@ -207,17 +217,24 @@ def valores_propuestos(
 		is_debit_note=cint(is_debit_note),
 		is_consolidated=cint(is_consolidated),
 		return_against=return_against,
+		is_pos=cint(is_pos),
 	)
 	if not datos.aplica(doc):
 		return {"aplica": False}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(
-		habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta
+		habilitados,
+		company,
+		customer,
+		pos_profile,
+		(posting_date, due_date),
+		punto_de_venta,
+		en_caja=datos.en_caja(doc),
 	)
 	return {"aplica": True, "tipo_fijo": condicion != conf.VENTA, **propuestos, **_del_original(doc)}
 
 
-def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None):
+def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None, *, en_caja=False):
 	"""habilitados: los tipos que el emisor emite desde este documento. fechas: (fecha del documento, vencimiento)."""
 	posting_date, due_date = fechas
 	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
@@ -230,7 +247,7 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 	habilitados = conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(pdv))
 	return {
 		"habilitados": habilitados,
-		"dte_tipo_dte": factura.tipo_propuesto(habitual, habilitados),
+		"dte_tipo_dte": factura.tipo_propuesto(habitual, habilitados, en_caja=en_caja),
 		"dte_punto_venta": pdv,
 		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
 		"dte_condicion_operacion": factura.condicion_propuesta(
@@ -270,6 +287,54 @@ def _marcas_de_correccion(doc):
 		doc.set(campo, anterior.get(campo))
 
 
+def _exportacion(doc, habilitados):
+	"""Lo que la sección muestra de una exportación: si pide los datos aduaneros, su aviso, el tipo del régimen elegido y de
+	quién puede ser un documento asociado."""
+	exporta, lineas = doc.dte_tipo_dte == conf.EXPORTACION, lectura.articulos(doc)
+	tipo_de_regimen = exporta and fex.tipo_de_regimen(doc.get("dte_regimen"))
+	return {
+		"exporta": exporta,
+		"con_aduana": exporta and fex.con_bienes(lineas),
+		"nota": fex.nota_del_borrador(
+			{
+				"tipo": doc.dte_tipo_dte,
+				"habilitados": habilitados,
+				"lineas": lineas,
+				"en_el_salvador": not doc.customer
+				or datos.cliente_en_el_salvador(frappe.get_cached_doc("Customer", doc.customer)),
+			}
+		),
+		"tipo_de_regimen": tipo_de_regimen
+		and frappe.db.get_value("Tipo de regimen MH", tipo_de_regimen, "titulo"),
+		"documentos_asociados": asociados.opciones(
+			frappe.db.get_value("Company", doc.company, "dte_actividad_economica"), exportacion=exporta
+		),
+	}
+
+
+def _completar_exportacion(doc, habilitados):
+	"""Al guardar: el aviso y el tipo de régimen, y vacíos los datos aduaneros que ese DTE no lleva."""
+	e = _exportacion(doc, habilitados)
+	doc.update({"dte_nota": e["nota"], "dte_tipo_regimen": e["tipo_de_regimen"] or None})
+	if e["exporta"] and not e["con_aduana"]:
+		doc.update(
+			{
+				"dte_recinto_fiscal": None,
+				"dte_regimen": None,
+				"dte_tipo_regimen": None,
+				"dte_transportes": [],
+			}
+		)
+
+
+@frappe.whitelist()
+def exportacion(doc):
+	"""Para el formulario, sin guardar: lo mismo que el servidor pondrá en la sección al guardar."""
+	inv = frappe.get_doc(frappe.parse_json(doc))
+	frappe.has_permission(inv.doctype, "create" if inv.is_new() else "write", throw=True)
+	return _exportacion(inv, datos.habilitados(inv))
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	if doc.is_new():
@@ -299,6 +364,7 @@ def validar_documento(doc, method=None):
 		doc.get("pos_profile"),
 		(doc.posting_date, doc.get("due_date")),
 		doc.dte_punto_venta,
+		en_caja=datos.en_caja(doc),
 	)
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.CAMPOS:
@@ -308,7 +374,10 @@ def validar_documento(doc, method=None):
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
 
+	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
+	if doc.meta.has_field("dte_nota"):
+		_completar_exportacion(doc, habilitados)
 	est = (
 		frappe.db.get_value(
 			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True

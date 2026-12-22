@@ -144,6 +144,13 @@ datos["Distrito MH"] = distritos
 if faltan:
 	sys.exit("Sin padre en el archivo anterior: " + "; ".join(faltan))
 
+datos["Tipo de servicio medico MH"] = simples("CAT-010")
+datos["Documento asociado MH"] = simples("CAT-021")
+datos["Recinto fiscal MH"] = simples("CAT-027", 2)
+datos["Regimen MH"] = simples("CAT-028")
+datos["Tipo de regimen MH"] = simples("CAT-033")
+datos["Medio de transporte MH"] = simples("CAT-030")
+
 salida = {
 	"version": VERSION,
 	"fuente": f"MH-ST-003 Catálogos del Sistema de Transmisión v{VERSION}",
@@ -153,6 +160,8 @@ salida = {
 		"conforme al Decreto Legislativo 762 (2023)"
 	),
 	"catalogos": datos,
+	# Sin DocType: ERPNext ya tiene los Incoterms, y reglas/fex.py los convierte a los del MH.
+	"incoterms": simples("CAT-031", 2),
 }
 with open(SALIDA, "w", encoding="utf-8") as f:
 	json.dump(salida, f, ensure_ascii=False, indent=1)

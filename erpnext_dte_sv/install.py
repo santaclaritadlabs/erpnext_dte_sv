@@ -8,7 +8,15 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 
 from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, VENTAS, campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.configuracion import (
+	DOCTYPES_DE_ORIGEN,
+	EXPORTACION,
+	VENTA,
+	VENTAS,
+	campo_antes_de_la_seccion,
+	sale_de,
+)
+from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
 ROL = "Administrador DTE"
@@ -20,8 +28,9 @@ def _vigentes(doctype, *extra):
 
 
 def _final_de_la_primera_pestana(dt):
+	# Los de la app son «dte», el enlace al DTE, y los que empiezan con «dte_»: la sección nunca va detrás de uno suyo.
 	campos = [
-		(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if not d.fieldname.startswith("dte_")
+		(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if d.fieldname.split("_")[0] != "dte"
 	]
 	return campo_antes_de_la_seccion(campos)
 
@@ -101,6 +110,15 @@ def campos_de_erpnext():
 					"Actividad economica MH",
 					description="La que aparece en la tarjeta de IVA del cliente.",
 				),
+				{
+					# La marca __dte_pide_actividad la pone el formulario con lo que dice el servidor.
+					"fieldname": "dte_actividad_texto",
+					"fieldtype": "Data",
+					"label": "Actividad del cliente (texto)",
+					"length": ACTIVIDAD_MAXIMA,
+					"depends_on": "eval:doc.__dte_pide_actividad",
+					"description": "A qué se dedica el cliente, en pocas palabras. El MH lo pide en la factura de exportación.",
+				},
 				_link(
 					"dte_tipo_dte_habitual",
 					"Tipo de DTE habitual",
@@ -201,9 +219,70 @@ def campos_de_erpnext():
 					"description": "El tributo del MH que se registra en esta cuenta. Por ejemplo, la cuenta de IVA débito "
 					"fiscal corresponde a 20.",
 				},
+				{
+					"fieldname": "dte_concepto_exportacion",
+					"fieldtype": "Select",
+					"label": "Concepto en la exportación",
+					"options": "\n".join(("", *CONCEPTOS)),
+					"depends_on": "eval:doc.__dte_exporta",
+					"description": "Si esta cuenta registra el seguro o el flete que se cobra al cliente en una exportación.",
+				},
 			],
 		),
 	}
+
+
+def _campos_de_exportacion():
+	"""Los de la factura de exportación (ESP-011). La marca __dte_aduana la pone el formulario con lo que dice el servidor
+	(eventos.exportacion); una factura validada los muestra si los tiene."""
+	con_aduana = (
+		f"doc.dte_tipo_dte == '{EXPORTACION}' && (doc.__dte_aduana === undefined ? doc.dte_recinto_fiscal : "
+		"doc.__dte_aduana)"
+	)
+	return [
+		{
+			"fieldname": "dte_nota",
+			"fieldtype": "Small Text",
+			"label": "Aviso de exportación",
+			"read_only": 1,
+			"depends_on": "eval:doc.dte_nota",
+		},
+		{
+			"fieldname": "dte_seccion_aduana",
+			"fieldtype": "Section Break",
+			"label": "Datos aduaneros del DTE",
+			"depends_on": f"eval:{con_aduana}",
+		},
+		_link(
+			"dte_recinto_fiscal",
+			"Recinto fiscal",
+			"Recinto fiscal MH",
+			description="La aduana o zona franca por donde salen los bienes. Está en la declaración de mercancías.",
+		),
+		{"fieldname": "dte_columna_aduana", "fieldtype": "Column Break"},
+		_link(
+			"dte_regimen",
+			"Régimen de exportación",
+			"Regimen MH",
+			description="El régimen aduanero de la salida, por ejemplo Exportación Definitiva, Régimen Común. Si no lo sabe, "
+			"pregúntelo a su agente aduanal.",
+		),
+		{"fieldname": "dte_tipo_regimen", "fieldtype": "Data", "label": "Tipo de régimen", "read_only": 1},
+		{
+			"fieldname": "dte_seccion_transporte",
+			"fieldtype": "Section Break",
+			"label": "Detalles de transporte",
+			"depends_on": f"eval:{con_aduana}",
+		},
+		{
+			"fieldname": "dte_transportes",
+			"fieldtype": "Table",
+			"label": "Transportes para el MH",
+			"options": "Transporte DTE",
+			"description": "Un vehículo por fila, con su conductor. Opcional. Si el envío no tiene conductor, por ejemplo un "
+			"envío marítimo o aéreo, deja la tabla vacía: el MH pide el conductor en todo transporte.",
+		},
+	]
 
 
 def campos_de_documento(dt):
@@ -273,6 +352,7 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
 					},
+					*(_campos_de_exportacion() if sale_de(EXPORTACION, dt, VENTA) else ()),
 					{
 						"fieldname": "dte_seccion_asociados",
 						"fieldtype": "Section Break",
@@ -287,7 +367,7 @@ def campos_de_documento(dt):
 						"label": "Documentos asociados",
 						"options": "Documento Asociado DTE",
 						"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
-						"compra o un contrato. Opcional.",
+						"compra, un contrato o, en una exportación, un permiso o una licencia. Opcional.",
 					},
 					# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
 					{
@@ -339,8 +419,8 @@ def campos_de_documento(dt):
 				]
 			],
 			depends_on="eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
-			# Abierta mientras falte un valor; plegada cuando están los cuatro.
-			collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
+			# Abierta mientras falte un valor o haya un aviso; plegada cuando están los cuatro.
+			collapsible_depends_on="eval:doc.dte_nota || !(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
 			"&& doc.dte_condicion_operacion)",
 		)
 	}

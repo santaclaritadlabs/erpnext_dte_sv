@@ -14,7 +14,7 @@ from frappe.utils import add_days, flt, getdate
 
 from erpnext_dte_sv import datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.caja import copiar_asociados, copiar_lotes_y_series
+from erpnext_dte_sv.caja import copiar_datos_del_dte, copiar_lotes_y_series
 from erpnext_dte_sv.registro import DESCARTADO, DT, INVALIDACION, PENDIENTE, escribir
 from erpnext_dte_sv.reglas import caja as rcj
 
@@ -55,8 +55,7 @@ def crear(a):
 	b.payment_schedule = []
 	b.dte_reemplaza_a = a.documento
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
-	b.dte_tipo_dte = original.dte_tipo_dte
-	copiar_asociados(original, b)
+	copiar_datos_del_dte(original, b)
 	b.set(ENTREGA_PENDIENTE, int(_movio_inventario(original)))
 	for fila, copia in zip(original.items, b.items, strict=True):
 		for campo, guardado in ENLACES.items():
