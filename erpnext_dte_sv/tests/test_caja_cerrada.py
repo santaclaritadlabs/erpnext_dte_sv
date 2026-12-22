@@ -96,6 +96,31 @@ class CasosDeCorreccion:
 		self.assertIsNone(self.boton(venta))
 		self.assertEqual(caja.de_la_venta(venta.doctype, venta.name)["corregida_por"], nueva.name)
 
+	def rectificar(self, venta):
+		"""El encargado cancela la venta rechazada, pulsa «Rectificar» y valida."""
+		with como(ENCARGADO):
+			venta.reload().cancel()
+			nueva = frappe.copy_doc(venta, ignore_no_copy=False)
+			nueva.update({"docstatus": 0, "amended_from": venta.name})
+			nueva.insert().submit()
+		frappe.db.commit()
+		return nueva.reload()
+
+	def test_la_venta_que_rectifica_el_encargado_entra_en_el_cierre_del_cajero(self):
+		venta = self.vender()
+		self.rechazar(venta)
+		nueva = self.rectificar(venta)
+		self.rechazar(nueva)  # otra vez: el cierre también la ve
+		with self.assertRaisesRegex(frappe.ValidationError, "DTE-CAJA-05"):
+			self.cerrar(self.turno)
+		frappe.db.rollback()
+		sellada = self.rectificar(nueva)
+		with mh():
+			emision.emitir(sellada.dte)
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((sellada.owner, self.ventas_del(cierre)), (CAJERO, {sellada.name}))
+		self.assertEqual(self.efectivo(cierre), 20)
+
 	def test_vencidas_las_24_horas_lleva_un_dte_nuevo_y_avisa_el_cambio_de_mes(self):
 		venta = self.rechazada_y_cerrada()
 		frappe.db.set_value("DTE", venta.dte, "corregir_hasta", add_to_date(None, days=-1))

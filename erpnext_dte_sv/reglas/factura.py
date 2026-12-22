@@ -211,6 +211,6 @@ def error_original_fuera_de_fecha(factura, estado, motivo_espera):
 def msg_caja_05(ventas):
 	return (
 		"DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "
-		f"{', '.join(ventas)}. Corrige cada una (cancelar y corregir) o, si está fuera de fecha, cancélala y vuelve a "
-		"registrarla. Después cierra la caja."
+		f"{', '.join(ventas)}. Corrige cada una con «Cancelar» y después «Rectificar» o, si está fuera de fecha, "
+		"cancélala y vuelve a registrarla. Después cierra la caja."
 	)

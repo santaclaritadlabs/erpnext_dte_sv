@@ -140,10 +140,14 @@ def _seguir_reemplazando(corregida):
 
 
 def al_validar(doc):
-	"""El cierre solo toma las ventas que creó el cajero: el reemplazo queda a su nombre, aunque lo haga otra persona."""
+	"""El cierre solo toma las ventas que creó el cajero: el reemplazo y la venta rectificada quedan a su nombre, aunque
+	los haga otra persona."""
 	original = _reemplazada(doc)
 	if original and turnos.es_de_caja(original) and not doc.get("dte_corrige_a"):
 		doc.db_set("owner", original.owner, update_modified=False)
+	elif doc.get("amended_from") and turnos.es_de_caja(doc):
+		cajero = frappe.db.get_value(doc.doctype, doc.amended_from, "owner")
+		doc.db_set("owner", cajero, update_modified=False)
 
 
 def _reemplazada(doc):
