@@ -228,7 +228,7 @@ def _revisar_totales(documento, catalogos):
 			("totalGravada", suma("ventaGravada"), "no es la suma de las líneas"),
 			(
 				"totalCompraExcluidos",
-				suma("compra") if "totalCompraExcluidos" in r else CERO,
+				suma("compra"),
 				"no es la suma de las líneas",
 			),
 			(
