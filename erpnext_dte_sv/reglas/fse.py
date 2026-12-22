@@ -60,6 +60,9 @@ ITEM = (
 )
 CON_RENTA = ("2", "3")  # tipos de ítem (CAT-011) con servicios, que incluyen arrendamiento e intereses
 TASA_RENTA = Decimal("0.10")  # Código Tributario art. 156
+# El IVA del 13 % que la empresa retiene no baja el total a pagar, y los pagos tienen que sumar ese total: va como otra forma de
+# pago (CAT-017: otros).
+FORMA_DEL_IVA_RETENIDO, REFERENCIA_DEL_IVA_RETENIDO = "99", "IVA retenido 13 %"
 
 
 def calcular(d):

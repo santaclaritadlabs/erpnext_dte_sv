@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import cint, escape_html, get_link_to_form
 
-from erpnext_dte_sv import datos
+from erpnext_dte_sv import compras, datos
 from erpnext_dte_sv.reglas import clientes, fex, formatos, proveedores
 from erpnext_dte_sv.reglas import configuracion as conf
 
@@ -140,6 +140,13 @@ def tipos_configurados(doctype="Customer"):
 		pluck="tipo_documento",
 		distinct=True,
 	)
+
+
+@frappe.whitelist()
+def se_retiene_a_no_inscritos():
+	"""Si el artículo muestra su casilla de la retención del 13 %: algún emisor activo emite los dos DTE que da esa compra. Sin
+	permiso propio, como tipos_configurados."""
+	return any(map(compras.emite_los_dos, frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")))
 
 
 @frappe.whitelist()

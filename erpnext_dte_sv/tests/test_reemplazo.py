@@ -11,7 +11,14 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.stock.utils import get_stock_balance
 from frappe.utils import add_days, add_to_date, flt, now_datetime, nowdate
 
-from erpnext_dte_sv import emision, emision_validar, invalidacion, invalidacion_envio, reemplazo
+from erpnext_dte_sv import (
+	emision,
+	emision_validar,
+	invalidacion,
+	invalidacion_base,
+	invalidacion_envio,
+	reemplazo,
+)
 from erpnext_dte_sv.caja import copiar_lotes_y_series
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.tests.simulador_mh import mh
@@ -280,7 +287,7 @@ class CasosDeCaja:
 	def test_con_otro_turno_abierto_la_invalidacion_del_reemplazo_espera(self):
 		_a, b, _ = self.descartada()
 		self.abrir()
-		error = invalidacion_envio.ensayar_cancelacion(b.dte, "Administrator")
+		error = invalidacion_base.ensayar_cancelacion(b.dte, "Administrator")
 		self.assertIn("is currently open", error)
 		self.assertIn("cierra el turno abierto de esa caja", invalidacion.por_que_no(b.dte, "Administrator"))
 
@@ -288,7 +295,7 @@ class CasosDeCaja:
 		_a, b, cierre = self.descartada()
 		# Fuera de las pruebas, ERPNext hace commit al consolidar y al deshacerlo.
 		with patch.object(frappe, "in_test", False), patch.dict(frappe.flags, in_test=False):
-			self.assertIsNone(invalidacion_envio.ensayar_cancelacion(b.dte, "Administrator"))
+			self.assertIsNone(invalidacion_base.ensayar_cancelacion(b.dte, "Administrator"))
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.get_value("POS Closing Entry", cierre.name, "docstatus"), 1)
 		self.assertEqual(frappe.db.count("POS Closing Entry"), 1)
@@ -435,7 +442,7 @@ class TestReemplazoFacturaDeVenta(CasosDeCaja, PruebaReemplazo):
 			evento, b = self.pedir(a)
 			self.validar(b)
 		self.sellar(b)
-		self.assertIsNone(invalidacion_envio.ensayar_cancelacion(a.dte, ENCARGADO))
+		self.assertIsNone(invalidacion_base.ensayar_cancelacion(a.dte, ENCARGADO))
 		self.assertEqual(self.transmitir(evento), "Procesado", self.situacion)
 		self.assertEqual((b.reload().owner, len(self.entregas(b))), (CAJERO, 1))
 
@@ -458,6 +465,6 @@ class TestReemplazoFacturaDePuntoDeVenta(CasosDeCaja, PruebaReemplazo):
 		_a, b, cierre = self.descartada()
 		with patch.object(rcj, "VENTAS_EN_SEGUNDO_PLANO", 1):
 			self.assertEqual(
-				invalidacion_envio.ensayar_cancelacion(b.dte, "Administrator"),
+				invalidacion_base.ensayar_cancelacion(b.dte, "Administrator"),
 				rcj.error_cierre_grande(cierre.name, 1),
 			)

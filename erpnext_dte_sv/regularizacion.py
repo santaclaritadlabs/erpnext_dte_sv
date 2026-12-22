@@ -347,11 +347,13 @@ def transmitir_evento(codigo):
 # --- Lotes (MT 3.4, 4.2.2 y 4.3.2) ---
 
 
-def _espera_a_su_original(nota):
-	"""Una nota va en un lote posterior al de su original (NCT 9.2). Si el original ya no va a tener sello, no lo espera: el
-	MH la rechaza y así se puede cancelar."""
-	return bool(nota.documento_original) and (
-		notas.espera(frappe.db.get_value(DT, nota.documento_original, "estado")) == notas.ESPERA_ORIGINAL
+def _espera_a_otro(dte):
+	"""Una nota va en un lote posterior al de su original (NCT 9.2), y el segundo DTE de un documento, al del primero. Si ese otro
+	ya no va a tener sello, no lo espera: el MH rechaza la nota y así se puede cancelar."""
+	return any(
+		notas.espera(frappe.db.get_value(DT, otro, "estado")) == notas.ESPERA_ORIGINAL
+		for otro in (dte.documento_original, dte.espera_a)
+		if otro
 	)
 
 
@@ -367,9 +369,16 @@ def _enviar_lotes(nombre, detenidos):
 				"etapa_contingencia": rc.INFORMADO,
 				"rechazo_004": 0,
 			},
-			fields=["name", "fecha_emision", "hora_emision", "numero_control", "documento_original"],
+			fields=[
+				"name",
+				"fecha_emision",
+				"hora_emision",
+				"numero_control",
+				"documento_original",
+				"espera_a",
+			],
 		)
-		filas = [f for f in filas if f.name not in detenidos and not _espera_a_su_original(f)]
+		filas = [f for f in filas if f.name not in detenidos and not _espera_a_otro(f)]
 		filas.sort(key=lambda f: (_emision(f), f.numero_control or ""))
 		for parte in rc.lotes([f.name for f in filas]):
 			enviar_lote(nombre, e.name, parte)

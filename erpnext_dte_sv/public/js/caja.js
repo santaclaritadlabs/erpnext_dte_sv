@@ -79,7 +79,7 @@ function ofrecer_impresion(doctype, venta) {
 	const al_sellar = async (r) => {
 		if (r.factura !== venta) return;
 		frappe.realtime.off("dte_sellado", al_sellar);
-		const dte = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype, name: venta });
+		const [dte] = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype, name: venta });
 		const aviso = new frappe.ui.Dialog({ title: __("DTE de {0} sellado", [venta]), primary_action_label: __("Imprimir DTE"),
 			primary_action: () => {
 				const w = window.open(`/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(dte.name)}`);
