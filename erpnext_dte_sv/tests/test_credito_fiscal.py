@@ -4,6 +4,7 @@ invalidación, y la propuesta del tipo de documento del cliente. El MH se simula
 import json
 
 import frappe
+from erpnext.accounts.doctype.pos_profile.test_pos_profile import make_pos_profile
 from frappe.utils import getdate
 
 from erpnext_dte_sv import (
@@ -86,6 +87,7 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		self.assertIn("En «Documentos asociados», fila 1: falta la descripción.", mensaje(cm))
 
 	def test_elegir_el_cliente_con_una_linea_sin_articulo(self):
+		make_pos_profile(currency="USD")  # ERPNext lo pide en una POS Invoice
 		self.cuenta("cuenta_iva_retenido", "Asset")
 		frappe.db.set_value("Customer", CLIENTE, "dte_gran_contribuyente", 1)
 		for doctype in (SI, PI):
