@@ -3,12 +3,6 @@
 const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion"];
 const DTE_SECCION = "Facturación electrónica (MH)";
 
-// Lo que el servidor dice que se ve. No enumerable: Frappe borra del documento lo que el servidor no conoce cada vez que lo
-// recalcula, por ejemplo al elegir un artículo, y la sección se escondería.
-function dte_marcar(frm, marca, valor) {
-	Object.defineProperty(frm.doc, marca, { value: valor, writable: true, configurable: true, enumerable: false });
-}
-
 function dte_proponer(frm, sobrescribir = []) {
 	if (frm.doc.docstatus !== 0 || !frm.doc.company || !frm.fields_dict.dte_seccion) {
 		dte_marcar(frm, "__dte_aplica", !!frm.doc.dte_tipo_dte);
@@ -145,13 +139,16 @@ const dte_eventos = {
 			filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 },
 		}));
 		if (!frm.fields_dict.dte_documentos_asociados) return; // una factura de compra no los lleva
+		frm.set_query("dte_liquidacion", () => ({
+			filters: { company: frm.doc.company, customer: frm.doc.customer, docstatus: 1, dte_estado: "Procesado" },
+		}));
 		frm.set_query("de_quien", "dte_documentos_asociados", () => ({
 			filters: { name: ["in", frm.__dte_asociados || []] },
 		}));
 	},
 	refresh(frm) {
 		dte_proponer(frm);
-		dte_botones(frm);
+		erpnext_dte_sv.botones_del_documento(frm);
 		erpnext_dte_sv.seccion_caja(frm);
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
@@ -191,6 +188,7 @@ const dte_eventos = {
 	},
 	dte_tipo_dte(frm) {
 		frm.refresh_field("dte_seccion_asociados");
+		frm.refresh_field("dte_liquidacion");
 		dte_borrador(frm);
 		dte_retencion(frm); // la percepción es solo del crédito fiscal
 		return dte_mostrar(frm);
@@ -247,53 +245,6 @@ function dte_retencion_ya(frm) {
 			frm.refresh_field("taxes");
 			frm.trigger("calculate_taxes_and_totals");
 		});
-}
-
-// --- Botones del DTE: los dibuja dte_acciones.js con las acciones que el servidor dice que aplican ---
-const DTE_GRUPO = "DTE";
-// El registro DTE tiene además las acciones sobre la representación gráfica y los eventos.
-const DTE_EN_LA_FACTURA = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
-
-async function dte_botones(frm) {
-	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
-	const todos = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name });
-	const varios = todos.length > 1;
-	dte_marcar(frm, "__dte_varios", varios);
-	if (varios) frm.get_field("dte_lista").html(dte_tabla(todos));
-	frm.refresh_field("dte_lista");
-	if (todos.some((d) => ["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado))) {
-		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
-		frm.page.clear_secondary_action();
-	}
-	todos.forEach((d) => dte_botones_de(frm, d, varios));
-}
-
-function dte_botones_de(frm, d, varios) {
-	const grupo = varios ? d.sigla : DTE_GRUPO;
-	const roles = frappe.user_roles;
-	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
-	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", d.name), grupo);
-	if (d.estado === "Contingencia") {
-		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
-			d.etapa_contingencia || "")]));
-	}
-	erpnext_dte_sv.botones_del_dte(frm, { nombre: d.name, correo: d.correo_receptor, grupo,
-		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
-	erpnext_dte_sv.seccion_invalidacion(frm, { doctype: frm.doc.doctype, name: frm.doc.name, dte: d.name, grupo,
-		titulo: varios ? d.tipo : "" });
-}
-
-// Los DTE de un documento que da más de uno, el principal primero.
-function dte_tabla(todos) {
-	const esc = (t) => frappe.utils.escape_html(t || "");
-	const filas = todos.map((d) => `<tr><td>${esc(d.tipo)}</td><td>${esc(d.numero_control || d.name)}</td>
-		<td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td></tr>`);
-	return dte_tabla_html([__("Tipo"), __("Número de control"), __("Estado"), __("Situación")], filas);
-}
-
-function dte_tabla_html(columnas, filas) {
-	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
-		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table></div>`;
 }
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---

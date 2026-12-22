@@ -8,7 +8,6 @@ import pytest
 
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, fex, retorno, validacion
-from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import EMISOR, IDENT, l
@@ -211,4 +210,4 @@ def test_representacion_grafica():
 def test_invalidar_el_retorno_lleva_al_cliente_del_extranjero():
 	d = er()
 	d["emisor"] |= {"telefono": EMISOR["telefono"], "correo": EMISOR["correo"]}
-	assert ri.receptor_de(d)["numDocumento"] == "84-1234567"
+	assert rd.receptor_de(d)["numDocumento"] == "84-1234567"

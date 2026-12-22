@@ -108,7 +108,7 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 			r = invalidacion.invalidar(
 				pi.dte, json.dumps({**SOLICITUD, "motivo": "3", "reemplazo_modo": "crear"})
 			)
-			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			nueva = frappe.get_doc(COMPRA, r["borrador"])
 			self.assertEqual((nueva.dte_reemplaza_a, nueva.dte_tipo_dte), (pi.name, "14"))
 			nueva.items[0].rate = 2
 			nueva.paid_amount = nueva.base_paid_amount = 200
@@ -280,7 +280,7 @@ class TestRentaRetenida(PruebaRetornoDeCompra):
 			r = invalidacion.invalidar(
 				pi.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
 			)
-			nueva = frappe.get_doc(COMPRA, r["factura_reemplazo"])
+			nueva = frappe.get_doc(COMPRA, r["borrador"])
 			nueva.submit()
 			nueva.reload()
 		self.assertEqual([p["montoPago"] for p in self.json(pi)["pagos"]], [90, 180])

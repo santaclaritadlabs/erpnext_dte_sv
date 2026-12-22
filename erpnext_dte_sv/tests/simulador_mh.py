@@ -11,7 +11,7 @@ from unittest.mock import patch
 import frappe
 
 from erpnext_dte_sv import bitacora, conexion, conservacion, regularizacion, transmision
-from erpnext_dte_sv.reglas import invalidacion as ri
+from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 
 
 def jwt(horas=24):
@@ -155,7 +155,7 @@ class SimuladorMH:
 				"selloRecibido": self.eventos[codigo],
 				"observaciones": [],
 			}
-		if ruta == ri.RUTA:
+		if ruta == rei.RUTA:
 			return self._invalidar(cuerpo)
 		if ruta == regularizacion.RUTA_LOTE and self.rechazar_lote:
 			self.rechazar_lote = False

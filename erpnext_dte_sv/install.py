@@ -10,11 +10,13 @@ from erpnext_dte_sv import __version__, bitacora, datos
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
-	DOCTYPES_DE_ORIGEN,
+	DOCTYPES_DE_ERPNEXT,
 	EXPORTACION,
+	LIQUIDACION_A_MANDANTE,
 	RETENCION,
 	VENTA,
 	VENTAS,
+	VENTAS_LOCALES,
 	campo_antes_de_la_seccion,
 	sale_de,
 )
@@ -411,6 +413,21 @@ def _campos_de_correccion(dt):
 	]
 
 
+def _campo_de_la_liquidacion():
+	"""La factura de la comisión que se le cobra a un mandante. ERPNext no tiene notas de comisión en POS Invoice."""
+	tipos = f"[{', '.join(repr(t) for t in VENTAS_LOCALES)}].includes(doc.dte_tipo_dte)"
+	return [
+		{
+			"fieldname": "dte_liquidacion",
+			"fieldtype": "Link",
+			"label": "Liquidación que se cobra",
+			"options": LIQUIDACION_A_MANDANTE,
+			"depends_on": f"eval:(doc.__dte_con_mandantes && {tipos}) || doc.dte_liquidacion",
+			"description": "Si esta factura cobra la comisión de una liquidación, elíjala. Queda relacionada en el documento.",
+		}
+	]
+
+
 def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
 	es_compra = CONTRAPARTE[dt] == "supplier"
@@ -484,6 +501,7 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
 					},
+					*(_campo_de_la_liquidacion() if dt == "Sales Invoice" else ()),
 					_mandante(
 						"Venta por cuenta de",
 						"El mandante de los ítems de esta factura. Se cambia en la ficha de cada ítem, no aquí. Una factura no "
@@ -605,7 +623,7 @@ def after_migrate():
 	create_custom_fields(campos_de_erpnext())
 	if not con_domicilio:
 		domicilio_de_los_proveedores()
-	for dt in DOCTYPES_DE_ORIGEN:
+	for dt in DOCTYPES_DE_ERPNEXT:
 		create_custom_fields(campos_de_documento(dt))
 	create_custom_fields(campos_de_la_compra())
 	tipos_de_persona()
@@ -649,7 +667,7 @@ def _campos_de_la_app():
 		campos_de_erpnext(),
 		campos_de_la_compra(),
 		campos_del_reemplazo(),
-		*map(campos_de_documento, DOCTYPES_DE_ORIGEN),
+		*map(campos_de_documento, DOCTYPES_DE_ERPNEXT),
 	)
 	return [f"{dt}-{c['fieldname']}" for grupo in grupos for dt, campos in grupo.items() for c in campos]
 
