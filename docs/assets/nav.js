@@ -41,6 +41,16 @@ const NAV = [
     { titulo: "Maqueta del Evento de Invalidación", href: "specs/maqueta-invalidacion.html" },
     { titulo: "Crédito fiscal, notas y retorno", href: "specs/credito-fiscal-notas-y-retorno.html" },
     { titulo: "Maqueta del crédito fiscal, notas y retorno", href: "specs/maqueta-credito-fiscal-notas-retorno.html" },
+    { titulo: "Factura de exportación", href: "specs/factura-exportacion.html" },
+    { titulo: "Maqueta de la factura de exportación", href: "specs/maqueta-factura-exportacion.html" },
+    { titulo: "Compras: sujeto excluido y retención", href: "specs/sujeto-excluido-y-retencion.html" },
+    { titulo: "Maqueta de la FSEE, su retorno y el CRE", href: "specs/maqueta-sujeto-excluido-y-retencion.html" },
+    { titulo: "Nota de remisión", href: "specs/nota-de-remision.html" },
+    { titulo: "Maqueta de la nota de remisión", href: "specs/maqueta-nota-de-remision.html" },
+    { titulo: "Terceros y liquidaciones", href: "specs/terceros-y-liquidaciones.html" },
+    { titulo: "Maqueta del comprobante de liquidación", href: "specs/maqueta-liquidaciones.html" },
+    { titulo: "Comprobante de donación", href: "specs/comprobante-donacion.html" },
+    { titulo: "Maqueta del comprobante de donación", href: "specs/maqueta-comprobante-donacion.html" },
   ]},
 ];
 

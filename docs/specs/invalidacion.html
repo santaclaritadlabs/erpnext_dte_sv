@@ -26,7 +26,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-009</p>
 <h1>Invalidación</h1>
-<p class="nota"><strong>Versión 1.1, del 22 de diciembre de 2026.</strong> La 1.1 llena las filas del crédito fiscal, las notas y el retorno de la tabla de plazos y cambia la revisión «Sin devolución» por «Sin retorno vigente», como dice <a href="credito-fiscal-notas-y-retorno.html#invalidar">ESP-010</a>. Es la quinta parte del conector que se construye. Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005), la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006), la <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007) y los <a href="reintentos-y-contingencia.html">reintentos y la contingencia</a> (ESP-008). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+<p class="nota"><strong>Versión 1.2, del 22 de diciembre de 2026.</strong> La 1.2 hace que la factura de reemplazo conserve la orden de venta, la entrega y el inventario de la factura que reemplaza (ver <a href="#enlaces">La factura de reemplazo conserva la orden, la entrega y el inventario</a>), y define cómo se corrige una venta de una caja ya cerrada que el MH no acepta, lo que corrige a ESP-007 y ESP-008 (ver <a href="#caja-cerrada">Ventas de una caja ya cerrada</a>). La 1.1 llena las filas del crédito fiscal, las notas y el retorno de la tabla de plazos y cambia la revisión «Sin devolución» por «Sin retorno vigente», como dice <a href="credito-fiscal-notas-y-retorno.html#invalidar">ESP-010</a>. Es la quinta parte del conector que se construye. Se apoya en la <a href="app-y-configuracion.html">app y configuración del emisor</a> (ESP-005), la <a href="firma-y-autenticacion.html">firma y autenticación</a> (ESP-006), la <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007) y los <a href="reintentos-y-contingencia.html">reintentos y la contingencia</a> (ESP-008). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
 
 <p class="lead">Con esta parte, una factura con DTE sellado que tiene un error, o cuya venta se deshizo, se deja sin efecto ante el MH con un Evento de Invalidación. El administrador DTE pulsa «Invalidar DTE», elige el motivo y, si hace falta, la factura que la reemplaza. El conector revisa los plazos, arma y firma el evento, lo transmite, guarda el sello, marca el DTE como Invalidado, cancela la factura en ERPNext y entrega el evento sellado al cliente. Si el MH no responde o hay una contingencia, la invalidación espera en cola y sale en cuanto se puede, dentro de plazo.</p>
 
@@ -50,7 +50,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>El orden que pide el MH: con motivo error u otro, la factura que reemplaza a la invalidada se emite y se sella antes del evento (NCT 13.1.1).</td><td>—</td></tr>
 <tr><td>Envío, respuesta, evento sin respuesta y evento rechazado; corrección con el mismo código de generación (NCT 10).</td><td>—</td></tr>
 <tr><td>Invalidaciones en cola: mientras hay una contingencia Activa y mientras el DTE o su reemplazo esperan su sello en un lote, con el plazo de 24 horas desde el fin de la contingencia (NCT 9, cuadro 5; RF-136).</td><td>—</td></tr>
-<tr><td>Al sellarse el evento: DTE Invalidado, factura cancelada en ERPNext, representación gráfica del evento, entrega al cliente por correo o impresa, archivos con hash y copia externa, bitácora.</td><td>Entrega por WhatsApp Business o enlace de descarga (parte posterior), como en ESP-007.</td></tr>
+<tr><td>Al sellarse el evento: DTE Invalidado, factura cancelada en ERPNext, representación gráfica del evento, entrega al cliente por correo o impresa, archivos con hash y copia externa, bitácora.</td><td>—</td></tr>
 </tbody>
 </table>
 <p><strong>Esta parte tampoco es para Producción.</strong> El ambiente Producción se usa cuando estén construidos también los demás tipos de DTE y el panel de auditoría, como dice ESP-007.</p>
@@ -163,9 +163,9 @@ flowchart TB
 <tbody>
 <tr><td class="c">Factura (FE)</td><td>1, 2 y 3</td><td>Desde la fecha de emisión hasta tres meses después (Anexo V, campo 9, regla 5).</td><td>Tres meses desde el sello, hasta las 23:59:59 (NCT cuadro 6, fila 2).</td><td>Parte e.</td></tr>
 <tr><td>Factura (FE) de un emisor con actividad 21001, 21008, 46482, 46484, 46491 o 47721 en el DTE</td><td>1, 2 y 3</td><td>Como la fila anterior (ver <a href="#medicamentos">medicamentos</a>).</td><td>Dos años desde el sello (NCT cuadro 6, fila 3; Anexo V, campo 9, regla 7).</td><td>Parte e.</td></tr>
-<tr><td>FEXE y FSEE (la FEXE con la misma excepción de medicamentos)</td><td>1, 2 y 3</td><td>Como la factura.</td><td>Como la factura.</td><td>Parte f.</td></tr>
+<tr><td>FEXE y FSEE (la FEXE con la misma excepción de medicamentos)</td><td>1, 2 y 3</td><td>Como la factura.</td><td>Como la factura.</td><td><a href="factura-exportacion.html#invalidar">ESP-011</a> y <a href="sujeto-excluido-y-retencion.html#invalidar">ESP-012</a>.</td></tr>
 <tr><td>CCFE, NCE y NDE</td><td>1 y 2 (NCT cuadro 6, fila 1); la NCE sin reemplazo</td><td>La fecha de emisión del documento (MF VII).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 1; tabla del MF VII).</td><td><a href="credito-fiscal-notas-y-retorno.html#invalidar">ESP-010</a>.</td></tr>
-<tr><td>NRE, CLE, CRE, DCLE y CDE</td><td>1 y 2 (NCT cuadro 6, fila 1); sin reemplazo para CLE</td><td>La misma fecha de emisión (MF VII; Anexo V, campo 9, regla 4).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 1), como el CCFE.</td><td>Su especificación (ESP-012 a ESP-015).</td></tr>
+<tr><td>NRE, CLE, CRE, DCLE y CDE</td><td>1 y 2 (NCT cuadro 6, fila 1); sin reemplazo para CLE</td><td>La misma fecha de emisión (MF VII; Anexo V, campo 9, regla 4).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 1), como el CCFE.</td><td><a href="sujeto-excluido-y-retencion.html#invalidar">ESP-012</a> (CRE), <a href="nota-de-remision.html#invalidar">ESP-013</a> (NRE), <a href="terceros-y-liquidaciones.html#invalidar">ESP-014</a> (CLE; el DCLE no se construye) y <a href="comprobante-donacion.html#invalidar">ESP-015</a> (CDE).</td></tr>
 <tr><td>Evento de Retorno</td><td>1, por errores en su contenido (NCT cuadro 6, fila 4); sin reemplazo</td><td>La fecha del retorno (MF VII).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 4).</td><td><a href="credito-fiscal-notas-y-retorno.html#invalidar">ESP-010</a> (retorno sobre factura).</td></tr>
 <tr><td>Evento de Operaciones Especiales</td><td>Por errores en su contenido (NCT cuadro 6, fila 4); sin reemplazo</td><td>La misma fecha del evento que se invalida (MF VII).</td><td>Décimo día hábil del mes siguiente al del sello (NCT cuadro 6, fila 4).</td><td>Sin especificación todavía.</td></tr>
 </tbody>
@@ -214,6 +214,162 @@ flowchart TB
 <li>Con el sello de B, el conector transmite sola la invalidación de A, con B como reemplazo. Con el sello de la invalidación, el DTE de A pasa a Invalidado y la factura A se cancela en ERPNext (D2).</li>
 </ol>
 <p>Al final, ERPNext tiene la factura A cancelada y la factura B vigente, cada una con su DTE. B no es una «corrección» (amend) de A: ERPNext solo deja corregir una factura ya cancelada, y el conector usa la corrección (<code>amended_from</code>) para otra cosa: reenviar una factura rechazada con su mismo código y número (ESP-007). Por eso B es una factura nueva, con código y número nuevos, y su enlace con A va en el campo «Reemplaza a». <strong>Pagos.</strong> Si A tenía un pago aplicado, al cancelarse A el pago queda en ERPNext como anticipo del cliente sin asignar (ajuste «Unlink Payment on cancellation of invoice» de Accounts Settings, activo de fábrica; verificado en ERPNext 16). El aviso de invalidación sellada lo dice y pide a alguien con permisos contables asignarlo a B con la conciliación de pagos de ERPNext (Payment Reconciliation). El conector no lo hace solo, porque mover pagos es una decisión contable. Ejemplo: Juana pagó $100.00 con la factura A; cancelada A, queda un anticipo de $100.00 y B aparece por cobrar; al conciliar, B queda pagada y el saldo de Juana vuelve a cero. Si B cambió de monto, por ejemplo $80.00 por una renegociación, se asignan $80.00 y quedan $20.00 de anticipo para devolver o usar después.</p>
+
+<h3 id="enlaces">La factura de reemplazo conserva la orden, la entrega y el inventario</h3>
+<p>«Crear la factura de reemplazo» copia A, pero ERPNext no copia los enlaces de cada línea a la orden de venta y a la entrega (campos «Sales Order», «Delivery Note» y sus filas, marcados «No Copy»). Si B los llevara desde el principio, ERPNext no la dejaría validar mientras A siga validada: la orden quedaría facturada dos veces, por encima de la tolerancia («Over Billing Allowance», 0 % por defecto). Sin ellos, cuando A se cancela, la orden y la entrega vuelven a «Por facturar» aunque B ya cobró, y alguien podría facturarlas otra vez. Por eso:</p>
+<ol>
+<li><strong>Al crear B,</strong> el conector guarda en cada línea de B, en campos propios de solo lectura, la orden, la fila de la orden, la entrega y la fila de la entrega de la línea de A. B se valida sin los enlaces de ERPNext. Si B viene de entregas con nota de remisión, relaciona esas notas con ese dato (ESP-013).</li>
+<li><strong>Al cancelarse A</strong> (con el sello de su invalidación, o a mano en el caso de <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>), en la misma operación de la cancelación, el conector pone esos enlaces en las líneas de B y pide a ERPNext recalcular lo facturado y entregado de la orden y de la entrega, con las mismas funciones que usa al validar una factura. Como A ya está cancelada, B queda sola y no pasa la tolerancia.</li>
+<li><strong>Si algo falla</strong> al poner los enlaces, la cancelación de A tampoco ocurre: las dos cosas pasan juntas o ninguna. A queda con su botón «Cancelar», como ya dice <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>, y la conexión se hace cuando alguien la cancele.</li>
+</ol>
+<p><strong>Ejemplo.</strong> La orden 100 es por 40 bolsas. Salieron 38, y la factura A cobró 40. B se corrige a 38 y se sella; A se invalida y se cancela; en ese momento B queda conectada y la orden muestra 38 entregadas y 38 facturadas. Si el cliente no quiere las 2 restantes, alguien la cierra con «Cerrar».</p>
+<p><strong>Ventas con «Update Stock» (caja).</strong> Si A bajó el inventario, una copia que también lo baje no se valida cuando se vendieron las últimas unidades: hay 2 bolsas, A vende las 2, y B pide otras 2 que no existen. Por eso:</p>
+<ol>
+<li>B se crea como copia de A sin «Update Stock». Conserva la caja, el perfil de caja, los pagos y la marca «creada en caja» (<code>is_created_using_pos</code>), para que entre en el cierre de esa caja. El conector borra el cierre que A tuviera (<code>pos_closing_entry</code>), porque la copia lo hereda. No mueve inventario y se valida aunque haya 0 existencias.</li>
+<li>Al cancelarse A, su salida de inventario se revierte, y en la misma operación el conector crea y valida una Delivery Note desde B, con las mismas bodegas, lotes y series de A. Esa entrega lleva la marca «Entrega de reemplazo» y no da nota de remisión, porque los bienes salieron con A.</li>
+<li>Si falla, no pasa ninguna de las dos cosas, como arriba.</li>
+</ol>
+<p>Lo que hay que saber: si la caja de A sigue abierta, su cierre incluye a B y no a A, y el efectivo cuadra. Si la caja de A ya cerró, A no se cancela mientras no se cancele ese cierre (ver <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>). Si la corrección cruza un fin de mes, el costo de lo vendido queda en el mes de la entrega de reemplazo. Una devolución posterior sobre B se hace sobre esa entrega.</p>
+<p><strong>Verificado en un sitio de prueba</strong> (ERPNext 16.63, Frappe 16.66, sin el conector y sin MH, 21/12/2026):</p>
+<ul>
+<li>Una copia con los enlaces y 38 unidades no se valida mientras A siga validada: «Cannot overbill for the following Items… To allow over-billing, please set allowance in Accounts Settings.»</li>
+<li>Con el arreglo, B2 se valida sin enlaces. Al cancelar A y poner los enlaces en la misma operación, la orden marca 38 facturadas y la entrega queda 100 % facturada. La orden queda «Por entregar y facturar» (95 % facturada), porque ERPNext la mide contra las 40 pedidas: si el cliente no quiere las 2 restantes, se cierra con «Cerrar» y queda «Cerrada».</li>
+<li>Si algo falla en esa operación, A sigue validada. B2 ya estaba validada y sellada, y queda sin enlaces, con los enlaces guardados en sus campos. La conexión se hace cuando A se cancele.</li>
+<li>Caja: la copia con «Update Stock» no se valida con 0 existencias («2.0 units of Item … needed»). Con el arreglo, B2 se valida sin mover inventario y queda pagada. Al cancelar A, las existencias suben a 2, y la entrega desde B2 las baja a 0 con el mismo costo (costo de ventas $2 al debe, inventario $2 al haber). Con lotes, la entrega sale con el mismo lote.</li>
+<li>Una devolución desde esa entrega regresa los bienes y revierte el costo, pero no devuelve el dinero ni crea nota de crédito, y su línea no queda ligada a la línea de B2. El reembolso de una venta de caja corregida va aparte, por el retorno o la nota de crédito de ESP-010, sobre B2.</li>
+</ul>
+<ul>
+<li>Cierre de caja. Si B2 conserva el pago de $20, el cierre incluye solo B2, porque A está cancelada: $20 en ventas y $20 de efectivo esperado, igual a lo que hay en la caja. En la cuenta de efectivo, los asientos de A quedan revertidos y solo queda el de B2. Si B2 se hiciera sin pago, cancelar A también revierte su pago, sin dejar anticipo. B2 queda «Unpaid», el cierre sale vacío y la caja descuadra en $20. Por eso B2 conserva los pagos.</li>
+<li>Con la caja ya cerrada, ERPNext no cancela A: «To cancel this Sales Invoice you need to cancel the POS Closing Entry …». Primero hay que cancelar ese cierre.</li>
+<li>Un cierre creado desde el servidor deja vacío el campo de diferencia, porque lo calcula la pantalla. No afecta al conector: el cierre lo hace la persona.</li>
+</ul>
+<p><strong>Caja en modo «POS Invoice»</strong>. En este modo, la venta de caja no mueve inventario ni contabilidad hasta el cierre, y mientras tanto deja sus unidades reservadas:</p>
+<ul>
+<li>Una copia de A como otra POS Invoice no se valida por las unidades reservadas de A: «Row #1: Item … has no stock in warehouse …».</li>
+<li>Una Sales Invoice marcada «creada en caja» no se permite en este modo: «Transactions using Sales Invoice in POS are disabled.»</li>
+<li>Sin esa marca, B2 se valida como venta pagada y registra los $20 en efectivo. A, sin consolidar, se cancela aunque la caja siga abierta, y la entrega desde B2 deja el inventario y el costo correctos. Pero el cierre de la caja no incluye ni A ni B2: espera $0, y el cajero cuenta $20.</li>
+<li>Con la caja ya cerrada y consolidada, ERPNext no cancela A, y su mensaje nombra el registro de consolidación, no el cierre: «You need to cancel POS Closing Entry tk00i6fnht…».</li>
+<li>Al armar B2, la función de ERPNext que completa valores (<code>set_missing_values</code>) vuelve a poner «Update Stock» desde el perfil de caja. El conector debe quitarlo después de esa llamada. Si no lo hace, B2 vende las unidades reservadas de A, porque una Sales Invoice no las toma en cuenta.</li>
+</ul>
+<p><strong>Solución para este modo</strong> (objetivo: que la caja cuadre). B2 también es una POS Invoice, del mismo perfil de caja y con el mismo pago que A. Hacen falta dos cosas:</p>
+<ol>
+<li><strong>B2 toma las unidades que A reserva.</strong> El conector extiende la clase de POS Invoice con el mecanismo de Frappe v16 para eso (hook <code>extend_doctype_class</code>, que no choca con otras apps). Solo en una factura de reemplazo de una A validada y sin consolidar, la revisión de existencias descuenta de lo que pide B2 lo que A tiene reservado por artículo y almacén, y revisa con ERPNext solo lo que pase de eso. Ejemplo: A reserva 1 tetera y había 1. B2 con 1 tetera se valida. B2 con 2 teteras se rechaza con el mensaje normal de ERPNext, así que nunca se vende de más.</li>
+<li><strong>B2 es del cajero del turno.</strong> El cierre solo toma las POS Invoice creadas por el usuario de ese cierre. Si B2 la pide otra persona, por ejemplo la Administradora DTE desde la oficina, el conector deja como creador de B2 al creador de A. «Modificado por» queda con quien la pidió, y la solicitud de invalidación guarda quién la hizo (ESP-009).</li>
+</ol>
+<p>Resultado con una tetera de $20, la única en existencia:</p>
+<ul>
+<li>B2 sin la extensión: «Row #1: Item TETERA-UNICA has no stock in warehouse Stores - EPR.» Con la extensión, hecha por Administrator, se valida, con creador = cajero y «modificado por» = Administrator.</li>
+<li>A, sin consolidar, se cancela con la caja abierta.</li>
+<li>El cierre del cajero toma solo B2: espera $20 y el cajero cuenta $20. La consolidación crea una Sales Invoice de $20 pagada. Las existencias bajan una sola vez (de 1 a 0), y el libro mayor tiene un ingreso de $20 y un costo de $1, una vez cada uno.</li>
+<li>Si el cajero hace B2 él mismo, da lo mismo.</li>
+<li>Si B2 queda a nombre de otra persona, el cierre no la toma y se valida vacío, sin avisar: espera $0 y el cajero cuenta $20. B2 queda pagada, pero sin consolidar: no registra el ingreso, no baja existencias y deja la tetera reservada. Si se agrega a mano: «Row #1: POS Invoice isn't created by user cajero@prueba.local». Por eso el creador de B2 no es opcional.</li>
+</ul>
+<p><strong>Cierre con un reemplazo a medias</strong> (comprobado en los dos modos de caja). Entre la validación de B2 y la cancelación de A pasan minutos, o días si el MH está caído, porque A se invalida después del sello de B2 (ESP-009). En ese rato, A y B2 están validadas, y el cierre esperaría $40 cuando el cajero cuenta $20. Además, A quedaría dentro del cierre, y ERPNext ya no la dejaría cancelar sin cancelar el cierre.</p>
+<p>Bloquear el cierre no sirve. ERPNext no deja vender con un turno de otro día: «POS Opening Entry - … is outdated. Please close the POS and create a new POS Opening Entry.» Tampoco deja abrir otro turno en esa caja («Caja … is open…») ni al mismo cajero en otra caja («Cashier is currently assigned to another POS.»).</p>
+<p><strong>Salida: el cierre deja fuera a A</strong> (decidido). Lo detecta el conector, no ERPNext. Al armar el cierre, deja fuera una factura A del turno solo si cumple las tres condiciones:</p>
+<ol>
+<li>A tiene una solicitud de invalidación Pendiente o Transmitiendo, con motivo 1 o 3.</li>
+<li>Su factura de reemplazo B2 («Reemplaza a» = A) ya está validada, con su DTE Procesado, Transmitiendo o en Contingencia.</li>
+<li>B2 entra en ese mismo cierre: mismo perfil de caja, mismo cajero y dentro del turno.</li>
+</ol>
+<p>Si B2 sigue en borrador, A entra al cierre normalmente, porque su dinero es el único que hay en la gaveta. Después ERPNext ya no deja cancelar A sin cancelar el cierre, y la invalidación espera con DTE-INV-07, como cualquier venta de caja ya cerrada (ESP-009). Por construcción, B2 nunca es de otro turno: el conector la crea con el perfil, el cajero y la fecha del turno de A, y solo mientras ese turno siga abierto. El conector le resta a A su pago del efectivo esperado. Para eso extiende el POS Closing Entry (<code>extend_doctype_class</code>): la lista de facturas del turno que arma el cierre, y la revisión que ERPNext hace al validarlo, no cuentan a A. Si no, ERPNext rechaza el cierre: «Invoices … of this POS session are not in this POS Closing Entry. Create the POS Closing Entry again to include them.» El cierre muestra una línea: «Fuera de este cierre: A, $20.00, reemplazada por B; se cancela cuando el MH confirme su invalidación.»</p>
+<p>Resultado, igual en los dos modos:</p>
+<ul>
+<li>El cierre sin A espera $20 y el cajero cuenta $20. Diferencia $0.</li>
+<li>Mientras A no se cancela, en modo «Sales Invoice» la contabilidad muestra $40 de ingreso y $40 de efectivo, porque A ya hizo sus asientos. En modo «POS Invoice», A no tiene asientos, pero sigue reservando su tetera.</li>
+<li>Después del cierre, ERPNext deja cancelar A. Al final queda un solo ingreso de $20, un solo costo y existencias en 0. El cierre no cambia.</li>
+
+<li>Con el turno abierto desde el día anterior, B2 solo se valida con la fecha de ese turno: «Posting date and time must be on the same day as … the start of POS Opening Entry …». El conector arma B2 con la fecha del turno de A.</li>
+</ul>
+<p><strong>Si la invalidación de A se descarta</strong> (DTE-INV-10, por ejemplo porque venció «Invalidar hasta» de A). Quedan dos DTE vigentes por la misma venta: A, que ningún cierre tomó, y B2, que está dentro del cierre. El aviso DTE-INV-10 lo dice y ofrece dos caminos:</p>
+<ul>
+<li>Si A sigue en plazo, pedir de nuevo su invalidación con la misma B2. No cambia nada en la caja.</li>
+<li>Si no, invalidar B2, porque A es la que ya no se puede invalidar. Motivo propuesto: 1, con A como documento que la reemplaza. A ya tiene sello, que es lo que exige el Anexo V, campo 48, regla 2. El MH lo acepta: en el ambiente de pruebas, el 21/12/2026 a las 20:25 (hora de El Salvador), se emitió A, luego B, y se invalidó B con motivo 1 y A como reemplazo. El MH respondió PROCESADO, 001, sin observaciones, y A siguió vigente (PMH-91). No se probó con una A de un día anterior.</li>
+</ul>
+<p>Para cancelar B2, ERPNext exige cancelar antes el cierre que la tomó. El conector lo incluye en el ensayo de cancelación de ESP-009 y, con el sello del MH, hace todo en una sola transacción:</p>
+<ol>
+<li>Cancela el cierre. El turno vuelve a quedar abierto.</li>
+<li>Cancela la entrega interna de B2, si existe (modo «Sales Invoice»), y luego B2.</li>
+<li>Rehace el cierre con la fecha del original. Toma solo A: espera $20, igual que lo contado.</li>
+</ol>
+<p>Probado en los dos modos, con el turno de hoy y con el de ayer: al final queda una sola venta de $20, su costo y las existencias correctas.</p>
+<p>Condición: esa caja no puede tener otro turno abierto. Si lo tiene, ERPNext no deja cancelar el cierre: «POS Profile - … is currently open. Please close the POS or cancel the existing POS Opening Entry before cancelling this POS Closing Entry.» Entonces la invalidación de B2 espera con DTE-INV-07 hasta que esa caja cierre su turno. Un cierre rehecho propone la fecha de hoy, y el conector le pone la del cierre original.</p>
+<p>Sin probar: período contable cerrado, un turno con más ventas, cierres de 10 facturas o más (ERPNext los cancela con un worker) y la cancelación hecha por un usuario que no sea Administrator.</p>
+<p>Una venta en contingencia no bloquea el cierre (ESP-008). Si el MH está caído, B2 entra en contingencia, A espera, y el cierre se hace sin A.</p>
+<p>Sin probar: artículos con lote o serie, paquetes (Product Bundle), vuelto o varios medios de pago, y cierres que ERPNext consolida con un worker (10 facturas o más). La prueba de aceptación del conector los cubre. Con la caja ya cerrada y consolidada, A no se cancela sin cancelar antes el cierre, igual que en el otro modo.</p>
+
+<h3 id="caja-cerrada">Ventas de una caja ya cerrada que el MH no acepta (corrige ESP-007 y ESP-008)</h3>
+<p>Decidido:</p>
+<ul>
+<li>El cierre cuenta las ventas en Contingencia, Transmitiendo o Pendiente dentro de la tolerancia, y las muestra aparte con su enlace: «3 facturas por $80.00 esperan la confirmación del MH».</li>
+<li>Si el MH no acepta una de esas ventas después del cierre, no se rehace el cierre: la venta se corrige en un turno abierto.</li>
+</ul>
+<p><strong>Por qué no se rehace el cierre</strong>. Al día siguiente, ERPNext no deja cancelar el cierre mientras esa caja tenga un turno abierto, y no deja cancelar un turno que ya tiene ventas. Además, la factura enmendada conserva la fecha de ayer. Si se le pone la de hoy, la caja no cuadra ningún día: ayer sobran $20 y hoy faltan $20.</p>
+<p><strong>Cómo se corrige.</strong> En el turno abierto se registran juntas dos ventas de caja:</p>
+<ol>
+<li>La devolución de A, que reembolsa $20 y regresa la tetera. No se envía al MH, porque el MH nunca aceptó A: no hay un DTE que una nota de crédito pueda ajustar.</li>
+<li>La venta nueva A-1, igual a A pero con el dato corregido y con su DTE.</li>
+</ol>
+<p>La gaveta no cambia: −$20 + $20. La NCT pide exactamente esto ante un rechazo: corregir la operación con un documento que obtenga el sello «y realizar el ajuste contable respectivo» (regla 9.3). Probado en los dos modos de caja: el cierre de ayer no cambia, el de hoy cuadra, y queda una venta neta de $20 con un solo costo.</p>
+<p><strong>Qué figura de ERPNext se usa y qué hay que configurar</strong>. La devolución de caja ya existe en ERPNext: es una Sales Invoice o una POS Invoice con «Is Return» y «Return Against» = A. No hay que crear cuentas, ni marcar casillas en el perfil de caja (POS Profile) o en POS Settings:</p>
+<ul>
+<li>La devolución usa las cuentas de A, al revés: efectivo, ingreso por ventas y costo de ventas.</li>
+<li>La tetera vuelve al almacén de A. Excepción: si la empresa tiene lleno «Default Warehouse for Sales Return», entra en ese almacén, y a A-1 le puede faltar existencia. La guía de implementación pide revisar ese campo.</li>
+<li>Quién hace cada paso (decidido): el cajero tiene «Accounts User» y solo cobra. El encargado tiene «Sales Manager» (abrir y cerrar la caja), «Accounts Manager» (cancelar ventas) y «Sales User», y es quien hace la corrección. «Sales User» hace falta para cancelar la entrega interna de B2 («… does not have doctype access via role permission for document Delivery Note») y, en modo «POS Invoice», para cerrar cualquier caja, porque el cierre lee los artículos (sin él, <code>PermissionError</code> sin texto). Comprobado: con los tres roles, rehacer el cierre funciona igual que con Administrator. El cajero, ante el aviso del rechazo, llama a su encargado. Los dos documentos quedan a nombre del cajero del turno abierto (el conector pone ese creador), para que su cierre los tome. Sin el rol, ERPNext dice: «User … does not have doctype access via role permission for document POS Opening Entry». Ojo: en modo «Sales Invoice», «Sales Manager» también deja cancelar un cierre de caja.</li>
+</ul>
+<p><strong>Qué pone el conector</strong> (no está construido):</p>
+<ul>
+<li>Un botón «Corregir venta de caja cerrada» en A. Aparece solo si el DTE de A está Rechazado o fuera de la tolerancia de fecha (DTE-FECHA-02), A está en un cierre validado o consolidada, quien lo ve es encargado de tienda (puede cancelar ventas y abrir la caja), y hay un turno abierto en alguna caja de la misma empresa. Lo decide el servidor (R13).</li>
+<li>El diálogo muestra el motivo del rechazo y deja corregir el dato: en la venta, o en el cliente o el artículo, con su enlace.</li>
+<li>Al confirmar, en una sola transacción, crea y valida la devolución y A-1, con el perfil de la caja abierta, el cajero de ese turno y la fecha de hoy. Si se dejara el perfil de A y las dos cajas estuvieran abiertas, ningún cierre las tomaría.</li>
+<li>La corrección y el cierre del mismo turno no pueden cruzarse. Sin protección, un cierre validado durante la corrección deja la devolución y A-1 fuera de todo cierre. Bloquear el turno con <code>FOR UPDATE</code> al inicio del <code>validate</code> del cierre no basta: el cierre espera, pero se valida igual sin los dos documentos, porque MariaDB (REPEATABLE READ) le sigue mostrando lo que leyó antes, y antes del <code>validate</code> ya hizo entre 12 y 17 consultas. Lo que funciona, probado en los dos modos:
+<ul>
+<li><strong>La corrección</strong> bloquea el turno como primera consulta de su transacción, sigue solo si el turno está «Open» y no tiene un cierre validado, y cambia el <code>modified</code> del turno en la misma transacción. Lo de «sin cierre validado» hace falta porque en modo «POS Invoice», con 10 facturas o más, ERPNext consolida en segundo plano y el turno sigue «Open» con el cierre ya validado.</li>
+<li><strong>El cierre</strong> (extensión de POS Closing Entry) bloquea el turno al inicio de <code>validate</code> y compara el <code>modified</code> que veía con el actual. Si cambió, no se valida: «La caja tuvo una corrección mientras se cerraba. Crea el cierre de nuevo.» Al crearlo otra vez, toma todo y cuadra. MariaDB da ese rechazo como <code>QueryDeadlockError</code> 1020 («Record has changed since last read»); el conector lo atrapa y muestra su propio mensaje.</li>
+<li><strong>En el orden inverso</strong> (el cierre bloquea primero), la corrección espera y falla limpia, sin dejar ninguna devolución; el encargado la repite en el turno siguiente.</li>
+</ul>
+Límite conocido: una venta normal validada mientras se valida el cierre corre el mismo riesgo. Es una carrera de ERPNext que existe sin el conector, y no se cubre: obligaría a bloquear el turno en cada venta.</li>
+<li>El aviso de la pantalla de caja ante un rechazo (hoy, en <code>punto_de_venta.js</code>: «Ábrelo en "Ventas recientes" y corrígelo (cancelar y corregir)») cambia a: «El MH rechazó la venta POS-0042. Avisa a tu encargado para que la corrija.» El texto se define en <code>reglas/</code> (R7).</li>
+<li>Campos nuevos: «Corrige a» en A-1 (Link a A, solo lectura, «No Copy»). La devolución lleva la marca «Corrección de una venta que el MH no aceptó» (solo lectura) y es una excepción más de <code>reglas/factura.sujeta</code>: no se envía al MH. ESP-010 lista en una tabla todas las devoluciones que no emiten DTE y las exime de DTE-RET-01 y DTE-NOTA-02; esta es una de ellas.</li>
+</ul>
+<p><strong>Código y fecha del DTE de A-1.</strong> La NCT, regla 10, pide que un documento corregido lleve «el mismo Código de Generación» que el rechazado, dentro de las 24 horas del rechazo.</p>
+<ul>
+<li>Dentro de «Corregir hasta», A-1 reusa el código, el número de control y la fecha de emisión de A, como la corrección de ESP-007. Es el <strong>mismo registro DTE</strong>, porque el DocType DTE se nombra por su código de generación y no puede haber dos con el mismo: su «Documento de origen» pasa de A a A-1, el JSON se arma con la copia de A-1, y la bitácora agrega una línea «Documento de origen cambiado: A → A-1» antes de la nueva transmisión. El campo <code>dte</code> de A queda vacío y su sección del MH dice «Corregida por A-1», con el enlace. Así, el código QR del ticket que el cliente ya tiene lleva al DTE corregido.</li>
+<li>Después de ese plazo, o si el rechazo vino en un lote de contingencia (ESP-008), A-1 lleva un DTE nuevo con la fecha de hoy. El DTE de A queda Descartado, con «DTE nuevo» apuntando al de A-1, y la sección de A dice «Corregida por A-1».</li>
+</ul>
+<p><strong>Fin de mes.</strong> El IVA de una venta se causa cuando se emite el documento, o antes, si se pagó o se entregó (LIVA, art. 8). Una venta del 31/12 pagada ese día causó su IVA en diciembre.</p>
+<ul>
+<li>Dentro de las 24 horas, A-1 conserva la fecha de A, así que no hay problema.</li>
+<li>Con un DTE nuevo del 02/01, el ingreso sigue en diciembre en la contabilidad: A no se cancela, y la devolución y A-1 se anulan entre sí en enero. Pero el DTE queda en enero.</li>
+<li>Para ese caso, el conector avisa a los administradores DTE: «La venta A es de diciembre y su DTE nuevo A-1 es de enero. Según la LIVA, art. 8, el IVA se causó en diciembre: inclúyala en el F07 de diciembre». También va a la consulta escrita al MH.</li>
+</ul>
+<p><strong>Cliente sin correo.</strong> Un consumidor final en caja casi nunca deja correo.</p>
+<ul>
+<li>Dentro de las 24 horas, el código no cambia, y el cliente puede consultar el DTE corregido con el QR de su ticket.</li>
+<li>Después, el conector imprime el ticket de A-1 en la caja que corrige, para guardarlo hasta que el cliente lo pida. Lo mismo vale para el reenvío por WhatsApp o enlace de descarga de la entrega h.</li>
+</ul>
+<table>
+<thead><tr><th>Final del DTE después del cierre</th><th>Quién se entera</th><th>Qué hace la persona</th><th>Qué hace el conector</th><th>Cómo queda la caja</th></tr></thead>
+<tbody>
+<tr><td>Sellado (Procesado)</td><td>Nadie; sale de la línea de pendientes del cierre.</td><td>Nada.</td><td>Nada.</td><td>Igual.</td></tr>
+<tr><td>Sin respuesta (Transmitiendo)</td><td>Nadie todavía.</td><td>Nada.</td><td>Consulta y reenvía; si sigue sin respuesta, pasa a contingencia (ESP-008). Termina en otra fila.</td><td>Igual.</td></tr>
+<tr><td>Rechazado dentro de «Corregir hasta» (24 horas)</td><td>Aviso DTE-TX-02 a los administradores DTE y a quien validó, y aviso en los turnos abiertos de la empresa.</td><td>El cajero llama a su encargado; el encargado pulsa «Corregir venta de caja cerrada» en un turno abierto, corrige el dato y confirma.</td><td>Devolución y A-1 con el mismo código, número y fecha de A.</td><td>Ayer igual; hoy $0.</td></tr>
+<tr><td>Rechazado con «Corregir hasta» vencido</td><td>Igual.</td><td>Igual.</td><td>Devolución y A-1 con un DTE nuevo de hoy; aviso de fin de mes si cambió el mes.</td><td>Igual.</td></tr>
+<tr><td>Rechazado en su lote de contingencia (DTE-CONT-06)</td><td>Aviso DTE-CONT-06, más el aviso en los turnos abiertos.</td><td>Igual.</td><td>Igual que la fila anterior (ESP-008 ya pide un DTE nuevo).</td><td>Igual.</td></tr>
+<tr><td>Pendiente que sale de la tolerancia de fecha (DTE-FECHA-02)</td><td>Aviso DTE-FECHA-02, más el aviso en los turnos abiertos.</td><td>Igual, sin dato que corregir.</td><td>Igual: A nunca se firmó, y A-1 lleva su primer DTE.</td><td>Igual.</td></tr>
+<tr><td>Evento de contingencia rechazado</td><td>Aviso de ESP-008 a los administradores DTE.</td><td>El administrador corrige el evento dentro de 24 horas.</td><td>Reenvía el evento con el mismo código (PMH-28). Los DTE siguen en Contingencia y terminan en otra fila.</td><td>Igual.</td></tr>
+<tr><td>Ningún turno abierto en la empresa</td><td>El aviso queda en el panel.</td><td>Abre un turno.</td><td>Espera; el botón aparece con el primer turno abierto.</td><td>Igual.</td></tr>
+</tbody>
+</table>
+<p><strong>La invalidación de A que no se completa</strong> (con B2 dentro del cierre) se resuelve rehaciendo el cierre, como arriba. Se probó también la otra idea, devolver B2 en el turno de hoy y meter A en el cierre de hoy, y se descarta:</p>
+<ul>
+<li>En modo «Sales Invoice» funciona: ERPNext no propone A, pero la acepta si el conector la agrega, y el cierre espera $0 y cuenta $0.</li>
+<li>En modo «POS Invoice» falla si ayer no quedaba otra unidad del artículo: «1.0 units of Item … needed in Warehouse … on 2026-12-20 10:05:00 for Sales Invoice … to complete this transaction.» Un cierre aparte tampoco sirve.</li>
+<li>El turno de hoy tiene que ser del mismo cajero que vendió A; si no, «Row #2: Sales Invoice isn't created by user …».</li>
+<li>Mueve el resultado entre días: ayer queda con $40 de ingreso y hoy con −$20. Si ayer era de otro mes, cambia el resultado de los dos meses. Rehacer el cierre deja todo en el día de la venta.</li>
+</ul>
+<p><strong>Campos nuevos (Sales Invoice Item, solo lectura, «No Copy»):</strong> «Orden de venta original», «Fila de la orden original», «Entrega original», «Fila de la entrega original». <strong>Delivery Note:</strong> «Entrega de reemplazo de» (Link a Sales Invoice, solo lectura). <strong>Pruebas:</strong> reemplazo de factura con orden y entrega (estado de la orden antes y después), caja con 0 existencias, falla al conectar, lotes y series.</p>
+
 <p><strong>Si B ya existe.</strong> Si alguien ya emitió la factura correcta antes de invalidar (por ejemplo, la cajera la rehizo al momento), se usa la misma pantalla, sin crear nada:</p>
 <ol>
 <li>En A pulsa «Invalidar DTE» y elige el motivo 1 o 3. Aparece «Factura de reemplazo» con dos opciones: «Crear la factura de reemplazo» (marcada) y «Elegir una factura ya emitida».</li>
@@ -424,6 +580,12 @@ stateDiagram-v2
 <p>Los campos que escribe el conector son de solo lectura para todos. Los que escribe una persona siguen las cinco preguntas del RNF-090 en <a href="#cuadro">El cuadro</a>.</p>
 <h3 id="campos-erpnext">DocTypes de ERPNext</h3>
 <p>Factura de venta (y factura de punto de venta, si el sitio guarda en ella las ventas de caja): campo nuevo «Reemplaza a», enlace a la factura cuyo DTE se invalida con esta como reemplazo. Lo escribe el conector al crear la factura de reemplazo o al elegirla en el cuadro; es de solo lectura y no se copia al duplicar la factura. La factura muestra la invalidación en la sección «Facturación electrónica (MH)» que ya crearon ESP-005 y ESP-007.</p>
+<p>Desde la versión 1.2 (ver <a href="#enlaces">La factura de reemplazo conserva la orden, la entrega y el inventario</a> y <a href="#caja-cerrada">Ventas de una caja ya cerrada</a>), todos de solo lectura y «No Copy»:</p>
+<ul>
+<li>Línea de la factura (Sales Invoice Item y POS Invoice Item): «Orden de venta original», «Fila de la orden original», «Entrega original» y «Fila de la entrega original». Los escribe el conector al crear la factura de reemplazo y los pasa a los enlaces de ERPNext cuando se cancela la factura reemplazada.</li>
+<li>Delivery Note: «Entrega de reemplazo de», enlace a la factura de reemplazo de una venta de caja. Esa entrega no da nota de remisión.</li>
+<li>Factura: «Corrige a», enlace a la venta de caja cerrada que esta corrige; y la marca «Corrección de una venta que el MH no aceptó» en su devolución, que no se envía al MH (una de las devoluciones sin DTE de <a href="credito-fiscal-notas-y-retorno.html#devoluciones-sin-dte">ESP-010</a>).</li>
+</ul>
 <h3 id="campos-dte">DTE (cambia)</h3>
 <table>
 <thead><tr><th>Campo</th><th>Qué guarda</th><th>Quién lo escribe y cuándo</th></tr></thead>
@@ -479,7 +641,9 @@ stateDiagram-v2
 <tr><td class="c">DTE-INV-07</td><td>ERPNext no deja cancelar la factura: antes del envío (la invalidación espera y no se transmite) o, en el caso raro de un cambio en los segundos posteriores al sello, después (la factura queda validada con el DTE Invalidado). Incluye el error de ERPNext y los pasos del caso.</td><td>Quien la pidió, administradores DTE y usuarios con Accounts Manager.</td><td>Resolver lo que bloquea siguiendo los pasos; antes del envío, la invalidación sale sola después; después del sello, cancelar la factura a mano.</td></tr>
 <tr><td class="c">DTE-INV-08</td><td>El MH dice que el DTE ya estaba invalidado por un evento que el conector no envió.</td><td>Administradores DTE y System Manager.</td><td>Averiguar quién lo invalidó (por ejemplo, en el Sitio de Emisores del MH) y guardar ese evento fuera del conector. El conector no tiene sus archivos.</td></tr>
 <tr><td class="c">DTE-INV-09</td><td>La invalidación lleva una hora sin respuesta del MH.</td><td>Quien la pidió y administradores DTE.</td><td>Nada: el conector sigue. No pedirla de nuevo.</td></tr>
-<tr><td class="c">DTE-INV-10</td><td>El conector descartó una solicitud de invalidación porque ya no aplica: el DTE se rechazó en su lote; la factura de reemplazo se borró sin validar; venció «Invalidar hasta» con la factura de reemplazo sin sello o con ERPNext sin dejar cancelar la factura; o el DTE de la factura de reemplazo se rechazó y ya no se puede corregir. La factura sigue vigente.</td><td>Quien la pidió y administradores DTE.</td><td>Si hace falta, pedir otra invalidación.</td></tr>
+<tr><td class="c">DTE-INV-10</td><td>El conector descartó una solicitud de invalidación porque ya no aplica: el DTE se rechazó en su lote; la factura de reemplazo se borró sin validar; venció «Invalidar hasta» con la factura de reemplazo sin sello o con ERPNext sin dejar cancelar la factura; o el DTE de la factura de reemplazo se rechazó y ya no se puede corregir. La factura sigue vigente.</td><td>Quien la pidió y administradores DTE.</td><td>Si hace falta, pedir otra invalidación. Si es una venta de caja cuyo reemplazo ya entró en el cierre, el aviso ofrece los dos caminos de <a href="#caja-cerrada">Ventas de una caja ya cerrada</a>: pedir de nuevo la invalidación con el mismo reemplazo, o invalidar el reemplazo con la venta original como documento que lo reemplaza (PMH-91).</td></tr>
+<tr><td class="c">DTE-CAJA-07</td><td>Una venta de caja corregida con «Corregir venta de caja cerrada» quedó con su DTE en un mes distinto del de la venta: «La venta POS-0042 es de diciembre y su DTE nuevo es de enero. Según la Ley del IVA, art. 8, el IVA se causó en diciembre: inclúyala en el F07 de diciembre.»</td><td>Administradores DTE.</td><td>Declarar la venta en el mes en que se causó el IVA.</td></tr>
+<tr><td class="c">DTE-CAJA-08</td><td>Un cierre de caja se validaba mientras el encargado corregía una venta en ese turno: «La caja tuvo una corrección mientras se cerraba. Crea el cierre de nuevo.»</td><td>Quien cierra la caja.</td><td>Crear el cierre otra vez: toma la corrección y cuadra.</td></tr>
 <tr><td class="c">DTE-INV-11</td><td>La factura de reemplazo sigue en borrador y faltan 6 horas para «Invalidar hasta» de la factura que se invalida: «Valida la factura de reemplazo ACC-SINV-2026-00124 antes del 10/01/2027 a las 23:59:59, o la factura ACC-SINV-2026-00123 no se podrá invalidar.»</td><td>Quien la pidió y administradores DTE.</td><td>Validar la factura de reemplazo.</td></tr>
 </tbody>
 </table>
@@ -515,6 +679,8 @@ stateDiagram-v2
 <li><strong>El código de espera viaja aparte del mensaje.</strong> Hoy, cuando un DTE queda en espera, <code>emision._codigo</code> saca el código (por ejemplo <code>DTE-FECHA-02</code>) buscándolo dentro del texto del mensaje, y los campos «Bloqueo» de cada ambiente en el Emisor DTE guardan solo el texto. Si alguien cambiara la redacción y el código dejara de aparecer en el texto, la espera quedaría como <code>DTE-ERROR</code>. Esta entrega lo corrige porque reutiliza esas esperas: los errores del conector llevan el código en un atributo propio, junto al texto; el Emisor DTE gana los campos de solo lectura «Código del bloqueo (Pruebas)» y «Código del bloqueo (Producción)», que el conector llena y limpia junto con el texto; y <code>emision._codigo</code> deja de leer el texto y toma el código de ahí. Un parche de actualización llena los campos nuevos de los bloqueos que ya existan. Prueba: un error con un texto que no contiene su código queda en espera con el código correcto.</li>
 </ul>
 
+<p><strong>Versión 1.2.</strong> Las reglas puras (qué enlaces guarda la factura de reemplazo, cuándo el cierre deja fuera a la factura reemplazada, cuándo aparece «Corregir venta de caja cerrada», si la corrección reusa el código del DTE, el aviso de fin de mes) van en <code>reglas/invalidacion.py</code> y <code>reglas/caja.py</code>; la devolución de la corrección se agrega a las excepciones de <code>reglas/factura.sujeta</code>. La copia y la conexión de enlaces van en <code>invalidacion.py</code>, en la misma transacción que la cancelación. Las extensiones de POS Invoice (reserva de existencias de la factura reemplazada) y de POS Closing Entry (factura fuera del cierre, bloqueo del turno) usan el hook <code>extend_doctype_class</code> de Frappe v16, en un módulo de caja propio. El texto del aviso de la pantalla de caja ante un rechazo («El MH rechazó la venta POS-0042. Avisa a tu encargado para que la corrija.») se define en <code>reglas/</code> (R7).</p>
+
 <h2 id="documentacion">Documentación que se actualiza</h2>
 <p>En el mismo PR que esta especificación:</p>
 <ul>
@@ -541,6 +707,9 @@ stateDiagram-v2
 <tr><td class="c">Cola</td><td>Invalidación pedida durante una contingencia Activa sale al fin; la de un DTE de contingencia sale con el sello del lote y se descarta si el lote lo rechaza; «Transmitir antes de (contingencia)» desde el campo «Fin»; avisos a 6 horas y al vencer; después de las 24 horas sale igual (D3).</td></tr>
 <tr><td class="c">Con el sello</td><td>DTE Invalidado, archivos con hash y copia externa, factura cancelada, correo con el texto correcto, «Imprimir invalidación» sin correo. Cada fila de la tabla de <a href="#no-cancela">Cuando ERPNext no deja cancelar</a>: el botón no aparece y la sección dice el motivo y los pasos; con «Unlink Payment…» activada o «Enable Immutable Ledger» con cierre del ejercicio, el botón aparece y la factura se cancela. Un usuario administrador DTE sin Accounts Manager no ve el botón. Algo que cambia entre la solicitud y el sello y bloquea la cancelación: DTE-INV-07. Ensayo de cancelación: después del ensayo, la factura sigue validada y sus asientos contables y de inventario no cambian, tanto si el ensayo pasa como si falla. Con devolución validada, el botón no aparece.</td></tr>
 <tr><td class="c">Concurrencia</td><td>Dos personas pulsan «Invalidar» en el mismo DTE a la vez: una sola invalidación.</td></tr>
+<tr><td class="c">Enlaces del reemplazo</td><td>Factura con orden y entrega: B se valida sin enlaces mientras A sigue validada; al cancelarse A, la orden y la entrega muestran lo facturado de B (38 de 40); si la conexión falla, A no se cancela. Con lotes y series.</td></tr>
+<tr><td class="c">Reemplazo en caja</td><td>Modo «Sales Invoice»: B sin «Update Stock» con 0 existencias, entrega de reemplazo al cancelarse A con el mismo costo. Modo «POS Invoice»: B toma la reserva de A (1 tetera se valida, 2 no), creador = cajero de A. El cierre deja fuera a A solo con las tres condiciones y cuadra.</td></tr>
+<tr><td class="c">Caja ya cerrada</td><td>«Corregir venta de caja cerrada» aparece solo con sus condiciones; devolución y venta nueva en una transacción, con el mismo código dentro de «Corregir hasta» y DTE nuevo después; DTE-CAJA-07 al cruzar el mes; corrección y cierre a la vez: DTE-CAJA-08 en un orden y falla limpia en el otro.</td></tr>
 <tr><td class="c">Formato del MH</td><td>Los valores mostrados son los mismos que usa el código.</td></tr>
 </tbody>
 </table>
@@ -556,6 +725,9 @@ stateDiagram-v2
 <li>Bloquear en el firewall la dirección del MH justo después de enviar una invalidación y restaurarla: el evento se confirma por el reenvío (004 si el MH ya lo tenía), sin quedar dos veces.</li>
 <li>Una factura de caja sin correo: «Imprimir invalidación» imprime el PDF del evento.</li>
 <li>Los archivos de cada evento están en el archivo externo con el mismo hash; «Verificar bitácora» en verde.</li>
+<li>Una factura que sale de una orden de 40 unidades y de su entrega de 38, con el cliente equivocado: «Invalidar DTE» con motivo 1 y «Crear la factura de reemplazo», corregir y validar. Con el sello, la factura original se cancela y la orden muestra 38 entregadas y 38 facturadas.</li>
+<li>En una caja abierta, reemplazar una venta de la última unidad de un artículo: la copia se valida, el cierre deja fuera la venta original y cuadra; al cancelarse la original, las existencias quedan en 0 con un solo costo.</li>
+<li>Con la caja ya cerrada, provocar el rechazo de una venta en su lote de contingencia: el encargado la corrige con «Corregir venta de caja cerrada» en el turno abierto; el cierre de ayer no cambia y el de hoy cuadra.</li>
 </ol>
 <p>Estas pruebas dejan además los cinco eventos de invalidación que el MH pide en el ambiente de pruebas antes de autorizar a un emisor (MF XXIV). El rechazo de un evento y los plazos vencidos no se provocan en el ambiente de pruebas sin datos falsos: los cubren las pruebas automáticas.</p>
 
