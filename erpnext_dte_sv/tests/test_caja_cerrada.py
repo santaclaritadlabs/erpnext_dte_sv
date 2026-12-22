@@ -3,6 +3,7 @@ un turno abierto, en los dos modos de caja de ERPNext."""
 
 import threading
 import time
+from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import make_closing_entry_from_opening
@@ -13,9 +14,10 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.stock.utils import get_stock_balance
 from frappe.utils import add_to_date, flt, get_first_day, nowdate
 
-from erpnext_dte_sv import caja, emision, transmision
+from erpnext_dte_sv import caja, datos, emision, transmision
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas.configuracion import VENTA
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
@@ -225,6 +227,12 @@ class CasosDeCorreccion:
 		self.assertEqual(venta.dte_situacion, f"Corregida por {nueva.name}")
 		self.assertTrue(devolucion.dte_correccion_no_aceptada)
 		self.assertFalse(devolucion.get("dte"))
+		# Tampoco emite cuando otro tipo de DTE salga de las devoluciones.
+		with patch.object(factura, "condicion", lambda es_devolucion, sin_dte: None if sin_dte else VENTA):
+			self.assertFalse(datos.aplica(devolucion))
+			devolucion.dte_correccion_no_aceptada = 0
+			self.assertTrue(datos.aplica(devolucion))
+			devolucion.reload()
 		self.assertEqual(frappe.db.count("DTE"), 1)
 		for doc in (devolucion, nueva):
 			self.assertEqual((doc.owner, str(doc.posting_date)), (CAJERO, nowdate()))
@@ -311,6 +319,16 @@ class CasosDeCorreccion:
 				rcj.NO_SE_PUEDE_CORREGIR, caja.corregir, venta.doctype, venta.name, self.turno.name, "{}"
 			)
 			self.assertError(rcj.NO_SE_PUEDE_CORREGIR, caja.datos_del_cuadro, venta.doctype, venta.name)
+		# un turno de ayer sigue «Open», pero ERPNext ya no vende en él
+		frappe.db.set_value(
+			"POS Opening Entry", self.turno.name, "period_start_date", add_to_date(None, days=-1)
+		)
+		frappe.db.commit()
+		self.assertIsNone(self.boton(venta))
+		with como(ENCARGADO):
+			self.assertError(
+				rcj.TURNO_CERRADO, caja.corregir, venta.doctype, venta.name, self.turno.name, "{}"
+			)
 
 	def test_si_la_venta_corregida_falla_no_queda_la_devolucion(self):
 		venta = self.rechazada_y_cerrada()

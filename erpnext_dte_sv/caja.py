@@ -109,20 +109,23 @@ def _leer_dte(nombre, *, bloquear=False):
 	)
 
 
+def _condiciones(venta, dte, abiertos):
+	"""Lo que reglas/caja.py necesita para el botón. venta: doctype, name y docstatus. abiertos: los turnos en que se puede
+	corregir."""
+	return {
+		"estado": dte and dte.estado,
+		"motivo_espera": dte and dte.motivo_espera,
+		"en_cierre": turnos.en_cierre(venta.doctype, venta.name),
+		"devuelta": frappe.db.exists(venta.doctype, {"return_against": venta.name, "docstatus": 1}),
+		"es_encargado": frappe.has_permission(venta.doctype, "cancel", venta.name)
+		and frappe.has_permission(turnos.APERTURA, "create"),
+		"turnos": abiertos,
+		"mismo_modo": datos.doc_ventas_caja() == venta.doctype,
+	}
+
+
 def _se_puede_corregir(venta, dte, abiertos):
-	"""venta: doctype, name y docstatus. abiertos: los turnos en que se puede corregir."""
-	return rcj.puede_corregir(
-		{
-			"estado": dte and dte.estado,
-			"motivo_espera": dte and dte.motivo_espera,
-			"en_cierre": turnos.en_cierre(venta.doctype, venta.name),
-			"devuelta": frappe.db.exists(venta.doctype, {"return_against": venta.name, "docstatus": 1}),
-			"es_encargado": frappe.has_permission(venta.doctype, "cancel", venta.name)
-			and frappe.has_permission(turnos.APERTURA, "create"),
-			"turnos": abiertos,
-			"mismo_modo": datos.doc_ventas_caja() == venta.doctype,
-		}
-	)
+	return rcj.puede_corregir(_condiciones(venta, dte, abiertos))
 
 
 def _conserva_dte(dte, ahora):
@@ -141,10 +144,10 @@ def de_la_venta(doctype, name):
 	aplica y, si ya se corrigió, la venta que la corrige."""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	venta = frappe.get_doc(doctype, name)
+	condiciones = _condiciones(venta, venta.dte and _leer_dte(venta.dte), turnos.abiertos(venta.company))
 	return {
-		"boton": rcj.BOTON
-		if _se_puede_corregir(venta, venta.dte and _leer_dte(venta.dte), turnos.abiertos(venta.company))
-		else None,
+		"boton": rcj.BOTON if rcj.puede_corregir(condiciones) else None,
+		"por_que_no": rcj.por_que_no(condiciones),
 		"corregida_por": frappe.db.get_value(
 			doctype, {"dte_corrige_a": name, "docstatus": ["<", 2]}, "name", order_by="creation desc"
 		),
@@ -212,17 +215,17 @@ def corregir(doctype, name, turno, cambios):
 
 
 def _tomar_turno(turno):
-	"""El bloqueo del turno es la primera lectura de la transacción: así se ve si un cierre se validó mientras esperaba.
-	Cambiar «modified» le dice a un cierre a medias que su lista de ventas quedó vieja (DTE-CAJA-08)."""
+	"""Deshace la transacción, para que el bloqueo del turno sea su primera lectura: así se ve si un cierre se validó
+	mientras esperaba. Cambiar «modified» le dice a un cierre a medias que su lista de ventas quedó vieja (DTE-CAJA-08)."""
 	frappe.db.rollback()
 	caja = frappe.db.get_value(
 		turnos.APERTURA,
 		turno,
-		["name", "status", "company", "pos_profile", "user"],
+		["name", "company", "pos_profile", "user"],
 		as_dict=True,
 		for_update=True,
 	)
-	if not caja or caja.status != "Open" or turnos.con_cierre_validado(turno):
+	if not caja or turno not in {t.name for t in turnos.abiertos(caja.company)}:
 		frappe.throw(rcj.TURNO_CERRADO, title=rcj.BOTON)
 	frappe.db.set_value(turnos.APERTURA, turno, "modified", now(), update_modified=False)
 	return caja

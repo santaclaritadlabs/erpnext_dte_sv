@@ -16,6 +16,10 @@ TURNO_CERRADO = (
 	"Esa caja ya no tiene el turno abierto: la cerraron mientras corregías la venta. No se registró nada. Repite la "
 	"corrección en otro turno abierto."
 )
+CON_DEVOLUCION = (
+	f"El MH no aceptó esta venta y «{BOTON}» no aplica: la venta ya tiene una devolución, y la corrección devuelve la "
+	"venta entera. Registra a mano la devolución de lo que falta y una venta nueva con los datos correctos."
+)
 LOTE_O_SERIE_SIN_REGRESAR = (
 	"El lote o la serie de esta venta no tiene otra existencia. En este sitio («POS Invoice» en POS Settings), ERPNext "
 	"regresa una devolución al inventario hasta que se cierra la caja, y por eso no deja venderlo otra vez en el mismo "
@@ -37,6 +41,12 @@ def puede_corregir(c):
 		and c["turnos"]
 		and c["mismo_modo"]
 	)
+
+
+def por_que_no(c):
+	"""Por qué no aparece el botón cuando lo único que lo impide es una devolución; si no, None. c: como en
+	puede_corregir."""
+	return CON_DEVOLUCION if c["devuelta"] and puede_corregir({**c, "devuelta": False}) else None
 
 
 def conserva_dte(rechazado, emision, ahora):
