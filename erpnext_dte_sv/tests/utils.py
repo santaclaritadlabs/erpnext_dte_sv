@@ -66,6 +66,7 @@ def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 		},
 	)
 	frappe.clear_document_cache("Company", empresa)
+	frappe.flags.company_currency = None  # ERPNext guarda aquí la moneda que otra prueba ya leyó
 	return frappe.get_doc(
 		{
 			"doctype": "Emisor DTE",
