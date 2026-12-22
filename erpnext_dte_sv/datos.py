@@ -14,6 +14,7 @@ ROLES_DE_GESTION = (TECNICO, ROL)
 CAMPOS_DEL_ORIGINAL = [
 	"name",
 	"estado",
+	"motivo_espera",
 	"ambiente",
 	"tipo_dte",
 	"fecha_emision",
