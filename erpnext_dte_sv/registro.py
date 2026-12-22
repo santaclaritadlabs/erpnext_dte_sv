@@ -9,7 +9,7 @@ from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import notas
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, VENTAS
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, SUJETO_EXCLUIDO, VENTAS
 from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -52,11 +52,11 @@ def escribir(nombre, **valores):
 
 
 def guardar_valor_ajustado(nombre):
-	"""«Valor ajustado (MH)» de la factura de un DTE de venta: su monto total de la operación con el de sus notas."""
+	"""«Valor ajustado (MH)» de la factura de un DTE de venta o de compra: su monto total de la operación con el de sus notas."""
 	dte = frappe.db.get_value(
 		DT, nombre, ["tipo_dte", "documento_tipo", "documento", "documento_validado"], as_dict=True
 	)
-	if dte.tipo_dte not in VENTAS or not dte.documento_validado:
+	if dte.tipo_dte not in (*VENTAS, SUJETO_EXCLUIDO) or not dte.documento_validado:
 		return
 	sobre_el = frappe.get_all(
 		DT,
@@ -71,7 +71,7 @@ def guardar_valor_ajustado(nombre):
 
 
 def _monto(copia):
-	return rd.leer(copia)["resumen"]["montoTotalOperacion"]
+	return rd.monto_total(rd.leer(copia)["resumen"])
 
 
 def observaciones(nombre, filas):

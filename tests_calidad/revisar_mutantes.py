@@ -36,11 +36,16 @@ ACEPTADOS = {
 	(P + "fex.x_calcular", "survived"): 1,  # con_iva=None vale lo mismo que False
 	(P + "fex.x_tipo_de_regimen", "survived"): 1,  # el valor por omisión "XXXX" tampoco es un régimen
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
-	(P + "fse.x_calcular", "survived"): 3,  # con tasa cero, los precios con IVA y sin IVA son iguales
+	(P + "fse.x_calcular", "survived"): 2,  # con tasa cero, los precios con IVA y sin IVA son iguales
 	(
 		P + "respuesta.x_se_puede_reutilizar",
 		"survived",
 	): 1,  # el valor por omisión "XXXX" tampoco dice «EXISTE»
+	(
+		P + "retorno.x__pasar_a_compra",
+		"survived",
+	): 3,  # zip() sin strict: el cuerpo tiene una línea por cada línea
+	(P + "retorno.x__repartir", "survived"): 3,  # lo mismo: una base por línea
 	(P + "validacion.x_etiqueta", "timeout"): 3,  # el ciclo no termina: la prueba lo detecta por tiempo
 }
 

@@ -298,11 +298,13 @@ def es_compra(doc):
 
 
 def condicion(doc):
+	# La devolución de una compra sin DTE no es del conector: el documento lo emite el proveedor.
+	ajena = es_compra(doc) and doc.get("is_return") and not tipo_del_original(doc)
 	return factura.condicion(
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
-		sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE),
+		sin_dte=ajena or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
 
