@@ -8,7 +8,7 @@ from frappe.utils import getdate
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import cre, notas
+from erpnext_dte_sv.reglas import cre, factura, notas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, RETENCION, SUJETO_EXCLUIDO, VENTAS
@@ -44,14 +44,63 @@ def escribir(nombre, **valores):
 		frappe.db.set_value(DT, nombre, valores, update_modified=True)
 	finally:
 		frappe.flags.dte_conector = False
-	espejo = {CAMPOS_FACTURA[k]: v for k, v in valores.items() if k in CAMPOS_FACTURA}
-	if espejo:
-		tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
-		# Un Evento de Contingencia tiene de origen la contingencia, sin campos espejo.
-		if tipo in DOCTYPES_DE_ORIGEN:
-			frappe.db.set_value(tipo, doc, espejo, update_modified=False)
+	if {*CAMPOS_FACTURA, "motivo_espera"} & valores.keys():
+		_reflejar(nombre, valores)
 	if "estado" in valores and (original := frappe.db.get_value(DT, nombre, "documento_original")):
 		guardar_valor_ajustado(original)
+
+
+def _reflejar(nombre, valores):
+	"""Los campos espejo del documento de origen: los de su DTE principal y, en el estado, el problema del segundo."""
+	tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
+	if (
+		tipo not in DOCTYPES_DE_ORIGEN
+	):  # el origen de un Evento de Contingencia es la contingencia, sin campos espejo
+		return
+	principal = frappe.db.get_value(tipo, doc, "dte") or nombre
+	espejo = {CAMPOS_FACTURA[k]: v for k, v in valores.items() if k in CAMPOS_FACTURA and nombre == principal}
+	otros = [(d.tipo_dte, d.estado, d.motivo_espera) for d in de_documento(tipo, doc) if d.name != principal]
+	if otros or "estado" in espejo:
+		espejo["dte_estado"] = factura.estado_a_la_vista(frappe.db.get_value(DT, principal, "estado"), otros)
+	if espejo:
+		frappe.db.set_value(tipo, doc, espejo, update_modified=False)
+
+
+def de_documento(doctype, name):
+	"""Los DTE de un documento de origen, el principal primero. Sin los rechazados que otro reemplazó, salvo que el documento
+	siga apuntando a él."""
+	principal = frappe.db.get_value(doctype, name, "dte")
+	filas = frappe.get_all(
+		DT,
+		filters={"documento_tipo": doctype, "documento": name, "clase": ["in", DE_ORIGEN]},
+		fields=[
+			"name",
+			"tipo_dte",
+			"clase",
+			"estado",
+			"situacion",
+			"motivo_espera",
+			"numero_control",
+			"envios",
+			"corregir_hasta",
+			"factura_sin_cancelar",
+			"correo_receptor",
+			"descripcion_msg",
+			"estado_entrega",
+			"etapa_contingencia",
+			"invalidar_hasta",
+			"espera_a",
+			"dte_nuevo",
+		],
+		order_by="creation",
+	)
+	vigentes = [d for d in filas if d.name == principal or not d.dte_nuevo]
+	return sorted(vigentes, key=lambda d: d.name != principal)
+
+
+def del_tipo(doctype, name, tipo):
+	"""El código del DTE de ese tipo de un documento de origen, o None."""
+	return next((d.name for d in de_documento(doctype, name) if d.tipo_dte == tipo), None)
 
 
 def compra_con_el_mismo_documento(inv):
@@ -178,9 +227,13 @@ def encolar_entrega(nombre):
 
 
 def encolar_notas(original):
-	"""Después del sello o del rechazo de un DTE: sus notas Pendientes lo estaban esperando."""
+	"""Después del sello o del rechazo de un DTE: sus notas Pendientes, y el segundo DTE de su documento, lo estaban esperando."""
 	for nota in frappe.get_all(
-		DT, filters={"documento_original": original, "estado": PENDIENTE}, pluck="name", order_by="creation"
+		DT,
+		filters={"estado": PENDIENTE},
+		or_filters={"documento_original": original, "espera_a": original},
+		pluck="name",
+		order_by="creation",
 	):
 		encolar_emision(nota)
 

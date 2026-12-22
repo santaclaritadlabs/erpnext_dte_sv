@@ -4,12 +4,22 @@ import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
 from erpnext_dte_sv import compras
-from erpnext_dte_sv.reglas import clientes, configuracion, factura, nota_retencion, proveedores
+from erpnext_dte_sv.reglas import clientes, configuracion, cre, estados, factura, nota_retencion, proveedores
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
 TECNICO = "System Manager"
 ROLES_DE_GESTION = (TECNICO, ROL)
+# Del DTE que ajusta una nota o un retorno.
+CAMPOS_DEL_ORIGINAL = [
+	"name",
+	"estado",
+	"ambiente",
+	"tipo_dte",
+	"fecha_emision",
+	"documento",
+	"retornar_hasta",
+]
 
 
 def nit(empresa):
@@ -314,8 +324,17 @@ def _devolucion_sin_dte(doc):
 	tipo, emision = _del_original(doc, ["tipo_dte", "fecha_emision"]) or (None, None)
 	if tipo != configuracion.RETENCION:
 		return not factura.ajustes(tipo, doc.doctype)
+	# La del 13 % acompaña a una factura de sujeto excluido, que es la que decide.
+	return sin_nota(doc, emision, cre.UNO)
+
+
+def sin_nota(doc, emision, codigo):
+	"""Ver nota_retencion.sin_nota. emision y codigo: los del comprobante de retención de la compra que se devuelve."""
 	return nota_retencion.sin_nota(
-		emision, frappe.utils.getdate(doc.get("posting_date")), compras.base_devuelta(doc)
+		emision,
+		frappe.utils.getdate(doc.get("posting_date")),
+		codigo,
+		compras.base_devuelta(doc, codigo),
 	)
 
 
@@ -329,9 +348,32 @@ def tipo_del_original(doc):
 	return _del_original(doc, "tipo_dte")
 
 
+def retencion_original(doc):
+	"""El comprobante de retención de la compra que devuelve el documento, o None si no devuelve una compra que lo tenga."""
+	if not (es_compra(doc) and doc.get("is_return") and doc.get("return_against")):
+		return None
+	return frappe.db.get_value(
+		"DTE",
+		{
+			"documento_tipo": doc.doctype,
+			"documento": doc.return_against,
+			"tipo_dte": configuracion.RETENCION,
+			"dte_nuevo": ["is", "not set"],
+		},
+		CAMPOS_DEL_ORIGINAL,
+		as_dict=True,
+	)
+
+
 def devuelve_retencion(doc):
-	"""Si el documento es la devolución de una compra con comprobante de retención."""
-	return bool(es_compra(doc) and doc.get("is_return")) and tipo_del_original(doc) == configuracion.RETENCION
+	"""Si el documento devuelve una compra con comprobante de retención. Uno invalidado ya no tiene retención que revertir."""
+	comprobante = retencion_original(doc)
+	return bool(comprobante) and comprobante.estado not in (estados.INVALIDADO, estados.DESCARTADO)
+
+
+def es_nota_de_retencion(doc):
+	"""Una compra solo da una nota de crédito sobre su comprobante de retención."""
+	return es_compra(doc) and doc.get("dte_tipo_dte") == configuracion.NOTA_CREDITO
 
 
 def en_caja(doc):
@@ -352,8 +394,8 @@ def _tipos_del_proveedor(doc):
 
 
 def empresa_retiene(empresa):
-	"""Si la empresa emite comprobantes de retención y les retiene el 1 % de IVA a proveedores."""
-	casillas = frappe.db.get_value("Emisor DTE", empresa, ["gran_contribuyente", "agente_retencion"])
+	"""Si la empresa emite comprobantes de retención y les retiene IVA a proveedores."""
+	casillas = frappe.db.get_value("Emisor DTE", empresa, compras.EMPRESA)
 	return emisor_activo(empresa) and any(casillas) and configuracion.RETENCION in tipos(empresa)
 
 

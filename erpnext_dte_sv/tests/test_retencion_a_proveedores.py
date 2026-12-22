@@ -140,7 +140,7 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		propuesta = retencion.filas_propuestas(json.dumps(self.compra().as_dict(), default=str))
 		self.assertEqual(
 			[(f["description"], f["tax_amount"], f["add_deduct_tax"]) for f in propuesta["filas"]],
-			[(retencion.AL_PROVEEDOR, 10, "Deduct")],
+			[(cre.ROTULOS[cre.UNO], 10, "Deduct")],
 		)
 		self.assertIn("$1,120.00", propuesta["total_al_proveedor"])
 		sin_retener = self.compra(dte_documento_proveedor=cre.OTRO)

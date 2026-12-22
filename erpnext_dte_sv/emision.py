@@ -32,6 +32,7 @@ from erpnext_dte_sv.registro import (
 	TRANSMITIENDO,
 	VIGENTE_ORIGINAL,
 	admite_contingencia,
+	de_documento,
 	destinatarios_con_quien_valido,
 	dia_de_validacion,
 	encolar_emision,
@@ -51,23 +52,29 @@ from erpnext_dte_sv.transmision import consultar, transmitir
 
 
 def antes_de_cancelar(inv):
-	estado = inv.get("dte") and frappe.db.get_value(DT, inv.dte, "estado")
-	error = factura.error_al_cancelar(estado)
-	if error:
-		frappe.throw(error)
+	for dte in _los_dte(inv):
+		datos.error(factura.error_al_cancelar(dte.estado))
+
+
+def _los_dte(inv):
+	return de_documento(inv.doctype, inv.name) if inv.get("dte") else []
 
 
 def al_cancelar(inv):
-	if not inv.get("dte"):
-		return
-	dte = frappe.db.get_value(
-		DT, inv.dte, ["estado", "envios", "corregir_hasta", "factura_sin_cancelar"], as_dict=True
-	)
+	for dte in _los_dte(inv):
+		_al_cancelar(inv, dte)
+
+
+def _al_cancelar(inv, dte):
 	if dte.estado == INVALIDADO and dte.factura_sin_cancelar:  # la cancelaron a mano después del sello
-		escribir(inv.dte, factura_sin_cancelar=0)
+		escribir(dte.name, factura_sin_cancelar=0)
 		bitacora.anotar(
-			"Factura cancelada por invalidación", inv.company, inv.dte, detalle={"factura": inv.name}
+			"Factura cancelada por invalidación", inv.company, dte.name, detalle={"factura": inv.name}
 		)
+		return
+	if dte.espera_a and dte.estado in (PENDIENTE, RECHAZADO):
+		# El segundo DTE de un documento no se corrige con el mismo código: la corrección arma otro.
+		_descartar(inv, dte.name, "Descartado: el documento se canceló y el MH no llegó a sellarlo.")
 		return
 	if dte.estado != PENDIENTE:
 		return
@@ -77,17 +84,16 @@ def al_cancelar(inv):
 			if dte.corregir_hasta
 			else "Rechazado por el MH."
 		)
-		escribir(inv.dte, estado=RECHAZADO, situacion=situacion, motivo_espera=None)
+		escribir(dte.name, estado=RECHAZADO, situacion=situacion, motivo_espera=None)
 	else:
-		escribir(
-			inv.dte,
-			estado=DESCARTADO,
-			situacion="Descartado: la factura se canceló antes de transmitir.",
-			motivo_espera=None,
-		)
-		bitacora.anotar(
-			"Descarte", inv.company, inv.dte, detalle={"factura": inv.name, "motivo": "factura cancelada"}
-		)
+		_descartar(inv, dte.name, "Descartado: la factura se canceló antes de transmitir.")
+
+
+def _descartar(inv, nombre, situacion):
+	escribir(nombre, estado=DESCARTADO, situacion=situacion, motivo_espera=None)
+	bitacora.anotar(
+		"Descarte", inv.company, nombre, detalle={"factura": inv.name, "motivo": "factura cancelada"}
+	)
 
 
 # --- Trabajo de emisión ---
@@ -248,6 +254,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 			"tipo_dte",
 			"documento_validado",
 			"documento_original",
+			"espera_a",
 		],
 		as_dict=True,
 		for_update=True,
@@ -342,7 +349,13 @@ def _revisar(nombre, dte, usuario):
 
 
 def _revisar_original(nombre, dte, cont):
-	"""Una nota o un retorno espera el sello del DTE que ajusta. En contingencia se firma como los demás, y espera antes del lote."""
+	"""Una nota o un retorno espera el sello del DTE que ajusta, y el segundo DTE de un documento, el del primero. En contingencia
+	se firman como los demás, y esperan antes del lote."""
+	if dte.espera_a:
+		espera = notas.espera(frappe.db.get_value(DT, dte.espera_a, "estado"))
+		# Si el primero se rechazó, la compra se corrige o se cancela, y este se descarta con ella.
+		if espera == notas.NO_HABRA_SELLO or (espera and not cont):
+			raise _Espera(notas.ESPERA_ORIGINAL, notas.ESPERA_ORIGINAL)
 	if not dte.documento_original:
 		return
 	original = frappe.db.get_value(
@@ -422,6 +435,8 @@ def _corregida_vencida(nombre, inv, dte):
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False
 	)
+	for segundo in frappe.get_all(DT, filters={"espera_a": nombre, "estado": PENDIENTE}, pluck="name"):
+		escribir(segundo, espera_a=nuevo)
 	frappe.db.after_commit.add(lambda: encolar_emision(nuevo))
 
 

@@ -226,6 +226,11 @@ def test_situacion_y_cuerpos():
 	)
 	assert "por el MH: t." in respuesta.situacion_rechazo(("t", None, "e"), hasta)
 	assert "sin motivo" in respuesta.situacion_rechazo(None, hasta)
+	assert respuesta.situacion_rechazo(("t", "Total", "e"), None) == "Rechazado por el MH: Total."
+	assert respuesta.msg_tx_02_del_segundo("ABC", "dato", "DTE-14-1") == (
+		"DTE-TX-02: El MH rechazó el DTE ABC. Motivo: dato<br>El documento tiene otro DTE con sello, DTE-14-1: para corregirlo, "
+		"invalida ese DTE y registra el documento de nuevo con el dato correcto."
+	)
 	assert len(respuesta.situacion_rechazo(("x" * 300, None, ""), hasta)) == 140
 	assert respuesta.cuerpo_recepcion("00", 7, "01", "jws", "C") == {
 		"ambiente": "00",

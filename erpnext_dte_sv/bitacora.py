@@ -55,6 +55,11 @@ def anotar(tipo, empresa=None, dte=None, resultado="Correcto", detalle=None, usu
 	)
 
 
+def olvidar():
+	"""Quita las líneas sin escribir de algo que se deshizo hasta un punto de guardado, donde Frappe no avisa."""
+	_pendientes().clear()
+
+
 def anotar_aparte(tipo, **kw):
 	"""Para un error que deshace la transacción: la línea se escribe después, en una transacción propia. Hace commit."""
 

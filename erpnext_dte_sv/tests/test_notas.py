@@ -371,7 +371,7 @@ class TestInvalidarUnaNota(PruebaNota):
 			emision.emitir(nota.dte)
 			self.assertIn(
 				f"Este crédito fiscal tiene la nota {nota.name}: primero invalida esa nota",
-				invalidacion.de_la_factura(SI, si.name)["por_que_no"],
+				invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"],
 			)
 			cuadro = invalidacion.datos_del_cuadro(nota.dte)
 			self.assertEqual([m["value"] for m in cuadro["motivos"]], ["1", "2"])
@@ -386,13 +386,13 @@ class TestInvalidarUnaNota(PruebaNota):
 			self.assertEqual(estado(nota.dte), "Invalidado")
 			self.assertEqual(frappe.db.get_value(SI, nota.name, "docstatus"), 2)
 			self.assertEqual(ajustado(si), 226)
-			self.assertIsNone(invalidacion.de_la_factura(SI, si.name)["por_que_no"])
+			self.assertIsNone(invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"])
 
 	def test_vencido_el_plazo_recuerda_la_nota_de_credito(self):
 		with mh():
 			si = self.credito_fiscal()
 		frappe.db.set_value("DTE", si.dte, "invalidar_hasta", add_to_date(None, days=-1))
-		texto = invalidacion.de_la_factura(SI, si.name)["por_que_no"]
+		texto = invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"]
 		self.assertIn(
 			"Todavía puedes ajustarlo con una nota de crédito electrónica o una nota de débito electrónica, hasta el",
 			texto,

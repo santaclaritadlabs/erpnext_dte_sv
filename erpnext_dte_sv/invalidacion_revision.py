@@ -8,14 +8,8 @@ from frappe.utils import get_datetime, now_datetime
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.invalidacion_envio import (
-	CAMPOS_EVENTO,
-	cancelar_factura,
-	encolar,
-	leer_dte,
-	quien_pidio_y,
-	transmision_vencida,
-)
+from erpnext_dte_sv.invalidacion_base import CAMPOS_EVENTO, leer_dte, quien_pidio_y
+from erpnext_dte_sv.invalidacion_envio import cancelar_factura, encolar, transmision_vencida
 from erpnext_dte_sv.registro import (
 	DE_ORIGEN,
 	DT,

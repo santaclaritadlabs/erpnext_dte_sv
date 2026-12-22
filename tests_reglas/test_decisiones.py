@@ -59,6 +59,17 @@ def test_la_correccion_conserva_el_codigo():
 	assert not respuesta.conserva_codigo(ya_existe, correccion, AHORA)
 
 
+def test_estado_a_la_vista_con_dos_dte():
+	assert factura.estado_a_la_vista("Procesado", []) == "Procesado"
+	assert factura.estado_a_la_vista("Procesado", [("07", "Pendiente", "DTE-MH-02")]) == "Procesado"
+	assert factura.estado_a_la_vista("Procesado", [("07", "Rechazado", None)]) == "Procesado · CRE rechazado"
+	assert (
+		factura.estado_a_la_vista("Procesado", [("05", "Pendiente", "DTE-FECHA-02")])
+		== "Procesado · NCE fuera de fecha"
+	)
+	assert factura.SEGUNDO == {"14": "07", "18": "05"}
+
+
 def test_efecto_de_una_venta_en_el_cierre_de_caja():
 	assert factura.en_el_cierre_de_caja("Rechazado") == factura.BLOQUEA_EL_CIERRE
 	assert factura.en_el_cierre_de_caja("Pendiente", "DTE-FECHA-02") == factura.BLOQUEA_EL_CIERRE
