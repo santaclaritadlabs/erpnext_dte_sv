@@ -7,15 +7,13 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
-from erpnext_dte_sv import conservacion
+from erpnext_dte_sv import compras, conservacion
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex, fse
+from erpnext_dte_sv.reglas import asociados, ccf, clientes, cre, fex, fse
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETENCION, RETORNO, SIN_RETENCION
 from erpnext_dte_sv.reglas.formatos import solo_digitos
-
-NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
 
 
 class FaltaDato(frappe.ValidationError):
@@ -153,8 +151,8 @@ def cliente_retiene(inv):
 	cliente = frappe.db.get_value(
 		"Customer", inv.customer, ["dte_gran_contribuyente", "dte_agente_designado"], as_dict=True
 	)
-	return bool(cliente) and rd.cliente_retiene(
-		emisor_gran_contribuyente=frappe.db.get_value("Emisor DTE", inv.company, "gran_contribuyente"),
+	return bool(cliente) and rd.comprador_retiene(
+		vendedor_gran_contribuyente=frappe.db.get_value("Emisor DTE", inv.company, "gran_contribuyente"),
 		gran_contribuyente=cliente.dte_gran_contribuyente,
 		agente_designado=cliente.dte_agente_designado,
 	)
@@ -168,12 +166,8 @@ def empresa_percibe(inv):
 	)
 
 
-def es_iva(cuenta):
-	return frappe.get_cached_value("Account", cuenta, "dte_tributo") == rd.TRIBUTO_IVA
-
-
 def filas_de_iva(inv):
-	return [t for t in inv.taxes if es_iva(t.account_head)]
+	return [t for t in inv.taxes if compras.es_iva(t.account_head)]
 
 
 def tasa_de_linea(item, iva):
@@ -182,7 +176,7 @@ def tasa_de_linea(item, iva):
 		return rd.CERO
 	mapa = json.loads(item.item_tax_rate or "{}")
 	tasa = mapa.get(iva.account_head, iva.rate)
-	return NO_APLICA if tasa == NO_APLICA else D(tasa)
+	return cre.NO_APLICA if tasa == cre.NO_APLICA else D(tasa)
 
 
 def _linea(it):
@@ -228,7 +222,7 @@ def lineas(inv, iva):
 	resultado = []
 	for it in inv.items:
 		linea, tasa = _linea(it), tasa_de_linea(it, iva)
-		if tasa == NO_APLICA:
+		if tasa == cre.NO_APLICA:
 			falta(
 				f"La línea {it.idx} ({it.item_code}) tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
 				"del artículo con el IVA al 13 % o al 0 %."
@@ -451,6 +445,37 @@ def compra(inv):
 	}
 
 
+def retencion_al_proveedor(inv):
+	"""(base, IVA retenido) de una compra, o None: ver compras.retencion_al_proveedor."""
+	return compras.retencion_al_proveedor(inv, base.contraparte(inv))
+
+
+def documento_del_proveedor(inv):
+	"""Lo que calcular del comprobante de retención necesita."""
+	return {
+		"retencion": retencion_al_proveedor(inv),
+		"documento": inv.dte_documento_proveedor,
+		"numero": cre.numero(inv.bill_no),
+		"fecha": inv.bill_date and getdate(inv.bill_date),
+		"compra": inv.name,
+	}
+
+
+def fecha_de_emision(inv):
+	"""La de la factura, salvo en un comprobante de retención por un documento de un mes anterior."""
+	fecha = getdate(inv.posting_date)
+	if inv.dte_tipo_dte != RETENCION:
+		return fecha
+	return cre.fecha_de_emision(inv.bill_date and getdate(inv.bill_date), fecha)
+
+
+def aviso_de_otro_mes(inv):
+	"""DTE-CRE-04 si el comprobante de retención sale con la fecha de un mes anterior, o None."""
+	if inv.dte_tipo_dte != RETENCION or fecha_de_emision(inv) == getdate(inv.posting_date):
+		return None
+	return cre.aviso_otro_mes(documento_del_proveedor(inv))
+
+
 def _llevo_renta(it):
 	"""Si a la línea de la compra que esta devuelve le aplicaba una retención de renta. Falso fuera de una devolución."""
 	marcas = it.get("purchase_invoice_item") and frappe.db.get_value(
@@ -542,6 +567,8 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor}
 	if inv.dte_tipo_dte in AJUSTES:
 		comunes["original"] = documento_original(inv)
+	if inv.dte_tipo_dte == RETENCION:
+		return {**comunes, **documento_del_proveedor(inv), "receptor": receptor(inv)[0]}
 	if base.es_compra(inv):
 		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
 	if inv.dte_tipo_dte in AJUSTES:

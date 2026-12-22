@@ -12,6 +12,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	FACTURA,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
+	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
 )
@@ -25,6 +26,7 @@ TIPOS_DTE = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
+	RETENCION: "Comprobante de retención",
 	EXPORTACION: "Factura de exportación",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido",
 	RETORNO: "Evento de Retorno",
@@ -56,6 +58,17 @@ COLUMNAS_DE_TRANSPORTE = (
 # La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
 COMPRAS = "Compras a sujetos excluidos"
 SUJETO = "Receptor (sujeto excluido)"
+# El detalle de un comprobante de retención, un documento del proveedor por línea.
+COLUMNAS_DE_RETENCION = (
+	"N.º de ítem",
+	"Tipo de documento relacionado",
+	"Número de documento relacionado",
+	"Fecha de generación del documento relacionado",
+	"Descripción",
+	"Monto sujeto a retención",
+	"IVA retenido",
+)
+AGENTE, RETENIDO = "Emisor (agente de retención)", "Receptor (sujeto de retención)"
 # La que lleva además, aunque sea cero, si se retorna una factura de sujeto excluido.
 RENTA = "Retención renta"
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
@@ -215,6 +228,14 @@ def resumen_de_compra(r):
 	]
 
 
+def resumen_de_retencion(r):
+	"""Anexo II, resumen del comprobante de retención; el total retenido va al final, como total del documento."""
+	return [
+		("Total monto sujeto a retención", _monto(r["totalSujetoRetencion"])),
+		("IVA generado 13 %", _monto(r["totalIva"])),
+	]
+
+
 def pagos(r, nombres):
 	filas = []
 	for p in r.get("pagos") or []:
@@ -258,6 +279,22 @@ def item(i, nombres, columnas=(), montos=MONTOS):
 		"descuento": _monto(i["montoDescu"]),
 		"montos": [_monto(i[campo]) for campo in montos],
 		"extras": [_monto(i[campo]) for campo in columnas],
+	}
+
+
+def linea_de_retencion(i):
+	"""Los textos de COLUMNAS_DE_RETENCION."""
+	return {
+		"n": i["numItem"],
+		"celdas": [
+			i["numItem"],
+			TIPOS_DTE[i["tipoDte"]],
+			i["numeroDocumento"],
+			fecha_dmy(i["fechaEmision"]),
+			i["descripcion"],
+			_monto(i["montoSujetoGrav"]),
+			_monto(i["ivaRetenido"]),
+		],
 	}
 
 
@@ -354,7 +391,7 @@ def modelo(archivo_dte, nombres):
 	comun = _comun(archivo_dte, nombres)
 	if tipo == RETORNO:
 		return comun | _del_retorno(archivo_dte, nombres, comun)
-	venta = comun | {
+	comunes = comun | {
 		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
 		"admite_asociados": "otrosDocumentos" in archivo_dte,
 		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
@@ -368,6 +405,10 @@ def modelo(archivo_dte, nombres):
 			"telefono": em["telefono"],
 			"correo": em["correo"],
 		},
+	}
+	if tipo == RETENCION:
+		return comunes | _de_la_retencion(r)
+	venta = comunes | {
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
@@ -422,6 +463,18 @@ def _de_exportacion(archivo, nombres):
 		"columnas_de_transporte": COLUMNAS_DE_TRANSPORTE,
 		"incoterm": r["descIncoterms"] or GUION,
 		"resumen": resumen_de_exportacion(r),
+	}
+
+
+def _de_la_retencion(r):
+	"""Lo propio del comprobante de retención: no tiene pagos, y su detalle son documentos del proveedor."""
+	return {
+		"titulo_emisor": AGENTE,
+		"titulo_receptor": RETENIDO,
+		"sin_relacionados": True,
+		"columnas": COLUMNAS_DE_RETENCION,
+		"resumen": resumen_de_retencion(r),
+		"rotulo_total": "Total IVA retenido",
 	}
 
 
@@ -508,10 +561,12 @@ def _comun(archivo_dte, nombres):
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
 		"titulo_receptor": "Receptor",
 		"montos": list(montos.values()),
-		"items": [item(i, nombres, columnas, montos) for i in cuerpo],
+		"items": [
+			linea_de_retencion(i) if tipo == RETENCION else item(i, nombres, columnas, montos) for i in cuerpo
+		],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"letras": archivo_dte["resumen"]["totalLetras"],
-		"total": _monto(archivo_dte["resumen"]["totalPagar"]),
+		"total": _monto(rd.total(archivo_dte["resumen"])),
 		"url": url_consulta(ident),
 	}
 
