@@ -2,6 +2,8 @@ import copy
 import datetime
 from decimal import Decimal as D
 
+import pytest
+
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta, validacion
@@ -150,17 +152,30 @@ def test_mensaje():
 
 def test_clasificar():
 	sellado = {"estado": "PROCESADO", "selloRecibido": "S"}
-	assert respuesta.clasificar(200, sellado) == (respuesta.PROCESADO, sellado)
-	assert respuesta.clasificar(200, {"estado": "procesado", "selloRecibido": "S"})[0] == respuesta.PROCESADO
+	assert respuesta.clasificar(["A-1"], 200, sellado) == (respuesta.PROCESADO, sellado)
 	assert (
-		respuesta.clasificar(200, {"estado": "PROCESADO", "selloRecibido": None})[0]
+		respuesta.clasificar(["A-1"], 200, {"estado": "procesado", "selloRecibido": "S"})[0]
+		== respuesta.PROCESADO
+	)
+	assert (
+		respuesta.clasificar(["A-1"], 200, {"estado": "PROCESADO", "selloRecibido": None})[0]
 		== respuesta.SIN_RESPUESTA
 	)
-	assert respuesta.clasificar(400, {"estado": "RECHAZADO"})[0] == respuesta.RECHAZADO
-	assert respuesta.clasificar(None, sellado) == (respuesta.SIN_RESPUESTA, None)
-	assert respuesta.clasificar(500, "<html>") == (respuesta.SIN_RESPUESTA, None)
-	assert respuesta.clasificar(200, {"x": 1}) == (respuesta.SIN_RESPUESTA, {"x": 1})
-	assert respuesta.clasificar(401, {"x": 1}, True) == (respuesta.TOKEN, {"x": 1})
+	assert respuesta.clasificar(["A-1"], 400, {"estado": "RECHAZADO"})[0] == respuesta.RECHAZADO
+	assert respuesta.clasificar(["A-1"], None, sellado) == (respuesta.SIN_RESPUESTA, None)
+	assert respuesta.clasificar(["A-1"], 500, "<html>") == (respuesta.SIN_RESPUESTA, None)
+	assert respuesta.clasificar(["A-1"], 200, {"x": 1}) == (respuesta.SIN_RESPUESTA, {"x": 1})
+	assert respuesta.clasificar(["A-1"], 401, {"x": 1}, True) == (respuesta.TOKEN, {"x": 1})
+
+
+@pytest.mark.parametrize("estado", ["PROCESADO", "RECHAZADO"])
+def test_la_respuesta_de_otro_documento_no_decide(estado):
+	cuerpo = {"estado": estado, "selloRecibido": "S"}
+	for codigo in ("a-1", "B-2", None):
+		r = {**cuerpo, "codigoGeneracion": codigo}
+		assert respuesta.clasificar(["A-1", "B-2"], 200, r)[1] == r
+	otro = {**cuerpo, "codigoGeneracion": "C-3"}
+	assert respuesta.clasificar(["A-1", "B-2"], 200, otro) == (respuesta.SIN_RESPUESTA, None)
 
 
 def test_fechas_y_reloj():

@@ -25,12 +25,13 @@ ESPERA_DEL_SELLO_EN_CAJA = 15  # segundos; el mismo valor está en public/js/pun
 CODIGO_DUPLICADO = "004"
 
 
-def clasificar(http, cuerpo, es_error_de_token=False):
-	"""(salida, respuesta). Sello presente con estado PROCESADO = sellado; estado RECHAZADO = rechazado;
-	todo lo demás (sin respuesta, 5xx, HTML, JSON sin estado) = sin respuesta."""
+def clasificar(codigos, http, cuerpo, es_error_de_token=False):
+	"""(salida, respuesta). codigos: los códigos de generación de los que puede hablar la respuesta. Sello presente con
+	estado PROCESADO = sellado; estado RECHAZADO = rechazado; todo lo demás (sin respuesta, 5xx, HTML, JSON sin estado, la
+	respuesta de otro documento) = sin respuesta."""
 	if es_error_de_token:
 		return TOKEN, cuerpo
-	if http is None or not isinstance(cuerpo, dict):
+	if http is None or not isinstance(cuerpo, dict) or _de_otro(cuerpo, codigos):
 		return SIN_RESPUESTA, None
 	estado = str(cuerpo.get("estado")).upper()
 	if estado == "PROCESADO" and cuerpo.get("selloRecibido"):
@@ -38,6 +39,12 @@ def clasificar(http, cuerpo, es_error_de_token=False):
 	if estado == "RECHAZADO":
 		return RECHAZADO, cuerpo
 	return SIN_RESPUESTA, cuerpo
+
+
+def _de_otro(cuerpo, codigos):
+	"""Una respuesta sin código sí vale: el ejemplo «con observaciones» del MT 4.2.1 no lo trae."""
+	codigo = cuerpo.get("codigoGeneracion")
+	return bool(codigo) and str(codigo).upper() not in codigos
 
 
 def fecha_procesamiento(texto):

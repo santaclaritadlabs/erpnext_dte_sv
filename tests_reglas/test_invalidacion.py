@@ -456,10 +456,24 @@ def test_cuerpo_y_archivos():
 		(500, "<html>", False, True, rei.SIN_RESPUESTA),
 		(200, {"estado": "PROCESADO"}, False, False, rei.SIN_RESPUESTA),  # sin sello no es sello
 		(401, None, True, False, resp.TOKEN),
+		(
+			400,
+			{"estado": "RECHAZADO", "codigoMsg": "004", "codigoGeneracion": "D-1"},
+			False,
+			True,
+			rei.YA_LO_TENIA,
+		),
+		(
+			400,
+			{"estado": "RECHAZADO", "codigoMsg": "004", "codigoGeneracion": "X"},
+			False,
+			True,
+			rei.SIN_RESPUESTA,
+		),
 	],
 )
 def test_clasificar(http, r, token, sin_respuesta, salida):
-	assert rei.clasificar(http, r, token_rechazado=token, hubo_sin_respuesta=sin_respuesta) == salida
+	assert rei.clasificar(["E-1", "D-1"], (http, r, token), hubo_sin_respuesta=sin_respuesta) == salida
 
 
 # --- Cuando ERPNext no deja cancelar ---
