@@ -16,5 +16,5 @@ error_cliente = notas.error_cliente
 
 def armar(d):
 	nota = notas.armar(d, FIJOS)
-	nota["resumen"]["numPagoElectronico"] = FIJOS["numPagoElectronico"][0]
+	nota["resumen"]["numPagoElectronico"], _ = FIJOS["numPagoElectronico"]
 	return nota
