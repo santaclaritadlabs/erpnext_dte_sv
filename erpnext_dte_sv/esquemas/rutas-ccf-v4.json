@@ -1,0 +1,7 @@
+{
+ "receptor.nit": "NIT del cliente (identificación fiscal)",
+ "receptor.nombreComercial": "Nombre comercial del cliente",
+ "cuerpoDocumento.tributos": "IVA de la línea",
+ "resumen.tributos": "IVA de la factura",
+ "resumen.ivaPerci": "IVA percibido"
+}

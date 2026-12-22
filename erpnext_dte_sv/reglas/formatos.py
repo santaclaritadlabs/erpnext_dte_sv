@@ -11,6 +11,9 @@ MSG_OTRO_DOCUMENTO = "El número de documento admite hasta 20 caracteres."
 
 TIPO_NIT = "36"
 TIPO_DUI = "13"
+NOMBRES = {TIPO_NIT: "NIT", TIPO_DUI: "DUI"}
+DE_EXTRANJERO = ("02", "03", "37")  # CAT-022: carné de residente, pasaporte y otro
+PERSONA_JURIDICA, PERSONA_NATURAL = "Company", "Individual"  # los valores de ERPNext
 
 
 def solo_digitos(valor):
@@ -52,8 +55,27 @@ def error_nit_de_emisor(nit, tiene_emisor):
 	return error_nit(nit) if nit and tiene_emisor else None
 
 
-def tipo_documento_propuesto(tipo_cliente):
-	return TIPO_NIT if tipo_cliente == "Company" else TIPO_DUI
+def tipo_de_documento(tipo_de_persona, nrc, *, en_el_salvador):
+	"""El tipo de documento que el MH espera de una persona (NCT Anexo II, campo 38), para proponerlo: NIT si es jurídica o
+	tiene NRC, DUI si es natural y no lo tiene. None si su dirección está fuera del país: lo elige quien la registra."""
+	if not en_el_salvador:
+		return None
+	return TIPO_NIT if tipo_de_persona == PERSONA_JURIDICA or nrc else TIPO_DUI
+
+
+def aviso_tipo_de_documento(p):
+	"""Advertencia, sin código porque no detiene nada, si el tipo elegido no es el que el MH espera; None si está bien.
+	p: nombre, tipo_de_persona, nrc, en_el_salvador, tipo. Una persona natural puede ser extranjera, y ERPNext no guarda la
+	nacionalidad: con carné de residente, pasaporte u otro documento nunca hay advertencia."""
+	esperado = tipo_de_documento(p["tipo_de_persona"], p["nrc"], en_el_salvador=p["en_el_salvador"])
+	juridica = p["tipo_de_persona"] == PERSONA_JURIDICA
+	if not p["tipo"] or esperado in (None, p["tipo"]) or (not juridica and p["tipo"] in DE_EXTRANJERO):
+		return None
+	es = "jurídica" if juridica else f"natural {'con' if p['nrc'] else 'sin'} NRC"
+	return (
+		f"{p['nombre']} es persona {es}: el MH espera {NOMBRES[esperado]}, no {NOMBRES.get(p['tipo'], 'otro documento')} "
+		"(Normativa, Anexo II, campo 38). Puede guardar igual."
+	)
 
 
 def error_codigo_establecimiento(valor):

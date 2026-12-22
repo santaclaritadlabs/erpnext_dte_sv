@@ -13,17 +13,37 @@ from decimal import ROUND_HALF_UP, Decimal
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT, solo_digitos
 
 TRIBUTO_IVA = "20"
+NOMBRE_IVA = "Impuesto al Valor Agregado 13%"  # CAT-015
 TASA_IVA = Decimal(13)
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
+# Valores fijos de todos los DTE. Cada tipo les suma los suyos en su módulo; «Formato del MH» muestra esos mismos
+# diccionarios (RNF-097).
+FIJOS = {
+	"tipoModelo": (1, "Modelo de facturación previo."),
+	"tipoOperacion": (1, "Transmisión normal; en contingencia el conector lo cambia a 2."),
+	"tipoContingencia": (None, "Sin contingencia; con ella, el tipo que eligió quien la inició."),
+	"motivoContin": (None, "Sin contingencia; con ella, el motivo que escribió quien la inició."),
+	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
+	"documentoRelacionado": (None, "Sin documentos relacionados."),
+	"ventaTercero": (None, "Sin ventas por cuenta de terceros."),
+	"apendice": (None, "Sin apéndice."),
+	"numeroDocumento": (None, "Por ítem: sin documento relacionado."),
+	"psv": (0, "Por ítem: sin precio sugerido de venta."),
+	"noGravado": (0, "Por ítem: sin cargos que no afectan la base."),
+	"totalNoGravado": (0, "Resumen: sin cargos que no afectan la base."),
+	"saldoFavor": (0, "Resumen: sin saldo a favor."),
+	"numPagoElectronico": (None, "Resumen."),
+	"observaciones": (None, "Resumen."),
+}
 TICKET = "Ticket 80 mm"
 TOPE_TICKET = 300  # ítems por venta en un punto de venta con ticket, si el técnico no pone otro
 TOPE_TICKET_MAXIMO = 1000
 MAX_DIAS = 999
 MAX_DESCRIPCION = 1500
 MAX_REFERENCIA = 50
-SERVICIO = 2
+SERVICIO, OTROS_TRIBUTOS = 2, 4  # CAT-011
 UNIDAD_SERVICIO = 99  # Anexo II, campo 85
 CONTADO, CREDITO, OTRO = "1", "2", "3"
 PLAZO_DIAS = "01"
@@ -47,17 +67,26 @@ def texto(valor, maximo=None):
 # --- Cálculos ---
 
 
-def linea(l, iva_incluido):
+def _factor(*, iva_incluido, con_iva):
+	"""Por cuánto se multiplica un monto gravado para pasarlo de como viene (con el IVA incluido o no) a como va."""
+	if iva_incluido == con_iva:
+		return Decimal(1)
+	con = 1 + TASA_IVA / 100
+	return con if con_iva else 1 / con
+
+
+def linea(l, *, iva_incluido, con_iva):
 	"""l: {codigo, descripcion, cantidad, unidad, tipo, precio, descuento, importe, tasa, no_sujeta}.
 	precio: precio unitario antes del descuento; descuento: el de la línea, total; importe: el de ERPNext a
-	2 decimales. Sin IVA incluido en el precio, se suma el IVA de la línea a los tres y la venta conserva sus decimales
-	(Manual Funcional: solo el resumen va a 2 decimales). Ejemplo: 2.50 + IVA = 2.825."""
+	2 decimales. iva_incluido: si esos tres ya traen el IVA; con_iva: si el DTE los lleva con IVA (la factura) o sin él (el
+	crédito fiscal). La venta conserva sus decimales (Manual Funcional: solo el resumen va a 2 decimales).
+	Ejemplo: 2.50 + IVA = 2.825."""
 	gravada = l["tasa"] == TASA_IVA
-	factor = 1 + TASA_IVA / 100 if gravada and not iva_incluido else Decimal(1)
+	factor = _factor(iva_incluido=iva_incluido, con_iva=con_iva) if gravada else Decimal(1)
 	venta = r(l["importe"] * factor, OCHO)
 	no_sujeta = not gravada and bool(l.get("no_sujeta"))
 	codigo = l.get("codigo") or None
-	return {
+	item = {
 		"numItem": l["num"],
 		"tipoItem": l["tipo"],
 		"numeroDocumento": None,
@@ -71,31 +100,48 @@ def linea(l, iva_incluido):
 		"ventaNoSuj": venta if no_sujeta else CERO,
 		"ventaExenta": CERO if gravada or no_sujeta else venta,
 		"ventaGravada": venta if gravada else CERO,
-		"tributos": None,
+		"tributos": None if con_iva or not gravada else [TRIBUTO_IVA],
 		"psv": CERO,
 		"noGravado": CERO,
-		"ivaItem": r(venta * TASA_IVA / (100 + TASA_IVA), OCHO) if gravada else CERO,
 	}
+	if con_iva:
+		item["ivaItem"] = r(venta * TASA_IVA / (100 + TASA_IVA), OCHO) if gravada else CERO
+	return item
 
 
-def calcular(lineas, iva_incluido, descuento=CERO, descuento_con_iva=True, porcentaje=CERO):
-	"""Cuerpo y resumen sin pagos ni retención. descuento: el descuento adicional de la factura (sobre el
-	total), que se reparte entre los tres tipos de venta en proporción."""
-	cuerpo = [linea({**l, "num": i}, iva_incluido) for i, l in enumerate(lineas, 1)]
-	tot = {k: r(sum(c[k] for c in cuerpo)) for k in ("ventaNoSuj", "ventaExenta", "ventaGravada")}
-	sub_ventas = sum(tot.values())
-	descuento = Decimal(descuento or 0)
-	if sub_ventas and descuento:
-		no_suj = r(descuento * tot["ventaNoSuj"] / sub_ventas)
-		exenta = r(descuento * tot["ventaExenta"] / sub_ventas)
-		gravada = descuento - no_suj - exenta
-		gravada = r(gravada if descuento_con_iva else gravada * (1 + TASA_IVA / 100))
-	else:
-		no_suj = exenta = gravada = CERO
+def _repartir_descuento(d, ventas, *, con_iva):
+	"""(no sujeta, exenta, gravada) del descuento adicional de la factura, en proporción a las ventas y como las reparte
+	ERPNext: con el IVA si el descuento es sobre el total, sin él si es sobre el neto. ventas: sumas sin redondear."""
+	descuento, incluye = Decimal(d.get("descuento") or 0), d.get("descuento_con_iva", True)
+	gravada = ventas["ventaGravada"]
+	total = (
+		ventas["ventaNoSuj"]
+		+ ventas["ventaExenta"]
+		+ gravada * _factor(iva_incluido=con_iva, con_iva=incluye)
+	)
+	if not (total and descuento):
+		return CERO, CERO, CERO
+	no_suj = r(descuento * ventas["ventaNoSuj"] / total)
+	exenta = r(descuento * ventas["ventaExenta"] / total)
+	resto = (descuento - no_suj - exenta) * _factor(iva_incluido=incluye, con_iva=con_iva)
+	# Se redondea la venta ya descontada, no el descuento, para que el total no se aleje más de un centavo.
+	return no_suj, exenta, r(gravada) - r(gravada - resto)
+
+
+def calcular(d, *, con_iva):
+	"""Cuerpo y resumen sin pagos, retención ni percepción. d: lineas, iva_incluido, y el descuento adicional de la
+	factura: descuento, descuento_con_iva (si es sobre el total) y porcentaje. con_iva: ver linea()."""
+	cuerpo = [
+		linea({**l, "num": i}, iva_incluido=d["iva_incluido"], con_iva=con_iva)
+		for i, l in enumerate(d["lineas"], 1)
+	]
+	ventas = {k: sum(c[k] for c in cuerpo) for k in ("ventaNoSuj", "ventaExenta", "ventaGravada")}
+	tot = {k: r(v) for k, v in ventas.items()}
+	no_suj, exenta, gravada = _repartir_descuento(d, ventas, con_iva=con_iva)
 	globales = no_suj + exenta + gravada
-	iva = r(sum(c["ivaItem"] for c in cuerpo) - gravada * TASA_IVA / (100 + TASA_IVA))
+	sub_ventas = sum(tot.values())
 	sub_total = sub_ventas - globales
-	return cuerpo, {
+	resumen = {
 		"totalNoSuj": tot["ventaNoSuj"],
 		"totalExenta": tot["ventaExenta"],
 		"totalGravada": tot["ventaGravada"],
@@ -103,7 +149,7 @@ def calcular(lineas, iva_incluido, descuento=CERO, descuento_con_iva=True, porce
 		"descuNoSuj": no_suj,
 		"descuExenta": exenta,
 		"descuGravada": gravada,
-		"porcentajeDescuento": r(porcentaje or 0),
+		"porcentajeDescuento": r(d.get("porcentaje") or 0),
 		"totalDescu": r(sum(c["montoDescu"] for c in cuerpo) + globales),
 		"tributos": None,
 		"subTotal": sub_total,
@@ -112,18 +158,26 @@ def calcular(lineas, iva_incluido, descuento=CERO, descuento_con_iva=True, porce
 		"totalNoGravado": CERO,
 		"totalPagar": sub_total,
 		"totalLetras": None,
-		"totalIva": iva,
 		"saldoFavor": CERO,
 		"condicionOperacion": None,
 		"pagos": None,
 		"numPagoElectronico": None,
 		"observaciones": None,
 	}
+	if con_iva:
+		resumen["totalIva"] = r(sum(c["ivaItem"] for c in cuerpo) - gravada * TASA_IVA / (100 + TASA_IVA))
+	else:
+		resumen["ivaPerci"] = CERO
+		if any(c["tributos"] for c in cuerpo):
+			iva = r((tot["ventaGravada"] - gravada) * TASA_IVA / 100)
+			resumen["tributos"] = [{"codigo": TRIBUTO_IVA, "descripcion": NOMBRE_IVA, "valor": iva}]
+			resumen["montoTotalOperacion"] += iva
+	return cuerpo, resumen
 
 
 def base_de_retencion(resumen):
 	"""Ventas gravadas sin IVA, después del descuento de la factura."""
-	return resumen["totalGravada"] - resumen["descuGravada"] - resumen["totalIva"]
+	return resumen["totalGravada"] - resumen["descuGravada"] - resumen.get("totalIva", CERO)
 
 
 def cliente_retiene(*, emisor_gran_contribuyente, gran_contribuyente, agente_designado):
@@ -228,6 +282,12 @@ def receptor(c):
 		"telefono": telefono,
 		"correo": correo,
 	}, avisos
+
+
+def receptor_con_documento(c):
+	"""El receptor de un DTE con su tipo y número de documento. El del crédito fiscal lleva solo «nit», y quien tiene NRC
+	se identifica con su NIT (NCT Anexo II, campo 38)."""
+	return {**c, "tipoDocumento": TIPO_NIT, "numDocumento": c["nit"]} if c and "nit" in c else c
 
 
 # --- Total en letras ---
@@ -338,6 +398,44 @@ def dui_con_guion(numero):
 
 
 # --- JSON ---
+
+
+def armar(d, fijos, cuerpo, resumen):
+	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
+	emisor, receptor, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
+	retención y su percepción."""
+	resumen["totalPagar"] = (
+		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
+	)
+	resumen["totalLetras"] = total_en_letras(resumen["totalPagar"])
+	resumen["condicionOperacion"] = int(d["condicion"])
+	resumen["pagos"] = pagos(d["condicion"], d.get("cobros", []), d.get("saldo", CERO), d.get("dias"))
+	ident = d["identificacion"]
+	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
+	return {
+		"identificacion": {
+			"version": fijo["version"],
+			"ambiente": ident["ambiente"],
+			"tipoDte": fijo["tipoDte"],
+			"numeroControl": ident["numeroControl"],
+			"codigoGeneracion": ident["codigoGeneracion"],
+			"tipoModelo": fijo["tipoModelo"],
+			"tipoOperacion": fijo["tipoOperacion"],
+			"tipoContingencia": fijo["tipoContingencia"],
+			"motivoContin": fijo["motivoContin"],
+			"fecEmi": ident["fecEmi"],
+			"horEmi": ident["horEmi"],
+			"tipoMoneda": fijo["tipoMoneda"],
+		},
+		"documentoRelacionado": fijo["documentoRelacionado"],
+		"emisor": d["emisor"],
+		"receptor": d["receptor"],
+		"otrosDocumentos": d.get("asociados") or None,
+		"ventaTercero": fijo["ventaTercero"],
+		"cuerpoDocumento": cuerpo,
+		"resumen": resumen,
+		"apendice": fijo["apendice"],
+	}
 
 
 def _numero(valor):
@@ -517,6 +615,15 @@ JSON_01 = "DTE-JSON-01"
 def msg_json_01(texto):
 	"""DTE-JSON-01: a la factura le falta un dato o tiene uno que el DTE no admite."""
 	return f"DTE-JSON-01: {texto}"
+
+
+def error_tipo_de_item(articulo, tipo):
+	if tipo != OTROS_TRIBUTOS:
+		return None
+	return msg_json_01(
+		f"El artículo {articulo} es de tipo 4 (otros tributos por ítem), que el conector no emite. Cambia el «Tipo de "
+		"ítem» del artículo o quítalo de la factura."
+	)
 
 
 SIN_COPIA_AL_EMITIR = msg_json_01(

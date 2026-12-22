@@ -4,10 +4,12 @@ import json
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, VENTAS, campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
@@ -255,6 +257,7 @@ def campos_de_documento(dt):
 			"read_only": 1,
 		},
 	]
+	con_asociados = f"[{', '.join(repr(t) for t in VENTAS)}].includes(doc.dte_tipo_dte)"
 	return {
 		dt: cadena(
 			dt,
@@ -269,6 +272,22 @@ def campos_de_documento(dt):
 						"label": "Reemplaza a",
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
+					},
+					{
+						"fieldname": "dte_seccion_asociados",
+						"fieldtype": "Section Break",
+						"label": "Documentos asociados del DTE",
+						"collapsible": 1,
+						"collapsible_depends_on": "eval:(doc.dte_documentos_asociados || []).length",
+						"depends_on": f"eval:(doc.__dte_aplica || doc.dte) && {con_asociados}",
+					},
+					{
+						"fieldname": "dte_documentos_asociados",
+						"fieldtype": "Table",
+						"label": "Documentos asociados",
+						"options": "Documento Asociado DTE",
+						"description": "Documentos que respaldan la venta y que el cliente verá en el DTE, como su orden de "
+						"compra o un contrato. Opcional.",
 					},
 				]
 			],
@@ -293,7 +312,18 @@ def after_migrate():
 	create_custom_fields(campos_de_erpnext())
 	for dt in DOCTYPES_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
+	personas_del_cliente()
 	anotar_version()
+
+
+def personas_del_cliente():
+	"""El cliente es persona natural o jurídica (ESP-010). ERPNext ofrece además «Partnership»: una sociedad también es
+	persona jurídica. Primero se pasan los clientes, porque uno con un valor que la lista ya no tiene no se puede guardar."""
+	frappe.db.set_value(
+		"Customer", {"customer_type": "Partnership"}, "customer_type", PERSONA_JURIDICA, update_modified=False
+	)
+	opciones = f"{PERSONA_JURIDICA}\n{PERSONA_NATURAL}"
+	make_property_setter("Customer", "customer_type", "options", opciones, "Text")
 
 
 def anotar_version():
@@ -317,3 +347,6 @@ def before_uninstall():
 	print("Se borran los campos que la app agregó a ERPNext. Los datos guardados en esos campos se pierden.")
 	for nombre in _campos_de_la_app():
 		frappe.delete_doc("Custom Field", nombre, ignore_permissions=True, ignore_missing=True)
+	frappe.db.delete(
+		"Property Setter", {"doc_type": "Customer", "field_name": "customer_type", "property": "options"}
+	)

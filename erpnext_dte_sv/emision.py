@@ -39,7 +39,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import factura
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, titulo
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
@@ -253,7 +253,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 		receptor=documento["receptor"]["nombre"],
 		version_conector=__version__,
 		motivo_espera=None,
-		titulo=f"FE · {numero} · {documento['receptor']['nombre']}"[:140],
+		titulo=titulo(dte.tipo_dte, numero, documento["receptor"]["nombre"]),
 	)
 	bitacora.anotar(
 		"Firma",
@@ -323,7 +323,10 @@ def _armar(nombre, dte, cont):
 		desde_copia(
 			dte.documento_validado,
 			identificacion_de_muestra(
-				codigo_amb, str(getdate(dte.fecha_emision)), hora(dte.hora_emision).strftime("%H:%M:%S")
+				dte.tipo_dte,
+				codigo_amb,
+				str(getdate(dte.fecha_emision)),
+				hora(dte.hora_emision).strftime("%H:%M:%S"),
 			),
 		)
 	except frappe.ValidationError as e:

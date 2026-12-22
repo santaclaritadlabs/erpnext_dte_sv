@@ -306,7 +306,6 @@
   "error_fecha": "DTE-FECHA-01: La factura tiene fecha 17/12/2026. Un DTE se emite con la fecha del día en que se transmite (hoy, 18/12/2026). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se documentó, consulta con tu contador cómo regularizarla.",
   "error_moneda": "DTE-FE-02: La empresa Empresa lleva su contabilidad en INR. El MH solo acepta documentos en dólares (USD).",
   "error_receptor": "DTE-FE-01: Esta factura es de USD 25,000.50. Desde USD 25,000 la ley exige el nombre y el NIT o DUI del cliente. Elige un cliente con esos datos o complétalos en el cliente Cliente X.",
-  "error_tipo": "DTE-FE-03: Esta versión del conector todavía no emite el Comprobante de crédito fiscal. Cambia el tipo de DTE a Factura o espera la actualización.",
   "fecha_02": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy.",
   "fecha_sv": "18/12/2026",
   "impuestos": [
@@ -829,7 +828,7 @@
   "por_que_no": [
    "DTE-INV-01: Para invalidar necesitas el rol Administrador DTE o System Manager.",
    "DTE-INV-01: Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager.",
-   "DTE-INV-01: Esta versión del conector solo invalida facturas (01).",
+   "DTE-INV-01: Esta versión del conector todavía no invalida comprobantes de retención.",
    "DTE-INV-01: Este DTE no tiene sello del MH: no se puede invalidar.",
    "DTE-INV-01: Este DTE ya está invalidado.",
    "DTE-INV-01: Ya hay una invalidación en curso para este DTE.",
@@ -911,12 +910,13 @@
   ]
  },
  "modelo": {
+  "asociados": [],
   "cargos": false,
   "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
   "condicion": "3",
   "credito": "Saldo a crédito: USD 204.12 a 15 días",
   "emisor": {
-   "actividad": "62010 · Programación informática",
+   "actividad": "Programación informática",
    "comercial": "La Tienda",
    "correo": "facturas@example.com",
    "direccion": "Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador",
@@ -938,11 +938,11 @@
    ],
    [
     "Modelo de facturación",
-    "1 · Modelo Facturación previo"
+    "Modelo Facturación previo"
    ],
    [
     "Tipo de transmisión",
-    "1 · Transmisión normal"
+    "Transmisión normal"
    ],
    [
     "Tipo de moneda",
@@ -965,7 +965,7 @@
     "no_gravado": null,
     "no_sujeta": "0.00",
     "precio": "112.47058824",
-    "unidad": "59 · Unidad"
+    "unidad": "Unidad"
    },
    {
     "cantidad": "1",
@@ -978,7 +978,7 @@
     "no_gravado": null,
     "no_sujeta": "0.00",
     "precio": "50.00",
-    "unidad": "59 · Unidad"
+    "unidad": "Unidad"
    },
    {
     "cantidad": "1",
@@ -998,15 +998,15 @@
   "numero_control": "DTE-01-M001P001-000000000000001",
   "pagos": [
    {
-    "forma": "01 · Billetes y monedas",
+    "forma": "Billetes y monedas",
     "monto": "100.00",
     "plazo": "—",
     "referencia": "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR"
    },
    {
-    "forma": "13 · Cuentas",
+    "forma": "Cuentas",
     "monto": "204.12",
-    "plazo": "01 · Días · 15",
+    "plazo": "15 días",
     "referencia": "—"
    }
   ],
@@ -1019,7 +1019,7 @@
    ],
    [
     "Tipo de documento de identificación",
-    "13 · DUI",
+    "DUI",
     false
    ],
    [
@@ -1099,17 +1099,18 @@
    ]
   ],
   "sello": "SELLO",
-  "tipo": "01 · Factura",
+  "tipo": "Factura",
   "total": "304.12",
   "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
  },
  "modelo_minimo": {
+  "asociados": [],
   "cargos": true,
   "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
-  "condicion": "2 · A crédito",
+  "condicion": "A crédito",
   "credito": "A crédito: USD 113.00 a 30 días",
   "emisor": {
-   "actividad": "62010 · Programación informática",
+   "actividad": "Programación informática",
    "comercial": null,
    "correo": "facturas@example.com",
    "direccion": "Calle 1. Distrito San Salvador Centro, municipio San Salvador Centro, departamento San Salvador",
@@ -1131,11 +1132,11 @@
    ],
    [
     "Modelo de facturación",
-    "1 · Modelo Facturación previo"
+    "Modelo Facturación previo"
    ],
    [
     "Tipo de transmisión",
-    "1 · Transmisión normal"
+    "Transmisión normal"
    ],
    [
     "Tipo de moneda",
@@ -1158,7 +1159,7 @@
     "no_gravado": "2.00",
     "no_sujeta": "0.00",
     "precio": "113.00",
-    "unidad": "59 · Unidad"
+    "unidad": "Unidad"
    }
   ],
   "letras": "CIENTO TRECE 00/100 USD",
@@ -1167,7 +1168,7 @@
    {
     "forma": "—",
     "monto": "0.00",
-    "plazo": "01 · Días · 30",
+    "plazo": "30 días",
     "referencia": "—"
    }
   ],
@@ -1180,7 +1181,7 @@
    ],
    [
     "Tipo de documento de identificación",
-    "36 · NIT",
+    "NIT",
     false
    ],
    [
@@ -1224,7 +1225,7 @@
    ]
   ],
   "sello": "S",
-  "tipo": "01 · Factura",
+  "tipo": "Factura",
   "total": "113.00",
   "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=01&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
  },
@@ -1349,18 +1350,6 @@
    "cantidad × precio − descuento no da la venta de la línea"
   ],
   [
-   "cuerpoDocumento.0.ivaItem",
-   "el IVA de la línea no es el 13 % incluido en la venta gravada"
-  ],
-  [
-   "cuerpoDocumento.1.ivaItem",
-   "el IVA de la línea no es el 13 % incluido en la venta gravada"
-  ],
-  [
-   "cuerpoDocumento.1.ivaItem",
-   "una venta exenta o no sujeta no lleva IVA"
-  ],
-  [
    "resumen.totalNoSuj",
    "no es la suma de las líneas"
   ],
@@ -1385,12 +1374,8 @@
    "no es la suma de las ventas menos los descuentos de la factura"
   ],
   [
-   "resumen.totalIva",
-   "no es el IVA de las líneas menos el del descuento de la factura"
-  ],
-  [
    "resumen.totalPagar",
-   "no es el monto total menos el IVA retenido"
+   "no es el monto total más el IVA percibido menos el IVA retenido"
   ],
   [
    "resumen.pagos.0.codigo",
@@ -1399,6 +1384,22 @@
   [
    "resumen.pagos",
    "los pagos no suman el total a pagar"
+  ],
+  [
+   "cuerpoDocumento.0.ivaItem",
+   "el IVA de la línea no es el 13 % incluido en la venta gravada"
+  ],
+  [
+   "cuerpoDocumento.1.ivaItem",
+   "el IVA de la línea no es el 13 % incluido en la venta gravada"
+  ],
+  [
+   "cuerpoDocumento.1.ivaItem",
+   "una venta exenta o no sujeta no lleva IVA"
+  ],
+  [
+   "resumen.totalIva",
+   "no es el IVA de las líneas menos el del descuento de la factura"
   ],
   [
    "receptor.numDocumento",

@@ -21,7 +21,7 @@ def execute():
 			"tipo_dte": ["in", ri.TIPOS],
 			"invalidar_hasta": ["is", "not set"],
 		},
-		fields=["name", "fecha_procesamiento"],
+		fields=["name", "empresa", "fecha_procesamiento"],
 	):
 		try:
 			documento = json.loads(
@@ -33,7 +33,7 @@ def execute():
 				"Plazos de invalidación", f"No se pudo leer el documento firmado de {d.name}", DT, d.name
 			)
 			continue
-		escribir(d.name, **plazos_de_invalidacion(documento, d.fecha_procesamiento))
+		escribir(d.name, **plazos_de_invalidacion(d.empresa, documento, d.fecha_procesamiento))
 	for e in frappe.get_all("Emisor DTE", fields=["name", "bloqueo_pruebas", "bloqueo_produccion"]):
 		for a in ("pruebas", "produccion"):
 			# shortcut: el texto viejo empieza con su código; solo esta migración lo lee del texto (R18)

@@ -8,9 +8,11 @@ import datetime
 
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, plural
 from erpnext_dte_sv.reglas.contingencia import error_responsable
+from erpnext_dte_sv.reglas.documento import receptor_con_documento
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
-from erpnext_dte_sv.reglas.plazos import FIN_DEL_DIA
+from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA
 from erpnext_dte_sv.reglas.representacion import codigos_mh, fecha_dmy
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -25,14 +27,28 @@ MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
 # la emisión para la fecha del evento (Anexo V, campo 9, regla 5) y meses desde el sello para transmitir (NCT 13.1,
 # cuadro 6, filas 2 y 3). Solo los tipos con fila se invalidan; los demás llegan con sus pruebas en el MH.
 REGLAS = {
-	"01": {
+	FACTURA: {
 		"motivos": (ERROR, RESCINDIR, OTRO),
 		"meses_evento": 3,
 		"meses_transmitir": 3,
 		"meses_medicamentos": 24,
 	},
+	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
+	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR)},
 }
 TIPOS = tuple(REGLAS)
+# Lo que el cuadro explica junto a los motivos de cada tipo.
+AYUDA_DE_MOTIVOS = {
+	FACTURA: "1: un dato del DTE está mal (cliente, producto, fecha, precio); antes debes emitir la factura correcta. 2: el "
+	"negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay factura que la reemplace. "
+	"3: se renegoció la venta (otro precio, otra cantidad u otro producto); antes debes emitir la factura nueva con lo "
+	"renegociado. Si el cliente devolvió lo que compró o se le reembolsó por un defecto, no se invalida: corresponde un "
+	"Evento de Retorno.",
+	CREDITO_FISCAL: "1: un dato del DTE está mal, por ejemplo el cliente o una descripción; antes debes emitir el crédito "
+	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
+	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
+	"crédito o Nota de débito.",
+}
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
 REENVIOS = 2  # reenvíos seguidos en el mismo trabajo cuando el MH no responde
@@ -75,6 +91,12 @@ def mas_meses(fecha, meses):
 	return datetime.date(ano, mes, min(fecha.day, calendar.monthrange(ano, mes)[1]))
 
 
+def momento_del_evento(tipo, emision, ahora):
+	"""Fecha y hora del evento. En los tipos con plazo en días hábiles la fecha es la de emisión del DTE (MF VII; el MH
+	rechaza otra con 027): el mismo día, la hora de la solicitud, y después, la de emisión. En la factura, ahora."""
+	return emision if tipo in EN_DIAS_HABILES and ahora.date() != emision.date() else ahora
+
+
 def plazos(tipo, fec_emi, sello, actividad):
 	"""(fecha del evento hasta, transmitir hasta, invalidar hasta) de un DTE del tipo dado, según REGLAS: en la factura,
 	tres meses desde la emisión para la fecha del evento; tres meses (dos años con actividad de medicamentos) desde el
@@ -104,7 +126,7 @@ def por_que_no(c):
 	if not c["puede_cancelar"]:
 		return msg_inv_01(SIN_PERMISO_DE_CANCELAR)
 	if c["tipo"] not in TIPOS:
-		return msg_inv_01("Esta versión del conector solo invalida facturas (01).")
+		return msg_inv_01(f"Esta versión del conector todavía no invalida {plural(c['tipo'])}.")
 	if c["estado"] == estados.INVALIDADO:
 		return msg_inv_01("Este DTE ya está invalidado.")
 	if c["estado"] not in (estados.PROCESADO, estados.CONTINGENCIA):
@@ -171,7 +193,7 @@ def error_responsables(filas):
 def solicitante_propuesto(receptor):
 	"""(nombre, tipo, número) que el cuadro propone como quien solicita: el receptor del DTE si tiene documento (persona
 	o empresa, para reemplazar por quien hizo el pedido); sin documento, vacío y DUI."""
-	receptor = receptor or {}
+	receptor = receptor_con_documento(receptor) or {}
 	if receptor.get("numDocumento"):
 		return receptor.get("nombre") or "", receptor.get("tipoDocumento"), receptor["numDocumento"]
 	return "", TIPO_DUI, ""
@@ -249,9 +271,10 @@ RECEPTOR = ("tipoDocumento", "numDocumento", "nombre", "telefono", "correo")
 def evento(codigo, momento, dte, sello, s):
 	"""El JSON del evento, armado del documento firmado vigente del DTE (dte) y de la solicitud (s): tipo, descripcion,
 	reemplazo (código de generación o None), realiza y solicita ((nombre, tipo, número))."""
-	ident, emisor, receptor = dte["identificacion"], dte["emisor"], dte.get("receptor") or {}
+	ident, emisor = dte["identificacion"], dte["emisor"]
+	receptor = receptor_con_documento(dte.get("receptor")) or {}
 	(nr, tr, dr), (ns, ts, ds) = s["realiza"], s["solicita"]
-	# La FE no lleva los códigos del MH del establecimiento y del punto de venta: van en su número de control.
+	# El DTE no lleva los códigos del MH del establecimiento y del punto de venta: van en su número de control.
 	establecimiento, punto_de_venta = codigos_mh(ident["numeroControl"])
 	return {
 		"identificacion": {
@@ -439,6 +462,22 @@ def toca_revisar(estado, desde_el_envio, *, en_plazo):
 
 
 # --- Textos ---
+
+
+def texto_de_plazos(tipo):
+	"""La fila de REGLAS del tipo en palabras, para «Formato del MH»."""
+	r = REGLAS[tipo]
+	motivos = f"motivos {', '.join(map(str, r['motivos']))}"
+	if tipo in EN_DIAS_HABILES:
+		return (
+			f"{motivos}; fecha del evento: la de emisión del DTE; transmisión hasta el día hábil número {DIAS_HABILES} del "
+			f"mes siguiente al del sello, a las {FIN_DEL_DIA:%H:%M:%S}"
+		)
+	return (
+		f"{motivos}; fecha del evento hasta {r['meses_evento']} meses después de la emisión; transmisión hasta "
+		f"{r['meses_transmitir']} meses después del sello, a las {FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si "
+		f"la actividad del emisor en el DTE es {', '.join(MEDICAMENTOS)}"
+	)
 
 
 def situacion(estado, motivo_espera=None, fecha=None, reemplazo=None):

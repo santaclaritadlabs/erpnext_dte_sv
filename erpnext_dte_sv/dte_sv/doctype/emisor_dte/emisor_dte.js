@@ -29,6 +29,9 @@ frappe.ui.form.on("Emisor DTE", {
 		frm.set_query("tipo_documento", "tipos_dte", () => ({
 			filters: { name: ["in", frm.__tipos_soportados || []] },
 		}));
+		["cuenta_iva_retenido", "cuenta_iva_percibido"].forEach((campo) =>
+			frm.set_query(campo, () => ({ filters: { company: frm.doc.empresa, is_group: 0 } }))
+		);
 	},
 	onload(frm) {
 		// Un emisor nuevo viene con la factura.

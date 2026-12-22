@@ -1,10 +1,16 @@
-"""Reglas del cliente (Customer): documentos repetidos (ESP-010, «Clientes con el mismo documento»)."""
+"""Reglas del cliente (Customer): dónde está y documentos repetidos (ESP-010)."""
 
 import re
 
-from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT, solo_digitos
+from erpnext_dte_sv.reglas.formatos import NOMBRES, solo_digitos
 
-NOMBRES = {TIPO_NIT: "NIT", TIPO_DUI: "DUI"}
+EL_SALVADOR = "El Salvador"
+
+
+def esta_en_el_salvador(pais):
+	"""Si un cliente o un proveedor vive o tiene su negocio en El Salvador, por el país de su dirección principal. Sin
+	dirección se toma que sí."""
+	return not pais or pais == EL_SALVADOR
 
 
 def documento_comparable(tipo, numero):

@@ -68,7 +68,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 			{ fieldtype: "HTML", options: `<div class="small">${resumen}</div>` },
 			{ fieldname: "motivo", fieldtype: "Select", label: __("Motivo"), reqd: 1, options: ["", ...d.motivos],
 				onchange: () => cuadro.refresh_dependency(),
-				description: __("1: un dato del DTE está mal (cliente, producto, fecha, precio); antes debes emitir la factura correcta. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay factura que la reemplace. 3: se renegoció la venta (otro precio, otra cantidad u otro producto); antes debes emitir la factura nueva con lo renegociado. Si el cliente devolvió lo que compró o se le reembolsó por un defecto, no se invalida: corresponde un Evento de Retorno.") },
+				description: d.ayuda_de_motivos },
 			{ fieldname: "descripcion", fieldtype: "Small Text", label: __("Descripción"), reqd: 1, length: 200,
 				description: __("Qué dato está mal o qué pasó. Ejemplo: El nombre del cliente es Juana Pérez, no Juan Pérez. El MH lo lee en el evento.") },
 			{ fieldtype: "Section Break", label: __("Factura de reemplazo"), depends_on: con_reemplazo },

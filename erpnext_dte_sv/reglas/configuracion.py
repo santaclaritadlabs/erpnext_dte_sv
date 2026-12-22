@@ -2,9 +2,22 @@
 
 from erpnext_dte_sv.reglas import plazos
 
-FACTURA = "01"
-# Tipos que esta versión del conector sabe emitir. Crece con cada entrega.
-TIPOS_SOPORTADOS = {FACTURA}
+FACTURA, CREDITO_FISCAL = "01", "03"
+# Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4}
+TIPOS_SOPORTADOS = frozenset(VERSIONES)
+# Como se nombra cada tipo en el asunto del correo y en los listados del conector.
+NOMBRES = {FACTURA: "Factura electrónica", CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico"}
+SIGLAS = {
+	FACTURA: "FE",
+	CREDITO_FISCAL: "CCFE",
+	"04": "NRE",
+	"05": "NCE",
+	"06": "NDE",
+	"07": "CRE",
+	"11": "FEXE",
+	"14": "FSEE",
+}
 PLURALES = {
 	"01": "facturas",
 	"03": "comprobantes de crédito fiscal",
@@ -20,11 +33,14 @@ PLURALES = {
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
 VENTA = "venta"
+VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
 # De qué documento de ERPNext, y en qué condición, sale cada tipo de DTE (RF-175). La factura de punto de venta solo
 # existe si POS Settings guarda así las ventas de caja. De aquí salen los hooks, los campos y «Formato del MH».
 ORIGENES = (
 	("Sales Invoice", VENTA, FACTURA),
 	("POS Invoice", VENTA, FACTURA),
+	("Sales Invoice", VENTA, CREDITO_FISCAL),
+	("POS Invoice", VENTA, CREDITO_FISCAL),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -39,6 +55,11 @@ MSG_BORRAR_EMISOR = "Un Emisor DTE no se borra. Para dejar de emitir, desmarca �
 
 def plural(tipo):
 	return PLURALES.get(tipo, f"documentos de tipo {tipo}")
+
+
+def titulo(tipo, numero, receptor):
+	"""El título del registro DTE en los listados. numero: su número de control, o «Pendiente»."""
+	return f"{SIGLAS[tipo]} · {numero} · {receptor}"[:140]
 
 
 def documento(doctype):
@@ -130,6 +151,34 @@ def error_empresa_no_emite(empresa, tipo, tipos_del_emisor):
 
 def sale_de(tipo, doctype, condicion):
 	return (doctype, condicion, tipo) in ORIGENES
+
+
+# Lo que esta versión del conector no hace: (tipos de DTE, qué no se hace, qué pasa en su lugar). «Formato del MH» lo
+# muestra, para que un técnico, un contador o un auditor lo vea sin leer el código.
+NO_SE_HACE = (
+	(
+		VENTAS,
+		"Ítems de tipo 4 («otros tributos») y tributos distintos del IVA.",
+		"La factura no se valida, con un mensaje que dice por qué.",
+	),
+	(
+		VENTAS,
+		"Documentos relacionados, como la nota de remisión.",
+		"documentoRelacionado va vacío (null).",
+	),
+	(VENTAS, "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
+	(
+		VENTAS,
+		"Precio sugerido de venta y cargos o abonos que no afectan la base imponible.",
+		"psv y noGravado van en 0.00 en cada línea, y totalNoGravado en 0.00.",
+	),
+	(
+		VENTAS,
+		"Saldo a favor y número de pago electrónico.",
+		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
+	),
+	(VENTAS, "Apéndice.", "apendice va vacío (null)."),
+)
 
 
 def documentos_por_tipo():
