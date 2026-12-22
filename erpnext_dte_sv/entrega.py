@@ -17,6 +17,7 @@ from erpnext_dte_sv.registro import (
 	PROCESADO,
 	RECHAZADO,
 	VIGENTE_ORIGINAL,
+	de_documento,
 	encolar_entrega,
 	escribir,
 	jws_vigente,
@@ -26,7 +27,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import NOMBRES
+from erpnext_dte_sv.reglas.configuracion import NOMBRES, SIGLAS
 from erpnext_dte_sv.reglas.documento import CORREO
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
@@ -413,28 +414,14 @@ def _acciones(dte):
 
 @frappe.whitelist()
 def del_documento(doctype, name):
-	"""Estado del DTE de una factura y las acciones que aplican, para quien puede leer la factura (pantalla de la
-	factura y punto de venta)."""
+	"""Los DTE de una factura, el principal primero, con las acciones que aplican a cada uno, para quien puede leer la factura
+	(pantalla de la factura y punto de venta)."""
 	frappe.has_permission(doctype, "read", name, throw=True)
-	dte = frappe.db.get_value(
-		DT,
-		{"documento_tipo": doctype, "documento": name},
-		[
-			"name",
-			"estado",
-			"situacion",
-			"correo_receptor",
-			"descripcion_msg",
-			"estado_entrega",
-			"etapa_contingencia",
-			"motivo_espera",
-			"clase",
-		],
-		as_dict=True,
-	)
-	if dte:
+	dtes = de_documento(doctype, name)
+	for dte in dtes:
 		dte.acciones = _acciones(dte)
-	return dte
+		dte.tipo, dte.sigla = NOMBRES[dte.tipo_dte], SIGLAS[dte.tipo_dte]
+	return dtes
 
 
 @frappe.whitelist()

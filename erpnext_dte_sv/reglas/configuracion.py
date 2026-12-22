@@ -247,8 +247,8 @@ NO_SE_HACE = (
 	),
 	(
 		(RETENCION,),
-		"Retenciones de IVA distintas del 1 % (código 22 del CAT-006).",
-		"La compra no da un comprobante de retención.",
+		"Retención de IVA de los casos especiales (código C9 del CAT-006).",
+		"Solo se hacen las del 1 % (código 22) y del 13 % a personas no inscritas (código C4).",
 	),
 	(
 		AJUSTES,

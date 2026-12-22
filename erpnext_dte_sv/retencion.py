@@ -1,20 +1,30 @@
-"""Retención y percepción de IVA del 1 % (RF-031): las filas que el conector pone en los impuestos de la factura de venta y de
+"""Retención y percepción de IVA (RF-031): las filas que el conector pone en los impuestos de la factura de venta y de
 compra, con las mismas reglas del JSON."""
 
 import frappe
 
-from erpnext_dte_sv import datos, lectura, notas
+from erpnext_dte_sv import compras, datos, lectura, notas
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
 
 RETENCION = "Retención IVA 1 % (art. 162 CT)"
 PERCEPCION = "Percepción IVA 1 % (art. 163 CT)"
-AL_PROVEEDOR = "Retención IVA 1 % al proveedor (art. 162 CT)"
 # La cuenta del Emisor DTE en que va cada fila.
 CUENTAS = {
 	RETENCION: "cuenta_iva_retenido",
 	PERCEPCION: "cuenta_iva_percibido",
-	AL_PROVEEDOR: "cuenta_iva_retenido_proveedores",
+	cre.ROTULOS[cre.UNO]: "cuenta_iva_retenido_proveedores",
+	cre.ROTULOS[cre.TRECE]: "cuenta_iva_retenido_no_inscritos",
+}
+# Las que faltan se avisan a los técnicos: (código, asunto, mensaje).
+SIN_CUENTA = {
+	PERCEPCION: (ccf.CCF_02, "Falta la cuenta de IVA percibido", ccf.SIN_CUENTA_DE_PERCEPCION),
+	cre.ROTULOS[cre.UNO]: (cre.CRE_03, "Falta la cuenta de IVA retenido a proveedores", cre.SIN_CUENTA),
+	cre.ROTULOS[cre.TRECE]: (
+		cre.CRE_07,
+		"Falta la cuenta de IVA retenido 13 % a no inscritos",
+		cre.SIN_CUENTA_DEL_TRECE,
+	),
 }
 
 
@@ -32,8 +42,6 @@ def poner_filas(inv):
 	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	es_compra = datos.es_compra(inv)
-	if es_compra and inv.get("is_return") and not datos.devuelve_retencion(inv):
-		return
 	if not es_compra and not inv.get("taxes"):
 		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
 		inv.set_taxes()
@@ -41,7 +49,7 @@ def poner_filas(inv):
 			inv.calculate_taxes_and_totals()
 	montos = _montos_de_la_compra(inv) if es_compra else _montos(inv)
 	actuales = [t for t in inv.taxes if _es_del_conector(t)]
-	repetidas = _repetidas(inv) if montos and es_compra else []
+	repetidas = _repetidas(inv, next(iter(montos))) if montos and es_compra else []
 	if [(t.description, lectura.D(t.tax_amount)) for t in actuales] == list(montos.items()) and not repetidas:
 		return
 	if repetidas:
@@ -67,7 +75,7 @@ def poner_filas(inv):
 def lleva_retencion(compra):
 	"""Si el conector decide la fila de retención de la compra o de la devolución."""
 	if compra.get("is_return"):
-		return datos.emisor_activo(compra.company) and datos.devuelve_retencion(compra)
+		return datos.emisor_activo(compra.company) and bool(datos.retencion_original(compra))
 	return datos.empresa_retiene(compra.company)
 
 
@@ -75,22 +83,33 @@ def _montos_de_la_compra(inv):
 	"""{rótulo: monto} de la fila que le deduce al proveedor lo que la empresa le retiene o, en una devolución, la parte que se
 	revierte: ERPNext copia en ella la fila completa de la compra."""
 	if inv.get("is_return"):
-		revertido = notas.retencion_que_se_revierte(inv)
-		return {AL_PROVEEDOR: -revertido} if revertido else {}
-	if configuracion.RETENCION not in datos.habilitados(inv):
+		if not datos.devuelve_retencion(inv):
+			return {}
+		codigo, revertido = notas.retencion_que_se_revierte(inv)
+		return {cre.ROTULOS[codigo]: -revertido} if revertido else {}
+	if configuracion.RETENCION not in datos.tipos(inv.company):
 		return {}
-	return {AL_PROVEEDOR: lectura.retencion_al_proveedor(inv)[1]}
+	retencion = lectura.retencion_al_proveedor(inv)
+	return {cre.ROTULOS[retencion.codigo]: retencion.monto} if retencion else {}
 
 
-def _repetidas(inv):
+def _repetidas(inv, rotulo):
 	"""Las filas con que alguien descontó a mano la misma retención."""
-	cuenta = _cuenta(inv.company, AL_PROVEEDOR)
+	cuenta = _cuenta(inv.company, rotulo)
 	return [t for t in inv.taxes if t.account_head == cuenta and not _es_del_conector(t)]
 
 
-def retenido_al_proveedor(compra):
-	"""Lo que la compra deduce con la fila del conector."""
-	return sum(lectura.D(t.base_tax_amount) for t in compra.taxes if t.description == AL_PROVEEDOR)
+def pide_documento(compra):
+	"""Si la compra pide el documento del proveedor: solo la retención del 1 % lo relaciona."""
+	proveedor = datos.contraparte(compra)
+	return bool(proveedor) and compras.codigo_de_retencion(compra, proveedor) == cre.UNO
+
+
+def aviso_por_opcion(compra):
+	"""Lo que confirma quien registra una compra a una persona inscrita por opción, o None."""
+	if compra.get("is_return") or not compras.retenido(compra):
+		return None
+	return cre.AVISO_POR_OPCION if compras.retiene_por_opcion(compra, datos.contraparte(compra)) else None
 
 
 def _montos(inv):
@@ -111,14 +130,8 @@ def _cuenta(empresa, rotulo):
 	cuenta = frappe.db.get_value("Emisor DTE", empresa, CUENTAS[rotulo])
 	if cuenta:
 		return cuenta
-	if rotulo == PERCEPCION:
-		datos.fallar_con_copia(
-			empresa, ccf.CCF_02, "Falta la cuenta de IVA percibido", ccf.SIN_CUENTA_DE_PERCEPCION
-		)
-	if rotulo == AL_PROVEEDOR:
-		datos.fallar_con_copia(
-			empresa, cre.CRE_03, "Falta la cuenta de IVA retenido a proveedores", cre.SIN_CUENTA
-		)
+	if rotulo in SIN_CUENTA:
+		datos.fallar_con_copia(empresa, *SIN_CUENTA[rotulo])
 	frappe.throw(rd.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
 
 
@@ -145,7 +158,9 @@ def filas_propuestas(doc):
 	inv.run_method("set_missing_values")
 	inv.calculate_taxes_and_totals()
 	poner_filas(inv)
-	retenido = es_compra and not inv.is_return and retenido_al_proveedor(inv)
+	# Un no inscrito no entrega un documento con que comparar el total.
+	del_uno = [t for t in inv.taxes if t.description == cre.ROTULOS[cre.UNO]]
+	retenido = es_compra and not inv.is_return and del_uno
 	return {
 		"total_al_proveedor": cre.aviso_del_total(inv.dte_documento_proveedor, lectura.total_factura(inv))
 		if retenido

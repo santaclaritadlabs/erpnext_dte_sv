@@ -259,9 +259,11 @@ def linea_de_retencion(i):
 		"n": i["numItem"],
 		"celdas": [
 			i["numItem"],
-			TIPOS_DTE[i["tipoDte"]],
-			i["numeroDocumento"],
-			fecha_dmy(i["fechaEmision"]),
+			*(
+				(TIPOS_DTE[i["tipoDte"]], i["numeroDocumento"], fecha_dmy(i["fechaEmision"]))
+				if i["tipoDte"]
+				else (GUION,) * 3
+			),
 			i["descripcion"],
 			_monto(i["montoSujetoGrav"]),
 			_monto(i["ivaRetenido"]),

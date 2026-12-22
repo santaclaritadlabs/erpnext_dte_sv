@@ -5,7 +5,7 @@ from frappe import _dict
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, retencion
+from erpnext_dte_sv import compras, datos, emision, emision_validar, lectura, notas, retencion
 from erpnext_dte_sv.reglas import asociados, cre, factura, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
@@ -128,13 +128,15 @@ def valores_propuestos(
 		return_against=return_against,
 	)
 	retiene = datos.es_compra(doc) and bool(retencion.lleva_retencion(doc))
+	pide_documento = retiene and retencion.pide_documento(doc)
 	if not datos.aplica(doc):
-		return {"aplica": False, "retiene": retiene}
+		return {"aplica": False, "retiene": retiene, "pide_documento": pide_documento}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
 	return {
 		"aplica": True,
 		"retiene": retiene,
+		"pide_documento": pide_documento,
 		"tipo_fijo": condicion not in conf.PRIMERAS,
 		**propuestos,
 		**_del_original(doc),
@@ -190,6 +192,8 @@ def _preparar_compra(doc):
 	if retencion.lleva_retencion(doc):
 		doc.bill_no = cre.numero(doc.bill_no)
 		retencion.poner_filas(doc)
+		if doc.docstatus == 0:
+			datos.aviso(retencion.aviso_por_opcion(doc))
 
 
 def validar_documento(doc, method=None):
@@ -230,7 +234,7 @@ def validar_documento(doc, method=None):
 		datos.aviso(lectura.aviso_de_renta(doc))
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
-		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_a_pagar(doc), lectura.saldo(doc))
+		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
 
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	est = (
@@ -331,7 +335,7 @@ def al_validar_documento(doc, method=None):
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
 	elif retencion.lleva_retencion(doc) and doc.is_return:
-		notas.avisar_sin_nota(doc, abs(retencion.retenido_al_proveedor(doc)))
+		notas.avisar_sin_nota(doc, abs(compras.retenido(doc)))
 
 
 def antes_de_cancelar_documento(doc, method=None):

@@ -1,16 +1,18 @@
 """Lo que pasa al validar el documento de origen (ESP-007): revisiones, armado del DTE desde ERPNext o desde la copia
 tomada al validar, y su registro DTE, nuevo o el rechazado que se corrige."""
 
+import copy
 import hashlib
 import uuid
 
 import frappe
+from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion
+from erpnext_dte_sv import bitacora, compras, datos, lectura, notas, registro, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
-from erpnext_dte_sv.reglas import cre, fse, tipos, validacion
+from erpnext_dte_sv.reglas import cre, factura, fse, tipos, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
@@ -19,6 +21,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETENCION,
 	RETORNO,
 	SIN_NUMERO_DE_CONTROL,
+	tipos_del_punto_de_venta,
 	titulo,
 )
 
@@ -43,7 +46,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
 	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
 	quedan = notas.por_acreditar(inv) if con_tope else None
-	de_retencion = datos.devuelve_retencion(inv)
+	de_retencion = datos.es_nota_de_retencion(inv)
 	reglas = tipos.DE_AJUSTE[RETENCION] if de_retencion else tipos.REGLAS[inv.dte_tipo_dte]
 	documento = reglas.armar({**d, "quedan": quedan})
 	contenido = rd.compacto(documento)
@@ -53,7 +56,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	# El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida.
 	resumen = documento["resumen"]
 	if de_retencion:
-		datos.error(cre.error_fila(abs(retencion.retenido_al_proveedor(inv)), resumen["totalPagar"]))
+		datos.error(cre.error_fila(abs(compras.retenido(inv)), resumen["totalPagar"]))
 	elif (
 		inv.dte_tipo_dte != RETENCION
 	):  # su total es lo retenido: _revisar_retencion lo compara con la compra
@@ -85,6 +88,52 @@ def antes_de_validar(inv):
 	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy, _palabras(inv)))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
+	avisos = _preparar(inv)
+	otro = _segundo(inv)
+	if otro:
+		_revisar_segundo(otro)
+		avisos += _preparar(otro)
+	inv.flags.dte_segundo = otro
+	for aviso in dict.fromkeys(avisos):
+		datos.aviso(aviso)
+
+
+def _segundo(inv):
+	"""El mismo documento visto como el origen de su segundo DTE, o None si solo da uno: una compra a un no inscrito con la
+	retención del 13 %, o su devolución (ESP-012, «Dos DTE en un mismo documento»)."""
+	tipo = datos.es_compra(inv) and factura.SEGUNDO.get(inv.dte_tipo_dte)
+	if not tipo:
+		return None
+	if tipo == RETENCION:
+		if not lectura.retencion_al_proveedor(inv):
+			return None
+	elif not datos.devuelve_retencion(inv) or _sin_nota(inv):
+		return None
+	otro = copy.copy(inv)
+	otro.flags = _dict()
+	otro.dte_tipo_dte = tipo
+	return otro
+
+
+def _sin_nota(devolucion):
+	emision = datos.retencion_original(devolucion).fecha_emision
+	return datos.sin_nota(devolucion, getdate(emision), lectura.codigo_del_comprobante(devolucion))
+
+
+def _revisar_segundo(otro):
+	"""Lo que ya se revisó del primero al guardar y al validar: que la empresa y el punto de venta emitan ese tipo y, en una
+	devolución, el DTE que ajusta."""
+	if otro.dte_tipo_dte in AJUSTES:
+		notas.revisar_original(otro)
+	titulo_del_punto = frappe.db.get_value("Punto de Venta DTE", otro.dte_punto_venta, "titulo")
+	permitidos = tipos_del_punto_de_venta(
+		datos.tipos(otro.company), datos.tipos_del_punto_de_venta(otro.dte_punto_venta)
+	)
+	datos.error(factura.error_tipo_del_punto_de_venta(titulo_del_punto, otro.dte_tipo_dte, permitidos))
+
+
+def _preparar(inv):
+	"""Revisa y arma el DTE del documento, y guarda la copia con que se firmará. Devuelve los avisos."""
 	avisos = _revisar_operacion(inv)
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
@@ -96,8 +145,7 @@ def antes_de_validar(inv):
 	)
 	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
 	inv.flags.dte_documento_validado = contenido.decode()
-	for aviso in avisos:
-		datos.aviso(aviso)
+	return avisos
 
 
 def _palabras(inv):
@@ -123,7 +171,7 @@ def _revisar_pagos(inv):
 	datos.error(
 		rd.error_pagos(
 			condicion,
-			lectura.total_a_pagar(inv),
+			lectura.por_liquidar(inv),
 			lectura.saldo(inv),
 			dias,
 			_palabras(inv),
@@ -163,15 +211,18 @@ def _revisar_compra(inv):
 
 
 def _revisar_retencion(inv):
-	"""DTE-CRE-01, 02, 05 y 08: una compra a la que la empresa le retiene IVA."""
+	"""DTE-CRE-01, 02, 05 y 08: una compra a la que la empresa le retiene IVA. Un no inscrito no entrega un documento."""
 	d = lectura.documento_del_proveedor(inv)
-	datos.error(cre.error_documento(d))
+	con_documento = d["retencion"].codigo == cre.UNO
+	if con_documento:
+		datos.error(cre.error_documento(d))
 	receptor, avisos = lectura.receptor(inv)
 	datos.error(cre.error_proveedor(receptor, inv.supplier_name))
-	datos.error(cre.error_fila(retencion.retenido_al_proveedor(inv), d["retencion"][1]))
-	datos.error(
-		cre.error_repetido(inv.supplier_name, d["numero"], registro.compra_con_el_mismo_documento(inv))
-	)
+	datos.error(cre.error_fila(compras.retenido(inv), d["retencion"].monto))
+	if con_documento:
+		datos.error(
+			cre.error_repetido(inv.supplier_name, d["numero"], registro.compra_con_el_mismo_documento(inv))
+		)
 	return avisos
 
 
@@ -198,9 +249,10 @@ def _rechazado_reutilizable(inv, ahora):
 	"""El DTE rechazado de la factura anterior, si la corrección puede conservar su código y número."""
 	if not inv.amended_from:
 		return None, None
-	previo = frappe.db.get_value(
+	anterior = frappe.db.get_value(inv.doctype, inv.amended_from, "dte")
+	previo = anterior and frappe.db.get_value(
 		DT,
-		{"documento_tipo": inv.doctype, "documento": inv.amended_from},
+		anterior,
 		[
 			"name",
 			"estado",
@@ -269,6 +321,8 @@ def al_validar(inv):
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
 	registro.guardar_valor_ajustado(_original(inv) or nombre)
+	if otro := inv.flags.dte_segundo:
+		crear(otro, ahora, espera_a=nombre)  # se emite cuando el primero tenga su sello
 	if texto := lectura.aviso_de_otro_mes(inv):
 		asunto = f"[{cre.CRE_04}] Comprobante de retención con la fecha de otro mes: {inv.name}"
 		datos.avisar(datos.administradores(), asunto, texto, DT, nombre)
@@ -287,8 +341,9 @@ def _copia(inv):
 	return copia
 
 
-def crear(inv, ahora, documento=None, copia=None):
-	"""Registro DTE nuevo, Pendiente, con un código de generación nuevo (RF-002)."""
+def crear(inv, ahora, copia=None, espera_a=None):
+	"""Registro DTE nuevo, Pendiente, con un código de generación nuevo (RF-002). espera_a: el primer DTE del documento, si este
+	es el segundo."""
 	codigo = str(uuid.uuid4()).upper()
 	copia = copia or _copia(inv)
 	receptor = datos.nombre_de_contraparte(inv)
@@ -305,9 +360,10 @@ def crear(inv, ahora, documento=None, copia=None):
 				"tipo_dte": inv.dte_tipo_dte,
 				"ambiente": emisor.ambiente,
 				"documento_tipo": inv.doctype,
-				"documento": documento or inv.name,
+				"documento": inv.name,
 				"receptor": receptor,
 				"documento_original": _original(inv),
+				"espera_a": espera_a,
 				"total_pagar": rd.total(rd.leer(copia)["resumen"]),
 				"fecha_emision": lectura.fecha_de_emision(inv),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
@@ -325,12 +381,13 @@ def crear(inv, ahora, documento=None, copia=None):
 		).insert(ignore_permissions=True)
 	finally:
 		frappe.flags.dte_conector = False
-	frappe.db.set_value(
-		inv.doctype,
-		inv.name,
-		{"dte_estado": PENDIENTE, "dte_situacion": "Pendiente de transmitir."},
-		update_modified=False,
-	)
+	if not espera_a:
+		frappe.db.set_value(
+			inv.doctype,
+			inv.name,
+			{"dte_estado": PENDIENTE, "dte_situacion": "Pendiente de transmitir."},
+			update_modified=False,
+		)
 	bitacora.anotar(
 		"Generación",
 		inv.company,

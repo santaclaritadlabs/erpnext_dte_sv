@@ -539,8 +539,8 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		frappe.set_user(cajero)
 		try:
 			self.assertFalse(frappe.has_permission("DTE", "read", si.dte))
-			self.assertEqual(entrega.del_documento(si.doctype, si.name).estado, "Procesado")
-			self.assertEqual(entrega.del_documento(si.doctype, si.name).acciones, ["imprimir", "reenviar"])
+			self.assertEqual(entrega.del_documento(si.doctype, si.name)[0].estado, "Procesado")
+			self.assertEqual(entrega.del_documento(si.doctype, si.name)[0].acciones, ["imprimir", "reenviar"])
 			self.assertRaises(frappe.PermissionError, entrega.acciones_del_dte, si.dte)
 			entrega.imprimir(si.dte)
 			self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))

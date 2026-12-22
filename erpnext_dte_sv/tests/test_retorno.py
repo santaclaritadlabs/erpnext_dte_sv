@@ -231,7 +231,7 @@ class TestInvalidarUnRetorno(PruebaRetorno):
 			emision.emitir(nota.dte)
 			self.assertIn(
 				f"Esta factura tiene la devolución {nota.name}: primero invalida su Evento de Retorno",
-				invalidacion.de_la_factura(SI, si.name)["por_que_no"],
+				invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"],
 			)
 			cuadro = invalidacion.datos_del_cuadro(nota.dte)
 			self.assertEqual(([m["value"] for m in cuadro["motivos"]], cuadro["con_reemplazo"]), (["1"], []))
@@ -239,7 +239,7 @@ class TestInvalidarUnRetorno(PruebaRetorno):
 			invalidacion_envio.transmitir(r["evento"])
 			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 			entrega.generar_y_entregar(r["evento"])
-			self.assertIsNone(invalidacion.de_la_factura(SI, si.name)["por_que_no"])
+			self.assertIsNone(invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"])
 		documento = evento["documento"]
 		self.assertEqual(
 			(documento["tipoDte"], documento["codigoGeneracion"], documento["numeroControl"]),

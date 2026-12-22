@@ -31,6 +31,7 @@ doctype_js = {
 	"Address": "public/js/direccion.js",
 	"Customer": ["public/js/persona.js", "public/js/cliente.js"],
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
+	"Item": "public/js/articulo.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
 

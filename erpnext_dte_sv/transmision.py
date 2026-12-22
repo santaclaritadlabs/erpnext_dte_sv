@@ -234,7 +234,8 @@ def _rechazar_en_lote(nombre, filas, comunes):
 
 def _rechazar(nombre, filas, comunes):
 	"""Rechazo de un envío normal: se puede corregir con el mismo código hasta «Corregir hasta»."""
-	hasta = resp.corregir_hasta(comunes["fecha_procesamiento"] or ahora_sv())
+	primero = frappe.db.get_value(DT, nombre, "espera_a")
+	hasta = None if primero else resp.corregir_hasta(comunes["fecha_procesamiento"] or ahora_sv())
 	escribir(
 		nombre,
 		estado=RECHAZADO,
@@ -243,7 +244,13 @@ def _rechazar(nombre, filas, comunes):
 		**comunes,
 	)
 	motivo = "<br>".join(f"{t} — {c or ''} {e}" for t, c, e in filas)
-	texto = resp.msg_tx_02(nombre, motivo, hasta)
+	texto = (
+		resp.msg_tx_02_del_segundo(
+			nombre, motivo, frappe.db.get_value(DT, primero, "numero_control") or primero
+		)
+		if primero
+		else resp.msg_tx_02(nombre, motivo, hasta)
+	)
 	datos.avisar(
 		destinatarios_con_quien_valido(nombre), f"[DTE-TX-02] DTE {nombre} rechazado", texto, DT, nombre
 	)

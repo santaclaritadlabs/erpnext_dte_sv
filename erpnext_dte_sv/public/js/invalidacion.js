@@ -8,8 +8,9 @@ const inv_esc = (t) => frappe.utils.escape_html(t == null ? "" : String(t));
 const inv_fecha_hora = (v) => (v ? frappe.datetime.str_to_user(v) : "");
 
 // Sección de la factura (y del registro DTE del documento): plazo, invalidación en curso o sellada, por qué no y botones.
-erpnext_dte_sv.seccion_invalidacion = async function (frm, doctype, name, grupo) {
-	const s = await frappe.xcall(`${INV}.de_la_factura`, { doctype, name });
+// titulo: de cuál DTE se habla, si el documento tiene varios.
+erpnext_dte_sv.seccion_invalidacion = async function (frm, { doctype, name, dte, grupo, titulo }) {
+	const s = await frappe.xcall(`${INV}.de_la_factura`, { doctype, name, dte });
 	if (!s) return;
 	const lineas = [];
 	if (s.invalidar_hasta) lineas.push(__("Invalidar hasta: {0}", [inv_esc(inv_fecha_hora(s.invalidar_hasta))]));
@@ -18,6 +19,7 @@ erpnext_dte_sv.seccion_invalidacion = async function (frm, doctype, name, grupo)
 		lineas.push(__("Invalidación: {0}", [enlace]));
 	}
 	if (s.por_que_no) lineas.push(inv_esc(s.por_que_no));
+	if (lineas.length && titulo) lineas.unshift(`<b>${inv_esc(titulo)}</b>`);
 	if (lineas.length) frm.dashboard.add_comment(lineas.join("<br>"), s.por_que_no ? "orange" : "blue", true);
 	if (s.acciones.includes("invalidar")) {
 		frm.add_custom_button(__("Invalidar DTE"), () => erpnext_dte_sv.cuadro_invalidar(frm, s.dte), grupo);
@@ -59,7 +61,8 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 		[__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
 		[contraparte, d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
 		[__("Invalidar hasta"), inv_fecha_hora(d.invalidar_hasta)],
-	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("");
+	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("") +
+		(d.aviso ? `<div class="text-warning">${inv_esc(d.aviso)}</div>` : "");
 	const motivos_con_reemplazo = JSON.stringify(d.con_reemplazo);
 	const con_reemplazo = `eval:${motivos_con_reemplazo}.includes(doc.motivo)`;
 	const elegir = `eval:${motivos_con_reemplazo}.includes(doc.motivo) && doc.reemplazo_modo=='elegir'`;

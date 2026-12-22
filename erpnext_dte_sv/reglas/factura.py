@@ -13,6 +13,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	ORIGENES,
 	RETENCION,
 	RETORNO,
+	SIGLAS,
 	SUJETO_EXCLUIDO,
 	VENTA,
 	plural,
@@ -41,6 +42,11 @@ AJUSTE = {
 	(SUJETO_EXCLUIDO, DEVOLUCION): RETORNO,
 	(RETENCION, DEVOLUCION): NOTA_CREDITO,
 }
+
+
+# El segundo DTE de un mismo documento, por el tipo del primero: el comprobante de la retención del 13 % que acompaña a una
+# factura de sujeto excluido y, si se devuelve la compra, la nota sobre ese comprobante que acompaña al retorno.
+SEGUNDO = {SUJETO_EXCLUIDO: RETENCION, RETORNO: NOTA_CREDITO}
 
 
 def se_retorna(tipo):
@@ -157,6 +163,17 @@ def error_al_cancelar(estado_del_dte):
 		"No se cancela: cuando tenga sello del MH, se invalida.",
 		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
 	}.get(estado_del_dte)
+
+
+def estado_a_la_vista(estado, otros):
+	"""El estado que muestra el documento: el de su DTE principal y, si otro necesita que alguien lo atienda, también ese.
+	otros: [(tipo, estado, motivo de espera)]."""
+	con_problema = [
+		f"{SIGLAS[tipo]} {'rechazado' if otro == estados.RECHAZADO else 'fuera de fecha'}"
+		for tipo, otro, motivo in otros
+		if en_el_cierre_de_caja(otro, motivo) == BLOQUEA_EL_CIERRE
+	]
+	return " · ".join((estado, *con_problema))
 
 
 BLOQUEA_EL_CIERRE, ESPERA_AL_MH = "bloquea", "espera"

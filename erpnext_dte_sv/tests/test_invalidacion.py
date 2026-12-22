@@ -77,7 +77,7 @@ class TestInvalidacion(PruebaFactura):
 				"«Invalidar hasta» vence a las 23:59:59",
 			)
 			self.assertEqual(dte.fecha_evento_hasta, ri.mas_meses(dte.fecha_emision, 3))
-			seccion = invalidacion.de_la_factura("Sales Invoice", si.name)
+			seccion = invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)
 			self.assertEqual((seccion["acciones"], seccion["por_que_no"]), (["invalidar"], None))
 
 			r = self.pedir(si)
@@ -229,7 +229,7 @@ class TestInvalidacion(PruebaFactura):
 			numero_b = frappe.db.get_value("DTE", b.dte, "numero_control")
 			# Sin el PDF del evento todavía no se imprime ni se reenvía.
 			self.assertEqual(entrega.acciones_del_dte(codigo), [])
-			self.assertEqual(invalidacion.de_la_factura(si.doctype, si.name)["acciones"], [])
+			self.assertEqual(invalidacion.de_la_factura(si.doctype, si.name, si.dte)["acciones"], [])
 			entrega.generar_y_entregar(codigo)
 			self.assertEqual(
 				entrega.acciones_del_dte(codigo), ["imprimir_invalidacion", "reenviar_invalidacion"]
@@ -316,7 +316,9 @@ class TestInvalidacion(PruebaFactura):
 		frappe.db.commit()
 		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
 		self.assertIsNone(frappe.db.get_value("Sales Invoice", r["factura_reemplazo"], "dte_reemplaza_a"))
-		self.assertEqual(invalidacion.de_la_factura("Sales Invoice", si.name)["acciones"], ["invalidar"])
+		self.assertEqual(
+			invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)["acciones"], ["invalidar"]
+		)
 
 	def test_formato_del_mh_muestra_la_invalidacion(self):
 		grupos = dict(impresion.valores(EMPRESA))

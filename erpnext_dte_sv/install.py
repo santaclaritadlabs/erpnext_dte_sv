@@ -233,6 +233,15 @@ def campos_de_erpnext():
 					"Tipo de item MH",
 					description="Bien, servicio o ambos, como lo pide el MH. Se propone según si el artículo maneja inventario.",
 				),
+				{
+					"fieldname": "dte_retencion_no_inscritos",
+					"fieldtype": "Check",
+					"label": "Retención de IVA del 13 % a no inscritos (art. 162 inciso 7)",
+					"default": "0",
+					"description": "Márquela si comprar este artículo a una persona natural no inscrita en el IVA obliga a "
+					"retener el 13 %: arrendamiento, transporte de carga, intereses de préstamos, dietas, caña de azúcar, café o "
+					"leche en estado natural, y carne en pie o en canal.",
+				},
 			],
 		),
 		"UOM": cadena(
@@ -299,6 +308,11 @@ def campos_de_documento(dt):
 		),
 	]
 	campos += [
+		{
+			"fieldname": "dte_lista",
+			"fieldtype": "HTML",
+			"depends_on": "eval:doc.__dte_varios",
+		},
 		{"fieldname": "dte_columna_estado", "fieldtype": "Column Break"},
 		{"fieldname": "dte", "fieldtype": "Link", "label": "DTE", "options": "DTE", "read_only": 1},
 		{
@@ -371,7 +385,7 @@ def campos_de_documento(dt):
 
 
 def campos_de_la_compra():
-	"""El documento del proveedor, junto a su número y su fecha. La marca __dte_retiene la pone el formulario con lo que dice el
+	"""El documento del proveedor, junto a su número y su fecha. La marca __dte_pide_documento la pone el formulario con lo que dice el
 	servidor (eventos.valores_propuestos)."""
 	return {
 		"Purchase Invoice": [
@@ -382,7 +396,7 @@ def campos_de_la_compra():
 				"options": "\n".join(("", *DOCUMENTOS)),
 				"insert_after": "supplier_invoice_details",
 				"no_copy": 1,
-				"depends_on": "eval:(doc.__dte_retiene && !doc.is_return) || doc.dte_documento_proveedor",
+				"depends_on": "eval:(doc.__dte_pide_documento && !doc.is_return) || doc.dte_documento_proveedor",
 				"description": "El documento que le dio el proveedor. Pega en «Supplier Invoice No» su código de generación (o su "
 				"número, si es de papel).",
 			}

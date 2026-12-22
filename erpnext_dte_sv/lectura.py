@@ -10,7 +10,7 @@ from frappe.utils import cstr, getdate, strip_html
 from erpnext_dte_sv import compras, conservacion
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, cre, fse
+from erpnext_dte_sv.reglas import asociados, ccf, cre, fse, nota_retencion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import AJUSTES, RETENCION, RETORNO
 from erpnext_dte_sv.reglas.formatos import solo_digitos
@@ -259,6 +259,9 @@ def cobros(inv):
 			falta(f"El anticipo {a.reference_name} no tiene modo de pago. Complétalo en la entrada de pago.")
 		monto = D(a.allocated_amount) * D(inv.conversion_rate or 1) - retenida.get(a.reference_name, 0)
 		resultado.append((_forma_de_pago(modo), monto, ref))
+	if retenido := compras.retenido(inv):
+		# El total a pagar de la factura de sujeto excluido no resta este IVA, y sus pagos tienen que sumarlo.
+		resultado.append((fse.FORMA_DEL_IVA_RETENIDO, retenido, fse.REFERENCIA_DEL_IVA_RETENIDO))
 	return resultado
 
 
@@ -337,8 +340,13 @@ def total_a_pagar(inv):
 
 
 def total_sin_renta(inv):
-	"""El total de la factura antes de restar la renta que ERPNext puso en sus impuestos."""
-	return total_factura(inv) + renta(inv)["en_la_compra"]
+	"""El total de la factura antes de restar la renta que ERPNext puso en sus impuestos y el IVA que el conector retuvo."""
+	return total_factura(inv) + renta(inv)["en_la_compra"] + compras.retenido(inv)
+
+
+def por_liquidar(inv):
+	"""Lo que se cobra o se le paga a la otra parte: el total a pagar del DTE sin el IVA que se le retuvo al proveedor."""
+	return total_a_pagar(inv) - compras.retenido(inv)
 
 
 def codigo_de_condicion(inv):
@@ -353,20 +361,30 @@ def firmado_vigente(nombre):
 
 
 def original(inv):
-	"""El registro DTE de la factura de «Return Against», o None. fecha_emision como fecha."""
+	"""El registro DTE que ajusta el documento, de la factura de «Return Against», o None. fecha_emision como fecha."""
+	if base.es_nota_de_retencion(inv):
+		return base.retencion_original(inv)
 	dte = inv.get("return_against") and frappe.db.get_value(inv.doctype, inv.return_against, "dte")
 	return dte and frappe.db.get_value(
 		DT,
 		dte,
-		["name", "estado", "ambiente", "tipo_dte", "fecha_emision", "documento", "retornar_hasta"],
+		base.CAMPOS_DEL_ORIGINAL,
 		as_dict=True,
 	)
 
 
 def documento_original(inv):
-	"""El JSON del DTE que ajusta una nota o un retorno: el firmado o, mientras no se firme, la copia tomada al validar su factura, con
-	su código y su fecha."""
-	dte = original(inv)
+	"""El JSON del DTE que ajusta una nota o un retorno."""
+	return _emitido(original(inv))
+
+
+def codigo_del_comprobante(inv):
+	"""El código de retención del comprobante de la compra que devuelve el documento."""
+	return nota_retencion.codigo(_emitido(base.retencion_original(inv)))
+
+
+def _emitido(dte):
+	"""El JSON firmado de un DTE o, mientras no se firme, la copia tomada al validar su factura, con su código y su fecha."""
 	if conservacion.existe(dte.name, jws_vigente(dte.name)):
 		return firmado_vigente(dte.name)
 	documento = rd.leer(frappe.db.get_value(DT, dte.name, "documento_validado"))
@@ -421,14 +439,17 @@ def compra(inv):
 
 
 def retencion_al_proveedor(inv):
-	"""(base, IVA retenido) de una compra, o None: ver compras.retencion_al_proveedor."""
+	"""La cre.Retencion de una compra, o None."""
 	return compras.retencion_al_proveedor(inv, base.contraparte(inv))
 
 
 def documento_del_proveedor(inv):
 	"""Lo que calcular del comprobante de retención necesita."""
+	retencion = retencion_al_proveedor(inv)
+	if retencion and retencion.codigo == cre.TRECE:
+		return {"retencion": retencion, "compra": inv.name}
 	return {
-		"retencion": retencion_al_proveedor(inv),
+		"retencion": retencion,
 		"documento": inv.dte_documento_proveedor,
 		"numero": cre.numero(inv.bill_no),
 		"fecha": inv.bill_date and getdate(inv.bill_date),
@@ -439,7 +460,7 @@ def documento_del_proveedor(inv):
 def fecha_de_emision(inv):
 	"""La de la factura, salvo en un comprobante de retención por un documento de un mes anterior."""
 	fecha = getdate(inv.posting_date)
-	if inv.dte_tipo_dte != RETENCION:
+	if inv.dte_tipo_dte != RETENCION or base.contraparte(inv).dte_sujeto_excluido:
 		return fecha
 	return cre.fecha_de_emision(inv.bill_date and getdate(inv.bill_date), fecha)
 
@@ -480,8 +501,9 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		comunes["original"] = documento_original(inv)
 	if inv.dte_tipo_dte == RETENCION:
 		return {**comunes, **documento_del_proveedor(inv), "receptor": receptor(inv)[0]}
-	if base.devuelve_retencion(inv):
-		return {**comunes, "base": compras.base_devuelta(inv), "compra": inv.return_against}
+	if base.es_nota_de_retencion(inv):
+		codigo = nota_retencion.codigo(comunes["original"])
+		return {**comunes, "base": compras.base_devuelta(inv, codigo), "compra": inv.return_against}
 	if base.es_compra(inv):
 		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
 	filas = filas_de_iva(inv)

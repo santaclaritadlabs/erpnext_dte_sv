@@ -28,9 +28,10 @@ function dte_proponer(frm, sobrescribir = []) {
 		})
 		.then(async (v) => {
 			frm.doc.__dte_retiene = v.retiene;
+			frm.doc.__dte_pide_documento = v.pide_documento;
 			frm.refresh_field("dte_documento_proveedor");
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
-			if (v.retiene && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
+			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
 			frm.doc.__dte_aplica = v.aplica;
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
@@ -210,21 +211,44 @@ const DTE_EN_LA_FACTURA = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
 
 async function dte_botones(frm) {
 	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
-	const d = (await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name })) || {};
-	const roles = frappe.user_roles;
-	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
-	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
-	if (["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado)) {
+	const todos = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name });
+	const varios = todos.length > 1;
+	frm.doc.__dte_varios = varios;
+	if (varios) frm.get_field("dte_lista").html(dte_tabla(todos));
+	frm.refresh_field("dte_lista");
+	if (todos.some((d) => ["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado))) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}
+	todos.forEach((d) => dte_botones_de(frm, d, varios));
+}
+
+function dte_botones_de(frm, d, varios) {
+	const grupo = varios ? d.sigla : DTE_GRUPO;
+	const roles = frappe.user_roles;
+	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
+	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", d.name), grupo);
 	if (d.estado === "Contingencia") {
 		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
 			d.etapa_contingencia || "")]));
 	}
-	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
+	erpnext_dte_sv.botones_del_dte(frm, { nombre: d.name, correo: d.correo_receptor, grupo,
 		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
-	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
+	erpnext_dte_sv.seccion_invalidacion(frm, { doctype: frm.doc.doctype, name: frm.doc.name, dte: d.name, grupo,
+		titulo: varios ? d.tipo : "" });
+}
+
+// Los DTE de un documento que da más de uno, el principal primero.
+function dte_tabla(todos) {
+	const esc = (t) => frappe.utils.escape_html(t || "");
+	const filas = todos.map((d) => `<tr><td>${esc(d.tipo)}</td><td>${esc(d.numero_control || d.name)}</td>
+		<td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td></tr>`);
+	return dte_tabla_html([__("Tipo"), __("Número de control"), __("Estado"), __("Situación")], filas);
+}
+
+function dte_tabla_html(columnas, filas) {
+	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
+		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table></div>`;
 }
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
@@ -260,6 +284,5 @@ function dte_tabla_de_notas({ filas, seccion }, moneda) {
 	const cuerpo = filas.map((f) => `<tr><td>${esc(f.tipo)}</td><td>${frappe.datetime.str_to_user(f.fecha)}</td>
 		<td>${esc(f.referencia)}</td><td class="text-right">${format_currency(f.monto, moneda)}</td><td>${esc(f.estado)}</td>
 		<td><a href="${frappe.utils.get_form_link(f.doctype, f.documento)}">${esc(f.documento)}</a></td></tr>`);
-	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
-		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${cuerpo.join("")}</tbody></table></div>`;
+	return dte_tabla_html(columnas, cuerpo);
 }

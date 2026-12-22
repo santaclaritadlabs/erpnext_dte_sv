@@ -3,7 +3,7 @@ retenido que se revierte cuando la empresa devuelve una compra. El JSON es el de
 
 from erpnext_dte_sv.reglas import cre, documento, estados, notas
 from erpnext_dte_sv.reglas.ccf import BIEN
-from erpnext_dte_sv.reglas.documento import CERO, CONTADO, TASA_RETENCION, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.documento import CERO, CONTADO, fecha_sv, miles, r
 
 UNIDAD = 59  # CAT-014: unidad
 # Valores fijos de esta nota. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
@@ -19,26 +19,31 @@ FIJOS = {
 	"codigo": (None, "Por ítem: la línea no es un artículo."),
 	"tributos": (None, "Por ítem y en el resumen: la nota ajusta la retención, no el IVA."),
 	"condicionOperacion": (CONTADO, "Resumen: contado; un comprobante de retención no tiene condición."),
-	"codigoRetencionMH": cre.FIJOS["codigoRetencionMH"],
+	"codigoRetencionMH": (cre.UNO, "El del comprobante de retención: del 13 % es C4."),
 }
 
 
 # --- Cuánto se revierte y cuándo se emite ---
 
 
-def ajuste(base, queda):
-	"""El IVA retenido que revierte una devolución. base: su venta gravada; queda: lo retenido que las demás notas dejan sin
-	revertir (NCT Anexo IV, campo 101, regla 3)."""
-	return min(r(base * TASA_RETENCION), queda)
+def codigo(comprobante):
+	"""El código de CAT-006 de un comprobante de retención. comprobante: su JSON."""
+	return comprobante["cuerpoDocumento"][0]["codigoRetencionMH"]
+
+
+def ajuste(codigo_, base, queda):
+	"""El IVA retenido que revierte una devolución. codigo_: el del comprobante de retención; base: la venta gravada que se
+	devuelve; queda: lo retenido que las demás notas dejan sin revertir (NCT Anexo IV, campo 101, regla 3)."""
+	return min(r(base * cre.TASAS[codigo_]), queda)
 
 
 def fuera_de_plazo(emision, fecha):
 	return fecha > notas.limite(emision)
 
 
-def sin_nota(emision, fecha, base):
+def sin_nota(emision, fecha, codigo_, base):
 	"""Una devolución no lleva nota fuera del plazo ni cuando no revierte retención, por ejemplo la de un producto exento."""
-	return fuera_de_plazo(emision, fecha) or not r(base * TASA_RETENCION)
+	return fuera_de_plazo(emision, fecha) or not r(base * cre.TASAS[codigo_])
 
 
 def montos(resumen):
@@ -55,10 +60,11 @@ def por_acreditar(comprobante, notas_):
 
 
 def calcular(d):
-	"""Cuerpo y resumen. d: base, la venta gravada que se devuelve; quedan, el por_acreditar sin contar esta nota; y compra, el
-	nombre de la compra que se devuelve."""
-	fijo = {campo: valor for campo, (valor, _) in FIJOS.items()}
-	retenido = ajuste(d["base"], d["quedan"][0])
+	"""Cuerpo y resumen. d: base, la venta gravada que se devuelve; quedan, el por_acreditar sin contar esta nota; compra, el nombre
+	de la compra que se devuelve; y original: el JSON del comprobante de retención."""
+	codigo_ = codigo(d["original"])
+	fijo = {campo: valor for campo, (valor, _) in FIJOS.items()} | {"codigoRetencionMH": codigo_}
+	retenido = ajuste(codigo_, d["base"], d["quedan"][0])
 	ventas = {"ventaNoSuj": CERO, "ventaExenta": CERO, "ventaGravada": d["base"]}
 	linea = {
 		"numItem": 1,
@@ -87,7 +93,7 @@ def calcular(d):
 
 
 def armar(d):
-	"""El JSON de la nota. d: lo que pide calcular, identificacion, emisor y original: el JSON del comprobante de retención."""
+	"""El JSON de la nota. d: lo que pide calcular, identificacion y emisor."""
 	cuerpo, resumen = calcular(d)
 	return notas.armar_con(
 		{**d, "condicion": CONTADO, "total_a_pagar": resumen["ivaRete"]}, FIJOS, cuerpo, resumen

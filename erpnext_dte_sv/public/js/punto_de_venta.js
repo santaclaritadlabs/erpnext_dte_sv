@@ -8,7 +8,7 @@
 		}
 	};
 	const del_documento = (doctype, name) =>
-		frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype, name }).then((r) => (r && r.name ? r : null));
+		frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype, name }).then(([r]) => r || null);
 	let resumen = null; // el resumen de venta que está a la vista
 	const boton = (r, dte) => {
 		if (r.$summary_btns.find(".dte-btn").length) return;
