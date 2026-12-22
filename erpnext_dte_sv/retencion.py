@@ -2,14 +2,16 @@
 compra, con las mismas reglas del JSON."""
 
 import frappe
+from frappe.utils import escape_html
 
 from erpnext_dte_sv import compras, datos, lectura, notas
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import SIN_RETENCION
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, SIN_RETENCION
 
 RETENCION = "Retención IVA 1 % (art. 162 CT)"
 PERCEPCION = "Percepción IVA 1 % (art. 163 CT)"
+NADA = ([], {"ivaRete": rd.CERO, "ivaPerci": rd.CERO}, False)
 # La cuenta del Emisor DTE en que va cada fila.
 CUENTAS = {
 	RETENCION: "cuenta_iva_retenido",
@@ -113,17 +115,29 @@ def aviso_por_opcion(compra):
 	return cre.AVISO_POR_OPCION if compras.retiene_por_opcion(compra, datos.contraparte(compra)) else None
 
 
+def avisar_ambos(inv):
+	"""DTE-CCF-04 al guardar el borrador de un crédito fiscal, cuando todavía se puede dividir la línea."""
+	if inv.docstatus == 0 and inv.dte_tipo_dte == CREDITO_FISCAL:
+		aviso = ccf.aviso_ambos(*_calcular(inv))
+		datos.aviso(aviso and escape_html(aviso))
+
+
+def _calcular(inv):
+	"""(cuerpo, resumen, si la empresa percibe) de la factura; todo vacío si nadie retiene ni percibe."""
+	filas = lectura.filas_de_iva(inv)
+	if not (inv.customer and inv.dte_tipo_dte in tipos.REGLAS and len(filas) == 1):
+		return NADA
+	d = lectura.ventas(inv, filas[0])
+	if not (d["agente_retencion"] or d["percibe"]):
+		return NADA
+	return *tipos.REGLAS[inv.dte_tipo_dte].calcular(d), d["percibe"]
+
+
 def _montos(inv):
 	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta y la percepción suma."""
 	if inv.dte_tipo_dte in SIN_RETENCION:
 		return {}
-	filas = lectura.filas_de_iva(inv)
-	if not (inv.customer and inv.dte_tipo_dte in tipos.REGLAS and len(filas) == 1):
-		return {}
-	d = lectura.ventas(inv, filas[0])
-	if not (d["agente_retencion"] or d["percibe"]):
-		return {}
-	resumen = tipos.REGLAS[inv.dte_tipo_dte].calcular(d)[1]
+	_, resumen, _ = _calcular(inv)
 	signo = -1 if inv.get("is_return") else 1  # ERPNext lleva una devolución en negativo
 	montos = {RETENCION: -resumen["ivaRete"], PERCEPCION: resumen.get("ivaPerci")}
 	return {rotulo: signo * monto for rotulo, monto in montos.items() if monto}
