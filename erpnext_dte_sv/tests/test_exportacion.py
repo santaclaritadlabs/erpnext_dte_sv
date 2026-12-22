@@ -105,6 +105,8 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		frappe.db.set_value("Account", filtros, "account_currency", moneda)
 		for cuenta in cuentas:
 			frappe.clear_document_cache("Account", cuenta)
+		# ERPNext recuerda por proceso la moneda de cada empresa, y la de prueba empieza en INR.
+		frappe.flags.company_currency = None
 		frappe.db.set_single_value(
 			"Accounts Settings", "allow_multi_currency_invoices_against_single_party_account", varias_monedas
 		)
