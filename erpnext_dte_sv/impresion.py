@@ -214,8 +214,8 @@ def valores(empresa=None):
 				),
 				(
 					f"Tributo {fex.TRIBUTO_EXPORTACION} · {fex.NOMBRE_TRIBUTO}",
-					f"en cada línea y en el resumen de la factura de exportación, con valor {fex.TASA_EXPORTACION}.00; sin retención "
-					"ni percepción",
+					"en cada línea y en el resumen de la factura de exportación y de su retorno, con valor "
+					f"{fex.TASA_EXPORTACION}.00; sin retención ni percepción",
 				),
 			],
 		),
@@ -382,6 +382,11 @@ def _exportacion():
 		(
 			"Seguro y flete",
 			"la suma de los cargos de la factura en cuentas con ese «Concepto en la exportación»; en 0.00 si son servicios",
+		),
+		(
+			"Retorno sobre una factura de exportación",
+			f"repite {', '.join(retorno.DE_EXPORTACION)}, codPais y nombrePais de la factura firmada; el seguro y el flete son los de "
+			"los cargos de la devolución, repartidos por el valor de cada línea, y la última lleva el centavo del redondeo",
 		),
 		(
 			"Otros documentos asociados",

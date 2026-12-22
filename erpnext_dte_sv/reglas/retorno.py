@@ -1,10 +1,11 @@
-"""Evento de Retorno (ER, tipo 18, versión 1) sobre una factura (ESP-010, «Evento de Retorno»): cuándo se emite y armado del
-JSON. Reporta los bienes que vuelven, los reembolsos y los depósitos de envases; la factura sigue vigente (NCT 13.3)."""
+"""Evento de Retorno (ER, tipo 18, versión 1) sobre una factura (ESP-010, «Evento de Retorno») o una factura de exportación
+(ESP-011): cuándo se emite y armado del JSON. Reporta los bienes que vuelven, los reembolsos y los depósitos de envases; la
+factura sigue vigente (NCT 13.3)."""
 
 import datetime
 
-from erpnext_dte_sv.reglas import documento, estados, notas
-from erpnext_dte_sv.reglas.configuracion import RETORNO, VERSIONES
+from erpnext_dte_sv.reglas import documento, estados, fex, notas
+from erpnext_dte_sv.reglas.configuracion import EXPORTACION, RETORNO, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, DOS, TASA_RETENCION, fecha_sv, miles, r
 from erpnext_dte_sv.reglas.plazos import FIN_DEL_DIA, MEDICAMENTOS, mas_meses
 
@@ -32,16 +33,29 @@ FIJOS = {
 	},
 	"fusion": (None, "Sin fusión de empresas."),
 	"compraTercero": (None, "Sin compras por cuenta de terceros."),
-	"recintoFiscal, tipoRegimen, regimen, tipoItemExpor": (None, "Emisor: solo en una exportación."),
-	"codPais, nombrePais": (None, "Receptor: solo en una exportación."),
-	"codTributo, tributos": (None, "Por ítem y en el resumen: el IVA va incluido en el precio."),
+	"recintoFiscal, tipoRegimen, regimen, tipoItemExpor": (
+		None,
+		"Emisor: vacíos; en una exportación, los de su factura.",
+	),
+	"codPais, nombrePais": (None, "Cliente: vacíos; en una exportación, los de su factura."),
+	"codTributo": (None, "Por ítem: sin tributos especiales."),
+	"tributos": (
+		None,
+		f"Por ítem y en el resumen: vacío, porque el IVA va incluido en el precio; en una exportación, {fex.TRIBUTO_EXPORTACION} en "
+		"0.00.",
+	),
 	"compra, reteRenta": (0, "Por ítem y en el resumen: solo en una factura de sujeto excluido."),
-	"seguro, flete": (0, "Por ítem y en el resumen: solo en una exportación."),
-	"totalNoOnerosas": (0, "Resumen: solo en una exportación."),
+	"seguro, flete": (
+		0,
+		"Por ítem y en el resumen: en una exportación, lo que la devolución trae de esos cargos, repartido por el valor de "
+		"cada ítem.",
+	),
+	"totalNoOnerosas": (0, "Resumen: sin operaciones no onerosas."),
 }
 EMISOR = ("nit", "nombre", "codEstableMH", "codEstable", "codPuntoVentaMH", "codPuntoVenta")
 DE_EXPORTACION = ("recintoFiscal", "tipoRegimen", "regimen", "tipoItemExpor")
-RECEPTOR = ("tipoDocumento", "numDocumento", "nombre", "telefono", "correo")
+RECEPTOR = ("tipoDocumento", "numDocumento", "nombre", "codPais", "nombrePais", "telefono", "correo")
+CARGOS = {"seguro": "totalSeguro", "flete": "totalFlete"}  # por ítem: en el resumen
 RESUMEN = (
 	"totalNoSuj",
 	"totalExenta",
@@ -55,8 +69,9 @@ RESUMEN = (
 	"totalLetras",
 	"totalIva",
 	"saldoFavor",
+	*CARGOS.values(),
 )
-EN_CERO = ("totalCompraExcluidos", "totalSeguro", "totalFlete", "reteRenta", "totalNoOnerosas")
+EN_CERO = ("totalCompraExcluidos", "reteRenta", "totalNoOnerosas")
 
 
 # --- Armado ---
@@ -64,20 +79,35 @@ EN_CERO = ("totalCompraExcluidos", "totalSeguro", "totalFlete", "reteRenta", "to
 
 def calcular(d):
 	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
-	ERPNext; agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); y quedan:
-	por_acreditar sin contar este retorno, None si no se revisa."""
+	ERPNext; exporta: si el original es una exportación, que va a tasa cero y con su seguro y su flete; agente_retencion: si la
+	factura llevó retención (sin mínimo de USD 100, como en las notas); y quedan: por_acreditar sin contar este retorno, None si no se revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
-	cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
+	ventas = fex.a_tasa_cero if d.get("exporta") else documento.calcular
+	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
+	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
 	# La factura redondea su descuento en el resumen y el retorno lo reparte por línea: devolver todo puede dar un centavo
 	# de más, la holgura del MH (NCT 7.3). Lo que pase de un centavo lo detiene error_tope.
 	quedan = d.get("quedan")
-	if quedan and resumen["montoTotalOperacion"] - quedan[0] == DOS:
+	if quedan and resumen["montoTotalOperacion"] + sum(cargos.values()) - quedan[0] == DOS:
 		lineas = notas.quitar_centavo(lineas, DOS, iva_incluido=iva_incluido, con_iva=True)
-		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
+		cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
+	resumen["montoTotalOperacion"] += sum(cargos.values())
+	for campo, total in cargos.items():
+		resumen[CARGOS[campo]] = total
+		_repartir_cargo(cuerpo, campo, total)
 	tasa = TASA_RETENCION if d.get("agente_retencion") else CERO
 	resumen["ivaRete"] = r(documento.base_de_retencion(resumen) * tasa)
 	_repartir_retencion(cuerpo, resumen["ivaRete"])
 	return cuerpo, resumen
+
+
+def _repartir_cargo(cuerpo, campo, total):
+	"""El seguro o el flete por línea, en proporción a su venta; la última lleva lo que falta para el total."""
+	gravada, queda = sum(c["ventaGravada"] for c in cuerpo), total
+	for c in cuerpo[:-1]:
+		c[campo] = min(r(total * c["ventaGravada"] / gravada), queda) if gravada else CERO
+		queda -= c[campo]
+	cuerpo[-1][campo] = queda
 
 
 def _repartir_retencion(cuerpo, total):
@@ -95,11 +125,11 @@ def armar(d):
 	"""El JSON del retorno. d: lo que pide calcular, identificacion, emisor (con los códigos del MH del establecimiento y del
 	punto de venta) y original: el JSON de la factura."""
 	original = d["original"]["identificacion"]
-	cuerpo, resumen = calcular(d)
+	cuerpo, resumen = calcular({**d, "exporta": original["tipoDte"] == EXPORTACION})
 	for c in cuerpo:
 		del c["numeroDocumento"]
 		c["codigoGeneracion"] = original["codigoGeneracion"]
-		c |= dict.fromkeys(("compra", "seguro", "flete", "reteRenta"), CERO)
+		c |= dict.fromkeys(("compra", "reteRenta"), CERO)
 	retorno = documento.armar(
 		{**d, "identificacion": {**d["identificacion"], "numeroControl": None}, "receptor": None}
 		| {"condicion": CONTADO},
@@ -119,9 +149,10 @@ def armar(d):
 				"fechaEmision": original["fecEmi"],
 			}
 		],
-		"emisor": {campo: d["emisor"][campo] for campo in EMISOR} | dict.fromkeys(DE_EXPORTACION),
-		"documento": {campo: receptor.get(campo) for campo in RECEPTOR}
-		| dict.fromkeys(("codPais", "nombrePais")),
+		"emisor": {campo: d["emisor"][campo] for campo in EMISOR}
+		# Los de la FEXE, aunque la factura de ERPNext haya cambiado (MF X, nota). Una factura no los tiene.
+		| {campo: d["original"]["emisor"].get(campo) for campo in DE_EXPORTACION},
+		"documento": {campo: receptor.get(campo) for campo in RECEPTOR},
 		"ventaTercero": retorno["ventaTercero"],
 		"compraTercero": FIJOS["compraTercero"][0],
 		"cuerpoDocumento": retorno["cuerpoDocumento"],

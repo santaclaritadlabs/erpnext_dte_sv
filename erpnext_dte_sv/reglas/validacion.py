@@ -23,6 +23,7 @@ from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, T
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 from erpnext_dte_sv.reglas.fex import BIENES, TRIBUTO_EXPORTACION, tipo_de_regimen
+from erpnext_dte_sv.reglas.retorno import CARGOS
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
 # El esquema del MH de cada tipo de DTE.
@@ -266,13 +267,17 @@ def _revisar_ajuste(documento, catalogos):
 
 
 def _revisar_exportacion(documento, catalogos):
-	"""Lo propio de una exportación: los datos aduaneros, el país, el tributo C3 y el monto total."""
+	"""Lo propio de una exportación o de su retorno: los datos aduaneros, el país, el tributo C3 y el monto total."""
 	em, r = documento["emisor"], documento["resumen"]
 	bienes = em["tipoItemExpor"] == BIENES
+	es_retorno = tipo_de(documento) == RETORNO
+	cliente, seguro, flete = (
+		("documento", "totalSeguro", "totalFlete") if es_retorno else ("receptor", "seguro", "flete")
+	)
 	codigos = (
 		("emisor.recintoFiscal", em["recintoFiscal"], "recintos"),
 		("emisor.regimen", em["regimen"], "regimenes"),
-		("receptor.codPais", documento["receptor"]["codPais"], "paises"),
+		(f"{cliente}.codPais", documento[cliente]["codPais"], "paises"),
 	)
 	p = [
 		(ruta, f"el código {codigo} no está en el catálogo")
@@ -291,13 +296,26 @@ def _revisar_exportacion(documento, catalogos):
 	]
 	if [(t["codigo"], t["valor"]) for t in r["tributos"] or []] != [(TRIBUTO_EXPORTACION, 0)]:
 		p.append(("resumen.tributos", f"lleva solo el tributo {TRIBUTO_EXPORTACION}, con valor 0.00"))
-	if not bienes and (r["seguro"] or r["flete"]):
-		p.append(("resumen.flete", "una exportación de servicios no lleva seguro ni flete"))
-	if not _cerca(r["montoTotalOperacion"], r["totalGravada"] - r["descuGravada"] + r["seguro"] + r["flete"]):
+	if not bienes and (r[seguro] or r[flete]):
+		p.append((f"resumen.{flete}", "una exportación de servicios no lleva seguro ni flete"))
+	descuento = r.get("descuGravada", CERO)  # un retorno lo reparte en sus líneas
+	if not _cerca(r["montoTotalOperacion"], r["totalGravada"] - descuento + r[seguro] + r[flete]):
 		p.append(
 			("resumen.montoTotalOperacion", "no es la venta gravada menos su descuento, más seguro y flete")
 		)
 	return p
+
+
+def _revisar_retorno(documento, catalogos):
+	"""Las de una exportación o las de una factura, según el documento que se retorna, y su seguro y su flete por línea."""
+	r = documento["resumen"]
+	p = [
+		(f"resumen.{total}", "no es la suma de las líneas")
+		for campo, total in CARGOS.items()
+		if not _cerca(r[total], sum(c[campo] for c in documento["cuerpoDocumento"]))
+	]
+	exporta = documento["documentoRelacionado"][0]["tipoDocumento"] == EXPORTACION
+	return p + (_revisar_exportacion if exporta else _revisar_iva_incluido)(documento, catalogos)
 
 
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
@@ -308,7 +326,7 @@ REVISIONES = {
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	EXPORTACION: (*COMUNES, _revisar_exportacion),
-	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_iva_incluido, _revisar_ajuste),
+	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_retorno, _revisar_ajuste),
 }
 
 
