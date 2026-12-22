@@ -1,5 +1,5 @@
-"""Notas sobre un crédito fiscal y retornos sobre una factura (ESP-010): las revisiones contra el documento original al
-validarlos, y lo que la factura original muestra de ellos. Las decisiones están en reglas/notas.py y reglas/retorno.py."""
+"""Notas sobre un crédito fiscal y retornos sobre una factura (ESP-010) o una exportación (ESP-011): las revisiones
+contra el documento original al validarlos, y lo que la factura original muestra de ellos. Las decisiones están en reglas/notas.py y reglas/retorno.py."""
 
 import frappe
 from frappe import _dict
@@ -11,7 +11,7 @@ from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PROCESADO
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura, retorno, tipos
+from erpnext_dte_sv.reglas import factura, fex, retorno, tipos
 from erpnext_dte_sv.reglas import notas as rn
 
 SI = "Sales Invoice"
@@ -47,13 +47,29 @@ def revisar_original(doc):
 			doc.return_against, getdate(original.fecha_emision), getdate(doc.posting_date), _limite(original)
 		)
 	)
+	if original.tipo_dte == conf.EXPORTACION:
+		_revisar_aduana(doc)
+
+
+def _revisar_aduana(doc):
+	"""DTE-FEX-07: el retorno repite el recinto y el régimen de su exportación, que siguen en los catálogos."""
+	catalogos = lectura.catalogos()
+	error = fex.error_aduana_sin_catalogo(
+		doc.return_against,
+		lectura.documento_original(doc)["emisor"],
+		catalogos["recintos"],
+		catalogos["regimenes"],
+	)
+	if error:
+		datos.avisar_al_deshacer(f"[{fex.FEX_07}] Actualizar el conector", error, doc.company)
+		datos.error(error)
 
 
 def _limite(original):
 	"""El último día para emitir una nota o un retorno sobre el DTE. original: name, tipo_dte, fecha_emision y
 	retornar_hasta."""
 	emision = getdate(original.fecha_emision)
-	if original.tipo_dte != conf.FACTURA:
+	if tipos.DE_AJUSTE[original.tipo_dte] is not retorno:
 		return rn.limite(emision)
 	if original.retornar_hasta:
 		return getdate(original.retornar_hasta)

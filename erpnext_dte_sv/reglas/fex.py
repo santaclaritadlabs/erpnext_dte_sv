@@ -71,26 +71,36 @@ def tipo_de_regimen(regimen):
 	return TIPOS_DE_REGIMEN.get((regimen or "")[:1])
 
 
-def calcular(d):
-	"""Cuerpo y resumen de la exportación: todo es venta gravada a tasa cero. d: lo que pide documento.calcular, más seguro y
-	flete."""
-	# Sin IVA, documento.calcular la da como exenta: los mismos montos, que la FEXE lleva como venta gravada.
+def a_tasa_cero(d, *, con_iva):
+	"""Lo que da documento.calcular, con todo como venta gravada a tasa cero y su tributo."""
+	# Sin IVA, documento.calcular da los mismos montos como venta exenta.
 	lineas = [{**l, "tasa": CERO, "no_sujeta": False} for l in d["lineas"]]
-	cuerpo, ventas = documento.calcular({**d, "lineas": lineas}, con_iva=False)
+	cuerpo, resumen = documento.calcular({**d, "lineas": lineas}, con_iva=con_iva)
 	for c in cuerpo:
-		c |= {"ventaGravada": c["ventaExenta"], "tributos": [TRIBUTO_EXPORTACION]}
+		c |= {"ventaGravada": c["ventaExenta"], "ventaExenta": CERO, "tributos": [TRIBUTO_EXPORTACION]}
+	tributo = {"codigo": TRIBUTO_EXPORTACION, "descripcion": NOMBRE_TRIBUTO, "valor": r(TASA_EXPORTACION)}
+	return cuerpo, resumen | {
+		"totalGravada": resumen["totalExenta"],
+		"totalExenta": CERO,
+		"descuGravada": resumen["descuExenta"],
+		"tributos": [tributo],
+	}
+
+
+def calcular(d):
+	"""Cuerpo y resumen de la exportación. d: lo que pide documento.calcular, más seguro y flete."""
+	cuerpo, ventas = a_tasa_cero(d, con_iva=False)
+	for c in cuerpo:
 		del c["ventaNoSuj"], c["ventaExenta"], c["psv"]
 	seguro, flete = r(d.get("seguro") or 0), r(d.get("flete") or 0)
 	resumen = {
-		"totalGravada": ventas["totalExenta"],
-		"descuGravada": ventas["descuExenta"],
+		"totalGravada": ventas["totalGravada"],
+		"descuGravada": ventas["descuGravada"],
 		"porcentajeDescuento": ventas["porcentajeDescuento"],
 		"totalDescu": ventas["totalDescu"],
 		"seguro": seguro,
 		"flete": flete,
-		"tributos": [
-			{"codigo": TRIBUTO_EXPORTACION, "descripcion": NOMBRE_TRIBUTO, "valor": r(TASA_EXPORTACION)}
-		],
+		"tributos": ventas["tributos"],
 		"montoTotalOperacion": ventas["subTotal"] + seguro + flete,
 		"totalNoGravado": CERO,
 		"totalNoOnerosas": CERO,
@@ -320,6 +330,30 @@ def error_en_caja(tipo, *, en_caja):
 	return (
 		"DTE-FEX-08: Una venta de caja no puede ser una factura de exportación. Haz la exportación desde una factura de "
 		"venta, sin «Include Payment (POS)»."
+	)
+
+
+# --- El retorno sobre una exportación (mensaje DTE-FEX-07) ---
+
+FEX_07 = "DTE-FEX-07"
+
+
+def error_aduana_sin_catalogo(factura, emisor, recintos, regimenes):
+	"""DTE-FEX-07. emisor: el del JSON de la FEXE; recintos y regimenes: los códigos vigentes de sus catálogos."""
+	faltan = [
+		f"{nombre} {emisor[campo]}"
+		for campo, nombre, vigentes in (
+			("recintoFiscal", "el recinto fiscal", recintos),
+			("regimen", "el régimen de exportación", regimenes),
+		)
+		if emisor[campo] and emisor[campo] not in vigentes
+	]
+	if not faltan:
+		return None
+	return (
+		f"{FEX_07}: La factura de exportación {factura} se emitió con {' y '.join(faltan)}, que ya no "
+		f"{'están' if len(faltan) > 1 else 'está'} en los catálogos del MH que trae el conector, y su retorno debe repetir "
+		"los mismos datos. Pide al técnico que actualice el conector."
 	)
 
 

@@ -21,4 +21,4 @@ REGLAS = {
 }
 # Las reglas con que se ajusta cada tipo de venta. Los dos módulos tienen error_original, error_plazo, por_acreditar,
 # error_tope, ORIGINAL_RECHAZADO, SECCION y msg_original_rechazado.
-DE_AJUSTE = {FACTURA: retorno, CREDITO_FISCAL: notas}
+DE_AJUSTE = {FACTURA: retorno, CREDITO_FISCAL: notas, EXPORTACION: retorno}

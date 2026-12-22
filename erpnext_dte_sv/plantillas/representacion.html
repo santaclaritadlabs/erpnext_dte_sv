@@ -17,6 +17,7 @@
 {%- set E = c.emisor -%}
 {%- set clase = "Evento" if c.evento else "Documento Tributario Electrónico" -%}
 {%- set rotulo_tipo = "Tipo de evento" if c.evento else "Tipo de documento" -%}
+{%- set densa = c.extras|length > 2 -%}{# con seguro y flete, los anchos fijos no caben en la carta #}
 {%- set este = "este evento" if c.evento else "este documento" -%}
 {%- set rel = ("Tipo de DTE", "Código de generación del DTE", "Fecha de generación") if c.evento else ("Tipo de documento relacionado", "Número de documento relacionado", "Fecha de generación del documento relacionado") -%}
 {%- if tamano == "Carta" %}
@@ -26,7 +27,7 @@
  <dt>NIT</dt><dd><span class="tn nw">{{ E.nit }}</span>{% if E.nrc %}<span class="par"><span class="lbl2">NRC</span> <span class="tn nw">{{ E.nrc }}</span></span>{% endif %}</dd>
  {%- if not c.evento %}<dt>Actividad económica</dt><dd>{{ E.actividad }}</dd><dt>Dirección</dt><dd>{{ E.direccion }}</dd>
  <dt>Teléfono</dt><dd><span class="tn nw">{{ E.telefono }}</span></dd><dt>Correo electrónico</dt><dd><span class="br">{{ E.correo }}</span></dd>{% endif %}
- <dt>Establecimiento</dt><dd>{{ E.establecimiento }}</dd></dl></div>
+ <dt>Establecimiento</dt><dd>{{ E.establecimiento }}</dd>{% for a, b in E.aduana %}<dt>{{ a }}</dt><dd>{{ b }}</dd>{% endfor %}</dl></div>
  <section class="dte" aria-label="Datos del DTE"><h2>{{ clase }}<span>{{ rotulo_tipo }}: {{ c.tipo }}</span></h2><div class="in">
   <div><div class="lbl">Código de generación</div><div class="mono">{{ c.codigo }}</div></div>
   {% if c.numero_control %}<div><div class="lbl">Número de control</div><div class="mono">{{ c.numero_control }}</div></div>{% endif %}
@@ -43,7 +44,7 @@
  <span><span class="lbl">{{ rotulo_tipo }}:</span> {{ c.tipo }}</span><span></span>
  <span><span class="lbl">Código de generación:</span> <span class="mono">{{ c.codigo }}</span></span><span></span>
  {% if c.numero_control %}<span><span class="lbl">Número de control:</span> <span class="mono">{{ c.numero_control }}</span></span>{% endif %}</div></div>
-<div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn"><colgroup><col style="width:{{ 44 if c.ventas|length == 2 else 30 }}px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px">{% for _ in c.ventas %}<col style="min-width:{{ 80 if loop.last else 63 }}px">{% endfor %}{% for _ in c.extras %}<col style="min-width:66px">{% endfor %}</colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th>{% for x in c.ventas %}<th>{{ x }}</th>{% endfor %}{% for x in c.extras %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody></tbody></table></section></div>
+<div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn{{ ' densa' if densa }}">{% if densa %}<colgroup><col span="3"><col class="ds"></colgroup>{% else %}<colgroup><col style="width:{{ 44 if c.ventas|length == 2 else 30 }}px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px">{% for _ in c.ventas %}<col style="min-width:{{ 80 if loop.last else 63 }}px">{% endfor %}{% for _ in c.extras %}<col style="min-width:66px">{% endfor %}</colgroup>{% endif %}<thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th>{% for x in c.ventas %}<th>{{ x }}</th>{% endfor %}{% for x in c.extras %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody></tbody></table></section></div>
 <table hidden id="t-filas"><tbody>{% for i in c['items'] %}<tr data-n="{{ i.n }}"><td>{{ i.n }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td><span class="cod">{{ i.codigo }}</span> <span class="ds">{{ i.descripcion }}</span>{% if i.codigo_dte %}<div class="dte-linea"><span class="lbl">Código de generación del DTE:</span> <span class="mono">{{ i.codigo_dte }}</span></div>{% endif %}</td><td>{{ i.precio }}</td><td>{{ i.descuento }}</td>{% for x in i.ventas %}<td>{{ x }}</td>{% endfor %}{% for x in i.extras %}<td>{{ x }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
 <div hidden id="t-pie"><div class="bot"><section class="sec">{% if c.condicion %}<h3>Condición de la operación: {{ c.condicion }}</h3>{% endif %}
   {% if c.incoterm %}<p class="letras">Descripción INCOTERMS: {{ c.incoterm }}</p>{% endif %}
@@ -104,6 +105,7 @@ for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])docu
  <div><span class="l">Teléfono:</span> <span class="nw">{{ E.telefono }}</span></div>
  <div><span class="l">Correo electrónico:</span> <span class="br">{{ E.correo }}</span></div>{% endif %}
  <div><span class="l">Establecimiento:</span> {{ E.establecimiento }}</div>
+ {% for a, b in E.aduana %}<div><span class="l">{{ a }}:</span> {{ b }}</div>{% endfor %}
  <hr><div class="h">{{ clase }}<b>{{ rotulo_tipo }}: {{ c.tipo }}</b></div>
  <div class="l">Código de generación</div><div class="mono">{{ c.codigo }}</div>
  {% if c.numero_control %}<div class="l">Número de control</div><div class="mono">{{ c.numero_control }}</div>{% endif %}

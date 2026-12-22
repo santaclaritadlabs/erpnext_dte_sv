@@ -194,11 +194,6 @@ ESTADOS_CON_ERROR = {
 		{"tipo": "18", "condicion": conf.DEBITO},
 		"DTE-NOTA-02: La factura SINV-1 es un retorno, que no se ajusta. Si está mal, invalida ese retorno.",
 	),
-	"exportacion": (
-		{"tipo": conf.EXPORTACION},
-		"DTE-NOTA-02: La factura SINV-1 es una factura de exportación, y esta versión del conector todavía no emite su "
-		"retorno. Documéntalo desde el Sitio de Emisores del MH.",
-	),
 	"otro cliente": (
 		{"mismo_cliente": False},
 		"DTE-NOTA-02: La factura SINV-1 es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura "

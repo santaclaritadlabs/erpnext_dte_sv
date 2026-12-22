@@ -190,7 +190,7 @@ def test_fijos_coinciden_con_el_armado():
 	for regla in tipos.REGLAS.values():
 		assert {"FIJOS", "calcular", "armar"} <= set(dir(regla))
 	assert tipos.REGLAS == {"01": fe, "03": ccf, "05": notas, "06": nde, "11": fex, "18": retorno}
-	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas}
+	assert tipos.DE_AJUSTE == {"01": retorno, "03": notas, "11": retorno}
 
 
 def test_revision_del_iva_aparte():
