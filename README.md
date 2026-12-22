@@ -8,7 +8,15 @@ La documentación técnica se lee en [santaclaritadlabs.github.io/erpnext_dte_sv
 
 ## Estado
 
-Está construida la parte de [app y configuración del emisor](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/app-y-configuracion.html): catálogos del MH, emisor por empresa, establecimientos, puntos de venta, correlativo del número de control y campos agregados a ERPNext. Todavía no firma ni transmite. El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
+**Todavía no está listo para Producción.** Ya están construidas estas partes:
+
+- [App y configuración del emisor](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/app-y-configuracion.html): catálogos del MH, emisor por empresa, establecimientos, puntos de venta y correlativo del número de control.
+- [Firma y autenticación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/firma-y-autenticacion.html) ante el MH.
+- [Factura Electrónica (01)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/factura-punta-a-punta.html): emisión desde la factura de venta y el punto de venta, representación gráfica, entrega por correo y conservación.
+- [Reintentos y contingencia](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/reintentos-y-contingencia.html) cuando el MH no responde.
+- [Invalidación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/invalidacion.html) de la Factura Electrónica.
+
+Los demás tipos de DTE todavía no se emiten. El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
 
 Versiones soportadas: ERPNext y Frappe v16.
 
