@@ -16,7 +16,8 @@ from erpnext_dte_sv import (
 	invalidacion_envio,
 	retencion,
 )
-from erpnext_dte_sv.eventos import documento_del_cliente, valores_propuestos
+from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.personas import propuestas
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
@@ -204,7 +205,7 @@ class TestDocumentoDelCliente(PruebaFactura):
 	def test_una_direccion_en_otro_pais_no_propone(self):
 		c = self.cliente(customer_type="Company").insert()
 		self.assertEqual(c.dte_tipo_documento_identificacion, "36")
-		self.assertIn("advertencia", documento_del_cliente(c.as_json()))
+		self.assertIsNone(propuestas(c.as_json())["advertencia"])
 		direccion = frappe.get_doc(
 			{
 				"doctype": "Address",
@@ -217,14 +218,15 @@ class TestDocumentoDelCliente(PruebaFactura):
 				"links": [{"link_doctype": "Customer", "link_name": c.name}],
 			}
 		).insert()
-		self.assertIsNone(documento_del_cliente(frappe.get_doc("Customer", c.name).as_json())["propuesto"])
+		v = propuestas(frappe.get_doc("Customer", c.name).as_json())
+		self.assertEqual(v["propuestos"], {"dte_tipo_documento_identificacion": None})
 		direccion.delete()
 		c.delete()
 
 	def test_una_sociedad_pasa_a_persona_juridica(self):
 		c = self.cliente().insert()
 		frappe.db.set_value("Customer", c.name, "customer_type", "Partnership")
-		install.personas_del_cliente()
+		install.tipos_de_persona()
 		self.assertEqual(frappe.db.get_value("Customer", c.name, "customer_type"), "Company")
 		self.assertEqual(frappe.get_meta("Customer").get_options("customer_type"), "Company\nIndividual")
 		frappe.get_doc("Customer", c.name).save()

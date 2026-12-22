@@ -55,6 +55,22 @@ def error_nit_de_emisor(nit, tiene_emisor):
 	return error_nit(nit) if nit and tiene_emisor else None
 
 
+QUIEN = {"Customer": "cliente", "Supplier": "proveedor"}
+
+
+def error_tipo_de_persona(doctype, tipo_de_persona):
+	"""Sale antes que el error de Frappe, que nombra los valores en inglés."""
+	if tipo_de_persona in (None, "", PERSONA_JURIDICA, PERSONA_NATURAL):
+		return None
+	return f"El tipo de {QUIEN[doctype]} debe ser Persona natural o Persona jurídica."
+
+
+def tras_un_cambio(actual, *, guardado, propuesto_antes, propuesto):
+	"""El valor de un campo que el conector propone, cuando cambia el dato del que depende la propuesta: el propuesto nuevo
+	si el campo seguía como se propuso; el actual si lo eligió una persona."""
+	return propuesto if actual == guardado == propuesto_antes else actual
+
+
 def tipo_de_documento(tipo_de_persona, nrc, *, en_el_salvador):
 	"""El tipo de documento que el MH espera de una persona (NCT Anexo II, campo 38), para proponerlo: NIT si es jurídica o
 	tiene NRC, DUI si es natural y no lo tiene. None si su dirección está fuera del país: lo elige quien la registra."""

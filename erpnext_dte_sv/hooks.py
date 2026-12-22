@@ -29,8 +29,10 @@ doctype_js = {
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
-	"Customer": "public/js/cliente.js",
+	"Customer": ["public/js/persona.js", "public/js/cliente.js"],
+	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 }
+doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
 
 DOCUMENTO_DE_ORIGEN = {
 	"validate": "erpnext_dte_sv.eventos.validar_documento",
@@ -51,7 +53,11 @@ doc_events = {
 		"before_rename": "erpnext_dte_sv.eventos.antes_de_renombrar_empresa",
 		"after_rename": "erpnext_dte_sv.eventos.al_renombrar_empresa",
 	},
-	"Customer": {"validate": "erpnext_dte_sv.eventos.validar_cliente"},
+	"Customer": {"validate": "erpnext_dte_sv.personas.validar_cliente"},
+	"Supplier": {
+		"validate": "erpnext_dte_sv.personas.validar_proveedor",
+		"on_update": "erpnext_dte_sv.personas.al_guardar_proveedor",
+	},
 	"Holiday List": {"on_update": "erpnext_dte_sv.asuetos.lista_guardada"},
 	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},
 	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},

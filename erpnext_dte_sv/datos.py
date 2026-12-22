@@ -240,22 +240,30 @@ def codigo_de_contraparte(dte):
 	)
 
 
-def cliente_en_el_salvador(cliente):
-	"""Por el país de su dirección principal (ESP-010); si no la eligió, la que ERPNext toma por defecto."""
-	direccion = cliente.get("customer_primary_address") or (
-		not cliente.is_new() and get_default_address("Customer", cliente.name)
+def direccion_en_el_salvador(persona):
+	"""Por el país de la dirección principal de un cliente o un proveedor; si no la eligió, la que ERPNext toma por
+	defecto."""
+	direccion = persona.get(f"{persona.doctype.lower()}_primary_address") or (
+		not persona.is_new() and get_default_address(persona.doctype, persona.name)
 	)
 	return clientes.esta_en_el_salvador(direccion and frappe.db.get_value("Address", direccion, "country"))
 
 
-def persona(cliente):
-	"""Lo que formatos.aviso_tipo_de_documento necesita de un cliente."""
+def tipo_de_persona(persona):
+	"""«Customer Type» o «Supplier Type»."""
+	return persona.get(f"{persona.doctype.lower()}_type")
+
+
+def persona(doc):
+	"""Lo que formatos.aviso_tipo_de_documento necesita de un cliente o de un proveedor. Un proveedor dice en su casilla si
+	está domiciliado; un cliente, en su dirección."""
+	es_proveedor = doc.doctype == "Supplier"
 	return {
-		"nombre": frappe.utils.escape_html(cliente.customer_name),
-		"tipo_de_persona": cliente.customer_type,
-		"nrc": cliente.get("dte_nrc"),
-		"en_el_salvador": cliente_en_el_salvador(cliente),
-		"tipo": cliente.get("dte_tipo_documento_identificacion"),
+		"nombre": frappe.utils.escape_html(doc.get(f"{doc.doctype.lower()}_name")),
+		"tipo_de_persona": tipo_de_persona(doc),
+		"nrc": doc.get("dte_nrc"),
+		"en_el_salvador": bool(doc.get("dte_domiciliado")) if es_proveedor else direccion_en_el_salvador(doc),
+		"tipo": doc.get("dte_tipo_documento_identificacion"),
 	}
 
 

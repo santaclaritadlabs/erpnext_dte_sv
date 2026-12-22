@@ -1,0 +1,133 @@
+"""Hooks del cliente y del proveedor: su tipo de documento, su domicilio y sus advertencias (ESP-010 y ESP-012)."""
+
+import frappe
+from frappe.utils import cint, escape_html, get_link_to_form
+
+from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import clientes, formatos, proveedores
+from erpnext_dte_sv.reglas import configuracion as conf
+
+TIPO_DE_DOCUMENTO = "dte_tipo_documento_identificacion"
+DOMICILIADO, EXCLUIDO = "dte_domiciliado", "dte_sujeto_excluido"
+
+
+def validar_cliente(doc, method=None):
+	_validar_persona(doc)
+	if doc.tax_id and doc.has_value_changed("tax_id"):
+		tipo = doc.get(TIPO_DE_DOCUMENTO)
+		datos.aviso(
+			clientes.aviso_duplicado(
+				tipo, escape_html(doc.tax_id), _clientes_con_el_documento(doc.name, tipo, doc.tax_id)
+			)
+		)
+
+
+def validar_proveedor(doc, method=None):
+	antes = doc.get_doc_before_save()
+	if antes:
+		_seguir(doc, antes, DOMICILIADO, _domicilio_propuesto(antes), _domicilio_propuesto(doc))
+		_seguir(doc, antes, EXCLUIDO, _excluido_propuesto(antes), _excluido_propuesto(doc))
+	if not cint(doc.get(DOMICILIADO)):
+		doc.set(EXCLUIDO, 0)  # el formulario no lo ofrece sin domicilio
+	_validar_persona(doc)
+
+
+def al_guardar_proveedor(doc, method=None):
+	"""La dirección que se escribe en la creación rápida nace después de validar el proveedor: si es de otro país, el
+	proveedor nuevo no queda domiciliado."""
+	if doc.flags.in_insert and not _domicilio_propuesto(doc):
+		doc.db_set({DOMICILIADO: 0, EXCLUIDO: 0}, update_modified=False)
+
+
+def _validar_persona(doc):
+	datos.error(formatos.error_tipo_de_persona(doc.doctype, datos.tipo_de_persona(doc)))
+	propuesto = _documento_propuesto(doc)
+	antes = doc.get_doc_before_save()
+	if not antes:
+		doc.set(TIPO_DE_DOCUMENTO, doc.get(TIPO_DE_DOCUMENTO) or propuesto)
+	# Con el número que ya tiene, el tipo nuevo puede no ser válido: entonces se queda el anterior, con su advertencia.
+	elif not formatos.error_documento_identificacion(propuesto, doc.tax_id):
+		_seguir(doc, antes, TIPO_DE_DOCUMENTO, _documento_propuesto(antes), propuesto)
+	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
+	datos.error(formatos.error_documento_identificacion(doc.get(TIPO_DE_DOCUMENTO), doc.tax_id))
+
+
+def _seguir(doc, antes, campo, propuesto_antes, propuesto):
+	doc.set(
+		campo,
+		formatos.tras_un_cambio(
+			doc.get(campo), guardado=antes.get(campo), propuesto_antes=propuesto_antes, propuesto=propuesto
+		),
+	)
+
+
+def _documento_propuesto(doc):
+	p = datos.persona(doc)
+	return formatos.tipo_de_documento(p["tipo_de_persona"], p["nrc"], en_el_salvador=p["en_el_salvador"])
+
+
+def _domicilio_propuesto(doc):
+	return cint(datos.direccion_en_el_salvador(doc))
+
+
+def _excluido_propuesto(doc):
+	return cint(
+		proveedores.excluido_propuesto(
+			datos.tipo_de_persona(doc), doc.get("dte_nrc"), domiciliado=doc.get(DOMICILIADO)
+		)
+	)
+
+
+@frappe.whitelist()
+def propuestas(doc):
+	"""Para el formulario del cliente o del proveedor, sin guardar: {campo: valor propuesto}, la advertencia del tipo de
+	documento elegido y, en el proveedor, la pregunta por su domicilio."""
+	doc = frappe.get_doc(frappe.parse_json(doc))
+	if doc.doctype not in conf.TIPOS_POR_PERSONA:
+		frappe.throw(f"{doc.doctype} no es un cliente ni un proveedor.")
+	frappe.has_permission(
+		doc.doctype, "create" if doc.is_new() else "read", None if doc.is_new() else doc.name, throw=True
+	)
+	salida = {
+		"propuestos": {TIPO_DE_DOCUMENTO: _documento_propuesto(doc)},
+		"advertencia": formatos.aviso_tipo_de_documento(datos.persona(doc)),
+	}
+	if doc.doctype == "Supplier":
+		salida["propuestos"] |= {DOMICILIADO: _domicilio_propuesto(doc), EXCLUIDO: _excluido_propuesto(doc)}
+		salida["pregunta"] = proveedores.pregunta_domicilio(escape_html(doc.supplier_name or "El proveedor"))
+	return salida
+
+
+def _clientes_con_el_documento(cliente, tipo, numero):
+	"""[(enlace al cliente, deshabilitado)] de los demás clientes, de cualquier empresa, con ese documento."""
+	documento = clientes.documento_comparable(tipo, numero)
+	# La base de datos descarta los demás sin leerlos; la regla decide según el tipo de documento de cada uno.
+	candidatos = frappe.db.sql(
+		"""select name, customer_name, disabled, tax_id, dte_tipo_documento_identificacion as tipo from `tabCustomer`
+		where replace(replace(tax_id, '-', ''), ' ', '') = %s and name != %s order by disabled, name""",
+		(documento.replace("-", ""), cliente),
+		as_dict=True,
+	)
+	return [
+		(get_link_to_form("Customer", c.name, escape_html(c.customer_name)), c.disabled)
+		for c in candidatos
+		if clientes.documento_comparable(c.tipo, c.tax_id) == documento
+	]
+
+
+@frappe.whitelist()
+def tipos_configurados(doctype="Customer"):
+	"""Los tipos de DTE por los que un cliente (los de venta) o un proveedor (los de compra) lleva los datos del MH, entre
+	los que emite algún emisor activo del sitio. Vacío, el formulario no muestra la sección del MH. Sin permiso propio: lo
+	lee quien edita un cliente o un proveedor y solo devuelve códigos de tipo de DTE."""
+	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
+	return frappe.get_all(
+		"Tipo DTE Emisor",
+		filters={
+			"parenttype": "Emisor DTE",
+			"parent": ["in", activos],
+			"tipo_documento": ["in", conf.TIPOS_POR_PERSONA[doctype]],
+		},
+		pluck="tipo_documento",
+		distinct=True,
+	)
