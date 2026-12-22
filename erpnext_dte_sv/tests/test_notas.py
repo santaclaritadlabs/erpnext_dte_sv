@@ -1,4 +1,4 @@
-"""ESP-010: la nota de crédito de punta a punta: la devolución de ERPNext, sus revisiones contra el crédito fiscal, la
+"""ESP-010: las notas de crédito y de débito de punta a punta: el documento de ERPNext, sus revisiones contra el crédito fiscal, la
 espera de su sello, el lote de contingencia, el valor ajustado y la invalidación. El MH se simula."""
 
 import json
@@ -38,7 +38,8 @@ class PruebaNota(PruebaCreditoFiscal):
 	def setUp(self):
 		super().setUp()
 		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.append("tipos_dte", {"tipo_documento": "05"})
+		for tipo in ("05", "06"):
+			em.append("tipos_dte", {"tipo_documento": tipo})
 		em.save()
 
 	def credito_fiscal(self, *, sellado=True, **kw):
@@ -50,6 +51,13 @@ class PruebaNota(PruebaCreditoFiscal):
 	def devolucion(self, si, cantidad=2):
 		nota = make_sales_return(si.name)
 		nota.items[0].qty = -cantidad
+		return nota
+
+	def recargo(self, si, precio=5):
+		"""La nota de débito del botón, con las líneas copiadas cambiadas por un cargo."""
+		nota = notas.nota_de_debito(si.name)
+		nota.items = nota.items[:1]
+		nota.items[0].update({"qty": 1, "rate": precio, "price_list_rate": precio})
 		return nota
 
 	def error_al_validar(self, nota):
@@ -99,10 +107,10 @@ class TestNotaDeCredito(PruebaNota):
 	def test_lo_que_muestra_el_credito_fiscal(self):
 		with mh():
 			si = self.credito_fiscal(sellado=False)
-			self.assertFalse(notas.de_la_factura(SI, si.name)["nota_de_credito"])  # sin sello todavía
+			self.assertEqual(notas.de_la_factura(SI, si.name)["se_ofrecen"], [])  # sin sello todavía
 			emision.emitir(si.dte)
 			antes = notas.de_la_factura(SI, si.name)
-			self.assertEqual((antes["filas"], antes["nota_de_credito"]), ([], True))
+			self.assertEqual((antes["filas"], antes["se_ofrecen"]), ([], ["05", "06"]))
 			nota = self.validar(self.devolucion(si, 10))
 			emision.emitir(nota.dte)
 			v = notas.de_la_factura(SI, si.name)
@@ -112,9 +120,10 @@ class TestNotaDeCredito(PruebaNota):
 				("Nota de crédito electrónica", 226, "Procesado", nota.name),
 			)
 			self.assertTrue(v["con_valor_ajustado"])
-			self.assertFalse(v["nota_de_credito"])  # ya se acreditó todo
+			self.assertEqual(v["se_ofrecen"], ["06"])  # ya se acreditó todo
 			self.assertEqual(ajustado(si), 0)
-			self.assertIsNone(notas.de_la_factura(SI, nota.name))
+			de_la_nota = notas.de_la_factura(SI, nota.name)
+			self.assertEqual((de_la_nota["con_valor_ajustado"], de_la_nota["se_ofrecen"]), (False, []))
 			de_consumidor = self.validada()
 			self.assertIsNone(notas.de_la_factura(SI, de_consumidor.name))
 
@@ -166,12 +175,13 @@ class TestCuandoNoSeEmite(PruebaNota):
 		with mh():
 			si = self.credito_fiscal()
 		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.tipos_dte = [t for t in em.tipos_dte if t.tipo_documento != "05"]
+		em.tipos_dte = [t for t in em.tipos_dte if t.tipo_documento not in ("05", "06")]
 		em.save()
 		frappe.db.commit()
 		self.assertIn("no emite notas de crédito", self.error_al_validar(self.devolucion(si)))
+		self.assertIn("no emite notas de débito", self.error_al_validar(self.recargo(si)))
 		v = notas.de_la_factura(SI, si.name)
-		self.assertEqual((v["con_valor_ajustado"], v["nota_de_credito"]), (False, False))
+		self.assertEqual((v["con_valor_ajustado"], v["se_ofrecen"]), (False, []))
 
 	def test_fuera_de_plazo(self):
 		with mh():
@@ -211,6 +221,101 @@ class TestCuandoNoSeEmite(PruebaNota):
 		]
 		self.assertEqual([r["tributos"][0]["valor"] for r in resumenes], [13.05, 13.04])
 		self.assertEqual(ajustado(si), 0)
+
+
+class TestNotaDeDebito(PruebaNota):
+	def test_recargo_sobre_un_credito_fiscal_con_retencion(self):
+		self.cuenta("cuenta_iva_retenido", "Asset")
+		frappe.db.set_value("Customer", CLIENTE, "dte_gran_contribuyente", 1)
+		with mh() as simulador:
+			si = self.credito_fiscal()
+			saldo = frappe.db.get_value(SI, si.name, "outstanding_amount")
+			nota = self.validar(self.recargo(si, 4.48))
+			emision.emitir(nota.dte)
+			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[1]["documento"]))
+			entrega.generar_y_entregar(nota.dte)
+		self.assertEqual((nota.dte_tipo_dte, nota.grand_total, nota.is_debit_note), ("06", 5.02, 1))
+		self.assertEqual((simulador.recibidos[1]["tipoDte"], simulador.recibidos[1]["version"]), ("06", 4))
+		self.assertEqual(firmado["documentoRelacionado"][0]["numeroDocumento"], si.dte)
+		self.assertEqual((firmado["resumen"]["ivaRete"], firmado["resumen"]["totalPagar"]), (0.04, 5.02))
+		dte = frappe.get_doc("DTE", nota.dte)
+		self.assertEqual((dte.estado, dte.documento_original), ("Procesado", si.dte))
+		self.assertTrue(dte.numero_control.startswith("DTE-06-M001P001-"))
+		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertEqual(ajustado(si), 231.06)
+		# La nota es una cuenta por cobrar propia: el saldo de la factura original no cambia.
+		self.assertEqual(frappe.db.get_value(SI, si.name, "outstanding_amount"), saldo)
+
+	def test_la_nota_del_boton_copia_la_factura_sin_su_descuento_ni_sus_pagos(self):
+		with mh():
+			si = self.borrador()
+			si.apply_discount_on, si.discount_amount = "Grand Total", 22.6
+			si = self.validar(si)
+		nota = notas.nota_de_debito(si.name)
+		self.assertEqual((nota.is_debit_note, nota.return_against, nota.customer), (1, si.name, CLIENTE))
+		self.assertEqual([(i.qty, i.rate) for i in nota.items], [(i.qty, i.rate) for i in si.items])
+		self.assertEqual((nota.discount_amount, nota.update_stock, nota.dte), (0, 0, None))
+		self.assertEqual(
+			getdate(nota.due_date), getdate(si.due_date)
+		)  # los mismos días de crédito, desde hoy
+		v = valores_propuestos(
+			doctype=SI, company=EMPRESA, customer=CLIENTE, is_debit_note=1, return_against=si.name
+		)
+		self.assertEqual((v["tipo_fijo"], v["habilitados"], v["dte_tipo_dte"]), (True, ["06"], "06"))
+
+	def test_una_nota_de_debito_no_tiene_tope(self):
+		with mh():
+			si = self.credito_fiscal()
+			self.validar(self.recargo(si, 500))
+		self.assertEqual(ajustado(si), 791)
+
+	def test_una_factura_no_admite_nota_de_debito(self):
+		with mh():
+			de_consumidor = self.validada()
+			emision.emitir(de_consumidor.dte)
+			self.assertIn("DTE-NOTA-01", self.error_al_validar(self.recargo(de_consumidor)))
+
+	def test_solo_ajusta_un_credito_fiscal_del_mismo_cliente(self):
+		with mh():
+			si = self.credito_fiscal()
+			nota = self.validar(self.recargo(si))
+			emision.emitir(nota.dte)
+			self.assertIn(f"La factura {nota.name} es una nota", self.error_al_validar(self.recargo(nota)))
+			self.assertIn(
+				f"La factura {nota.name} es una nota", self.error_al_validar(self.devolucion(nota, 1))
+			)
+			ajena = self.recargo(si)
+			ajena.customer = "_Test Customer 1"
+			ajena.customer_address = ajena.shipping_address_name = None
+			ajena.contact_person = None
+			self.assertIn("es de otro cliente", self.error_al_validar(ajena))
+			sin_original = self.recargo(si)
+			sin_original.return_against = None
+			self.assertIn(
+				"Esta nota de débito no dice a qué factura corresponde", self.error_al_validar(sin_original)
+			)
+
+	def test_se_invalida_con_otra_nota_que_la_reemplaza(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.credito_fiscal()
+			nota = self.validar(self.recargo(si))
+			emision.emitir(nota.dte)
+			self.assertEqual(invalidacion.datos_del_cuadro(nota.dte)["con_reemplazo"], ["1"])
+			r = invalidacion.invalidar(
+				nota.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
+			)
+			nueva = frappe.get_doc(SI, r["factura_reemplazo"])
+			self.assertEqual((nueva.is_debit_note, nueva.return_against), (1, si.name))
+			nueva.items[0].rate = 6
+			nueva.submit()
+			frappe.db.commit()
+			nueva.reload()
+			emision.emitir(nueva.dte)
+			invalidacion_envio.transmitir(r["evento"])
+			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+		self.assertEqual(evento["documento"]["codigoGeneracionR"], nueva.dte)
+		self.assertEqual((estado(nota.dte), estado(nueva.dte)), ("Invalidado", "Procesado"))
+		self.assertEqual(ajustado(si), 232.78)  # 226.00 más los 6.78 de la nota nueva
 
 
 class TestEsperaDelSello(PruebaNota):
@@ -300,7 +405,10 @@ class TestInvalidarUnaNota(PruebaNota):
 			si = self.credito_fiscal()
 		frappe.db.set_value("DTE", si.dte, "invalidar_hasta", add_to_date(None, days=-1))
 		texto = invalidacion.de_la_factura(SI, si.name)["por_que_no"]
-		self.assertIn("Todavía puedes ajustarlo con una nota de crédito, hasta el", texto)
+		self.assertIn(
+			"Todavía puedes ajustarlo con una nota de crédito electrónica o una nota de débito electrónica, hasta el",
+			texto,
+		)
 
 
 class TestValorAjustado(PruebaNota):

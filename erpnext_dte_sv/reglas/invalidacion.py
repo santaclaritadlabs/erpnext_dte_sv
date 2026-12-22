@@ -7,7 +7,15 @@ import datetime
 
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTAS, plural
+from erpnext_dte_sv.reglas.configuracion import (
+	CREDITO_FISCAL,
+	FACTURA,
+	NOMBRES,
+	NOTA_CREDITO,
+	NOTA_DEBITO,
+	NOTAS,
+	plural,
+)
 from erpnext_dte_sv.reglas.contingencia import error_responsable
 from erpnext_dte_sv.reglas.documento import receptor_con_documento
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
@@ -37,6 +45,7 @@ REGLAS = {
 	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
+	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
 }
 TIPOS = tuple(REGLAS)
 # Lo que el cuadro explica junto a los motivos de cada tipo.
@@ -52,6 +61,8 @@ AYUDA_DE_MOTIVOS = {
 	"crédito o Nota de débito.",
 	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
 	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
+	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
+	"de débito correcta. 2: el cargo no correspondía; no hay nota que la reemplace.",
 }
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
@@ -116,8 +127,8 @@ def plazos(tipo, fec_emi, sello, actividad):
 
 def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
-	estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), nota_hasta (hasta cuándo se ajusta con una
-	nota, si se puede), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
+	estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
+	se ajusta, hasta cuándo) o None), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
@@ -132,7 +143,7 @@ def por_que_no(c):
 	if c["en_curso"]:
 		return msg_inv_01(EN_CURSO)
 	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
-		return msg_inv_03(c["invalidar_hasta"], c.get("nota_hasta"))
+		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
 	if c["devolucion"]:
 		return msg_inv_01(
 			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
@@ -542,12 +553,14 @@ def msg_inv_02(texto):
 	return f"DTE-INV-02: {texto}"
 
 
-def msg_inv_03(hasta, nota_hasta=None):
-	"""nota_hasta: último día para ajustarlo con una nota de crédito, la alternativa que sigue abierta (RF-122)."""
+def msg_inv_03(hasta, ajuste=None):
+	"""ajuste: (los tipos de nota, el último día) con que todavía se ajusta, la alternativa que sigue abierta (RF-122)."""
 	vencido = f"DTE-INV-03: El plazo para invalidar este DTE venció el {hasta:%d/%m/%Y}."
-	if not nota_hasta:
+	if not ajuste:
 		return vencido
-	return f"{vencido} Todavía puedes ajustarlo con una nota de crédito, hasta el {nota_hasta:%d/%m/%Y}."
+	tipos, limite = ajuste
+	notas = " o ".join(f"una {NOMBRES[t].lower()}" for t in tipos)
+	return f"{vencido} Todavía puedes ajustarlo con {notas}, hasta el {limite:%d/%m/%Y}."
 
 
 def msg_inv_04(numero, motivo, hasta, *, medicamentos=False):

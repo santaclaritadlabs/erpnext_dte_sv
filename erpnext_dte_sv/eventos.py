@@ -192,6 +192,7 @@ def valores_propuestos(
 	posting_date=None,
 	due_date=None,
 	is_return=0,
+	is_debit_note=0,
 	is_consolidated=0,
 	return_against=None,
 	punto_de_venta=None,
@@ -203,6 +204,7 @@ def valores_propuestos(
 		doctype=doctype,
 		company=company,
 		is_return=cint(is_return),
+		is_debit_note=cint(is_debit_note),
 		is_consolidated=cint(is_consolidated),
 		return_against=return_against,
 	)
@@ -212,7 +214,7 @@ def valores_propuestos(
 	propuestos = _propuestos(
 		habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta
 	)
-	return {"aplica": True, "tipo_fijo": condicion == conf.DEVOLUCION, **propuestos, **_del_original(doc)}
+	return {"aplica": True, "tipo_fijo": condicion != conf.VENTA, **propuestos, **_del_original(doc)}
 
 
 def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None):
@@ -242,11 +244,13 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 
 
 def _del_original(doc):
-	"""El tipo de DTE y la condición de la operación de una devolución, que fija su factura original. Vacío en una venta."""
-	if datos.condicion(doc) != conf.DEVOLUCION:
+	"""El tipo de DTE y la condición de la operación de una devolución o de una nota de débito, que fija su factura
+	original. Vacío en una venta."""
+	condicion = datos.condicion(doc)
+	if condicion == conf.VENTA:
 		return {}
 	return {
-		"dte_tipo_dte": factura.AJUSTE[datos.tipo_del_original(doc)],
+		"dte_tipo_dte": factura.AJUSTE[datos.tipo_del_original(doc), condicion],
 		"dte_condicion_operacion": frappe.db.get_value(
 			doc.doctype, doc.return_against, "dte_condicion_operacion"
 		),
@@ -355,14 +359,14 @@ def tope_de_items(pos_profile):
 
 
 def antes_de_validar_documento(doc, method=None):
-	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución y los cuatro
-	campos obligatorios."""
+	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución o de una nota de
+	débito, y los cuatro campos obligatorios."""
 	if not datos.sujeta(doc):
 		return
-	if datos.condicion(doc) == conf.DEVOLUCION:
-		notas.revisar_original(doc)
-	else:
+	if datos.condicion(doc) == conf.VENTA:
 		_revisar_caja(doc)
+	else:
+		notas.revisar_original(doc)
 	if not datos.aplica(doc):
 		return
 	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))

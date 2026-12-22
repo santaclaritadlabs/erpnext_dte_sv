@@ -77,6 +77,12 @@ ARCHIVOS_APP = (
 		conf.VERSIONES[conf.NOTA_CREDITO],
 		"esquemas/fe-nc-v4.json",
 	),
+	(
+		"Esquema de la Nota de Débito",
+		"fe-nd-v4.json",
+		conf.VERSIONES[conf.NOTA_DEBITO],
+		"esquemas/fe-nd-v4.json",
+	),
 	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"),
 	(
 		"Esquema del Evento de Contingencia",

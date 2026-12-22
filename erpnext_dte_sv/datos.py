@@ -266,7 +266,9 @@ def nombre_de_contraparte(doc):
 
 def condicion(doc):
 	return factura.condicion(
-		es_devolucion=doc.get("is_return"), sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE)
+		es_devolucion=doc.get("is_return"),
+		es_nota_de_debito=doc.get("is_debit_note"),
+		sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
 
@@ -277,8 +279,8 @@ def tipo_del_original(doc):
 
 
 def habilitados(doc):
-	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una devolución, el DTE de su
-	factura original."""
+	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una devolución o una nota de débito, el
+	DTE de su factura original."""
 	condicion_, original = condicion(doc), tipo_del_original(doc)
 	return [
 		tipo
