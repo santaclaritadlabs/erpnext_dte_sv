@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: nota de remisión · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-013</p>
+<h1>Nota de remisión</h1>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Va junto con la corrección de ESP-009 de la factura de reemplazo, que «Corregir NRE» usa, y con la regla de dos DTE en un mismo documento de ESP-012. Se apoya en ESP-005 a ESP-010: <a href="app-y-configuracion.html">app y configuración</a>, <a href="firma-y-autenticacion.html">firma y autenticación</a>, <a href="factura-punta-a-punta.html">factura de punta a punta</a>, <a href="reintentos-y-contingencia.html">reintentos y contingencia</a>, <a href="invalidacion.html">invalidación</a> y el crédito fiscal, las notas y el retorno (ESP-010), que trae los días hábiles. Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">La Nota de Remisión Electrónica (NRE) documenta que la empresa saca bienes de su bodega y los entrega o los traslada sin que la venta esté facturada todavía, o después de facturarla. Ejemplos: una ferretería entrega hoy 40 bolsas de cemento y factura el viernes; una distribuidora deja mercadería en consignación en una tienda; una empresa entrega lo que ya facturó la semana pasada. La NRE no es una venta: no lleva pagos ni da crédito fiscal. Lo que cambia es que la factura (FE, CCFE o FEXE) que se emite después <em>relaciona</em> las NRE de esa entrega, y que la NRE puede relacionar la factura que ya existía.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-011, RF-016, RF-022, RF-032, RF-040, RF-041, RF-042, RF-101, RF-121, RF-122, RF-123, RF-136, RF-175, RNF-090 a RNF-098.</dd>
+<dt>Se basa en</dt><dd>ESP-005 (Emisor DTE, tipos habilitados y documento de origen, correlativo único, establecimiento y punto de venta por usuario), ESP-006, ESP-007 (sección «Facturación electrónica (MH)», trabajo de emisión, archivos, bitácora, representación gráfica, entrega), ESP-008, ESP-009, ESP-010 (días hábiles y CCFE) y ESP-011 (FEXE).</dd>
+<dt>Fuentes del MH</dt><dd>NCT 4, 9 (cuadro 7), 13.1 (cuadro 6) y Anexo II (campos de la NRE: receptor, «Bienes remitidos a título de», documentos relacionados; regla de no mezclar tipos de documento relacionado); MF V, VII (invalidación de la NRE y de una factura que relaciona NRE), VIII (contingencia), XII (otros tributos por ítem), XV (sección de documentos relacionados) y XXIV (50 NRE de prueba); esquema <code>fe-nr-v4.json</code>; Catálogos v1.1: CAT-002, CAT-007, CAT-011, CAT-014, CAT-015, CAT-022, CAT-025.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Corridas el 20/12/2026, de 09:34 a 09:50 (hora de El Salvador). PMH-65 a PMH-71 concluidas; resultados en <a href="#verificar">Lo que se verifica en el MH</a>.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16. La Delivery Note de v16 trae «Is Return» (<code>is_return</code>), «Return Against Delivery Note», el enlace por línea a la factura (<code>against_sales_invoice</code>) y a la orden de venta; la línea de la Sales Invoice trae el enlace a la entrega (<code>delivery_note</code>). Una Sales Invoice con «Update Stock» marcado descarga el inventario sin Delivery Note.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: en el ambiente de pruebas se sellan una NRE antes de la factura, la factura que la relaciona, una NRE después de una factura, un traslado entre establecimientos y un envío a consignación; una NRE se corrige con «Corregir NRE» y otra se invalida dentro de su plazo.</dd>
+<dt>Fuentes de ley</dt><dd>Código Tributario, texto consolidado oficial: arts. 10, 108, 109, 112, 142, 239 y 262-A. Ley del IVA, art. 8 (texto publicado por el MH).</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte o no se hace</th></tr></thead>
+<tbody>
+<tr><td>NRE (04) desde una Delivery Note validada, con el título al que se remiten los bienes (CAT-025: depósito, propiedad, consignación, traslado, otros).</td><td>NRE desde una devolución de entrega (<code>is_return</code>): la devuelve quien recibió los bienes, no la empresa.</td></tr>
+<tr><td>Relacionar automáticamente las NRE de las entregas en la FE, el CCFE o la FEXE que las factura (RF-041), con el plazo del período más tres días.</td><td>Relacionar NRE en notas de crédito o débito: el esquema no lo permite.</td></tr>
+<tr><td>NRE que relaciona una factura ya sellada, cuando la entrega se hace después de facturar (RF-042).</td><td>—</td></tr>
+<tr><td>Traslado de bienes entre establecimientos propios desde una Stock Entry de tipo «Material Transfer» (D3).</td><td>Traslados dentro del mismo establecimiento: no salen bienes del local.</td></tr>
+<tr><td>Envío en consignación o en depósito desde una Stock Entry a un almacén marcado con el cliente, y la venta liquidada con el CLE del consignatario, que no emite DTE (D5).</td><td>Relacionar la NRE de consignación en la factura de la venta posterior (D5).</td></tr>
+<tr><td>«Corregir NRE»: una NRE nueva desde la misma entrega y la vieja invalidada, sin cancelar la entrega (D4).</td><td>Subir cantidades en una NRE sellada: va en una entrega adicional.</td></tr>
+<tr><td>Invalidar la NRE con su plazo; emitir la NRE en contingencia.</td><td>NRE con venta por cuenta de terceros: va con las liquidaciones (ESP-014).</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>Ejemplo: el lunes 04/01/2027 Ferretería Central entrega a «Constructora Los Pinos, S.A. de C.V.» 40 bolsas de cemento a $9.00 más IVA. La Delivery Note, con «Bienes remitidos a título de» = «Propiedad», da una NRE sellada que viaja con el camión. El viernes 08/01 la persona crea la factura desde esa entrega; el CCFE lleva la NRE en «Documentos relacionados» y cada línea dice de qué NRE sale. Si el viernes fuera 04/02, el CCFE ya no podría relacionar la NRE de enero (el plazo vence el 03/02) y el conector avisaría antes de validar. Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. Delivery Note validada"] --> B{"2. ¿Ya hay factura de esa entrega?"}
+  B -- "No" --> C["3. NRE sin documento relacionado"]
+  B -- "Sí, sellada" --> D["4. NRE que relaciona la FE, el CCFE o la FEXE"]
+  C --> E["5. La factura de esa entrega relaciona la NRE (mismo mes o 3 días después)"]
+  F["Stock Entry: traslado a otro establecimiento"] --> G["6. NRE de traslado"]
+  C --> H["7. «Invalidar DTE»"]
+  D --> H
+  G --> H
+  I["Stock Entry: envío a un almacén de consignación"] --> J["8. NRE de consignación"]
+  A --> K["9. «Corregir NRE»: NRE nueva, la vieja invalidada"]
+  click J "#consignacion"
+  click K "#corregir"
+  click C "#nre"
+  click D "#despues"
+  click E "#factura"
+  click G "#traslado"
+  click H "#invalidar"
+</pre>
+
+<h2 id="orden">Orden de construcción</h2>
+<ol>
+<li><strong>NRE desde la Delivery Note</strong>, con su invalidación y su contingencia.</li>
+<li><strong>Documentos relacionados en la factura</strong>: FE, CCFE y FEXE relacionan las NRE de sus entregas, con el plazo.</li>
+<li><strong>NRE después de la factura</strong>: la NRE relaciona la factura sellada.</li>
+<li><strong>Traslado entre establecimientos</strong> desde la Stock Entry (D3; PMH-69 confirmó que el MH lo acepta).</li>
+<li><strong>«Corregir NRE»</strong> (D4). Necesita la regla de <a href="sujeto-excluido-y-retencion.html#dos-dte">dos DTE en un mismo documento</a> de ESP-012 y los campos de transporte y dirección editables después de validar.</li>
+<li><strong>Consignación y depósito</strong> (D5): campos del almacén, NRE desde la Stock Entry al almacén del cliente, campo «Operación» y «CLE recibido» en la factura, DTE-NRE-07.</li>
+</ol>
+
+<h2 id="origen">De qué documento sale</h2>
+<table>
+<thead><tr><th>Documento de ERPNext</th><th>Condición</th><th>DTE que sale</th></tr></thead>
+<tbody>
+<tr><td>Delivery Note normal</td><td>NRE habilitada en el Emisor DTE (el conector fija que sale de la Delivery Note), y la entrega no es de un cliente interno de la misma empresa.</td><td>NRE (04)</td></tr>
+<tr><td>Delivery Note con «Is Return»</td><td>Siempre.</td><td>Ninguno. La sección del conector no se muestra.</td></tr>
+<tr><td>Stock Entry «Material Transfer»</td><td>El almacén de origen y el de destino pertenecen a establecimientos distintos de la misma empresa (D3).</td><td>NRE (04) con título «Traslado»</td></tr>
+<tr><td>Stock Entry «Material Transfer» a un almacén de consignación o depósito (D5)</td><td>El almacén de destino tiene marcado un cliente y un título, «Consignación» o «Depósito».</td><td>NRE (04) con ese título y ese cliente como receptor</td></tr>
+<tr><td>Sales Invoice con «Update Stock»</td><td>Siempre.</td><td>La factura, como en ESP-007, ESP-010 u ESP-011. No hay NRE: los bienes salen con la factura.</td></tr>
+</tbody>
+</table>
+<p><strong>Una NRE por entrega.</strong> Cada Delivery Note validada da una NRE; si la persona quiere una NRE por camión, hace una entrega por camión. El conector no junta ni parte entregas.</p>
+<p><strong>Fecha.</strong> Como la factura (ESP-007), la fecha de contabilización de la Delivery Note debe ser hoy: la NRE se genera cuando salen los bienes.</p>
+
+<h2 id="nre">La NRE</h2>
+<table>
+<thead><tr><th>Dato de la NRE</th><th>De dónde sale</th></tr></thead>
+<tbody>
+<tr><td>Emisor y establecimiento</td><td>Como la factura (ESP-007), del establecimiento y punto de venta del usuario.</td></tr>
+<tr><td>Receptor</td><td>El cliente de la entrega. Pide tipo y número de documento, nombre, actividad económica y su descripción, como el CCFE (ESP-010); el NRC si lo tiene. La dirección es opcional en el esquema, pero el conector la manda si el cliente tiene la dirección de entrega con departamento, municipio y distrito. Falta un dato obligatorio: DTE-NRE-01. Un cliente sin actividad económica, por ejemplo un consumidor final, lleva en su ficha uno de los códigos de CAT-019 para quien no tiene actividad: 10001 «Empleados», 10003 «Estudiante» o 10005 «Otros»; el conector no lo inventa. El MH acepta la NRE a una persona con DUI, sin NRC y con 10005 «Otros» (PMH-96).</td></tr>
+<tr><td>Bienes remitidos a título de (CAT-025)</td><td>Campo nuevo en la Delivery Note: «Propiedad» por defecto (la venta normal) u «Otros». «Consignación» y «Depósito» salen solo de la Stock Entry a un almacén de consignación (D5), y «Traslado» solo de la Stock Entry entre establecimientos.</td></tr>
+<tr><td>Líneas</td><td>Las de la entrega: tipo de ítem, cantidad, unidad, precio sin IVA, descuento y si la línea es gravada, exenta o no sujeta, con las reglas del CCFE (ESP-010). Hasta 2,000 líneas.</td></tr>
+<tr><td>Tributos</td><td>Como el CCFE: código 20 en los tributos de cada línea gravada y el IVA en el resumen, sumado al monto total de la operación (PMH-65: sin el código en la línea, 003; monto total sin IVA, 020). Otros tributos por ítem (MF XII) como líneas de tipo 4, igual que en el CCFE. Una entrega a título distinto de «Propiedad» puede no llevar precio: el esquema acepta precio 0.00 y la NRE sale con montos en cero y sin tributos (PMH-67, sellada).</td></tr>
+<tr><td>Resumen</td><td>Totales, descuentos y monto total de la operación. Sin condición ni pagos: la NRE no cobra.</td></tr>
+<tr><td>Documentos relacionados</td><td>Nulo, salvo la <a href="#despues">NRE después de la factura</a>.</td></tr>
+<tr><td>Apéndice: transporte</td><td>Los campos que ERPNext ya tiene en la Delivery Note, sección «Transporter Info»: «Transporter Name» (<code>transporter_name</code>), «Vehicle No» (<code>vehicle_no</code>) y «Driver Name» (<code>driver_name</code>). Cada uno que tenga dato va como una fila del apéndice: «Transportista», «Placa» y «Conductor». Sin ninguno, el apéndice va nulo (D1).</td></tr>
+</tbody>
+</table>
+<p><strong>Una NRE por entrega (D1).</strong> La nota de remisión ampara los bienes que salen en un despacho, así que cada Delivery Note da su NRE. El esquema de la NRE no tiene sección de transporte (solo la FEXE la tiene, MF XVI), y por eso cada vehículo lleva su propia nota:</p>
+<ul>
+<li><strong>Un camión con pedidos de varios clientes</strong> (una ruta): una entrega por cliente, cada una con su NRE. Las tres notas viajan en el mismo camión.</li>
+<li><strong>Una carga de un cliente en varios camiones:</strong> una entrega por camión. Ejemplo: 600 bolsas de cemento en dos camiones son dos Delivery Note de 300, cada una con su placa y su NRE. La factura puede después juntar las dos entregas.</li>
+<li><strong>Un camión con un solo pedido:</strong> una entrega, una NRE.</li>
+</ul>
+<p>La Delivery Note de ERPNext suele salir de una orden de venta con los precios ya puestos. Si la empresa no quiere precios en la entrega, deja la Delivery Note en cero y la NRE sale en cero.</p>
+
+<h2 id="factura">La factura relaciona las NRE de sus entregas</h2>
+<p>Cuando una Sales Invoice se crea desde una o varias Delivery Note («Get Items From» → «Delivery Note»), cada línea guarda su entrega. Al validar la factura, el conector arma la sección «Documentos relacionados» de la FE, el CCFE o la FEXE con la NRE de cada entrega, y pone en cada línea del cuerpo el código de generación de su NRE (MF XV). Nadie escribe estos datos.</p>
+<table>
+<thead><tr><th>Regla</th><th>Qué hace el conector</th><th>Fuente</th></tr></thead>
+<tbody>
+<tr><td>Hasta 50 documentos relacionados, todos del mismo tipo.</td><td>Más de 50 entregas en una factura: DTE-NRE-02. Una factura no mezcla NRE con liquidaciones.</td><td>Anexo II; MF V</td></tr>
+<tr><td>La factura se genera en el mismo período tributario (mes) de la NRE o, a más tardar, dentro de los tres días siguientes.</td><td>Cuenta tres días hábiles desde el fin del mes de la NRE más antigua, con la lista de asuetos del Emisor DTE (ESP-010, días hábiles) (D2). Dos días hábiles antes del límite avisa de las entregas con NRE que aún no tienen factura (DTE-NRE-06). Si la fecha de la factura pasa el límite, advierte y pide confirmar (DTE-NRE-03), y la factura se emite: no emitirla es peor (Código Tributario, art. 239 a), y el MH la sella con observación (PMH-70).</td><td>RF-022, RF-032, RF-101</td></tr>
+<tr><td>La NRE relacionada debe tener sello antes de que salga la factura.</td><td>La factura espera en Pendiente con el motivo «Esperando el sello de la nota de remisión», como el retorno de ESP-010 espera el sello del original.</td><td>RF-011</td></tr>
+<tr><td>Una entrega sin NRE vigente (por ejemplo, de antes del conector) no se relaciona. Una entrega cuya NRE se invalidó está cancelada y ERPNext no la deja facturar; si se corrigió con «Corregir NRE», se relaciona su NRE vigente (D4).</td><td>Esa línea sale sin número de documento; el borrador lo advierte y pide confirmar (D4); el resto de líneas sí lo llevan.</td><td>—</td></tr>
+<tr><td>Una FEXE solo relaciona NRE.</td><td>Ya es así: la FEXE no relaciona otro tipo (ESP-011).</td><td>RF-101</td></tr>
+</tbody>
+</table>
+<p><strong>Ejemplo del plazo.</strong> Una NRE del viernes 05/03/2027 se puede relacionar en una factura hasta el lunes 05/04/2027: el mes termina el miércoles 31, y los tres días hábiles son jueves 1, viernes 2 y lunes 5 de abril, si la lista de asuetos no marca ninguno. Una NRE del 31/03/2027 tiene el mismo límite, porque se cuenta desde el fin del mes, no desde la entrega. El aviso DTE-NRE-06 sale el jueves 01/04/2027 por cada entrega de marzo con NRE que aún no tiene factura.</p>
+
+<h2 id="despues">NRE después de la factura</h2>
+<p>Cuando la factura se valida primero (sin «Update Stock») y la entrega se hace después, la Delivery Note se crea desde la factura y sus líneas guardan esa factura. La NRE relaciona entonces la FE, el CCFE o la FEXE en «Documentos relacionados» (RF-042, MF VII: la NRE relaciona F, CCF o FEX). Si la factura todavía no tiene sello, la NRE espera en Pendiente con el motivo «Esperando el sello de la factura». Una entrega que junta líneas de facturas de tipos distintos no se puede relacionar en una sola NRE: DTE-NRE-04.</p>
+
+<h2 id="traslado">Traslado entre establecimientos</h2>
+<p>El Código Tributario (art. 109, último inciso) pide nota de remisión también en los traslados que no son una venta (D3). Ejemplo: Ferretería Central manda 200 bolsas de cemento de su bodega de Soyapango (establecimiento M001) a su sala de ventas de Santa Ana (M002). La Stock Entry «Material Transfer» de un almacén al otro da una NRE con título «Traslado», receptor la misma empresa con la dirección del establecimiento de destino, y las líneas al costo de valoración que trae la Stock Entry.</p>
+<ul>
+<li>Cada <strong>Establecimiento DTE</strong> gana la tabla «Almacenes de este establecimiento» (Link a Warehouse). El conector sabe así de qué establecimiento sale y a cuál llega cada traslado.</li>
+<li>Si los dos almacenes son del mismo establecimiento, la Stock Entry no da NRE. Si alguno no está en ninguna tabla, no se valida (DTE-NRE-05), para que ningún traslado salga sin su nota.</li>
+<li>El receptor es la propia empresa, con su NIT, NRC y nombre. El MH lo acepta en la NRE (PMH-69), aunque lo rechaza en el CCFE (003, ESP-010).</li>
+</ul>
+<p><strong>Cómo se configura en ERPNext</strong>, una vez, por el técnico con quien maneja el inventario:</p>
+<ol>
+<li>En ERPNext, cada local tiene sus almacenes (Stock › Warehouse). Ejemplo: «Bodega Soyapango - FC» y «Sala Santa Ana - FC». Muchas empresas ya los tienen así.</li>
+<li>En cada Establecimiento DTE, la tabla «Almacenes de este establecimiento» lista los almacenes de ese local: M001 lleva «Bodega Soyapango - FC» y M002, «Sala Santa Ana - FC».</li>
+<li>Para trasladar, quien maneja el inventario hace lo de siempre: una Stock Entry de tipo «Material Transfer» de un almacén al otro. Al validarla, sale la NRE.</li>
+<li>Si la empresa usa un almacén de tránsito (en ERPNext, un Warehouse de tipo «Transit», con «Add to Transit» en la Stock Entry), ese almacén se lista en el establecimiento de destino. Así la NRE sale al despachar, cuando los bienes empiezan a circular, y la recepción en destino ya no da otra NRE, porque es entre almacenes del mismo establecimiento.</li>
+</ol>
+
+<h2 id="consignacion">Consignación y depósito</h2>
+<p> Si los bienes van «en consignación» o «en depósito», siguen siendo de la empresa. Pero la Delivery Note de ERPNext los saca del inventario y registra su costo como si se hubieran vendido. Lo usual en ERPNext es tenerlos en un almacén propio, por ejemplo «Consignación Constructora Los Pinos - FC», y facturar cuando el cliente los vende. Por eso salen de un traslado a un almacén del cliente:</p>
+<ul>
+<li><strong>Warehouse</strong> gana dos campos del conector: «Cliente en consignación o depósito» (Link a Customer) y «Título» («Consignación» o «Depósito»). Los llena una vez quien maneja el inventario, al crear el almacén del cliente.</li>
+<li>La <strong>Stock Entry «Material Transfer»</strong> desde un almacén de un establecimiento hacia ese almacén da una NRE con el título del almacén y el cliente como receptor. Ejemplo: 100 bolsas de cemento de la bodega de Soyapango a «Consignación Constructora Los Pinos - FC». Los valores salen igual que en el traslado: al costo de valoración que trae la Stock Entry (PMH-67 mostró que el MH también acepta la NRE en 0.00). DTE-NRE-05 cambia: el almacén de origen debe ser de un establecimiento, y el de destino debe ser de un establecimiento o tener un cliente marcado.</li>
+<li>Cuando el cliente vende, la empresa factura con una Sales Invoice con «Update Stock» desde ese almacén, o con una Delivery Note «Propiedad» desde ese almacén y la factura después. Para estas NRE no corren los tres días ni el aviso DTE-NRE-06, porque los bienes no se vendieron al salir. Esa factura <strong>no relaciona</strong> la NRE de consignación: el Código Tributario, art. 109, pide la referencia cuando se entrega una venta y se factura después, y para la consignación solo pide emitir la nota. Además una factura puede vender bienes de varios envíos. La duda va en la consulta escrita al MH.</li>
+<li>Si los bienes vuelven del cliente, la Stock Entry de regreso no da NRE, como las devoluciones.</li>
+<li>La Delivery Note no ofrece «Consignación» ni «Depósito»: solo «Propiedad» y «Otros».</li>
+</ul>
+<p><strong>Fuentes y detalle</strong> (Código Tributario consolidado y Ley del IVA, textos oficiales):</p>
+<ul>
+<li><strong>Cuándo se factura.</strong> Ley de IVA, art. 8: en la consignación el impuesto se causa cuando el consignatario vende, no al enviar. No se encontró un plazo máximo para tener bienes en consignación. El Código Tributario, art. 109, exige la NRE al enviar; los tres días y la referencia a la nota del inciso 2 son para la entrega de una venta sin crédito fiscal, no para la venta posterior de lo consignado. El art. 142 pide que el inventario refleje el movimiento real, lo que respalda el almacén por cliente.</li>
+<li><strong>Dos formas de consignación.</strong> Según el art. 108, el consignatario vende a su propio nombre, por cuenta de la empresa: emite su factura o CCFE con «Venta por cuenta de terceros» y le entrega a la empresa al menos una liquidación (CLE) por período. El IVA de esa liquidación es débito fiscal de la empresa, en el período en que el consignatario vendió. El art. 108 no pide a la empresa otro documento por esas ventas. Por eso:
+<ul>
+<li><em>El consignatario vende por cuenta de la empresa</em> (la consignación del art. 108). La venta se registra con el CLE que la empresa recibe, no con un DTE nuevo. En ERPNext es una Sales Invoice al consignatario, con «Update Stock», desde su almacén de consignación. En el campo nuevo «CLE recibido» va el código de generación del CLE, y con ese campo lleno la factura no emite DTE. Hoy el conector emite DTE de toda factura de venta de una empresa con emisor activo (salvo devoluciones y la factura consolidada de caja, <code>reglas/factura.sujeta</code>). Es una excepción más en esa misma regla; ESP-010 lista todas. El campo solo se ofrece si todas las líneas salen de almacenes de consignación de ese cliente. Si no, la factura no se valida (código nuevo DTE-NRE-07, solo para API o importación). Así el inventario de consignación baja con lo que el consignatario liquidó, y la sección del MH de la factura muestra «Sin DTE: venta liquidada con el CLE …».</li>
+<li><em>Qué hace cada uno.</em> ERPNext: la factura de venta al consignatario, con «Update Stock», baja el inventario del almacén de consignación y registra el ingreso, como cualquier venta. El conector agrega el campo «CLE recibido» y, con él lleno, no envía nada al MH: para el MH es un registro interno, porque el consignatario ya documentó la venta. El lugar es un <strong>almacén</strong> (Warehouse) de la empresa marcado con el cliente, no un Establecimiento DTE, porque el establecimiento es un local propio registrado en el MH y el almacén de consignación está en el local del cliente. Ejemplo: se enviaron 100 bolsas a «Consignación Librería X - FC». La librería liquida 30 con su CLE, y la empresa registra la factura de 30 desde ese almacén, con el código del CLE. Quedan 70 en consignación.</li>
+<li><em>Por qué la condición de las líneas.</em> El CLE solo ampara lo que el consignatario vendió de lo que tenía en consignación. Si en esa misma factura se cuela un producto que sale de la bodega propia, ese producto quedaría vendido sin ningún DTE. Por eso «CLE recibido» solo se ofrece cuando todas las líneas salen del almacén de consignación de ese cliente. Lo que se venda aparte va en otra factura, con su DTE.</li>
+<li><em>Nombre propio de la operación.</em> La factura no se llama «factura de venta normal»: en su sección «Facturación electrónica (MH)» gana el campo «Operación», con dos opciones: «Venta» (por defecto) y «Venta en consignación liquidada (no se envía al MH)». La segunda solo se ofrece si el cliente tiene un almacén de consignación. Al elegirla, el conector marca «Update Stock», pone ese almacén en todas las líneas, esconde «Tipo de DTE» y pide «CLE recibido» como obligatorio. Esto reemplaza la condición de las líneas para mostrar el campo. DTE-NRE-07 sigue como última barrera para API o importación, si una línea sale de otro almacén. No va como una opción más de «Tipo de DTE», porque esa lista es el catálogo de tipos de documento del MH (CAT-002). Esa lista también filtra los tipos que el Emisor DTE y el punto de venta tienen habilitados, y alimenta «Formato del MH». Una opción que no es un DTE la mezclaría con los tipos del MH.</li>
+<li><em>El consignatario compra para sí lo que vendió.</em> Es una venta normal: factura o CCFE desde el almacén de consignación, con el DTE de siempre. No relaciona la NRE de consignación ni le corre el plazo de D2, por la misma razón de arriba.</li>
+</ul>
+No se encontró un plazo máximo para tener bienes en consignación. Lo que se controla es lo que queda en cada almacén de consignación, que ERPNext ya muestra por almacén.</li>
+</ul>
+<h2 id="corregir">Corregir una NRE: botón «Corregir NRE»</h2>
+<p>Ejemplo: la nota A dice 40 bolsas de cemento, pero salieron 38.</p>
+<ol>
+<li>La persona abre la Delivery Note y pulsa «Corregir NRE». El botón se ve si la entrega tiene una NRE sellada, vigente y dentro de su plazo de invalidación, y si la persona puede invalidar (ESP-009).</li>
+<li>El diálogo muestra las líneas, la placa, el conductor, el título y la dirección de entrega. La persona cambia 40 por 38 y confirma. Solo puede bajar cantidades o quitar líneas: lo que salió de más va en una entrega adicional con su propia NRE, y un producto equivocado se corrige quitando su línea y haciendo una entrega nueva con el correcto.</li>
+<li>El conector hace el resto, en este orden:
+<ul>
+<li>Si bajó alguna cantidad, crea y valida una devolución de entrega de ERPNext (Delivery Note con <code>is_return</code> y <code>return_against</code> = la entrega) por la diferencia, 2 bolsas. El inventario vuelve al almacén y la orden de venta queda con 2 bolsas por entregar. La devolución se crea con «Issue Credit Note» (<code>issue_credit_note</code>) desmarcado, para que ERPNext no haga sola una nota de crédito: la factura se ajusta aparte. No da NRE.</li>
+<li>Emite la NRE C desde la misma entrega, con las cantidades netas (lo entregado menos lo devuelto) y los datos corregidos, y espera su sello.</li>
+<li>Con el sello de C, invalida A con motivo 1 y C como reemplazo (MF VII: el reemplazo va primero). La Delivery Note no se cancela, y ERPNext tampoco lo dejaría, porque ya tiene una devolución. La entrega queda con C como su NRE vigente.</li>
+</ul></li>
+</ol>
+<p>Si el error es solo la placa, el conductor, el título o la dirección, el flujo es el mismo, pero sin devolución. Para esos datos, el conector marca los campos de transporte y de dirección de la Delivery Note como editables después de validar («Allow on Submit», con Property Setter), porque ERPNext v16 no los deja cambiar (comprobado en <code>delivery_note.json</code>).</p>
+<p><strong>Por qué así.</strong> En ERPNext v16, una Delivery Note no se cancela mientras una Sales Invoice validada la use (<code>DeliveryNote.check_next_docstatus</code>). Si A y una entrega de reemplazo existieran a la vez, la orden de venta contaría la entrega dos veces (tolerancia 0 % por defecto) y el inventario se descontaría dos veces. La devolución, en cambio, se puede hacer aunque la entrega ya esté facturada: <code>sales_and_purchase_return</code> solo limita la cantidad devuelta a la entregada. El camino de invalidar con motivo 2 y rehacer la entrega con «Amend» se descartó: el motivo 2 es rescindir la operación, y una cantidad equivocada no lo es.</p>
+<p><strong>La factura.</strong> «Corregir NRE» no toca la factura. Si todavía no existe, se hace después desde la entrega y relaciona C, con las 38 bolsas netas. Si ya existe y cobró 40, al terminar el diálogo avisa: «La factura B cobró 40 y la nota de remisión corregida dice 38», con el enlace a B. Lo que sigue depende de lo acordado con el cliente:</p>
+<ul>
+<li><strong>Las 2 bolsas se entregarán después:</strong> B está bien y no se toca. Una entrega nueva por 2 da su propia NRE.</li>
+<li><strong>El cliente solo se queda con 38:</strong> B nació mal. Se invalida con «Invalidar DTE», motivo 1, y la factura de reemplazo B2 se corrige a 38 (ESP-009). B2 relaciona C, porque guarda de qué entrega viene cada línea, y queda conectada a la orden y a la entrega cuando B se cancela. Esa es la corrección de ESP-009 que acompaña a esta especificación. Pasado el plazo de invalidación de un CCFE, la diferencia va en una nota de crédito (ESP-010), hasta 3 meses. Una FE pasada de 3 meses ya no se puede invalidar ni ajustar con retorno.</li>
+<li><strong>La orden de venta</strong> queda con 2 bolsas por entregar. Si el cliente no las quiere, alguien con permiso la cierra con «Cerrar» de ERPNext.</li>
+</ul>
+<p>Si la venta cambió después, por ejemplo porque el cliente devolvió 2 de 40 bolsas que sí salieron, A decía la verdad y no se corrige. La devolución de entrega no da NRE, y la factura se ajusta con nota de crédito (CCFE) o retorno (FE), según ESP-010.</p>
+<p><strong>Entrega sin NRE vigente.</strong> ERPNext no deja facturar desde una entrega cancelada («Delivery Note … is not submitted»). Así, una entrega validada sin NRE vigente solo es una de antes de instalar el conector. Texto en el borrador de la factura: «Esta entrega no tiene una nota de remisión vigente. La factura saldrá sin relacionar ninguna. ¿Desea continuar?». Solo advierte: con la confirmación, la factura se valida. El conector nunca invalida otro documento por su cuenta.</p>
+<p><strong>Dos DTE en la entrega.</strong> Mientras C espera su sello y A su invalidación, la entrega tiene dos NRE. La sección del MH muestra las dos, el campo <code>dte</code> de la entrega pasa a C cuando A queda invalidada, y si el MH rechaza C, A sigue vigente y la devolución por la diferencia queda: la persona corrige el dato y vuelve a pulsar «Corregir NRE». Es la regla de <a href="sujeto-excluido-y-retencion.html#dos-dte">dos DTE en un mismo documento</a> de ESP-012.</p>
+<h2 id="invalidar">Invalidar la NRE</h2>
+<table>
+<thead><tr><th>Motivos (CAT-024)</th><th>Fecha del evento</th><th>Transmitir hasta</th><th>Orden con el reemplazo</th><th>Documentos relacionados</th></tr></thead>
+<tbody>
+<tr><td>1 y 2 (NCT 13.1, cuadro 6, fila 1: error en los datos o rescisión total).</td><td>La fecha de emisión de la NRE, como el CCFE (ESP-010, D4).</td><td>Décimo día hábil del mes siguiente al del sello, como el CCFE.</td><td>Con motivo 1, primero la NRE nueva con sello (MF VII).</td><td>Se invalida aunque una factura la relacione, y una factura que relaciona NRE se invalida sin invalidar las NRE (MF VII).</td></tr>
+</tbody>
+</table>
+<p>El MH no obliga a invalidar en cadena, pero ERPNext sí pone un orden. Una Delivery Note no se cancela mientras una Sales Invoice validada la use («Sales Invoice … has already been submitted», <code>DeliveryNote.check_next_docstatus</code>). Al revés pasa lo mismo: una factura de la que salió una entrega no se cancela mientras esa entrega siga validada. Como invalidar cancela el documento (ESP-009), el ensayo de cancelación esconde «Invalidar DTE» en una NRE ya facturada, y el diálogo dice qué factura la usa. «Invalidar DTE», que cancela la entrega, sirve cuando la entrega no ocurrió y nadie la facturó. Para corregir una NRE, con o sin factura, está el botón «Corregir NRE» (D4). Ahí la invalidación de la NRE vieja <strong>no cancela</strong> la entrega: ESP-009 cancela el documento solo cuando ya no le queda ningún DTE vigente, y a la entrega le queda la NRE nueva (regla de <a href="sujeto-excluido-y-retencion.html#dos-dte">dos DTE en un mismo documento</a>, ESP-012).</p>
+
+<h2 id="estados">Estados</h2>
+<p>Los de siempre. La NRE entra en contingencia como la factura (NCT, cuadro 7). Una factura que relaciona una NRE en contingencia espera su sello en Pendiente (RF-011).</p>
+
+<h2 id="entrega">Entrega y representación gráfica</h2>
+<p>La NRE sale por correo al cliente con los archivos de ESP-007. La Delivery Note gana el botón «Imprimir NRE» con la representación gráfica, para que quien transporta los bienes lleve una copia. El traslado entre establecimientos no se envía por correo: el receptor es la misma empresa. <strong>Maqueta:</strong> <a href="maqueta-nota-de-remision.html">representación gráfica de la NRE</a>, en carta y en ticket, con una entrega antes de facturar, una después y un traslado. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III).</p>
+
+<h2 id="listas">Listas del DTE: de dónde sale cada elemento</h2>
+<p>Cada lista del esquema sale de un campo o de una tabla de ERPNext; ninguna queda sin origen. Cuando el elemento es un documento que emitió el conector (por ejemplo una NRE o la factura que se devuelve), nadie escribe su código: el conector sigue el vínculo que ERPNext ya guarda (la entrega de cada línea, «Return Against» o un campo Link) hasta el registro DTE de ese documento, y de ahí toma el tipo, el código de generación y la fecha. Así el elemento queda conectado desde el documento de ERPNext hasta el DTE relacionado: si ese DTE todavía no tiene sello, el nuevo espera; si está invalidado, no se relaciona. Solo se escribe a mano lo que no existe en ERPNext, como el número de un permiso o el de un documento de papel de un proveedor.</p>
+<p>En la representación gráfica cada elemento ocupa su propia línea, nunca concatenado con otros, y una lista vacía muestra un guion. Ejemplo: «Nota de remisión · B90DD6E1-1B1D-425C-A339-D40BAAE408F3 · 04/01/2027» en una línea y la segunda NRE en la siguiente.</p>
+<table>
+<thead><tr><th>Lista del JSON</th><th>Hasta</th><th>De dónde sale cada elemento</th><th>Si no hay ninguno</th></tr></thead>
+<tbody>
+<tr><td>NRE: <code>documentoRelacionado</code></td><td>50</td><td>Solo en la <a href="#despues">NRE después de la factura</a>: la Sales Invoice de cada línea de la Delivery Note (campo «Against Sales Invoice» de la línea, que llena ERPNext al crear la entrega desde la factura) y el registro DTE de su FE, CCFE o FEXE.</td><td>null: la entrega antes de facturar.</td></tr>
+<tr><td>NRE: <code>numeroDocumento</code> de cada línea del cuerpo</td><td>1 por línea</td><td>El código de generación de la factura de esa línea.</td><td>null en esa línea.</td></tr>
+<tr><td>FE, CCFE y FEXE: <code>documentoRelacionado</code></td><td>50</td><td>Las NRE de las entregas de la factura: el campo «Delivery Note» de cada línea de la Sales Invoice y el registro DTE de su NRE (ver <a href="#factura">La factura relaciona las NRE</a>).</td><td>null.</td></tr>
+<tr><td>FE, CCFE y FEXE: <code>numeroDocumento</code> de cada línea del cuerpo</td><td>1 por línea</td><td>El código de generación de la NRE de esa línea.</td><td>null en esa línea.</td></tr>
+<tr><td><code>apendice</code></td><td>10</td><td>Transportista, placa y conductor de la Delivery Note (D1), una fila por dato que tenga. El Anexo II marca la sección con C: en la representación gráfica sale solo si trae datos.</td><td>null si la entrega no trae ninguno.</td></tr>
+</tbody>
+</table>
+
+<h2 id="cuentas">Cuentas que deben existir en ERPNext</h2>
+<p>Solo las cuentas que el conector lee o exige para emitir los tipos de esta parte. El resto del catálogo contable es de cada empresa: el conector no lo revisa ni lo crea (regla de generalidad). El contador decide qué cuenta es; el técnico (System Manager) la elige en el campo que se indica.</p>
+<table>
+<thead><tr><th>Cuenta</th><th>Dónde se elige</th><th>Para qué la usa el conector</th><th>Si falta</th></tr></thead>
+<tbody>
+<tr><td>IVA débito fiscal (pasivo)</td><td>En la cuenta: «Tributo del MH» = 20 (ESP-007).</td><td>Lee el IVA de la Delivery Note para la NRE, como en el CCFE.</td><td>Entrega con una fila de impuesto cuya cuenta no tiene tributo del MH: no se valida, igual que la factura (ESP-007).</td></tr>
+</tbody>
+</table>
+<p>La NRE no pide cuentas nuevas. La Stock Entry del traslado entre establecimientos y la del envío a consignación no tienen tabla de impuestos, y estas NRE van sin IVA: un traslado entre establecimientos de la misma empresa no transfiere el dominio (el Código Tributario, art. 109 último inciso, lo llama «traslados que no constituyan transferencias»), y en la consignación el IVA se causa cuando el consignatario vende, no al enviar (Ley del IVA, art. 8). Las líneas van al costo de valoración como no sujetas (<code>ventaNoSuj</code>), sin tributo 20. El MH acepta esta forma sin observaciones, en el traslado y en la consignación (PMH-97).</p>
+
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<table>
+<thead><tr><th>DocType</th><th>Campo</th><th>Tipo</th><th>Quién y cuándo</th><th>Ayuda que se muestra</th></tr></thead>
+<tbody>
+<tr><td>Delivery Note</td><td>Sección «Facturación electrónica (MH)»</td><td>La de ESP-007</td><td>El conector la muestra si la entrega da una NRE.</td><td>—</td></tr>
+<tr><td>Delivery Note</td><td>Bienes remitidos a título de</td><td>Link a catálogo CAT-025, «código · nombre»</td><td>Quien crea la entrega; «02 · Propiedad» por defecto.</td><td>«Por qué salen los bienes: los vendió (propiedad), los deja en consignación o en depósito, u otro.»</td></tr>
+<tr><td>Establecimiento DTE</td><td>Almacenes de este establecimiento</td><td>Table (Link a Warehouse)</td><td>El administrador DTE, si la empresa traslada bienes entre establecimientos.</td><td>«Los almacenes que están en este local. Un traslado de un almacén de un local a otro da una nota de remisión.»</td></tr>
+<tr><td>Stock Entry</td><td>Sección «Facturación electrónica (MH)»</td><td>La de ESP-007</td><td>El conector la muestra si el traslado o el envío a consignación da una NRE.</td><td>—</td></tr>
+<tr><td>Delivery Note</td><td>Transportista, placa, conductor y dirección de entrega (campos de ERPNext)</td><td>«Allow on Submit» con Property Setter</td><td>Solo el diálogo «Corregir NRE» los cambia después de validar (D4).</td><td>—</td></tr>
+<tr><td>Warehouse</td><td>Cliente en consignación o depósito</td><td>Link a Customer</td><td>Quien maneja el inventario, al crear el almacén del cliente.</td><td>«El cliente que tiene estos bienes en consignación o en depósito. Un envío a este almacén da una nota de remisión a su nombre.»</td></tr>
+<tr><td>Warehouse</td><td>Título</td><td>Select: «Consignación», «Depósito»</td><td>Igual; obligatorio si hay cliente.</td><td>«A qué título tiene el cliente los bienes.»</td></tr>
+<tr><td>Sales Invoice</td><td>Operación</td><td>Select: «Venta» (por defecto), «Venta en consignación liquidada (no se envía al MH)»</td><td>Quien factura; la segunda opción solo si el cliente tiene un almacén de consignación.</td><td>«Elija la segunda solo para registrar lo que el consignatario ya vendió y liquidó con su CLE.»</td></tr>
+<tr><td>Sales Invoice</td><td>CLE recibido</td><td>Data (código de generación, 36 caracteres)</td><td>Quien factura, obligatorio con «Venta en consignación liquidada».</td><td>«El código de generación del comprobante de liquidación que le entregó el consignatario.»</td></tr>
+</tbody>
+</table>
+<p><strong>Cuándo se ven estos campos.</strong> Todos se crean al instalar o actualizar el conector, en todos los sitios, aunque la empresa no esté autorizada para la NRE (04). Quedan ocultos hasta que el técnico habilita el tipo en la tabla «Tipos de DTE» del Emisor DTE; quitarlo los vuelve a ocultar sin borrar datos. El servidor decide qué tipos tiene habilitados cada empresa y el formulario solo dibuja (R13). Así se ve cada uno:</p>
+<table>
+<thead><tr><th>Dónde</th><th>Se muestra si…</th></tr></thead>
+<tbody>
+<tr><td>Delivery Note: sección «Facturación electrónica (MH)» y «Bienes remitidos a título de»</td><td>La empresa de la entrega tiene habilitada la NRE.</td></tr>
+<tr><td>Establecimiento DTE: «Almacenes de este establecimiento»</td><td>La empresa del establecimiento tiene habilitada la NRE.</td></tr>
+<tr><td>Stock Entry: sección «Facturación electrónica (MH)»</td><td>La empresa del movimiento tiene habilitada la NRE y el movimiento es un traslado entre establecimientos o un envío a un almacén de consignación.</td></tr>
+<tr><td>Warehouse: «Cliente en consignación o depósito» y «Título»</td><td>La empresa del almacén tiene habilitada la NRE.</td></tr>
+<tr><td>Sales Invoice: «Operación» y «CLE recibido»</td><td>La empresa de la factura tiene habilitada la NRE y el cliente tiene un almacén de consignación; «CLE recibido», además, con «Venta en consignación liquidada».</td></tr>
+</tbody>
+</table>
+<p>CAT-025 se suma a los catálogos que trae la app.</p>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>«Formato del MH» suma: en el grupo «Documento de origen», la fila NRE con «Delivery Note» y «Stock Entry»; el esquema y la versión de la NRE (4) con su SHA-256; CAT-025; el máximo de 50 documentos relacionados; la regla del período más tres días; y la fila 04 de la tabla de plazos de invalidación.</p>
+<p><strong>Lo que el conector no hace, a la vista.</strong> «Formato del MH» tiene un grupo «Lo que el conector no hace», para que el técnico, el contador o un auditor vean qué no soporta esta versión sin leer el código. Sale de la constante <code>NO_SE_HACE</code> de <code>reglas/configuracion.py</code>, con una fila por caso: el tipo de DTE, lo que no se hace y qué pasa en su lugar. Las filas de la NRE:</p>
+<table>
+<thead><tr><th>DTE</th><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>04 · NRE</td><td>Emitir desde una devolución o desde la orden de venta.</td><td>Sale solo de la entrega (Delivery Note) y del Stock Entry de traslado entre establecimientos.</td></tr>
+<tr><td>04 · NRE</td><td>Juntar varias entregas en una NRE o partir una entrega en varias.</td><td>Una NRE por entrega.</td></tr>
+<tr><td>04 · NRE</td><td>Declarar varios vehículos en una NRE: el esquema no tiene sección de transporte.</td><td>Una entrega por vehículo. Transportista, placa y conductor van en el apéndice.</td></tr>
+<tr><td>04 · NRE</td><td>Venta por cuenta de terceros.</td><td>La sección <code>ventaTercero</code> va vacía (null) hasta que llegue ESP-014.</td></tr>
+<tr><td>04 · NRE</td><td>Traslados dentro de un mismo establecimiento.</td><td>No se emite NRE.</td></tr>
+<tr><td>04 · NRE</td><td>Relacionar la NRE de consignación en la factura de la venta posterior.</td><td>La factura no la relaciona ni le corre el plazo de tres días (Código Tributario, art. 109: la referencia es para la entrega de una venta).</td></tr>
+<tr><td>04 · NRE</td><td>NRE del regreso de bienes de consignación o depósito.</td><td>La Stock Entry de regreso no da NRE, como las devoluciones.</td></tr>
+</tbody>
+</table>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-NRE-01</td><td>Al validar una entrega cuyo cliente no tiene tipo o número de documento, nombre o actividad económica.</td><td>Quien valida.</td><td>Completar el dato en el cliente.</td></tr>
+<tr><td class="c">DTE-NRE-02</td><td>Al validar una factura que junta más de 50 entregas con NRE.</td><td>Quien valida.</td><td>Partir la factura en dos.</td></tr>
+<tr><td class="c">DTE-NRE-03</td><td>Al validar una factura que relaciona una NRE fuera del plazo (mes de la NRE más tres días hábiles).</td><td>Quien valida.</td><td>No bloquea. El diálogo dice que el plazo venció y que puede haber multa (Código Tributario, art. 262-A), y pide confirmar. Con la confirmación la factura se valida y relaciona la NRE; el MH la sella con la observación «FECHA FUERA DE PLAZO PERMITIDO» (PMH-70). Por API o importación, la factura se valida con el aviso en el registro.</td></tr>
+<tr><td class="c">DTE-NRE-04</td><td>Al validar una entrega con líneas de facturas de tipos distintos (por ejemplo, una FE y un CCFE).</td><td>Quien valida.</td><td>Hacer una entrega por tipo de factura.</td></tr>
+<tr><td class="c">DTE-NRE-05</td><td>Al validar un traslado cuyo almacén de origen no está en ningún establecimiento, o cuyo destino no está en ningún establecimiento ni tiene un cliente de consignación marcado.</td><td>Quien valida; copia al administrador DTE.</td><td>El administrador DTE agrega el almacén a su establecimiento.</td></tr>
+<tr><td class="c">DTE-NRE-06</td><td>Dos días hábiles antes del límite, cada mañana, por cada entrega con NRE sellada que aún no tiene factura.</td><td>Quien validó la entrega; copia al administrador DTE.</td><td>Facturar la entrega antes del límite. Las NRE de consignación y depósito no dan este aviso.</td></tr>
+<tr><td class="c">DTE-NRE-07</td><td>Al validar, por API o importación, una factura con «Venta en consignación liquidada» que tiene una línea de un almacén que no es de consignación de ese cliente.</td><td>Quien valida.</td><td>Sacar esa línea a otra factura, con su DTE. En el formulario no pasa: la operación pone el almacén en todas las líneas.</td></tr>
+</tbody>
+</table>
+<p>Cada código tiene su texto exacto en <code>reglas/</code> con su prueba (regla R7).</p>
+
+<h2 id="roles">Roles y permisos</h2>
+<p>Quien puede validar una Delivery Note o una Stock Entry puede validar las que dan NRE; ERPNext ya lo decide con sus permisos de inventario. El administrador DTE mantiene los almacenes de cada establecimiento. Invalidar una NRE sigue las reglas de ESP-009, con el permiso de cancelar la entrega en vez de la factura.</p>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Documento de origen.</strong> El camino genérico que ESP-012 hace para Purchase Invoice suma Delivery Note y Stock Entry; los hooks van en <code>eventos.py</code>, sin copiar bloques (regla R1).</li>
+<li><strong>Reglas puras.</strong> <code>reglas/nre.py</code>: armado de la NRE, título de los bienes, qué entrega da NRE y qué traslado da NRE. <code>reglas/relacionados.py</code>: armado de «Documentos relacionados», tope de 50, mismo tipo, plazo del período más tres días; lo usan FE, CCFE, FEXE y NRE.</li>
+<li><strong>Esquema.</strong> <code>fe-nr-v4.json</code> con su archivo de nombres de campo.</li>
+<li><strong>Lectura.</strong> <code>lectura.py</code> lee la entrega, la Stock Entry, los almacenes de cada establecimiento y las NRE de las entregas de una factura.</li>
+<li><strong>Invalidación.</strong> La tabla de <code>reglas/invalidacion.py</code> gana la fila 04, con motivos 1 y 2.</li>
+<li><strong>Corregir NRE.</strong> <code>reglas/nre.py</code> decide qué cambios admite el diálogo (bajar, quitar, transporte, título, dirección) y arma la devolución; el flujo usa el reemplazo de ESP-009 y la regla de dos DTE de ESP-012.</li>
+<li><strong>Consignación.</strong> <code>reglas/factura.sujeta</code> gana la excepción de la venta liquidada con CLE; <code>reglas/nre.py</code> decide qué Stock Entry da NRE de consignación.</li>
+</ul>
+
+<h2 id="verificar">Lo que se verifica en el MH</h2>
+<p>Pruebas nuevas para ESP-001, en el ambiente de pruebas, antes del código. Los clientes son ficticios.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envía</th><th>Qué se decide</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-65</td><td>NRE a título de propiedad con IVA en el resumen y sin documento relacionado.</td><td>Forma de la NRE; si el IVA va en el resumen como en el CCFE o también en las líneas.</td><td>Sellada con tributo 20 en la línea, IVA 13.00 en el resumen y monto total 113.00. Monto total sin IVA: 020. Línea sin tributo: 003.</td></tr>
+<tr><td class="c">PMH-66</td><td>CCFE y FE que relacionan dos NRE cada uno, con el número de NRE en cada línea.</td><td>Forma de la relación en la factura.</td><td>CCFE y FE (con receptor identificado) que relacionan dos NRE cada uno, con el código de su NRE en cada línea: sellados.</td></tr>
+<tr><td class="c">PMH-67</td><td>NRE a título de consignación con precios en 0.00.</td><td>Si el MH acepta una NRE en cero.</td><td>Sellada sin observaciones, con montos en 0.00 y sin tributos.</td></tr>
+<tr><td class="c">PMH-68</td><td>NRE que relaciona una FE sellada; otra que relaciona una FE y un CCFE.</td><td>Forma de la NRE después de la factura; rechazo por mezclar tipos.</td><td>NRE que relaciona una FE: sellada. Con una FE y un CCFE: 026.</td></tr>
+<tr><td class="c">PMH-69</td><td>NRE a título de traslado con receptor = emisor.</td><td>Si el MH acepta el traslado entre establecimientos propios (D3).</td><td>Sellada sin observaciones, con el NIT, NRC y nombre del propio emisor como receptor. A diferencia del CCFE, no da 003.</td></tr>
+<tr><td class="c">PMH-70</td><td>Factura que relaciona una NRE de un mes anterior al día 4 del mes siguiente.</td><td>Si el MH revisa el plazo del período más tres días o lo deja al emisor.</td><td>NRE con fecha del mes anterior enviada hoy: sellada con observación «DIFIERE DE LA FECHA DE ENVIO». FE de hoy que la relaciona: sellada con observación «FECHA FUERA DE PLAZO PERMITIDO». El MH observa pero no rechaza: el plazo lo hace cumplir el conector.</td></tr>
+<tr><td class="c">PMH-96</td><td>NRE a un receptor persona natural sin NRC con actividad 10005 «Otros».</td><td>Si la entrega a un consumidor final se puede emitir.</td><td>Sellada sin observaciones.</td></tr>
+<tr><td class="c">PMH-97</td><td>NRE de traslado y de consignación con líneas no sujetas, sin tributo 20.</td><td>La forma sin IVA de estas NRE.</td><td>Traslado (título 04, receptor el propio emisor) y consignación (título 03): sellados sin observaciones.</td></tr>
+<tr><td class="c">PMH-71</td><td>Invalidar una NRE relacionada en un CCFE vigente (motivo 2); después, NRE en un evento de contingencia y en un lote.</td><td>Que el MH no bloquea la invalidación; contingencia de la NRE.</td><td>La NRE relacionada en un CCFE vigente se invalidó con motivo 2 (sin 028). Evento y lote con NRE: sellada.</td></tr>
+</tbody>
+</table>
+<p>Pruebas mínimas del MH antes de autorizar: 50 NRE (MF XXIV).</p>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Origen</td><td>Cada fila de <a href="#origen">De qué documento sale</a>: entrega normal, devolución, Update Stock, traslado entre establecimientos y dentro del mismo.</td></tr>
+<tr><td class="c">NRE</td><td>El ejemplo del cemento; cada título de CAT-025; precios en cero; cada dato faltante del cliente; apéndice con transportista, placa y conductor, con uno solo y sin ninguno (null).</td></tr>
+<tr><td class="c">Relacionados</td><td>Factura con una, dos y 51 entregas; plazo en días hábiles en el borde (NRE de marzo de 2027: 05/04 sí, 06/04 con advertencia; un asueto en la lista corre el límite; febrero de año bisiesto); aviso DTE-NRE-06 dos días hábiles antes; entrega sin NRE; espera del sello de la NRE.</td></tr>
+<tr><td class="c">NRE después</td><td>Relación con la factura; mezcla de tipos; espera del sello de la factura.</td></tr>
+<tr><td class="c">Invalidación</td><td>Fila 04: motivos 1 y 2 (el 3 no se ofrece), fecha del evento, plazo, orden; botón escondido en una entrega facturada; la entrega no se cancela si le queda otra NRE vigente.</td></tr>
+<tr><td class="c">Consignación</td><td>Envío a un almacén de consignación da NRE con su título y el cliente; destino sin establecimiento ni cliente: DTE-NRE-05; sin IVA; sin aviso DTE-NRE-06; regreso sin NRE; «Operación» y «CLE recibido» solo con almacén de consignación; venta liquidada sin DTE; DTE-NRE-07 por API; venta normal desde consignación sin relacionar la NRE.</td></tr>
+<tr><td class="c">Corregir NRE</td><td>Bajar una cantidad (devolución por la diferencia, sin nota de crédito, C con cantidades netas, A invalidada con motivo 1 después del sello de C); solo transporte o dirección (sin devolución); subir una cantidad no se permite; aviso de diferencia con la factura que ya cobró; C rechazada: A sigue vigente y la devolución queda.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<ol>
+<li>Habilitar la NRE; poner los almacenes en dos establecimientos.</li>
+<li>Validar una entrega de 40 bolsas de cemento con placa y conductor: la NRE se sella con ellos en el apéndice y el cliente recibe el correo. Imprimir la NRE desde la entrega.</li>
+<li>Crear el CCFE desde esa entrega: lleva la NRE relacionada y se sella.</li>
+<li>Validar una factura sin «Update Stock» y después su entrega: la NRE relaciona la factura y se sella.</li>
+<li>Trasladar bienes entre los dos establecimientos: la NRE de traslado se sella.</li>
+<li>Corregir la primera NRE con «Corregir NRE», de 40 a 38 bolsas: se valida la devolución por 2, C se sella con 38, A queda invalidada con C como reemplazo y el diálogo avisa la diferencia con el CCFE.</li>
+<li>Validar una Sales Invoice desde dos Delivery Note con NRE sellada: <code>documentoRelacionado</code> de la factura trae las dos NRE con su código y su fecha, cada línea del cuerpo lleva el código de su NRE, y el PDF muestra las dos NRE en dos líneas. Nadie escribe estos datos. En una NRE emitida antes de facturar, «Documentos relacionados» muestra un guion. Repetir con una factura de exportación (ESP-011) desde dos entregas.</li>
+<li>Crear el almacén «Consignación Librería X - FC» con su cliente y el título «Consignación», enviar 100 unidades: la NRE se sella sin IVA. Registrar la venta liquidada de 30 con «Venta en consignación liquidada» y el código del CLE: no sale DTE y quedan 70 en el almacén. Facturar 10 que la librería compra para sí: la FE se sella sin relacionar la NRE de consignación.</li>
+</ol>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el PR de esta especificación: requisitos RF-022, RF-032, RF-040 a RF-042 y RF-175 (lo decidido en D1 a D5); modelo de datos (campos de entrega, establecimiento, almacén y factura); guía de instalación (habilitar la NRE, almacenes por establecimiento y de consignación, actividad 10005 para consumidores finales); ESP-001 (PMH-65 a PMH-71, PMH-96 y PMH-97); ESP-009 (fila 04); trazabilidad.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>D1. Una NRE por entrega</strong> (decidida). Cada Delivery Note validada da su NRE. Una ruta con varios clientes lleva una NRE por cliente; una carga de un cliente en varios camiones, una entrega por camión. El esquema de la NRE (<code>fe-nr-v4.json</code>) no tiene sección de transporte (los transportes solo existen en la FEXE, MF XVI); transportista, placa y conductor van en <code>apendice</code>, que admite hasta 10 datos con nombre y valor y se imprime. Ver <a href="#nre">La NRE</a>.</p>
+<p><strong>D2. Los tres días del plazo son hábiles</strong> (decidida). El Código Tributario, art. 109, dice «dentro de los tres días siguientes a dicho período», y el art. 10, literal a), dice que los plazos por días son hábiles. Se cuentan desde el fin del mes de la NRE, con la lista de asuetos del Emisor DTE (ESP-010). Fuera de plazo, el conector advierte y deja emitir (DTE-NRE-03), y avisa antes de que venza (DTE-NRE-06), también decidido: el art. 239 a) multa no emitir el documento con el 50 % de la operación, y el MH sella la relación tardía con observación (PMH-70). Fuente: Código Tributario, texto consolidado oficial.</p>
+<p><strong>D3. Traslados entre establecimientos</strong> (decidida). Se incluyen, desde la Stock Entry «Material Transfer», con la tabla de almacenes por establecimiento (ver <a href="#traslado">Traslado entre establecimientos</a>). Además de ser útil, es obligación: el Código Tributario, art. 109, pide nota de remisión en las consignaciones y en los traslados que no son transferencias. PMH-69 mostró que el MH acepta receptor = emisor en la NRE.</p>
+<p><strong>D4. Corregir una NRE</strong> (decidida): botón «Corregir NRE» en la misma entrega, con devolución por la diferencia y la NRE vieja invalidada con la nueva como reemplazo. Ver <a href="#corregir">Corregir una NRE</a>.</p>
+<p><strong>D5. Consignación y depósito</strong> (decidida): salen de un traslado a un almacén del cliente; la venta liquidada con el CLE del consignatario no emite DTE, y la factura de una venta desde consignación no relaciona la NRE de consignación. Ver <a href="#consignacion">Consignación y depósito</a>.</p>
+<p id="no-se-hace"><strong>No se hace.</strong> Lo que toca a un DTE se ve también en «Formato del MH», grupo «Lo que el conector no hace». NRE desde devoluciones; NRE desde la orden de venta; juntar o partir entregas; NRE con venta por cuenta de terceros (ESP-014); traslados dentro de un mismo establecimiento; relacionar la NRE de consignación en la venta posterior; NRE del regreso de consignación.</p>
+</main>
+</body>
+</html>

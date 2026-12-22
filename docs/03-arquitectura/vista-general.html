@@ -479,7 +479,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li>El cliente MH se autentica, reutilizando el token mientras esté vigente, y transmite (RNF-013, RNF-020). Si no hay respuesta, el orquestador consulta el estado y reenvía como máximo 2 veces; agotados los reintentos, pasa a contingencia y transmite por lotes (RNF-021, RNF-022, RNF-024).</li>
 <li>El orquestador guarda en el registro DTE el sello o el rechazo, con la respuesta del MH (RNF-040).</li>
 <li>Si el DTE no obtiene sello, la observabilidad lo registra y avisa a los administradores DTE y a los System Manager.</li>
-<li>Con el sello, la entrega genera la representación gráfica y la envía al receptor o le ofrece un enlace de descarga (RNF-057).</li>
+<li>Con el sello, la entrega genera la representación gráfica y la envía por correo al receptor, o queda lista para imprimir si el receptor no tiene correo.</li>
 </ol>
 <p><strong>A.</strong> Las acciones del usuario (invalidación, Evento de Retorno, operaciones especiales y contingencia manual) siguen el mismo camino desde el paso 2.</p>
 <p>Esquemas y catálogos, configuración del emisor y credenciales los usan varios componentes; sus flechas se omiten para que el diagrama se lea. Las credenciales se guardan cifradas con el mecanismo de Frappe y, si el técnico (System Manager) lo configura, con una segunda capa que depende de una llave externa: una variable de entorno del servidor o un servicio de llaves (AWS KMS, Google Cloud KMS, Oracle Cloud Vault u OpenBao) (RNF-050, RNF-058).</p>
