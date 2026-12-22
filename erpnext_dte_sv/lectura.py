@@ -301,7 +301,16 @@ def original(inv):
 	return dte and frappe.db.get_value(
 		DT,
 		dte,
-		["name", "estado", "ambiente", "tipo_dte", "fecha_emision", "documento", "retornar_hasta"],
+		[
+			"name",
+			"estado",
+			"motivo_espera",
+			"ambiente",
+			"tipo_dte",
+			"fecha_emision",
+			"documento",
+			"retornar_hasta",
+		],
 		as_dict=True,
 	)
 
