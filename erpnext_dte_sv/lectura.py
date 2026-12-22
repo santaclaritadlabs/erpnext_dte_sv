@@ -10,12 +10,13 @@ from frappe.utils import cstr, getdate, strip_html
 from erpnext_dte_sv import compras, conservacion
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, clientes, cre, fex, fse, nota_retencion, tercero
+from erpnext_dte_sv.reglas import asociados, ccf, cle, clientes, cre, fex, fse, nota_retencion, tercero
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
 	EXPORTACION,
 	LIQUIDACION,
+	LIQUIDACION_A_MANDANTE,
 	RETENCION,
 	RETORNO,
 	SIN_RETENCION,
@@ -204,6 +205,21 @@ def venta_por_cuenta_de(inv):
 	if error := tercero.error_datos(datos_del_mandante["nombre"] or inv.dte_mandante, datos_del_mandante):
 		frappe.throw(error, FaltaDato)
 	return tercero.armar(datos_del_mandante)
+
+
+def liquidacion_que_se_cobra(inv):
+	"""(tipo, código, fecha) del comprobante de liquidación cuya comisión cobra la factura, o None."""
+	nombre = inv.get("dte_liquidacion")
+	if not nombre:
+		return None
+	liquidacion = frappe.db.get_value(
+		LIQUIDACION_A_MANDANTE, nombre, ["company", "customer", "dte"], as_dict=True
+	)
+	dte = frappe.db.get_value(DT, liquidacion.dte, ["name", "estado", "fecha_emision"], as_dict=True) or {}
+	corresponde = (liquidacion.company, liquidacion.customer) == (inv.company, inv.customer)
+	if error := cle.error_liquidacion_que_se_cobra(nombre, corresponde=corresponde, estado=dte.get("estado")):
+		frappe.throw(error, FaltaDato)
+	return LIQUIDACION, dte["name"], dte["fecha_emision"]
 
 
 def cliente_retiene(inv):
@@ -663,7 +679,12 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	else:
 		comunes |= ventas(inv, _fila_de_iva(inv))
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
-	return {**comunes, **_operacion(inv)}
+	return {
+		**comunes,
+		"relacionado": liquidacion_que_se_cobra(inv),
+		"tercero": venta_por_cuenta_de(inv),
+		**_operacion(inv),
+	}
 
 
 def catalogos():

@@ -8,7 +8,17 @@ import uuid
 import frappe
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import __version__, bitacora, conexion, contingencia, datos, entrega, lectura, notas
+from erpnext_dte_sv import (
+	__version__,
+	bitacora,
+	conexion,
+	contingencia,
+	datos,
+	entrega,
+	lectura,
+	liquidacion,
+	notas,
+)
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv import invalidacion_envio as envio
 from erpnext_dte_sv import reemplazo as fr
@@ -27,7 +37,13 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, NOMBRE_DE_CONTRAPARTE
+from erpnext_dte_sv.reglas.cle import CLE_06
+from erpnext_dte_sv.reglas.configuracion import (
+	CONTRAPARTE,
+	DOCTYPES_DE_ERPNEXT,
+	LIQUIDACION,
+	NOMBRE_DE_CONTRAPARTE,
+)
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
@@ -68,9 +84,11 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
-			"devolucion": frappe.db.get_value(
+			"devolucion": dte.documento_tipo in DOCTYPES_DE_ERPNEXT
+			and frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
 			),
+			"otra_liquidacion": dte.tipo_dte == LIQUIDACION and liquidacion.la_que_resta(dte.documento),
 			"sitio_ok": empresa_sitio == conexion.identidad_actual(),
 		}
 	)
@@ -176,6 +194,7 @@ def datos_del_cuadro(nombre):
 		"periodo": plazos.periodo(momento),
 		"con_reemplazo": [str(m) for m in ri.REGLAS[dte.tipo_dte]["con_reemplazo"]],
 		"tipo_dui": TIPO_DUI,
+		"advertencia": liquidacion.aviso_al_invalidar(dte),
 		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.referencia, dte.documento, con_otro=bool(otros)),
 		"aviso": ri.aviso_otro_vigente(
 			dte.tipo_dte,
@@ -326,8 +345,8 @@ def _elegida(a, factura):
 @frappe.whitelist(methods=["POST"])
 def invalidar(nombre, solicitud):
 	"""Confirma el cuadro: segundo ensayo de cancelación, registro DTE del evento en Pendiente con la fecha y hora de
-	ahora (D1) y, si hace falta, la factura de reemplazo. El envío sale en un trabajo aparte. Devuelve el código del
-	evento y la factura de reemplazo creada, para abrirla."""
+	ahora (D1) y, si hace falta, la factura de reemplazo o la copia de la liquidación. El envío sale en un trabajo aparte. Devuelve
+	el código del evento y, para abrirlo, el borrador creado con su aviso."""
 	error = por_que_no(nombre, frappe.session.user)
 	if error:
 		frappe.throw(error)
@@ -352,7 +371,16 @@ def invalidar(nombre, solicitud):
 	codigo = _crear_evento(a, s, reemplazo)
 	_agregar_responsable(a.empresa, s)
 	frappe.db.after_commit.add(lambda: envio.encolar(codigo))
-	return {"evento": codigo, "factura_reemplazo": creada, "doctype": a.documento_tipo}
+	if aviso := liquidacion.aviso_al_invalidar(a):
+		datos.avisar(datos.administradores(), f"[{CLE_06}] DTE {a.referencia} liquidado", aviso, DT, nombre)
+	if ri.lleva_copia(a.tipo_dte, s["motivo"]):
+		creada = liquidacion.copia_para_corregir(a.documento)
+	return {
+		"evento": codigo,
+		"borrador": creada,
+		"aviso": creada and ri.msg_borrador(a.tipo_dte, creada),
+		"doctype": a.documento_tipo,
+	}
 
 
 def _crear_evento(a, s, reemplazo):

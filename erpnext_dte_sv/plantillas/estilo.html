@@ -39,6 +39,9 @@ table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
 table.densa col.ds{width:100%}
 table.densa th,table.densa td{padding-left:3px;padding-right:3px}
 table.it.dr td,table.it.dr th{white-space:normal;text-align:left}table.it.dr td:nth-child(n+6),table.it.dr th:nth-child(n+6){text-align:right}table.it.dr td:nth-child(3),table.it.dr td:nth-child(n+6){white-space:nowrap}
+table.liq td:nth-child(2),table.liq td:nth-child(10){white-space:normal}
+table.liq th:nth-child(5),table.liq td:nth-child(5),table.liq th:nth-child(10),table.liq td:nth-child(10){text-align:left}
+table.liq{font-size:11.5px}table.liq th,table.liq td{padding-left:3px;padding-right:3px}table.liq td.mono{min-width:136px}
 .cod{font-family:"IBM Plex Mono",monospace;color:#4d5259}
 .bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
 .tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
@@ -79,4 +82,5 @@ h4.sub{font-size:inherit;font-weight:600;margin:6px 0 2px}
 .ticket .n3,.ticket .n4,.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n4{grid-template-columns:repeat(4,1fr)}.ticket .n3{grid-template-columns:repeat(3,1fr)}.ticket .n3 span,.ticket .n4 span,.ticket .n5 span{white-space:nowrap}
 .ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n3 span,.ticket .th .n4 span,.ticket .th .n5 span{white-space:normal;align-self:end}
 .ticket .ti{border-bottom:1px solid #000;padding:3px 0}
+.ticket .liq .r>span:last-child{white-space:normal}
 .ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}

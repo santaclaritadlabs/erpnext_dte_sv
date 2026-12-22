@@ -319,8 +319,8 @@ def _venta_corregida(venta, cambios):
 
 
 def copiar_datos_del_dte(original, copia):
-	"""Lo que la persona eligió para el DTE y ERPNext no copia: el tipo, los datos aduaneros y las tablas."""
-	for campo in ("dte_tipo_dte", "dte_recinto_fiscal", "dte_regimen"):
+	"""Lo que la persona eligió para el DTE y ERPNext no copia: el tipo, los datos aduaneros, la liquidación que cobra y las tablas."""
+	for campo in ("dte_tipo_dte", "dte_recinto_fiscal", "dte_regimen", "dte_liquidacion"):
 		copia.set(campo, original.get(campo))
 	for campo, columnas in (
 		("dte_documentos_asociados", asociados.CAMPOS),

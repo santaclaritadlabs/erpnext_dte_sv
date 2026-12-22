@@ -51,7 +51,9 @@ def cierre_de(doctype, venta):
 
 
 def es_de_caja(factura):
-	return factura.doctype == "POS Invoice" or bool(factura.is_pos and factura.is_created_using_pos)
+	return factura.doctype == "POS Invoice" or bool(
+		factura.get("is_pos") and factura.is_created_using_pos
+	)  # una compra no tiene esos campos
 
 
 def del_documento(factura):

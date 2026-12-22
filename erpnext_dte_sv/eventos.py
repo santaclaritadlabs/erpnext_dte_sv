@@ -109,10 +109,26 @@ def con_mandantes():
 
 
 @frappe.whitelist()
+def empresas_que_liquidan():
+	"""Para el formulario de la liquidación a un mandante: las empresas que emiten su comprobante."""
+	frappe.has_permission(conf.LIQUIDACION_A_MANDANTE, "create", throw=True)
+	return [e for e in frappe.get_list("Company", pluck="name") if datos.emite(e, conf.LIQUIDACION)]
+
+
+@frappe.whitelist()
 def empresa_exporta(empresa):
 	"""Si la empresa emite facturas de exportación: su cuenta muestra «Concepto en la exportación»."""
 	frappe.has_permission("Account", "read", throw=True)
 	return datos.emite(empresa, conf.EXPORTACION)
+
+
+def menu(bootinfo):
+	"""Quita la liquidación a mandantes del menú y del buscador si ninguna empresa del sitio emite su comprobante."""
+	if conf.LIQUIDACION in datos.tipos_del_sitio():
+		return
+	for campo, valor in bootinfo["user"].items():
+		if campo.startswith("can_") and conf.LIQUIDACION_A_MANDANTE in valor:
+			valor.remove(conf.LIQUIDACION_A_MANDANTE)
 
 
 # --- Ventas de caja sin DTE ---
@@ -299,18 +315,66 @@ def borrador(doc):
 	return _borrador(inv, datos.habilitados(inv))
 
 
-def _sin_el_dte_de_otro(doc):
-	"""«Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector."""
-	for campo in (
-		"dte",
-		"dte_estado",
-		"dte_situacion",
-		"dte_numero_control",
-		"dte_codigo_generacion",
-		"dte_valor_ajustado",
-	):
-		doc.set(campo, None)
-	_marcas_de_correccion(doc)
+def quitar_dte_copiado(doc):
+	"""«Modificar» (amend) copia hasta los campos no_copy: el DTE del documento nuevo lo pone el conector."""
+	if doc.is_new():
+		for campo in (
+			"dte",
+			"dte_estado",
+			"dte_situacion",
+			"dte_numero_control",
+			"dte_codigo_generacion",
+			"dte_valor_ajustado",
+		):
+			doc.set(campo, None)
+
+
+def completar_punto_de_venta(doc, habilitados):
+	"""El punto de venta y el establecimiento propuestos, si la persona no los eligió."""
+	propuestos = _propuestos(doc, habilitados, None, (doc.posting_date, None), doc.dte_punto_venta)
+	for campo in ("dte_punto_venta", "dte_establecimiento"):
+		doc.set(campo, doc.get(campo) or propuestos[campo])
+
+
+def revisar_punto_de_venta(doc, habilitados):
+	"""Que el establecimiento y el punto de venta estén activos, se correspondan y emitan ese tipo. Devuelve el punto de venta."""
+	est = (
+		frappe.db.get_value(
+			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
+		)
+		or {}
+	)
+	datos.error(
+		factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company)
+	)
+	datos.error(factura.error_inactivo("El establecimiento", est.get("codigo_mh"), est.get("activo")))
+	pdv = (
+		frappe.db.get_value(
+			"Punto de Venta DTE",
+			doc.dte_punto_venta,
+			["establecimiento", "codigo_mh", "activo", "impresion_dte", "maximo_items_ticket", "titulo"],
+			as_dict=True,
+		)
+		or {}
+	)
+	datos.error(
+		factura.error_tipo_del_punto_de_venta(
+			pdv.get("titulo"),
+			doc.dte_tipo_dte,
+			conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(doc.dte_punto_venta)),
+		)
+	)
+	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
+	datos.error(
+		factura.error_punto_de_venta_de_otro_establecimiento(
+			doc.dte_punto_venta,
+			pdv.get("establecimiento"),
+			doc.dte_establecimiento,
+			pdv.get("codigo_mh"),
+			est.get("codigo_mh"),
+		)
+	)
+	return pdv
 
 
 def _preparar_compra(doc):
@@ -325,14 +389,20 @@ def _preparar_compra(doc):
 			datos.aviso(retencion.aviso_por_opcion(doc))
 
 
-def validar_documento(doc, method=None):
-	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
+def _preparar(doc):
+	"""Lo que se limpia o se completa aunque la empresa no emita DTE."""
 	if doc.is_new():
-		_sin_el_dte_de_otro(doc)
+		_marcas_de_correccion(doc)
 	if datos.es_compra(doc):
 		_preparar_compra(doc)
 	else:
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
+
+
+def validar_documento(doc, method=None):
+	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
+	quitar_dte_copiado(doc)
+	_preparar(doc)
 	if not datos.aplica(doc):
 		return
 	contraparte = datos.contraparte(doc)
@@ -361,50 +431,12 @@ def validar_documento(doc, method=None):
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	if doc.meta.has_field("dte_nota"):
+		if doc.dte_tipo_dte not in conf.VENTAS_LOCALES:
+			doc.set("dte_liquidacion", None)  # solo una factura o un crédito fiscal la relaciona
 		_completar_borrador(doc, habilitados)
-	_revisar_punto_de_venta(doc, habilitados)
-
-
-def _revisar_punto_de_venta(doc, habilitados):
-	"""El establecimiento y el punto de venta son de la empresa, están activos y emiten ese tipo de DTE."""
-	est = (
-		frappe.db.get_value(
-			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
-		)
-		or {}
-	)
-	datos.error(
-		factura.error_establecimiento_de_otra_empresa(est.get("codigo_mh"), est.get("emisor"), doc.company)
-	)
-	datos.error(factura.error_inactivo("El establecimiento", est.get("codigo_mh"), est.get("activo")))
-	pdv = (
-		frappe.db.get_value(
-			"Punto de Venta DTE",
-			doc.dte_punto_venta,
-			["establecimiento", "codigo_mh", "activo", "impresion_dte", "maximo_items_ticket", "titulo"],
-			as_dict=True,
-		)
-		or {}
-	)
-	datos.error(
-		factura.error_tipo_del_punto_de_venta(
-			pdv.get("titulo"),
-			doc.dte_tipo_dte,
-			conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(doc.dte_punto_venta)),
-		)
-	)
+	pdv = revisar_punto_de_venta(doc, habilitados)
 	datos.error(
 		rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
-	)
-	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
-	datos.error(
-		factura.error_punto_de_venta_de_otro_establecimiento(
-			doc.dte_punto_venta,
-			pdv.get("establecimiento"),
-			doc.dte_establecimiento,
-			pdv.get("codigo_mh"),
-			est.get("codigo_mh"),
-		)
 	)
 	if (
 		doc.flags.dte_correccion

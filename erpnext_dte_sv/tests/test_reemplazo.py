@@ -55,7 +55,7 @@ class PruebaReemplazo(PruebaCaja):
 		solicitud = {**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear", **cambios}
 		r = invalidacion.invalidar(a.dte, json.dumps(solicitud))
 		frappe.db.commit()
-		b = r["factura_reemplazo"]
+		b = r["borrador"]
 		return r["evento"], b and frappe.get_doc(a.doctype, b)
 
 	def validar(self, b):

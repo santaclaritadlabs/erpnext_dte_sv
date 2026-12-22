@@ -43,7 +43,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import factura, notas, tipos
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SIN_NUMERO_DE_CONTROL, titulo
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SIN_NUMERO_DE_CONTROL, en_corto, titulo
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
@@ -53,7 +53,7 @@ from erpnext_dte_sv.transmision import consultar, transmitir
 
 def antes_de_cancelar(inv):
 	for dte in _los_dte(inv):
-		datos.error(factura.error_al_cancelar(dte.estado))
+		datos.error(factura.error_al_cancelar(dte.estado, en_corto(inv.doctype)))
 
 
 def _los_dte(inv):
@@ -86,7 +86,7 @@ def _al_cancelar(inv, dte):
 		)
 		escribir(dte.name, estado=RECHAZADO, situacion=situacion, motivo_espera=None)
 	else:
-		_descartar(inv, dte.name, "Descartado: la factura se canceló antes de transmitir.")
+		_descartar(inv, dte.name, f"Descartado: la {en_corto(inv.doctype)} se canceló antes de transmitir.")
 
 
 def _descartar(inv, nombre, situacion):
@@ -114,6 +114,7 @@ SITUACIONES = {
 	"DTE-LLAVE-02": "En espera: falta aceptar el riesgo de guardar las credenciales sin protección adicional.",
 	"DTE-LLAVE-03": "En espera: la llave externa que protege las credenciales no está disponible.",
 	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. Saldrá solo.",
+	rc.SIN_CONTINGENCIA: f"{rc.SIN_CONTINGENCIA}. Saldrá solo cuando el MH vuelva.",
 }
 
 
@@ -194,7 +195,8 @@ def emitir(nombre):
 
 def _pedir_token(dte, nombre):
 	"""None si hay token. Sin respuesta del MH, tres intentos con pausa de 10 s; si siguen sin respuesta y el tipo
-	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el error. Hace commit."""
+	admite contingencia, la inicia con el primer intento como inicio (ESP-008) y devuelve None. Si no, el error, con
+	SIN_CONTINGENCIA como su código. Hace commit."""
 	inicio = ahora_sv()
 	for intento in range(1, rc.INTENTOS_TOKEN + 1):
 		try:
@@ -211,6 +213,7 @@ def _pedir_token(dte, nombre):
 			frappe.db.commit()
 			if intento == rc.INTENTOS_TOKEN:
 				if not admite_contingencia(dte):
+					e.codigo = rc.SIN_CONTINGENCIA
 					return e
 				contingencia.iniciar(
 					dte.empresa, dte.ambiente, inicio, intento_fallido=("autenticación", str(e))
@@ -277,12 +280,11 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	if envios:  # corrección: el firmado rechazado se conserva con otro nombre
 		conservacion.renombrar_anterior(nombre, jws, "rechazado")
 	h = conservacion.guardar(nombre, jws, firmado.encode())
-	resumen = documento["resumen"]
 	# El retorno lleva el receptor de la factura, que puede no tener nombre: queda el del cliente.
 	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
 	comunes = dict(
 		numero_control=numero,
-		total_pagar=rd.total(resumen),
+		total_pagar=rd.total(documento["resumen"]),
 		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,
@@ -339,7 +341,9 @@ def _revisar(nombre, dte, usuario):
 	emision = datetime.datetime.combine(dia_de_validacion(dte), hora(dte.hora_emision))
 	if not rd.dentro_de_tolerancia(emision, ahora_sv()):
 		raise _Espera(
-			rd.msg_fecha_02(emision), factura.FUERA_DE_TOLERANCIA, destinatarios_con_quien_valido(nombre)
+			rd.msg_fecha_02(emision, en_corto(dte.documento_tipo)),
+			factura.FUERA_DE_TOLERANCIA,
+			destinatarios_con_quien_valido(nombre),
 		)
 	inv = frappe.get_doc(dte.documento_tipo, dte.documento)
 	# 6 (primero la decisión): una corrección vencida no se transmite con el código y número viejos.
@@ -446,11 +450,13 @@ def _corregida_vencida(nombre, inv, dte):
 @frappe.whitelist(methods=["POST"])
 def emitir_ahora(nombre):
 	frappe.only_for(datos.ROLES_DE_GESTION)
-	if frappe.db.get_value(DT, nombre, "estado") != PENDIENTE:
+	dte = frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "documento_tipo"], as_dict=True)
+	if dte.estado != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
-	if frappe.db.get_value(DT, nombre, "motivo_espera") == factura.FUERA_DE_TOLERANCIA:
+	if dte.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 		frappe.throw(
-			"Este DTE salió de la tolerancia de fecha: cancela la factura y emítela de nuevo con la fecha de hoy."
+			f"Este DTE salió de la tolerancia de fecha: cancela la {en_corto(dte.documento_tipo)} y emítela de nuevo con la fecha "
+			"de hoy."
 		)
 	encolar_emision(nombre)
 
@@ -516,7 +522,7 @@ def revisar_pendientes():
 			_esperar(
 				d.name,
 				d.empresa,
-				rd.msg_fecha_02(emision),
+				rd.msg_fecha_02(emision, en_corto(d.documento_tipo)),
 				factura.FUERA_DE_TOLERANCIA,
 				destinatarios_con_quien_valido(d.name),
 			)

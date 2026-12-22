@@ -221,8 +221,7 @@ def _primer_envio(nombre):
 
 def reintentar(nombre):
 	"""Trabajo de reintentos: pausa de 10 s y consulta; si el MH no lo tiene, reenvía el mismo archivo firmado, hasta tres
-	envíos en total; si aun así no hay respuesta, pasa a contingencia o, si no la admite, sigue en la revisión periódica. Hace
-	commit."""
+	envíos en total; si aun así no hay respuesta, pasa a contingencia, o espera al MH si no la admite. Hace commit."""
 	for _ in range(2 * rc.MAX_ENVIOS):  # tope de vueltas: cada vuelta consulta y, como mucho, reenvía una vez
 		dte = frappe.db.get_value(
 			DT,
@@ -251,7 +250,7 @@ def reintentar(nombre):
 			return
 		time.sleep(rc.PAUSA)
 		salida, http, cuerpo = transmision.consultar(nombre)
-		paso = rc.siguiente_paso(salida, cint(dte.envios), con_contingencia=admite)
+		paso = rc.siguiente_paso(salida, cint(dte.envios), admite=admite, responde=rc.no_lo_tiene(cuerpo))
 		if paso == rc.GUARDAR:
 			transmision.guardar_resultado(nombre, salida, cuerpo, de_consulta=True)
 			return
@@ -275,6 +274,10 @@ def reintentar(nombre):
 		if paso == rc.CONTINGENCIA:
 			_a_contingencia(nombre)
 			return
+		if paso == rc.ESPERAR:  # la revisión periódica lo consulta y lo reenvía cuando el MH conteste
+			escribir(nombre, situacion=f"{rc.SIN_CONTINGENCIA}. El conector lo consulta y lo reenvía solo.")
+			frappe.db.commit()
+			return
 		envios = cint(dte.envios) + 1
 		escribir(nombre, envios=envios, ultimo_envio=now_datetime())
 		bitacora.anotar("Reenvío", dte.empresa, nombre, detalle={"envio": envios})
@@ -291,7 +294,7 @@ def reintentar(nombre):
 			{"http": http, "envio": envios, "salida": "token" if token else "sin respuesta"},
 		)
 		frappe.db.commit()
-		if token or (envios > rc.MAX_ENVIOS):  # sin contingencia, un reenvío en cada revisión periódica
+		if token or envios > rc.MAX_ENVIOS:
 			return
 
 

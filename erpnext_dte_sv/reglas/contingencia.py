@@ -112,19 +112,23 @@ def error_contingencia_manual(tipo, motivo, hasta, ahora):
 # --- Reintentos (MT 3.3) ---
 
 GUARDAR, REENVIAR, CONTINGENCIA, DETENER = "guardar", "reenviar", "contingencia", "detener"
+ESPERAR = "esperar"
+SIN_CONTINGENCIA = "El MH no responde; este documento no admite contingencia"
 
 
-def siguiente_paso(consulta, envios, *, con_contingencia=True):
+def siguiente_paso(consulta, envios, *, admite=True, responde=False):
 	"""Después de una consulta: «guardar» si el MH tiene el DTE (sellado o rechazado), «detener» si rechazó las
-	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia». Un DTE que no la admite
-	se reenvía siempre."""
+	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia». Un DTE que no la admite se
+	reenvía cuando el MH contesta que no lo tiene (responde), y mientras tanto, «esperar»."""
 	if consulta in (estados.PROCESADO, estados.RECHAZADO):
 		return GUARDAR
 	if consulta == "Token":
 		return DETENER
-	if envios >= MAX_ENVIOS and con_contingencia:
+	if envios < MAX_ENVIOS:
+		return REENVIAR
+	if admite:
 		return CONTINGENCIA
-	return REENVIAR
+	return REENVIAR if responde else ESPERAR
 
 
 def no_lo_tiene(cuerpo):
