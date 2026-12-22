@@ -1,5 +1,7 @@
 """Quita de la descripción del PR la atribución automática de Claude y falla si queda en otra parte del PR.
 
+La de otras herramientas (Cursor, Codex, Copilot...) no la quita: solo falla.
+
 Uso en CI: PR=<número> python tests_calidad/revisar_atribucion.py
 Lee GITHUB_REPOSITORY."""
 
@@ -9,14 +11,28 @@ import re
 import subprocess
 import sys
 
+HERRAMIENTA = (
+	r"(?:Cursor(?: Agent)?|Grok Build|(?:OpenAI )?Codex|(?:GitHub )?Copilot|Devin(?: AI)?|Aider|Gemini CLI)"
+)
+
+# Las demás herramientas se buscan como línea completa, trailer o enlace de sesión: mencionarlas en una frase no falla.
 ATRIBUCION = re.compile(
 	r"claude-projects-attribution"
 	r"|Generated (?:by|with) \[?Claude Code"
 	r"|Requested by \*\*.+\*\* · \[project thread\]\(https://claude\.ai/code/"
 	r"|Co-Authored-By:.*(?:Claude|@anthropic\.com)"
 	r"|Claude-Session:"
-	r"|https://claude\.ai/code/session_",
-	re.I,
+	r"|https://claude\.ai/code/session_"
+	r"|^[> \t_*🤖]*(?:This pull request was )?(?:Generated|Made|Created) (?:by|with) "
+	rf"(?:{HERRAMIENTA}|\[{HERRAMIENTA}\]\([^)\s]*\))[ \t._*]*\r?$"
+	rf"|^(?:Generated-by|Made-with|Assisted-by):[ \t]*{HERRAMIENTA}\b"
+	# Devin también es nombre de persona: como coautor se reconoce por el correo de su bot.
+	rf"|^Co-Authored-By:[ \t]*(?!Devin <){HERRAMIENTA}(?: \([^)]*\))? <"
+	r"|^Co-Authored-By:.*(?:cursoragent@cursor\.com|@openai\.com|@aider\.chat"
+	r"|\+Copilot@users\.noreply|devin-ai-integration)"
+	r"|^[> \t_*]*Link to Devin (?:session|run)\b"
+	r"|https://(?:chatgpt\.com/codex/tasks/|cursor\.com/(?:agents/|background-agent)|app\.devin\.ai/sessions/)",
+	re.I | re.M,
 )
 
 # Solo líneas que son atribución de principio a fin, con la raya que las separa: una frase que la mencione no se borra.
@@ -84,7 +100,7 @@ def main():
 	hallados = [(donde, texto) for donde, cuerpo in partes if (texto := hallada(cuerpo))]
 	if not hallados:
 		return 0
-	print("Quita la atribución automática de Claude del PR:")
+	print("Quita la atribución automática del PR:")
 	for donde, texto in hallados:
 		print(f"  {donde}: {texto}")
 	return 1
