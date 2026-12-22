@@ -30,7 +30,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			frm.doc.__dte_retiene = v.retiene;
 			frm.refresh_field("dte_documento_proveedor");
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
-			if (v.retiene && v.aplica) frm.fields_dict.supplier_invoice_details.collapse(false);
+			if (v.retiene && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
 			frm.doc.__dte_aplica = v.aplica;
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
@@ -229,11 +229,11 @@ async function dte_botones(frm) {
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
 async function dte_notas(frm) {
-	frm.doc.__dte_notas = false;
+	frm.doc.__dte_notas = frm.doc.__dte_valor_ajustado = false;
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {
 		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
 		if (n) {
-			for (const boton of [__("Return / Credit Note"), __("Return / Debit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
+			if (!n.con_la_de_erpnext) for (const boton of [__("Return / Credit Note"), __("Return / Debit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
 			for (const [tipo, boton] of [["05", __("Nota de crédito")], ["18", __("Retorno")]]) {
 				if (n.se_ofrecen.includes(tipo)) {
 					const devolver = frm.doctype === "Purchase Invoice" ? "make_debit_note" : "make_sales_return";
@@ -244,7 +244,8 @@ async function dte_notas(frm) {
 				frm.add_custom_button(__("Nota de débito"), () =>
 					frappe.model.open_mapped_doc({ method: "erpnext_dte_sv.notas.nota_de_debito", frm }), __("Create"));
 			}
-			frm.doc.__dte_notas = n.con_valor_ajustado;
+			frm.doc.__dte_notas = n.con_seccion;
+			frm.doc.__dte_valor_ajustado = n.con_valor_ajustado;
 			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, frm.doc.currency));
 			dte_titulo(frm, "dte_seccion_notas", __(n.seccion.titulo));
 		}

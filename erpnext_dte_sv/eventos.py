@@ -127,7 +127,7 @@ def valores_propuestos(
 		is_consolidated=cint(is_consolidated),
 		return_against=return_against,
 	)
-	retiene = datos.es_compra(doc) and datos.empresa_retiene(company)
+	retiene = datos.es_compra(doc) and bool(retencion.lleva_retencion(doc))
 	if not datos.aplica(doc):
 		return {"aplica": False, "retiene": retiene}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
@@ -185,11 +185,9 @@ def _del_original(doc):
 def _preparar_compra(doc):
 	"""El tipo de DTE de una compra depende de sus líneas y de su proveedor: el que ya no le toca se vuelve a proponer. La fila de
 	retención se pone o se quita aunque la compra ya no dé un DTE."""
-	if not datos.sujeta(doc):
-		return
 	if doc.dte_tipo_dte and doc.dte_tipo_dte not in datos.habilitados(doc):
 		doc.dte_tipo_dte = None
-	if datos.empresa_retiene(doc.company):
+	if retencion.lleva_retencion(doc):
 		doc.bill_no = cre.numero(doc.bill_no)
 		retencion.poner_filas(doc)
 
@@ -332,6 +330,8 @@ def _revisar_caja(doc):
 def al_validar_documento(doc, method=None):
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
+	elif retencion.lleva_retencion(doc) and doc.is_return:
+		notas.avisar_sin_nota(doc, abs(retencion.retenido_al_proveedor(doc)))
 
 
 def antes_de_cancelar_documento(doc, method=None):

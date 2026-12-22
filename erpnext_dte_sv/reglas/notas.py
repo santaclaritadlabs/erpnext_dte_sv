@@ -7,7 +7,16 @@ from decimal import Decimal
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
 from erpnext_dte_sv.reglas.configuracion import DEBITO, NOTA_CREDITO, NOTA_DEBITO, NOTAS, RETORNO, VERSIONES
-from erpnext_dte_sv.reglas.documento import CERO, DOS, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.documento import (
+	CERO,
+	DOS,
+	OCHO,
+	TASA_RETENCION,
+	TRIBUTO_IVA,
+	fecha_sv,
+	miles,
+	r,
+)
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
 MESES = 3  # RF-050 y RF-060: desde la fecha de emisión del crédito fiscal
@@ -155,8 +164,13 @@ def calcular(d):
 def armar(d, fijos=FIJOS):
 	"""El JSON de la nota. d: lo que piden calcular y documento.armar, más original: el JSON del crédito fiscal. fijos: los
 	valores fijos del tipo de nota."""
+	condicion = str(d["original"]["resumen"]["condicionOperacion"])
+	return armar_con({**d, "condicion": condicion}, fijos, *calcular(d))
+
+
+def armar_con(d, fijos, cuerpo, resumen):
+	"""El JSON de una nota con su cuerpo y su resumen ya calculados. d: lo que pide armar, y condicion."""
 	original = d["original"]["identificacion"]
-	cuerpo, resumen = calcular(d)
 	for c in cuerpo:
 		c["numeroDocumento"] = original["codigoGeneracion"]
 	receptor = documento.receptor_con_documento(d["original"]["receptor"])
@@ -172,7 +186,6 @@ def armar(d, fijos=FIJOS):
 			"emisor": {campo: d["emisor"][campo] for campo in EMISOR},
 			"receptor": {campo: receptor[campo] for campo in RECEPTOR},
 			"relacionados": [relacionado],
-			"condicion": str(d["original"]["resumen"]["condicionOperacion"]),
 		},
 		fijos,
 		cuerpo,

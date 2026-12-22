@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas import (
 	cre,
 	fe,
 	fse,
+	nota_retencion,
 	notas,
 	plazos,
 	respuesta,
@@ -184,9 +185,13 @@ def valores(empresa=None):
 		*(
 			(
 				f"Valores fijos del JSON · {conf.NOMBRES[tipo]}",
-				[(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in regla.FIJOS.items()],
+				_fijos(regla),
 			)
 			for tipo, regla in tipos.REGLAS.items()
+		),
+		(
+			f"Valores fijos del JSON · {conf.NOMBRES[conf.NOTA_CREDITO]} sobre un comprobante de retención",
+			_fijos(nota_retencion),
 		),
 		(
 			"Documento de origen",
@@ -235,6 +240,11 @@ def valores(empresa=None):
 				(
 					"Retención y percepción en una nota o un retorno",
 					"las que llevó el documento que ajusta, sobre su propia venta gravada y sin base mínima",
+				),
+				(
+					"Nota de crédito sobre un comprobante de retención",
+					f"{rd.TASA_RETENCION:.0%} de la venta gravada que se devuelve, sin pasar de lo retenido; ese IVA es su monto total y "
+					"su total a pagar",
 				),
 			],
 		),
@@ -294,7 +304,7 @@ def valores(empresa=None):
 				("Bitácora", "verificación diaria"),
 				(
 					"Plazo para emitir una nota",
-					f"{notas.MESES} meses desde la fecha de emisión del crédito fiscal",
+					f"{notas.MESES} meses desde la fecha de emisión del crédito fiscal o del comprobante de retención",
 				),
 				(
 					"Plazo para emitir un retorno",
@@ -477,6 +487,11 @@ def _invalidacion(empresa):
 			f"a la {_horas(ri.AVISO_SIN_RESPUESTA)} h sin respuesta y {_horas(rc.AVISO_ANTES)} h antes de cada plazo",
 		),
 	]
+
+
+def _fijos(regla):
+	"""Los valores fijos de un módulo de reglas, cada uno con su razón."""
+	return [(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in regla.FIJOS.items()]
 
 
 def _lista(d):

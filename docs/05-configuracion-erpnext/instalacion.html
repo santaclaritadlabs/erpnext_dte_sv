@@ -205,7 +205,8 @@
 <li><strong>Factura en vez de crédito fiscal:</strong> si la compra no lleva una fila de IVA, el conector toma el precio con el IVA incluido y retiene sobre el monto entre 1.13.</li>
 <li><strong>Otro documento:</strong> con «Otro» en «Documento del proveedor» no se retiene ni se emite el comprobante.</li>
 <li><strong>Documento de un mes anterior:</strong> el comprobante sale con la fecha del documento del proveedor, porque el MH lo exige en el mismo mes. El formulario pide confirmarlo (DTE-CRE-04). Ese comprobante no entra en contingencia: si el MH no responde, el conector lo sigue enviando en cada revisión periódica.</li>
-<li><strong>Invalidación:</strong> solo para errores, con los motivos 1 y 2, hasta el décimo día hábil del mes siguiente al del sello.</li>
+<li><strong>Devolución:</strong> la compra muestra «Nota de crédito» en «Create». La devolución revierte la parte de la retención que le toca y, al validarla, emite una nota de crédito sobre el comprobante. Ejemplo: devolver $200.00 de los $1,000.00 revierte $2.00; el proveedor devuelve $224.00 y la nota sale por $2.00. La empresa necesita «05 · Nota de crédito electrónica» en «Tipos de DTE». Una devolución que no revierte retención, por ejemplo la de un producto exento, no lleva nota. Tampoco la lleva una devolución más de tres meses después de la fecha del comprobante: se valida sin DTE y el conector avisa (DTE-CRE-06).</li>
+<li><strong>Invalidación:</strong> solo para errores, con los motivos 1 y 2, hasta el décimo día hábil del mes siguiente al del sello. Si el comprobante tiene una nota de crédito, primero se invalida la nota.</li>
 </ul>
 
 <h3 id="notas">Notas de crédito y de débito</h3>
@@ -328,6 +329,7 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-CRE-03</td><td>Al guardar una compra con retención sin la «Cuenta de IVA retenido a proveedores». Avisa también a los System Manager.</td><td>El técnico elige la cuenta en el Emisor DTE.</td></tr>
 <tr><td>DTE-CRE-04</td><td>Al validar una compra con retención cuyo documento del proveedor es de un mes anterior. Avisa también a los Administradores DTE.</td><td>Confirmar que el comprobante salga con la fecha del documento, y declarar la retención en el F07 de ese mes, con una modificatoria si ya se presentó.</td></tr>
 <tr><td>DTE-CRE-05</td><td>Al validar una compra cuya fila de retención no tiene el monto que calcula el conector.</td><td>Guardar la compra de nuevo y dejar el monto del conector.</td></tr>
+<tr><td>DTE-CRE-06</td><td>Al validar la devolución de una compra más de tres meses después de la fecha de su comprobante de retención: sale sin nota de crédito. Avisa también a los Administradores DTE.</td><td>Consultar con el contador cómo declarar la retención que se revierte.</td></tr>
 <tr><td>DTE-CRE-08</td><td>Al validar una compra con retención por un documento del proveedor que ya tiene un comprobante de retención vigente.</td><td>Revisar si la compra ya se registró.</td></tr>
 <tr><td>DTE-RET-04</td><td>Aviso a los Administradores DTE: un retorno esperaba el sello de su factura, y el DTE de esa factura quedó rechazado, descartado o invalidado.</td><td>Cancelar la devolución. Si el MH rechazó la factura, corregirla y crear la devolución de nuevo desde ella.</td></tr>
 <tr><td>DTE-FECHA-02</td><td>Un DTE pendiente salió de la tolerancia de fecha antes de firmarse.</td><td>Cancelar la factura y emitirla de nuevo con la fecha de hoy.</td></tr>

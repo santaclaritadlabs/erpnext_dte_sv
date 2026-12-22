@@ -355,6 +355,7 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"allow_on_submit": 1,
 						"in_standard_filter": 1,
+						"depends_on": "eval:doc.__dte_valor_ajustado",
 						"description": "Total de la operación del crédito fiscal o la factura, menos las notas de crédito y los "
 						"retornos, más las notas de débito, sin contar los invalidados ni los rechazados. Es el valor de hoy, aunque una "
 						"nota o un retorno sea de otro mes.",
@@ -381,7 +382,7 @@ def campos_de_la_compra():
 				"options": "\n".join(("", *DOCUMENTOS)),
 				"insert_after": "supplier_invoice_details",
 				"no_copy": 1,
-				"depends_on": "eval:doc.__dte_retiene || doc.dte_documento_proveedor",
+				"depends_on": "eval:(doc.__dte_retiene && !doc.is_return) || doc.dte_documento_proveedor",
 				"description": "El documento que le dio el proveedor. Pega en «Supplier Invoice No» su código de generación (o su "
 				"número, si es de papel).",
 			}

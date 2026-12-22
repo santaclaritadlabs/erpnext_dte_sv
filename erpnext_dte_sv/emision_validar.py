@@ -43,7 +43,8 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
 	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
 	quedan = notas.por_acreditar(inv) if con_tope else None
-	reglas = tipos.REGLAS[inv.dte_tipo_dte]
+	de_retencion = datos.devuelve_retencion(inv)
+	reglas = tipos.DE_AJUSTE[RETENCION] if de_retencion else tipos.REGLAS[inv.dte_tipo_dte]
 	documento = reglas.armar({**d, "quedan": quedan})
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
@@ -51,7 +52,11 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida.
 	resumen = documento["resumen"]
-	if inv.dte_tipo_dte != RETENCION:  # su total es lo retenido: _revisar_retencion lo compara con la compra
+	if de_retencion:
+		datos.error(cre.error_fila(abs(retencion.retenido_al_proveedor(inv)), resumen["totalPagar"]))
+	elif (
+		inv.dte_tipo_dte != RETENCION
+	):  # su total es lo retenido: _revisar_retencion lo compara con la compra
 		de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
 		datos.error(rd.error_cuadre(resumen["totalPagar"], de_la_factura))
 	if quedan:
