@@ -13,6 +13,7 @@ erpnext_dte_sv.seccion_caja = async function (frm) {
 		frm.dashboard.add_comment(__("Corregida por {0}", [frappe.utils.get_form_link(doctype, s.corregida_por, true)]),
 			"blue", true);
 	}
+	if (s.por_que_no && !s.corregida_por) frm.dashboard.add_comment(caja_esc(s.por_que_no), "orange", true);
 	if (!s.boton) return;
 	frm.page.clear_secondary_action(); // ERPNext no deja cancelar una venta que ya está en un cierre
 	frm.add_custom_button(s.boton, () => erpnext_dte_sv.cuadro_corregir_caja(frm));

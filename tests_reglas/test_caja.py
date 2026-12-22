@@ -72,6 +72,16 @@ def test_lleva_un_dte_nuevo(cambio, ahora):
 	assert not caja.conserva_dte({**RECHAZADO, **cambio}, EMISION, ahora)
 
 
+def test_por_que_no_aparece_el_boton():
+	assert caja.por_que_no(VENTA) is None
+	assert caja.por_que_no({**VENTA, "devuelta": True, "turnos": []}) is None
+	assert caja.por_que_no({**VENTA, "devuelta": True}) == (
+		"El MH no aceptó esta venta y «Corregir venta de caja cerrada» no aplica: la venta ya tiene una devolución, y la "
+		"corrección devuelve la venta entera. Registra a mano la devolución de lo que falta y una venta nueva con los datos "
+		"correctos."
+	)
+
+
 def test_el_total_no_cambia():
 	assert caja.error_total(20, 20) is None
 	assert caja.error_total(1020, 25.5) == (

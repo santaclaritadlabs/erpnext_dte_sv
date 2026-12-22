@@ -60,8 +60,11 @@ def test_numero_de_control():
 
 
 def test_sujeta_y_aplica():
-	assert fa.condicion(0, 0) == fa.VENTA
-	assert fa.condicion(1, 0) is None and fa.condicion(0, 1) is None
+	assert fa.condicion(es_devolucion=0, sin_dte=0) == fa.VENTA
+	assert (
+		fa.condicion(es_devolucion=1, sin_dte=0) is None and fa.condicion(es_devolucion=0, sin_dte=1) is None
+	)
+	assert fa.SIN_DTE == ("is_consolidated", "dte_correccion_no_aceptada")
 	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
 	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)
 	assert not fa.sujeta(1, "Sales Invoice", None)

@@ -245,7 +245,9 @@ def nombre_de_contraparte(doc):
 
 
 def condicion(doc):
-	return factura.condicion(doc.get("is_return"), doc.get("is_consolidated"))
+	return factura.condicion(
+		es_devolucion=doc.get("is_return"), sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE)
+	)
 
 
 def habilitados(empresa, doctype, condicion):
