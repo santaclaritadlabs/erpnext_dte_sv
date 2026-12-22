@@ -92,10 +92,14 @@ def plazos(tipo, fec_emi, sello, actividad):
 	return evento_hasta, transmitir, invalidar
 
 
+def mes(fecha):
+	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+	return meses[fecha.month - 1]
+
+
 def periodo(fecha):
 	"""Mes en que se declara la invalidación (NCT 13.1.2): el de la fecha del evento."""
-	meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
-	return f"{meses[fecha.month - 1]} de {fecha.year}"
+	return f"{mes(fecha)} de {fecha.year}"
 
 
 # --- Cuándo se puede invalidar ---

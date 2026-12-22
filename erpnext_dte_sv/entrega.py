@@ -22,6 +22,7 @@ from erpnext_dte_sv.registro import (
 	jws_vigente,
 )
 from erpnext_dte_sv.reglas import acciones
+from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
@@ -112,17 +113,9 @@ def _nota(dte):
 			dte.name, f"{dte.name}-contingencia.jws"
 		)
 		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
-	anterior = (
-		frappe.db.get_value(dte.documento_tipo, dte.documento, "amended_from") if dte.documento else None
-	)
-	previo = anterior and frappe.db.get_value(
+	previo = frappe.db.get_value(
 		DT,
-		{
-			"documento_tipo": dte.documento_tipo,
-			"documento": anterior,
-			"estado": RECHAZADO,
-			"contingencia": ["is", "set"],
-		},
+		{"dte_nuevo": dte.name, "contingencia": ["is", "set"]},
 		["numero_control", "fecha_emision"],
 		as_dict=True,
 	)
@@ -432,6 +425,8 @@ def del_documento(doctype, name):
 	)
 	if dte:
 		dte.acciones = _acciones(dte)
+		if dte.estado == RECHAZADO:
+			dte.aviso_caja = rcj.msg_no_aceptada(name, rechazada=True)
 	return dte
 
 

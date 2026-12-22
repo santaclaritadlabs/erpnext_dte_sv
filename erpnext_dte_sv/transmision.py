@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.utils import cint
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, datos
+from erpnext_dte_sv import bitacora, conexion, conservacion, datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -221,6 +221,7 @@ def _rechazar_en_lote(nombre, filas, comunes):
 		DT,
 		nombre,
 	)
+	turnos.avisar_no_aceptada(nombre, "DTE-CONT-06", rechazada=True)
 
 
 def _rechazar(nombre, filas, comunes):
@@ -238,6 +239,7 @@ def _rechazar(nombre, filas, comunes):
 	datos.avisar(
 		destinatarios_con_quien_valido(nombre), f"[DTE-TX-02] DTE {nombre} rechazado", texto, DT, nombre
 	)
+	turnos.avisar_no_aceptada(nombre, "DTE-TX-02", rechazada=True)
 
 
 def _salio_en_lote(nombre):

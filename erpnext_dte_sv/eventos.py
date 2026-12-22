@@ -163,12 +163,26 @@ def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_ve
 	}
 
 
+def _marcas_de_correccion(doc):
+	"""«Corrige a» y la marca de su devolución solo las pone «Corregir venta de caja cerrada»: quien crea el documento a
+	mano o por la API no las trae. Al enmendar una venta corregida se conservan las de la anterior."""
+	if doc.flags.dte_correccion:
+		return
+	campos = ("dte_corrige_a", "dte_correccion_no_aceptada")
+	anterior = (
+		doc.get("amended_from") and frappe.db.get_value(doc.doctype, doc.amended_from, campos, as_dict=True)
+	) or {}
+	for campo in campos:
+		doc.set(campo, anterior.get(campo))
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	if doc.is_new():
 		# «Modificar» (amend) copia hasta los campos no_copy: el DTE de la factura nueva lo pone el conector.
 		for campo in ("dte", "dte_estado", "dte_situacion", "dte_numero_control", "dte_codigo_generacion"):
 			doc.set(campo, None)
+		_marcas_de_correccion(doc)
 	if not datos.aplica(doc):
 		return
 	habilitados = datos.habilitados(doc.company, doc.doctype, datos.condicion(doc))
@@ -228,6 +242,10 @@ def validar_documento(doc, method=None):
 			est.get("codigo_mh"),
 		)
 	)
+	if (
+		doc.flags.dte_correccion
+	):  # conserva el punto de venta del DTE rechazado, aunque se corrija en otra caja
+		return
 	del_perfil = datos.punto_de_venta_del_perfil(doc.get("pos_profile"))
 	datos.error(
 		factura.error_punto_de_venta_de_la_caja(

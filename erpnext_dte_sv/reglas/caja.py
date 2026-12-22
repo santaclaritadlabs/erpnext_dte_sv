@@ -1,0 +1,97 @@
+"""Ventas de caja y su cierre (ESP-007 y ESP-009): qué ventas esperan al MH al cerrar y cómo se corrige, en un turno
+abierto, una venta de una caja ya cerrada que el MH no aceptó."""
+
+from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas.documento import dentro_de_tolerancia
+from erpnext_dte_sv.reglas.estados import RECHAZADO
+from erpnext_dte_sv.reglas.invalidacion import mes
+from erpnext_dte_sv.reglas.respuesta import conserva_codigo
+
+BOTON = "Corregir venta de caja cerrada"
+NO_SE_PUEDE_CORREGIR = (
+	f"Esta venta ya no se puede corregir con «{BOTON}»: la corrigió otra persona, cambió el estado de su DTE o no "
+	"tienes permiso. Recarga la página para ver cómo quedó."
+)
+TURNO_CERRADO = (
+	"Esa caja ya no tiene el turno abierto: la cerraron mientras corregías la venta. No se registró nada. Repite la "
+	"corrección en otro turno abierto."
+)
+LOTE_O_SERIE_SIN_REGRESAR = (
+	"El lote o la serie de esta venta no tiene otra existencia. En este sitio («POS Invoice» en POS Settings), ERPNext "
+	"regresa una devolución al inventario hasta que se cierra la caja, y por eso no deja venderlo otra vez en el mismo "
+	"turno. No se registró nada. Registra a mano la devolución en este turno y la venta corregida en el siguiente: "
+	"llevará un DTE nuevo."
+)
+
+
+def puede_corregir(c):
+	"""Si «Corregir venta de caja cerrada» aplica. c: estado y motivo_espera del DTE, en_cierre (la venta está en un cierre
+	validado o consolidada), devuelta (ya tiene una devolución), es_encargado (cancela ventas y abre la caja), turnos
+	abiertos hoy en la empresa y mismo_modo (el sitio todavía guarda las ventas de caja en ese documento)."""
+	no_aceptada = factura.en_el_cierre_de_caja(c["estado"], c["motivo_espera"]) == factura.BLOQUEA_EL_CIERRE
+	return bool(
+		no_aceptada
+		and c["en_cierre"]
+		and not c["devuelta"]
+		and c["es_encargado"]
+		and c["turnos"]
+		and c["mismo_modo"]
+	)
+
+
+def conserva_dte(rechazado, emision, ahora):
+	"""Si la venta corregida lleva el mismo DTE, con su código, número y fecha (NCT 10): rechazado, dentro de «Corregir
+	hasta» y con una fecha de emisión que el MH todavía acepta. rechazado: como en respuesta.conserva_codigo, y estado."""
+	return (
+		rechazado["estado"] == RECHAZADO
+		and conserva_codigo(rechazado, rechazado, ahora)
+		and dentro_de_tolerancia(emision, ahora)
+	)
+
+
+def corregida_por(venta):
+	return f"Corregida por {venta}"
+
+
+def error_total(antes, despues):
+	"""La devolución y la venta corregida se compensan: la gaveta no puede cambiar."""
+	if antes == despues:
+		return None
+	return (
+		f"Con ese cambio la venta pasaría de ${antes:,.2f} a ${despues:,.2f} y la caja no cuadraría. Esta corrección solo "
+		"cambia datos de la venta, no su total."
+	)
+
+
+def msg_no_aceptada(venta, *, rechazada):
+	"""El aviso en la pantalla de caja. rechazada: por el MH; si no, el DTE salió de la tolerancia de fecha."""
+	que_paso = (
+		f"El MH rechazó la venta {venta}."
+		if rechazada
+		else f"La venta {venta} ya no se puede enviar al MH con su fecha."
+	)
+	return f"{que_paso} Avisa a tu encargado para que la corrija."
+
+
+def msg_esperan(cantidad, total, enlaces):
+	"""Aviso del cierre: ventas que cuentan en él y todavía no tienen la respuesta del MH."""
+	cuantas = "1 factura" if cantidad == 1 else f"{cantidad} facturas"
+	verbo = "espera" if cantidad == 1 else "esperan"
+	return (
+		f"{cuantas} por ${total:,.2f} {verbo} la confirmación del MH: {enlaces}. El cierre las cuenta. Si el MH no acepta "
+		f"alguna después, el cierre no se rehace: se corrige en un turno abierto con «{BOTON}»."
+	)
+
+
+def msg_caja_07(venta, fecha_venta, fecha_dte):
+	"""None si el DTE nuevo quedó en el mismo mes que la venta."""
+	if (fecha_venta.year, fecha_venta.month) == (fecha_dte.year, fecha_dte.month):
+		return None
+	mes_de_la_venta = mes(fecha_venta)
+	return (
+		f"DTE-CAJA-07: La venta {venta} es de {mes_de_la_venta} y su DTE nuevo es de {mes(fecha_dte)}. Según la Ley del "
+		f"IVA, art. 8, el IVA se causó en {mes_de_la_venta}: inclúyala en el F07 de {mes_de_la_venta}."
+	)
+
+
+CAJA_08 = "DTE-CAJA-08: La caja tuvo una corrección mientras se cerraba. Crea el cierre de nuevo."

@@ -9,7 +9,8 @@ from frappe.utils import cint, get_datetime, getdate
 
 from erpnext_dte_sv import bitacora, datos, lectura, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
+from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
+from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import fe, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
@@ -151,44 +152,109 @@ def _rechazado_reutilizable(inv, ahora):
 	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
 
+def _reutilizar(nombre, inv, anterior, **fecha):
+	"""El DTE rechazado pasa a la factura corregida, con su mismo código y número, y queda Pendiente."""
+	anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
+	escribir(
+		nombre,
+		estado=PENDIENTE,
+		documento=inv.name,
+		facturas_anteriores=(anteriores + "\n" + anterior).strip(),
+		validado_por=frappe.session.user,
+		situacion="Corrección pendiente de transmitir.",
+		motivo_espera=None,
+		documento_validado=_copia(inv),
+		correo_receptor=inv.get("contact_email"),
+		receptor=datos.nombre_de_contraparte(inv),
+		**fecha,
+	)
+
+
 def al_validar(inv):
 	"""on_submit: crea el DTE Pendiente (o reutiliza el rechazado en una corrección) y encola su emisión."""
 	ahora = ahora_sv()
-	reutilizable, previo = _rechazado_reutilizable(inv, ahora)
-	if reutilizable:
-		nombre = reutilizable.name
-		anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
-		escribir(
-			nombre,
-			estado=PENDIENTE,
-			documento=inv.name,
-			facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
-			fecha_emision=getdate(inv.posting_date),
-			hora_emision=ahora.strftime("%H:%M:%S"),
-			validado_por=frappe.session.user,
-			situacion="Corrección pendiente de transmitir.",
-			motivo_espera=None,
-			documento_validado=_copia(inv),
-			correo_receptor=inv.get("contact_email"),
-			receptor=datos.nombre_de_contraparte(inv),
-		)
-		bitacora.anotar(
-			"Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from}
-		)
+	if inv.flags.dte_correccion:
+		nombre = _corregir_venta_de_caja(inv, inv.flags.dte_correccion, ahora)
 	else:
-		nombre = crear(inv, ahora)
-		if previo and previo.estado == RECHAZADO:
-			escribir(previo.name, dte_nuevo=nombre)
-			datos.aviso(
-				f"El plazo para corregir con el mismo código venció el {get_datetime(previo.corregir_hasta):%d/%m/%Y %H:%M}"
-				"; se emite un DTE nuevo."
-				if previo.corregir_hasta and get_datetime(previo.corregir_hasta) < ahora
-				else "No se puede conservar el código del DTE rechazado; se emite un DTE nuevo."
-			)
+		nombre = _nuevo_o_enmendado(inv, ahora)
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
 	frappe.db.after_commit.add(lambda: encolar_emision(nombre))
+
+
+def _nuevo_o_enmendado(inv, ahora):
+	reutilizable, previo = _rechazado_reutilizable(inv, ahora)
+	if reutilizable:
+		nombre = reutilizable.name
+		_reutilizar(
+			nombre,
+			inv,
+			inv.amended_from,
+			fecha_emision=getdate(inv.posting_date),
+			hora_emision=ahora.strftime("%H:%M:%S"),
+		)
+		bitacora.anotar(
+			"Corrección", inv.company, nombre, detalle={"factura": inv.name, "anterior": inv.amended_from}
+		)
+		return nombre
+	nombre = crear(inv, ahora)
+	if previo and previo.estado == RECHAZADO:
+		escribir(previo.name, dte_nuevo=nombre)
+		datos.aviso(
+			f"El plazo para corregir con el mismo código venció el {get_datetime(previo.corregir_hasta):%d/%m/%Y %H:%M}"
+			"; se emite un DTE nuevo."
+			if previo.corregir_hasta and get_datetime(previo.corregir_hasta) < ahora
+			else "No se puede conservar el código del DTE rechazado; se emite un DTE nuevo."
+		)
+	return nombre
+
+
+def _corregir_venta_de_caja(inv, correccion, ahora):
+	"""«Corregir venta de caja cerrada» (ESP-009): el DTE de la venta original pasa a la corregida con su código, número y
+	fecha; si ya no se puede, queda Descartado y la corregida lleva uno nuevo. correccion: dte y conserva."""
+	original, corregida_por = inv.dte_corrige_a, rcj.corregida_por(inv.name)
+	if correccion.conserva:
+		_reutilizar(correccion.dte, inv, original)
+		espejo = ("dte", "dte_estado", "dte_numero_control", "dte_codigo_generacion")
+		frappe.db.set_value(
+			inv.doctype,
+			original,
+			{**dict.fromkeys(espejo), "dte_situacion": corregida_por},
+			update_modified=False,
+		)
+		bitacora.anotar(
+			"Documento de origen cambiado",
+			inv.company,
+			correccion.dte,
+			detalle={"factura": inv.name, "anterior": original},
+		)
+		return correccion.dte
+	nombre = crear(inv, ahora)
+	escribir(correccion.dte, estado=DESCARTADO, situacion=corregida_por, motivo_espera=None, dte_nuevo=nombre)
+	bitacora.anotar(
+		"Descarte",
+		inv.company,
+		correccion.dte,
+		detalle={"factura": original, "motivo": "venta de caja corregida", "corregida": inv.name},
+	)
+	avisar_cambio_de_mes(inv, nombre)
+	return nombre
+
+
+def avisar_cambio_de_mes(inv, nombre):
+	"""DTE-CAJA-07: el DTE nuevo de una venta de caja corregida quedó en otro mes que la venta original."""
+	original = inv.get("dte_corrige_a")
+	if not original:
+		return
+	while anterior := frappe.db.get_value(inv.doctype, original, "dte_corrige_a"):
+		original = anterior
+	fecha = getdate(frappe.db.get_value(inv.doctype, original, "posting_date"))
+	texto = rcj.msg_caja_07(original, fecha, getdate(inv.posting_date))
+	if texto:
+		datos.avisar(
+			datos.administradores(), f"[DTE-CAJA-07] Venta {original} en otro mes", texto, DT, nombre
+		)
 
 
 def _copia(inv):
