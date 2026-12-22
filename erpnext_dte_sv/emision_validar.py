@@ -7,7 +7,7 @@ import uuid
 import frappe
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion
+from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
@@ -65,17 +65,25 @@ def desde_copia(copia, ident):
 	return documento, contenido
 
 
+def _fecha_del_dte(inv):
+	return rcj.fecha_del_dte(
+		getdate(inv.posting_date),
+		ahora_sv().date(),
+		reemplazo_de_caja=bool(inv.get("dte_reemplaza_a") and turnos.es_de_caja(inv)),
+	)
+
+
 def antes_de_validar(inv):
 	"""Revisiones de ESP-007 en la misma petición del submit, después de las de ESP-005."""
-	hoy = ahora_sv().date()
-	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
+	fecha = _fecha_del_dte(inv)
+	datos.error(rd.error_fecha(fecha, ahora_sv().date()))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
 	avisos = [] if inv.dte_tipo_dte in AJUSTES else _revisar_venta(inv)
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
 		inv,
-		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, getdate(inv.posting_date), "00:00:00"),
+		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, fecha, "00:00:00"),
 		inv.company,
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
@@ -168,7 +176,7 @@ def _rechazado_reutilizable(inv, ahora):
 		"tipo_dte": inv.dte_tipo_dte,
 		"establecimiento": inv.dte_establecimiento,
 		"punto_de_venta": inv.dte_punto_venta,
-		"ano": getdate(inv.posting_date).year,
+		"ano": _fecha_del_dte(inv).year,
 	}
 	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
@@ -199,6 +207,7 @@ def al_validar(inv):
 		nombre = _corregir_venta_de_caja(inv, inv.flags.dte_correccion, ahora)
 	else:
 		nombre = _nuevo_o_enmendado(inv, ahora)
+	avisar_cambio_de_mes(inv, nombre)
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
@@ -219,7 +228,7 @@ def _nuevo_o_enmendado(inv, ahora):
 			nombre,
 			inv,
 			inv.amended_from,
-			fecha_emision=getdate(inv.posting_date),
+			fecha_emision=_fecha_del_dte(inv),
 			hora_emision=ahora.strftime("%H:%M:%S"),
 		)
 		bitacora.anotar(
@@ -266,19 +275,19 @@ def _corregir_venta_de_caja(inv, correccion, ahora):
 		correccion.dte,
 		detalle={"factura": original, "motivo": "venta de caja corregida", "corregida": inv.name},
 	)
-	avisar_cambio_de_mes(inv, nombre)
 	return nombre
 
 
 def avisar_cambio_de_mes(inv, nombre):
-	"""DTE-CAJA-07: el DTE nuevo de una venta de caja corregida quedó en otro mes que la venta original."""
-	original = inv.get("dte_corrige_a")
-	if not original:
+	"""DTE-CAJA-07: el DTE de una venta de caja corregida, o del reemplazo de una invalidada, quedó en otro mes que la
+	venta."""
+	if not (inv.get("dte_corrige_a") or inv.get("dte_reemplaza_a")):
 		return
+	original = inv.name
 	while anterior := frappe.db.get_value(inv.doctype, original, "dte_corrige_a"):
 		original = anterior
 	fecha = getdate(frappe.db.get_value(inv.doctype, original, "posting_date"))
-	texto = rcj.msg_caja_07(original, fecha, getdate(inv.posting_date))
+	texto = rcj.msg_caja_07(original, fecha, getdate(frappe.db.get_value(DT, nombre, "fecha_emision")))
 	if texto:
 		datos.avisar(
 			datos.administradores(), f"[DTE-CAJA-07] Venta {original} en otro mes", texto, DT, nombre
@@ -314,7 +323,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"receptor": receptor,
 				"documento_original": _original(inv),
 				"total_pagar": abs(lectura.total_factura(inv)),
-				"fecha_emision": getdate(inv.posting_date),
+				"fecha_emision": _fecha_del_dte(inv),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,
 				"punto_de_venta": inv.dte_punto_venta,

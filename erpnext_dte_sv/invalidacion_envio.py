@@ -10,7 +10,16 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, contingencia, datos, lectura
+from erpnext_dte_sv import (
+	bitacora,
+	conexion,
+	conservacion,
+	contingencia,
+	datos,
+	lectura,
+	reemplazo,
+	turnos,
+)
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
@@ -153,7 +162,7 @@ def ensayar_cancelacion(nombre, usuario):
 	try:
 		with como(usuario):
 			escribir(nombre, estado=INVALIDADO)  # como estará al cancelar de verdad, después del sello
-			frappe.get_doc(doc.documento_tipo, doc.documento).cancel()
+			reemplazo.cancelar(frappe.get_doc(doc.documento_tipo, doc.documento))
 		return None
 	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
 		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
@@ -191,15 +200,46 @@ def descartar_evento(ev, causa):
 		detalle={"causa": causa or "la descartó una persona"},
 		usuario="Conector" if causa else None,
 	)
+	a = leer_dte(ev.dte_invalidado)
+	que_hacer = _que_hacer(ev, a)
 	if causa:
-		numero = leer_dte(ev.dte_invalidado).referencia
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores()),
 			f"[DTE-INV-10] Invalidación {ev.name} descartada",
-			ri.msg_inv_10(numero, causa),
+			ri.msg_inv_10(a.referencia, causa, que_hacer),
 			DT,
 			ev.name,
 		)
+	elif que_hacer != ri.PIDE_OTRA:
+		datos.aviso(que_hacer)
+
+
+def _que_hacer(ev, a):
+	b = (
+		frappe.db.get_value(
+			ev.reemplazo_tipo, ev.factura_reemplazo, ["name", "docstatus", "dte"], as_dict=True
+		)
+		if ev.factura_reemplazo
+		else None
+	)
+	if not b:
+		return ri.PIDE_OTRA
+	original = frappe.get_doc(a.documento_tipo, a.documento)
+	return ri.que_hacer_si_se_descarta(
+		{
+			"factura": original.name,
+			"estado": a.estado,
+			"reemplazo": b.name,
+			"reemplazo_validado": b.docstatus == 1,
+			"estado_reemplazo": b.dte and frappe.db.get_value(DT, b.dte, "estado"),
+			"en_cierre": bool(
+				turnos.cierre_de(ev.reemplazo_tipo, b.name)
+				and not turnos.en_cierre(a.documento_tipo, a.documento)
+			),
+			"caja_abierta": bool(turnos.es_de_caja(original) and turnos.del_documento(original)),
+			"vencida": _vencio(a),
+		}
+	)
 
 
 def _espera_del_reemplazo(ev):
@@ -633,7 +673,7 @@ def cancelar_factura(codigo):
 				factura.get("outstanding_amount") or 0,
 				es_pos=bool(factura.get("is_pos")),
 			)
-			factura.cancel()
+			reemplazo.cancelar(factura)
 		bitacora.anotar(
 			"Factura cancelada por invalidación",
 			a.empresa,

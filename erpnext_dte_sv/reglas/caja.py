@@ -3,10 +3,12 @@ abierto, una venta de una caja ya cerrada que el MH no aceptó."""
 
 from erpnext_dte_sv.reglas import factura
 from erpnext_dte_sv.reglas.documento import dentro_de_tolerancia
-from erpnext_dte_sv.reglas.estados import RECHAZADO
+from erpnext_dte_sv.reglas.estados import CONTINGENCIA, PENDIENTE, PROCESADO, RECHAZADO, TRANSMITIENDO
+from erpnext_dte_sv.reglas.invalidacion import lleva_reemplazo
 from erpnext_dte_sv.reglas.plazos import mes
 from erpnext_dte_sv.reglas.respuesta import conserva_codigo
 
+VENTAS_EN_SEGUNDO_PLANO = 10  # de ERPNext, en consolidate_pos_invoices
 BOTON = "Corregir venta de caja cerrada"
 NO_SE_PUEDE_CORREGIR = (
 	f"Esta venta ya no se puede corregir con «{BOTON}»: la corrigió otra persona, cambió el estado de su DTE o no "
@@ -93,6 +95,12 @@ def msg_esperan(cantidad, total, enlaces):
 	)
 
 
+def fecha_del_dte(fecha, hoy, *, reemplazo_de_caja):
+	"""La de la factura. El reemplazo de una venta de caja lleva la fecha del turno de esa venta, que pudo abrir ayer, para
+	entrar en su cierre; su DTE se genera hoy."""
+	return hoy if reemplazo_de_caja else fecha
+
+
 def msg_caja_07(venta, fecha_venta, fecha_dte):
 	"""None si el DTE nuevo quedó en el mismo mes que la venta."""
 	if (fecha_venta.year, fecha_venta.month) == (fecha_dte.year, fecha_dte.month):
@@ -101,6 +109,50 @@ def msg_caja_07(venta, fecha_venta, fecha_dte):
 	return (
 		f"DTE-CAJA-07: La venta {venta} es de {mes_de_la_venta} y su DTE nuevo es de {mes(fecha_dte)}. Según la Ley del "
 		f"IVA, art. 8, el IVA se causó en {mes_de_la_venta}: inclúyala en el F07 de {mes_de_la_venta}."
+	)
+
+
+def fuera_del_cierre(v):
+	"""Si el cierre deja fuera una venta que se está reemplazando: su dinero ya lo cuenta el reemplazo. v: evento (estado de
+	su invalidación), tipo_dte, motivo, reemplazo_validado y estado_reemplazo (de su DTE). El reemplazo está en el mismo cierre. Con
+	el evento Procesado, falta solo que ERPNext la cancele; con el evento Rechazado, que se corrija y se envíe de nuevo."""
+	return bool(
+		v["evento"] in (PENDIENTE, TRANSMITIENDO, RECHAZADO, PROCESADO)
+		and lleva_reemplazo(v["tipo_dte"], v["motivo"])
+		and v["reemplazo_validado"]
+		and v["estado_reemplazo"] in (PROCESADO, TRANSMITIENDO, CONTINGENCIA)
+	)
+
+
+def msg_fuera_del_cierre(venta, total, reemplazo):
+	return (
+		f"Fuera de este cierre: {venta}, ${total:,.2f}, reemplazada por {reemplazo}; se cancela cuando el MH confirme su "
+		"invalidación."
+	)
+
+
+def msg_sobra_en_el_cierre(ventas):
+	return (
+		f"Este cierre cuenta dos veces una venta: la original ({', '.join(ventas)}) y su factura de reemplazo. Crea el "
+		"cierre de nuevo."
+	)
+
+
+def error_cierre_grande(cierre, ventas):
+	"""Desde VENTAS_EN_SEGUNDO_PLANO ventas de «POS Invoice», ERPNext deshace el cierre en otro trabajo: no cabe en la
+	misma transacción que la cancelación."""
+	if ventas < VENTAS_EN_SEGUNDO_PLANO:
+		return None
+	return (
+		f"El cierre {cierre} tiene {ventas} ventas y ERPNext lo deshace en segundo plano. Cancélalo; cuando termine, se "
+		"cancela esta factura, y después crea de nuevo el cierre con la fecha del anterior."
+	)
+
+
+def msg_turno_del_reemplazo(venta):
+	return (
+		f"La venta {venta} es de una caja que ya cerró: su reemplazo tenía que entrar en ese mismo cierre. Para reemplazarla, "
+		"primero cancela el cierre de esa caja."
 	)
 
 

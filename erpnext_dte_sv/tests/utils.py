@@ -315,6 +315,19 @@ def avisos(texto):
 	)
 
 
+# Lo que la persona escribe en el cuadro «Invalidar DTE».
+SOLICITUD = {
+	"motivo": "2",
+	"descripcion": "El cliente desistió de la compra antes de la entrega",
+	"solicita_nombre": "María López",
+	"solicita_tipo": "13",
+	"solicita_numero": "012345678",
+	"realiza_nombre": "Ana Pérez",
+	"realiza_tipo": "13",
+	"realiza_numero": "023456789",
+}
+
+
 class Prueba(PruebaDTE):
 	"""El conector confirma la transacción al hablar con el MH: cada prueba empieza y termina limpia."""
 
