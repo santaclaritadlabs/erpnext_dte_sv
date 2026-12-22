@@ -42,7 +42,7 @@ stateDiagram-v2
   Transmitiendo --> Procesado: Sello de recepción
   Transmitiendo --> Rechazado: Rechazo del MH (un 004 se consulta antes)
   Transmitiendo --> Contingencia: Reintentos agotados y el tipo la admite
-  Transmitiendo --> Pendiente: Reintentos agotados y el tipo no la admite
+  Transmitiendo --> Transmitiendo: Reintentos agotados y el tipo no la admite
   Rechazado --> Pendiente: Factura corregida dentro de 24 h
   Pendiente --> Rechazado: Corrección cancelada antes de transmitir
   Pendiente --> Descartado: Factura cancelada antes de numerar, o factura consolidada

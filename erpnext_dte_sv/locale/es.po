@@ -23,5 +23,12 @@ msgstr "Persona jurídica"
 msgctxt "Supplier"
 msgid "Individual"
 msgstr "Persona natural"
+
 msgid "Liquidacion a Mandante DTE"
 msgstr "Liquidación a mandante DTE"
+
+msgid "Donacion recibida DTE"
+msgstr "Donación recibida DTE"
+
+msgid "Linea de donacion DTE"
+msgstr "Línea de donación DTE"

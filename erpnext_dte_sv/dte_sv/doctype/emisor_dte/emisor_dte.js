@@ -33,6 +33,9 @@ frappe.ui.form.on("Emisor DTE", {
 			"cuenta_renta_retenida"].forEach((campo) =>
 			frm.set_query(campo, () => ({ filters: { company: frm.doc.empresa, is_group: 0 } }))
 		);
+		frm.set_query("cuenta_donaciones", () => ({
+			filters: { company: frm.doc.empresa, is_group: 0, root_type: "Income" },
+		}));
 	},
 	onload(frm) {
 		// Un emisor nuevo viene con la factura.

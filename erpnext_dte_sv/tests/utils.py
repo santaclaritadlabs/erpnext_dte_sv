@@ -220,6 +220,7 @@ def limpiar():
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
 	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
 		frappe.db.delete(dt)
+	limpiar_donaciones()
 
 
 def borrar_facturas(dt, filtros):
@@ -243,6 +244,22 @@ def borrar_facturas(dt, filtros):
 	for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
 		frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
 	frappe.db.delete(dt, {"name": ["in", facturas]})
+
+
+def limpiar_donaciones():
+	"""Las donaciones que quedaron confirmadas, con sus filas y sus asientos."""
+	asientos = frappe.get_all("Donacion recibida DTE", filters={"asiento": ["is", "set"]}, pluck="asiento")
+	if asientos:
+		frappe.db.delete("Journal Entry Account", {"parent": ["in", asientos]})
+		frappe.db.delete("GL Entry", {"voucher_no": ["in", asientos]})
+		frappe.db.delete("Journal Entry", {"name": ["in", asientos]})
+	for dt in (
+		"Linea de donacion DTE",
+		"Pago de donacion DTE",
+		"Documento del donante DTE",
+		"Donacion recibida DTE",
+	):
+		frappe.db.delete(dt)
 
 
 class PruebaDTE(ERPNextTestSuite):
@@ -805,3 +822,84 @@ class PruebaRetencion(PruebaSujetoExcluido):
 		)
 		pi.items[0].rate = 10
 		return pi
+
+
+RESOLUCION = "Res. 12-2027 del 04/01/2027"
+
+
+class PruebaDonacion(PruebaContingencia):
+	"""Una entidad donataria: su resolución, su cuenta de ingresos, dos formas de pago con cuenta y un donante."""
+
+	def setUp(self):
+		super().setUp()
+		self.ingresos = f"Sales - {frappe.get_cached_value('Company', EMPRESA, 'abbr')}"
+		frappe.db.set_value(
+			"Emisor DTE", EMPRESA, {"resolucion_donatario": RESOLUCION, "cuenta_donaciones": self.ingresos}
+		)
+		self.habilitar("15")
+		campos = [*DATOS_DEL_CLIENTE, "customer_primary_address"]
+		antes = frappe.db.get_value("Customer", CLIENTE, campos, as_dict=True)
+		self.direccion = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "Donante",
+				"address_type": "Billing",
+				"address_line1": "Bulevar Los Próceres 1200",
+				"city": "Apaneca",
+				"country": "El Salvador",
+				"dte_distrito": "01-14-02",
+				"links": [{"link_doctype": "Customer", "link_name": CLIENTE}],
+			}
+		).insert()
+		frappe.db.set_value(
+			"Customer", CLIENTE, {**DATOS_DEL_CLIENTE, "customer_primary_address": self.direccion.name}
+		)
+		self.addCleanup(self._limpiar, antes)
+		self.cuentas = {"Cash": f"Cash - {self.ingresos[8:]}", "Cheque": f"_Test Bank - {self.ingresos[8:]}"}
+		for modo, cuenta in self.cuentas.items():
+			frappe.db.set_value("Account", cuenta, "account_currency", "USD")
+			doc = frappe.get_doc("Mode of Payment", modo)
+			doc.dte_forma_pago = {"Cash": "01", "Cheque": "04"}[modo]
+			doc.accounts = [f for f in doc.accounts if f.company != EMPRESA]
+			doc.append("accounts", {"company": EMPRESA, "default_account": cuenta})
+			doc.save()
+		frappe.db.set_value("Account", self.ingresos, "account_currency", "USD")
+		frappe.clear_cache(doctype="Account")
+		# ERPNext recuerda por proceso la moneda de cada empresa, y la de prueba empieza en INR.
+		frappe.flags.company_currency = None
+		frappe.db.commit()
+
+	def _limpiar(self, cliente):
+		frappe.db.set_value("Customer", CLIENTE, cliente)
+		frappe.db.set_value(
+			"Account", {"name": ["in", [self.ingresos, *self.cuentas.values()]]}, "account_currency", "INR"
+		)
+		frappe.delete_doc("Address", self.direccion.name, force=True)
+		frappe.clear_cache(doctype="Account")
+		frappe.db.commit()
+
+	def donacion(self, lineas=None, pagos=(("Cash", 500),), **kw):
+		"""USD 500.00 en efectivo y una computadora de USD 900.00 con USD 300.00 de depreciación: USD 1,100.00."""
+		return frappe.get_doc(
+			{
+				"doctype": "Donacion recibida DTE",
+				"company": EMPRESA,
+				"posting_date": bitacora.ahora_sv().date(),
+				"customer": CLIENTE,
+				"contact_email": "donante@example.com",
+				"lineas": lineas or [EN_EFECTIVO, COMPUTADORA],
+				"pagos": [{"mode_of_payment": modo, "monto": monto} for modo, monto in pagos],
+				**kw,
+			}
+		)
+
+
+EN_EFECTIVO = {"tipo_donacion": "1", "descripcion": "Donación en efectivo", "valor_unitario": 500}
+COMPUTADORA = {
+	"tipo_donacion": "2",
+	"descripcion": "Computadora portátil usada",
+	"cantidad": 1,
+	"unidad": "59",
+	"valor_unitario": 900,
+	"depreciacion": 300,
+}

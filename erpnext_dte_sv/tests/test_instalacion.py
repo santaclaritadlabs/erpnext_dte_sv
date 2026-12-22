@@ -28,6 +28,7 @@ CONTEOS = {
 	"Regimen MH": 90,
 	"Tipo de regimen MH": 4,
 	"Medio de transporte MH": 6,
+	"Tipo de donacion MH": 3,
 }
 
 

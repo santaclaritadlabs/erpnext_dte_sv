@@ -77,7 +77,7 @@ sequenceDiagram
     Q->>R: JSON firmado y representación<br>gráfica, sin sello
     Q->>A: Aviso: el MH no responde<br>y se inició una contingencia
   else No admite contingencia (CLE, DCLE, CDE)
-    Q->>BD: Queda Pendiente hasta<br>que vuelva el servicio
+    Q->>BD: Queda Transmitiendo hasta<br>que el MH conteste
     Q->>A: Aviso: el MH no responde
   end
 </pre>
@@ -101,7 +101,7 @@ sequenceDiagram
   <li><strong>Regeneración.</strong> Como los campos de contingencia van dentro del JSON firmado (MF VIII), el documento se regenera y se firma una sola vez con modelo de facturación diferido, tipo de transmisión 2 y tipo y motivo de contingencia, y conserva su número de control, su código de generación y su fecha y hora de emisión. El primer JSON firmado se guarda como documento firmado no transmitido (RF-014, RNF-023).</li>
   <li><strong>Consulta antes del evento.</strong> Aunque la última consulta haya dicho que el MH no lo tiene, el primer envío pudo llegar después. El DTE se marca para volver a consultarlo antes de informarlo en el Evento de Contingencia, porque el MH rechaza el evento completo si informa un código que ya selló (ver <a href="contingencia.html">Contingencia</a>, momento 2).</li>
   <li><strong>Entrega.</strong> El DTE regenerado se entrega al receptor sin sello, como cualquier documento emitido en contingencia (NCT 6.3, NCT 11.2).</li>
-  <li><strong>Tipos sin contingencia.</strong> Si el documento es de un tipo que no admite contingencia (CLE, DCLE o CDE), no se regenera: queda en cola hasta que vuelva el servicio (NCT 13.2, cuadro 7; RF-136).</li>
+  <li><strong>Tipos sin contingencia.</strong> Si el documento es de un tipo que no admite contingencia (CLE, DCLE o CDE), no se regenera: queda Transmitiendo, porque el MH puede tenerlo ya, y cuando el servicio vuelve se consulta antes de reenviarlo (NCT 13.2, cuadro 7; RF-136).</li>
   </ul></li>
 </ol>
 <p class="nota"><strong>Verificado en el ambiente de pruebas del MH.</strong> La respuesta de la consulta cuando el MH no tiene el documento (<a href="../specs/pruebas-ambiente-mh.html#pmh-01">PMH-01</a>), que el MH conserva los rechazos y sella el DTE corregido con el mismo código (<a href="../specs/pruebas-ambiente-mh.html#pmh-02">PMH-02</a>), que acepta la versión regenerada con el mismo código, número y fecha y hora (<a href="../specs/pruebas-ambiente-mh.html#pmh-04">PMH-04</a>) y que acepta un período de contingencia que empieza antes del envío del evento (<a href="../specs/pruebas-ambiente-mh.html#pmh-06">PMH-06</a>), y que un DTE ya sellado que se reenvía se rechaza con 004 sin dañar el sello original (<a href="../specs/pruebas-ambiente-mh.html#pmh-23">PMH-23</a>). Sigue pendiente qué pasa con un envío cortado antes de la respuesta (PMH-18).</p>

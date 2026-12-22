@@ -8,9 +8,9 @@ from typing import NamedTuple
 
 FIN_DEL_DIA = datetime.time(23, 59, 59)
 SABADO = 5
-# NCT 13.1, cuadro 6: crédito fiscal, notas de crédito y débito, comprobantes de retención y de liquidación y retorno se
-# invalidan hasta el décimo día hábil del mes siguiente al del sello.
-EN_DIAS_HABILES = ("03", "05", "06", "07", "08", "18")
+# NCT 13.1, cuadro 6: crédito fiscal, notas de crédito y débito, comprobantes de retención, de liquidación y de donación y
+# retorno se invalidan hasta el décimo día hábil del mes siguiente al del sello.
+EN_DIAS_HABILES = ("03", "05", "06", "07", "08", "15", "18")
 DIAS_HABILES = 10
 # Actividades del emisor con dos años para invalidar o retornar una factura (Anexo V, campo 9, regla 7; MF X).
 MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")

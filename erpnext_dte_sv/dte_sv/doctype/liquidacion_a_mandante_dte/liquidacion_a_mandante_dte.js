@@ -7,7 +7,7 @@ frappe.ui.form.on("Liquidacion a Mandante DTE", {
 		frm.set_query("dte_punto_venta", () => ({ filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 } }));
 	},
 	async onload(frm) {
-		if (frm.is_new()) frm.__dte_empresas = await frappe.xcall("erpnext_dte_sv.eventos.empresas_que_liquidan");
+		if (frm.is_new()) frm.__dte_empresas = await frappe.xcall("erpnext_dte_sv.eventos.empresas_que_emiten", { doctype: frm.doctype });
 	},
 	refresh(frm) {
 		erpnext_dte_sv.botones_del_documento(frm);

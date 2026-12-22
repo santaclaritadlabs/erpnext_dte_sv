@@ -9,6 +9,7 @@ from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.configuracion import (
 	COMPRAS,
 	CREDITO_FISCAL,
+	DONACION,
 	EXPORTACION,
 	FACTURA,
 	LIQUIDACION,
@@ -61,6 +62,8 @@ REGLAS = {
 	LIQUIDACION: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	# Solo por errores en su contenido (NCT 13.1, cuadro 6, fila 4) y sin reemplazo (MF VII).
 	RETORNO: {"motivos": (ERROR,), "con_reemplazo": ()},
+	# En días hábiles; el motivo 3 es solo de la factura y la exportación (NCT 13.1, cuadro 6).
+	DONACION: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
 }
 TIPOS = tuple(REGLAS)
 # Lo que el cuadro explica junto a los motivos de cada tipo.
@@ -96,6 +99,8 @@ AYUDA_DE_MOTIVOS = {
 	"dos casos sus documentos quedan libres para otra liquidación.",
 	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
 	"si hace falta, emite el retorno correcto desde la factura.",
+	DONACION: "1: un dato del comprobante está mal, por ejemplo el donante, una descripción o un valor; antes debes emitir el "
+	"comprobante correcto. 2: la donación no se hizo o se deshizo por completo; no hay comprobante que la reemplace.",
 }
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
@@ -540,9 +545,12 @@ def msg_borrador(tipo, nombre):
 
 def confirmacion(tipo, numero, factura, *, con_otro=False):
 	"""con_otro: si el documento tiene otro DTE vigente, que también hay que invalidar."""
-	que = {RETORNO: "devolución", LIQUIDACION: "liquidación", **dict.fromkeys(NOTAS, "nota")}.get(
-		tipo, "factura"
-	)
+	que = {
+		RETORNO: "devolución",
+		LIQUIDACION: "liquidación",
+		DONACION: "donación",
+		**dict.fromkeys(NOTAS, "nota"),
+	}.get(tipo, "factura")
 	cuando = " cuando se invalide también su otro DTE" if con_otro else ""
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
