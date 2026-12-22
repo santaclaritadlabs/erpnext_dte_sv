@@ -61,7 +61,7 @@ bench --site <sitio-de-pruebas> run-tests --app erpnext_dte_sv
 
 Este conector lo desarrolla [Santa Clarita Digital Labs](https://santaclaritadlabs.com), un estudio digital de Santa Tecla, El Salvador.
 
-Ayudamos a pequeños negocios a que sus clientes los encuentren, entiendan lo que ofrecen y puedan contactarlos. Escuchamos antes de proponer, y proponemos solo lo que cada negocio pueda mantener.
+Ayudamos a pequeños negocios a que sus clientes los encuentren, entiendan lo que ofrecen y puedan contactarlos. Escuchamos antes de proponer, y proponemos solo lo que cada negocio pueda mantener. También implementamos ERPNext con facturación electrónica.
 
 ¿Tienes un negocio y quieres que te encuentren? La primera conversación es sin costo: [cuéntanos tu caso](https://santaclaritadlabs.com/contacto).
 
