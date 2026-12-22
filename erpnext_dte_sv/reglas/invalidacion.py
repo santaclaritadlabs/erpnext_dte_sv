@@ -3,16 +3,15 @@
 Todas las horas son de El Salvador, sin zona.
 """
 
-import calendar
 import datetime
 
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, plural
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTAS, plural
 from erpnext_dte_sv.reglas.contingencia import error_responsable
 from erpnext_dte_sv.reglas.documento import receptor_con_documento
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
-from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA
+from erpnext_dte_sv.reglas.plazos import DIAS_HABILES, EN_DIAS_HABILES, FIN_DEL_DIA, mas_meses
 from erpnext_dte_sv.reglas.representacion import codigos_mh, fecha_dmy
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
@@ -20,21 +19,24 @@ ESQUEMA = "invalidacion-schema-v3.json"
 VERSION = 3
 RUTA = "/fesv/anulardte"
 ERROR, RESCINDIR, OTRO = 1, 2, 3  # CAT-024
-CON_REEMPLAZO = (ERROR, OTRO)  # Anexo V, campo 48, regla 1
 # Anexo V, campo 9, regla 7: actividades del emisor con dos años para transmitir la invalidación.
 MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
 # Tabla de plazos por tipo de DTE (ESP-009, «Tabla de plazos por tipo de documento»): motivos de CAT-024, meses desde
 # la emisión para la fecha del evento (Anexo V, campo 9, regla 5) y meses desde el sello para transmitir (NCT 13.1,
-# cuadro 6, filas 2 y 3). Solo los tipos con fila se invalidan; los demás llegan con sus pruebas en el MH.
+# cuadro 6, filas 2 y 3); con_reemplazo, los motivos que piden antes el DTE que lo reemplaza (Anexo V, campo 48,
+# regla 1). Solo los tipos con fila se invalidan; los demás llegan con sus pruebas en el MH.
 REGLAS = {
 	FACTURA: {
 		"motivos": (ERROR, RESCINDIR, OTRO),
+		"con_reemplazo": (ERROR, OTRO),
 		"meses_evento": 3,
 		"meses_transmitir": 3,
 		"meses_medicamentos": 24,
 	},
 	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
-	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR)},
+	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
+	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 }
 TIPOS = tuple(REGLAS)
 # Lo que el cuadro explica junto a los motivos de cada tipo.
@@ -48,6 +50,8 @@ AYUDA_DE_MOTIVOS = {
 	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
 	"crédito o Nota de débito.",
+	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
+	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 }
 PLAZO_CONTINGENCIA = datetime.timedelta(hours=24)  # NCT 9, cuadro 5: desde el fin de la contingencia
 AVISO_SIN_RESPUESTA = datetime.timedelta(hours=1)
@@ -84,13 +88,6 @@ PROCESADO, YA_LO_TENIA, YA_INVALIDADO, RECHAZADO, SIN_RESPUESTA, TOKEN = (
 # --- Plazos (MF VII; ESP-009, «Cómo se calcula cada plazo») ---
 
 
-def mas_meses(fecha, meses):
-	"""El mismo día, `meses` después; si ese día no existe en el mes, el último día del mes (30/11 → 28/02)."""
-	m = fecha.month - 1 + meses
-	ano, mes = fecha.year + m // 12, m % 12 + 1
-	return datetime.date(ano, mes, min(fecha.day, calendar.monthrange(ano, mes)[1]))
-
-
 def momento_del_evento(tipo, emision, ahora):
 	"""Fecha y hora del evento. En los tipos con plazo en días hábiles la fecha es la de emisión del DTE (MF VII; el MH
 	rechaza otra con 027): el mismo día, la hora de la solicitud, y después, la de emisión. En la factura, ahora."""
@@ -118,9 +115,10 @@ def plazos(tipo, fec_emi, sello, actividad):
 
 
 def por_que_no(c):
-	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar,
-	tipo, estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), ahora, devolucion, sitio_ok. El ensayo
-	de cancelación va aparte, porque necesita la base de datos."""
+	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
+	estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), nota_hasta (hasta cuándo se ajusta con una
+	nota, si se puede), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
+	datos."""
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
 	if not c["puede_cancelar"]:
@@ -134,10 +132,13 @@ def por_que_no(c):
 	if c["en_curso"]:
 		return msg_inv_01(EN_CURSO)
 	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
-		return msg_inv_03(c["invalidar_hasta"])
+		return msg_inv_03(c["invalidar_hasta"], c.get("nota_hasta"))
 	if c["devolucion"]:
 		return msg_inv_01(
-			f"Esta factura tiene la devolución {c['devolucion']} validada; no se puede invalidar."
+			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
+			"del MH."
+			if c["tipo"] == CREDITO_FISCAL
+			else f"Esta factura tiene la devolución {c['devolucion']} validada; no se puede invalidar."
 		)
 	if not c["sitio_ok"]:
 		return msg_inv_01("Este sitio no está autorizado para emitir: desde aquí no se invalida.")
@@ -202,8 +203,13 @@ def solicitante_propuesto(receptor):
 # --- La factura de reemplazo ---
 
 
-def error_reemplazo(motivo, reemplazo):
-	if motivo in CON_REEMPLAZO and not reemplazo:
+def lleva_reemplazo(tipo, motivo):
+	"""Si ese motivo pide, para ese tipo de DTE, el DTE que reemplaza al invalidado."""
+	return motivo in REGLAS[tipo]["con_reemplazo"]
+
+
+def error_reemplazo(tipo, motivo, reemplazo):
+	if lleva_reemplazo(tipo, motivo) and not reemplazo:
 		return msg_inv_02(
 			"Para invalidar por error, primero emite la factura correcta y elígela como reemplazo."
 		)
@@ -293,7 +299,7 @@ def evento(codigo, momento, dte, sello, s):
 			"selloRecibido": sello,
 			"numeroControl": ident["numeroControl"],
 			"fecEmi": ident["fecEmi"],
-			"codigoGeneracionR": s["reemplazo"] if s["tipo"] in CON_REEMPLAZO else None,
+			"codigoGeneracionR": s["reemplazo"] if lleva_reemplazo(ident["tipoDte"], s["tipo"]) else None,
 			**{k: receptor.get(k) for k in RECEPTOR},
 		},
 		"motivo": {
@@ -314,7 +320,7 @@ def problemas(documento):
 	validador del MH sí (096, PMH-34)."""
 	lista = validacion.contra_esquema(ESQUEMA, documento)
 	if (
-		documento["motivo"]["tipoAnulacion"] in CON_REEMPLAZO
+		lleva_reemplazo(documento["documento"]["tipoDte"], documento["motivo"]["tipoAnulacion"])
 		and not documento["documento"]["codigoGeneracionR"]
 	):
 		lista.append(("documento.codigoGeneracionR", "obligatorio con el motivo 1 o 3 (Anexo V, campo 48)"))
@@ -520,10 +526,11 @@ def correo(numero, fecha, reemplazo=None):
 	return texto
 
 
-def confirmacion(numero, factura):
+def confirmacion(tipo, numero, factura):
+	que = "nota" if tipo in NOTAS else "factura"
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
-		f"factura {factura} se cancela en ERPNext. Una invalidación sellada no se puede deshacer."
+		f"{que} {factura} se cancela en ERPNext. Una invalidación sellada no se puede deshacer."
 	)
 
 
@@ -535,8 +542,12 @@ def msg_inv_02(texto):
 	return f"DTE-INV-02: {texto}"
 
 
-def msg_inv_03(hasta):
-	return f"DTE-INV-03: El plazo para invalidar este DTE venció el {hasta:%d/%m/%Y}."
+def msg_inv_03(hasta, nota_hasta=None):
+	"""nota_hasta: último día para ajustarlo con una nota de crédito, la alternativa que sigue abierta (RF-122)."""
+	vencido = f"DTE-INV-03: El plazo para invalidar este DTE venció el {hasta:%d/%m/%Y}."
+	if not nota_hasta:
+		return vencido
+	return f"{vencido} Todavía puedes ajustarlo con una nota de crédito, hasta el {nota_hasta:%d/%m/%Y}."
 
 
 def msg_inv_04(numero, motivo, hasta, *, medicamentos=False):

@@ -18,6 +18,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			due_date: frm.doc.due_date,
 			is_return: frm.doc.is_return,
 			is_consolidated: frm.doc.is_consolidated,
+			return_against: frm.doc.return_against,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 		})
@@ -33,13 +34,15 @@ function dte_proponer(frm, sobrescribir = []) {
 				}
 				frm.__dte_poniendo = true;
 				for (const campo of DTE_CAMPOS) {
-					// La condición la propone el servidor al guardar, por lo cobrado (contado, crédito u otro).
-					if (campo === "dte_condicion_operacion") continue;
+					// En una nota, el tipo y la condición los fija la factura original.
+					const del_original = v.tipo_fijo && ["dte_tipo_dte", "dte_condicion_operacion"].includes(campo);
+					// En una venta, la condición la propone el servidor al guardar, por lo cobrado (contado, crédito u otro).
+					if (campo === "dte_condicion_operacion" && !del_original) continue;
 					// Una caja siempre emite con su código: el punto de venta del perfil queda fijo.
 					const fijo = v.punto_de_venta_fijo && ["dte_establecimiento", "dte_punto_venta"].includes(campo);
 					// Un tipo que el punto de venta no emite se reemplaza por el propuesto.
 					const no_habilitado = campo === "dte_tipo_dte" && !frm.__dte_habilitados.includes(frm.doc[campo]);
-					if (fijo || sobrescribir.includes(campo) || !frm.doc[campo] || no_habilitado) {
+					if (fijo || del_original || sobrescribir.includes(campo) || !frm.doc[campo] || no_habilitado) {
 						await frm.set_value(campo, v[campo] || "");
 					}
 				}
@@ -48,7 +51,8 @@ function dte_proponer(frm, sobrescribir = []) {
 				const correccion = frm.doc.amended_from ? 1 : 0;
 				frm.set_df_property("dte_punto_venta", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
 				frm.set_df_property("dte_establecimiento", "read_only", v.punto_de_venta_fijo || correccion ? 1 : 0);
-				frm.set_df_property("dte_tipo_dte", "read_only", correccion);
+				frm.set_df_property("dte_tipo_dte", "read_only", v.tipo_fijo || correccion ? 1 : 0);
+				frm.set_df_property("dte_condicion_operacion", "read_only", v.tipo_fijo ? 1 : 0);
 			}
 			dte_mostrar(frm);
 		});
@@ -78,6 +82,8 @@ async function dte_mostrar(frm) {
 
 const dte_eventos = {
 	setup(frm) {
+		// custom_refresh corre después del refresh de ERPNext, que es quien agrega los botones que dte_notas quita.
+		frm.cscript.custom_refresh = () => dte_notas(frm);
 		frm.set_query("dte_tipo_dte", () => ({ filters: { name: ["in", frm.__dte_habilitados || []] } }));
 		frm.set_query("dte_establecimiento", () => ({ filters: { emisor: frm.doc.company, activo: 1 } }));
 		frm.set_query("dte_punto_venta", () => ({
@@ -92,6 +98,7 @@ const dte_eventos = {
 		dte_botones(frm);
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
+	return_against: (frm) => dte_proponer(frm),
 	customer(frm) {
 		dte_proponer(frm, ["dte_tipo_dte"]);
 		dte_retencion(frm);
@@ -173,4 +180,32 @@ async function dte_botones(frm) {
 	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
 		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
 	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
+}
+
+// --- Notas sobre un crédito fiscal: la tabla, «Valor ajustado (MH)» y el botón que reemplaza al de devolución de ERPNext ---
+async function dte_notas(frm) {
+	frm.doc.__dte_notas = false;
+	if (frm.doc.docstatus === 1 && frm.doc.dte) {
+		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
+		if (n) {
+			for (const boton of [__("Return / Credit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
+			if (n.nota_de_credito) {
+				frm.add_custom_button(__("Nota de crédito"), () => frm.cscript.make_sales_return(), __("Create"));
+			}
+			frm.doc.__dte_notas = n.con_valor_ajustado;
+			frm.get_field("dte_notas").html(dte_tabla_de_notas(n.filas, frm.doc.currency));
+		}
+	}
+	for (const campo of ["dte_seccion_notas", "dte_notas", "dte_valor_ajustado"]) frm.refresh_field(campo);
+}
+
+function dte_tabla_de_notas(filas, moneda) {
+	if (!filas.length) return `<p class="text-muted">${__("Este crédito fiscal no tiene notas.")}</p>`;
+	const esc = (t) => frappe.utils.escape_html(t || "");
+	const columnas = [__("Tipo"), __("Fecha"), __("Número de control"), __("Monto total"), __("Estado del DTE"), __("Nota")];
+	const cuerpo = filas.map((f) => `<tr><td>${esc(f.tipo)}</td><td>${frappe.datetime.str_to_user(f.fecha)}</td>
+		<td>${esc(f.numero_control)}</td><td class="text-right">${format_currency(f.monto, moneda)}</td><td>${esc(f.estado)}</td>
+		<td><a href="${frappe.utils.get_form_link(f.doctype, f.documento)}">${esc(f.documento)}</a></td></tr>`);
+	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
+		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${cuerpo.join("")}</tbody></table></div>`;
 }

@@ -4,10 +4,9 @@ invalidación, y la propuesta del tipo de documento del cliente. El MH se simula
 import json
 
 import frappe
-from frappe.utils import add_days, getdate
+from frappe.utils import getdate
 
 from erpnext_dte_sv import (
-	bitacora,
 	conservacion,
 	emision,
 	entrega,
@@ -21,84 +20,17 @@ from erpnext_dte_sv.eventos import documento_del_cliente, valores_propuestos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
+	CLIENTE,
 	EMPRESA,
 	NIT,
+	ORDEN,
 	SI,
 	SOLICITUD,
+	PruebaCreditoFiscal,
 	PruebaFactura,
 	avisos,
-	factura,
-	lista,
 	mensaje,
 )
-
-CLIENTE = "_Test Customer"
-NIT_CLIENTE = "0614-010190-101-3"
-DATOS_DEL_CLIENTE = {
-	"tax_id": NIT_CLIENTE,
-	"dte_tipo_documento_identificacion": "36",
-	"dte_nrc": "98765-4",
-	"dte_actividad_economica": "46100",
-}
-ORDEN = {"de_quien": "2", "identificacion": "OC-2027-015", "descripcion": "Orden de compra de 10 sillas"}
-
-
-class PruebaCreditoFiscal(PruebaFactura):
-	def setUp(self):
-		super().setUp()
-		hoy = bitacora.ahora_sv().date()
-		asuetos = lista(desde=str(hoy), hasta=str(add_days(hoy, 90)), nombre="Asuetos MH del crédito fiscal")
-		em = frappe.get_doc("Emisor DTE", EMPRESA)
-		em.lista_asuetos = asuetos.name
-		em.append("tipos_dte", {"tipo_documento": "03"})
-		em.save()
-		campos = [*DATOS_DEL_CLIENTE, "dte_gran_contribuyente", "dte_agente_designado"]
-		antes = frappe.db.get_value("Customer", CLIENTE, campos, as_dict=True)
-		frappe.db.set_value("Customer", CLIENTE, DATOS_DEL_CLIENTE)
-		self.direccion = frappe.get_doc(
-			{
-				"doctype": "Address",
-				"address_title": "Distribuidora El Sol",
-				"address_type": "Billing",
-				"address_line1": "Bulevar Los Próceres 1200",
-				"city": "Apaneca",
-				"country": "El Salvador",
-				"dte_distrito": "01-14-02",
-				"links": [{"link_doctype": "Customer", "link_name": CLIENTE}],
-			}
-		).insert()
-		self.addCleanup(self._limpiar, asuetos.name, self.direccion.name, antes)
-
-	def _limpiar(self, asuetos, direccion, cliente):
-		frappe.db.set_value("Customer", CLIENTE, cliente)
-		frappe.delete_doc("Holiday List", asuetos, force=True)
-		frappe.delete_doc("Address", direccion, force=True)
-		frappe.db.commit()
-
-	def borrador(self, asociados=(), **kw):
-		"""Diez sillas de USD 20.00 más IVA."""
-		si = factura(rate=20, qty=10, **kw)
-		si.taxes[0].included_in_print_rate = 0
-		si.dte_tipo_dte = "03"
-		si.customer_address = self.direccion.name
-		si.contact_email = "compras@example.com"
-		for fila in asociados:
-			si.append("dte_documentos_asociados", fila)
-		return si
-
-	def validar(self, si):
-		si.insert()
-		si.submit()
-		frappe.db.commit()
-		si.reload()
-		return si
-
-	def cuenta(self, campo, tipo):
-		cuenta = frappe.db.get_value(
-			"Account", {"company": EMPRESA, "is_group": 0, "root_type": tipo, "account_type": ""}
-		)
-		frappe.db.set_value("Emisor DTE", EMPRESA, campo, cuenta)
-		return cuenta
 
 
 class TestCreditoFiscal(PruebaCreditoFiscal):

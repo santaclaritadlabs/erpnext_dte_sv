@@ -66,7 +66,7 @@ class TestValoresPropuestos(PruebaDTE):
 		self.assertEqual(_propuestos()["dte_condicion_operacion"], "1")
 		self.assertEqual(_propuestos(due_date=add_days(nowdate(), 30))["dte_condicion_operacion"], "2")
 
-	def test_sin_emisor_o_devolucion_no_aplica(self):
+	def test_sin_emisor_o_devolucion_sin_original_no_aplica(self):
 		self.assertEqual(_propuestos(), {"aplica": False})
 		configurado()
 		self.assertEqual(_propuestos(is_return=1), {"aplica": False})
@@ -116,7 +116,7 @@ class TestValidarDocumento(PruebaDTE):
 			f"La empresa {EMPRESA} no emite comprobantes de crédito fiscal.",
 		)
 
-	def test_devolucion_no_exige_los_campos(self):
+	def test_la_devolucion_de_una_factura_no_exige_los_campos(self):
 		from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
 		configurado()
