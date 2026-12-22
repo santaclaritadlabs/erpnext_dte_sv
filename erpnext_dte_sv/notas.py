@@ -22,8 +22,7 @@ def revisar_original(doc):
 	02, DTE-RET-01), dentro de su plazo (DTE-NOTA-03, DTE-RET-02) y con un tipo que la empresa emite."""
 	condicion = datos.condicion(doc)
 	original = lectura.original(doc) or _dict()
-	if original.tipo_dte == conf.FACTURA:
-		datos.error(rn.error_sobre_factura(condicion, doc.return_against))
+	datos.error(rn.error_sin_nota_de_debito(condicion, doc.get("return_against"), original.tipo_dte))
 	reglas = tipos.DE_AJUSTE.get(original.tipo_dte, rn)
 	ambiente = frappe.db.get_value("Emisor DTE", doc.company, "ambiente")
 	datos.error(

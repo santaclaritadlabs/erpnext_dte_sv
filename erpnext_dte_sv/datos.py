@@ -278,6 +278,10 @@ def tipo_del_original(doc):
 	return dte and frappe.db.get_value("DTE", dte, "tipo_dte")
 
 
+def en_caja(doc):
+	return configuracion.es_venta_de_caja(doc.doctype, doc.get("is_pos"))
+
+
 def habilitados(doc):
 	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una devolución o una nota de débito, el
 	DTE de su factura original."""
@@ -285,7 +289,7 @@ def habilitados(doc):
 	return [
 		tipo
 		for tipo in tipos(doc.company)
-		if configuracion.sale_de(tipo, doc.doctype, condicion_)
+		if configuracion.sale_de(tipo, doc.doctype, condicion_, en_caja=en_caja(doc))
 		and factura.corresponde(tipo, condicion_, original)
 	]
 

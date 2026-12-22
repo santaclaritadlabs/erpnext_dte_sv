@@ -35,6 +35,10 @@ CATALOGOS = {
 	"documento": "Tipo de documento de identificacion MH",
 	"condicion": "Condicion de la operacion MH",
 	"documento_asociado": "Documento asociado MH",
+	"recinto": "Recinto fiscal MH",
+	"regimen": "Regimen MH",
+	"tipo_regimen": "Tipo de regimen MH",
+	"transporte": "Medio de transporte MH",
 	"servicio_medico": "Tipo de servicio medico MH",
 	"motivo": "Motivo de invalidacion MH",
 }

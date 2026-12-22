@@ -23,6 +23,8 @@ async function dte_documento_del_cliente(frm) {
 	const r = await frappe.xcall("erpnext_dte_sv.eventos.documento_del_cliente", { cliente: frm.doc });
 	const anterior = frm.__dte_propuesto;
 	frm.__dte_propuesto = r.propuesto;
+	frm.doc.__dte_pide_actividad = r.pide_actividad;
+	frm.refresh_field("dte_actividad_texto");
 	// Se propone en un cliente nuevo y cuando cambia la propuesta, solo si nadie eligió otro tipo a mano.
 	const sin_tocar = !frm.doc[campo] || frm.doc[campo] === anterior;
 	const cambio = anterior === undefined ? frm.is_new() : anterior !== r.propuesto;

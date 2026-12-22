@@ -33,6 +33,8 @@ ACEPTADOS = {
 		P + "documento.x_total_en_letras",
 		"survived",
 	): 1,  # `* 101`: con dos decimales los centavos salen iguales
+	(P + "fex.x_calcular", "survived"): 1,  # con_iva=None vale lo mismo que False
+	(P + "fex.x_tipo_de_regimen", "survived"): 1,  # el valor por omisión "XXXX" tampoco es un régimen
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
 	(
 		P + "respuesta.x_se_puede_reutilizar",

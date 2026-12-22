@@ -1,4 +1,4 @@
-"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py, reglas/ccf.py y reglas/notas.py). Sin decisiones de negocio:
+"""Lee de ERPNext los datos de una factura para armar su DTE (reglas/fe.py, reglas/ccf.py, reglas/fex.py y reglas/notas.py). Sin decisiones de negocio:
 cuando falta un dato maestro, devuelve el mensaje DTE-JSON-01 que dice dónde completarlo."""
 
 import json
@@ -9,9 +9,9 @@ from frappe.utils import cstr, getdate, strip_html
 
 from erpnext_dte_sv import conservacion
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf
+from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, RETORNO
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -106,8 +106,25 @@ def emisor(empresa, establecimiento, punto_de_venta):
 	}
 
 
+def _del_extranjero(inv):
+	"""Lo que una exportación pide además del cliente: su país y su dirección como texto, su tipo de persona y su actividad."""
+	c = frappe.db.get_value("Customer", inv.customer, ["customer_type", "dte_actividad_texto"], as_dict=True)
+	campos = ["country", "address_line1", "address_line2", "city", "state", "pincode"]
+	a = (inv.customer_address and frappe.db.get_value("Address", inv.customer_address, campos)) or [None] * 6
+	codigo = ((a[0] and frappe.get_cached_value("Country", a[0], "code")) or "").upper()
+	nombre = codigo and frappe.db.get_value("Pais MH", codigo, "nombre")
+	return {
+		"actividad_texto": c.dte_actividad_texto,
+		"cod_pais": codigo if nombre else None,
+		"nombre_pais": nombre or None,
+		"en_el_salvador": clientes.esta_en_el_salvador(a[0]),
+		"complemento": ", ".join(parte for parte in a[1:] if parte),
+		"tipo_de_persona": c.customer_type,
+	}
+
+
 def receptor(inv):
-	"""(receptor, avisos) del cliente de la factura: ver documento.receptor."""
+	"""(receptor, avisos) del cliente de la factura: ver documento.receptor y fex.receptor."""
 	c = frappe.db.get_value(
 		"Customer",
 		inv.customer,
@@ -123,19 +140,20 @@ def receptor(inv):
 	telefono = inv.get("contact_mobile") or (
 		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
-	return rd.receptor(
-		{
-			"nombre": inv.customer_name,
-			"tipo_documento": c.dte_tipo_documento_identificacion,
-			"numero": c.tax_id,
-			"nrc": c.dte_nrc,
-			"cod_actividad": cod,
-			"desc_actividad": desc,
-			"direccion": direccion(inv.customer_address),
-			"telefono": telefono,
-			"correo": inv.get("contact_email"),
-		}
-	)
+	cliente = {
+		"nombre": inv.customer_name,
+		"tipo_documento": c.dte_tipo_documento_identificacion,
+		"numero": c.tax_id,
+		"nrc": c.dte_nrc,
+		"cod_actividad": cod,
+		"desc_actividad": desc,
+		"direccion": direccion(inv.customer_address),
+		"telefono": telefono,
+		"correo": inv.get("contact_email"),
+	}
+	if inv.dte_tipo_dte == EXPORTACION:
+		return fex.receptor(cliente | _del_extranjero(inv))
+	return rd.receptor(cliente)
 
 
 def cliente_retiene(inv):
@@ -167,6 +185,9 @@ def filas_de_iva(inv):
 
 
 def tasa_de_linea(item, iva):
+	"""La tasa de IVA de la línea, NO_APLICA si su plantilla lo dice, y cero en una factura sin fila de IVA."""
+	if not iva:
+		return rd.CERO
 	mapa = json.loads(item.item_tax_rate or "{}")
 	tasa = mapa.get(iva.account_head, iva.rate)
 	return NO_APLICA if tasa == NO_APLICA else D(tasa)
@@ -205,6 +226,7 @@ def lineas(inv, iva):
 		resultado.append(
 			{
 				"codigo": it.item_code,
+				"nombre": it.item_name,
 				"descripcion": strip_html(it.description or "") or it.item_name,
 				"cantidad": D(it.qty),
 				"unidad": int(_codigo("Unidad de medida MH", unidad)),
@@ -319,7 +341,9 @@ def documento_original(inv):
 
 def _quien_retiene(inv):
 	"""{agente_retencion, percibe}: por las casillas del cliente y de la empresa; en una nota o un retorno, lo que
-	llevó el DTE que ajusta."""
+	llevó el DTE que ajusta. Vacío en una exportación, que no lleva ni una ni otra."""
+	if inv.dte_tipo_dte in SIN_RETENCION:
+		return {}
 	if inv.dte_tipo_dte in AJUSTES:
 		resumen = documento_original(inv)["resumen"]
 		return {"agente_retencion": resumen["ivaRete"] > 0, "percibe": resumen.get("ivaPerci", 0) > 0}
@@ -331,10 +355,10 @@ def _quien_retiene(inv):
 
 def ventas(inv, iva):
 	"""Lo que calcular de cada tipo necesita: las líneas, el descuento de la factura y quién retiene o percibe. En una
-	devolución, los montos van en negativo, como en ERPNext. iva: la fila de IVA de la factura."""
+	devolución, los montos van en negativo, como en ERPNext. iva: la fila de IVA de la factura; None si no tiene."""
 	return {
 		"lineas": lineas(inv, iva),
-		"iva_incluido": bool(iva.included_in_print_rate),
+		"iva_incluido": bool(iva and iva.included_in_print_rate),
 		"descuento": D(inv.base_discount_amount),
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
@@ -342,18 +366,21 @@ def ventas(inv, iva):
 	}
 
 
+def tabla(inv, campo_tabla, campos):
+	"""Las filas de una tabla de la factura, solo con esos campos."""
+	return [{campo: f.get(campo) for campo in campos} for f in inv.get(campo_tabla) or []]
+
+
 def documentos_asociados(inv, actividad_de_la_empresa):
 	"""La tabla «Documentos asociados» de la factura como va en el DTE."""
-	filas = [
-		{campo: f.get(campo) for campo in asociados.CAMPOS} for f in inv.get("dte_documentos_asociados") or []
-	]
+	filas = tabla(inv, "dte_documentos_asociados", asociados.CAMPOS)
 	if error := asociados.error_asociados(filas, actividad_de_la_empresa):
 		frappe.throw(error, FaltaDato)
 	return asociados.armar(filas)
 
 
-def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""Lo que pide armar de cada tipo."""
+def _fila_de_iva(inv):
+	"""La única fila de IVA que lleva una factura local, con su 13 % sobre el neto."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
 		frappe.throw(rd.error_impuestos(len(filas), None, None), FaltaDato)
@@ -365,16 +392,70 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	)
 	if error:
 		frappe.throw(error, FaltaDato)
+	return iva
+
+
+def articulos(inv):
+	"""[{nombre, tipo}] de las líneas de un borrador; tipo None si el artículo no lo tiene o todavía no hay artículo."""
+	resultado = []
+	for it in inv.get("items") or []:
+		tipo = it.item_code and frappe.db.get_value("Item", it.item_code, "dte_tipo_item")
+		resultado.append(
+			{"nombre": it.item_name, "tipo": int(_codigo("Tipo de item MH", tipo)) if tipo else None}
+		)
+	return resultado
+
+
+def _exportacion(inv):
+	"""Lo que una exportación agrega a la venta: sus cargos, sus datos aduaneros y las filas de sus dos tablas."""
+	filas_iva = filas_de_iva(inv)
+	filas = [
+		{
+			"iva": t in filas_iva,
+			"concepto": frappe.get_cached_value("Account", t.account_head, "dte_concepto_exportacion"),
+			"fija": t.charge_type == "Actual",
+			"monto": D(t.base_tax_amount),
+		}
+		for t in inv.taxes
+	]
+	tasas = [tasa_de_linea(it, iva) for iva in filas_iva for it in inv.items]
+	if error := fex.error_impuestos(filas, tasas):
+		frappe.throw(error, FaltaDato)
+
+	def cargos(concepto):
+		return sum((f["monto"] for f in filas if f["concepto"] == concepto and f["fija"]), rd.CERO)
+
+	d = {
+		**ventas(inv, None),
+		"seguro": cargos(fex.SEGURO),
+		"flete": cargos(fex.FLETE),
+		"recinto": _codigo("Recinto fiscal MH", inv.dte_recinto_fiscal),
+		"regimen": _codigo("Regimen MH", inv.dte_regimen),
+		"incoterm": inv.incoterm,
+		"asociados": tabla(inv, "dte_documentos_asociados", asociados.CAMPOS),
+		"transportes": tabla(inv, "dte_transportes", fex.CAMPOS_DEL_TRANSPORTE),
+	}
+	if error := fex.error_exportacion(d):
+		frappe.throw(error, FaltaDato)
+	return d
+
+
+def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
+	"""Lo que pide armar de cada tipo."""
+	exporta = inv.dte_tipo_dte == EXPORTACION
+	iva = None if exporta else _fila_de_iva(inv)
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
-	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **ventas(inv, iva)}
+	venta = _exportacion(inv) if exporta else ventas(inv, iva)
+	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor, **venta}
 	if inv.dte_tipo_dte == RETORNO:
 		datos_del_emisor |= codigos_del_mh(establecimiento, punto_de_venta)
 	if inv.dte_tipo_dte in AJUSTES:
 		return {**comunes, "original": documento_original(inv)}
+	if not exporta:
+		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
 	return {
 		**comunes,
 		"receptor": receptor(inv)[0],
-		"asociados": documentos_asociados(inv, datos_del_emisor["codActividad"]),
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),
@@ -397,5 +478,8 @@ def catalogos():
 		"formas_pago": codigos("Forma de pago MH"),
 		"actividades": codigos("Actividad economica MH"),
 		"documentos": codigos("Tipo de documento de identificacion MH"),
+		"recintos": codigos("Recinto fiscal MH"),
+		"regimenes": codigos("Regimen MH"),
+		"paises": codigos("Pais MH"),
 		"distritos": distritos,
 	}

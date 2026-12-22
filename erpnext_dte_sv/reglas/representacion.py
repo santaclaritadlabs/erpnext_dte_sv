@@ -4,7 +4,16 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO, RETORNO
+from erpnext_dte_sv.reglas import fex
+from erpnext_dte_sv.reglas.asociados import EMISOR, RECEPTOR
+from erpnext_dte_sv.reglas.configuracion import (
+	CREDITO_FISCAL,
+	EXPORTACION,
+	FACTURA,
+	NOTA_CREDITO,
+	NOTA_DEBITO,
+	RETORNO,
+)
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
@@ -15,8 +24,17 @@ TIPOS_DTE = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
+	EXPORTACION: "Factura de exportación",
 	RETORNO: "Evento de Retorno",
 }
+# Las columnas de ventas del detalle; la exportación lleva las suyas (Anexo II).
+VENTAS = {
+	"ventaNoSuj": "Ventas no sujetas",
+	"ventaExenta": "Ventas exentas",
+	"ventaGravada": "Ventas gravadas",
+}
+VENTAS_DE_EXPORTACION = {"noGravado": "Otros montos no afectos", "ventaGravada": "Ventas gravadas"}
+TIPOS_DE_EXPORTACION = {fex.BIENES: "Bienes", fex.SERVICIOS: "Servicios"}  # CAT-011
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
 	"noGravado": "Cargos/abonos que no afectan la base imponible",
@@ -24,6 +42,13 @@ COLUMNAS_CON_DATO = {
 	"totalIva": "IVA 13 %",
 	"ivaRete": "IVA retenido",
 }
+# Los nombres del Anexo II.
+COLUMNAS_DE_TRANSPORTE = (
+	"Modo de transporte",
+	"Número de identificación del transporte",
+	"Número de documento de identificación del conductor",
+	"Nombre y apellidos del conductor",
+)
 # La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
 COMPRAS = "Compras a sujetos excluidos"
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
@@ -151,6 +176,20 @@ def resumen_del_retorno(r):
 	return filas
 
 
+def resumen_de_exportacion(r):
+	"""Anexo II, FEXE: todos sus montos se muestran, también en 0.00."""
+	descuento = _negativo if con_dato(r["descuGravada"]) else _monto
+	return [
+		("Total de operaciones gravadas", _monto(r["totalGravada"])),
+		("Descuento global a ventas gravadas", descuento(r["descuGravada"])),
+		("Seguro", _monto(r["seguro"])),
+		("Flete", _monto(r["flete"])),
+		*((t["descripcion"], _monto(t["valor"])) for t in r["tributos"]),
+		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
+		("Total otros montos no afectos", _monto(r["totalNoGravado"])),
+	]
+
+
 def pagos(r, nombres):
 	filas = []
 	for p in r.get("pagos") or []:
@@ -182,8 +221,8 @@ def credito(r):
 	return rd.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
 
 
-def item(i, nombres, columnas=()):
-	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle."""
+def item(i, nombres, columnas=(), ventas=VENTAS):
+	"""columnas: los campos de COLUMNAS_CON_DATO que lleva el detalle; ventas: sus columnas de ventas."""
 	return {
 		"n": i["numItem"],
 		"cantidad": rd.cifra(i["cantidad"]),
@@ -192,9 +231,7 @@ def item(i, nombres, columnas=()):
 		"descripcion": i["descripcion"],
 		"precio": rd.cifra(i["precioUni"], 2),
 		"descuento": _monto(i["montoDescu"]),
-		"no_sujeta": _monto(i["ventaNoSuj"]),
-		"exenta": _monto(i["ventaExenta"]),
-		"gravada": _monto(i["ventaGravada"]),
+		"ventas": [_monto(i[campo]) for campo in ventas],
 		"extras": [_monto(i[campo]) for campo in columnas],
 	}
 
@@ -255,7 +292,7 @@ def documentos_asociados(otros, nombres):
 			o["detalleDocumento"],
 		)
 		for o in otros
-		if not o["medico"]
+		if str(o["codDocAsociado"]) in (EMISOR, RECEPTOR)
 	]
 	medicos = [
 		(
@@ -263,7 +300,7 @@ def documentos_asociados(otros, nombres):
 			m["nit"] or m["docIdentificacion"],
 			solo_nombre(m["tipoServicio"], nombres("servicio_medico", str(m["tipoServicio"]))),
 		)
-		for m in (o["medico"] for o in otros)
+		for m in (o.get("medico") for o in otros)
 		if m
 	]
 	subtablas = (
@@ -292,7 +329,7 @@ def modelo(archivo_dte, nombres):
 	comun = _comun(archivo_dte, nombres)
 	if tipo == RETORNO:
 		return comun | _del_retorno(archivo_dte, nombres, comun)
-	return comun | {
+	venta = comun | {
 		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
 		"admite_asociados": "otrosDocumentos" in archivo_dte,
 		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
@@ -309,7 +346,48 @@ def modelo(archivo_dte, nombres):
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
-		"resumen": resumen(r),
+	}
+	if tipo == EXPORTACION:
+		return venta | _de_exportacion(archivo_dte, nombres)
+	return venta | {"resumen": resumen(r)}
+
+
+def _de_exportacion(archivo, nombres):
+	"""Lo propio de la FEXE (Anexo II): los datos del cliente del extranjero y de la aduana, los transportes y su resumen."""
+	em, rec, r = archivo["emisor"], archivo["receptor"], archivo["resumen"]
+	receptor = [
+		*_receptor(rec, nombres, con_actividad=True),
+		("Tipo de persona", fex.NOMBRES_DE_PERSONA[rec["tipoPersona"]], False),
+		("País destino de la exportación", rec["nombrePais"], False),
+		("Dirección", rec["complemento"], True),
+		("Tipo de exportación", TIPOS_DE_EXPORTACION[em["tipoItemExpor"]], False),
+	]
+	receptor += [
+		(rotulo, solo_nombre(em[campo], nombres(catalogo, em[campo])), False)
+		for rotulo, campo, catalogo in (
+			("Recinto fiscal", "recintoFiscal", "recinto"),
+			("Tipo de régimen", "tipoRegimen", "tipo_regimen"),
+			("Régimen de exportación", "regimen", "regimen"),
+		)
+		if em[campo]
+	]
+	return {
+		"titulo_emisor": "Emisor (exportador)",
+		"titulo_receptor": "Receptor (cliente)",
+		"receptor": receptor,
+		"transportes": [
+			(
+				(nombres("transporte", str(o["modoTransp"])) or str(o["modoTransp"])).capitalize(),
+				o["placaTrans"],
+				o["numConductor"],
+				o["nombreConductor"],
+			)
+			for o in archivo["otrosDocumentos"] or []
+			if o["codDocAsociado"] == fex.TRANSPORTE
+		],
+		"columnas_de_transporte": COLUMNAS_DE_TRANSPORTE,
+		"incoterm": r["descIncoterms"] or GUION,
+		"resumen": resumen_de_exportacion(r),
 	}
 
 
@@ -342,7 +420,12 @@ def _comun(archivo_dte, nombres):
 	de_que = "del evento" if tipo == RETORNO else "de generación"
 	est_mh, pdv_mh = codigos_mh(archivo_dte)
 	cuerpo = archivo_dte["cuerpoDocumento"]
-	columnas = [campo for campo in COLUMNAS_CON_DATO if any(con_dato(i.get(campo)) for i in cuerpo)]
+	ventas = VENTAS_DE_EXPORTACION if tipo == EXPORTACION else VENTAS
+	columnas = [
+		campo
+		for campo in COLUMNAS_CON_DATO
+		if campo not in ventas and any(con_dato(i.get(campo)) for i in cuerpo)
+	]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
@@ -369,7 +452,9 @@ def _comun(archivo_dte, nombres):
 			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
-		"items": [item(i, nombres, columnas) for i in cuerpo],
+		"titulo_receptor": "Receptor",
+		"ventas": list(ventas.values()),
+		"items": [item(i, nombres, columnas, ventas) for i in cuerpo],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"letras": archivo_dte["resumen"]["totalLetras"],
 		"total": _monto(archivo_dte["resumen"]["totalPagar"]),

@@ -6,6 +6,7 @@ import frappe
 from erpnext_dte_sv import datos, lectura
 from erpnext_dte_sv.reglas import ccf, tipos
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas.configuracion import SIN_RETENCION
 
 RETENCION = "Retención IVA 1 % (art. 162 CT)"
 PERCEPCION = "Percepción IVA 1 % (art. 163 CT)"
@@ -54,6 +55,8 @@ def poner_filas(inv):
 
 def _montos(inv):
 	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta y la percepción suma."""
+	if inv.dte_tipo_dte in SIN_RETENCION:
+		return {}
 	filas = lectura.filas_de_iva(inv)
 	if not (inv.customer and inv.dte_tipo_dte in tipos.REGLAS and len(filas) == 1):
 		return {}
