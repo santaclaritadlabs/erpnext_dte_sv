@@ -81,8 +81,13 @@ def test_devolver_todo_siempre_se_acepta(armar, nota, reglas, de_que, data):
 	venta = data.draw(de_que)
 	original = guardado(armar(venta))
 	quedan = reglas.por_acreditar(original["resumen"], [])
-	documento = nota(original=original, quedan=quedan, **devolver(venta))
+	devolucion = devolver(venta)
+	documento = nota(original=original, previas=[], quedan=quedan, **devolucion)
 	assert reglas.error_tope("FAC-1", documento["resumen"], quedan) is None
+	assert (
+		rd.error_cuadre(documento["resumen"]["montoTotalOperacion"], -rd.r(total_de_la_factura(devolucion)))
+		is None
+	)
 	assert problemas(documento) == []
 
 
@@ -92,14 +97,23 @@ def test_devolver_por_partes_llega_hasta_la_ultima_unidad(armar, nota, reglas, d
 	"""Unidades enteras que vuelven en varias devoluciones: ninguna se bloquea, y al final no queda nada por acreditar."""
 	venta = data.draw(de_que)
 	original = guardado(armar(venta))
-	faltan, emitidas = [int(f["cantidad"]) for f in venta["lineas"]], []
+	faltan, previas = [int(f["cantidad"]) for f in venta["lineas"]], []
 	while any(faltan):
 		vuelven = [data.draw(st.integers(0, n)) for n in faltan]
-		if not any(vuelven) or len(emitidas) == 5:
+		if not any(vuelven) or len(previas) == 5:
 			vuelven = faltan
 		faltan = [n - m for n, m in zip(faltan, vuelven, strict=True)]
-		quedan = reglas.por_acreditar(original["resumen"], emitidas)
-		documento = nota(original=original, quedan=quedan, **devolver(venta, vuelven))
+		quedan = reglas.por_acreditar(
+			original["resumen"], [(rd.tipo(p), estados.PROCESADO, p["resumen"]) for p in previas]
+		)
+		devolucion = devolver(venta, vuelven)
+		documento = nota(original=original, previas=previas, quedan=quedan, **devolucion)
 		assert reglas.error_tope("FAC-1", documento["resumen"], quedan) is None
+		assert (
+			rd.error_cuadre(
+				documento["resumen"]["montoTotalOperacion"], -rd.r(total_de_la_factura(devolucion))
+			)
+			is None
+		)
 		assert problemas(documento) == []
-		emitidas.append((rd.tipo(documento), estados.PROCESADO, guardado(documento)["resumen"]))
+		previas.append(guardado(documento))
