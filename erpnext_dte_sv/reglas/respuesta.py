@@ -122,8 +122,10 @@ def observaciones(cuerpo, etiqueta):
 
 
 def situacion_rechazo(primera, hasta):
+	"""hasta: None en el segundo DTE de un documento, que no se corrige con el mismo código."""
 	motivo = (primera[1] or primera[0]) if primera else "sin motivo"
-	return f"Rechazado por el MH: {motivo}. Se puede corregir hasta el {hasta:%d/%m/%Y %H:%M}."[:140]
+	corregir = f" Se puede corregir hasta el {hasta:%d/%m/%Y %H:%M}." if hasta else ""
+	return f"Rechazado por el MH: {motivo}.{corregir}"[:140]
 
 
 def cuerpo_recepcion(ambiente, id_envio, tipo, documento, codigo):
@@ -147,6 +149,15 @@ def msg_tx_01(nombre, situacion):
 	return (
 		f"DTE-TX-01: El DTE {nombre} se envió al MH y no hubo respuesta clara ({situacion}). Cuando las credenciales "
 		"estén corregidas, el conector lo consulta solo."
+	)
+
+
+def msg_tx_02_del_segundo(nombre, motivo, primero):
+	"""El rechazo del segundo DTE de una compra o de su devolución. primero: el número de control o el código del que ya tiene
+	sello, que no deja cancelar el documento."""
+	return (
+		f"DTE-TX-02: El MH rechazó el DTE {nombre}. Motivo: {motivo}<br>El documento tiene otro DTE con sello, {primero}: para "
+		"corregirlo, invalida ese DTE y registra el documento de nuevo con el dato correcto."
 	)
 
 

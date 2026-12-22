@@ -17,6 +17,7 @@ from erpnext_dte_sv import (
 	entrega,
 	impresion,
 	invalidacion,
+	invalidacion_base,
 	invalidacion_envio,
 	invalidacion_revision,
 	verificacion,
@@ -77,7 +78,7 @@ class TestInvalidacion(PruebaFactura):
 				"«Invalidar hasta» vence a las 23:59:59",
 			)
 			self.assertEqual(dte.fecha_evento_hasta, ri.mas_meses(dte.fecha_emision, 3))
-			seccion = invalidacion.de_la_factura("Sales Invoice", si.name)
+			seccion = invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)
 			self.assertEqual((seccion["acciones"], seccion["por_que_no"]), (["invalidar"], None))
 
 			r = self.pedir(si)
@@ -138,7 +139,7 @@ class TestInvalidacion(PruebaFactura):
 		with mh(sin_esperas=True) as simulador:
 			si = self.sellada(simulador)
 		asientos = frappe.db.count("GL Entry", {"voucher_no": si.name, "is_cancelled": 0})
-		self.assertIsNone(invalidacion_envio.ensayar_cancelacion(si.dte, "Administrator"))
+		self.assertIsNone(invalidacion_base.ensayar_cancelacion(si.dte, "Administrator"))
 		self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 1)
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Procesado")
 		self.assertEqual(frappe.db.count("GL Entry", {"voucher_no": si.name, "is_cancelled": 0}), asientos)
@@ -162,7 +163,7 @@ class TestInvalidacion(PruebaFactura):
 			frappe.db.set_value("Company", EMPRESA, "accounts_frozen_till_date", frappe.utils.today())
 			frappe.db.commit()
 			try:
-				error = invalidacion_envio.ensayar_cancelacion(si.dte, contable) or ""
+				error = invalidacion_base.ensayar_cancelacion(si.dte, contable) or ""
 				self.assertIn("not authorized to add or update entries before", error)
 				self.assertIn("Accounts Frozen Till Date", ri.por_que_no_cancela(error))
 				invalidacion_envio.transmitir(codigo)
@@ -229,7 +230,7 @@ class TestInvalidacion(PruebaFactura):
 			numero_b = frappe.db.get_value("DTE", b.dte, "numero_control")
 			# Sin el PDF del evento todavía no se imprime ni se reenvía.
 			self.assertEqual(entrega.acciones_del_dte(codigo), [])
-			self.assertEqual(invalidacion.de_la_factura(si.doctype, si.name)["acciones"], [])
+			self.assertEqual(invalidacion.de_la_factura(si.doctype, si.name, si.dte)["acciones"], [])
 			entrega.generar_y_entregar(codigo)
 			self.assertEqual(
 				entrega.acciones_del_dte(codigo), ["imprimir_invalidacion", "reenviar_invalidacion"]
@@ -316,7 +317,9 @@ class TestInvalidacion(PruebaFactura):
 		frappe.db.commit()
 		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
 		self.assertIsNone(frappe.db.get_value("Sales Invoice", r["factura_reemplazo"], "dte_reemplaza_a"))
-		self.assertEqual(invalidacion.de_la_factura("Sales Invoice", si.name)["acciones"], ["invalidar"])
+		self.assertEqual(
+			invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)["acciones"], ["invalidar"]
+		)
 
 	def test_formato_del_mh_muestra_la_invalidacion(self):
 		grupos = dict(impresion.valores(EMPRESA))
@@ -333,7 +336,7 @@ class TestInvalidacion(PruebaFactura):
 			si = self.sellada(simulador)
 		sesion = frappe.local.session
 		sesion.data["csrf_token"] = "token-de-prueba"
-		self.assertIsNone(invalidacion_envio.ensayar_cancelacion(si.dte, contable))
+		self.assertIsNone(invalidacion_base.ensayar_cancelacion(si.dte, contable))
 		self.assertIs(frappe.local.session, sesion)
 		self.assertEqual(
 			(frappe.session.user, frappe.session.data.get("csrf_token")), ("Administrator", "token-de-prueba")

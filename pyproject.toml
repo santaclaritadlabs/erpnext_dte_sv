@@ -103,6 +103,7 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/registro.py" = ["F401"]
 "erpnext_dte_sv/llaves.py" = ["BLE001"]
 # El ensayo de cancelación y la cancelación guardan el mensaje de ERPNext, sea cual sea su excepción.
+"erpnext_dte_sv/invalidacion_base.py" = ["BLE001"]
 "erpnext_dte_sv/invalidacion_envio.py" = ["BLE001"]
 # La revisión periódica registra el error de un evento y sigue con los demás.
 "erpnext_dte_sv/invalidacion_revision.py" = ["BLE001"]

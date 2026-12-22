@@ -8,6 +8,7 @@ import datetime
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
+	COMPRAS,
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
@@ -17,6 +18,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTAS,
 	RETENCION,
 	RETORNO,
+	SIGLAS,
 	SUJETO_EXCLUIDO,
 	plural,
 )
@@ -158,7 +160,8 @@ def plazos(tipo, fec_emi, sello, actividad):
 
 def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
-	estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
+	estado, en_curso, otro_vencido (lo que pide error_otro_vencido, o None), primero_invalidado (si es el segundo DTE del documento y el primero ya se
+	invalidó), invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
 	se ajusta, hasta cuándo) o None), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
@@ -173,8 +176,8 @@ def por_que_no(c):
 		return msg_inv_01("Este DTE no tiene sello del MH: no se puede invalidar.")
 	if c["en_curso"]:
 		return msg_inv_01(EN_CURSO)
-	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
-		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
+	if vencido := _fuera_de_plazo(c):
+		return vencido
 	if c["devolucion"]:
 		return msg_inv_01(
 			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
@@ -185,6 +188,52 @@ def por_que_no(c):
 		)
 	if not c["sitio_ok"]:
 		return msg_inv_01("Este sitio no está autorizado para emitir: desde aquí no se invalida.")
+	return None
+
+
+def error_otro_vencido(tipo, referencia, hasta):
+	"""Un documento con dos DTE vigentes solo se cancela si se invalidan los dos: vencido el plazo de uno, no se ofrece para
+	ninguno. tipo, referencia y hasta: los del DTE cuyo plazo venció."""
+	que_hacer = (
+		"Para devolver la compra, usa la devolución: Evento de Retorno sobre la FSEE y nota de crédito sobre el CRE."
+		if tipo in COMPRAS
+		else "Sin invalidar ese DTE, la devolución no se puede cancelar: consulta con tu contador."
+	)
+	return f"DTE-INV-03: El plazo para invalidar {_con_articulo(tipo)} {referencia} venció el {hasta:%d/%m/%Y}. {que_hacer}"
+
+
+def _con_articulo(tipo):
+	return f"{'la' if tipo in (NOTA_CREDITO, SUJETO_EXCLUIDO) else 'el'} {SIGLAS[tipo]}"
+
+
+def error_primero_invalidado(tipo, hasta):
+	"""El segundo DTE de una compra o de su devolución, con el primero ya invalidado y su propio plazo vencido: no queda cómo
+	deshacer el documento, porque una compra con la factura invalidada tampoco admite devolución."""
+	que = (
+		"la factura de sujeto excluido de esta compra ya está invalidada: la compra no se puede cancelar ni devolver"
+		if tipo in COMPRAS
+		else "el Evento de Retorno de esta devolución ya está invalidado: la devolución no se puede cancelar"
+	)
+	return f"{msg_inv_03(hasta)[:-1]} y {que}. Consulta con tu contador."
+
+
+def aviso_otro_vigente(tipo, tipo_del_otro, referencia, hasta):
+	"""Lo que advierte el cuadro si el documento tiene otro DTE vigente. tipo: el del DTE que se invalida; hasta: cuándo vence el
+	plazo del otro, o None si todavía no tiene sello."""
+	que = "compra" if tipo in COMPRAS else "devolución"
+	return (
+		f"Esta {que} tiene otro DTE vigente: {SIGLAS[tipo_del_otro]} {referencia}. Para cancelar la {que}, invalida también "
+		f"ese DTE{f' a más tardar el {hasta:%d/%m/%Y}' if hasta else ''}."
+	)
+
+
+def _fuera_de_plazo(c):
+	if c.get("otro_vencido"):
+		return error_otro_vencido(*c["otro_vencido"])
+	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
+		if c.get("primero_invalidado"):
+			return error_primero_invalidado(c["tipo"], c["invalidar_hasta"])
+		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
 	return None
 
 
@@ -577,11 +626,13 @@ def correo(numero, fecha, reemplazo=None):
 	return texto
 
 
-def confirmacion(tipo, numero, factura):
+def confirmacion(tipo, numero, factura, *, con_otro=False):
+	"""con_otro: si el documento tiene otro DTE vigente, que también hay que invalidar."""
 	que = "nota" if tipo in NOTAS else "devolución" if tipo == RETORNO else "factura"
+	cuando = " cuando se invalide también su otro DTE" if con_otro else ""
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
-		f"{que} {factura} se cancela en ERPNext. Una invalidación sellada no se puede deshacer."
+		f"{que} {factura} se cancela en ERPNext{cuando}. Una invalidación sellada no se puede deshacer."
 	)
 
 
@@ -675,6 +726,7 @@ RECHAZADO_EN_LOTE = "el MH rechazó el DTE en su lote de contingencia"
 REEMPLAZO_BORRADO = "la factura de reemplazo se borró o se canceló sin sello"
 VENCIO = "venció «Invalidar hasta» antes de poder enviarla"
 REEMPLAZO_SIN_CORRECCION = "el DTE de la factura de reemplazo se rechazó y ya no se puede corregir"
+REEMPLAZO_SIN_ESE_DTE = "la factura de reemplazo no dio un DTE del mismo tipo"
 REEMPLAZO_DESCARTADO = "el DTE de la factura de reemplazo se descartó"
 YA_INVALIDADO_POR_OTRA = "el DTE ya quedó invalidado por otra solicitud"
 
