@@ -23,7 +23,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones, asociados, fex, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, FACTURAS_DE_ORIGEN
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
@@ -47,7 +47,8 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
-			"devolucion": frappe.db.get_value(
+			"devolucion": dte.documento_tipo in FACTURAS_DE_ORIGEN
+			and frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
 			),
 			"sitio_ok": empresa_sitio == conexion.identidad_actual(),
@@ -157,12 +158,17 @@ def datos_del_cuadro(nombre):
 	}
 
 
+def _marca_de_devolucion(a):
+	"""El campo que marca una devolución en el documento del DTE; ninguno en una donación."""
+	return ("is_return",) if a.documento_tipo in FACTURAS_DE_ORIGEN else ()
+
+
 def _datos_reemplazo(a, factura):
 	"""Lo que ri.error_reemplazo_elegido necesita saber de la factura B elegida como reemplazo de A."""
 	b = frappe.db.get_value(
 		a.documento_tipo,
 		factura,
-		["name", "company", "docstatus", "is_return", "dte", "dte_reemplaza_a"],
+		["name", "company", "docstatus", "dte", "dte_reemplaza_a", *_marca_de_devolucion(a)],
 		as_dict=True,
 	)
 	if not b:
@@ -182,7 +188,7 @@ def _datos_reemplazo(a, factura):
 		"invalidacion_propia": bool(
 			b.dte and (envio.en_curso(b.dte) or frappe.db.get_value(DT, b.dte, "invalidado_por"))
 		),
-		"devolucion": bool(b.is_return),
+		"devolucion": bool(b.get("is_return")),
 		"mismo_tipo": bool(dte_b) and dte_b.tipo_dte == a.tipo_dte,
 		"corregible": bool(
 			dte_b
@@ -201,7 +207,8 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 		frappe.throw(ri.msg_inv_01(ri.NO_PUEDES))
 	a = envio.leer_dte(nombre)
 	contraparte = CONTRAPARTE[a.documento_tipo]
-	filtros = {"company": a.empresa, "docstatus": 1, "is_return": 0, "name": ["!=", a.documento]}
+	filtros = {"company": a.empresa, "docstatus": 1, "name": ["!=", a.documento]}
+	filtros |= dict.fromkeys(_marca_de_devolucion(a), 0)
 	if not cint(otros_clientes):
 		filtros[contraparte] = datos.codigo_de_contraparte(a)
 	salida = []
@@ -210,7 +217,7 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 	for f in frappe.get_all(
 		a.documento_tipo,
 		filters={**filtros, "dte": ["is", "set"], "dte_reemplaza_a": ["is", "not set"]},
-		fields=["name", f"{contraparte}_name as nombre", "posting_date", "grand_total", "dte"],
+		fields=["name", f"{contraparte}_name as nombre", "posting_date", "base_grand_total", "dte"],
 		order_by="posting_date desc, creation desc",
 		limit=200,
 	):
@@ -220,10 +227,10 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 				{
 					"value": f.name,
 					"label": f"{f.name} · {f.nombre} · {getdate(f.posting_date):%d/%m/%Y} · "
-					f"${f.grand_total:,.2f} · {b['estado']}",
+					f"${f.base_grand_total:,.2f} · {b['estado']}",
 					"cliente": f.nombre,
 					"fecha": f.posting_date,
-					"total": f.grand_total,
+					"total": f.base_grand_total,
 				}
 			)
 	return salida
@@ -284,11 +291,19 @@ def _factura_de_reemplazo(a):
 	b = frappe.copy_doc(original, ignore_no_copy=False)  # sin el DTE, el estado ni los números de A
 	b.docstatus = 0
 	b.posting_date = getdate(ahora_sv())
+	b.dte_reemplaza_a = a.documento
+	if a.documento_tipo in FACTURAS_DE_ORIGEN:
+		_completar_factura_de_reemplazo(original, b)
+	b.insert()
+	return b.name
+
+
+def _completar_factura_de_reemplazo(original, b):
+	"""Lo que ERPNext no copia de una factura y su reemplazo necesita."""
 	b.set_posting_time = 1
 	# Los mismos días de crédito desde hoy; ERPNext arma de nuevo el calendario de pagos.
 	b.due_date = add_days(b.posting_date, (getdate(original.due_date) - getdate(original.posting_date)).days)
 	b.payment_schedule = []
-	b.dte_reemplaza_a = a.documento
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
 	b.dte_tipo_dte = original.dte_tipo_dte
 	for campo in ("dte_recinto_fiscal", "dte_regimen"):
@@ -299,8 +314,6 @@ def _factura_de_reemplazo(a):
 	):
 		for fila in lectura.tabla(original, campo, columnas):
 			b.append(campo, fila)
-	b.insert()
-	return b.name
 
 
 def _elegida(a, factura):

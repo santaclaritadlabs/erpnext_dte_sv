@@ -50,6 +50,9 @@ TIPO_OTRO = 5
 MAX_MOTIVO = 500
 # NCT 9, cuadros 4 y 5, y NCT 13.2, cuadro 7: tipos que admiten contingencia; 18 es el Evento de Retorno.
 ADMITEN = ("01", "03", "04", "05", "06", "07", "11", "14", "18")
+# La espera de un DTE de los demás tipos: si no se pudo ni pedir el token, no salió; si se firmó y se envió, puede que el
+# MH ya lo tenga, y entonces es además su motivo de espera.
+SIN_SERVICIO = "El MH no responde; este documento no admite contingencia"
 
 # Estados del registro Contingencia DTE, del más grave al más leve después de Activa.
 ACTIVA = "Activa"

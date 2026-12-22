@@ -11,8 +11,10 @@ from pathlib import Path
 
 import jsonschema
 
+from erpnext_dte_sv.reglas import cde
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	DONACION,
 	EXPORTACION,
 	FACTURA,
 	NOTA_CREDITO,
@@ -33,6 +35,7 @@ ESQUEMAS = {
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
 	EXPORTACION: "fe-fex-v3.json",
+	DONACION: "fe-cd-v2.json",
 	RETORNO: "fe-eret-v1.json",
 }
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
@@ -43,6 +46,7 @@ ETIQUETAS = {
 		"rutas-ccf-v4.json",
 		"rutas-nc-v4.json",
 		"rutas-fex-v3.json",
+		"rutas-cd-v2.json",
 		"rutas-eret-v1.json",
 	)
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
@@ -135,12 +139,18 @@ def _revisar_emisor_y_receptor(documento, catalogos):
 	return p
 
 
+def _revisar_unidades(documento, catalogos):
+	return [
+		(f"cuerpoDocumento.{i}.uniMedida", f"el código {c['uniMedida']} no está en el catálogo de unidades")
+		for i, c in enumerate(documento["cuerpoDocumento"])
+		if c["uniMedida"] not in catalogos["unidades"]
+	]
+
+
 def _revisar_lineas(documento, catalogos):
-	p = []
+	p = _revisar_unidades(documento, catalogos)
 	for i, c in enumerate(documento["cuerpoDocumento"]):
 		base = f"cuerpoDocumento.{i}"
-		if c["uniMedida"] not in catalogos["unidades"]:
-			p.append((f"{base}.uniMedida", f"el código {c['uniMedida']} no está en el catálogo de unidades"))
 		venta = sum(c.get(campo, CERO) for campo in ("ventaNoSuj", "ventaExenta", "ventaGravada"))
 		if not _cerca(c["cantidad"] * c["precioUni"] - c["montoDescu"], venta):
 			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da la venta de la línea"))
@@ -221,18 +231,18 @@ def _revisar_totales(documento, catalogos):
 	]
 
 
+def _revisar_formas_de_pago(documento, catalogos):
+	return [
+		(f"resumen.pagos.{i}.codigo", f"el código {pago['codigo']} no está en el catálogo de formas de pago")
+		for i, pago in enumerate(documento["resumen"].get("pagos") or [])
+		if pago["codigo"] and pago["codigo"] not in catalogos["formas_pago"]
+	]
+
+
 def _revisar_pagos(documento, catalogos):
-	p = []
+	p = _revisar_formas_de_pago(documento, catalogos)
 	r = documento["resumen"]
 	condicion = str(r["condicionOperacion"])
-	for i, pago in enumerate(r.get("pagos") or []):
-		if pago["codigo"] and pago["codigo"] not in catalogos["formas_pago"]:
-			p.append(
-				(
-					f"resumen.pagos.{i}.codigo",
-					f"el código {pago['codigo']} no está en el catálogo de formas de pago",
-				)
-			)
 	if condicion in (CONTADO, OTRO) and r.get("pagos") is not None:
 		if not _cerca(sum(x["montoPago"] for x in r["pagos"]), r["totalPagar"]):
 			p.append(("resumen.pagos", "los pagos no suman el total a pagar"))
@@ -318,6 +328,40 @@ def _revisar_retorno(documento, catalogos):
 	return p + (_revisar_exportacion if exporta else _revisar_iva_incluido)(documento, catalogos)
 
 
+def _revisar_donacion(documento, catalogos):
+	"""Lo propio de una donación (Anexo IV): el valor de cada línea y sus columnas fijas, el total y los pagos del efectivo,
+	y el país del donante."""
+	cuerpo, r, rec = documento["cuerpoDocumento"], documento["resumen"], documento["receptor"]
+	p = []
+	for i, c in enumerate(cuerpo):
+		base = f"cuerpoDocumento.{i}"
+		if c["tipoDonacion"] not in cde.COLUMNAS_FIJAS:
+			p.append((f"{base}.tipoDonacion", f"el código {c['tipoDonacion']} no está en el catálogo"))
+			continue
+		if abs(c["valorUni"] * c["cantidad"] - c["tipoDepreciacion"] - c["valor"]) > cde.OCHO:
+			p.append((f"{base}.valor", "no es la cantidad por el valor unitario menos la depreciación"))
+		fijas = cde.COLUMNAS_FIJAS[c["tipoDonacion"]]
+		p += [
+			(f"{base}.{campo}", "no es el valor fijo de su tipo de donación")
+			for campo, columna in (
+				("cantidad", "cantidad"),
+				("uniMedida", "unidad"),
+				("tipoDepreciacion", "depreciacion"),
+			)
+			if columna in fijas and c[campo] != fijas[columna]
+		]
+	if r["valorTotal"] <= 0:
+		p.append(("resumen.valorTotal", "tiene que ser mayor que cero"))
+	if not _cerca(r["valorTotal"], sum(c["valor"] for c in cuerpo)):
+		p.append(("resumen.valorTotal", "no es la suma de las líneas"))
+	en_efectivo = sum(c["valor"] for c in cuerpo if c["tipoDonacion"] == cde.EFECTIVO)
+	if not _cerca(sum(x["montoPago"] for x in r["pagos"] or []), en_efectivo):
+		p.append(("resumen.pagos", "los pagos no suman el efectivo donado"))
+	if rec["codPais"] not in catalogos["paises"]:
+		p.append(("receptor.codPais", f"el código {rec['codPais']} no está en el catálogo"))
+	return p
+
+
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
 COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
@@ -326,6 +370,13 @@ REVISIONES = {
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	EXPORTACION: (*COMUNES, _revisar_exportacion),
+	DONACION: (
+		_revisar_textos,
+		_revisar_emisor_y_receptor,
+		_revisar_unidades,
+		_revisar_formas_de_pago,
+		_revisar_donacion,
+	),
 	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_retorno, _revisar_ajuste),
 }
 

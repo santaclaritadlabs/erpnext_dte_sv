@@ -48,8 +48,11 @@ from erpnext_dte_sv.transmision import consultar, transmitir
 
 
 def antes_de_cancelar(inv):
-	estado = inv.get("dte") and frappe.db.get_value(DT, inv.dte, "estado")
-	error = factura.error_al_cancelar(estado)
+	estado, motivo = (inv.get("dte") and frappe.db.get_value(DT, inv.dte, ["estado", "motivo_espera"])) or (
+		None,
+		None,
+	)
+	error = factura.error_al_cancelar(estado, motivo)
 	if error:
 		frappe.throw(error)
 
@@ -79,7 +82,7 @@ def al_cancelar(inv):
 		escribir(
 			inv.dte,
 			estado=DESCARTADO,
-			situacion="Descartado: la factura se canceló antes de transmitir.",
+			situacion="Descartado: el documento se canceló antes de transmitir.",
 			motivo_espera=None,
 		)
 		bitacora.anotar(
@@ -135,9 +138,15 @@ def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 def emitir(nombre):
 	"""Pasos 1 a 11 del trabajo de emisión. Un solo trabajo por DTE a la vez (RNF-007). Hace commit."""
 	dte = frappe.db.get_value(
-		DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True
+		DT,
+		nombre,
+		["estado", "empresa", "ambiente", "validado_por", "tipo_dte", "motivo_espera"],
+		as_dict=True,
 	)
 	if not dte or dte.estado != PENDIENTE:
+		return
+	if dte.motivo_espera == rc.SIN_SERVICIO:
+		contingencia.reanudar(nombre)
 		return
 	usuario = dte.validado_por or CONECTOR
 	# 1 y 2. Sitio autorizado y token: pedirlo puede confirmar la transacción, por eso va antes de tocar el DTE.
@@ -147,6 +156,8 @@ def emitir(nombre):
 		if error:
 			frappe.db.rollback()
 			_esperar(nombre, dte.empresa, str(error), _codigo(error))
+			if dte.tipo_dte not in rc.ADMITEN and isinstance(error, conexion.SinRespuestaMH):
+				escribir(nombre, situacion=rc.SIN_SERVICIO)
 			frappe.db.commit()
 			return
 	try:
@@ -258,7 +269,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
 	comunes = dict(
 		numero_control=numero,
-		total_pagar=resumen["totalPagar"],
+		total_pagar=rd.total_del_dte(resumen),
 		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,
@@ -417,7 +428,7 @@ def emitir_ahora(nombre):
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
 	if frappe.db.get_value(DT, nombre, "motivo_espera") == factura.FUERA_DE_TOLERANCIA:
 		frappe.throw(
-			"Este DTE salió de la tolerancia de fecha: cancela la factura y emítela de nuevo con la fecha de hoy."
+			"Este DTE salió de la tolerancia de fecha: cancela el documento y emítelo de nuevo con la fecha de hoy."
 		)
 	encolar_emision(nombre)
 
@@ -468,6 +479,9 @@ def revisar_pendientes():
 		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera"],
 	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
+			continue
+		if d.motivo_espera == rc.SIN_SERVICIO:  # ya se firmó y se envió: su fecha no se vuelve a revisar
+			encolar_emision(d.name)
 			continue
 		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
 		if not rd.dentro_de_tolerancia(emision, ahora):

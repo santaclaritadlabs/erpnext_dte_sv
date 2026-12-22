@@ -105,6 +105,7 @@ def test_archivo_de_datos_tiene_los_conteos_de_la_especificacion():
 		"Regimen MH": 90,
 		"Tipo de regimen MH": 4,
 		"Medio de transporte MH": 6,
+		"Tipo de donacion MH": 3,
 	}
 	assert len(datos["sha256_fuente"]) == 64
 

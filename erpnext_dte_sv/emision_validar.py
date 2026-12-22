@@ -13,7 +13,14 @@ from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, e
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import tipos, validacion
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, NOTA_DEBITO, RETORNO, SIN_NUMERO_DE_CONTROL, titulo
+from erpnext_dte_sv.reglas.configuracion import (
+	AJUSTES,
+	NOTA_DEBITO,
+	RETORNO,
+	SIN_NUMERO_DE_CONTROL,
+	VENTAS,
+	titulo,
+)
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
@@ -43,7 +50,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext.
-	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
+	datos.error(rd.error_cuadre(rd.total_del_dte(documento["resumen"]), abs(lectura.total_factura(inv))))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -70,7 +77,7 @@ def antes_de_validar(inv):
 	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
-	avisos = [] if inv.dte_tipo_dte in AJUSTES else _revisar_venta(inv)
+	avisos = _revisar_venta(inv) if inv.dte_tipo_dte in VENTAS else []
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
 		inv,

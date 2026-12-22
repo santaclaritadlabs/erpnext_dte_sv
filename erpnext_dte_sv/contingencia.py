@@ -25,6 +25,7 @@ from erpnext_dte_sv.registro import (
 	DE_ORIGEN,
 	DT,
 	EVENTO,
+	PENDIENTE,
 	RECHAZADO,
 	TRANSMITIENDO,
 	escribir,
@@ -282,10 +283,27 @@ def reintentar(nombre):
 			return
 
 
+def reanudar(nombre):
+	"""El DTE que esperaba el servicio sin contingencia vuelve a los reintentos: consulta primero, porque puede que el MH ya lo
+	tenga, y si no, reenvía el mismo archivo firmado. Hace commit."""
+	escribir(
+		nombre,
+		estado=TRANSMITIENDO,
+		envios=1,
+		ultimo_envio=now_datetime(),
+		situacion="Sin respuesta del MH: el conector lo consulta y lo reenvía solo.",
+		motivo_espera=None,
+	)
+	frappe.db.commit()
+	transmision.encolar_reintentos(nombre)
+
+
 def _a_contingencia(nombre):
+	"""Tres envíos sin respuesta: inicia la contingencia y regenera el DTE; el que no la admite espera en Pendiente. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
 	if dte.tipo_dte not in rc.ADMITEN:
-		# shortcut: todos los tipos que emite esta versión admiten contingencia; falta decidir qué hace el que no la admita.
+		escribir(nombre, estado=PENDIENTE, situacion=rc.SIN_SERVICIO, motivo_espera=rc.SIN_SERVICIO)
+		frappe.db.commit()
 		return
 	cont = iniciar(
 		dte.empresa,

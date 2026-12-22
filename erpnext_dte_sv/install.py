@@ -9,8 +9,8 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
-	DOCTYPES_DE_ORIGEN,
 	EXPORTACION,
+	FACTURAS_DE_ORIGEN,
 	VENTA,
 	VENTAS,
 	campo_antes_de_la_seccion,
@@ -410,7 +410,7 @@ def after_install():
 def after_migrate():
 	sincronizar()
 	create_custom_fields(campos_de_erpnext())
-	for dt in DOCTYPES_DE_ORIGEN:
+	for dt in FACTURAS_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
 	personas_del_cliente()
 	anotar_version()
@@ -438,7 +438,7 @@ def anotar_version():
 def _campos_de_la_app():
 	todos = {
 		**campos_de_erpnext(),
-		**{dt: c for d in DOCTYPES_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
+		**{dt: c for d in FACTURAS_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
 	}
 	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 

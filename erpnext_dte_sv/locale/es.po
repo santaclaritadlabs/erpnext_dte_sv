@@ -15,3 +15,9 @@ msgstr "Persona jurídica"
 msgctxt "Customer"
 msgid "Individual"
 msgstr "Persona natural"
+
+msgid "Donacion recibida DTE"
+msgstr "Donación recibida DTE"
+
+msgid "Linea de donacion DTE"
+msgstr "Línea de donación DTE"

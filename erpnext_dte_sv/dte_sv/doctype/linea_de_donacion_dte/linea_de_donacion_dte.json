@@ -1,0 +1,157 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 15:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "tipo_donacion",
+  "item_code",
+  "descripcion",
+  "columna_cantidad",
+  "cantidad",
+  "unidad",
+  "seccion_valor",
+  "valor_unitario",
+  "depreciacion",
+  "columna_valor",
+  "valor",
+  "seccion_registro",
+  "registrado_tipo",
+  "columna_registro",
+  "registrado_en"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo_donacion",
+   "fieldtype": "Link",
+   "label": "Tipo de donación",
+   "options": "Tipo de donacion MH",
+   "link_filters": "[[\"Tipo de donacion MH\", \"vigente\", \"=\", 1]]",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Efectivo, un bien o un servicio."
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Ítem",
+   "options": "Item",
+   "depends_on": "eval:doc.tipo_donacion == '2'",
+   "description": "Opcional. Si el bien ya existe como artículo, la descripción y la unidad se toman de él."
+  },
+  {
+   "fieldname": "descripcion",
+   "fieldtype": "Small Text",
+   "label": "Descripción",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Qué se recibió, con marca, modelo y estado si es un bien. Va en el comprobante."
+  },
+  {
+   "fieldname": "columna_cantidad",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cantidad",
+   "fieldtype": "Float",
+   "label": "Cantidad",
+   "default": "1",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only_depends_on": "eval:doc.tipo_donacion == '1'"
+  },
+  {
+   "fieldname": "unidad",
+   "fieldtype": "Link",
+   "label": "Unidad de medida",
+   "options": "Unidad de medida MH",
+   "link_filters": "[[\"Unidad de medida MH\", \"vigente\", \"=\", 1]]",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only_depends_on": "eval:doc.tipo_donacion && doc.tipo_donacion != '2'",
+   "description": "La unidad del MH. Solo se elige en un bien."
+  },
+  {
+   "fieldname": "seccion_valor",
+   "fieldtype": "Section Break",
+   "label": "Valor"
+  },
+  {
+   "fieldname": "valor_unitario",
+   "fieldtype": "Currency",
+   "label": "Valor unitario",
+   "options": "Company:company:default_currency",
+   "precision": "4",
+   "non_negative": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "El costo de lo donado para el donante, no su precio de venta (art. 32 LISR). Pídaselo al donante."
+  },
+  {
+   "fieldname": "depreciacion",
+   "fieldtype": "Currency",
+   "label": "Depreciación",
+   "options": "Company:company:default_currency",
+   "non_negative": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only_depends_on": "eval:doc.tipo_donacion != '2'",
+   "description": "Solo para un bien usado: cuánto perdió de valor."
+  },
+  {
+   "fieldname": "columna_valor",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "valor",
+   "fieldtype": "Currency",
+   "label": "Valor donado",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "seccion_registro",
+   "fieldtype": "Section Break",
+   "label": "Registro del bien en ERPNext",
+   "depends_on": "eval:doc.tipo_donacion == '2'"
+  },
+  {
+   "fieldname": "registrado_tipo",
+   "fieldtype": "Select",
+   "label": "Tipo de registro",
+   "options": "\nAsset\nStock Entry\nJournal Entry",
+   "allow_on_submit": 1,
+   "description": "Un activo, una entrada de inventario o un asiento."
+  },
+  {
+   "fieldname": "columna_registro",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "registrado_en",
+   "fieldtype": "Dynamic Link",
+   "label": "Registrado en",
+   "options": "registrado_tipo",
+   "allow_on_submit": 1,
+   "description": "El activo, la entrada de inventario o el asiento donde registró este bien."
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-22 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Linea de donacion DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -3,11 +3,12 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 
 from decimal import Decimal
 
+from erpnext_dte_sv.reglas import cde, fex
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fex
 from erpnext_dte_sv.reglas.asociados import EMISOR, RECEPTOR
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	DONACION,
 	EXPORTACION,
 	FACTURA,
 	NOTA_CREDITO,
@@ -25,6 +26,7 @@ TIPOS_DTE = {
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
 	EXPORTACION: "Factura de exportación",
+	DONACION: "Comprobante de donación",
 	RETORNO: "Evento de Retorno",
 }
 # Las columnas de ventas del detalle; la exportación lleva las suyas (Anexo II).
@@ -34,6 +36,7 @@ VENTAS = {
 	"ventaGravada": "Ventas gravadas",
 }
 VENTAS_DE_EXPORTACION = {"noGravado": "Otros montos no afectos", "ventaGravada": "Ventas gravadas"}
+DOMICILIOS = {cde.DOMICILIADO: "Domiciliado", cde.NO_DOMICILIADO: "No domiciliado"}  # CAT-032
 TIPOS_DE_EXPORTACION = {fex.BIENES: "Bienes", fex.SERVICIOS: "Servicios"}  # CAT-011
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
@@ -335,8 +338,7 @@ def modelo(archivo_dte, nombres):
 	comun = _comun(archivo_dte, nombres)
 	if tipo == RETORNO:
 		return comun | _del_retorno(archivo_dte, nombres, comun)
-	venta = comun | {
-		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
+	documento = comun | {
 		"admite_asociados": "otrosDocumentos" in archivo_dte,
 		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"emisor": comun["emisor"]
@@ -349,6 +351,11 @@ def modelo(archivo_dte, nombres):
 			"telefono": em["telefono"],
 			"correo": em["correo"],
 		},
+	}
+	if tipo == DONACION:
+		return documento | _de_donacion(archivo_dte, nombres)
+	venta = documento | {
+		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
@@ -356,6 +363,44 @@ def modelo(archivo_dte, nombres):
 	if tipo == EXPORTACION:
 		return venta | _de_exportacion(archivo_dte, nombres)
 	return venta | {"resumen": resumen(r)}
+
+
+def _de_donacion(archivo, nombres):
+	"""Lo propio del CDE (Anexo II): el donatario identificado con tipo y número de documento, el país y el domicilio de un
+	donante extranjero, las columnas del detalle y los pagos del efectivo, con guion si no hay."""
+	em, rec, r = archivo["emisor"], archivo["receptor"], archivo["resumen"]
+	receptor = _receptor(rec, nombres, con_actividad=con_dato(rec["descActividad"]))
+	if rec["codDomiciliado"] == cde.NO_DOMICILIADO:
+		receptor[3:3] = [
+			("País", solo_nombre(rec["codPais"], nombres("pais", rec["codPais"])), False),
+			("Domicilio fiscal", DOMICILIOS[rec["codDomiciliado"]], False),
+		]
+	receptor += [
+		(rotulo, GUION, False)
+		for rotulo, campo in (("Teléfono", "telefono"), ("Dirección", "direccion"))
+		if not rec[campo]
+	]
+	return {
+		"donacion": True,
+		"titulo_emisor": "Emisor (donatario)",
+		"titulo_receptor": "Receptor (donante)",
+		"documento_emisor": solo_nombre(em["tipoDocumento"], nombres("documento", em["tipoDocumento"])),
+		"receptor": receptor,
+		"items": [
+			{
+				"n": i["numItem"],
+				"tipo": solo_nombre(i["tipoDonacion"], nombres("tipo_donacion", str(i["tipoDonacion"]))),
+				"cantidad": rd.cifra(i["cantidad"]),
+				"unidad": solo_nombre(i["uniMedida"], nombres("unidad", str(i["uniMedida"]))),
+				"codigo": i["codigo"],
+				"descripcion": i["descripcion"],
+				"montos": (rd.cifra(i["valorUni"], 2), _monto(i["tipoDepreciacion"]), _monto(i["valor"])),
+			}
+			for i in archivo["cuerpoDocumento"]
+		],
+		"formas_de_pago": [f"{p['forma']} · {p['monto']}" for p in pagos(r, nombres)] or [GUION],
+		"titulo_total": "Total de la donación",
+	}
 
 
 TITULOS_DE_EXPORTACION = {"titulo_emisor": "Emisor (exportador)", "titulo_receptor": "Receptor (cliente)"}
@@ -469,17 +514,18 @@ def _comun(archivo_dte, nombres):
 		"emisor": {
 			"nombre": em["nombre"],
 			"iniciales": iniciales(em["nombre"]),
-			"nit": em["nit"],
+			"nit": em.get("nit") or em["numDocumento"],
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
 		"titulo_receptor": "Receptor",
 		"ventas": list(ventas.values()),
-		"items": [item(i, nombres, columnas, ventas) for i in cuerpo],
+		"items": [] if tipo == DONACION else [item(i, nombres, columnas, ventas) for i in cuerpo],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
 		"letras": archivo_dte["resumen"]["totalLetras"],
-		"total": _monto(archivo_dte["resumen"]["totalPagar"]),
+		"titulo_total": "Total a pagar",
+		"total": _monto(rd.total_del_dte(archivo_dte["resumen"])),
 		"url": url_consulta(ident),
 	}
 

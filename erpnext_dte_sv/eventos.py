@@ -222,7 +222,7 @@ def valores_propuestos(
 	if not datos.aplica(doc):
 		return {"aplica": False}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
-	propuestos = _propuestos(
+	propuestos = propuestos_del_emisor(
 		habilitados,
 		company,
 		customer,
@@ -234,7 +234,9 @@ def valores_propuestos(
 	return {"aplica": True, "tipo_fijo": condicion != conf.VENTA, **propuestos, **_del_original(doc)}
 
 
-def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None, *, en_caja=False):
+def propuestos_del_emisor(
+	habilitados, company, customer, pos_profile, fechas, punto_de_venta=None, *, en_caja=False
+):
 	"""habilitados: los tipos que el emisor emite desde este documento. fechas: (fecha del documento, vencimiento)."""
 	posting_date, due_date = fechas
 	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
@@ -343,7 +345,7 @@ def validar_documento(doc, method=None):
 		)
 	habilitados = datos.habilitados(doc)
 	doc.update(_del_original(doc))
-	propuestos = _propuestos(
+	propuestos = propuestos_del_emisor(
 		habilitados,
 		doc.company,
 		doc.get("customer"),
@@ -364,6 +366,11 @@ def validar_documento(doc, method=None):
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	if doc.meta.has_field("dte_nota"):
 		_completar_exportacion(doc, habilitados)
+	revisar_lugar(doc, habilitados, len(doc.items))
+
+
+def revisar_lugar(doc, habilitados, lineas):
+	"""El establecimiento y el punto de venta del documento: de su empresa, activos, y que emitan su tipo con esas líneas."""
 	est = (
 		frappe.db.get_value(
 			"Establecimiento DTE", doc.dte_establecimiento, ["emisor", "codigo_mh", "activo"], as_dict=True
@@ -390,9 +397,7 @@ def validar_documento(doc, method=None):
 			conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(doc.dte_punto_venta)),
 		)
 	)
-	datos.error(
-		rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
-	)
+	datos.error(rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), lineas))
 	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
 	datos.error(
 		factura.error_punto_de_venta_de_otro_establecimiento(

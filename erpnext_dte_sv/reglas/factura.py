@@ -1,7 +1,7 @@
 """Sección «Facturación electrónica (MH)» del documento de origen: cuándo aplica, valores
 propuestos y validaciones."""
 
-from erpnext_dte_sv.reglas import estados
+from erpnext_dte_sv.reglas import contingencia, estados
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	DEBITO,
@@ -133,15 +133,17 @@ def error_inactivo(que, codigo, activo):
 	return f"{que} {codigo} está inactivo. Elige otro."
 
 
-def error_al_cancelar(estado_del_dte):
+def error_al_cancelar(estado_del_dte, motivo_espera=None):
 	"""Por qué no se cancela una factura según el estado de su DTE; None si se puede cancelar. Solo se cancela una
 	factura cuyo DTE el MH no tiene: en camino se espera, y con sello o entregado en contingencia se invalida."""
+	if (estado_del_dte, motivo_espera) == (estados.PENDIENTE, contingencia.SIN_SERVICIO):
+		estado_del_dte = estados.TRANSMITIENDO  # ya se envió, y puede que el MH lo tenga
 	return {
-		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la "
+		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de este documento se envió al MH y todavía no hay respuesta. Espera la "
 		"respuesta o pide a un administrador DTE que lo consulte en el MH.",
-		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. "
+		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de este documento se emitió en contingencia y el cliente ya lo recibió. "
 		"No se cancela: cuando tenga sello del MH, se invalida.",
-		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
+		estados.PROCESADO: "DTE-ORIGEN-02: Este documento tiene un DTE con sello del MH. No se cancela: se invalida.",
 	}.get(estado_del_dte)
 
 

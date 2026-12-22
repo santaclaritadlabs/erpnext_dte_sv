@@ -201,7 +201,9 @@ def test_error_original(cambio, texto):
 
 def test_todo_original_tiene_su_ajuste_o_su_mensaje():
 	"""Un tipo de DTE nuevo que no diga con qué se ajusta detiene esta prueba, no la devolución de una persona."""
-	for tipo in tipos.REGLAS:
+	for tipo in set(tipos.REGLAS) - {
+		conf.DONACION
+	}:  # una donación no tiene devoluciones en ERPNext: se invalida
 		for condicion in (conf.DEVOLUCION, conf.DEBITO):
 			mensaje = tipos.DE_AJUSTE.get(tipo, notas).error_original(
 				{**ORIGINAL, "tipo": tipo, "condicion": condicion}

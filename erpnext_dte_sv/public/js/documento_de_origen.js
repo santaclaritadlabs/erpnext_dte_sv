@@ -124,7 +124,7 @@ const dte_eventos = {
 	},
 	refresh(frm) {
 		dte_proponer(frm);
-		dte_botones(frm);
+		erpnext_dte_sv.botones_del_documento(frm);
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
 	return_against: (frm) => dte_proponer(frm),
@@ -192,30 +192,6 @@ function dte_retencion_ya(frm) {
 			frm.refresh_field("taxes");
 			frm.trigger("calculate_taxes_and_totals");
 		});
-}
-
-// --- Botones del DTE: los dibuja dte_acciones.js con las acciones que el servidor dice que aplican ---
-const DTE_GRUPO = "DTE";
-// El registro DTE tiene además las acciones sobre la representación gráfica y los eventos.
-const DTE_EN_LA_FACTURA = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
-
-async function dte_botones(frm) {
-	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
-	const d = (await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name })) || {};
-	const roles = frappe.user_roles;
-	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
-	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
-	if (["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado)) {
-		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
-		frm.page.clear_secondary_action();
-	}
-	if (d.estado === "Contingencia") {
-		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
-			d.etapa_contingencia || "")]));
-	}
-	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
-		acciones: (d.acciones || []).filter((a) => DTE_EN_LA_FACTURA.includes(a)) });
-	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
 }
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---

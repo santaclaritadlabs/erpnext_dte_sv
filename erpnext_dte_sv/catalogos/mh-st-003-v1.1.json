@@ -8020,6 +8020,20 @@
     "codigo": "6",
     "nombre": "CORREO"
    }
+  ],
+  "Tipo de donacion MH": [
+   {
+    "codigo": "1",
+    "nombre": "Efectivo"
+   },
+   {
+    "codigo": "2",
+    "nombre": "Bien"
+   },
+   {
+    "codigo": "3",
+    "nombre": "Servicio"
+   }
   ]
  },
  "incoterms": [

@@ -23,9 +23,10 @@ doctype_js = {
 			"public/js/invalidacion.js",
 			"public/js/documento_de_origen.js",
 		]
-		for doctype in configuracion.DOCTYPES_DE_ORIGEN
+		for doctype in configuracion.FACTURAS_DE_ORIGEN
 	},
 	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
+	configuracion.DONACION_RECIBIDA: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
@@ -58,7 +59,7 @@ doc_events = {
 	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
-	**dict.fromkeys(configuracion.DOCTYPES_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
+	**dict.fromkeys(configuracion.FACTURAS_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.emision.revisar_cierre_de_caja"},
 	"Emisor DTE": CONFIGURACION,
 	"Establecimiento DTE": CONFIGURACION,
@@ -77,6 +78,11 @@ doc_events = {
 
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
 override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password"}
+
+# «Donación recibida DTE» sale del menú si ninguna empresa emite comprobantes de donación (ESP-015).
+extend_bootinfo = [
+	"erpnext_dte_sv.dte_sv.doctype.donacion_recibida_dte.donacion_recibida_dte.quitar_del_menu"
+]
 
 # La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.
 pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]

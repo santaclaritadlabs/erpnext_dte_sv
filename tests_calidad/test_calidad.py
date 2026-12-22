@@ -250,11 +250,17 @@ def test_ningun_modulo_pasa_de_800_lineas():
 def test_cada_documento_de_origen_esta_conectado():
 	"""Una fila nueva en reglas.configuracion.ORIGENES trae sola los hooks y los campos; estos tres lugares se
 	escriben a mano y una omisión no daría error."""
-	from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, DOCTYPES_DE_ORIGEN, DOCUMENTOS
+	from erpnext_dte_sv.reglas.configuracion import (
+		CONTRAPARTE,
+		DOCTYPES_DE_ORIGEN,
+		DOCUMENTOS,
+		FACTURAS_DE_ORIGEN,
+	)
 
 	formulario = (APP / "public" / "js" / "documento_de_origen.js").read_text(encoding="utf-8")
 	for doctype in DOCTYPES_DE_ORIGEN:
 		assert doctype in CONTRAPARTE and doctype in DOCUMENTOS, doctype
+	for doctype in FACTURAS_DE_ORIGEN:  # una donación tiene su propio formulario
 		assert f'frappe.ui.form.on("{doctype}", dte_eventos)' in formulario, doctype
 
 

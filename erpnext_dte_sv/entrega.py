@@ -21,7 +21,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	jws_vigente,
 )
-from erpnext_dte_sv.reglas import acciones
+from erpnext_dte_sv.reglas import acciones, factura
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
@@ -434,6 +434,7 @@ def del_documento(doctype, name):
 	)
 	if dte:
 		dte.acciones = _acciones(dte)
+		dte.se_cancela = factura.error_al_cancelar(dte.estado, dte.motivo_espera) is None
 	return dte
 
 

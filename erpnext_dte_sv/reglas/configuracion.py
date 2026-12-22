@@ -4,8 +4,17 @@ from erpnext_dte_sv.reglas import plazos
 
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
 EXPORTACION = "11"
+DONACION = "15"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, EXPORTACION: 3, RETORNO: 1}
+VERSIONES = {
+	FACTURA: 2,
+	CREDITO_FISCAL: 4,
+	NOTA_CREDITO: 4,
+	NOTA_DEBITO: 4,
+	EXPORTACION: 3,
+	DONACION: 2,
+	RETORNO: 1,
+}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -14,6 +23,7 @@ NOMBRES = {
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
 	EXPORTACION: "Factura de exportación electrónica",
+	DONACION: "Comprobante de donación electrónico",
 	RETORNO: "Evento de Retorno",
 }
 SIGLAS = {
@@ -25,6 +35,7 @@ SIGLAS = {
 	"07": "CRE",
 	EXPORTACION: "FEXE",
 	"14": "FSEE",
+	DONACION: "CDE",
 	RETORNO: "ER",
 }
 PLURALES = {
@@ -38,10 +49,17 @@ PLURALES = {
 	"09": "documentos contables de liquidación",
 	EXPORTACION: "facturas de exportación",
 	"14": "facturas de sujeto excluido",
-	"15": "comprobantes de donación",
+	DONACION: "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
-DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
+# El documento de donaciones del conector: ERPNext no tiene uno.
+DONACION_RECIBIDA = "Donacion recibida DTE"
+DOCUMENTOS = {
+	"Sales Invoice": "factura de venta",
+	"POS Invoice": "factura de punto de venta",
+	DONACION_RECIBIDA: "Donación recibida DTE",
+}
+# VENTA: el documento que no ajusta a otro; también una donación.
 VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
 VENTAS_LOCALES = (FACTURA, CREDITO_FISCAL)
 VENTAS = (*VENTAS_LOCALES, EXPORTACION)  # los tipos que documentan una venta y admiten documentos asociados
@@ -64,10 +82,13 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	(DONACION_RECIBIDA, VENTA, DONACION),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
+# Los de ERPNext, que reciben los campos, los hooks y el formulario de la factura.
+FACTURAS_DE_ORIGEN = tuple(d for d in DOCTYPES_DE_ORIGEN if d != DONACION_RECIBIDA)
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
-CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer"}
+CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer", DONACION_RECIBIDA: "customer"}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -257,6 +278,12 @@ NO_SE_HACE = (
 		"noGravado va siempre en 0.00.",
 	),
 	((EXPORTACION,), "Fusiones.", "fusion va vacío (null)."),
+	((DONACION,), "Donaciones anónimas.", "Todo CDE lleva los datos del donante."),
+	(
+		(DONACION,),
+		"Asiento de los bienes donados y su alta como activo o inventario.",
+		"Lo hace la entidad y lo enlaza en «Registrado en» de la línea. El efectivo sí se contabiliza solo.",
+	),
 )
 
 

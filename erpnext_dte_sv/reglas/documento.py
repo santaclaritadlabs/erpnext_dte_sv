@@ -495,8 +495,8 @@ def error_fecha(fecha, hoy):
 	if fecha == hoy:
 		return None
 	return (
-		f"DTE-FECHA-01: La factura tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
-		f"transmite (hoy, {fecha_sv(hoy)}). Cambia la fecha de la factura a hoy. Si la venta ocurrió otro día y no se "
+		f"DTE-FECHA-01: El documento tiene fecha {fecha_sv(fecha)}. Un DTE se emite con la fecha del día en que se "
+		f"transmite (hoy, {fecha_sv(hoy)}). Cambia su fecha a hoy. Si la operación ocurrió otro día y no se "
 		"documentó, consulta con tu contador cómo regularizarla."
 	)
 
@@ -567,11 +567,16 @@ def error_tasa_de_linea(articulo, tasa):
 	)
 
 
+def total_del_dte(resumen):
+	"""El total de un DTE: el que se paga o, en una donación, el donado."""
+	return resumen["valorTotal"] if "valorTotal" in resumen else resumen["totalPagar"]
+
+
 def error_cuadre(total_dte, total_factura):
 	if abs(total_dte - total_factura) <= DOS:
 		return None
 	return (
-		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total de la factura (USD "
+		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total del documento (USD "
 		f"{miles(total_factura)}). No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte."
 	)
 
@@ -596,7 +601,7 @@ def dentro_de_tolerancia(emision, ahora):
 def msg_fecha_02(emision):
 	return (
 		f"DTE-FECHA-02: El DTE se validó el {emision:%d/%m/%Y %H:%M} y ya no se puede transmitir con esa fecha (el MH "
-		"acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy."
+		"acepta hasta un día de diferencia). Cancela el documento y emítelo de nuevo con la fecha de hoy."
 	)
 
 
@@ -641,10 +646,10 @@ def error_tipo_de_item(articulo, tipo):
 
 
 SIN_COPIA_AL_EMITIR = msg_json_01(
-	"El DTE no tiene la copia de los datos tomada al validar la factura. Cancela la factura "
-	"y corrígela (amend) para que el conector tome una copia nueva."
+	"El DTE no tiene la copia de los datos tomada al validar el documento. Cancela el documento "
+	"y corrígelo (amend) para que el conector tome una copia nueva."
 )
-SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar la factura.")
+SIN_COPIA_AL_VALIDAR = msg_json_01("No se tomó la copia de los datos del DTE al validar el documento.")
 SIN_CUENTA_DE_RETENCION = msg_json_01(
 	"El cliente retiene el 1 % de IVA a esta empresa y falta la «Cuenta de IVA retenido por "
 	"clientes» del Emisor DTE. Pide al técnico que la configure."

@@ -304,5 +304,19 @@ def habilitados(doc):
 	]
 
 
+def empresas_con_tipo(tipo):
+	"""Las empresas con un Emisor DTE activo que tiene el tipo habilitado."""
+	hija = frappe.qb.DocType("Tipo DTE Emisor")
+	emisor = frappe.qb.DocType("Emisor DTE")
+	return (
+		frappe.qb.from_(hija)
+		.join(emisor)
+		.on(emisor.name == hija.parent)
+		.select(emisor.name)
+		.where((hija.parenttype == "Emisor DTE") & (hija.tipo_documento == tipo) & (emisor.activo == 1))
+		.run(pluck=True)
+	)
+
+
 def aplica(doc):
 	return factura.aplica(sujeta(doc), habilitados(doc))
