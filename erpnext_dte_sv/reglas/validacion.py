@@ -11,13 +11,18 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
 # El esquema del MH de cada tipo de DTE.
-ESQUEMAS = {FACTURA: "fe-f-v2.json", CREDITO_FISCAL: "fe-ccf-v4.json", NOTA_CREDITO: "fe-nc-v4.json"}
+ESQUEMAS = {
+	FACTURA: "fe-f-v2.json",
+	CREDITO_FISCAL: "fe-ccf-v4.json",
+	NOTA_CREDITO: "fe-nc-v4.json",
+	NOTA_DEBITO: "fe-nd-v4.json",
+}
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
 ETIQUETAS = {
 	ruta: nombre
@@ -247,6 +252,7 @@ REVISIONES = {
 	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_nota),
+	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_nota),
 }
 
 

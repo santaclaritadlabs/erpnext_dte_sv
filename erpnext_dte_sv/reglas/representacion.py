@@ -4,7 +4,7 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
@@ -14,6 +14,7 @@ TIPOS_DTE = {
 	FACTURA: "Factura",
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
+	NOTA_DEBITO: "Nota de débito",
 }
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
