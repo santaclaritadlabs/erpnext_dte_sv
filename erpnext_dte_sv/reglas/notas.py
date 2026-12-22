@@ -2,7 +2,7 @@
 la factura con sus notas (ESP-010). La nota ajusta un crédito fiscal: su cliente, su retención y su percepción salen de él.
 Lo propio de la nota de débito está en reglas/nde.py."""
 
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
@@ -121,43 +121,69 @@ def _cantidad(l):
 	return abs(l["cantidad"]) or Decimal(1)
 
 
-def quitar_centavo(lineas, sobra, *, iva_incluido, con_iva):
-	"""Las líneas con lo que sobra rebajado de la línea mayor. sobra viene como las ventas del DTE, con_iva o sin él; las líneas,
-	como las de ERPNext, con iva_incluido o no."""
-	mayor = max(range(len(lineas)), key=lambda i: lineas[i]["importe"])
-	l = lineas[mayor]
-	gravada = l["tasa"] == documento.TASA_IVA
-	sobra *= documento.factor(iva_incluido=con_iva, con_iva=iva_incluido) if gravada else 1
-	rebajada = {**l, "importe": l["importe"] - sobra, "descuento": l["descuento"] + sobra}
-	return [*lineas[:mayor], rebajada, *lineas[mayor + 1 :]]
+# Por columna de ventas: sus campos en las líneas, su total en el resumen y su descuento de la factura. La compra a un sujeto
+# excluido se calcula como una venta exenta.
+COLUMNAS = (
+	(("ventaNoSuj",), ("totalNoSuj",), ("descuNoSuj",)),
+	(
+		("ventaExenta", "compra"),
+		("totalExenta", "totalCompraExcluidos", "totalCompra"),
+		("descuExenta", "descu"),
+	),
+	(("ventaGravada",), ("totalGravada",), ("descuGravada",)),
+)
 
 
-def _sin_pasar(lineas, iva_incluido, quedan):
-	"""Cuerpo y resumen sin el centavo con que la nota pasaría de lo que queda por acreditar. El crédito fiscal redondea su
-	descuento en el resumen y la nota lo reparte por línea, así que la devolución completa puede dar un centavo de más, que
-	es la holgura del MH (NCT 7.3). Lo que pase de un centavo no se toca: lo detiene error_tope."""
-	cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=False)
-	if not quedan:
-		return cuerpo, resumen
-	ventas, iva = quedan
-	sobra = resumen["subTotalVentas"] - ventas
-	if sobra == DOS:
-		lineas = quitar_centavo(lineas, sobra, iva_incluido=iva_incluido, con_iva=False)
-		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=False)
-	exacto = resumen["totalGravada"] * documento.TASA_IVA / 100
-	for tributo in resumen["tributos"] or []:
-		# Un centavo menos también está en la holgura, si el 13 % no se había redondeado hacia abajo.
-		if tributo["valor"] - iva == DOS and exacto <= tributo["valor"]:
-			resumen["montoTotalOperacion"] -= DOS
-			tributo["valor"] = iva
-	return cuerpo, resumen
+def _suma(filas, campos):
+	return sum((fila.get(campo, CERO) for fila in filas for campo in campos), CERO)
+
+
+def _al_centavo(exacto, meta, queda):
+	"""El centavo de abajo o de arriba de exacto, el más cercano a meta. Si pasa de lo que queda por un redondeo, toma lo que
+	queda: un centavo es la holgura del MH (NCT 7.3). Lo que pase de eso lo detiene error_tope."""
+	valor = min(max(meta, exacto.quantize(DOS, ROUND_FLOOR)), exacto.quantize(DOS, ROUND_CEILING))
+	return queda if valor > queda >= exacto - DOS else valor
+
+
+def ajustar_ventas(cuerpo, resumen, d):
+	"""Pone en el resumen los totales de ventas que, sumados a los de las previas, dan el redondeo de lo ajustado hasta ahora.
+	Si cada ajuste redondeara por su cuenta, varios parciales pasarían del original. Las líneas no cambian. d: original y
+	previas, los JSON de los demás ajustes vigentes; sin previas no hay tope y no hace nada."""
+	if d.get("previas") is None:
+		return
+	resumenes = [p["resumen"] for p in d["previas"]]
+	lineas = [c for p in d["previas"] for c in p["cuerpoDocumento"]]
+	original = [d["original"]["resumen"]]
+	for ventas, totales, descuentos in COLUMNAS:
+		exacto, puesto = _suma(cuerpo, ventas), _suma(resumenes, totales)
+		queda = _suma(original, totales) - _suma(original, descuentos) - puesto
+		resumen[totales[0]] = _al_centavo(exacto, r(_suma(lineas, ventas) + exacto) - puesto, queda)
+	resumen["subTotalVentas"] = resumen["montoTotalOperacion"] = sum(resumen[t[0]] for _, t, _ in COLUMNAS)
+
+
+def _ajustar_iva(cuerpo, resumen, d):
+	"""El IVA de la nota, repartido como las ventas y a no más de un centavo del total con IVA de sus líneas."""
+	if d.get("previas") is None or not resumen["tributos"]:
+		return
+	resumenes, gravada = [p["resumen"] for p in d["previas"]], resumen["totalGravada"]
+	tasa = documento.TASA_IVA / 100
+	puesto = sum(montos(p)[1] for p in resumenes)
+	meta = r((_suma(resumenes, ["totalGravada"]) + gravada) * tasa) - puesto
+	con_iva = r(_suma(cuerpo, ["ventaGravada"]) * (1 + tasa)) - gravada
+	meta = min(max(meta, con_iva - DOS), con_iva + DOS)
+	iva = _al_centavo(gravada * tasa, meta, montos(d["original"]["resumen"])[1] - puesto)
+	resumen["tributos"][0]["valor"] = iva
+	resumen["montoTotalOperacion"] += iva
 
 
 def calcular(d):
 	"""Cuerpo y resumen de la nota. d: lo que pide documento.calcular, con los signos de ERPNext; agente_retencion y
-	percibe: si el crédito fiscal llevó retención o percepción; y quedan: por_acreditar sin contar esta nota, None si no tiene tope. Si las llevó,
-	la nota aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
-	cuerpo, resumen = _sin_pasar(lineas_sin_signo(d), d["iva_incluido"], d.get("quedan"))
+	percibe: si el crédito fiscal llevó retención o percepción; y original y previas: ver ajustar_ventas. Si las llevó, la nota
+	aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
+	ventas = {"lineas": lineas_sin_signo(d), "iva_incluido": d["iva_incluido"]}
+	cuerpo, resumen = documento.calcular(ventas, con_iva=False)
+	ajustar_ventas(cuerpo, resumen, d)
+	_ajustar_iva(cuerpo, resumen, d)
 	for c in cuerpo:
 		del c["psv"]
 		percibe = d.get("percibe") and c["tipoItem"] == BIEN
