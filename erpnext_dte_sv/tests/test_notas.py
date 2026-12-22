@@ -198,6 +198,20 @@ class TestCuandoNoSeEmite(PruebaNota):
 			self.assertIn("le quedan por acreditar USD 140.00 de ventas y USD 18.20 de IVA", texto)
 			self.validar(sin_descuento(7))
 
+	def test_la_ultima_nota_toma_lo_que_queda_aunque_el_iva_redondee_hacia_arriba(self):
+		"""El IVA de 200.70 es 26.09; el de cada mitad, 13.0455, va como 13.05."""
+		with mh():
+			borrador = self.borrador()
+			borrador.items[0].rate = 20.07
+			si = self.validar(borrador)
+			emision.emitir(si.dte)
+			mitades = [self.validar(self.devolucion(si, 5)) for _ in range(2)]
+		resumenes = [
+			json.loads(frappe.db.get_value("DTE", n.dte, "documento_validado"))["resumen"] for n in mitades
+		]
+		self.assertEqual([r["tributos"][0]["valor"] for r in resumenes], [13.05, 13.04])
+		self.assertEqual(ajustado(si), 0)
+
 
 class TestEsperaDelSello(PruebaNota):
 	def test_la_nota_espera_el_sello_de_su_credito_fiscal(self):

@@ -72,12 +72,11 @@ def _por_acreditar(original, notas):
 	)
 
 
-def revisar_tope(doc, contenido):
-	"""DTE-NOTA-04. contenido: los bytes del JSON armado de la nota."""
-	original = lectura.original(doc)
+def por_acreditar(doc):
+	"""Lo que queda por acreditar de la factura original sin contar esta nota de crédito."""
+	original = lectura.original(doc).name
 	# La corrección de una nota rechazada reutiliza su registro, que como rechazado ya no cuenta.
-	quedan = _por_acreditar(original.name, _de(original.name, bloquear=True))
-	datos.error(reglas.error_tope(doc.return_against, _resumen(contenido), quedan))
+	return _por_acreditar(original, _de(original, bloquear=True))
 
 
 @frappe.whitelist()

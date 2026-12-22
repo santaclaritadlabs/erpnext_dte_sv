@@ -6,7 +6,7 @@ from decimal import Decimal
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
 from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, VERSIONES
-from erpnext_dte_sv.reglas.documento import CERO, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.documento import CERO, DOS, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
 MESES = 3  # RF-050 y RF-060: desde la fecha de emisión del crédito fiscal
@@ -97,13 +97,42 @@ def _lineas(d):
 	]
 
 
+def _quitar_centavo(lineas, sobra, iva_incluido):
+	"""Las líneas con lo que sobra, en ventas sin IVA, rebajado de la línea mayor."""
+	mayor = max(range(len(lineas)), key=lambda i: lineas[i]["importe"])
+	l = lineas[mayor]
+	gravada = l["tasa"] == documento.TASA_IVA
+	sobra *= documento.factor(iva_incluido=False, con_iva=iva_incluido) if gravada else 1
+	rebajada = {**l, "importe": l["importe"] - sobra, "descuento": l["descuento"] + sobra}
+	return [*lineas[:mayor], rebajada, *lineas[mayor + 1 :]]
+
+
+def _sin_pasar(lineas, iva_incluido, quedan):
+	"""Cuerpo y resumen sin el centavo con que la nota pasaría de lo que queda por acreditar. El crédito fiscal redondea su
+	descuento en el resumen y la nota lo reparte por línea, así que la devolución completa puede dar un centavo de más, que
+	es la holgura del MH (NCT 7.3). Lo que pase de un centavo no se toca: lo detiene error_tope."""
+	cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=False)
+	if not quedan:
+		return cuerpo, resumen
+	ventas, iva = quedan
+	sobra = resumen["subTotalVentas"] - ventas
+	if sobra == DOS:
+		lineas = _quitar_centavo(lineas, sobra, iva_incluido)
+		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=False)
+	exacto = resumen["totalGravada"] * documento.TASA_IVA / 100
+	for tributo in resumen["tributos"] or []:
+		# Un centavo menos también está en la holgura, si el 13 % no se había redondeado hacia abajo.
+		if tributo["valor"] - iva == DOS and exacto <= tributo["valor"]:
+			resumen["montoTotalOperacion"] -= DOS
+			tributo["valor"] = iva
+	return cuerpo, resumen
+
+
 def calcular(d):
-	"""Cuerpo y resumen de la nota. d: lo que pide documento.calcular, con los signos de ERPNext, más agente_retencion y
-	percibe: si el crédito fiscal llevó retención o percepción. Si las llevó, la nota aplica el 1 % sin mínimo de USD 100
-	(art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
-	cuerpo, resumen = documento.calcular(
-		{"lineas": _lineas(d), "iva_incluido": d["iva_incluido"]}, con_iva=False
-	)
+	"""Cuerpo y resumen de la nota. d: lo que pide documento.calcular, con los signos de ERPNext; agente_retencion y
+	percibe: si el crédito fiscal llevó retención o percepción; y quedan: por_acreditar sin contar esta nota, None si no tiene tope. Si las llevó,
+	la nota aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
+	cuerpo, resumen = _sin_pasar(_lineas(d), d["iva_incluido"], d.get("quedan"))
 	for c in cuerpo:
 		del c["psv"]
 		percibe = d.get("percibe") and c["tipoItem"] == BIEN
@@ -263,10 +292,16 @@ def espera(estado_del_original):
 	return ESPERA_ORIGINAL if estado_del_original in en_camino else ORIGINAL_RECHAZADO
 
 
-def msg_nota_05(nota, factura):
+def msg_nota_05(nota, factura, estado):
+	"""estado: el del crédito fiscal."""
+	que_hacer = (
+		"Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
+		if estado == estados.RECHAZADO
+		else "Cancela la nota: ese crédito fiscal ya no se ajusta."
+	)
 	return (
 		f"{ORIGINAL_RECHAZADO}: La nota {nota} esperaba el sello del crédito fiscal de la factura {factura}, y ese crédito "
-		"fiscal no lo recibió. Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
+		f"fiscal quedó {estado}. {que_hacer}"
 	)
 
 
