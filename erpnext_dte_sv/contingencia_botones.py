@@ -23,7 +23,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 
 # --- Botones ---
@@ -169,7 +169,7 @@ def enviar_evento_de_nuevo(evento):
 		frappe.db.commit()
 		return
 	c, _, documento = regularizacion.armar_evento(ev.documento, ev.punto_de_venta, codigos, evento)
-	firmado = conexion.firmar(c.empresa, fe.compacto(documento), c.ambiente)
+	firmado = conexion.firmar(c.empresa, rd.compacto(documento), c.ambiente)
 	conservacion.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
 	h = conservacion.guardar(evento, f"{evento}.jws", firmado.encode())
 	escribir(

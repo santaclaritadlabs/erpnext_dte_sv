@@ -245,3 +245,14 @@ def test_ningun_modulo_pasa_de_800_lineas():
 		(_nombre(p), n) for p in ARCHIVOS if (n := len(p.read_text(encoding="utf-8").splitlines())) > 800
 	)
 	assert not largos, f"Módulos de más de 800 líneas: {largos}"
+
+
+def test_cada_documento_de_origen_esta_conectado():
+	"""Una fila nueva en reglas.configuracion.ORIGENES trae sola los hooks y los campos; estos tres lugares se
+	escriben a mano y una omisión no daría error."""
+	from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, DOCTYPES_DE_ORIGEN, DOCUMENTOS
+
+	formulario = (APP / "public" / "js" / "documento_de_origen.js").read_text(encoding="utf-8")
+	for doctype in DOCTYPES_DE_ORIGEN:
+		assert doctype in CONTRAPARTE and doctype in DOCUMENTOS, doctype
+		assert f'frappe.ui.form.on("{doctype}", dte_eventos)' in formulario, doctype

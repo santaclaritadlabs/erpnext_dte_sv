@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 
 from erpnext_dte_sv.reglas import contingencia as c
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 from tests_reglas.test_fe import doc, l
 
 T = dt.datetime(2026, 12, 18, 10, 0, 0)
@@ -28,10 +28,10 @@ def test_campos_de_contingencia_y_motivo_solo_con_tipo_5():
 
 def test_regenerado_solo_cambia_cuatro_campos_y_el_original_no_se_toca():
 	original = doc([l(113)])
-	antes = fe.compacto(original)
-	nuevo = c.regenerado(fe.leer(antes), 1, None)
-	assert fe.compacto(original) == antes
-	a, b = fe.leer(antes), fe.leer(fe.compacto(nuevo))
+	antes = rd.compacto(original)
+	nuevo = c.regenerado(rd.leer(antes), 1, None)
+	assert rd.compacto(original) == antes
+	a, b = rd.leer(antes), rd.leer(rd.compacto(nuevo))
 	assert {k for k in a["identificacion"] if a["identificacion"][k] != b["identificacion"][k]} <= {
 		"tipoModelo",
 		"tipoOperacion",
@@ -53,12 +53,12 @@ def test_regenerado_solo_cambia_cuatro_campos_y_el_original_no_se_toca():
 	del a["identificacion"], b["identificacion"]
 	assert a == b
 	# Byte a byte: fuera de la identificación, el JSON regenerado es el mismo.
-	s_a, s_b = antes.decode(), fe.compacto(nuevo).decode()
+	s_a, s_b = antes.decode(), rd.compacto(nuevo).decode()
 	assert s_a.split('"emisor"', 1)[1] == s_b.split('"emisor"', 1)[1]
 
 
 def test_regenerado_con_tipo_5_lleva_motivo():
-	b = c.regenerado(fe.leer(fe.compacto(doc([l(113)]))), 5, "Mantenimiento")
+	b = c.regenerado(rd.leer(rd.compacto(doc([l(113)]))), 5, "Mantenimiento")
 	assert (b["identificacion"]["tipoContingencia"], b["identificacion"]["motivoContin"]) == (
 		5,
 		"Mantenimiento",

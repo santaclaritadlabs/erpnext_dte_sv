@@ -6,6 +6,8 @@ import datetime
 import frappe
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN
 from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -21,7 +23,6 @@ from erpnext_dte_sv.reglas.estados import (
 
 DT = "DTE"
 DOCUMENTO, EVENTO, INVALIDACION = "Documento", "Evento de Contingencia", "Evento de Invalidación"
-FACTURAS = ("Sales Invoice", "POS Invoice")
 CAMPOS_FACTURA = {
 	"estado": "dte_estado",
 	"situacion": "dte_situacion",
@@ -30,7 +31,7 @@ CAMPOS_FACTURA = {
 
 
 def escribir(nombre, **valores):
-	"""Escribe el DTE (y los campos espejo de la factura) como conector."""
+	"""Escribe el DTE (y los campos espejo de su documento de origen) como conector."""
 	frappe.flags.dte_conector = True
 	try:
 		frappe.db.set_value(DT, nombre, valores, update_modified=True)
@@ -39,7 +40,8 @@ def escribir(nombre, **valores):
 	espejo = {CAMPOS_FACTURA[k]: v for k, v in valores.items() if k in CAMPOS_FACTURA}
 	if espejo:
 		tipo, doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
-		if tipo in FACTURAS:  # un Evento de Contingencia tiene de origen la contingencia, sin campos espejo
+		# Un Evento de Contingencia tiene de origen la contingencia, sin campos espejo.
+		if tipo in DOCTYPES_DE_ORIGEN:
 			frappe.db.set_value(tipo, doc, espejo, update_modified=False)
 
 
@@ -84,6 +86,18 @@ def destinatarios_con_quien_valido(nombre):
 	):
 		activos.add(usuario)
 	return sorted(activos)
+
+
+def encolar_emision(nombre):
+	"""Un solo trabajo de emisión por DTE a la vez."""
+	frappe.enqueue(
+		"erpnext_dte_sv.emision.emitir",
+		queue="default",
+		job_id=f"dte-emitir-{nombre}",
+		deduplicate=True,
+		timeout=resp.TIEMPO_DE_EMISION,
+		nombre=nombre,
+	)
 
 
 def encolar_entrega(nombre):

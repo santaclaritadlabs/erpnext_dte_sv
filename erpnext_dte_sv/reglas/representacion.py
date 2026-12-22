@@ -3,7 +3,7 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
 MODELOS = {1: "Modelo Facturación previo", 2: "Modelo Facturación diferido"}  # CAT-003
@@ -62,11 +62,11 @@ def codigos_mh(numero_control):
 def documento_del_receptor(tipo, numero):
 	if not numero:
 		return GUION
-	return fe.dui_con_guion(numero) if tipo == "13" else numero
+	return rd.dui_con_guion(numero) if tipo == "13" else numero
 
 
 def _monto(valor):
-	return fe.miles(Decimal(str(valor)))
+	return rd.miles(Decimal(str(valor)))
 
 
 def _negativo(valor):
@@ -127,22 +127,22 @@ def credito(r):
 	"""«A crédito: USD 112.00 a 30 días», junto a la entrada de pago del JSON (NCT 11.3)."""
 	condicion = r["condicionOperacion"]
 	saldo = sum(
-		Decimal(str(p["montoPago"])) for p in r.get("pagos") or [] if p.get("codigo") == fe.CUENTAS_POR_PAGAR
+		Decimal(str(p["montoPago"])) for p in r.get("pagos") or [] if p.get("codigo") == rd.CUENTAS_POR_PAGAR
 	)
 	dias = next((p.get("periodo") for p in r.get("pagos") or [] if p.get("plazo")), None)
 	if not dias:
 		return None
-	return fe.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
+	return rd.credito_en_palabras(str(condicion), Decimal(str(r["totalPagar"])), saldo, dias)
 
 
 def item(i, nombres):
 	return {
 		"n": i["numItem"],
-		"cantidad": fe.cifra(i["cantidad"]),
+		"cantidad": rd.cifra(i["cantidad"]),
 		"unidad": codigo_y_nombre(i["uniMedida"], nombres("unidad", str(i["uniMedida"]))),
 		"codigo": i.get("codigo") or GUION,
 		"descripcion": i["descripcion"],
-		"precio": fe.cifra(i["precioUni"], 2),
+		"precio": rd.cifra(i["precioUni"], 2),
 		"descuento": _monto(i["montoDescu"]),
 		"no_sujeta": _monto(i["ventaNoSuj"]),
 		"exenta": _monto(i["ventaExenta"]),

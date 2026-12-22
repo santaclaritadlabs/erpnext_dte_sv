@@ -2,7 +2,8 @@ import copy
 import datetime
 from decimal import Decimal as D
 
-from erpnext_dte_sv.reglas import fe, respuesta, validacion
+from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import respuesta, validacion
 from tests_reglas.test_fe import doc, l
 
 CATALOGOS = {
@@ -15,11 +16,11 @@ CATALOGOS = {
 
 
 def problemas(d):
-	return validacion.revisar(fe.compacto(d), CATALOGOS)
+	return validacion.revisar(rd.compacto(d), CATALOGOS)
 
 
 def rutas(d):
-	return [r for r, _ in validacion.reglas(fe.leer(fe.compacto(d)), CATALOGOS)]
+	return [r for r, _ in validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)]
 
 
 def test_documento_armado_pasa_las_dos_revisiones():

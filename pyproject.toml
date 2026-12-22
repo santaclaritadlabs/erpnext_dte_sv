@@ -110,7 +110,6 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/reglas/configuracion.py" = ["PLR0913"]
 "erpnext_dte_sv/reglas/contingencia.py" = ["PLR0913"]
 "erpnext_dte_sv/reglas/oracle.py" = ["PLR0913"]
-"erpnext_dte_sv/reglas/validacion.py" = ["C901"]
 # Las pruebas llaman a las reglas con valores sueltos y miran por dentro de lo que prueban.
 "**/tests/*" = ["FBT003", "SLF001", "PLR0913", "BLE001", "C901"]
 "tests_reglas/*" = ["FBT003", "SLF001", "PLR0913"]

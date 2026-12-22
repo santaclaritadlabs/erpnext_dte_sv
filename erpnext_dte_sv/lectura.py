@@ -7,7 +7,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -18,7 +18,7 @@ class FaltaDato(frappe.ValidationError):
 
 
 def falta(texto):
-	frappe.throw(fe.msg_json_01(texto), FaltaDato, title="Facturación electrónica (MH)")
+	frappe.throw(rd.msg_json_01(texto), FaltaDato, title="Facturación electrónica (MH)")
 
 
 def D(valor):
@@ -41,7 +41,7 @@ def direccion(nombre):
 	)
 	if not (a and a.dte_departamento and a.dte_municipio and a.dte_distrito):
 		return None
-	complemento = fe.texto(", ".join(p for p in (a.address_line1, a.address_line2, a.city) if p), 200)
+	complemento = rd.texto(", ".join(p for p in (a.address_line1, a.address_line2, a.city) if p), 200)
 	return {
 		"departamento": _codigo("Departamento MH", a.dte_departamento),
 		"municipio": _codigo("Municipio MH", a.dte_municipio),
@@ -79,24 +79,24 @@ def emisor(empresa, establecimiento, punto_de_venta):
 	)
 	pdv = frappe.db.get_value("Punto de Venta DTE", punto_de_venta, "codigo_interno")
 	cod, desc = actividad(c.dte_actividad_economica)
-	if len(fe.texto(c.phone_no) or "") < 8:
+	if len(rd.texto(c.phone_no) or "") < 8:
 		falta(
 			f"La empresa {empresa} no tiene teléfono (8 caracteres o más). Complétalo en la empresa (campo «Teléfono»)."
 		)
-	if not fe.CORREO.match(fe.texto(c.email) or ""):
+	if not rd.CORREO.match(rd.texto(c.email) or ""):
 		falta(
 			f"La empresa {empresa} no tiene un correo válido. Complétalo en la empresa (campo «Correo electrónico»)."
 		)
 	return {
 		"nit": solo_digitos(c.tax_id),
 		"nrc": solo_digitos(c.dte_nrc),
-		"nombre": fe.texto(c.company_name),  # razón social al validar la factura; queda en la copia del DTE
+		"nombre": rd.texto(c.company_name),  # razón social al validar la factura; queda en la copia del DTE
 		"codActividad": cod,
 		"descActividad": desc,
-		"nombreComercial": fe.texto(c.dte_nombre_comercial) or None,
+		"nombreComercial": rd.texto(c.dte_nombre_comercial) or None,
 		"direccion": direccion(est.get("direccion")),
-		"telefono": fe.texto(c.phone_no),
-		"correo": fe.texto(c.email),
+		"telefono": rd.texto(c.phone_no),
+		"correo": rd.texto(c.email),
 		"codEstable": est.get("codigo_interno") or None,
 		"codPuntoVenta": pdv or None,
 	}
@@ -119,7 +119,7 @@ def receptor(inv):
 	telefono = inv.get("contact_mobile") or (
 		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
-	return fe.receptor(
+	return rd.receptor(
 		{
 			"nombre": inv.customer_name,
 			"tipo_documento": c.dte_tipo_documento_identificacion,
@@ -135,7 +135,7 @@ def receptor(inv):
 
 
 def es_iva(cuenta):
-	return frappe.get_cached_value("Account", cuenta, "dte_tributo") == fe.TRIBUTO_IVA
+	return frappe.get_cached_value("Account", cuenta, "dte_tributo") == rd.TRIBUTO_IVA
 
 
 def filas_de_iva(inv):
@@ -150,8 +150,8 @@ def tasa_de_linea(item, iva):
 
 def lineas(inv, iva):
 	resultado = []
-	if len(inv.items) > fe.MAX_ITEMS:
-		falta(f"La factura tiene {len(inv.items)} líneas. El MH acepta como máximo {fe.MAX_ITEMS}.")
+	if len(inv.items) > rd.MAX_ITEMS:
+		falta(f"La factura tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
 	for it in inv.items:
 		tipo = frappe.db.get_value("Item", it.item_code, "dte_tipo_item")
 		if not tipo:
@@ -170,7 +170,7 @@ def lineas(inv, iva):
 				f"La línea {it.idx} ({it.item_code}) tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos "
 				"del artículo con el IVA al 13 % o al 0 %."
 			)
-		error = fe.error_tasa_de_linea(it.item_code, tasa)
+		error = rd.error_tasa_de_linea(it.item_code, tasa)
 		if error:
 			frappe.throw(error, FaltaDato)
 		precio, rate = D(it.base_price_list_rate), D(it.base_rate)
@@ -232,7 +232,7 @@ def saldo(inv):
 	"""Lo que queda por cobrar, en moneda de la empresa."""
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	factor = 1 if (inv.get("party_account_currency") or moneda) == moneda else D(inv.conversion_rate or 1)
-	return fe.r(D(inv.outstanding_amount) * factor)
+	return rd.r(D(inv.outstanding_amount) * factor)
 
 
 def vencimiento(inv):
@@ -254,12 +254,12 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Lo que reglas/fe.armar necesita. También devuelve los avisos del receptor."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
-		frappe.throw(fe.error_impuestos(len(filas), None, None), FaltaDato)
+		frappe.throw(rd.error_impuestos(len(filas), None, None), FaltaDato)
 	iva = filas[0]
 	error = (
-		fe.error_impuestos(1, D(iva.rate), None)
+		rd.error_impuestos(1, D(iva.rate), None)
 		if iva.charge_type == "On Net Total"
-		else (fe.IVA_SOBRE_EL_NETO)
+		else (rd.IVA_SOBRE_EL_NETO)
 	)
 	if error:
 		frappe.throw(error, FaltaDato)
@@ -277,7 +277,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),
-		"dias": fe.dias_de_plazo(getdate(inv.posting_date), vencimiento(inv)),
+		"dias": rd.dias_de_plazo(getdate(inv.posting_date), vencimiento(inv)),
 	}, avisos
 
 
