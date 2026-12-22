@@ -1,0 +1,92 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "de_quien",
+  "identificacion",
+  "descripcion",
+  "medico_nombre",
+  "medico_nit",
+  "medico_documento",
+  "servicio"
+ ],
+ "fields": [
+  {
+   "fieldname": "de_quien",
+   "fieldtype": "Link",
+   "label": "De quién es el documento",
+   "options": "Documento asociado MH",
+   "in_list_view": 1,
+   "reqd": 1,
+   "columns": 2,
+   "description": "«Receptor» si el documento es de tu cliente, como su orden de compra. «Emisor» si es tuyo, como un permiso."
+  },
+  {
+   "fieldname": "identificacion",
+   "fieldtype": "Data",
+   "label": "Identificación del documento",
+   "length": 100,
+   "in_list_view": 1,
+   "columns": 3,
+   "depends_on": "eval:[\"1\", \"2\"].includes(doc.de_quien)",
+   "mandatory_depends_on": "eval:[\"1\", \"2\"].includes(doc.de_quien)",
+   "description": "El número o nombre del documento, por ejemplo OC-2027-015."
+  },
+  {
+   "fieldname": "descripcion",
+   "fieldtype": "Small Text",
+   "label": "Descripción",
+   "in_list_view": 1,
+   "columns": 5,
+   "depends_on": "eval:[\"1\", \"2\"].includes(doc.de_quien)",
+   "mandatory_depends_on": "eval:[\"1\", \"2\"].includes(doc.de_quien)",
+   "description": "Qué es, por ejemplo «Orden de compra de 10 sillas». Hasta 300 caracteres."
+  },
+  {
+   "fieldname": "medico_nombre",
+   "fieldtype": "Data",
+   "label": "Nombre del médico",
+   "length": 100,
+   "depends_on": "eval:doc.de_quien === \"3\"",
+   "mandatory_depends_on": "eval:doc.de_quien === \"3\""
+  },
+  {
+   "fieldname": "medico_nit",
+   "fieldtype": "Data",
+   "label": "NIT del médico",
+   "depends_on": "eval:doc.de_quien === \"3\"",
+   "description": "14 números, con guiones o sin ellos."
+  },
+  {
+   "fieldname": "medico_documento",
+   "fieldtype": "Data",
+   "label": "Documento de identificación del médico",
+   "length": 25,
+   "depends_on": "eval:doc.de_quien === \"3\"",
+   "description": "Solo si el médico no está domiciliado en el país y no tiene NIT."
+  },
+  {
+   "fieldname": "servicio",
+   "fieldtype": "Link",
+   "label": "Servicio realizado",
+   "options": "Tipo de servicio medico MH",
+   "link_filters": "[[\"Tipo de servicio medico MH\", \"vigente\", \"=\", 1]]",
+   "depends_on": "eval:doc.de_quien === \"3\"",
+   "mandatory_depends_on": "eval:doc.de_quien === \"3\""
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Documento Asociado DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

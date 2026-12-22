@@ -22,6 +22,8 @@ CONTEOS = {
 	"Pais MH": 249,
 	"Tipo de documento de identificacion MH": 5,
 	"Motivo de invalidacion MH": 3,
+	"Tipo de servicio medico MH": 6,
+	"Documento asociado MH": 4,
 }
 
 

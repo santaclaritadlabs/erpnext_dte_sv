@@ -2,6 +2,7 @@
 factura de reemplazo, «Corregir la invalidación» y «Descartar la invalidación». El envío está en invalidacion_envio.py;
 las decisiones, en reglas/invalidacion.py."""
 
+import datetime
 import uuid
 
 import frappe
@@ -18,8 +19,9 @@ from erpnext_dte_sv.registro import (
 	PROCESADO,
 	RECHAZADO,
 	escribir,
+	hora,
 )
-from erpnext_dte_sv.reglas import acciones, plazos
+from erpnext_dte_sv.reglas import acciones, asociados, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
@@ -102,12 +104,18 @@ def _responsable(empresa, usuario):
 	return (fila.nombre, fila.tipo_documento, fila.numero_documento) if fila else ("", TIPO_DUI, "")
 
 
-def _motivos():
+def _momento(dte):
+	"""La fecha y la hora que llevaría el evento si se pide ahora."""
+	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
+	return ri.momento_del_evento(dte.tipo_dte, emision, ahora_sv())
+
+
+def _motivos(tipo):
 	return [
 		{"value": m.codigo, "label": f"{m.codigo} · {m.nombre}"}
 		for m in frappe.get_all(
 			"Motivo de invalidacion MH",
-			filters={"vigente": 1},
+			filters={"vigente": 1, "codigo": ["in", [str(m) for m in ri.REGLAS[tipo]["motivos"]]]},
 			fields=["codigo", "nombre"],
 			order_by="codigo",
 		)
@@ -122,7 +130,7 @@ def datos_del_cuadro(nombre):
 		frappe.throw(error)
 	dte = envio.leer_dte(nombre)
 	documento = envio.firmado_vigente(nombre)
-	ahora = ahora_sv()
+	momento = _momento(dte)
 	nombre_s, tipo_s, numero_s = ri.solicitante_propuesto(documento.get("receptor"))
 	return {
 		"numero_control": dte.numero_control,
@@ -132,13 +140,14 @@ def datos_del_cuadro(nombre):
 		"sello": dte.sello,
 		"invalidar_hasta": dte.invalidar_hasta,
 		"factura": dte.documento,
-		"motivos": _motivos(),
+		"motivos": _motivos(dte.tipo_dte),
+		"ayuda_de_motivos": ri.AYUDA_DE_MOTIVOS[dte.tipo_dte],
 		"solicita": {"nombre": nombre_s, "tipo": tipo_s, "numero": numero_s},
 		"realiza": dict(
 			zip(("nombre", "tipo", "numero"), _responsable(dte.empresa, frappe.session.user), strict=True)
 		),
-		"fecha_evento": ahora,
-		"periodo": plazos.periodo(ahora),
+		"fecha_evento": momento,
+		"periodo": plazos.periodo(momento),
 		"con_reemplazo": [str(m) for m in ri.CON_REEMPLAZO],
 		"tipo_dui": TIPO_DUI,
 		"confirmacion": ri.confirmacion(dte.numero_control, dte.documento),
@@ -277,6 +286,9 @@ def _factura_de_reemplazo(a):
 	b.due_date = add_days(b.posting_date, (getdate(original.due_date) - getdate(original.posting_date)).days)
 	b.payment_schedule = []
 	b.dte_reemplaza_a = a.documento
+	b.dte_tipo_dte = original.dte_tipo_dte
+	for fila in original.dte_documentos_asociados:
+		b.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
 	b.insert()
 	return b.name
 
@@ -320,7 +332,7 @@ def invalidar(nombre, solicitud):
 
 def _crear_evento(a, s, reemplazo):
 	codigo = str(uuid.uuid4()).upper()
-	ahora = ahora_sv()
+	momento = _momento(a)
 	ajustes = frappe.db.get_value(
 		DT,
 		a.name,
@@ -349,8 +361,8 @@ def _crear_evento(a, s, reemplazo):
 				"correo_receptor": a.correo_receptor,
 				"establecimiento": frappe.db.get_value(DT, a.name, "establecimiento"),
 				"punto_de_venta": frappe.db.get_value(DT, a.name, "punto_de_venta"),
-				"fecha_emision": ahora.date(),
-				"hora_emision": ahora.strftime("%H:%M:%S"),
+				"fecha_emision": momento.date(),
+				"hora_emision": momento.strftime("%H:%M:%S"),
 				"validado_por": frappe.session.user,
 				"envios": 0,
 				"copia_externa": None,
@@ -371,7 +383,7 @@ def _crear_evento(a, s, reemplazo):
 			"factura": [a.documento_tipo, a.documento],
 			"motivo": s["motivo"],
 			"reemplazo": reemplazo,
-			"fecha_evento": str(ahora),
+			"fecha_evento": str(momento),
 		},
 	)
 	return codigo

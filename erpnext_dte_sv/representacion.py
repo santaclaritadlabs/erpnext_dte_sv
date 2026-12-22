@@ -34,6 +34,8 @@ CATALOGOS = {
 	"forma_pago": "Forma de pago MH",
 	"documento": "Tipo de documento de identificacion MH",
 	"condicion": "Condicion de la operacion MH",
+	"documento_asociado": "Documento asociado MH",
+	"servicio_medico": "Tipo de servicio medico MH",
 	"motivo": "Motivo de invalidacion MH",
 }
 AJUSTES = ("margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")

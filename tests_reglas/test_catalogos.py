@@ -91,6 +91,8 @@ def test_archivo_de_datos_tiene_los_conteos_de_la_especificacion():
 		"Pais MH": 249,
 		"Municipio MH": 45,
 		"Distrito MH": 263,
+		"Tipo de servicio medico MH": 6,
+		"Documento asociado MH": 4,
 	}
 	assert len(datos["sha256_fuente"]) == 64
 

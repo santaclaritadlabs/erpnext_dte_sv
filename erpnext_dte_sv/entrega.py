@@ -26,6 +26,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.configuracion import NOMBRES
 from erpnext_dte_sv.reglas.documento import CORREO
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
@@ -152,7 +153,7 @@ def enviar(nombre, correo):
 		asunto, cuerpo = _correo_de_invalidacion(dte, archivo, empresa)
 	else:
 		ident = archivo["identificacion"]
-		asunto = f"Factura electrónica {dte.numero_control} de {empresa}"
+		asunto = f"{NOMBRES[dte.tipo_dte]} {dte.numero_control} de {empresa}"
 		cuerpo = representacion.entorno.get_template("correo_dte.html").render(
 			{
 				"empresa": empresa,

@@ -15,7 +15,7 @@ from markupsafe import Markup, escape
 import erpnext_dte_sv
 from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, fe, plazos, respuesta
+from erpnext_dte_sv.reglas import archivo, autenticacion, ccf, fe, plazos, respuesta, tipos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -65,6 +65,12 @@ CHROME_ADMITIDOS = {
 
 ARCHIVOS_APP = (
 	("Esquema de la Factura", "fe-f-v2.json", "2", "esquemas/fe-f-v2.json"),
+	(
+		"Esquema del Comprobante de Crédito Fiscal",
+		"fe-ccf-v4.json",
+		conf.VERSIONES[conf.CREDITO_FISCAL],
+		"esquemas/fe-ccf-v4.json",
+	),
 	("Catálogos del MH (convertidos a JSON)", "mh-st-003-v1.1.json", "1.1", "catalogos/mh-st-003-v1.1.json"),
 	(
 		"Esquema del Evento de Contingencia",
@@ -133,9 +139,12 @@ def valores(empresa=None):
 			"Documentos del MH en que se basa",
 			[(f"{n} · versión {v}", f"SHA-256 {h} · {PAGINA_MH}") for n, v, h in DOCUMENTOS_MH],
 		),
-		(
-			"Valores fijos del JSON",
-			[(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in fe.FIJOS.items()],
+		*(
+			(
+				f"Valores fijos del JSON · {conf.NOMBRES[tipo]}",
+				[(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in regla.FIJOS.items()],
+			)
+			for tipo, regla in tipos.REGLAS.items()
 		),
 		(
 			"Documento de origen",
@@ -150,11 +159,19 @@ def valores(empresa=None):
 		(
 			"Impuestos",
 			[
-				(f"Tributo {rd.TRIBUTO_IVA} · IVA {rd.TASA_IVA} %", "incluido en el precio de la FE"),
+				(
+					f"Tributo {rd.TRIBUTO_IVA} · IVA {rd.TASA_IVA} %",
+					"incluido en el precio en la factura; aparte, en el resumen, en el crédito fiscal",
+				),
 				(
 					"Retención de IVA 1 %",
 					f"desde una base de USD {rd.UMBRAL_RETENCION} sin IVA, si retiene el cliente: gran contribuyente y la empresa no, o "
 					"agente de retención designado por el MH",
+				),
+				(
+					"Percepción de IVA 1 %",
+					f"solo en el crédito fiscal, sobre los bienes (nunca los servicios) y desde una base de USD "
+					f"{ccf.UMBRAL_PERCEPCION} sin IVA, si la empresa es gran contribuyente y el cliente no",
 				),
 			],
 		),
@@ -218,6 +235,15 @@ def valores(empresa=None):
 	]
 	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
 	grupos.append(("Invalidación", _invalidacion(empresa)))
+	grupos.append(
+		(
+			"Lo que el conector no hace",
+			[
+				(f"{', '.join(conf.NOMBRES[t] for t in de)}: {que}", en_su_lugar)
+				for de, que, en_su_lugar in conf.NO_SE_HACE
+			],
+		)
+	)
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
@@ -348,12 +374,9 @@ def _invalidacion(empresa):
 	filas += [
 		(
 			f"Plazos del tipo {tipo}",
-			f"motivos {', '.join(map(str, r['motivos']))}; fecha del evento hasta {r['meses_evento']} meses después "
-			f"de la emisión; transmisión hasta {r['meses_transmitir']} meses después del sello, a las "
-			f"{plazos.FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si la actividad del emisor en el DTE es "
-			f"{', '.join(ri.MEDICAMENTOS)}",
+			ri.texto_de_plazos(tipo),
 		)
-		for tipo, r in ri.REGLAS.items()
+		for tipo in ri.TIPOS
 	]
 	return [
 		*filas,

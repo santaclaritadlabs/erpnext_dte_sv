@@ -12,22 +12,10 @@ from frappe.utils import get_datetime
 from erpnext_dte_sv import asuetos, bitacora, impresion, lectura
 from erpnext_dte_sv.patches import gran_contribuyente
 from erpnext_dte_sv.reglas import clientes
-from erpnext_dte_sv.tests.utils import EMPRESA, Prueba, avisos, emisor, limpiar_con_bitacora
+from erpnext_dte_sv.tests.utils import EMPRESA, Prueba, avisos, emisor, limpiar_con_bitacora, lista
 
 AHORA = datetime.datetime(2026, 5, 6, 10, 0)
 VIEJO = datetime.datetime(2026, 5, 14, 23, 59, 59)
-
-
-def lista(*dias, desde="2026-01-01", hasta="2026-12-31", nombre="Asuetos MH de prueba"):
-	return frappe.get_doc(
-		{
-			"doctype": "Holiday List",
-			"holiday_list_name": nombre,
-			"from_date": desde,
-			"to_date": hasta,
-			"holidays": [{"holiday_date": d, "description": "Asueto"} for d in dias],
-		}
-	).insert()
 
 
 def dte(nombre, sello, invalidar_hasta=VIEJO, tipo="03"):

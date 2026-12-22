@@ -61,6 +61,14 @@ def doc(lineas, condicion="1", **kw):
 	)
 
 
+def linea(datos, iva_incluido=True, con_iva=True):
+	return rd.linea({"num": 1, **datos}, iva_incluido=iva_incluido, con_iva=con_iva)
+
+
+def calcular(lineas, iva_incluido=True, con_iva=True, **descuento):
+	return rd.calcular({"lineas": lineas, "iva_incluido": iva_incluido, **descuento}, con_iva=con_iva)
+
+
 def test_r_redondea_mitad_hacia_arriba():
 	assert rd.r(D("0.005")) == D("0.01")
 	assert rd.r(D("0.004")) == D("0.00")
@@ -75,7 +83,7 @@ def test_texto_quita_control_y_espacios():
 
 
 def test_linea_gravada_con_iva_incluido():
-	c = rd.linea({**l(113, precio=113), "num": 1}, True)
+	c = linea(l(113, precio=113))
 	assert (c["ventaGravada"], c["ventaExenta"], c["ventaNoSuj"]) == (D("113.00"), 0, 0)
 	assert c["ivaItem"] == D("13.00000000")
 	assert c["precioUni"] == D("113.00000000")
@@ -86,7 +94,7 @@ def test_linea_gravada_con_iva_incluido():
 
 
 def test_linea_sin_iva_incluido_suma_el_iva():
-	c = rd.linea({**l(100, precio=50, cantidad=2, descuento=10), "num": 2}, False)
+	c = linea(l(100, precio=50, cantidad=2, descuento=10), False)
 	assert c["ventaGravada"] == D("113.00")
 	assert c["precioUni"] == D("56.50000000")
 	assert c["montoDescu"] == D("11.30000000")
@@ -94,23 +102,23 @@ def test_linea_sin_iva_incluido_suma_el_iva():
 
 
 def test_linea_exenta_y_no_sujeta_sin_iva():
-	exenta = rd.linea({**l(50, tasa=0), "num": 1}, False)
+	exenta = linea(l(50, tasa=0), False)
 	assert (exenta["ventaExenta"], exenta["ventaGravada"], exenta["ivaItem"]) == (D("50.00"), 0, 0)
 	assert exenta["precioUni"] == D("50.00000000")
-	no_suj = rd.linea({**l(50, tasa=0, no_sujeta=1), "num": 1}, True)
+	no_suj = linea(l(50, tasa=0, no_sujeta=1), True)
 	assert (no_suj["ventaNoSuj"], no_suj["ventaExenta"]) == (D("50.00"), 0)
 
 
 def test_linea_servicio_usa_unidad_99_y_codigo_largo_va_en_null():
-	c = rd.linea({**l(10, tipo=rd.SERVICIO, codigo="X" * 26), "num": 1}, True)
+	c = linea(l(10, tipo=rd.SERVICIO, codigo="X" * 26), True)
 	assert c["uniMedida"] == 99
 	assert c["codigo"] is None
-	assert rd.linea({**l(10, codigo="X" * 25), "num": 1}, True)["codigo"] == "X" * 25
-	assert rd.linea({**l(10, codigo=""), "num": 1}, True)["codigo"] is None
+	assert linea(l(10, codigo="X" * 25), True)["codigo"] == "X" * 25
+	assert linea(l(10, codigo=""), True)["codigo"] is None
 
 
 def test_calcular_sin_descuento():
-	cuerpo, r = rd.calcular([l(113), l(50, tasa=0), l(20, tasa=0, no_sujeta=1)], True)
+	cuerpo, r = calcular([l(113), l(50, tasa=0), l(20, tasa=0, no_sujeta=1)], True)
 	assert [c["numItem"] for c in cuerpo] == [1, 2, 3]
 	assert (r["totalGravada"], r["totalExenta"], r["totalNoSuj"]) == (D("113.00"), D("50.00"), D("20.00"))
 	assert r["subTotalVentas"] == r["subTotal"] == r["montoTotalOperacion"] == r["totalPagar"] == D("183.00")
@@ -121,7 +129,7 @@ def test_calcular_sin_descuento():
 
 
 def test_calcular_reparte_el_descuento_de_la_factura():
-	_, r = rd.calcular(
+	_, r = calcular(
 		[l(100), l(50, tasa=0), l(50, tasa=0, no_sujeta=1)], True, descuento=D("20"), porcentaje=10
 	)
 	assert (r["descuNoSuj"], r["descuExenta"], r["descuGravada"]) == (D("5.00"), D("5.00"), D("10.00"))
@@ -132,22 +140,22 @@ def test_calcular_reparte_el_descuento_de_la_factura():
 
 
 def test_calcular_descuento_sin_iva_se_lleva_a_precio_con_iva():
-	_, r = rd.calcular([l(100, tasa=13)], False, descuento=D("10"), descuento_con_iva=False)
+	_, r = calcular([l(100, tasa=13)], False, descuento=D("10"), descuento_con_iva=False)
 	assert r["descuGravada"] == D("11.30")
 	assert r["subTotal"] == D("101.70")
 
 
 def test_calcular_suma_descuentos_de_lineas():
-	_, r = rd.calcular([l(90, precio=100, descuento=10)], True)
+	_, r = calcular([l(90, precio=100, descuento=10)], True)
 	assert r["totalDescu"] == D("10.00")
 
 
 def test_retencion_solo_agente_y_desde_100():
-	_, r = rd.calcular([l(113)], True)
+	_, r = calcular([l(113)], True)
 	assert rd.base_de_retencion(r) == D("100.00")
 	assert rd.retencion(r, True) == D("1.00")
 	assert rd.retencion(r, False) == 0
-	_, poco = rd.calcular([l("112.99")], True)
+	_, poco = calcular([l("112.99")], True)
 	assert rd.retencion(poco, True) == 0
 
 
@@ -312,7 +320,7 @@ def test_armar_y_compacto():
 	assert r["totalLetras"] == "CIENTO DOCE 00/100 USD"
 	assert r["pagos"][0]["montoPago"] == D("113.00")
 	bytes_ = rd.compacto(d)
-	assert b'"ivaRete":1.0,' in bytes_ and b'"totalIva":13.0,' in bytes_ and b'"numItem":1,' in bytes_
+	assert b'"ivaRete":1.0,' in bytes_ and b'"totalIva":13.0' in bytes_ and b'"numItem":1,' in bytes_
 	assert b": " not in bytes_ and "Programación".encode() in bytes_
 	assert rd.leer(bytes_)["resumen"]["totalPagar"] == D("112")
 
@@ -349,13 +357,9 @@ def test_error_fecha():
 	assert msg.startswith("DTE-FECHA-01") and "17/12/2026" in msg and "18/12/2026" in msg
 
 
-def test_error_moneda_y_tipo():
+def test_error_moneda():
 	assert rd.error_moneda("E", "USD") is None
 	assert "DTE-FE-02" in rd.error_moneda("E", "INR") and "INR" in rd.error_moneda("E", "INR")
-	assert fe.error_tipo("01", "Factura") is None
-	assert fe.error_tipo("03", "el Comprobante de crédito fiscal").startswith(
-		"DTE-FE-03: Esta versión del conector todavía no emite el Comprobante"
-	)
 
 
 def test_identificado():
@@ -457,7 +461,7 @@ def test_fijos_coinciden_con_el_armado():
 def test_precios_sin_iva_conservan_los_decimales_de_la_linea():
 	"""Cuatro líneas de 2.50 sin IVA: 2.825 cada una y 11.30 en el resumen, como ERPNext (10.00 + 1.30)."""
 	lineas = [l(precio="2.50", importe="2.50") for _ in range(4)]
-	cuerpo, resumen = rd.calcular(lineas, False)
+	cuerpo, resumen = calcular(lineas, False)
 	assert [c["ventaGravada"] for c in cuerpo] == [D("2.825")] * 4
 	assert resumen["totalGravada"] == resumen["montoTotalOperacion"] == D("11.30")
 	assert resumen["totalIva"] == D("1.30")
@@ -487,3 +491,10 @@ def test_tope_fuera_de_rango():
 			== "El máximo de ítems por venta va de 1 a 1000."
 		)
 	assert rd.error_tope_fuera_de_rango("Carta", 0) is None
+
+
+def test_error_cliente_de_una_factura():
+	v = {"total": D(100), "receptor": {}, "cliente": "Ana", "retiene": False}
+	assert fe.error_cliente(v) is None
+	assert fe.error_cliente({**v, "total": D(25000)}) == fe.error_receptor(D(25000), {}, "Ana")
+	assert fe.error_cliente({**v, "retiene": True}) == fe.error_retencion_sin_documento(True, {}, "Ana")
