@@ -33,7 +33,7 @@ FIJOS = {
 			"tipoContingencia",
 			"motivoContin",
 			"tipoMoneda",
-			"ventaTercero",
+			"codDomiciliado",
 			"apendice",
 			"psv",
 			"noGravado",
@@ -182,7 +182,7 @@ def armar(d):
 		# Los de la FEXE, aunque la factura de ERPNext haya cambiado (MF X, nota). Una factura no los tiene.
 		| {campo: d["original"]["emisor"].get(campo) for campo in DE_EXPORTACION},
 		"documento": {campo: receptor.get(campo) for campo in RECEPTOR},
-		"ventaTercero": retorno["ventaTercero"],
+		"ventaTercero": d["original"].get("ventaTercero"),
 		"compraTercero": FIJOS["compraTercero"][0],
 		"cuerpoDocumento": retorno["cuerpoDocumento"],
 		"resumen": {campo: resumen[campo] for campo in RESUMEN} | dict.fromkeys(EN_CERO, CERO),

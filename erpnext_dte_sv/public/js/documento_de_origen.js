@@ -40,6 +40,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
 			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
 			dte_marcar(frm, "__dte_aplica", v.aplica);
+			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
 			if (v.aplica) {
@@ -70,27 +71,30 @@ function dte_proponer(frm, sobrescribir = []) {
 				frm.set_df_property("dte_tipo_dte", "read_only", v.tipo_fijo || correccion ? 1 : 0);
 				frm.set_df_property("dte_condicion_operacion", "read_only", v.tipo_fijo ? 1 : 0);
 			}
-			dte_exportacion(frm);
+			dte_borrador(frm);
 			dte_mostrar(frm);
 			if (dte_es_compra(frm)) dte_retencion_ya(frm);
 		});
 }
 
-// Los datos aduaneros, el aviso y el tipo de régimen de una exportación, como los pondrá el servidor al guardar.
-function dte_exportacion(frm) {
+// El mandante, el aviso y, de una exportación, los datos aduaneros y el tipo de régimen, como los pondrá el servidor al guardar.
+function dte_borrador(frm) {
 	frm = frm.doc ? frm : cur_frm;
 	if (!frm || frm.doc.docstatus !== 0 || !frm.__dte_habilitados || !frm.fields_dict.dte_nota) return;
-	// Sin exportación habilitada, solo hay que borrar lo que quedó de cuando sí lo estaba, como al marcar la venta de caja.
-	if (!frm.__dte_habilitados.includes("11") && !frm.doc.dte_nota && !frm.doc.__dte_aduana) return;
-	clearTimeout(frm.__dte_exportacion);
-	frm.__dte_exportacion = setTimeout(async () => {
-		const e = await frappe.xcall("erpnext_dte_sv.eventos.exportacion", { doc: frm.doc });
+	// Sin mandantes ni exportación, solo hay que borrar lo que quedó de cuando sí los había, como al marcar la venta de caja.
+	if (!frm.doc.__dte_con_mandantes && !frm.__dte_habilitados.includes("11") && !frm.doc.dte_nota && !frm.doc.__dte_aduana) {
+		return;
+	}
+	clearTimeout(frm.__dte_borrador);
+	frm.__dte_borrador = setTimeout(async () => {
+		const e = await frappe.xcall("erpnext_dte_sv.eventos.borrador", { doc: frm.doc });
 		dte_marcar(frm, "__dte_aduana", e.con_aduana);
+		frm.doc.dte_mandante = e.mandante;
 		frm.doc.dte_nota = e.nota;
 		frm.doc.dte_tipo_regimen = e.tipo_de_regimen;
 		frm.__dte_asociados = e.documentos_asociados;
 		frm.toggle_display("incoterm", !e.exporta || e.con_aduana);
-		for (const campo of ["dte_seccion", "dte_nota", "dte_tipo_regimen", "dte_seccion_aduana", "dte_seccion_transporte"]) {
+		for (const campo of ["dte_seccion", "dte_mandante", "dte_nota", "dte_tipo_regimen", "dte_seccion_aduana", "dte_seccion_transporte"]) {
 			frm.refresh_field(campo);
 		}
 	}, 600);
@@ -187,11 +191,11 @@ const dte_eventos = {
 	},
 	dte_tipo_dte(frm) {
 		frm.refresh_field("dte_seccion_asociados");
-		dte_exportacion(frm);
+		dte_borrador(frm);
 		dte_retencion(frm); // la percepción es solo del crédito fiscal
 		return dte_mostrar(frm);
 	},
-	dte_regimen: (frm) => dte_exportacion(frm),
+	dte_regimen: (frm) => dte_borrador(frm),
 	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
 
@@ -200,7 +204,7 @@ frappe.ui.form.on("POS Invoice", dte_eventos);
 frappe.ui.form.on("Purchase Invoice", dte_eventos);
 for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	const cambio = (frm) => {
-		dte_exportacion(frm);
+		dte_borrador(frm);
 		dte_retencion(frm);
 	};
 	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: cambio, items_remove: cambio });

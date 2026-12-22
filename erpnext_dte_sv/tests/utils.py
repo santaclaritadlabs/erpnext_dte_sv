@@ -7,6 +7,7 @@ from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days
 
 from erpnext_dte_sv import bitacora, contingencia, emision
+from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
 EMPRESA_2 = "_Test Company 1"
@@ -494,6 +495,73 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		for fila in asociados:
 			si.append("dte_documentos_asociados", fila)
 		return si
+
+
+MANDANTE, LIBRO = "Editorial Cuscatlán", "Libro DTE"
+
+
+class PruebaMandante(PruebaCreditoFiscal):
+	"""Una librería que vende por cuenta de una editorial, y uno de sus libros."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("05", "18")
+		# La fila directa: el Emisor DTE todavía no admite el comprobante de liquidación.
+		frappe.get_doc(
+			{
+				"doctype": "Tipo DTE Emisor",
+				"parent": EMPRESA,
+				"parenttype": "Emisor DTE",
+				"parentfield": "tipos_dte",
+				"tipo_documento": LIQUIDACION,
+			}
+		).insert()
+		frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": MANDANTE,
+				"customer_group": "_Test Customer Group",
+				"territory": "_Test Territory",
+				**DATOS_DEL_CLIENTE,
+				"tax_id": "0614-010190-101-5",
+				"dte_nrc": "45678-9",
+				"dte_es_mandante": 1,
+			}
+		).insert()
+		self.direccion_del_mandante = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": MANDANTE,
+				"address_type": "Billing",
+				"address_line1": "Calle Arce 120",
+				"city": "Apaneca",
+				"country": "El Salvador",
+				"dte_distrito": "01-14-02",
+				"links": [{"link_doctype": "Customer", "link_name": MANDANTE}],
+			}
+		).insert()
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": LIBRO,
+				"item_group": "_Test Item Group",
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+				"dte_tipo_item": "1",
+				"dte_mandante": MANDANTE,
+			}
+		).insert()
+		self.addCleanup(self._borrar_mandante)
+		frappe.db.commit()
+
+	def _borrar_mandante(self):
+		for doctype, nombre in (
+			("Item", LIBRO),
+			("Address", self.direccion_del_mandante.name),
+			("Customer", MANDANTE),
+		):
+			frappe.delete_doc(doctype, nombre, force=True)
+		frappe.db.commit()
 
 
 CAMION = {

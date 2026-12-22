@@ -3,7 +3,7 @@
 from erpnext_dte_sv.reglas import plazos
 
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
-EXPORTACION, RETENCION, SUJETO_EXCLUIDO = "11", "07", "14"
+EXPORTACION, RETENCION, LIQUIDACION, SUJETO_EXCLUIDO = "11", "07", "08", "14"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
 VERSIONES = {
 	FACTURA: 2,
@@ -45,7 +45,7 @@ PLURALES = {
 	NOTA_CREDITO: "notas de crédito",
 	NOTA_DEBITO: "notas de débito",
 	RETENCION: "comprobantes de retención",
-	"08": "comprobantes de liquidación",
+	LIQUIDACION: "comprobantes de liquidación",
 	"09": "documentos contables de liquidación",
 	EXPORTACION: "facturas de exportación",
 	SUJETO_EXCLUIDO: "facturas de sujeto excluido",
@@ -219,7 +219,11 @@ NO_SE_HACE = (
 		"Documentos relacionados, como la nota de remisión.",
 		"documentoRelacionado va vacío (null).",
 	),
-	(VENTAS + NOTAS, "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
+	(
+		VENTAS + AJUSTES,
+		"Venta por cuenta de un mandante no domiciliado.",
+		"La casilla «Mandante» solo aparece en clientes de El Salvador; ventaTercero lleva siempre el código 1.",
+	),
 	(
 		VENTAS_LOCALES,
 		"Precio sugerido de venta y cargos o abonos que no afectan la base imponible.",
@@ -309,8 +313,8 @@ NO_SE_HACE = (
 	),
 	(
 		(RETORNO,),
-		"Venta y compra por cuenta de terceros.",
-		"ventaTercero y compraTercero van vacíos (null), y psv y noGravado van en 0.00.",
+		"Compra por cuenta de terceros.",
+		"compraTercero va vacío (null), y psv y noGravado van en 0.00.",
 	),
 	(
 		(RETORNO,),
