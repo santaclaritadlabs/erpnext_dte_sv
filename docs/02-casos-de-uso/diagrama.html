@@ -161,7 +161,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <tr><td>Técnico</td><td>De apoyo</td><td>Quien instala y opera el sitio de ERPNext, por ejemplo el implementador o el área de TI. En el sistema tiene el rol «System Manager», que en el conector puede todo lo que puede el usuario administrador y además configurar el emisor. Configura el emisor con los datos que le entrega el usuario administrador (CU-08), instala la app, asigna roles, prepara la protección adicional de las credenciales, autoriza el sitio después de una migración y recibe los avisos de fallas que se resuelven en el servidor. El diagrama muestra quién inicia cada caso; en CU-08 lo inicia el usuario administrador, que entrega los datos, y el técnico los registra. Por eso el técnico no se dibuja aparte.</td></tr>
 <tr><td>Planificador</td><td>Principal</td><td>Las tareas programadas del sitio de ERPNext. Inician los casos que dependen del tiempo y no de una persona: reintentos, consultas de estado, regularización de contingencias y avisos de plazos.</td></tr>
 <tr><td>Sistema de Transmisión del MH</td><td>Secundario</td><td>Servicios del Ministerio de Hacienda que autentican, reciben, sellan, invalidan y responden consultas.</td></tr>
-<tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía el JSON firmado y la representación gráfica, o le ofrece un enlace de descarga de acceso exclusivo.</td></tr>
+<tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía por correo el JSON firmado y la representación gráfica, o se le entrega impresa si no tiene correo.</td></tr>
 </tbody>
 </table>
 
@@ -326,11 +326,11 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
-<li>2a. El receptor no dio un medio electrónico: se ofrece un enlace de descarga de acceso exclusivo.</li>
+<li>2a. El receptor no tiene correo: se imprime la representación gráfica y se le entrega en papel.</li>
 <li>2b. Documento en contingencia: se entrega sin sello y, después de la regularización, con sello.</li>
 <li>2c. Falla el envío: se reintenta y se avisa. Nunca se retiene por falta de pago.</li>
 </ul>
-<p><strong>Requisitos:</strong> RF-012, RF-013, RF-124, RF-133, RF-143; RNF-057.</p>
+<p><strong>Requisitos:</strong> RF-012, RF-013, RF-124, RF-133, RF-143.</p>
 
 <h3 id="cu-08">CU-08 Configurar emisor</h3>
 <dl class="meta">
