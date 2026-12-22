@@ -24,6 +24,9 @@ def revisar_original(doc):
 	condicion, contraparte = datos.condicion(doc), conf.CONTRAPARTE[doc.doctype]
 	original = lectura.original(doc) or _dict()
 	datos.error(rn.error_sin_nota_de_debito(condicion, doc.get("return_against"), original.tipo_dte))
+	datos.error(
+		factura.error_original_fuera_de_fecha(doc.return_against, original.estado, original.motivo_espera)
+	)
 	reglas = tipos.DE_AJUSTE.get(original.tipo_dte, rn)
 	ambiente = frappe.db.get_value("Emisor DTE", doc.company, "ambiente")
 	datos.error(

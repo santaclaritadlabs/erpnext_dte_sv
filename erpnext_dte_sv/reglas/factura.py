@@ -198,6 +198,16 @@ def en_el_cierre_de_caja(estado_del_dte, motivo_espera=None):
 	return None
 
 
+def error_original_fuera_de_fecha(factura, estado, motivo_espera):
+	"""Una nota o un retorno espera el sello del DTE que ajusta: si ese DTE ya no se puede enviar, esperaría para siempre."""
+	if (estado, motivo_espera) != (estados.PENDIENTE, FUERA_DE_TOLERANCIA):
+		return None
+	return (
+		f"{FUERA_DE_TOLERANCIA}: El DTE de la factura {factura} no se envió al MH y ya no se puede enviar con su fecha, así que "
+		"no hay un documento que ajustar. Corrige primero la factura."
+	)
+
+
 def msg_caja_05(ventas):
 	return (
 		"DTE-CAJA-05: No se puede cerrar la caja: estas ventas tienen el DTE rechazado o sin emitir: "

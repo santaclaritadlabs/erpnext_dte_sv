@@ -134,6 +134,8 @@ class TestCuandoNoSeEmite(PruebaRetorno):
 			frappe.db.set_value("DTE", si.dte, "ambiente", "Producción")
 			self.assertIn("en otro ambiente del MH", self.error_al_validar(self.devolucion(si)))
 			frappe.db.set_value("DTE", si.dte, "ambiente", "Pruebas")
+			frappe.db.set_value("DTE", si.dte, {"estado": "Pendiente", "motivo_espera": "DTE-FECHA-02"})
+			self.assertIn("DTE-FECHA-02: El DTE de la factura", self.error_al_validar(self.devolucion(si)))
 			simulador.rechazar_recepcion("020", "DATO INVALIDO")
 			self.assertIn("DTE-RET-01: La factura", self.error_al_validar(self.devolucion(self.factura())))
 

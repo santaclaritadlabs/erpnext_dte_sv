@@ -80,6 +80,16 @@ def test_efecto_de_una_venta_en_el_cierre_de_caja():
 		assert factura.en_el_cierre_de_caja(estado, "DTE-FECHA-02") is None
 
 
+def test_no_se_ajusta_una_factura_fuera_de_fecha():
+	error = factura.error_original_fuera_de_fecha
+	assert error("SINV-1", "Pendiente", "DTE-FECHA-02") == (
+		"DTE-FECHA-02: El DTE de la factura SINV-1 no se envió al MH y ya no se puede enviar con su fecha, así que no hay un "
+		"documento que ajustar. Corrige primero la factura."
+	)
+	assert error("SINV-1", "Pendiente", "DTE-MH-02") is None
+	assert error("SINV-1", "Procesado", "DTE-FECHA-02") is None
+
+
 def test_destinatarios_del_resumen():
 	error = configuracion.error_destinatarios_del_resumen
 	assert (
