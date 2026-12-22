@@ -187,7 +187,7 @@ def empresas_de_la_direccion(direccion):
 
 def _facturas(campo, valor):
 	"""En cualquier estado, también canceladas: el chequeo de enlaces de Frappe las ignora."""
-	return sum(frappe.db.count(dt, {campo: valor}) for dt in ("Sales Invoice", "POS Invoice"))
+	return sum(frappe.db.count(dt, {campo: valor}) for dt in configuracion.DOCTYPES_DE_ORIGEN)
 
 
 def usos_de_establecimiento(nombre):
@@ -228,14 +228,30 @@ def aviso(mensaje):
 
 
 def sujeta(doc):
-	"""Si el documento está sujeto a DTE: emisor activo, y no es devolución ni la factura consolidada del cierre."""
-	return factura.sujeta(emisor_activo(doc.company), doc.is_return, doc.get("is_consolidated"))
+	"""Si el documento está sujeto a DTE: emisor activo y una fila de ORIGENES para el documento y su condición."""
+	return factura.sujeta(emisor_activo(doc.company), doc.doctype, condicion(doc))
 
 
-def habilitados(empresa, doctype):
-	"""Tipos de DTE del emisor que salen de ese tipo de documento."""
-	return [tipo for tipo in tipos(empresa) if configuracion.sale_de(tipo, doctype)]
+def codigo_de_contraparte(dte):
+	"""El código de ERPNext del cliente o del proveedor del documento de origen de un DTE (documento_tipo, documento)."""
+	return frappe.db.get_value(
+		dte.documento_tipo, dte.documento, configuracion.CONTRAPARTE[dte.documento_tipo]
+	)
+
+
+def nombre_de_contraparte(doc):
+	"""El nombre del cliente o del proveedor del documento de origen."""
+	return doc.get(f"{configuracion.CONTRAPARTE[doc.doctype]}_name")
+
+
+def condicion(doc):
+	return factura.condicion(doc.get("is_return"), doc.get("is_consolidated"))
+
+
+def habilitados(empresa, doctype, condicion):
+	"""Tipos de DTE del emisor que salen de ese tipo de documento en esa condición."""
+	return [tipo for tipo in tipos(empresa) if configuracion.sale_de(tipo, doctype, condicion)]
 
 
 def aplica(doc):
-	return factura.aplica(sujeta(doc), habilitados(doc.company, doc.doctype))
+	return factura.aplica(sujeta(doc), habilitados(doc.company, doc.doctype, condicion(doc)))

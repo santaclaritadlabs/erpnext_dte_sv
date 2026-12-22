@@ -30,8 +30,9 @@ from erpnext_dte_sv.registro import (
 	escribir,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import fe, validacion
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 CT = "Contingencia DTE"
@@ -306,7 +307,7 @@ def regenerar(nombre, cont):
 		return
 	tipo, motivo = tipo_y_motivo(cont)
 	original = conservacion.leer(nombre, f"{nombre}.jws").decode()
-	contenido = fe.compacto(rc.regenerado(fe.leer(conservacion.contenido_firmado(original)), tipo, motivo))
+	contenido = rd.compacto(rc.regenerado(rd.leer(conservacion.contenido_firmado(original)), tipo, motivo))
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:  # no debería pasar: solo cambian cuatro campos del esquema; queda a la vista y en el registro de errores
 		frappe.log_error(

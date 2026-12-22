@@ -3,7 +3,7 @@
 import frappe
 
 from erpnext_dte_sv import datos, lectura
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 
 ROTULO_RETENCION = "Retención IVA 1 % (art. 162 CT)"
 
@@ -32,7 +32,7 @@ def poner_retencion(inv):
 	if monto:
 		cuenta = frappe.db.get_value("Emisor DTE", inv.company, "cuenta_iva_retenido")
 		if not cuenta:
-			frappe.throw(fe.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
+			frappe.throw(rd.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
 		inv.append(
 			"taxes",
 			{
@@ -51,18 +51,18 @@ def poner_retencion(inv):
 def retencion_calculada(inv):
 	"""Monto de la retención del 1 % que le toca a la factura; cero si el cliente no es agente de retención."""
 	if not (inv.customer and frappe.db.get_value("Customer", inv.customer, "dte_agente_retencion")):
-		return fe.CERO
+		return rd.CERO
 	filas = lectura.filas_de_iva(inv)
 	if len(filas) != 1:
-		return fe.CERO
-	resumen = fe.calcular(
+		return rd.CERO
+	resumen = rd.calcular(
 		lectura.lineas(inv, filas[0]),
 		bool(filas[0].included_in_print_rate),
 		lectura.D(inv.base_discount_amount),
 		inv.apply_discount_on == "Grand Total",
 		lectura.D(inv.additional_discount_percentage),
 	)[1]
-	return fe.retencion(resumen, agente=True)
+	return rd.retencion(resumen, agente=True)
 
 
 @frappe.whitelist()

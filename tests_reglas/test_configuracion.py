@@ -70,9 +70,11 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	)
 	assert c.error_empresa_no_emite("X", "01", ["01"]) is None
 	assert c.error_empresa_no_emite("X", "", ["01"]) is None
-	assert c.sale_de("01", SI) and c.sale_de("01", PI)
-	assert not c.sale_de("01", "Delivery Note")
-	assert not c.sale_de("03", SI)  # tipo que esta versión todavía no emite
+	assert c.sale_de("01", SI, c.VENTA) and c.sale_de("01", PI, c.VENTA)
+	assert not c.sale_de("01", SI, None)  # una devolución o la factura consolidada
+	assert not c.sale_de("01", "Delivery Note", c.VENTA)
+	assert not c.sale_de("03", SI, c.VENTA)  # tipo que esta versión todavía no emite
+	assert c.documentos_por_tipo() == {"01": ["factura de venta", "factura de punto de venta"]}
 	assert c.tipos_del_punto_de_venta(["01", "03"], []) == ["01", "03"]
 	assert c.tipos_del_punto_de_venta(["01", "03"], ["03"]) == ["03"]
 	assert c.tipos_del_punto_de_venta(["01"], ["03"]) == []  # el emisor ya no lo tiene

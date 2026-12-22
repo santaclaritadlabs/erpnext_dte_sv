@@ -28,9 +28,10 @@ from erpnext_dte_sv.registro import (
 	observaciones,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import fe, validacion
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
@@ -440,8 +441,8 @@ def _firmar(codigo):
 	problemas = ri.problemas(documento)
 	try:
 		if problemas:
-			datos.fallar(ri.msg_json_01(problemas), fe.JSON_01)
-		firmado = conexion.firmar(ev.empresa, fe.compacto(documento), ev.ambiente)
+			datos.fallar(ri.msg_json_01(problemas), rd.JSON_01)
+		firmado = conexion.firmar(ev.empresa, rd.compacto(documento), ev.ambiente)
 	except (frappe.ValidationError, LlaveNoDisponible) as e:
 		frappe.db.rollback()
 		_sin_enviar(ev, e)

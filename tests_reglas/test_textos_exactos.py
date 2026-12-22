@@ -24,6 +24,7 @@ from erpnext_dte_sv.reglas import (
 	validacion,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
@@ -40,7 +41,7 @@ def completo():
 	lineas = [
 		l(226, cantidad="2.125", precio="112.47058824", descuento="12.999", codigo="G-1"),
 		l(50, tasa=0, descripcion="  Libro\tde texto "),
-		l(50, tasa=0, no_sujeta=1, tipo=fe.SERVICIO),
+		l(50, tasa=0, no_sujeta=1, tipo=rd.SERVICIO),
 	]
 	d = doc(
 		lineas,
@@ -103,16 +104,16 @@ def averiado():
 def salidas():
 	s = {}
 	d = completo()
-	s["armado"] = json.loads(fe.compacto(d))
-	s["revision_completo"] = validacion.reglas(fe.leer(fe.compacto(d)), CATALOGOS)
-	s["revision_averiado"] = validacion.reglas(fe.leer(fe.compacto(averiado())), CATALOGOS)
+	s["armado"] = json.loads(rd.compacto(d))
+	s["revision_completo"] = validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)
+	s["revision_averiado"] = validacion.reglas(rd.leer(rd.compacto(averiado())), CATALOGOS)
 	credito = doc([l(113)], condicion="2", saldo=D(113), dias=30)
 	credito["resumen"]["pagos"][0]["codigo"] = "01"
-	s["revision_credito"] = validacion.reglas(fe.leer(fe.compacto(credito)), CATALOGOS)
+	s["revision_credito"] = validacion.reglas(rd.leer(rd.compacto(credito)), CATALOGOS)
 	sin_nombre = copy.deepcopy(d)
 	del sin_nombre["receptor"]["nombre"]
 	sin_nombre["cuerpoDocumento"][0]["cantidad"] = "1"
-	s["esquema"] = validacion.esquema(fe.leer(fe.compacto(sin_nombre)))
+	s["esquema"] = validacion.esquema(rd.leer(rd.compacto(sin_nombre)))
 	s["mensaje_11"] = validacion.mensaje([("cuerpoDocumento.0.cantidad", f"p{i}") for i in range(11)])
 	s["mensaje_10"] = validacion.mensaje([("emisor.direccion.zzz.yyy", f"p{i}") for i in range(10)])
 	s["etiquetas"] = {
@@ -126,10 +127,10 @@ def salidas():
 		)
 	}
 
-	a = respuesta.archivo_dte(fe._a_json(d), "a.b.c", "SELLO")
+	a = respuesta.archivo_dte(rd._a_json(d), "a.b.c", "SELLO")
 	s["modelo"] = rg.modelo(a, nombres)
 	minimo = respuesta.archivo_dte(
-		fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30)), "a.b.c", "S"
+		rd._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30)), "a.b.c", "S"
 	)
 	minimo["identificacion"]["ambiente"] = "01"
 	minimo["receptor"].update({"correo": None, "tipoDocumento": "36", "numDocumento": "012345678"})
@@ -141,7 +142,7 @@ def salidas():
 	)
 
 	s["fe"] = {
-		"receptor": fe.receptor(
+		"receptor": rd.receptor(
 			{
 				"nombre": "C",
 				"telefono": "123",
@@ -150,13 +151,13 @@ def salidas():
 				"numero": "0614-010190-101-1",
 			}
 		),
-		"error_fecha": fe.error_fecha(datetime.date(2026, 12, 17), HOY),
-		"error_moneda": fe.error_moneda("Empresa", "INR"),
+		"error_fecha": rd.error_fecha(datetime.date(2026, 12, 17), HOY),
+		"error_moneda": rd.error_moneda("Empresa", "INR"),
 		"error_tipo": fe.error_tipo("03", "el Comprobante de crédito fiscal"),
 		"error_receptor": fe.error_receptor(D("25000.5"), {}, "Cliente X"),
 		"error_agente": fe.error_agente_sin_documento(True, {}, "Cliente X"),
 		"pagos": [
-			fe.error_pagos(c, D(100), D(s_), dias, D(aj))
+			rd.error_pagos(c, D(100), D(s_), dias, D(aj))
 			for c, s_, dias, aj in (
 				("1", 0, 0, "0.5"),
 				("1", "0.5", 30, 0),
@@ -172,22 +173,22 @@ def salidas():
 			)
 		],
 		"impuestos": [
-			fe.error_impuestos(0, None, None),
-			fe.error_impuestos(2, D(13), None),
-			fe.error_impuestos(1, D(15), None),
-			fe.error_impuestos(1, D(13), 3),
+			rd.error_impuestos(0, None, None),
+			rd.error_impuestos(2, D(13), None),
+			rd.error_impuestos(1, D(15), None),
+			rd.error_impuestos(1, D(13), 3),
 		],
-		"tasa_de_linea": fe.error_tasa_de_linea("Art", D(5)),
-		"cuadre": fe.error_cuadre(D("100.00"), D("1100.02")),
-		"fecha_02": fe.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5)),
+		"tasa_de_linea": rd.error_tasa_de_linea("Art", D(5)),
+		"cuadre": rd.error_cuadre(D("100.00"), D("1100.02")),
+		"fecha_02": rd.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5)),
 		"credito": [
-			fe.credito_en_palabras(fe.CREDITO, D(1112), 0, 30),
-			fe.credito_en_palabras(fe.OTRO, D(1), D(40), 1),
+			rd.credito_en_palabras(rd.CREDITO, D(1112), 0, 30),
+			rd.credito_en_palabras(rd.OTRO, D(1), D(40), 1),
 		],
-		"letras": [fe.total_en_letras(D("11.99")), fe.total_en_letras(D("21001.01"))],
-		"miles": [fe.miles(D("1234.5")), fe.miles(D("1.5"), 0), fe.miles(D("2.5"), 1)],
-		"cifras": [fe.cifra(D("3")), fe.cifra(D("3"), 2), fe.cifra(D("0.12345678")), fe.cifra(D("1500"))],
-		"fecha_sv": fe.fecha_sv(HOY),
+		"letras": [rd.total_en_letras(D("11.99")), rd.total_en_letras(D("21001.01"))],
+		"miles": [rd.miles(D("1234.5")), rd.miles(D("1.5"), 0), rd.miles(D("2.5"), 1)],
+		"cifras": [rd.cifra(D("3")), rd.cifra(D("3"), 2), rd.cifra(D("0.12345678")), rd.cifra(D("1500"))],
+		"fecha_sv": rd.fecha_sv(HOY),
 	}
 	s["respuesta"] = {
 		"hora_01": respuesta.msg_hora_01(25),
@@ -435,10 +436,10 @@ def salidas():
 		],
 		"json_01": [
 			rc.msg_json_01_evento([(f"r{i}", "p") for i in range(6)]),
-			fe.SIN_COPIA_AL_EMITIR,
-			fe.SIN_COPIA_AL_VALIDAR,
-			fe.SIN_CUENTA_DE_RETENCION,
-			fe.IVA_SOBRE_EL_NETO,
+			rd.SIN_COPIA_AL_EMITIR,
+			rd.SIN_COPIA_AL_VALIDAR,
+			rd.SIN_CUENTA_DE_RETENCION,
+			rd.IVA_SOBRE_EL_NETO,
 		],
 		"cancelar": {e: factura.error_al_cancelar(e) for e in estados.ESTADOS},
 		"caja_05": factura.msg_caja_05(["A", "B"]),
@@ -474,7 +475,7 @@ def test_salidas_exactas():
 
 def test_el_documento_completo_es_coherente():
 	d = completo()
-	assert validacion.revisar(fe.compacto(d), CATALOGOS) == []
+	assert validacion.revisar(rd.compacto(d), CATALOGOS) == []
 	r = d["resumen"]
 	assert all(r[k] for k in ("descuNoSuj", "descuExenta", "descuGravada", "ivaRete", "totalDescu"))
 
@@ -494,7 +495,7 @@ def test_reloj_en_minutos_enteros():
 
 
 def test_linea_con_mas_decimales():
-	c = fe.linea({**l(100, cantidad="1.123", descuento="0.125", descripcion="x" * 1600), "num": 1}, True)
+	c = rd.linea({**l(100, cantidad="1.123", descuento="0.125", descripcion="x" * 1600), "num": 1}, True)
 	assert c["cantidad"] == D("1.12300000")
 	assert c["montoDescu"] == D("0.12500000")
 	assert c["ivaItem"] == D("11.50442478")
@@ -502,15 +503,15 @@ def test_linea_con_mas_decimales():
 
 
 def test_calcular_con_ventas_en_cero_y_descuento():
-	_, r = fe.calcular([l(0)], True, descuento=D(1))
+	_, r = rd.calcular([l(0)], True, descuento=D(1))
 	assert (r["descuGravada"], r["subTotal"]) == (0, 0)
 
 
 def test_base_y_condicion_en_bordes():
-	_, r = fe.calcular([l(226)], True, descuento=D(13))
-	assert fe.base_de_retencion(r) == D("188.50")
-	assert fe.condicion_propuesta(D(100), D("0.5")) == fe.OTRO
-	assert fe.pagos(fe.CONTADO, [("01", D(1), "R" * 60)], 0, 0)[0]["referencia"] == "R" * 50
+	_, r = rd.calcular([l(226)], True, descuento=D(13))
+	assert rd.base_de_retencion(r) == D("188.50")
+	assert rd.condicion_propuesta(D(100), D("0.5")) == rd.OTRO
+	assert rd.pagos(rd.CONTADO, [("01", D(1), "R" * 60)], 0, 0)[0]["referencia"] == "R" * 50
 
 
 def test_armar_pasa_descuento_porcentaje_y_saldo():
@@ -542,7 +543,7 @@ def test_armar_pasa_descuento_porcentaje_y_saldo():
 
 def test_numero_rechaza_otros_tipos_con_su_nombre():
 	with pytest.raises(TypeError, match="float"):
-		fe._numero(1.5)
+		rd._numero(1.5)
 
 
 def test_iniciales_y_documento():
