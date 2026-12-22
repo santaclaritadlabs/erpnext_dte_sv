@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.5.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.6.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega PMH-91, de la versión 1.2 de ESP-009. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -87,6 +87,7 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-33">PMH-33</a></td><td>Consulta pública de un DTE invalidado</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-34">PMH-34</a></td><td>Motivo 3 con cliente identificado</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-35">PMH-35</a></td><td>Receptor del evento distinto del DTE</td><td>R5, R6</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
+<tr><td><a href="#pmh-91">PMH-91</a></td><td>Invalidar la factura de reemplazo con la original como reemplazo</td><td>—</td><td>Invalidación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-36">PMH-36</a></td><td>CCFE con líneas gravadas, exentas y no sujetas</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-37">PMH-37</a></td><td>CCFE con retención y con percepción</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-38">PMH-38</a></td><td>CCFE con DUI en el NIT</td><td>—</td><td>Crédito fiscal, notas y retorno</td><td><span class="badge warn">En parte</span></td></tr>
@@ -489,6 +490,13 @@ td.r{white-space:nowrap;font-weight:500}
 <p><strong>Objetivo.</strong> Saber si el MH compara los datos del receptor del evento con los del DTE.</p>
 <p><strong>Pasos.</strong> Factura a una empresa con NIT; invalidarla con motivo 2 y un dígito distinto en el número de documento del receptor; después, con un evento nuevo, el número correcto y otro nombre.</p>
 <p><strong>Resultado observado: A.</strong> Número distinto: RECHAZADO 027 «[documento.numDocumento] DATO NO COINCIDE CON DTE». Nombre distinto: PROCESADO 001. El MH compara el número, no el nombre. El conector copia todos los datos del receptor del documento firmado.</p>
+</section>
+
+<section class="prueba" id="pmh-91">
+<h3>PMH-91 · Invalidar la factura de reemplazo con la original como reemplazo</h3>
+<p><strong>Objetivo.</strong> Saber si el MH acepta invalidar con motivo 1 una factura B usando como reemplazo una factura A emitida antes que ella, para el caso de <a href="invalidacion.html#caja-cerrada">ESP-009, Ventas de una caja ya cerrada</a>.</p>
+<p><strong>Pasos.</strong> Emitir la factura A y después la factura B; invalidar B con motivo 1 y el código de generación de A como reemplazo.</p>
+<p><strong>Resultado observado (21 dic 2026): A.</strong> PROCESADO 001, sin observaciones, y A siguió vigente. El MH no pide que el reemplazo sea posterior: le basta que ya tenga sello (Anexo V, campo 48, regla 2). No se probó con una A de un día anterior.</p>
 </section>
 
 <h2>Prueba de operación</h2>
