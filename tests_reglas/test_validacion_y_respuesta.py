@@ -2,6 +2,7 @@ import copy
 import datetime
 from decimal import Decimal as D
 
+from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta, validacion
 from tests_reglas.test_fe import doc, l
@@ -257,3 +258,9 @@ def test_correccion_no_reutiliza_si_el_mh_ya_tiene_el_codigo_o_el_numero():
 	assert not respuesta.se_puede_reutilizar("020", "NUMEROCONTROL YA EXISTE")
 	assert respuesta.se_puede_reutilizar("020", "CODIGO DE ACTIVIDAD INVALIDO")
 	assert respuesta.se_puede_reutilizar("020", "YA EXISTE")
+
+
+def test_todo_tipo_con_documento_de_origen_tiene_esquema_y_revisiones():
+	tipos = {tipo for _, _, tipo in conf.ORIGENES}
+	assert tipos == set(validacion.ESQUEMAS) == set(validacion.REVISIONES)
+	assert tipos <= conf.TIPOS_SOPORTADOS
