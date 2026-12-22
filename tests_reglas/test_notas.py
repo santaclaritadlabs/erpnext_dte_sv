@@ -44,6 +44,7 @@ def test_dos_sillas_devueltas_con_retencion():
 	d = nota(agente_retencion=True)
 	r, (silla,) = d["resumen"], d["cuerpoDocumento"]
 	assert (silla["cantidad"], silla["precioUni"], silla["ventaGravada"]) == (2, D(20), D(40))
+	assert not silla["montoDescu"].is_signed()  # ni cero negativo
 	assert (silla["ivaRete"], silla["ivaPerci"], silla["totalIva"]) == (D("0.40"), 0, 0)
 	assert silla["numeroDocumento"] == CODIGO and "psv" not in silla
 	assert r["tributos"] == [{"codigo": "20", "descripcion": rd.NOMBRE_IVA, "valor": D("5.20")}]
@@ -96,6 +97,24 @@ def test_descuento_con_lineas_exentas():
 	)
 	assert [(c["ventaGravada"], c["ventaExenta"]) for c in d["cuerpoDocumento"]] == [(D(90), 0), (0, D(45))]
 	assert d["cuerpoDocumento"][1]["tributos"] is None and problemas(d) == []
+
+
+def test_el_precio_es_el_de_la_linea_ya_rebajado():
+	"""Una rebaja de 1.00 por silla: cantidad 10 y precio 1.00. El precio de lista no va en la nota."""
+	(c,) = nota([l(-10, cantidad=-10, precio=20, descuento=-190)])["cuerpoDocumento"]
+	assert (c["cantidad"], c["precioUni"], c["montoDescu"], c["ventaGravada"]) == (10, D(1), 0, D(10))
+
+
+def test_la_retencion_de_la_linea_conserva_sus_decimales():
+	d = nota([l("-10.005", cantidad=-1)], agente_retencion=True, percibe=True)
+	(c,) = d["cuerpoDocumento"]
+	assert (c["ivaRete"], c["ivaPerci"]) == (D("0.10005"), D("0.10005"))
+	assert (d["resumen"]["ivaRete"], d["resumen"]["ivaPerci"]) == (D("0.10"), D("0.10"))
+
+
+def test_una_devolucion_en_cero_no_falla_al_calcular():
+	_, resumen = notas.calcular({"lineas": [l(0, cantidad=0)], "iva_incluido": False})
+	assert resumen["totalPagar"] == 0
 
 
 def test_iva_incluido():

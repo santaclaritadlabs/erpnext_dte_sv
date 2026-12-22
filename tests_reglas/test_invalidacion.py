@@ -242,6 +242,24 @@ def test_error_reemplazo_elegido(cambio, razon):
 	assert error is None if razon is None else (error.startswith("DTE-INV-02: ") and razon in error)
 
 
+def test_un_credito_fiscal_con_nota_o_fuera_de_plazo():
+	c = condiciones(tipo="03", devolucion="SINV-2")
+	assert ri.por_que_no(c) == (
+		"DTE-INV-01: Este crédito fiscal tiene la nota SINV-2: primero invalida esa nota, o cancélala si no tiene sello del MH."
+	)
+	vencido = condiciones(invalidar_hasta=dt(2026, 12, 10, 9, 0), ahora=dt(2026, 12, 20, 9, 0))
+	assert ri.por_que_no(vencido) == "DTE-INV-03: El plazo para invalidar este DTE venció el 10/12/2026."
+	assert ri.por_que_no({**vencido, "nota_hasta": d(2027, 3, 10)}) == (
+		"DTE-INV-03: El plazo para invalidar este DTE venció el 10/12/2026. Todavía puedes ajustarlo con una nota de "
+		"crédito, hasta el 10/03/2027."
+	)
+
+
+def test_la_confirmacion_nombra_la_nota():
+	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2")
+	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1")
+
+
 def test_error_reemplazo():
 	assert ri.error_reemplazo("01", ri.ERROR, None).startswith("DTE-INV-02: ")
 	assert ri.error_reemplazo("01", ri.OTRO, "SINV-2") is None

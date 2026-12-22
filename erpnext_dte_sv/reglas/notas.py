@@ -84,7 +84,7 @@ def _lineas(d):
 		)
 
 	total = sum(como_el_descuento(l) for l in d["lineas"])
-	parte = Decimal(d.get("descuento") or 0) / total if total else CERO
+	parte = abs(Decimal(d.get("descuento") or 0) / total) if total else CERO
 	return [
 		{
 			**l,
@@ -112,8 +112,7 @@ def calcular(d):
 		c["totalIva"] = FIJOS["totalIva"][0]
 	for campo in ("ivaPerci", "ivaRete"):
 		resumen[campo] = r(sum(c[campo] for c in cuerpo))
-	resumen["totalIva"] = FIJOS["totalIva"][0]
-	resumen["codigoRetencionMH"] = FIJOS["codigoRetencionMH"][0]
+	resumen |= {campo: FIJOS[campo][0] for campo in ("totalIva", "codigoRetencionMH")}
 	return cuerpo, resumen
 
 
@@ -142,7 +141,7 @@ def armar(d):
 		cuerpo,
 		resumen,
 	)
-	nota["identificacion"]["fusion"] = FIJOS["fusion"][0]
+	nota["identificacion"] |= {"fusion": FIJOS["fusion"][0]}
 	nota["resumen"] = {campo: resumen[campo] for campo in RESUMEN}
 	del nota["otrosDocumentos"]
 	return nota

@@ -82,6 +82,8 @@ async function dte_mostrar(frm) {
 
 const dte_eventos = {
 	setup(frm) {
+		// custom_refresh corre después del refresh de ERPNext, que es quien agrega los botones que dte_notas quita.
+		frm.cscript.custom_refresh = () => dte_notas(frm);
 		frm.set_query("dte_tipo_dte", () => ({ filters: { name: ["in", frm.__dte_habilitados || []] } }));
 		frm.set_query("dte_establecimiento", () => ({ filters: { emisor: frm.doc.company, activo: 1 } }));
 		frm.set_query("dte_punto_venta", () => ({
@@ -94,7 +96,6 @@ const dte_eventos = {
 	refresh(frm) {
 		dte_proponer(frm);
 		dte_botones(frm);
-		dte_notas(frm);
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
 	return_against: (frm) => dte_proponer(frm),

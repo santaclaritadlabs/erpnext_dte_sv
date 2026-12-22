@@ -179,8 +179,9 @@ def iniciales(nombre):
 	return "".join(p[0] for p in palabras[:2]) or nombre[:2].upper()
 
 
-def _receptor(rec, nombres):
-	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo."""
+def _receptor(rec, nombres, *, con_actividad):
+	"""(rótulo, valor, a todo lo ancho) de los datos del receptor, según los que lleve el esquema del tipo. con_actividad:
+	si su actividad económica es obligatoria (Anexo II: en todos menos la factura)."""
 	if "nit" in rec:
 		filas = [("NIT", rec["nit"], False)]
 	else:
@@ -195,7 +196,7 @@ def _receptor(rec, nombres):
 		]
 	if con_dato(rec.get("nrc")):
 		filas.append(("NRC", rec["nrc"], False))
-	if "nit" in rec:
+	if con_actividad:
 		filas.append(("Actividad económica", rec["descActividad"], True))
 	if con_dato(rec.get("telefono")):
 		filas.append(("Teléfono", rec["telefono"], False))
@@ -296,7 +297,7 @@ def modelo(archivo_dte, nombres):
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
-		"receptor": _receptor(archivo_dte["receptor"], nombres),
+		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=ident["tipoDte"] != FACTURA),
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
 		"admite_asociados": "otrosDocumentos" in archivo_dte,
 		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),

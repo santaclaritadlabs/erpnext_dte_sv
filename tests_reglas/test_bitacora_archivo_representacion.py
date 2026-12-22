@@ -324,6 +324,8 @@ def test_modelo_de_una_nota():
 	assert (m["tipo"], m["condicion"], m["pagos"]) == ("Nota de crédito", "A crédito", [])
 	assert m["relacionados"] == [("Comprobante de crédito fiscal", CODIGO, "18/12/2026")]
 	assert m["admite_asociados"] is False
+	assert ("Actividad económica", "Programación informática", True) in m["receptor"]
+	assert [i["descuento"] for i in m["items"]] == ["0.00", "0.00"]
 	assert m["extras"] == ["IVA percibido", "IVA retenido"]
 	assert [i["extras"] for i in m["items"]] == [["0.40", "0.40"], ["0.00", "0.10"]]
 	assert m["resumen"] == [
@@ -337,6 +339,8 @@ def test_modelo_de_una_nota():
 		("Total IVA percibido", "+0.40"),
 		("Total IVA retenido", "−0.50"),
 	]
+	desconocido = {"tipoDocumento": "99", "numeroDocumento": "N", "fechaEmision": "2026-12-18"}
+	assert rg.documentos_relacionados([desconocido]) == [("99", "N", "18/12/2026")]
 	factura = rg.modelo(archivo_dte(), nombres)
 	assert (factura["relacionados"], factura["admite_asociados"]) == ([], True)
 

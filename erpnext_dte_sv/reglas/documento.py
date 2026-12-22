@@ -425,7 +425,7 @@ def armar(d, fijos, cuerpo, resumen):
 			"horEmi": ident["horEmi"],
 			"tipoMoneda": fijo["tipoMoneda"],
 		},
-		"documentoRelacionado": d.get("relacionados") or fijo.get("documentoRelacionado"),
+		"documentoRelacionado": d.get("relacionados"),
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
