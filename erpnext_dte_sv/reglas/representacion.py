@@ -254,7 +254,7 @@ def linea_de_retencion(i):
 		"n": i["numItem"],
 		"celdas": [
 			i["numItem"],
-			solo_nombre(i["tipoDte"], TIPOS_DTE.get(i["tipoDte"])),
+			TIPOS_DTE[i["tipoDte"]],
 			i["numeroDocumento"],
 			fecha_dmy(i["fechaEmision"]),
 			i["descripcion"],

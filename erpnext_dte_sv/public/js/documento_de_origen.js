@@ -29,6 +29,8 @@ function dte_proponer(frm, sobrescribir = []) {
 		.then(async (v) => {
 			frm.doc.__dte_retiene = v.retiene;
 			frm.refresh_field("dte_documento_proveedor");
+			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
+			if (v.retiene && v.aplica) frm.fields_dict.supplier_invoice_details.collapse(false);
 			frm.doc.__dte_aplica = v.aplica;
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];

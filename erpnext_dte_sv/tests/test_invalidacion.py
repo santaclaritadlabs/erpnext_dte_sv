@@ -321,7 +321,7 @@ class TestInvalidacion(PruebaFactura):
 	def test_formato_del_mh_muestra_la_invalidacion(self):
 		grupos = dict(impresion.valores(EMPRESA))
 		filas = dict(grupos["Invalidación"])
-		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01, 03, 05, 06, 14, 18")
+		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01, 03, 05, 06, 07, 14, 18")
 		self.assertIn("47721", filas["Plazos del tipo 01"])
 		self.assertIn("día hábil número 10", filas["Plazos del tipo 03"])
 		self.assertIn(ri.ESQUEMA, " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"]))

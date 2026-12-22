@@ -227,6 +227,7 @@ def test_representacion_grafica():
 		"Monto sujeto a retención": "1,000.00",
 		"IVA retenido": "10.00",
 	}
+	assert c["items"][0]["n"] == 1
 	assert c["resumen"] == [("Total monto sujeto a retención", "1,000.00"), ("IVA generado 13 %", "0.00")]
 	assert (c["rotulo_total"], c["total"]) == ("Total IVA retenido", "10.00")
 	assert "pagos" not in c and c["sin_relacionados"]
