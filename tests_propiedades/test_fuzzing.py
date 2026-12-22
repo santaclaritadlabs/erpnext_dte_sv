@@ -67,6 +67,9 @@ def test_la_respuesta_a_una_invalidacion_siempre_se_clasifica(http, cuerpo, toke
 
 
 @given(HTTP, RESPUESTA)
+@example(200, {"observaciones": True})
+@example(200, {"procesados": True})
+@example(200, {"rechazados": True})
 def test_la_respuesta_a_una_contingencia_siempre_se_clasifica(http, cuerpo):
 	if contingencia.clasificar_evento(http, cuerpo) == contingencia.RECIBIDO:
 		assert cuerpo["selloRecibido"]
@@ -78,6 +81,7 @@ def test_la_respuesta_a_una_contingencia_siempre_se_clasifica(http, cuerpo):
 
 
 @given(RESPUESTA.filter(lambda c: isinstance(c, dict)))
+@example({"observaciones": True})
 def test_las_observaciones_de_un_rechazo_siempre_se_leen(cuerpo):
 	filas = respuesta.observaciones(cuerpo, lambda ruta: None)
 	assert all(texto and explicacion for texto, _, explicacion in filas)
@@ -86,6 +90,7 @@ def test_las_observaciones_de_un_rechazo_siempre_se_leen(cuerpo):
 
 
 @given(HTTP, RESPUESTA)
+@example(200, {"status": "OK", "body": {"token": True}})
 def test_la_respuesta_a_la_autenticacion_siempre_se_clasifica(http, cuerpo):
 	salida, token, codigo, _ = autenticacion.clasificar(http, cuerpo)
 	assert (salida == autenticacion.TOKEN) == bool(token)
@@ -112,6 +117,7 @@ def certificados_danados(draw):
 
 
 @given(st.binary() | certificados_danados())
+@example(CERTIFICADO.replace(b"<clave>", "<clave>ñ".encode()))
 def test_un_certificado_danado_se_rechaza_con_su_codigo(contenido):
 	try:
 		firma.validar(firma.leer(contenido), "X", sintetico.NIT, sintetico.CONTRASENA, 1800000000)
@@ -144,6 +150,7 @@ def test_todo_texto_queda_limpio_y_del_largo_pedido(texto):
 
 @pytest.mark.parametrize("tipo", ["36", "13"])
 @given(st.text(alphabet="0123456789- ٣²\n", max_size=20))
+@example(numero="00000000٣")
 def test_un_nit_o_dui_aceptado_llega_al_mh_solo_con_digitos(tipo, numero):
 	if formatos.error_documento_identificacion(tipo, numero) is None and numero:
 		_, enviado = rd.documento_del_receptor(tipo, numero)
@@ -151,12 +158,14 @@ def test_un_nit_o_dui_aceptado_llega_al_mh_solo_con_digitos(tipo, numero):
 
 
 @given(st.text(alphabet="0123456789- ٣²\n", max_size=12))
+@example("0٣")
 def test_un_nrc_aceptado_llega_al_mh_solo_con_digitos(numero):
 	if formatos.error_nrc(numero) is None:
 		assert formatos.solo_digitos(numero).isascii()
 
 
 @given(st.text(alphabet="MSBP0123456789٣\n", max_size=6))
+@example("B00٣")
 def test_un_codigo_aceptado_tiene_cuatro_caracteres_del_mh(codigo):
 	for error in (formatos.error_codigo_establecimiento, formatos.error_codigo_punto_venta):
 		assert error(codigo) or (len(codigo) == 4 and codigo.isascii())
