@@ -55,7 +55,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 	const d = await frappe.xcall(`${INV}.datos_del_cuadro`, { nombre });
 	const resumen = [
 		[__("Número de control"), d.numero_control], [__("Fecha"), frappe.datetime.str_to_user(d.fecha)],
-		[__("Cliente"), d.cliente], [__("Total"), format_currency(d.total)], [__("Sello"), d.sello],
+		[__("Cliente"), d.cliente], [__("Total"), format_currency(d.total, "USD")], [__("Sello"), d.sello],
 		[__("Invalidar hasta"), inv_fecha_hora(d.invalidar_hasta)],
 	].map(([a, b]) => `<div><b>${inv_esc(a)}:</b> ${inv_esc(b)}</div>`).join("");
 	const motivos_con_reemplazo = JSON.stringify(d.con_reemplazo);
@@ -118,7 +118,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 		const html = !b ? "" : [
 			[__("Cliente"), d.cliente, b.cliente],
 			[__("Fecha"), frappe.datetime.str_to_user(d.fecha), frappe.datetime.str_to_user(b.fecha)],
-			[__("Total"), format_currency(d.total), format_currency(b.total)],
+			[__("Total"), format_currency(d.total, "USD"), format_currency(b.total, "USD")],
 		].map(([a, x, y]) => `<div>${inv_esc(a)}: ${inv_esc(x)} → <b>${inv_esc(y)}</b>${x !== y ? ` <span class="text-warning">${inv_esc(__("distinto"))}</span>` : ""}</div>`).join("");
 		cuadro.fields_dict.comparacion.$wrapper.html(html);
 	}
