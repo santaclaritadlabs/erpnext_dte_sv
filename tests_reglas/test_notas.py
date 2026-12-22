@@ -194,6 +194,11 @@ ESTADOS_CON_ERROR = {
 		{"tipo": "18", "condicion": conf.DEBITO},
 		"DTE-NOTA-02: La factura SINV-1 es un retorno, que no se ajusta. Si está mal, invalida ese retorno.",
 	),
+	"exportacion": (
+		{"tipo": conf.EXPORTACION},
+		"DTE-NOTA-02: La factura SINV-1 es una factura de exportación, y esta versión del conector todavía no emite su "
+		"retorno. Documéntalo desde el Sitio de Emisores del MH.",
+	),
 	"otro cliente": (
 		{"mismo_cliente": False},
 		"DTE-NOTA-02: La factura SINV-1 es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura "
@@ -227,10 +232,14 @@ def test_original_que_se_puede_ajustar():
 
 
 def test_una_factura_no_admite_nota_de_debito():
-	assert notas.error_sobre_factura(conf.DEVOLUCION, "SINV-1") is None
-	assert notas.error_sobre_factura(conf.DEBITO, "SINV-1") == (
+	assert notas.error_sin_nota_de_debito(conf.DEVOLUCION, "SINV-1", conf.FACTURA) is None
+	assert notas.error_sin_nota_de_debito(conf.DEBITO, "SINV-1", conf.CREDITO_FISCAL) is None
+	assert notas.error_sin_nota_de_debito(conf.DEBITO, "SINV-1", conf.FACTURA) == (
 		"DTE-NOTA-01: La factura SINV-1 tiene un DTE de tipo factura, que no admite notas de débito. Si se cobró de menos, "
 		"invalida esa factura con el motivo 3 y emite otra con el valor correcto."
+	)
+	assert "tiene un DTE de tipo factura de exportación, que no admite" in notas.error_sin_nota_de_debito(
+		conf.DEBITO, "SINV-1", conf.EXPORTACION
 	)
 
 

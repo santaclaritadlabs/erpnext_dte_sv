@@ -73,6 +73,14 @@ def test_comparar_detecta_cada_campo_y_reactiva():
 	assert c.comparar({"01": base}, {"01": {**base, "grupo": ""}}) == ({}, {}, [])
 
 
+def test_archivo_vigente(tmp_path, monkeypatch):
+	assert c.archivo_vigente() == ARCHIVO
+	for version in ("1.10", "1.9", "1.2"):
+		(tmp_path / f"mh-st-003-v{version}.json").touch()
+	monkeypatch.setattr(c, "CARPETA", tmp_path)
+	assert c.archivo_vigente().name == "mh-st-003-v1.10.json"
+
+
 def test_archivo_de_datos_tiene_los_conteos_de_la_especificacion():
 	datos = json.loads(ARCHIVO.read_text(encoding="utf-8"))
 	conteos = {k: len(v) for k, v in datos["catalogos"].items()}
@@ -93,6 +101,10 @@ def test_archivo_de_datos_tiene_los_conteos_de_la_especificacion():
 		"Distrito MH": 263,
 		"Tipo de servicio medico MH": 6,
 		"Documento asociado MH": 4,
+		"Recinto fiscal MH": 48,
+		"Regimen MH": 90,
+		"Tipo de regimen MH": 4,
+		"Medio de transporte MH": 6,
 	}
 	assert len(datos["sha256_fuente"]) == 64
 

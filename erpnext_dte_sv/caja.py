@@ -21,7 +21,7 @@ from frappe.utils import flt, get_datetime, getdate, now, nowdate, strip_html
 from erpnext_dte_sv import datos, lectura, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, RECHAZADO, hora
-from erpnext_dte_sv.reglas import asociados, factura
+from erpnext_dte_sv.reglas import asociados, factura, fex
 from erpnext_dte_sv.reglas import caja as rcj
 
 # --- Cierre de caja ---
@@ -299,8 +299,8 @@ def _venta_corregida(venta, cambios):
 	b.ignore_pricing_rule = 1
 	b.pricing_rules = []
 	b.dte_corrige_a = venta.name
-	b.dte_tipo_dte, b.dte_condicion_operacion = venta.dte_tipo_dte, venta.dte_condicion_operacion
-	copiar_asociados(venta, b)
+	b.dte_condicion_operacion = venta.dte_condicion_operacion
+	copiar_datos_del_dte(venta, b)
 	if cambios.get("cliente") and cambios["cliente"] != b.customer:
 		b.customer = cambios["cliente"]
 		b.contact_person = b.contact_display = None
@@ -318,10 +318,16 @@ def _venta_corregida(venta, cambios):
 	return b
 
 
-def copiar_asociados(original, copia):
-	"""Los «Documentos asociados» del DTE, que ERPNext no copia."""
-	for fila in original.dte_documentos_asociados:
-		copia.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
+def copiar_datos_del_dte(original, copia):
+	"""Lo que la persona eligió para el DTE y ERPNext no copia: el tipo, los datos aduaneros y las tablas."""
+	for campo in ("dte_tipo_dte", "dte_recinto_fiscal", "dte_regimen"):
+		copia.set(campo, original.get(campo))
+	for campo, columnas in (
+		("dte_documentos_asociados", asociados.CAMPOS),
+		("dte_transportes", fex.CAMPOS_DEL_TRANSPORTE),
+	):
+		for fila in lectura.tabla(original, campo, columnas):
+			copia.append(campo, fila)
 
 
 def copiar_lotes_y_series(original, linea):

@@ -380,6 +380,11 @@ def total_en_letras(total):
 # --- Formatos para la representación gráfica ---
 
 
+def enumerar(nombres):
+	"""«a», «a y b» o «a, b y c»."""
+	return " y ".join(filter(None, (", ".join(nombres[:-1]), nombres[-1])))
+
+
 def miles(valor, decimales=2):
 	return f"{r(valor, Decimal(1).scaleb(-decimales)):,.{decimales}f}"
 
@@ -414,7 +419,7 @@ def armar(d, fijos, cuerpo, resumen):
 	emisor, receptor, relacionados, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
 	retención y su percepción."""
 	resumen["totalPagar"] = (
-		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen["ivaRete"]
+		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen.get("ivaRete", CERO)
 	)
 	resumen["totalLetras"] = total_en_letras(resumen["totalPagar"])
 	resumen["condicionOperacion"] = int(d["condicion"])
