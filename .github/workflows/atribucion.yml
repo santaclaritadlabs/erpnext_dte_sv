@@ -1,10 +1,10 @@
 # Quita de la descripción del PR la atribución automática de Claude, y falla si queda en el título, los commits o un
-# comentario. pull_request_target ejecuta siempre la versión de main, nunca código del PR, porque el permiso es de
+# comentario. pull_request ejecuta siempre la versión de main, nunca código del PR, porque el permiso es de
 # escritura. No se repite: GitHub no dispara tareas por las ediciones hechas con GITHUB_TOKEN.
 name: Atribución de PRs
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited]
   issue_comment:
     types: [created, edited]
@@ -16,12 +16,10 @@ permissions:
 
 jobs:
   atribucion:
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    if: github.event_name == 'pull_request' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
       - name: Limpiar la descripción y revisar el resto del PR
         env:
           GH_TOKEN: ${{ github.token }}
