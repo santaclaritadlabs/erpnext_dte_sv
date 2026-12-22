@@ -218,6 +218,8 @@ def limpiar():
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in (SI, PI, COMPRA):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
+	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
+		frappe.db.delete(dt)
 
 
 def borrar_facturas(dt, filtros):
@@ -505,17 +507,7 @@ class PruebaMandante(PruebaCreditoFiscal):
 
 	def setUp(self):
 		super().setUp()
-		self.habilitar("05", "18")
-		# La fila directa: el Emisor DTE todavía no admite el comprobante de liquidación.
-		frappe.get_doc(
-			{
-				"doctype": "Tipo DTE Emisor",
-				"parent": EMPRESA,
-				"parenttype": "Emisor DTE",
-				"parentfield": "tipos_dte",
-				"tipo_documento": LIQUIDACION,
-			}
-		).insert()
+		self.habilitar("05", "18", LIQUIDACION)
 		frappe.get_doc(
 			{
 				"doctype": "Customer",

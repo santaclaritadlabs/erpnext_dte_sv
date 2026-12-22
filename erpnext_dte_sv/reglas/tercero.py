@@ -31,7 +31,7 @@ def error_mezcla(lineas):
 	)
 
 
-def error_datos(nombre, receptor):
+def error_datos(nombre, receptor, documento_de_origen="venta"):
 	"""DTE-TER-02. receptor: los datos del mandante, como los arma documento.receptor."""
 	datos = ccf.receptor(receptor)
 	faltan = [que for campo, que in (("nombre", "su nombre"), *ccf.DATOS_DEL_CLIENTE) if not datos[campo]]
@@ -39,7 +39,7 @@ def error_datos(nombre, receptor):
 		return None
 	donde = "el cliente" if datos["direccion"] else "el cliente y en su dirección principal"
 	return (
-		f"DTE-TER-02: Esta venta es por cuenta de {nombre} y {'faltan' if len(faltan) > 1 else 'falta'} "
+		f"DTE-TER-02: Esta {documento_de_origen} es por cuenta de {nombre} y {'faltan' if len(faltan) > 1 else 'falta'} "
 		f"{documento.enumerar(faltan)}. {'Llénalos' if len(faltan) > 1 else 'Llénalo'} en {donde}, sección Facturación "
 		"electrónica (MH)."
 	)

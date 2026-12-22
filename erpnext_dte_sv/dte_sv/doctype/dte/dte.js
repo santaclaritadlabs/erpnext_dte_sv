@@ -3,7 +3,7 @@ frappe.ui.form.on("DTE", {
 	refresh(frm) {
 		frm.disable_save();
 		const d = frm.doc;
-		if (d.documento) frm.add_custom_button("Ver factura", () => frappe.set_route("Form", d.documento_tipo, d.documento));
+		if (d.documento) frm.add_custom_button(`Ver ${__(d.documento_tipo).toLowerCase()}`, () => frappe.set_route("Form", d.documento_tipo, d.documento));
 		(d.archivos || []).forEach((a) =>
 			frm.add_custom_button(a.nombre, () => window.open(`/api/method/erpnext_dte_sv.conservacion.descargar?nombre=` +
 				`${encodeURIComponent(d.name)}&archivo=${encodeURIComponent(a.nombre)}`), "Descargar"));

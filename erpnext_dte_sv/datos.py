@@ -248,11 +248,12 @@ def fallar(texto, codigo, exc=frappe.ValidationError, titulo=None):
 		raise
 
 
-def fallar_con_copia(empresa, codigo, asunto, texto):
-	"""Detiene el guardado con el mensaje y lo avisa a los técnicos después de que se deshace. Hace commit entonces."""
+def fallar_con_copia(empresa, codigo, asunto, texto, usuarios=None):
+	"""Detiene el guardado con el mensaje y lo avisa a los usuarios, o a los técnicos, después de que se deshace. Hace commit
+	entonces."""
 
 	def copia():
-		avisar(tecnicos(), f"[{codigo}] {asunto}", texto, "Emisor DTE", empresa)
+		avisar(usuarios or tecnicos(), f"[{codigo}] {asunto}", texto, "Emisor DTE", empresa)
 		frappe.db.commit()
 
 	frappe.db.after_rollback.add(copia)

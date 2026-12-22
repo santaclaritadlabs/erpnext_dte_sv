@@ -22,6 +22,7 @@ from erpnext_dte_sv import (
 	invalidacion_revision,
 	verificacion,
 )
+from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, PruebaFactura, avisos, como
@@ -83,7 +84,7 @@ class TestInvalidacion(PruebaFactura):
 
 			r = self.pedir(si)
 			codigo = r["evento"]
-			self.assertIsNone(r["factura_reemplazo"])
+			self.assertIsNone(r["borrador"])
 			ev = frappe.get_doc("DTE", codigo)
 			self.assertEqual(
 				(ev.clase, ev.estado, ev.dte_invalidado), ("Evento de Invalidación", "Pendiente", si.dte)
@@ -105,7 +106,7 @@ class TestInvalidacion(PruebaFactura):
 			self.assertEqual(enviado["documento"]["codigoGeneracion"], si.dte)
 			self.assertIsNone(enviado["documento"]["codigoGeneracionR"])
 			self.assertEqual(enviado["motivo"]["nombreSolicita"], "María López")
-			self.assertEqual(ri.problemas(enviado), [])
+			self.assertEqual(rei.problemas(enviado), [])
 			self.assertEqual(
 				frappe.db.get_value("DTE", si.dte, ["estado", "invalidado_por"]), ("Invalidado", codigo)
 			)
@@ -182,7 +183,7 @@ class TestInvalidacion(PruebaFactura):
 		with mh(sin_esperas=True) as simulador:
 			si = self.sellada(simulador)
 			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
-			codigo, b = r["evento"], r["factura_reemplazo"]
+			codigo, b = r["evento"], r["borrador"]
 			self.assertEqual(
 				frappe.db.get_value("Sales Invoice", b, ["docstatus", "dte_reemplaza_a"]), (0, si.name)
 			)
@@ -207,7 +208,7 @@ class TestInvalidacion(PruebaFactura):
 		with mh(sin_esperas=True) as simulador:
 			si = self.sellada(simulador)
 			r = self.pedir(si, motivo="3", reemplazo_modo="crear")
-			frappe.delete_doc("Sales Invoice", r["factura_reemplazo"])
+			frappe.delete_doc("Sales Invoice", r["borrador"])
 			frappe.db.commit()
 			invalidacion_envio.transmitir(r["evento"])
 		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
@@ -316,7 +317,7 @@ class TestInvalidacion(PruebaFactura):
 		invalidacion.descartar(r["evento"])
 		frappe.db.commit()
 		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
-		self.assertIsNone(frappe.db.get_value("Sales Invoice", r["factura_reemplazo"], "dte_reemplaza_a"))
+		self.assertIsNone(frappe.db.get_value("Sales Invoice", r["borrador"], "dte_reemplaza_a"))
 		self.assertEqual(
 			invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)["acciones"], ["invalidar"]
 		)
@@ -324,11 +325,11 @@ class TestInvalidacion(PruebaFactura):
 	def test_formato_del_mh_muestra_la_invalidacion(self):
 		grupos = dict(impresion.valores(EMPRESA))
 		filas = dict(grupos["Invalidación"])
-		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 05, 06, 07, 14, 18")
+		self.assertEqual(filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 05, 06, 07, 14, 08, 18")
 		self.assertIn("47721", filas["Plazos del tipo 01"])
 		self.assertIn("día hábil número 10", filas["Plazos del tipo 03"])
-		self.assertIn(ri.ESQUEMA, " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"]))
-		self.assertIn(ri.RUTA, json.dumps(grupos, default=str))
+		self.assertIn(rei.ESQUEMA, " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"]))
+		self.assertIn(rei.RUTA, json.dumps(grupos, default=str))
 
 	def test_el_ensayo_no_toca_la_sesion_web(self):
 		contable = usuario_contable()

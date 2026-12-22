@@ -19,6 +19,7 @@ TASA_IVA = Decimal(13)
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
+GENERACION_ELECTRONICA = 2  # CAT-007
 # Valores fijos de todos los DTE. Cada tipo les suma los suyos en su módulo; «Formato del MH» muestra esos mismos
 # diccionarios (RNF-097).
 FIJOS = {
@@ -27,13 +28,16 @@ FIJOS = {
 	"tipoContingencia": (None, "Sin contingencia; con ella, el tipo que eligió quien la inició."),
 	"motivoContin": (None, "Sin contingencia; con ella, el motivo que escribió quien la inició."),
 	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
-	"documentoRelacionado": (None, "Sin documentos relacionados."),
+	"documentoRelacionado": (
+		None,
+		"Sin documentos relacionados. Una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+	),
 	"codDomiciliado": (
 		1,
 		"Venta por cuenta de terceros: mandante domiciliado (CAT-032). En una venta propia, la sección va vacía (null).",
 	),
 	"apendice": (None, "Sin apéndice."),
-	"numeroDocumento": (None, "Por ítem: sin documento relacionado."),
+	"numeroDocumento": (None, "Por ítem: sin documento relacionado; con él, su código."),
 	"psv": (0, "Por ítem: sin precio sugerido de venta."),
 	"noGravado": (0, "Por ítem: sin cargos que no afectan la base."),
 	"totalNoGravado": (0, "Resumen: sin cargos que no afectan la base."),
@@ -448,8 +452,8 @@ def cerrar_resumen(d, resumen):
 
 
 def total(resumen):
-	"""El total de un DTE: lo que se paga o, en un comprobante de retención, lo que se retiene."""
-	return resumen.get("totalPagar", resumen.get("totalIvaRetenido"))
+	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención o el total de uno de liquidación."""
+	return next(resumen[campo] for campo in ("totalPagar", "totalIvaRetenido", "total") if campo in resumen)
 
 
 def monto_total(resumen):
@@ -476,8 +480,8 @@ def identificacion(ident, fijo):
 
 
 def armar(d, fijos, cuerpo, resumen):
-	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados, asociados, tercero y lo que pide
-	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
+	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionado (tipo, código y fecha de un DTE, o
+	None), asociados, tercero y lo que pide cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
 	tipo no lo saca de ellas."""
 	resumen["totalPagar"] = d.get(
 		"total_a_pagar",
@@ -488,9 +492,22 @@ def armar(d, fijos, cuerpo, resumen):
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
+	relacionados = None
+	if d.get("relacionado"):
+		tipo_, codigo, fecha = d["relacionado"]
+		relacionados = [
+			{
+				"tipoDocumento": tipo_,
+				"tipoGeneracion": GENERACION_ELECTRONICA,
+				"numeroDocumento": codigo,
+				"fechaEmision": str(fecha),
+			}
+		]
+		for c in cuerpo:  # cada relacionado se cita en el detalle (Anexo IV, campo 80, regla 2)
+			c["numeroDocumento"] = codigo
 	return {
 		"identificacion": identificacion(d["identificacion"], fijo),
-		"documentoRelacionado": d.get("relacionados"),
+		"documentoRelacionado": relacionados,
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
@@ -665,10 +682,10 @@ def dentro_de_tolerancia(emision, ahora):
 	return diferencia <= TOLERANCIA
 
 
-def msg_fecha_02(emision):
+def msg_fecha_02(emision, documento="factura"):
 	return (
 		f"DTE-FECHA-02: El DTE se validó el {emision:%d/%m/%Y %H:%M} y ya no se puede transmitir con esa fecha (el MH "
-		"acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy."
+		f"acepta hasta un día de diferencia). Cancela la {documento} y emítela de nuevo con la fecha de hoy."
 	)
 
 

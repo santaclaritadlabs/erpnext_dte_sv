@@ -7,6 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import acciones, estados
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from tests_reglas.test_fe import doc, l
@@ -35,11 +36,11 @@ def solicitud(motivo=ri.ERROR, reemplazo=REEMPLAZO):
 
 
 def evento(motivo=ri.ERROR, reemplazo=REEMPLAZO, **receptor):
-	return ri.evento(CODIGO, AHORA, dte_firmado(**receptor), "SELLO" * 8, solicitud(motivo, reemplazo))
+	return rei.evento(CODIGO, AHORA, dte_firmado(**receptor), "SELLO" * 8, solicitud(motivo, reemplazo))
 
 
 def archivo_del_evento(motivo=ri.ERROR, sello="SELLOEVENTO"):
-	return ri.archivo(evento(motivo, REEMPLAZO if motivo != ri.RESCINDIR else None), "a.b.c", sello)
+	return rei.archivo(evento(motivo, REEMPLAZO if motivo != ri.RESCINDIR else None), "a.b.c", sello)
 
 
 # --- Plazos ---
@@ -91,7 +92,7 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "07", "11", "14", "18"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "07", "08", "11", "14", "18"}
 	assert ri.REGLAS["11"] == ri.REGLAS["01"] and ri.AYUDA_DE_MOTIVOS["11"] == ri.AYUDA_DE_MOTIVOS["01"]
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
@@ -107,7 +108,7 @@ def test_motivos_y_ayuda_de_cada_tipo():
 def test_evento_de_un_credito_fiscal_lleva_el_nit_como_documento():
 	from tests_reglas.test_ccf import documento_ccf
 
-	evento = ri.evento(CODIGO, AHORA, rd._a_json(documento_ccf()), "SELLO" * 8, solicitud())
+	evento = rei.evento(CODIGO, AHORA, rd._a_json(documento_ccf()), "SELLO" * 8, solicitud())
 	assert (evento["documento"]["tipoDocumento"], evento["documento"]["numDocumento"]) == (
 		"36",
 		"06140101901013",
@@ -132,6 +133,7 @@ def condiciones(**kw):
 		"invalidar_hasta": AHORA,
 		"ahora": AHORA,
 		"devolucion": None,
+		"otra_liquidacion": None,
 		"sitio_ok": True,
 		**kw,
 	}
@@ -303,6 +305,36 @@ def test_la_confirmacion_nombra_la_nota():
 	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1")
 
 
+def test_una_liquidacion_se_invalida_antes_de_emitir_la_correcta():
+	assert ri.REGLAS["08"] == {"motivos": (ri.ERROR, ri.RESCINDIR), "con_reemplazo": ()}
+	assert ri.AYUDA_DE_MOTIVOS["08"] == (
+		"1: un dato del comprobante está mal, por ejemplo la dirección del mandante; invalídalo primero y después emite el correcto "
+		"en la copia que abre el conector. 2: la liquidación no correspondía; no hay comprobante que la reemplace. En los dos casos "
+		"sus documentos quedan libres para otra liquidación."
+	)
+	assert "la liquidación LIQ-1 se cancela en ERPNext" in ri.confirmacion("08", "DTE-08-1", "LIQ-1")
+	assert ri.lleva_copia("08", ri.ERROR)
+	assert not ri.lleva_copia("08", ri.RESCINDIR)
+	assert not ri.lleva_copia("01", ri.ERROR)
+
+
+def test_primero_la_liquidacion_que_resta():
+	assert ri.por_que_no(condiciones(tipo="08", otra_liquidacion="LIQ-2")) == (
+		"DTE-INV-01: La liquidación LIQ-2 ya informa como invalidado un documento de esta: primero invalida esa liquidación, o "
+		"cancélala si no tiene sello del MH."
+	)
+
+
+def test_que_hacer_con_el_borrador():
+	assert ri.msg_borrador("08", "LIQ-2") == (
+		"Se creó el borrador LIQ-2. Cuando el MH selle la invalidación, ábrelo, pulsa «Traer documentos», corrige lo que estaba mal "
+		"y valídalo."
+	)
+	assert ri.msg_borrador("01", "SINV-2") == (
+		"Se creó el borrador SINV-2. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle."
+	)
+
+
 def test_error_reemplazo():
 	assert ri.error_reemplazo("01", ri.ERROR, None).startswith("DTE-INV-02: ")
 	assert ri.error_reemplazo("01", ri.OTRO, "SINV-2") is None
@@ -345,7 +377,7 @@ def test_espera_del_reemplazo(docstatus, estado, en_lote, corregir_hasta, espera
 
 def test_evento_con_reemplazo_pasa_el_esquema():
 	e = evento(tipoDocumento="13", numDocumento="012345678")
-	assert ri.problemas(e) == []
+	assert rei.problemas(e) == []
 	assert e["identificacion"] == {
 		"version": 3,
 		"ambiente": "00",
@@ -373,7 +405,7 @@ def test_evento_con_reemplazo_pasa_el_esquema():
 def test_motivo_2_va_sin_reemplazo():
 	e = evento(ri.RESCINDIR, REEMPLAZO)
 	assert e["documento"]["codigoGeneracionR"] is None
-	assert ri.problemas(e) == []
+	assert rei.problemas(e) == []
 
 
 def test_motivo_1_o_3_sin_reemplazo_no_pasa():
@@ -382,20 +414,25 @@ def test_motivo_1_o_3_sin_reemplazo_no_pasa():
 		assert (
 			"documento.codigoGeneracionR",
 			"obligatorio con el motivo 1 o 3 (Anexo V, campo 48)",
-		) in ri.problemas(evento(motivo, None))
+		) in rei.problemas(evento(motivo, None))
 
 
 def test_el_evento_no_cambia_el_dte():
 	firmado = dte_firmado()
 	copia = copy.deepcopy(firmado)
-	ri.evento(CODIGO, AHORA, firmado, "S", solicitud())
+	rei.evento(CODIGO, AHORA, firmado, "S", solicitud())
 	assert firmado == copia
 
 
 def test_cuerpo_y_archivos():
-	assert ri.cuerpo("00", 2, "a.b.c") == {"ambiente": "00", "idEnvio": 2, "version": 3, "documento": "a.b.c"}
-	assert (ri.jws("C", 1), ri.jws("C", 2), ri.jws("C", 0)) == ("C.jws", "C-2.jws", "C.jws")
-	a = ri.archivo({"x": 1}, "a.b.c", None)
+	assert rei.cuerpo("00", 2, "a.b.c") == {
+		"ambiente": "00",
+		"idEnvio": 2,
+		"version": 3,
+		"documento": "a.b.c",
+	}
+	assert (rei.jws("C", 1), rei.jws("C", 2), rei.jws("C", 0)) == ("C.jws", "C-2.jws", "C.jws")
+	a = rei.archivo({"x": 1}, "a.b.c", None)
 	assert a == {"x": 1, "firmaElectronica": "a.b.c", "selloRecibido": None}
 
 
@@ -405,19 +442,19 @@ def test_cuerpo_y_archivos():
 @pytest.mark.parametrize(
 	"http,r,token,sin_respuesta,salida",
 	[
-		(200, {"estado": "PROCESADO", "selloRecibido": "S", "codigoMsg": "001"}, False, False, ri.PROCESADO),
-		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, True, ri.YA_LO_TENIA),
-		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, False, ri.RECHAZADO),
-		(400, {"estado": "RECHAZADO", "codigoMsg": "015"}, False, False, ri.YA_INVALIDADO),
-		(400, {"estado": "RECHAZADO", "codigoMsg": "018"}, False, False, ri.RECHAZADO),
-		(None, None, False, False, ri.SIN_RESPUESTA),
-		(500, "<html>", False, True, ri.SIN_RESPUESTA),
-		(200, {"estado": "PROCESADO"}, False, False, ri.SIN_RESPUESTA),  # sin sello no es sello
+		(200, {"estado": "PROCESADO", "selloRecibido": "S", "codigoMsg": "001"}, False, False, rei.PROCESADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, True, rei.YA_LO_TENIA),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "004"}, False, False, rei.RECHAZADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "015"}, False, False, rei.YA_INVALIDADO),
+		(400, {"estado": "RECHAZADO", "codigoMsg": "018"}, False, False, rei.RECHAZADO),
+		(None, None, False, False, rei.SIN_RESPUESTA),
+		(500, "<html>", False, True, rei.SIN_RESPUESTA),
+		(200, {"estado": "PROCESADO"}, False, False, rei.SIN_RESPUESTA),  # sin sello no es sello
 		(401, None, True, False, resp.TOKEN),
 	],
 )
 def test_clasificar(http, r, token, sin_respuesta, salida):
-	assert ri.clasificar(http, r, token_rechazado=token, hubo_sin_respuesta=sin_respuesta) == salida
+	assert rei.clasificar(http, r, token_rechazado=token, hubo_sin_respuesta=sin_respuesta) == salida
 
 
 # --- Cuando ERPNext no deja cancelar ---
@@ -524,11 +561,11 @@ def test_cobrado():
 
 
 def test_rechazo_de_medicamentos():
-	assert ri.rechazo_de_medicamentos("018", "47721", d(2028, 1, 15), d(2027, 4, 15))
-	assert not ri.rechazo_de_medicamentos(18, "47721", d(2028, 1, 15), d(2027, 4, 15))
-	assert not ri.rechazo_de_medicamentos("018", "62010", d(2028, 1, 15), d(2027, 4, 15))
-	assert not ri.rechazo_de_medicamentos("018", "47721", d(2027, 4, 15), d(2027, 4, 15))
-	assert not ri.rechazo_de_medicamentos("027", "47721", d(2028, 1, 15), d(2027, 4, 15))
+	assert rei.rechazo_de_medicamentos("018", "47721", d(2028, 1, 15), d(2027, 4, 15))
+	assert not rei.rechazo_de_medicamentos(18, "47721", d(2028, 1, 15), d(2027, 4, 15))
+	assert not rei.rechazo_de_medicamentos("018", "62010", d(2028, 1, 15), d(2027, 4, 15))
+	assert not rei.rechazo_de_medicamentos("018", "47721", d(2027, 4, 15), d(2027, 4, 15))
+	assert not rei.rechazo_de_medicamentos("027", "47721", d(2028, 1, 15), d(2027, 4, 15))
 
 
 def test_situacion_con_el_reemplazo_en_borrador():
