@@ -3,7 +3,7 @@
 import frappe
 
 from erpnext_dte_sv import install
-from erpnext_dte_sv.personas import propuestas, tipos_configurados
+from erpnext_dte_sv.personas import campos_por_tipo, propuestas, tipos_configurados
 from erpnext_dte_sv.tests.utils import PruebaDTE
 
 DOMICILIADO, EXCLUIDO, DOCUMENTO = (
@@ -111,3 +111,14 @@ class TestProveedor(PruebaDTE):
 
 	def test_sin_una_empresa_que_compre_con_dte_no_se_muestra_nada(self):
 		self.assertEqual(tipos_configurados("Supplier"), [])
+		self.assertEqual(
+			campos_por_tipo(), {DOMICILIADO: False, EXCLUIDO: False, "dte_gran_contribuyente": False}
+		)
+
+	def test_numero_extranjero_sin_una_empresa_que_use_el_tipo_de_documento(self):
+		"""El campo del tipo de documento no se ve: su formato no detiene a un proveedor nuevo."""
+		s = self.proveedor(supplier_name="Acme Inc.", supplier_type="Company", tax_id="ACM010101AB1").insert()
+		self.assertFalse(s.get(DOCUMENTO))
+		s.supplier_name = "Acme LLC"
+		s.save()
+		self.assertFalse(s.get(DOCUMENTO))
