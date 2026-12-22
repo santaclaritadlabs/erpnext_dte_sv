@@ -98,7 +98,7 @@ def calcular(d):
 	ventas = fex.a_tasa_cero if tipo == EXPORTACION else documento.calcular
 	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
 	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
-	notas.ajustar_ventas(cuerpo, resumen, d)
+	notas.ajustar_ventas(cuerpo, resumen, d, con_iva=True)
 	resumen["montoTotalOperacion"] += sum(cargos.values())
 	for campo, total in cargos.items():
 		resumen[CARGOS[campo]] = total
