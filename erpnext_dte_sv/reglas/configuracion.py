@@ -52,6 +52,11 @@ VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admit
 COMPRAS = (SUJETO_EXCLUIDO, RETENCION)  # los que documentan una compra; los emite quien compra
 # Los tipos por los que un cliente o un proveedor lleva los datos del MH: sin una empresa que los emita, no se muestran.
 TIPOS_POR_PERSONA = {"Customer": VENTAS, "Supplier": COMPRAS}
+# Los campos del proveedor que solo sirven a un tipo de DTE: sin una empresa que lo emita, tampoco se muestran.
+CAMPOS_DE_UN_TIPO = {
+	SUJETO_EXCLUIDO: ("dte_domiciliado", "dte_sujeto_excluido"),
+	RETENCION: ("dte_gran_contribuyente",),
+}
 NOTAS = (NOTA_CREDITO, NOTA_DEBITO)
 AJUSTES = (*NOTAS, RETORNO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
 SIN_NUMERO_DE_CONTROL = (RETORNO,)  # un evento se identifica solo con su código de generación

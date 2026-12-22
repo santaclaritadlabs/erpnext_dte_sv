@@ -110,6 +110,25 @@ def test_la_retencion_sigue_a_la_factura():
 	assert problemas(d) == []
 
 
+def test_la_retencion_del_retorno_total_es_la_de_la_factura():
+	"""Redondeada línea por línea daría 35.22."""
+
+	def lineas(signo):
+		ventas = ((5, "480.03", 13), (1, "185.67", 13), (1, "935.58", 13), (6, "487.16", 0))
+		return [l(signo * n * D(p), cantidad=signo * n, precio=p, tasa=tasa) for n, p, tasa in ventas]
+
+	sin_iva = {"agente_retencion": True, "iva_incluido": False}
+	d = er(lineas(-1), original=original(lineas(1), **sin_iva), **sin_iva)
+	assert original(lineas(1), **sin_iva)["resumen"]["ivaRete"] == d["resumen"]["ivaRete"] == D("35.21")
+	assert [c["ivaRete"] for c in d["cuerpoDocumento"]] == [D("24.00"), D("1.86"), D("9.35"), 0]
+	assert problemas(d) == []
+
+
+def test_retorno_de_lineas_exentas():
+	d = er([l(-5, tasa=0, cantidad=-1)], agente_retencion=True)
+	assert (d["cuerpoDocumento"][0]["ivaRete"], d["resumen"]["ivaRete"]) == (0, 0) and problemas(d) == []
+
+
 def test_precios_sin_iva():
 	(c,) = er([l(-50, cantidad=-1)], iva_incluido=False)["cuerpoDocumento"]
 	assert (c["precioUni"], c["ventaGravada"], c["ivaItem"]) == (D("56.50"), D("56.50"), D("6.50"))

@@ -42,11 +42,15 @@ def al_guardar_proveedor(doc, method=None):
 def _validar_persona(doc):
 	datos.error(formatos.error_tipo_de_persona(doc.doctype, datos.tipo_de_persona(doc)))
 	propuesto = _documento_propuesto(doc)
+	sirve = not formatos.error_documento_identificacion(propuesto, doc.tax_id)
 	antes = doc.get_doc_before_save()
 	if not antes:
-		doc.set(TIPO_DE_DOCUMENTO, doc.get(TIPO_DE_DOCUMENTO) or propuesto)
+		# Sin una empresa que use estos datos, el campo no se ve: un número de otro formato (el de una empresa extranjera)
+		# se guarda sin tipo, en vez de detener el guardado.
+		if sirve or tipos_configurados(doc.doctype):
+			doc.set(TIPO_DE_DOCUMENTO, doc.get(TIPO_DE_DOCUMENTO) or propuesto)
 	# Con el número que ya tiene, el tipo nuevo puede no ser válido: entonces se queda el anterior, con su advertencia.
-	elif not formatos.error_documento_identificacion(propuesto, doc.tax_id):
+	elif sirve:
 		_seguir(doc, antes, TIPO_DE_DOCUMENTO, _documento_propuesto(antes), propuesto)
 	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
 	datos.error(formatos.error_documento_identificacion(doc.get(TIPO_DE_DOCUMENTO), doc.tax_id))
@@ -131,3 +135,11 @@ def tipos_configurados(doctype="Customer"):
 		pluck="tipo_documento",
 		distinct=True,
 	)
+
+
+@frappe.whitelist()
+def campos_por_tipo():
+	"""{campo: si se muestra} de los campos del proveedor que sirven a un solo tipo de DTE. Sin permiso propio, como
+	tipos_configurados."""
+	tipos = tipos_configurados("Supplier")
+	return {campo: tipo in tipos for tipo, campos in conf.CAMPOS_DE_UN_TIPO.items() for campo in campos}
