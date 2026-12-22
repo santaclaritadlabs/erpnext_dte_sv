@@ -154,6 +154,7 @@ erDiagram
 <tr><td>Actividad económica MH</td><td>CAT-019</td><td>Empresa y cliente.</td></tr>
 <tr><td>País MH</td><td>CAT-020</td><td>Dirección de clientes del exterior. No se configura nada en el país: el MH usa el código ISO de dos letras, el mismo que ERPNext guarda en cada país.</td></tr>
 <tr><td>Tipo de documento de identificación MH</td><td>CAT-022</td><td>Cliente: NIT, DUI, pasaporte u otro.</td></tr>
+<tr><td>Tipo de donación MH</td><td>CAT-026</td><td>Cada línea de una «Donación recibida DTE»: efectivo, bien o servicio.</td></tr>
 <tr><td>Motivo de invalidación MH</td><td>CAT-024</td><td>Acción de invalidar un DTE.</td></tr>
 <tr><td>Tipo de contingencia MH</td><td>CAT-005</td><td>Activación manual de contingencia.</td></tr>
 </tbody>
@@ -169,6 +170,18 @@ erDiagram
 <tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento, dirección y responsable (nombre, tipo y número de documento), que el Evento de Contingencia exige.</td><td>El técnico o un administrador DTE, con los códigos que el MH le comunicó a la empresa.</td></tr>
 <tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional, si existe el perfil de punto de venta de ERPNext que le corresponde, los usuarios que facturan ahí por defecto, los tipos de DTE que emite si son menos que los del emisor, el tamaño de la representación gráfica de sus facturas («Impresión del DTE»: carta o ticket de 80 mm) y sus «Ajustes de impresión» (márgenes, ancho del ticket, letra, QR, espacio para el corte), que solo edita el System Manager. El DTE guarda una copia de los dos al crearse.</td><td>El técnico o un administrador DTE.</td></tr>
 <tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Lo crea y lo avanza el conector. Excepción: el técnico (System Manager) lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
+</tbody>
+</table>
+
+<h3>Donaciones</h3>
+<p>ERPNext no tiene un documento para una donación recibida; la app agrega uno, que se ve solo si alguna empresa emite comprobantes de donación (ESP-015).</p>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
+<tbody>
+<tr><td>Donación recibida DTE</td><td>Documento de origen del comprobante de donación (15): empresa, fecha, donante (Customer), líneas, formas de pago, la entrada de pago (Payment Entry) si el dinero ya se registró, y el asiento contable (Journal Entry) que el conector crea por el efectivo.</td><td>Un usuario de Cuentas, al recibir la donación.</td></tr>
+<tr><td>Línea de donación DTE</td><td>Tabla dentro de la donación: tipo (efectivo, bien o servicio), descripción, cantidad, unidad, valor unitario, depreciación y valor donado; en un bien, el artículo y el documento de ERPNext donde se registró (activo, entrada de inventario o asiento).</td><td>Quien registra la donación. El conector llena las columnas que el tipo fija y calcula el valor donado.</td></tr>
+<tr><td>Pago de donación DTE</td><td>Tabla dentro de la donación: cuánto del efectivo se recibió con cada modo de pago.</td><td>Quien registra la donación, o el conector desde la entrada de pago.</td></tr>
+<tr><td>Documento del donante DTE</td><td>Tabla dentro de la donación: los documentos que entregó el donante, hasta nueve.</td><td>Quien registra la donación, si los hay.</td></tr>
 </tbody>
 </table>
 

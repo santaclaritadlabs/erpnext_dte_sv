@@ -187,10 +187,11 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
+<li>1a. El documento es una «Donación recibida DTE»: al validarla, el conector registra además en ERPNext el asiento contable del efectivo.</li>
 <li>2a. Falta un dato o la fecha está fuera de la tolerancia: el conector indica qué corregir y no transmite.</li>
 <li>5a. El MH rechaza el documento: se muestra el motivo; el usuario lo corrige y el conector lo retransmite con el mismo código de generación dentro de las 24 horas.</li>
 <li>5b. El MH no responde: CU-06.</li>
-<li>5c. Se agota la política de reintentos: CU-05 extiende este caso.</li>
+<li>5c. Se agota la política de reintentos: CU-05 extiende este caso. Un comprobante de donación no admite contingencia: espera en Pendiente y el conector lo consulta y lo reenvía solo hasta que el MH responde.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-001 a RF-009, RF-011, RF-012, RF-015, RF-017, RF-020 a RF-115, RF-170, RF-171, RF-175, RF-176.</p>
 
