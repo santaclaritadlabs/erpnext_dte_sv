@@ -4,9 +4,11 @@ propuestos y validaciones."""
 from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	DEBITO,
 	DEVOLUCION,
 	FACTURA,
 	NOTA_CREDITO,
+	NOTA_DEBITO,
 	ORIGENES,
 	VENTA,
 	plural,
@@ -27,21 +29,33 @@ CAMPOS = (
 # El cierre de caja junta ventas o devoluciones que ya emitieron cada una su DTE.
 CONSOLIDADA = "is_consolidated"
 SIN_DTE = (CONSOLIDADA,)
-# El DTE que da una devolución, según el de la factura original. Una devolución de los demás todavía no emite DTE.
-AJUSTE = {CREDITO_FISCAL: NOTA_CREDITO}
+# El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo. La devolución de una factura (FE)
+# todavía no emite DTE.
+AJUSTE = {(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO, (CREDITO_FISCAL, DEBITO): NOTA_DEBITO}
 
 
-def condicion(*, es_devolucion, sin_dte):
+def condicion(*, es_devolucion, es_nota_de_debito, sin_dte):
 	"""La condición del documento en ORIGENES. None si no da un DTE (SIN_DTE)."""
 	if sin_dte:
 		return None
-	return DEVOLUCION if es_devolucion else VENTA
+	if es_devolucion:
+		return DEVOLUCION
+	return DEBITO if es_nota_de_debito else VENTA
 
 
 def corresponde(tipo, condicion_, tipo_del_original):
-	"""Si el tipo es uno que ese documento puede emitir: una venta, el que elija la persona; una devolución, solo el que
-	fija su factura original."""
-	return condicion_ == VENTA or tipo == AJUSTE.get(tipo_del_original)
+	"""Si el tipo es uno que ese documento puede emitir: una venta, el que elija la persona; una devolución o una nota
+	de débito, solo el que fija su factura original."""
+	return condicion_ == VENTA or tipo == AJUSTE.get((tipo_del_original, condicion_))
+
+
+def ajustes(tipo_del_original, doctype):
+	"""Los tipos de DTE que pueden ajustar una factura: por el tipo de su DTE y por lo que ERPNext crea de ese DocType."""
+	return [
+		tipo
+		for (original, condicion_), tipo in AJUSTE.items()
+		if original == tipo_del_original and (doctype, condicion_, tipo) in ORIGENES
+	]
 
 
 def sujeta(emisor_activo, doctype, condicion_):

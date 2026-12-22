@@ -17,6 +17,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			posting_date: frm.doc.posting_date,
 			due_date: frm.doc.due_date,
 			is_return: frm.doc.is_return,
+			is_debit_note: frm.doc.is_debit_note,
 			is_consolidated: frm.doc.is_consolidated,
 			return_against: frm.doc.return_against,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
@@ -99,6 +100,7 @@ const dte_eventos = {
 	},
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
 	return_against: (frm) => dte_proponer(frm),
+	is_debit_note: (frm) => dte_proponer(frm),
 	customer(frm) {
 		dte_proponer(frm, ["dte_tipo_dte"]);
 		dte_retencion(frm);
@@ -182,15 +184,19 @@ async function dte_botones(frm) {
 	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
 }
 
-// --- Notas sobre un crédito fiscal: la tabla, «Valor ajustado (MH)» y el botón que reemplaza al de devolución de ERPNext ---
+// --- Notas sobre un crédito fiscal: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
 async function dte_notas(frm) {
 	frm.doc.__dte_notas = false;
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {
 		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
 		if (n) {
 			for (const boton of [__("Return / Credit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
-			if (n.nota_de_credito) {
+			if (n.se_ofrecen.includes("05")) {
 				frm.add_custom_button(__("Nota de crédito"), () => frm.cscript.make_sales_return(), __("Create"));
+			}
+			if (n.se_ofrecen.includes("06")) {
+				frm.add_custom_button(__("Nota de débito"), () =>
+					frappe.model.open_mapped_doc({ method: "erpnext_dte_sv.notas.nota_de_debito", frm }), __("Create"));
 			}
 			frm.doc.__dte_notas = n.con_valor_ajustado;
 			frm.get_field("dte_notas").html(dte_tabla_de_notas(n.filas, frm.doc.currency));

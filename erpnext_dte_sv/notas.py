@@ -2,6 +2,8 @@
 factura original muestra de sus notas. Las decisiones están en reglas/notas.py."""
 
 import frappe
+from frappe import _dict
+from frappe.model.mapper import get_mapped_doc
 from frappe.utils import getdate
 
 from erpnext_dte_sv import datos, invalidacion_envio, lectura
@@ -12,25 +14,35 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import factura
 from erpnext_dte_sv.reglas import notas as reglas
 
+SI = "Sales Invoice"
+
 
 def revisar_original(doc):
-	"""Una devolución ajusta un DTE del conector, del mismo ambiente y vigente (DTE-NOTA-02), dentro de su plazo
-	(DTE-NOTA-03) y con un tipo que la empresa emite. La de una factura (FE) no emite DTE: no se revisa."""
-	original = lectura.original(doc)
-	tipo = original and original.tipo_dte
-	if original and tipo not in factura.AJUSTE:
-		return
+	"""Una devolución o una nota de débito ajusta un crédito fiscal del conector, del mismo cliente y ambiente, y vigente
+	(DTE-NOTA-01 y 02), dentro de su plazo (DTE-NOTA-03) y con un tipo que la empresa emite. La devolución de una factura
+	(FE) no emite DTE: no se revisa."""
+	condicion = datos.condicion(doc)
+	original = lectura.original(doc) or _dict()
+	if original.tipo_dte == conf.FACTURA:
+		return datos.error(reglas.error_sobre_factura(condicion, doc.return_against))
 	ambiente = frappe.db.get_value("Emisor DTE", doc.company, "ambiente")
 	datos.error(
 		reglas.error_original(
 			{
+				"condicion": condicion,
 				"factura": doc.get("return_against"),
-				"estado": original.estado if original else None,
-				"mismo_ambiente": bool(original) and original.ambiente == ambiente,
+				"tipo": original.tipo_dte,
+				"estado": original.estado,
+				"mismo_cliente": frappe.db.get_value(
+					doc.doctype, doc.get("return_against"), ["company", "customer"]
+				)
+				== (doc.company, doc.customer),
+				"mismo_ambiente": original.ambiente == ambiente,
 			}
 		)
 	)
-	datos.error(conf.error_empresa_no_emite(doc.company, factura.AJUSTE[tipo], datos.tipos(doc.company)))
+	tipo = factura.AJUSTE[original.tipo_dte, condicion]
+	datos.error(conf.error_empresa_no_emite(doc.company, tipo, datos.tipos(doc.company)))
 	datos.error(
 		reglas.error_plazo(doc.return_against, getdate(original.fecha_emision), getdate(doc.posting_date))
 	)
@@ -82,19 +94,19 @@ def revisar_tope(doc, contenido):
 
 @frappe.whitelist()
 def de_la_factura(doctype, name):
-	"""Lo que una factura con DTE muestra de sus notas: si la sección aplica, una fila por nota, y el botón «Nota de
-	crédito», que reemplaza al de devolución de ERPNext."""
+	"""Lo que una factura con DTE muestra de sus notas: si la sección aplica, una fila por nota, y los tipos de nota con botón,
+	que reemplazan al de devolución de ERPNext. Una nota no se ajusta con otra: no muestra la sección ni los botones."""
 	frappe.has_permission(doctype, "read", name, throw=True)
 	empresa, dte = frappe.db.get_value(doctype, name, ["company", "dte"])
 	original = dte and frappe.db.get_value(
 		DT, dte, ["name", "tipo_dte", "estado", "fecha_emision"], as_dict=True
 	)
-	if not original or original.tipo_dte not in factura.AJUSTE or not datos.emisor_activo(empresa):
+	if not original or original.tipo_dte == conf.FACTURA or not datos.emisor_activo(empresa):
 		return None
 	tipos = datos.tipos(empresa)
 	notas = _de(dte)
 	return {
-		"con_valor_ajustado": any(t in tipos for t in conf.NOTAS),
+		"con_valor_ajustado": original.tipo_dte in conf.VENTAS and any(t in tipos for t in conf.NOTAS),
 		"filas": [
 			{
 				"tipo": conf.NOMBRES[n.tipo_dte],
@@ -107,10 +119,10 @@ def de_la_factura(doctype, name):
 			}
 			for n in notas
 		],
-		"nota_de_credito": reglas.se_ofrece(
+		"se_ofrecen": reglas.se_ofrecen(
 			{
 				"estado": original.estado,
-				"habilitado": conf.NOTA_CREDITO in tipos,
+				"habilitadas": [t for t in factura.ajustes(original.tipo_dte, doctype) if t in tipos],
 				"puede_crear": frappe.has_permission(doctype, "create"),
 				"en_invalidacion": bool(invalidacion_envio.en_curso(dte)),
 				"emision": getdate(original.fecha_emision),
@@ -121,13 +133,36 @@ def de_la_factura(doctype, name):
 	}
 
 
-def fecha_limite(dte):
-	"""Hasta cuándo se puede ajustar el DTE con una nota de crédito, o None si ya no se puede o la empresa no las emite."""
-	if (
-		dte.estado != PROCESADO
-		or conf.NOTA_CREDITO != factura.AJUSTE.get(dte.tipo_dte)
-		or conf.NOTA_CREDITO not in datos.tipos(dte.empresa)
-	):
-		return None
+def todavia_se_ajusta(dte):
+	"""(los tipos de nota, el último día) con que se puede ajustar el DTE, o None si ya no se puede o la empresa no las
+	emite."""
+	emitidas = datos.tipos(dte.empresa)
+	tipos = [t for t in factura.ajustes(dte.tipo_dte, dte.documento_tipo) if t in emitidas]
 	limite = reglas.limite(getdate(dte.fecha_emision))
-	return limite if ahora_sv().date() <= limite else None
+	if not tipos or dte.estado != PROCESADO or ahora_sv().date() > limite:
+		return None
+	return tipos, limite
+
+
+@frappe.whitelist()
+def nota_de_debito(source_name, target_doc=None):
+	"""Para el botón «Nota de débito»: la nota sin guardar, con los productos y precios de la factura original. ERPNext tiene
+	la casilla «Is Rate Adjustment Entry (Debit Note)», pero no un botón que la llene."""
+
+	def completar(origen, nota):
+		nota.is_debit_note = 1
+		nota.return_against = origen.name
+		# Un cargo no mueve inventario, no se cobra en caja y no hereda el descuento de la venta.
+		nota.update(
+			{"update_stock": 0, "is_pos": 0, "discount_amount": 0, "additional_discount_percentage": 0}
+		)
+		nota.update({"payments": [], "advances": [], "payment_schedule": [], "due_date": None})
+		nota.update({"ignore_pricing_rule": 1, "pricing_rules": [], "timesheets": []})
+
+	return get_mapped_doc(
+		SI,
+		source_name,
+		{SI: {"doctype": SI, "validation": {"docstatus": ["=", 1]}}},
+		target_doc,
+		completar,
+	)

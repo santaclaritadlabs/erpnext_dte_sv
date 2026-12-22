@@ -1,17 +1,18 @@
-"""Nota de Crédito Electrónica (NCE, tipo 05, versión 4): cuándo se emite, armado del JSON, y el valor de la factura con
-sus notas (ESP-010). La nota ajusta un crédito fiscal: su cliente, su retención y su percepción salen de él."""
+"""Notas de crédito (NCE, tipo 05) y de débito (NDE, tipo 06), versión 4: cuándo se emiten, armado del JSON, y el valor de
+la factura con sus notas (ESP-010). La nota ajusta un crédito fiscal: su cliente, su retención y su percepción salen de él.
+Lo propio de la nota de débito está en reglas/nde.py."""
 
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
-from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, VERSIONES
+from erpnext_dte_sv.reglas.configuracion import DEBITO, NOTA_CREDITO, NOTA_DEBITO, NOTAS, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
 MESES = 3  # RF-050 y RF-060: desde la fecha de emisión del crédito fiscal
 GENERACION_ELECTRONICA = 2  # CAT-007
-# Valores fijos de la nota v4. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
+# Valores fijos de la nota de crédito v4. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
 FIJOS = {
 	"version": (VERSIONES[NOTA_CREDITO], "Versión 4 del esquema fe-nc-v4.json."),
 	"tipoDte": (NOTA_CREDITO, "Nota de crédito."),
@@ -73,7 +74,7 @@ RESUMEN = (
 
 
 def _lineas(d):
-	"""Las líneas de la devolución sin signo, con el precio de la línea y su parte del descuento de la factura: la nota no
+	"""Las líneas del documento de ERPNext sin signo, con el precio de la línea y su parte del descuento de la factura: la nota no
 	tiene descuentos globales. El descuento de ERPNext rebaja todas las líneas en la misma proporción."""
 	con_iva = d.get("descuento_con_iva", True)
 
@@ -88,13 +89,18 @@ def _lineas(d):
 	return [
 		{
 			**l,
-			"cantidad": abs(l["cantidad"]),
-			"precio": abs(l["importe"] / l["cantidad"]) if l["cantidad"] else CERO,
+			"cantidad": _cantidad(l),
+			"precio": abs(l["importe"]) / _cantidad(l),
 			"importe": abs(l["importe"]) * (1 - parte),
 			"descuento": abs(l["importe"]) * parte,
 		}
 		for l in d["lineas"]
 	]
+
+
+def _cantidad(l):
+	"""La cantidad sin signo. ERPNext admite cantidad 0 para ajustar solo el precio, y la cobra como una unidad."""
+	return abs(l["cantidad"]) or Decimal(1)
 
 
 def calcular(d):
@@ -116,8 +122,9 @@ def calcular(d):
 	return cuerpo, resumen
 
 
-def armar(d):
-	"""El JSON de la nota. d: lo que piden calcular y documento.armar, más original: el JSON del crédito fiscal."""
+def armar(d, fijos=FIJOS):
+	"""El JSON de la nota. d: lo que piden calcular y documento.armar, más original: el JSON del crédito fiscal. fijos: los
+	valores fijos del tipo de nota."""
 	original = d["original"]["identificacion"]
 	cuerpo, resumen = calcular(d)
 	for c in cuerpo:
@@ -137,7 +144,7 @@ def armar(d):
 			"relacionados": [relacionado],
 			"condicion": str(d["original"]["resumen"]["condicionOperacion"]),
 		},
-		FIJOS,
+		fijos,
 		cuerpo,
 		resumen,
 	)
@@ -159,18 +166,38 @@ def _nota_02(texto):
 	return f"DTE-NOTA-02: {texto}"
 
 
+def error_sobre_factura(condicion, factura):
+	"""DTE-NOTA-01: el MH solo relaciona una nota de débito con un crédito fiscal (RF-024)."""
+	if condicion != DEBITO:
+		return None
+	return (
+		f"DTE-NOTA-01: La factura {factura} tiene un DTE de tipo factura, que no admite notas de débito. Si se cobró de menos, "
+		"invalida esa factura con el motivo 3 y emite otra con el valor correcto."
+	)
+
+
 def error_original(o):
-	"""DTE-NOTA-02. o: factura (la de «Return Against»), estado (el de su DTE, None si no tiene) y mismo_ambiente."""
-	factura = o["factura"]
+	"""DTE-NOTA-02. o: condicion (la del documento que ajusta), factura (la de «Return Against»), tipo y estado (los de su
+	DTE, None si no tiene), mismo_cliente (y empresa) y mismo_ambiente."""
+	factura, que = o["factura"], o["condicion"]
 	if not factura:
+		boton = "Nota de débito" if que == DEBITO else "Nota de crédito"
 		return _nota_02(
-			"Esta devolución no dice a qué factura corresponde. Créala desde la factura original, con el botón «Nota de "
-			"crédito»."
+			f"Esta {que} no dice a qué factura corresponde. Créala desde la factura original, con el botón «{boton}»."
 		)
 	if o["estado"] in (None, estados.DESCARTADO):
 		return _nota_02(
-			f"La factura {factura} no tiene un DTE emitido por el conector, y una devolución solo ajusta uno. Documenta el "
+			f"La factura {factura} no tiene un DTE emitido por el conector, y una {que} solo ajusta uno. Documenta el "
 			"ajuste desde el Sitio de Emisores del MH o consulta con tu contador."
+		)
+	if o["tipo"] in NOTAS:
+		return _nota_02(
+			f"La factura {factura} es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el crédito "
+			"fiscal, o invalida esa nota."
+		)
+	if not o["mismo_cliente"]:
+		return _nota_02(
+			f"La factura {factura} es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura original."
 		)
 	if not o["mismo_ambiente"]:
 		return _nota_02(
@@ -235,17 +262,17 @@ def error_tope(factura, nota, quedan):
 	)
 
 
-def se_ofrece(c):
-	"""Si la factura muestra «Nota de crédito». c: estado (del DTE), habilitado (el emisor emite notas de crédito),
-	puede_crear, en_invalidacion, emision, hoy y quedan (por_acreditar)."""
-	return bool(
-		c["estado"] == estados.PROCESADO
-		and c["habilitado"]
-		and c["puede_crear"]
-		and not c["en_invalidacion"]
-		and c["hoy"] <= limite(c["emision"])
-		and c["quedan"][0] > 0
-	)
+def se_ofrecen(c):
+	"""Los tipos de nota con botón en la factura. c: estado (del DTE), habilitadas (las notas que el emisor emite sobre esa
+	factura), puede_crear, en_invalidacion, emision, hoy y quedan (por_acreditar). Una nota de débito no tiene tope."""
+	if (
+		c["estado"] != estados.PROCESADO
+		or not c["puede_crear"]
+		or c["en_invalidacion"]
+		or c["hoy"] > limite(c["emision"])
+	):
+		return []
+	return [t for t in c["habilitadas"] if t != NOTA_CREDITO or c["quedan"][0] > 0]
 
 
 # --- La nota espera el sello de su original (NCT 9.2: primero el documento afectado) ---
@@ -272,10 +299,11 @@ def msg_nota_05(nota, factura):
 
 # --- El valor de la factura con sus notas ---
 
-SIGNO = {NOTA_CREDITO: -1}
+SIGNO = {NOTA_CREDITO: -1, NOTA_DEBITO: 1}
 
 
 def valor_ajustado(total, notas):
-	"""«Valor ajustado (MH)»: el monto total de la operación de la factura, menos lo que acreditan sus notas con efecto.
+	"""«Valor ajustado (MH)»: el monto total de la operación de la factura, menos sus notas de crédito y más
+	sus notas de débito, solo las que tienen efecto.
 	notas: [(tipo, estado, monto total de la operación)]."""
 	return total + sum(SIGNO[tipo] * monto for tipo, estado, monto in notas if tiene_efecto(estado))
