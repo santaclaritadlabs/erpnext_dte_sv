@@ -309,9 +309,27 @@ def campos_de_documento(dt):
 						"retornos, más las notas de débito, sin contar los invalidados ni los rechazados. Es el valor de hoy, aunque una "
 						"nota o un retorno sea de otro mes.",
 					},
+					{
+						"fieldname": "dte_corrige_a",
+						"fieldtype": "Link",
+						"label": "Corrige a",
+						"options": dt,
+						"read_only": 1,
+						"depends_on": "dte_corrige_a",
+						"description": "La venta de una caja ya cerrada que el MH no aceptó y que esta venta corrige.",
+					},
+					{
+						"fieldname": "dte_correccion_no_aceptada",
+						"fieldtype": "Check",
+						"label": "Corrección de una venta que el MH no aceptó",
+						"read_only": 1,
+						"depends_on": "dte_correccion_no_aceptada",
+						"description": "Devolución que solo deshace la venta en ERPNext: no se envía al MH, que nunca aceptó esa "
+						"venta.",
+					},
 				]
 			],
-			depends_on="eval:doc.__dte_aplica || doc.dte",
+			depends_on="eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
 			# Abierta mientras falte un valor; plegada cuando están los cuatro.
 			collapsible_depends_on="eval:!(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
 			"&& doc.dte_condicion_operacion)",

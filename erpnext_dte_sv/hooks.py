@@ -21,6 +21,7 @@ doctype_js = {
 		doctype: [
 			"public/js/dte_acciones.js",
 			"public/js/invalidacion.js",
+			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
 		]
 		for doctype in configuracion.DOCTYPES_DE_ORIGEN
@@ -58,7 +59,7 @@ doc_events = {
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
-	"POS Closing Entry": {"validate": "erpnext_dte_sv.emision.revisar_cierre_de_caja"},
+	"POS Closing Entry": {"validate": "erpnext_dte_sv.caja.revisar_cierre"},
 	"Emisor DTE": CONFIGURACION,
 	"Establecimiento DTE": CONFIGURACION,
 	"Punto de Venta DTE": CONFIGURACION,
@@ -73,6 +74,9 @@ doc_events = {
 		"on_trash": "erpnext_dte_sv.conservacion.proteger_archivo",
 	},
 }
+
+# Un cierre de caja y una corrección del mismo turno no se cruzan (DTE-CAJA-08).
+extend_doctype_class = {"POS Closing Entry": ["erpnext_dte_sv.caja.CierreDeCaja"]}
 
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
 override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password"}

@@ -194,6 +194,13 @@ NO_SE_HACE = (
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
 	),
+	(
+		VENTAS,
+		"Corregir con «Corregir venta de caja cerrada» una venta con número de serie, o con lo último de un lote, si POS "
+		"Settings guarda las ventas de caja como «POS Invoice».",
+		"No se registra nada y un mensaje lo explica: la devolución se registra a mano en ese turno y la venta corregida en "
+		"el siguiente, con un DTE nuevo.",
+	),
 	(VENTAS + AJUSTES, "Apéndice.", "apendice va vacío (null)."),
 	(AJUSTES, "Fusiones.", "fusion va vacío (null)."),
 	(
