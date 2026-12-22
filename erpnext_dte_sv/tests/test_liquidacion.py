@@ -66,7 +66,8 @@ class PruebaLiquidacion(PruebaMandante):
 	def comision(self, liquidada, customer=MANDANTE):
 		"""El crédito fiscal con que se le cobra la comisión al mandante."""
 		ccf = self.borrador(customer=customer)
-		ccf.update({"customer_address": None, "dte_liquidacion": liquidada.name})
+		direccion = self.direccion_del_mandante if customer == MANDANTE else self.direccion
+		ccf.update({"customer_address": direccion.name, "dte_liquidacion": liquidada.name})
 		return self.validar(ccf)
 
 	def invalidar(self, doc, motivo="2"):
