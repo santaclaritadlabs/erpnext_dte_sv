@@ -370,6 +370,7 @@ def test_datos_aduaneros():
 		"el Incoterm. El recinto y el régimen están en la declaración de mercancías; el Incoterm es el término de entrega que "
 		"acordaste con el cliente."
 	)
+	assert "le faltan el recinto fiscal y el Incoterm. El" in exportacion(recinto=None, incoterm=None)
 	assert "le falta el régimen de exportación. El" in exportacion(regimen=None)
 	assert "le falta el Incoterm. El" in exportacion(incoterm=None)
 	assert exportacion(incoterm="DAT") == (
