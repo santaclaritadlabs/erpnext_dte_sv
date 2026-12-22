@@ -145,7 +145,8 @@ def plazos(tipo, fec_emi, sello, actividad):
 def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
 	estado, en_curso, invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
-	se ajusta, hasta cuándo) o None), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
+	se ajusta, hasta cuándo) o None), ahora, devolucion, otra_liquidacion (la vigente que ya informa invalidado un documento de
+	esta), sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
@@ -161,17 +162,31 @@ def por_que_no(c):
 		return msg_inv_01(EN_CURSO)
 	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
 		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
-	if c["devolucion"]:
-		return msg_inv_01(
-			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
-			"del MH."
-			if c["tipo"] == CREDITO_FISCAL
-			else f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
-			"tiene sello del MH."
-		)
+	if primero := _va_primero(c):
+		return msg_inv_01(primero)
 	if not c["sitio_ok"]:
 		return msg_inv_01("Este sitio no está autorizado para emitir: desde aquí no se invalida.")
 	return None
+
+
+def _va_primero(c):
+	"""El documento que depende de este y se invalida antes, o None."""
+	if c["otra_liquidacion"]:
+		return (
+			f"La liquidación {c['otra_liquidacion']} ya informa como invalidado un documento de esta: primero invalida esa "
+			"liquidación, o cancélala si no tiene sello del MH."
+		)
+	if not c["devolucion"]:
+		return None
+	if c["tipo"] == CREDITO_FISCAL:
+		return (
+			f"Este crédito fiscal tiene la nota {c['devolucion']}: primero invalida esa nota, o cancélala si no tiene sello "
+			"del MH."
+		)
+	return (
+		f"Esta factura tiene la devolución {c['devolucion']}: primero invalida su Evento de Retorno, o cancélala si no "
+		"tiene sello del MH."
+	)
 
 
 EN_CURSO = "Ya hay una invalidación en curso para este DTE."

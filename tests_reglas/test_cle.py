@@ -265,6 +265,7 @@ def dte(**kw):
 		"mandante": "Editorial",
 		"activo_en": None,
 		"invalidado_en": None,
+		"se_invalida": False,
 		**kw,
 	}
 
@@ -296,7 +297,9 @@ NO_SE_PUEDE = (
 		{"mandante": None},
 		{"estado": estados.CONTINGENCIA},
 		{"estado": estados.RECHAZADO},
-		{**INVALIDADO, "activo_en": None},  # nunca se informó activo
+		# Nunca se informó activo y se invalidó en un mes posterior, también con un año de diferencia
+		{**INVALIDADO, "activo_en": None, "fecha": datetime.date(2026, 12, 28)},
+		{**INVALIDADO, "activo_en": None, "fecha": datetime.date(2026, 1, 20)},
 		{**INVALIDADO, "invalidado_el": None},  # lo invalidaron fuera del conector
 	],
 )
@@ -310,6 +313,14 @@ def test_cada_documento_una_vez_activo_y_una_vez_invalidado():
 	)
 	assert error(**INVALIDADO) is None
 	assert "ya está en la liquidación LIQ-2." in error(**INVALIDADO, invalidado_en="LIQ-2")
+
+
+def test_espera_la_invalidacion_de_la_liquidacion_que_lo_trajo():
+	assert error(se_invalida=True) is None
+	assert error(**INVALIDADO, se_invalida=True) == (
+		f"DTE-CLE-01: El documento {CODIGO} está en la liquidación LIQ-1, que tiene una invalidación en curso. Espera a que "
+		"termine y pulsa otra vez «Traer documentos»."
+	)
 
 
 def test_solo_documentos_del_mes():
@@ -334,21 +345,42 @@ def test_por_liquidar():
 	assert cle.por_liquidar(dtes, "Editorial", FECHA) == ["A", "C"]
 
 
-def test_quinientos_documentos():
-	assert cle.aviso_de_maximo(500) is cle.error_de_maximo(500) is None
-	assert cle.aviso_de_maximo(501) == (
-		"DTE-CLE-02: Hay 501 documentos por liquidar y el MH acepta 500 por comprobante. Esta liquidación trae los primeros "
-		"500: valídala y crea otra del mismo mes para los demás."
+def test_invalidado_antes_de_liquidarse_va_en_dos_renglones():
+	"""Emitido e invalidado en el mes, sin liquidar: un renglón activo y otro con el signo contrario (campo 92, regla 12)."""
+	sin_liquidar = dte(codigo="B", **{**INVALIDADO, "activo_en": None})
+	assert cle.por_liquidar([dte(codigo="A"), sin_liquidar], "Editorial", FECHA) == ["A", "B", "B"]
+	assert cle.estados_por_informar(sin_liquidar) == (False, True)
+	assert cle.estados_por_informar(dte()) == (False,)
+	assert cle.estados_por_informar(dte(**INVALIDADO)) == (True,)
+
+
+def test_los_que_caben(monkeypatch):
+	monkeypatch.setattr(cle, "MAXIMO", 3)
+	assert cle.los_que_caben(["A", "B", "B"]) == ["A", "B", "B"]
+	assert cle.los_que_caben(["A", "A", "B", "C"]) == ["A", "A", "B"]
+	assert cle.los_que_caben(["A", "B", "C", "C"]) == ["A", "B"]
+
+
+def test_quinientos_renglones():
+	assert cle.aviso_de_maximo(500, 500) is cle.error_de_maximo(500) is None
+	assert cle.aviso_de_maximo(501, 499) == (
+		"DTE-CLE-02: Hay 501 renglones por liquidar y el MH acepta 500 por comprobante. Esta liquidación trae los primeros "
+		"499: valídala y crea otra del mismo mes para los demás."
 	)
 	assert cle.error_de_maximo(501) == (
-		"DTE-CLE-02: Esta liquidación tiene 501 documentos y el MH acepta 500. Pulsa otra vez «Traer documentos»."
+		"DTE-CLE-02: Esta liquidación tiene 501 renglones y el MH acepta 500. Pulsa otra vez «Traer documentos»."
 	)
 
 
-def test_documento_repetido():
-	assert cle.error_repetido(["A", "B"]) is None
-	assert cle.error_repetido(["A", "B", "A"]) == (
-		"DTE-CLE-01: El documento A está dos veces. Pulsa otra vez «Traer documentos»."
+def test_renglones_de_un_documento():
+	sin_liquidar = dte(**{**INVALIDADO, "activo_en": None})
+	assert cle.error_de_renglones(dte(), 1) is cle.error_de_renglones(sin_liquidar, 2) is None
+	assert cle.error_de_renglones(dte(), 2) == (
+		f"DTE-CLE-01: El documento {CODIGO} está repetido. Pulsa otra vez «Traer documentos»."
+	)
+	assert cle.error_de_renglones(sin_liquidar, 1) == (
+		f"DTE-CLE-01: El documento {CODIGO} se invalidó antes de liquidarse y va en dos renglones, uno activo y otro "
+		"invalidado. Pulsa otra vez «Traer documentos»."
 	)
 
 

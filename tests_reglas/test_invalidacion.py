@@ -130,6 +130,7 @@ def condiciones(**kw):
 		"invalidar_hasta": AHORA,
 		"ahora": AHORA,
 		"devolucion": None,
+		"otra_liquidacion": None,
 		"sitio_ok": True,
 		**kw,
 	}
@@ -279,6 +280,13 @@ def test_una_liquidacion_se_invalida_antes_de_emitir_la_correcta():
 	assert ri.lleva_copia("08", ri.ERROR)
 	assert not ri.lleva_copia("08", ri.RESCINDIR)
 	assert not ri.lleva_copia("01", ri.ERROR)
+
+
+def test_primero_la_liquidacion_que_resta():
+	assert ri.por_que_no(condiciones(tipo="08", otra_liquidacion="LIQ-2")) == (
+		"DTE-INV-01: La liquidación LIQ-2 ya informa como invalidado un documento de esta: primero invalida esa liquidación, o "
+		"cancélala si no tiene sello del MH."
+	)
 
 
 def test_que_hacer_con_el_borrador():

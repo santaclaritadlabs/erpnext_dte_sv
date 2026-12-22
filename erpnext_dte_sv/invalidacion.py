@@ -34,7 +34,7 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import acciones, asociados, fex, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.cle import CLE_06
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, DOCTYPES_DE_ERPNEXT
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, DOCTYPES_DE_ERPNEXT, LIQUIDACION
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
@@ -62,6 +62,7 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			and frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
 			),
+			"otra_liquidacion": dte.tipo_dte == LIQUIDACION and liquidacion.la_que_resta(dte.documento),
 			"sitio_ok": empresa_sitio == conexion.identidad_actual(),
 		}
 	)
