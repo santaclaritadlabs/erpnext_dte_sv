@@ -296,7 +296,7 @@ def evento(codigo, momento, dte, sello, s):
 	ident, emisor, tipo = dte["identificacion"], dte["emisor"], tipo_de(dte)
 	receptor = receptor_con_documento(receptor_de(dte)) or {}
 	(nr, tr, dr), (ns, ts, ds) = s["realiza"], s["solicita"]
-	numero = ident.get("numeroControl")
+	numero = ident.get("numeroControl")	establecimiento, punto_de_venta = codigos_mh(dte)
 	return {
 		"identificacion": {
 			"version": VERSION,
@@ -307,7 +307,7 @@ def evento(codigo, momento, dte, sello, s):
 			"fusion": None,
 		},
 		"emisor": {k: emisor.get(k) for k in EMISOR}
-		| dict(zip(("codEstableMH", "codPuntoVentaMH"), codigos_mh(dte), strict=True)),
+		| {"codEstableMH": establecimiento, "codPuntoVentaMH": punto_de_venta},
 		"documento": {
 			"tipoDte": tipo,
 			"codigoGeneracion": ident["codigoGeneracion"],

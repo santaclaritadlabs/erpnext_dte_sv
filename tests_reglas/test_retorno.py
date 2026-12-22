@@ -7,7 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import estados, notas, retorno, validacion
+from erpnext_dte_sv.reglas import estados, factura, notas, retorno, tipos, validacion
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
@@ -178,6 +178,18 @@ ORIGINAL = {
 )
 def test_error_original(cambio, texto):
 	assert retorno.error_original({**ORIGINAL, **cambio}) == f"DTE-RET-01: La factura SINV-1 {texto}"
+
+
+def test_todo_original_tiene_su_ajuste_o_su_mensaje():
+	"""Un tipo de DTE nuevo que no diga con qué se ajusta detiene esta prueba, no la devolución de una persona."""
+	for tipo in tipos.REGLAS:
+		for condicion in (conf.DEVOLUCION, conf.DEBITO):
+			mensaje = tipos.DE_AJUSTE.get(tipo, notas).error_original(
+				{**ORIGINAL, "tipo": tipo, "condicion": condicion}
+			)
+			if tipo == conf.FACTURA:
+				mensaje = mensaje or notas.error_sobre_factura(condicion, "SINV-1")
+			assert bool(mensaje) != ((tipo, condicion) in factura.AJUSTE), (tipo, condicion)
 
 
 def test_original_que_se_puede_retornar():
