@@ -60,6 +60,13 @@ function dte_proponer(frm, sobrescribir = []) {
 		});
 }
 
+// Frappe no vuelve a dibujar el título de una sección cuando cambia su «label».
+function dte_titulo(frm, campo, texto) {
+	const seccion = frm.fields_dict[campo];
+	seccion.df.label = texto;
+	seccion.head.contents()[0].textContent = texto;
+}
+
 async function dte_mostrar(frm) {
 	frm.refresh_field("dte_seccion");
 	const seccion = frm.fields_dict.dte_seccion;
@@ -67,7 +74,7 @@ async function dte_mostrar(frm) {
 	const completos = DTE_CAMPOS.every((c) => frm.doc[c]);
 	if (!completos) {
 		// Frappe la mantiene abierta mientras falte un valor (collapsible_depends_on).
-		return frm.set_df_property("dte_seccion", "label", DTE_SECCION);
+		return dte_titulo(frm, "dte_seccion", DTE_SECCION);
 	}
 	// Plegada, en una línea: «Factura · M001 Casa matriz · P001 Caja 1 · Contado»
 	const titulos = await Promise.all(
@@ -79,7 +86,7 @@ async function dte_mostrar(frm) {
 	const [tipo, est, pdv, cond] = titulos.map((t, i) => t || frm.doc[DTE_CAMPOS[i]]);
 	const sin_codigo = (t) => t.split(" · ").pop();
 	const linea = [sin_codigo(tipo), est.replace(" · ", " "), pdv.replace(" · ", " "), sin_codigo(cond)].join(" · ");
-	frm.set_df_property("dte_seccion", "label", `${DTE_SECCION}: ${linea}`);
+	dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${linea}`);
 }
 
 const dte_eventos = {
@@ -194,10 +201,11 @@ async function dte_notas(frm) {
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {
 		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
 		if (n) {
-			for (const boton of [__("Return / Credit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
+			for (const boton of [__("Return / Credit Note"), __("Return / Debit Note"), __("Return")]) frm.remove_custom_button(boton, __("Create"));
 			for (const [tipo, boton] of [["05", __("Nota de crédito")], ["18", __("Retorno")]]) {
 				if (n.se_ofrecen.includes(tipo)) {
-					frm.add_custom_button(boton, () => frm.cscript.make_sales_return(), __("Create"));
+					const devolver = frm.doctype === "Purchase Invoice" ? "make_debit_note" : "make_sales_return";
+					frm.add_custom_button(boton, () => frm.cscript[devolver](), __("Create"));
 				}
 			}
 			if (n.se_ofrecen.includes("06")) {
@@ -206,7 +214,7 @@ async function dte_notas(frm) {
 			}
 			frm.doc.__dte_notas = n.con_valor_ajustado;
 			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, frm.doc.currency));
-			frm.set_df_property("dte_seccion_notas", "label", __(n.seccion.titulo));
+			dte_titulo(frm, "dte_seccion_notas", __(n.seccion.titulo));
 		}
 	}
 	for (const campo of ["dte_seccion_notas", "dte_notas", "dte_valor_ajustado"]) frm.refresh_field(campo);
