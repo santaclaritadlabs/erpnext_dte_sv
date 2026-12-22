@@ -1,0 +1,13 @@
+{
+ "emisor.tipoDocumento": "Tipo de documento de la empresa",
+ "emisor.numDocumento": "NIT de la empresa (identificación fiscal)",
+ "receptor.codDomiciliado": "Domicilio fiscal del donante (país de su dirección)",
+ "receptor.codPais": "País del donante (el de su dirección)",
+ "otrosDocumentos.descDocumento": "Identificación del documento asociado",
+ "otrosDocumentos.detalleDocumento": "Descripción del documento asociado",
+ "cuerpoDocumento.tipoDonacion": "Tipo de donación de la línea",
+ "cuerpoDocumento.tipoDepreciacion": "Depreciación de la línea",
+ "cuerpoDocumento.valorUni": "Valor unitario de la línea",
+ "cuerpoDocumento.valor": "Valor donado de la línea",
+ "resumen.valorTotal": "Total de la donación"
+}

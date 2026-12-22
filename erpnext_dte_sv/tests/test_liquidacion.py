@@ -271,10 +271,10 @@ class TestLiquidacion(PruebaLiquidacion):
 			return boot.user.can_read
 
 		self.assertEqual(en_el_menu(), [LIQUIDACION_A_MANDANTE, SI])
-		self.assertEqual(eventos.empresas_que_liquidan(), [EMPRESA])
+		self.assertEqual(eventos.empresas_que_emiten(LIQUIDACION_A_MANDANTE), [EMPRESA])
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA, "tipo_documento": LIQUIDACION})
 		self.assertEqual(en_el_menu(), [SI])
-		self.assertEqual(eventos.empresas_que_liquidan(), [])
+		self.assertEqual(eventos.empresas_que_emiten(LIQUIDACION_A_MANDANTE), [])
 
 	def test_formato_del_mh(self):
 		filas = {grupo: dict(items) for grupo, items in impresion.valores(EMPRESA)}

@@ -57,6 +57,7 @@ def evento(codigo, momento, dte, sello, s):
 			"fusion": None,
 		},
 		"emisor": {k: emisor.get(k) for k in EMISOR}
+		| {"nit": emisor.get("nit") or emisor["numDocumento"]}  # un CDE lo identifica con tipo y número
 		| {"codEstableMH": establecimiento, "codPuntoVentaMH": punto_de_venta},
 		"documento": {
 			"tipoDte": tipo,

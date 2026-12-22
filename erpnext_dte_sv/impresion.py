@@ -19,6 +19,7 @@ from erpnext_dte_sv.reglas import (
 	archivo,
 	autenticacion,
 	ccf,
+	cde,
 	cle,
 	cre,
 	factura,
@@ -124,6 +125,12 @@ ARCHIVOS_APP = (
 		"fe-cl-v2.json",
 		conf.VERSIONES[conf.LIQUIDACION],
 		"esquemas/fe-cl-v2.json",
+	),
+	(
+		"Esquema del Comprobante de Donación",
+		"fe-cd-v2.json",
+		conf.VERSIONES[conf.DONACION],
+		"esquemas/fe-cd-v2.json",
 	),
 	(
 		"Esquema del Evento de Retorno",
@@ -292,6 +299,7 @@ def valores(empresa=None):
 		("Exportación", _exportacion()),
 		("Ventas por cuenta de terceros", _terceros()),
 		("Liquidación a mandantes", _liquidacion()),
+		("Donación", _donacion()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
@@ -514,6 +522,35 @@ def _exportacion():
 	]
 
 
+def _donacion():
+	"""ESP-015, valores del MH a la vista: las mismas constantes de reglas/cde."""
+
+	def columnas(tipo):
+		fijas = ", ".join(f"{columna} {valor}" for columna, valor in cde.COLUMNAS_FIJAS[tipo].items())
+		return f"fijo: {fijas}" if fijas else "cantidad, unidad y depreciación las escribe la persona"
+
+	tipos_de_donacion = frappe.get_all("Tipo de donacion MH", fields=["codigo", "nombre"], order_by="codigo")
+	return [
+		*(
+			(f"Tipo de donación (CAT-026) {t.codigo} · {t.nombre}", columnas(int(t.codigo)))
+			for t in tipos_de_donacion
+		),
+		("Valor donado", "cantidad × valor unitario − depreciación"),
+		(
+			"Otros documentos asociados",
+			"la resolución de donatario del Emisor DTE en el primer renglón, siempre, y hasta "
+			f"{cde.MAX_DEL_DONANTE} documentos del donante",
+		),
+		("Descripción de la resolución, si el Emisor DTE no tiene detalle", cde.DETALLE_DE_LA_RESOLUCION),
+		("Pagos", "solo los del efectivo; null si no hay efectivo"),
+		(
+			"Domicilio fiscal del donante (CAT-032)",
+			f"{cde.DOMICILIADO} si su dirección es de El Salvador o no tiene, y entonces país {cde.EL_SALVADOR}; "
+			f"{cde.NO_DOMICILIADO} si es de otro país",
+		),
+	]
+
+
 def _servicios():
 	return (
 		("autenticación", "/seguridad/auth"),
@@ -541,6 +578,11 @@ def _contingencia(espera):
 	ultima = contingencia.ultima_revision()
 	return [
 		("Tipos de DTE que admiten contingencia", ", ".join(rc.ADMITEN)),
+		(
+			"Tipos de DTE que emite el conector y no la admiten",
+			f"{', '.join(sorted(conf.TIPOS_SOPORTADOS - set(rc.ADMITEN)))}: esperan («{rc.SIN_CONTINGENCIA}») y salen "
+			"cuando vuelve el servicio",
+		),
 		(
 			"Valores fijos del DTE en contingencia",
 			f"tipoModelo {rc.MODELO_DIFERIDO}, tipoOperacion {rc.TRANSMISION_POR_CONTINGENCIA}",

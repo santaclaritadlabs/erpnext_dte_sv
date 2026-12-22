@@ -3,11 +3,12 @@ sello. Nada sale de la factura. Funciones puras: los nombres de los catálogos l
 
 from decimal import Decimal
 
+from erpnext_dte_sv.reglas import cde, fex
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fex
 from erpnext_dte_sv.reglas.asociados import EMISOR, RECEPTOR
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	DONACION,
 	EXPORTACION,
 	FACTURA,
 	LIQUIDACION,
@@ -16,6 +17,18 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
+)
+from erpnext_dte_sv.reglas.resumenes import (
+	con_dato,
+	con_signo,
+	monto,
+	resumen,
+	resumen_de_compra,
+	resumen_de_exportacion,
+	resumen_de_liquidacion,
+	resumen_de_nota_de_retencion,
+	resumen_de_retencion,
+	resumen_del_retorno,
 )
 
 # Catálogos que la app no sincroniza (se muestran en «Formato del MH»).
@@ -31,6 +44,7 @@ TIPOS_DTE = {
 	LIQUIDACION: "Comprobante de liquidación",
 	EXPORTACION: "Factura de exportación",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido",
+	DONACION: "Comprobante de donación",
 	RETORNO: "Evento de Retorno",
 }
 # Las columnas de montos del detalle: las de una venta, y las propias de la exportación y de la compra (Anexo II).
@@ -42,6 +56,7 @@ MONTOS = {
 MONTOS_DE_EXPORTACION = {"noGravado": "Otros montos no afectos", "ventaGravada": "Ventas gravadas"}
 MONTOS_DE_COMPRA = {"compra": "Compras"}
 MONTOS_POR_TIPO = {EXPORTACION: MONTOS_DE_EXPORTACION, SUJETO_EXCLUIDO: MONTOS_DE_COMPRA}
+DOMICILIOS = {cde.DOMICILIADO: "Domiciliado", cde.NO_DOMICILIADO: "No domiciliado"}  # CAT-032
 TIPOS_DE_EXPORTACION = {fex.BIENES: "Bienes", fex.SERVICIOS: "Servicios"}  # CAT-011
 # Columnas del detalle que solo aparecen si alguna línea trae el dato (Anexo II, campos 98 a 101, letra B).
 COLUMNAS_CON_DATO = {
@@ -119,15 +134,6 @@ def fecha_dmy(iso):
 	return f"{d}/{m}/{a}"
 
 
-def con_dato(valor):
-	"""Regla B: un texto no vacío o un monto distinto de 0.00."""
-	if valor is None:
-		return False
-	if isinstance(valor, (int, float, Decimal)):
-		return Decimal(str(valor)) != CERO
-	return bool(str(valor).strip())
-
-
 def direccion(d, nombres):
 	"""Complemento y después distrito, municipio y departamento con el nombre del catálogo."""
 	if not d:
@@ -155,128 +161,6 @@ def documento_del_receptor(tipo, numero):
 	return rd.dui_con_guion(numero) if tipo == "13" else numero
 
 
-def _monto(valor):
-	return rd.miles(Decimal(str(valor)))
-
-
-def _negativo(valor):
-	return "−" + _monto(valor)
-
-
-def _con_signo(valor):
-	return _negativo(-valor) if valor < 0 else _monto(valor)
-
-
-def _tributos(r):
-	return [(t["descripcion"], _monto(t["valor"])) for t in r.get("tributos") or []]
-
-
-def resumen_de_nota_de_retencion(r):
-	"""El de la nota sobre un comprobante de retención: su total es el IVA retenido que revierte, y no lo resta."""
-	return [*resumen({**r, "ivaRete": 0}), ("Total IVA retenido", _monto(r["ivaRete"]))]
-
-
-def resumen(r):
-	"""Una nota no tiene «Sub total» ni descuentos globales, y nombra «Total» a la retención y a la percepción."""
-	es_nota = "subTotal" not in r
-	total = "Total IVA" if es_nota else "IVA"
-	filas = [
-		("Total de operaciones no sujetas", _monto(r["totalNoSuj"])),
-		("Total de operaciones exentas", _monto(r["totalExenta"])),
-		("Total de operaciones gravadas", _monto(r["totalGravada"])),
-		("Suma de operaciones", _monto(r["subTotalVentas"])),
-	]
-	for campo, nombre in (
-		("descuNoSuj", "Descuento global a ventas no sujetas"),
-		("descuExenta", "Descuento global a ventas exentas"),
-		("descuGravada", "Descuento global a ventas gravadas"),
-	):
-		if con_dato(r.get(campo)):
-			filas.append((nombre, _negativo(r[campo])))
-	filas.append(("Total de descuentos (informativo, ya restados)", _monto(r["totalDescu"])))
-	if not es_nota:
-		filas.append(("Sub total", _monto(r["subTotal"])))
-	filas += _tributos(r)
-	if con_dato(r.get("totalNoGravado")):
-		filas.append(("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])))
-	filas.append(("Monto total de la operación", _monto(r["montoTotalOperacion"])))
-	if "totalIva" in r and not es_nota:
-		filas.append(("IVA 13% (incluido en ventas gravadas)", _monto(r["totalIva"])))
-	if con_dato(r.get("ivaPerci")):
-		filas.append((f"{total} percibido", "+" + _monto(r["ivaPerci"])))
-	if con_dato(r.get("ivaRete")):
-		filas.append((f"{total} retenido", _negativo(r["ivaRete"])))
-	return filas
-
-
-def resumen_del_retorno(r, *, exporta=False):
-	"""Anexo III, campos 89 a 108: A siempre y B solo con dato. exporta: si el DTE que se retorna es una exportación."""
-	cargos = [("Total seguro", _monto(r["totalSeguro"])), ("Total flete", _monto(r["totalFlete"]))]
-	iva = [("IVA 13% (informativo, incluido en ventas gravadas)", _monto(r["totalIva"]))]
-	filas = [
-		("Total de operaciones no sujetas", _monto(r["totalNoSuj"])),
-		("Total de operaciones exentas", _monto(r["totalExenta"])),
-		("Total de operaciones gravadas", _monto(r["totalGravada"])),
-		("Total compras a sujetos excluidos", _monto(r["totalCompraExcluidos"])),
-		("Suma de operaciones", _monto(r["subTotalVentas"])),
-		*([*cargos, *_tributos(r)] if exporta else []),
-		("Total cargos/abonos que no afectan la base imponible", _monto(r["totalNoGravado"])),
-		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
-		*([] if exporta else iva),
-	]
-	if con_dato(r["ivaRete"]):
-		filas.append(("Total IVA retenido", _negativo(r["ivaRete"])))
-	if con_dato(r["totalCompraExcluidos"]):
-		filas.append(("Total retención renta", _monto(r["reteRenta"])))
-	return filas
-
-
-def resumen_de_exportacion(r):
-	"""Anexo II, FEXE: todos sus montos se muestran, también en 0.00."""
-	descuento = _negativo if con_dato(r["descuGravada"]) else _monto
-	return [
-		("Total de operaciones gravadas", _monto(r["totalGravada"])),
-		("Descuento global a ventas gravadas", descuento(r["descuGravada"])),
-		("Seguro", _monto(r["seguro"])),
-		("Flete", _monto(r["flete"])),
-		*_tributos(r),
-		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
-		("Total otros montos no afectos", _monto(r["totalNoGravado"])),
-	]
-
-
-def resumen_de_compra(r):
-	"""Anexo II, resumen de la FSEE: todos con la letra A."""
-	return [
-		("Total de operaciones", _monto(r["totalCompra"])),
-		("Descuento global al total de operaciones", _monto(r["descu"])),
-		("Sub total", _monto(r["subTotal"])),
-		("Retención renta", _monto(r["reteRenta"])),
-	]
-
-
-def resumen_de_retencion(r):
-	"""Anexo II, resumen del comprobante de retención; el total retenido va al final, como total del documento."""
-	return [
-		("Total monto sujeto a retención", _monto(r["totalSujetoRetencion"])),
-		("IVA generado 13 %", _monto(r["totalIva"])),
-	]
-
-
-def resumen_de_liquidacion(r):
-	"""Anexo II, CLE: todos sus montos se muestran, también en 0.00; cada clase de venta puede quedar negativa."""
-	return [
-		("Total de operaciones no sujetas", _con_signo(r["totalNoSuj"])),
-		("Total de operaciones exentas", _con_signo(r["totalExenta"])),
-		("Total de operaciones gravadas", _con_signo(r["totalGravada"])),
-		("Total de operaciones de exportación", _con_signo(r["exportacion"])),
-		("Suma de operaciones", _monto(r["subTotalVentas"])),
-		*_tributos(r),
-		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
-		("IVA percibido", _con_signo(r["ivaPerci"])),
-	]
-
-
 def pagos(r, nombres):
 	filas = []
 	for p in r.get("pagos") or []:
@@ -288,7 +172,7 @@ def pagos(r, nombres):
 				"forma": solo_nombre(p["codigo"], nombres("forma_pago", p["codigo"]))
 				if p.get("codigo")
 				else GUION,
-				"monto": _monto(p["montoPago"]),
+				"monto": monto(p["montoPago"]),
 				"referencia": p.get("referencia") or GUION,
 				"plazo": plazo,
 			}
@@ -317,9 +201,9 @@ def item(i, nombres, columnas=(), montos=MONTOS):
 		"codigo": i.get("codigo") or GUION,
 		"descripcion": i["descripcion"],
 		"precio": rd.cifra(i["precioUni"], 2),
-		"descuento": _monto(i["montoDescu"]),
-		"montos": [_monto(i[campo]) for campo in montos],
-		"extras": [_monto(i[campo]) for campo in columnas],
+		"descuento": monto(i["montoDescu"]),
+		"montos": [monto(i[campo]) for campo in montos],
+		"extras": [monto(i[campo]) for campo in columnas],
 	}
 
 
@@ -335,8 +219,8 @@ def linea_de_retencion(i):
 				else (GUION,) * 3
 			),
 			i["descripcion"],
-			_monto(i["montoSujetoGrav"]),
-			_monto(i["ivaRetenido"]),
+			monto(i["montoSujetoGrav"]),
+			monto(i["ivaRetenido"]),
 		],
 	}
 
@@ -434,8 +318,9 @@ def modelo(archivo_dte, nombres):
 	comun = _comun(archivo_dte, nombres)
 	if tipo == RETORNO:
 		return comun | _del_retorno(archivo_dte, nombres, comun)
-	comunes = comun | {
-		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
+	documento = comun | {
+		"admite_asociados": "otrosDocumentos" in archivo_dte,
+		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"emisor": comun["emisor"]
 		| {
 			"comercial": em.get("nombreComercial") if con_dato(em.get("nombreComercial")) else None,
@@ -447,16 +332,17 @@ def modelo(archivo_dte, nombres):
 			"correo": em["correo"],
 		},
 	}
+	if tipo == DONACION:
+		return documento | _de_donacion(archivo_dte, nombres)
+	documento |= {"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA)}
 	if tipo == RETENCION:
-		return comunes | _de_la_retencion(r)
-	con_condicion = comunes | {
+		return documento | _de_la_retencion(r)
+	con_condicion = documento | {
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 	}
 	if tipo == LIQUIDACION:
 		return con_condicion | _de_liquidacion(archivo_dte)
 	venta = con_condicion | {
-		"admite_asociados": "otrosDocumentos" in archivo_dte,
-		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
 	}
@@ -467,6 +353,45 @@ def modelo(archivo_dte, nombres):
 	if rd.ajusta_retencion(archivo_dte):
 		return venta | _de_la_nota_de_retencion(r)
 	return venta | {"resumen": resumen(r)}
+
+
+def _de_donacion(archivo, nombres):
+	"""Lo propio del CDE (Anexo II): el donatario identificado con tipo y número de documento, el país y el domicilio de un
+	donante extranjero, las columnas del detalle y los pagos del efectivo, con guion si no hay."""
+	em, rec, r = archivo["emisor"], archivo["receptor"], archivo["resumen"]
+	receptor = _receptor(rec, nombres, con_actividad=con_dato(rec["descActividad"]))
+	if rec["codDomiciliado"] == cde.NO_DOMICILIADO:
+		receptor[3:3] = [
+			("País", solo_nombre(rec["codPais"], nombres("pais", rec["codPais"])), False),
+			("Domicilio fiscal", DOMICILIOS[rec["codDomiciliado"]], False),
+		]
+	receptor += [
+		(rotulo, GUION, False)
+		for rotulo, campo in (("Teléfono", "telefono"), ("Dirección", "direccion"))
+		if not rec[campo]
+	]
+	return {
+		"donacion": True,
+		"sin_relacionados": True,
+		"titulo_emisor": "Emisor (donatario)",
+		"titulo_receptor": "Receptor (donante)",
+		"documento_emisor": solo_nombre(em["tipoDocumento"], nombres("documento", em["tipoDocumento"])),
+		"receptor": receptor,
+		"items": [
+			{
+				"n": i["numItem"],
+				"tipo": solo_nombre(i["tipoDonacion"], nombres("tipo_donacion", str(i["tipoDonacion"]))),
+				"cantidad": rd.cifra(i["cantidad"]),
+				"unidad": solo_nombre(i["uniMedida"], nombres("unidad", str(i["uniMedida"]))),
+				"codigo": i["codigo"],
+				"descripcion": i["descripcion"],
+				"montos": (rd.cifra(i["valorUni"], 2), monto(i["tipoDepreciacion"]), monto(i["valor"])),
+			}
+			for i in archivo["cuerpoDocumento"]
+		],
+		"formas_de_pago": [f"{p['forma']} · {p['monto']}" for p in pagos(r, nombres)] or [GUION],
+		"titulo_total": "Total de la donación",
+	}
 
 
 TITULOS_DE_EXPORTACION = {"titulo_emisor": "Emisor (exportador)", "titulo_receptor": "Receptor (cliente)"}
@@ -565,7 +490,7 @@ def _de_liquidacion(archivo):
 					i["numeroDocumento"],
 					fecha_dmy(i["fechaEmision"]),
 					*(
-						_con_signo(i[c])
+						con_signo(i[c])
 						for c in ("ventaNoSuj", "ventaExenta", "ventaGravada", "exportaciones")
 					),
 					*([i["observaciones"] or GUION] if observadas else []),
@@ -601,8 +526,8 @@ def _del_retorno(archivo, nombres, comun):
 		"items": [
 			i
 			| {
-				"extras": [*(_monto(cuerpo[n][campo]) for campo in propias), *i["extras"]]
-				+ ([_monto(cuerpo[n]["reteRenta"])] if es_compra else []),
+				"extras": [*(monto(cuerpo[n][campo]) for campo in propias), *i["extras"]]
+				+ ([monto(cuerpo[n]["reteRenta"])] if es_compra else []),
 				"codigo_dte": cuerpo[n]["codigoGeneracion"],
 			}
 			for n, i in enumerate(comun["items"])
@@ -638,7 +563,7 @@ def _comun(archivo_dte, nombres):
 		"emisor": {
 			"nombre": em["nombre"],
 			"iniciales": iniciales(em["nombre"]),
-			"nit": em["nit"],
+			"nit": em.get("nit") or em["numDocumento"],
 			"establecimiento": f"{est_mh} · punto de venta {pdv_mh}"
 			+ (f" (internos: {internos})" if internos else ""),
 		},
@@ -646,9 +571,11 @@ def _comun(archivo_dte, nombres):
 		"tercero": archivo_dte.get("ventaTercero"),
 		"titulo_receptor": "Receptor",
 		"titulo_total": "Total" if tipo == LIQUIDACION else "Total a pagar",
-		**({} if tipo == LIQUIDACION else _detalle(archivo_dte["cuerpoDocumento"], tipo, nombres)),
+		**(
+			{} if tipo in (LIQUIDACION, DONACION) else _detalle(archivo_dte["cuerpoDocumento"], tipo, nombres)
+		),
 		"letras": archivo_dte["resumen"]["totalLetras"],
-		"total": _monto(rd.total(archivo_dte["resumen"])),
+		"total": monto(rd.total(archivo_dte["resumen"])),
 		"url": url_consulta(ident),
 	}
 

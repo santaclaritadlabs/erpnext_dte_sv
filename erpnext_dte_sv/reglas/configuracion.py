@@ -3,7 +3,7 @@
 from erpnext_dte_sv.reglas import plazos
 
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
-EXPORTACION, RETENCION, LIQUIDACION, SUJETO_EXCLUIDO = "11", "07", "08", "14"
+EXPORTACION, RETENCION, LIQUIDACION, SUJETO_EXCLUIDO, DONACION = "11", "07", "08", "14", "15"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
 VERSIONES = {
 	FACTURA: 2,
@@ -14,6 +14,7 @@ VERSIONES = {
 	LIQUIDACION: 2,
 	EXPORTACION: 3,
 	SUJETO_EXCLUIDO: 2,
+	DONACION: 2,
 	RETORNO: 1,
 }
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
@@ -28,6 +29,7 @@ NOMBRES = {
 	"09": "Documento contable de liquidación electrónico",
 	EXPORTACION: "Factura de exportación electrónica",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido electrónica",
+	DONACION: "Comprobante de donación electrónico",
 	RETORNO: "Evento de Retorno",
 }
 SIGLAS = {
@@ -41,6 +43,7 @@ SIGLAS = {
 	LIQUIDACION: "CLE",
 	EXPORTACION: "FEXE",
 	SUJETO_EXCLUIDO: "FSEE",
+	DONACION: "CDE",
 	RETORNO: "ER",
 }
 PLURALES = {
@@ -54,15 +57,21 @@ PLURALES = {
 	"09": "documentos contables de liquidación",
 	EXPORTACION: "facturas de exportación",
 	SUJETO_EXCLUIDO: "facturas de sujeto excluido",
-	"15": "comprobantes de donación",
+	DONACION: "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
-LIQUIDACION_A_MANDANTE = "Liquidacion a Mandante DTE"
+# Los documentos de origen que ERPNext no tiene y crea el conector.
+LIQUIDACION_A_MANDANTE, DONACION_RECIBIDA = "Liquidacion a Mandante DTE", "Donacion recibida DTE"
+DEL_CONECTOR = {
+	LIQUIDACION_A_MANDANTE: LIQUIDACION,
+	DONACION_RECIBIDA: DONACION,
+}  # y el tipo de DTE que da cada uno
 DOCUMENTOS = {
 	"Sales Invoice": "factura de venta",
 	"POS Invoice": "factura de punto de venta",
 	"Purchase Invoice": "factura de compra",
 	LIQUIDACION_A_MANDANTE: "liquidación a mandante",
+	DONACION_RECIBIDA: "Donación recibida DTE",
 }
 VENTA, COMPRA, DEVOLUCION, DEBITO = "venta", "compra", "devolución", "nota de débito"
 PRIMERAS = (VENTA, COMPRA)  # las condiciones de un documento que no ajusta a otro
@@ -100,16 +109,18 @@ ORIGENES = (
 	("Purchase Invoice", DEVOLUCION, RETORNO),
 	("Purchase Invoice", DEVOLUCION, NOTA_CREDITO),
 	(LIQUIDACION_A_MANDANTE, VENTA, LIQUIDACION),
+	(DONACION_RECIBIDA, VENTA, DONACION),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
-# Los de ERPNext reciben los campos y los eventos del conector; la liquidación, que es del conector, ya los trae.
-DOCTYPES_DE_ERPNEXT = tuple(d for d in DOCTYPES_DE_ORIGEN if d != LIQUIDACION_A_MANDANTE)
+# Los de ERPNext reciben los campos y los eventos del conector; los del conector ya los traen.
+DOCTYPES_DE_ERPNEXT = tuple(d for d in DOCTYPES_DE_ORIGEN if d not in DEL_CONECTOR)
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
 CONTRAPARTE = {
 	"Sales Invoice": "customer",
 	"POS Invoice": "customer",
 	"Purchase Invoice": "supplier",
 	LIQUIDACION_A_MANDANTE: "customer",
+	DONACION_RECIBIDA: "customer",
 }
 NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor"}
 
@@ -135,8 +146,8 @@ def documento(doctype):
 
 
 def en_corto(doctype):
-	"""Como lo llaman los mensajes: «esta factura» o «esta liquidación»."""
-	return "liquidación" if doctype == LIQUIDACION_A_MANDANTE else "factura"
+	"""Como lo llaman los mensajes: «esta factura», «esta liquidación» o «esta donación»."""
+	return {LIQUIDACION_A_MANDANTE: "liquidación", DONACION_RECIBIDA: "donación"}.get(doctype, "factura")
 
 
 def codigo_ambiente(ambiente):
@@ -366,6 +377,12 @@ NO_SE_HACE = (
 		"«Traer documentos» no lo trae: el conector no tiene la fecha de ese evento.",
 	),
 	((LIQUIDACION,), "Fusiones y apéndice.", "fusion y apendice van vacíos (null)."),
+	((DONACION,), "Donaciones anónimas.", "Todo CDE lleva los datos del donante."),
+	(
+		(DONACION,),
+		"Asiento de los bienes donados y su alta como activo o inventario.",
+		"Lo hace la entidad y lo enlaza en «Registrado en» de la línea. El efectivo sí se contabiliza solo.",
+	),
 )
 
 

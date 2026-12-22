@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas import (
 	fe,
 	plazos,
 	respuesta,
+	resumenes,
 	validacion,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
@@ -138,7 +139,7 @@ def salidas():
 	minimo["cuerpoDocumento"][0]["noGravado"] = 2
 	minimo["emisor"].update({"nombreComercial": "", "nrc": ""})
 	s["modelo_minimo"] = rg.modelo(minimo, nombres)
-	s["resumen_con_todo"] = rg.resumen(
+	s["resumen_con_todo"] = resumenes.resumen(
 		{**a["resumen"], "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
 	)
 

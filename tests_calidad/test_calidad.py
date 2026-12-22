@@ -260,7 +260,7 @@ def test_cada_documento_de_origen_esta_conectado():
 	formulario = (APP / "public" / "js" / "documento_de_origen.js").read_text(encoding="utf-8")
 	for doctype in DOCTYPES_DE_ORIGEN:
 		assert doctype in CONTRAPARTE and doctype in DOCUMENTOS, doctype
-	for doctype in DOCTYPES_DE_ERPNEXT:
+	for doctype in DOCTYPES_DE_ERPNEXT:  # los del conector tienen su propio formulario
 		assert f'frappe.ui.form.on("{doctype}", dte_eventos)' in formulario, doctype
 
 

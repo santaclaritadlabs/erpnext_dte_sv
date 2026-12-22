@@ -122,7 +122,7 @@ flowchart TB
 <p>Invalidar el CDE cancela la «Donación recibida DTE» y su asiento del efectivo. Antes de enviar la invalidación, el ensayo de cancelación de ESP-009 incluye ese asiento: si ERPNext no lo deja cancelar (por ejemplo, el período contable está cerrado), la invalidación espera, como con la factura. Si la donación tiene una Payment Entry enlazada, el conector no la toca: la entidad decide qué hacer con el dinero.</p>
 
 <h2 id="estados">Estados</h2>
-<p>Los de siempre, sin Contingencia. Si el MH no responde, el CDE queda en Pendiente con el motivo «El MH no responde; este documento no admite contingencia» y se envía cuando vuelve el servicio (RF-136). Nunca se entrega sin sello.</p>
+<p>Los de siempre, sin Contingencia. Si el MH no responde, la situación del CDE dice «El MH no responde; este documento no admite contingencia» y el CDE se envía cuando vuelve el servicio (RF-136). Si no se llegó a enviar, queda en Pendiente; si se envió sin respuesta, en Transmitiendo, porque puede que el MH ya lo tenga, y el conector lo consulta antes de reenviarlo. Nunca se entrega sin sello.</p>
 
 <h2 id="entrega">Entrega y representación gráfica</h2>
 <p>El CDE sale por correo al donante con los archivos de ESP-007; si no tiene correo, se le entrega impreso. La representación gráfica muestra la resolución del donatario y el «Total de la donación». <strong>Maqueta:</strong> <a href="maqueta-comprobante-donacion.html">representación gráfica del CDE</a>, en carta y en ticket. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III).</p>
@@ -239,7 +239,7 @@ flowchart TB
 <tr><td class="c">Líneas</td><td>Cada tipo con sus columnas fijas; valor donado con y sin depreciación; depreciación mayor que el valor.</td></tr>
 <tr><td class="c">CDE</td><td>El ejemplo de la fundación; resolución en el primer renglón de otros documentos; pagos solo con efectivo; donante nacional y extranjero.</td></tr>
 <tr><td class="c">Asiento</td><td>Efectivo en dos formas de pago: dos débitos y un crédito; sin efectivo: sin asiento; desde Payment Entry: sin asiento; cancelar la donación cancela el asiento; forma de pago sin cuenta (DTE-CDE-06); la misma Payment Entry en dos donaciones (DTE-CDE-07) y en el reemplazo de una invalidada.</td></tr>
-<tr><td class="c">Cola</td><td>Sin respuesta del MH el CDE espera en Pendiente y nunca entra en contingencia.</td></tr>
+<tr><td class="c">Cola</td><td>Sin respuesta del MH el CDE espera en Pendiente o en Transmitiendo y nunca entra en contingencia.</td></tr>
 <tr><td class="c">Invalidación</td><td>Fila 15: motivos 1 y 2 (el 3 no se ofrece), fecha del evento, plazo, reemplazo primero.</td></tr>
 </tbody>
 </table>
