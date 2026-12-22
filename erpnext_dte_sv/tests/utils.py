@@ -435,6 +435,13 @@ class PruebaContingencia(PruebaFactura):
 		self.caer(falso, si)
 		return si
 
+	def cuenta(self, campo, tipo):
+		cuenta = frappe.db.get_value(
+			"Account", {"company": EMPRESA, "is_group": 0, "root_type": tipo, "account_type": ""}
+		)
+		frappe.db.set_value("Emisor DTE", EMPRESA, campo, cuenta)
+		return cuenta
+
 
 class PruebaCreditoFiscal(PruebaContingencia):
 	def setUp(self):
@@ -473,13 +480,6 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		for fila in asociados:
 			si.append("dte_documentos_asociados", fila)
 		return si
-
-	def cuenta(self, campo, tipo):
-		cuenta = frappe.db.get_value(
-			"Account", {"company": EMPRESA, "is_group": 0, "root_type": tipo, "account_type": ""}
-		)
-		frappe.db.set_value("Emisor DTE", EMPRESA, campo, cuenta)
-		return cuenta
 
 
 class PruebaSujetoExcluido(PruebaContingencia):
@@ -568,3 +568,60 @@ class PruebaSujetoExcluido(PruebaContingencia):
 				**kw,
 			}
 		)
+
+
+class PruebaRetencion(PruebaSujetoExcluido):
+	"""Compras de una empresa gran contribuyente a La Pluma, que no lo es: USD 1,000.00 más IVA, a 30 días."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("07")
+		self.proveedor.update(
+			{
+				"supplier_name": "La Pluma",
+				"supplier_type": "Company",
+				"tax_id": "0614-010190-101-3",
+				"dte_tipo_documento_identificacion": "36",
+				"dte_nrc": "123456-7",
+				"dte_actividad_economica": "46900",
+				"dte_sujeto_excluido": 0,
+			}
+		).save()
+		self.cuenta_iva = datos_mh()
+		self.cuenta_retenido = self.cuenta("cuenta_iva_retenido_proveedores", "Liability")
+		frappe.db.set_value("Account", self.cuenta_retenido, "account_currency", "USD")
+		self.empresa(gran_contribuyente=1)
+
+	def empresa(self, **casillas):
+		frappe.db.set_value("Emisor DTE", EMPRESA, casillas)
+
+	def impuesto(self, cuenta, **kw):
+		return {
+			"category": "Total",
+			"add_deduct_tax": "Add",
+			"charge_type": "Actual",
+			"account_head": cuenta,
+			"description": cuenta,
+			"cost_center": "_Test Cost Center - _TC",
+			**kw,
+		}
+
+	def compra(self, tipo_de_item="1", **kw):
+		hoy = bitacora.ahora_sv().date()
+		pi = super().compra(
+			tipo_de_item,
+			**{
+				"is_paid": 0,
+				"paid_amount": 0,
+				"base_paid_amount": 0,
+				"mode_of_payment": None,
+				"cash_bank_account": None,
+				"dte_documento_proveedor": "Comprobante de crédito fiscal",
+				"bill_no": "15",
+				"bill_date": hoy,
+				"taxes": [self.impuesto(self.cuenta_iva, charge_type="On Net Total", rate=13)],
+				**kw,
+			},
+		)
+		pi.items[0].rate = 10
+		return pi

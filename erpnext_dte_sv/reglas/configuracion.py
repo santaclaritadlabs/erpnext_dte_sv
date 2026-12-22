@@ -5,7 +5,15 @@ from erpnext_dte_sv.reglas import plazos
 FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
 RETENCION, SUJETO_EXCLUIDO = "07", "14"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, SUJETO_EXCLUIDO: 2, RETORNO: 1}
+VERSIONES = {
+	FACTURA: 2,
+	CREDITO_FISCAL: 4,
+	NOTA_CREDITO: 4,
+	NOTA_DEBITO: 4,
+	RETENCION: 2,
+	SUJETO_EXCLUIDO: 2,
+	RETORNO: 1,
+}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -13,6 +21,7 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	RETENCION: "Comprobante de retención electrónico",
 	SUJETO_EXCLUIDO: "Factura de sujeto excluido electrónica",
 	RETORNO: "Evento de Retorno",
 }
@@ -72,6 +81,7 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	("Purchase Invoice", COMPRA, RETENCION),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 	("Purchase Invoice", DEVOLUCION, RETORNO),
 )
@@ -212,8 +222,8 @@ NO_SE_HACE = (
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
 	),
-	((*VENTAS, *AJUSTES, SUJETO_EXCLUIDO), "Apéndice.", "apendice va vacío (null)."),
-	(AJUSTES, "Fusiones.", "fusion va vacío (null)."),
+	((*VENTAS, *AJUSTES, *COMPRAS), "Apéndice.", "apendice va vacío (null)."),
+	((*AJUSTES, RETENCION), "Fusiones.", "fusion va vacío (null)."),
 	(
 		(SUJETO_EXCLUIDO,),
 		"Compras a proveedores que venden desde el exterior (CT art. 161).",
@@ -223,6 +233,21 @@ NO_SE_HACE = (
 		(SUJETO_EXCLUIDO,),
 		"Calcular la renta que se retiene.",
 		"reteRenta lleva la que ERPNext calculó en la compra con su «Tax Withholding Category».",
+	),
+	(
+		(RETENCION,),
+		"Comprobante de retención mensual que junte varias compras.",
+		"Se emite uno por cada compra, al validarla.",
+	),
+	(
+		(RETENCION,),
+		"Nota de débito sobre un comprobante de retención.",
+		"Una retención que aumenta se documenta con otro comprobante de retención.",
+	),
+	(
+		(RETENCION,),
+		"Retenciones de IVA distintas del 1 % (código 22 del CAT-006).",
+		"La compra no da un comprobante de retención.",
 	),
 	(
 		AJUSTES,

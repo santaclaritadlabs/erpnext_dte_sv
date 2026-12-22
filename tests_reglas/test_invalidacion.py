@@ -91,13 +91,14 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "14", "18"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "07", "14", "18"}
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
+	assert ri.REGLAS["07"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["14"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["18"]["motivos"] == (ri.ERROR,)
-	tipos = ("01", "03", "05", "06", "14", "18")
-	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in tipos] == [True, True, False, True, True, False]
+	tipos = ("01", "03", "05", "06", "07", "14", "18")
+	assert [ri.lleva_reemplazo(t, ri.ERROR) for t in tipos] == [True, True, False, True, True, True, False]
 	assert ri.lleva_reemplazo("01", ri.OTRO) and not ri.lleva_reemplazo("01", ri.RESCINDIR)
 	assert ri.error_solicitud("03", ri.OTRO, "x", []) == "Elige el motivo de la invalidación."
 
@@ -142,7 +143,7 @@ def condiciones(**kw):
 		({"estado": estados.CONTINGENCIA, "invalidar_hasta": None}, None),
 		({"es_admin": False}, "Administrador DTE"),
 		({"puede_cancelar": False}, "Accounts Manager"),
-		({"tipo": "07"}, "todavía no invalida comprobantes de retención"),
+		({"tipo": "11"}, "todavía no invalida"),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
 		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),

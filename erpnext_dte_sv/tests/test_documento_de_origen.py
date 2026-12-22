@@ -68,9 +68,9 @@ class TestValoresPropuestos(PruebaDTE):
 		self.assertEqual(_propuestos(due_date=add_days(nowdate(), 30))["dte_condicion_operacion"], "2")
 
 	def test_sin_emisor_o_devolucion_sin_original_no_aplica(self):
-		self.assertEqual(_propuestos(), {"aplica": False})
+		self.assertFalse(_propuestos()["aplica"])
 		configurado()
-		self.assertEqual(_propuestos(is_return=1), {"aplica": False})
+		self.assertFalse(_propuestos(is_return=1)["aplica"])
 
 
 class TestValidarDocumento(PruebaDTE):

@@ -323,7 +323,7 @@ def salidas():
 			for c in (
 				{"es_admin": False},
 				{"puede_cancelar": False},
-				{"tipo": "07"},
+				{"tipo": "11"},
 				{"estado": estados.RECHAZADO},
 				{"estado": estados.INVALIDADO},
 				{"en_curso": "X"},

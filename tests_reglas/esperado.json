@@ -828,7 +828,7 @@
   "por_que_no": [
    "DTE-INV-01: Para invalidar necesitas el rol Administrador DTE o System Manager.",
    "DTE-INV-01: Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager.",
-   "DTE-INV-01: Esta versión del conector todavía no invalida comprobantes de retención.",
+   "DTE-INV-01: Esta versión del conector todavía no invalida facturas de exportación.",
    "DTE-INV-01: Este DTE no tiene sello del MH: no se puede invalidar.",
    "DTE-INV-01: Este DTE ya está invalidado.",
    "DTE-INV-01: Ya hay una invalidación en curso para este DTE.",

@@ -16,10 +16,21 @@ from erpnext_dte_sv.reglas.configuracion import (
 	FACTURA,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
+	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
 )
-from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
+from erpnext_dte_sv.reglas.documento import (
+	CERO,
+	CONTADO,
+	CREDITO,
+	DOS,
+	OTRO,
+	TASA_IVA,
+	TASA_RETENCION,
+	TRIBUTO_IVA,
+)
+from erpnext_dte_sv.reglas.documento import r as redondear
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
@@ -30,6 +41,7 @@ ESQUEMAS = {
 	CREDITO_FISCAL: "fe-ccf-v4.json",
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
+	RETENCION: "fe-cr-v2.json",
 	SUJETO_EXCLUIDO: "fe-fse-v2.json",
 	RETORNO: "fe-eret-v1.json",
 }
@@ -42,6 +54,7 @@ ETIQUETAS = {
 		"rutas-nc-v4.json",
 		"rutas-eret-v1.json",
 		"rutas-fse-v2.json",
+		"rutas-cr-v2.json",
 	)
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
@@ -246,6 +259,23 @@ def _revisar_totales_de_compra(documento, catalogos):
 	]
 
 
+def _revisar_retencion(documento, catalogos):
+	"""El MH comprueba que cada retención con el código 22 sea exactamente el 1 % de su base (020)."""
+	r, cuerpo = documento["resumen"], documento["cuerpoDocumento"]
+	p = [
+		(f"cuerpoDocumento.{i}.ivaRetenido", "no es el 1 % del monto sujeto a retención")
+		for i, c in enumerate(cuerpo)
+		if c["ivaRetenido"] != redondear(c["montoSujetoGrav"] * TASA_RETENCION)
+	]
+	for campo, de_la_linea in (
+		("totalSujetoRetencion", "montoSujetoGrav"),
+		("totalIvaRetenido", "ivaRetenido"),
+	):
+		if r[campo] != sum(c[de_la_linea] for c in cuerpo):
+			p.append((f"resumen.{campo}", "no es la suma de las líneas"))
+	return p
+
+
 def _revisar_pagos(documento, catalogos):
 	p = []
 	r = documento["resumen"]
@@ -305,6 +335,7 @@ REVISIONES = {
 		_revisar_totales_de_compra,
 		_revisar_pagos,
 	),
+	RETENCION: (_revisar_textos, _revisar_emisor_y_receptor, _revisar_retencion),
 	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_iva_incluido, _revisar_ajuste),
 }
 

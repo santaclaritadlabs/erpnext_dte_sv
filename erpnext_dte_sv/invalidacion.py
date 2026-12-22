@@ -294,6 +294,9 @@ def _factura_de_reemplazo(a):
 	if original.get("is_paid"):  # una compra pagada al validarla: ERPNext copia el modo de pago, no el monto
 		b.paid_amount, b.base_paid_amount = original.paid_amount, original.base_paid_amount
 	b.dte_tipo_dte = original.dte_tipo_dte
+	if original.doctype == "Purchase Invoice":  # el documento del proveedor es el mismo; ERPNext no lo copia
+		for campo in ("bill_no", "bill_date", "dte_documento_proveedor"):
+			b.set(campo, original.get(campo))
 	for fila in original.get("dte_documentos_asociados") or []:
 		b.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
 	b.insert()

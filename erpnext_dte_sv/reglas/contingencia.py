@@ -51,6 +51,13 @@ MAX_MOTIVO = 500
 # NCT 9, cuadros 4 y 5, y NCT 13.2, cuadro 7: tipos que admiten contingencia; 18 es el Evento de Retorno.
 ADMITEN = ("01", "03", "04", "05", "06", "07", "11", "14", "18")
 
+
+def admite(tipo, *, de_otro_mes=False):
+	"""de_otro_mes: un comprobante de retención con la fecha de un documento de un mes anterior. No cabe en una contingencia,
+	porque el evento solo informa lo emitido entre su inicio y su fin."""
+	return tipo in ADMITEN and not de_otro_mes
+
+
 # Estados del registro Contingencia DTE, del más grave al más leve después de Activa.
 ACTIVA = "Activa"
 ESPERANDO_INFORME = "Esperando informe técnico"
@@ -107,14 +114,15 @@ def error_contingencia_manual(tipo, motivo, hasta, ahora):
 GUARDAR, REENVIAR, CONTINGENCIA, DETENER = "guardar", "reenviar", "contingencia", "detener"
 
 
-def siguiente_paso(consulta, envios):
+def siguiente_paso(consulta, envios, *, con_contingencia=True):
 	"""Después de una consulta: «guardar» si el MH tiene el DTE (sellado o rechazado), «detener» si rechazó las
-	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia»."""
+	credenciales, «reenviar» si no lo tiene o no respondió y quedan envíos, y si no, «contingencia». Un DTE que no la admite
+	se reenvía siempre."""
 	if consulta in (estados.PROCESADO, estados.RECHAZADO):
 		return GUARDAR
 	if consulta == "Token":
 		return DETENER
-	if envios >= MAX_ENVIOS:
+	if envios >= MAX_ENVIOS and con_contingencia:
 		return CONTINGENCIA
 	return REENVIAR
 

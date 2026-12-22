@@ -20,7 +20,7 @@
 {%- set este = "este evento" if c.evento else "este documento" -%}
 {%- set rel = ("Tipo de DTE", "Código de generación del DTE", "Fecha de generación") if c.evento else ("Tipo de documento relacionado", "Número de documento relacionado", "Fecha de generación del documento relacionado") -%}
 {%- if tamano == "Carta" %}
-<div hidden id="t-cabeza"><div class="top"><div><div class="eh">{{ logo() }}<b class="n">{{ E.comercial or E.nombre }}</b></div>
+<div hidden id="t-cabeza"><div class="top"><div>{% if c.titulo_emisor %}<section class="sec"><h3>{{ c.titulo_emisor }}</h3></section>{% endif %}<div class="eh">{{ logo() }}<b class="n">{{ E.comercial or E.nombre }}</b></div>
  <dl class="kv"><dt>Nombre</dt><dd>{{ E.nombre }}</dd>
  {%- if E.comercial %}<dt>Nombre comercial</dt><dd>{{ E.comercial }}</dd>{% endif %}
  <dt>NIT</dt><dd><span class="tn nw">{{ E.nit }}</span>{% if E.nrc %}<span class="par"><span class="lbl2">NRC</span> <span class="tn nw">{{ E.nrc }}</span></span>{% endif %}</dd>
@@ -42,15 +42,15 @@
  <span><span class="lbl">{{ rotulo_tipo }}:</span> {{ c.tipo }}</span><span></span>
  <span><span class="lbl">Código de generación:</span> <span class="mono">{{ c.codigo }}</span></span><span></span>
  {% if c.numero_control %}<span><span class="lbl">Número de control:</span> <span class="mono">{{ c.numero_control }}</span></span>{% endif %}</div></div>
-<div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn"><colgroup><col style="width:30px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px">{% for _ in c.montos %}<col style="min-width:{{ "80px" if loop.last else "64px" }}">{% endfor %}{% for _ in c.extras %}<col style="min-width:66px">{% endfor %}</colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th>{% for x in c.montos %}<th>{{ x }}</th>{% endfor %}{% for x in c.extras %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody></tbody></table></section></div>
-<table hidden id="t-filas"><tbody>{% for i in c['items'] %}<tr data-n="{{ i.n }}"><td>{{ i.n }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td><span class="cod">{{ i.codigo }}</span> <span class="ds">{{ i.descripcion }}</span>{% if i.codigo_dte %}<div class="dte-linea"><span class="lbl">Código de generación del DTE:</span> <span class="mono">{{ i.codigo_dte }}</span></div>{% endif %}</td><td>{{ i.precio }}</td><td>{{ i.descuento }}</td>{% for x in i.montos %}<td>{{ x }}</td>{% endfor %}{% for x in i.extras %}<td>{{ x }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn{{ ' dr' if c.columnas }}">{% if c.columnas %}<thead><tr>{% for x in c.columnas %}<th>{{ x }}</th>{% endfor %}</tr></thead>{% else %}<colgroup><col style="width:30px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px">{% for _ in c.montos %}<col style="min-width:{{ "80px" if loop.last else "64px" }}">{% endfor %}{% for _ in c.extras %}<col style="min-width:66px">{% endfor %}</colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th>{% for x in c.montos %}<th>{{ x }}</th>{% endfor %}{% for x in c.extras %}<th>{{ x }}</th>{% endfor %}</tr></thead>{% endif %}<tbody></tbody></table></section></div>
+<table hidden id="t-filas"><tbody>{% for i in c['items'] %}<tr data-n="{{ i.n }}">{% if i.celdas %}{% for x in i.celdas %}<td{% if loop.index == 5 %} class="ds"{% endif %}>{{ x }}</td>{% endfor %}{% else %}<td>{{ i.n }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td><span class="cod">{{ i.codigo }}</span> <span class="ds">{{ i.descripcion }}</span>{% if i.codigo_dte %}<div class="dte-linea"><span class="lbl">Código de generación del DTE:</span> <span class="mono">{{ i.codigo_dte }}</span></div>{% endif %}</td><td>{{ i.precio }}</td><td>{{ i.descuento }}</td>{% for x in i.montos %}<td>{{ x }}</td>{% endfor %}{% for x in i.extras %}<td>{{ x }}</td>{% endfor %}{% endif %}</tr>{% endfor %}</tbody></table>
 <div hidden id="t-pie"><div class="bot"><section class="sec">{% if c.condicion %}<h3>Condición de la operación: {{ c.condicion }}</h3>{% endif %}
   {% if c.pagos %}<table class="pg tn"><thead><tr><th>Forma de pago</th><th>Monto</th><th>Referencia</th><th>Plazo y período</th></tr></thead>
   <tbody>{% for p in c.pagos %}<tr><td>{{ p.forma }}</td><td>{{ p.monto }}</td><td class="br">{{ p.referencia }}</td><td>{{ p.plazo }}</td></tr>{% endfor %}</tbody></table>{% endif %}
   {% if c.credito %}<p class="letras">{{ c.credito }}</p>{% endif %}<p class="letras">Valor en letras: {{ c.letras }}</p>
   <div class="qrrow">{{ qr }}<span>Consulte {{ este }} en admin.factura.gob.sv con el código QR o con el código de generación y la fecha de generación.</span></div>
   {% if regla %}<div class="regla">{% for n in range(regla) %}<span>{{ n * 10 }}</span>{% endfor %}</div>{% endif %}</section>
- <section class="sec"><h3>Resumen</h3><div class="tot tn">{% for a, b in c.resumen %}<span>{{ a }}</span><span>{{ b }}</span>{% endfor %}<span class="tp">Total a pagar</span><span class="tp">USD {{ c.total }}</span></div></section></div></div>
+ <section class="sec"><h3>Resumen</h3><div class="tot tn">{% for a, b in c.resumen %}<span>{{ a }}</span><span>{{ b }}</span>{% endfor %}<span class="tp">{{ c.rotulo_total or "Total a pagar" }}</span><span class="tp">USD {{ c.total }}</span></div></section></div></div>
 <div hidden id="t-hoja"><article class="paper">{{ leyenda() }}<div class="corta"></div><div class="pbody"></div><div class="sigue"></div><div class="foot"><span>{{ E.comercial or E.nombre }} · {{ c.numero_control or c.codigo }}</span><span class="pn"></span></div></article></div>
 <main id="carta"></main>
 <script>
@@ -92,6 +92,7 @@ for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])docu
 <main class="ticket">
  {{ leyenda() }}
  <div class="c">{{ logo() }}<b class="n">{{ E.comercial or E.nombre }}</b></div>
+ {% if c.titulo_emisor %}<div class="st">{{ c.titulo_emisor }}</div>{% endif %}
  <div><span class="l">Nombre:</span> {{ E.nombre }}</div>
  {% if E.comercial %}<div><span class="l">Nombre comercial:</span> {{ E.comercial }}</div>{% endif %}
  <div><span class="l">NIT:</span> <span class="nw">{{ E.nit }}</span></div>
@@ -112,15 +113,16 @@ for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])docu
  {%- if c.asociados %}<div class="st">Otros documentos asociados</div>{% for s in c.asociados %}{% if s.titulo %}<div class="l"><b>{{ s.titulo }}</b></div>{% endif %}{% for f in s.filas %}<div class="it">{% for x in f %}<div><span class="l">{{ s.columnas[loop.index0] }}:</span> {{ x }}</div>{% endfor %}</div>{% endfor %}{% endfor %}
  {%- elif c.admite_asociados %}<div class="r"><span>Otros documentos asociados</span><span>—</span></div>{% endif %}<div class="r"><span>Ventas por cuenta de terceros</span><span>—</span></div>{% endif %}
  <hr><div class="st">Cuerpo del documento (detalle)</div>
+ {% if c.columnas %}{% for i in c['items'] %}<div class="ti">{% for x in i.celdas %}{% if loop.index == 3 %}<div class="l">{{ c.columnas[2] }}</div><div class="mono">{{ x }}</div>{% elif loop.index > 5 %}<div class="r"><span>{{ c.columnas[loop.index0] }}</span><span>{{ x }}</span></div>{% else %}<div><span class="l">{{ c.columnas[loop.index0] }}:</span> {{ x }}</div>{% endif %}{% endfor %}</div>{% endfor %}{% else %}
  <div class="th"><div>N.º de ítem | Cantidad | Unidad de medida | Código | Descripción</div>{% if not angosto %}<div class="n5 m{{ c.montos | length }}"><span>Precio unitario</span><span>Descuento por ítem</span>{% for x in c.montos %}<span>{{ x }}</span>{% endfor %}</div>{% endif %}</div>
  {% for i in c['items'] %}<div class="ti"><div>{{ i.n }} | {{ i.cantidad }} | {{ i.unidad }} | <span class="mono">{{ i.codigo }}</span> | {{ i.descripcion }}</div>{% if i.codigo_dte %}<div class="l">Código de generación del DTE</div><div class="mono">{{ i.codigo_dte }}</div>{% endif %}
  {%- if angosto %}<div class="r"><span>Precio unitario</span><span>{{ i.precio }}</span></div><div class="r"><span>Descuento por ítem</span><span>{{ i.descuento }}</span></div>{% for x in i.montos %}<div class="r"><span>{{ c.montos[loop.index0] }}</span><span>{{ x }}</span></div>{% endfor %}
  {%- else %}<div class="n5 m{{ c.montos | length }} tn"><span>{{ i.precio }}</span><span>{{ i.descuento }}</span>{% for x in i.montos %}<span>{{ x }}</span>{% endfor %}</div>{% endif %}
- {%- for x in i.extras %}<div class="r"><span>{{ c.extras[loop.index0] }}</span><span>{{ x }}</span></div>{% endfor %}</div>{% endfor %}
+ {%- for x in i.extras %}<div class="r"><span>{{ c.extras[loop.index0] }}</span><span>{{ x }}</span></div>{% endfor %}</div>{% endfor %}{% endif %}
  <hr>{% if c.condicion %}<div class="st">Condición de la operación: {{ c.condicion }}</div>{% endif %}
  {% for p in c.pagos %}<div class="it"><div><span class="l">Forma de pago:</span> {{ p.forma }}</div><div class="r"><span>Monto</span><span>{{ p.monto }}</span></div>{% if p.referencia != '—' %}<div><span class="l">Referencia:</span> <span class="br">{{ p.referencia }}</span></div>{% endif %}{% if p.plazo != '—' %}<div><span class="l">Plazo y período:</span> {{ p.plazo }}</div>{% endif %}</div>{% endfor %}
  {% if c.credito %}<div>{{ c.credito }}</div>{% endif %}<div><span class="l">Valor en letras:</span> {{ c.letras }}</div>
- <hr><div class="st">Resumen</div><div class="tn">{% for a, b in c.resumen %}<div class="r"><span>{{ a }}</span><span>{{ b }}</span></div>{% endfor %}<div class="r t"><span>Total a pagar</span><span>USD {{ c.total }}</span></div></div>
+ <hr><div class="st">Resumen</div><div class="tn">{% for a, b in c.resumen %}<div class="r"><span>{{ a }}</span><span>{{ b }}</span></div>{% endfor %}<div class="r t"><span>{{ c.rotulo_total or "Total a pagar" }}</span><span>USD {{ c.total }}</span></div></div>
  {{ qr }}<div class="c">Consulte {{ este }} en admin.factura.gob.sv</div>
  {% if regla %}<div class="regla">{% for n in range(regla) %}<span>{{ n * 10 }}</span>{% endfor %}</div>{% endif %}
  {{ leyenda(True) }}

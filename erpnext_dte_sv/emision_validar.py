@@ -10,10 +10,17 @@ from frappe.utils import cint, get_datetime, getdate
 from erpnext_dte_sv import bitacora, datos, lectura, notas, registro, retencion
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
+from erpnext_dte_sv.reglas import cre, fse, tipos, validacion
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fse, tipos, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, NOTA_DEBITO, RETORNO, SIN_NUMERO_DE_CONTROL, titulo
+from erpnext_dte_sv.reglas.configuracion import (
+	AJUSTES,
+	NOTA_DEBITO,
+	RETENCION,
+	RETORNO,
+	SIN_NUMERO_DE_CONTROL,
+	titulo,
+)
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
@@ -44,8 +51,9 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida.
 	resumen = documento["resumen"]
-	de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
-	datos.error(rd.error_cuadre(resumen["totalPagar"], de_la_factura))
+	if inv.dte_tipo_dte != RETENCION:  # su total es lo retenido: _revisar_retencion lo compara con la compra
+		de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
+		datos.error(rd.error_cuadre(resumen["totalPagar"], de_la_factura))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -76,7 +84,7 @@ def antes_de_validar(inv):
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
 		inv,
-		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, getdate(inv.posting_date), "00:00:00"),
+		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, lectura.fecha_de_emision(inv), "00:00:00"),
 		inv.company,
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
@@ -96,6 +104,8 @@ def _revisar_operacion(inv):
 	Devuelve los avisos sobre el receptor."""
 	if inv.dte_tipo_dte in AJUSTES:
 		return []
+	if inv.dte_tipo_dte == RETENCION:
+		return _revisar_retencion(inv)
 	_revisar_pagos(inv)
 	return _revisar_compra(inv) if datos.es_compra(inv) else _revisar_cliente(inv)
 
@@ -144,6 +154,19 @@ def _revisar_compra(inv):
 		datos.fallar_con_copia(
 			inv.company, fse.FSE_03, "Falta la cuenta de renta retenida", fse.SIN_CUENTA_DE_RENTA
 		)
+	return avisos
+
+
+def _revisar_retencion(inv):
+	"""DTE-CRE-01, 02, 05 y 08: una compra a la que la empresa le retiene IVA."""
+	d = lectura.documento_del_proveedor(inv)
+	datos.error(cre.error_documento(d))
+	receptor, avisos = lectura.receptor(inv)
+	datos.error(cre.error_proveedor(receptor, inv.supplier_name))
+	datos.error(cre.error_fila(retencion.retenido_al_proveedor(inv), d["retencion"][1]))
+	datos.error(
+		cre.error_repetido(inv.supplier_name, d["numero"], registro.compra_con_el_mismo_documento(inv))
+	)
 	return avisos
 
 
@@ -197,7 +220,7 @@ def _rechazado_reutilizable(inv, ahora):
 		"tipo_dte": inv.dte_tipo_dte,
 		"establecimiento": inv.dte_establecimiento,
 		"punto_de_venta": inv.dte_punto_venta,
-		"ano": getdate(inv.posting_date).year,
+		"ano": lectura.fecha_de_emision(inv).year,
 	}
 	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
 
@@ -214,7 +237,7 @@ def al_validar(inv):
 			estado=PENDIENTE,
 			documento=inv.name,
 			facturas_anteriores=(anteriores + "\n" + inv.amended_from).strip(),
-			fecha_emision=getdate(inv.posting_date),
+			fecha_emision=lectura.fecha_de_emision(inv),
 			hora_emision=ahora.strftime("%H:%M:%S"),
 			validado_por=frappe.session.user,
 			situacion="Corrección pendiente de transmitir.",
@@ -241,6 +264,9 @@ def al_validar(inv):
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
 	registro.guardar_valor_ajustado(_original(inv) or nombre)
+	if texto := lectura.aviso_de_otro_mes(inv):
+		asunto = f"[{cre.CRE_04}] Comprobante de retención con la fecha de otro mes: {inv.name}"
+		datos.avisar(datos.administradores(), asunto, texto, DT, nombre)
 	frappe.db.after_commit.add(lambda: encolar_emision(nombre))
 
 
@@ -277,8 +303,8 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento": documento or inv.name,
 				"receptor": receptor,
 				"documento_original": _original(inv),
-				"total_pagar": rd.leer(copia)["resumen"]["totalPagar"],
-				"fecha_emision": getdate(inv.posting_date),
+				"total_pagar": rd.total(rd.leer(copia)["resumen"]),
+				"fecha_emision": lectura.fecha_de_emision(inv),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,
 				"punto_de_venta": inv.dte_punto_venta,
