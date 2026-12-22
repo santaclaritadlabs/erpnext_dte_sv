@@ -27,9 +27,11 @@ CAMPOS = (
 
 # Los documentos que no emiten DTE, por el campo de ERPNext que los marca. Una devolución de esta lista tampoco pasa por
 # las revisiones de una nota (ESP-010, «Devoluciones que no emiten DTE»).
-# El cierre de caja junta ventas o devoluciones que ya emitieron cada una su DTE.
+# El cierre de caja junta ventas o devoluciones que ya emitieron cada una su DTE; la devolución de «Corregir venta de caja
+# cerrada» deshace una venta que el MH nunca aceptó.
 CONSOLIDADA = "is_consolidated"
-SIN_DTE = (CONSOLIDADA,)
+CORRECCION_NO_ACEPTADA = "dte_correccion_no_aceptada"
+SIN_DTE = (CONSOLIDADA, CORRECCION_NO_ACEPTADA)
 # El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo.
 AJUSTE = {
 	(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO,

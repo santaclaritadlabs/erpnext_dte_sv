@@ -470,8 +470,8 @@ def msg_cont_06(codigo, numero, motivo):
 	return (
 		f"DTE-CONT-06: El MH rechazó en el lote el DTE {numero or codigo} emitido en contingencia: {motivo}. No se "
 		"corrige con el mismo código. Cancele y corrija la factura, que crea un DTE nuevo, y avise al cliente. Si la caja "
-		"de esa venta ya cerró: cancele el cierre de caja, cancele y corrija la factura, valide la corregida y cierre la "
-		"caja de nuevo. Revise el ajuste contable, que hace la propia cancelación."
+		"de esa venta ya cerró, el cierre no se rehace: el encargado la corrige en un turno abierto con «Corregir venta de "
+		"caja cerrada». Revise el ajuste contable, que hace la propia cancelación."
 	)
 
 

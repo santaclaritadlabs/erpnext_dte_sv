@@ -15,10 +15,11 @@ from erpnext_dte_sv import (
 	contingencia,
 	datos,
 	transmision,
+	turnos,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
-from erpnext_dte_sv.emision_validar import crear, desde_copia, identificacion_de_muestra
+from erpnext_dte_sv.emision_validar import avisar_cambio_de_mes, crear, desde_copia, identificacion_de_muestra
 from erpnext_dte_sv.registro import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -130,6 +131,8 @@ def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 	if avisar_a and anterior != codigo:
 		asunto = f"[{codigo}] DTE {nombre}"
 		datos.avisar(avisar_a, asunto, texto, DT, nombre)
+		if codigo == factura.FUERA_DE_TOLERANCIA:
+			turnos.avisar_no_aceptada(nombre, codigo, rechazada=False)
 
 
 def emitir(nombre):
@@ -401,6 +404,7 @@ def _corregida_vencida(nombre, inv, dte):
 	)
 	nuevo = crear(inv, ahora_sv(), copia=dte.documento_validado)
 	escribir(nombre, dte_nuevo=nuevo)
+	avisar_cambio_de_mes(inv, nuevo)
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False
 	)
@@ -481,45 +485,3 @@ def revisar_pendientes():
 			frappe.db.commit()
 			continue
 		encolar_emision(d.name)
-
-
-# --- Cierre de caja ---
-
-
-def revisar_cierre_de_caja(doc, method=None):
-	"""DTE-CAJA-05: al validar el cierre, ninguna venta con el DTE rechazado o fuera de fecha; aviso si alguna espera."""
-	if not datos.emisor_activo(doc.company):
-		return
-	ventas = [("POS Invoice", r.pos_invoice) for r in doc.get("pos_invoices") or [] if r.get("pos_invoice")]
-	ventas += [
-		("Sales Invoice", r.sales_invoice) for r in doc.get("sales_invoices") or [] if r.get("sales_invoice")
-	]
-	bloquean, esperan = [], []
-	for tipo, venta in ventas:
-		dte = frappe.db.get_value(
-			DT,
-			{"documento_tipo": tipo, "documento": venta},
-			["estado", "motivo_espera", "descripcion_msg"],
-			as_dict=True,
-			order_by="creation desc",
-		)
-		if not dte:
-			continue
-		enlace = f'<a href="/app/{frappe.scrub(tipo).replace("_", "-")}/{venta}">{venta}</a>'
-		efecto = factura.en_el_cierre_de_caja(dte.estado, dte.motivo_espera)
-		if efecto == factura.BLOQUEA_EL_CIERRE and dte.estado == RECHAZADO:
-			bloquean.append(
-				f"{enlace} (Rechazado: {frappe.utils.escape_html(dte.descripcion_msg or 'ver el DTE')})"
-			)
-		elif efecto == factura.BLOQUEA_EL_CIERRE:
-			bloquean.append(f"{enlace} (Pendiente, fuera de fecha)")
-		elif efecto == factura.ESPERA_AL_MH:
-			esperan.append(enlace)
-	if bloquean:
-		frappe.throw(factura.msg_caja_05(bloquean), title="Cierre de caja")
-	if esperan:
-		datos.aviso(
-			f"Estas ventas todavía esperan la respuesta del MH (algunas pueden estar en contingencia, con el DTE ya "
-			f"entregado sin sello): {', '.join(esperan)}. Se resolverán solas; si alguna termina rechazada, habrá que cancelar "
-			"el cierre para corregirla."
-		)
