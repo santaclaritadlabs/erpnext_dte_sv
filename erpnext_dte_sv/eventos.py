@@ -3,10 +3,10 @@
 import frappe
 from frappe import _dict
 from frappe.model.rename_doc import rename_doc
-from frappe.utils import cint, escape_html, get_link_to_form, getdate
+from frappe.utils import cint, getdate
 
 from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, reemplazo, retencion
-from erpnext_dte_sv.reglas import asociados, clientes, factura, fex, formatos
+from erpnext_dte_sv.reglas import asociados, factura, fex, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -57,76 +57,6 @@ def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=F
 		)
 
 
-def validar_cliente(doc, method=None):
-	_proponer_tipo_de_documento(doc)
-	datos.error(formatos.error_nrc(doc.get("dte_nrc")))
-	datos.error(fex.error_actividad_del_cliente(doc.get("dte_actividad_texto")))
-	datos.error(
-		formatos.error_documento_identificacion(doc.get("dte_tipo_documento_identificacion"), doc.tax_id)
-	)
-	if doc.tax_id and doc.has_value_changed("tax_id"):
-		tipo = doc.get("dte_tipo_documento_identificacion")
-		datos.aviso(
-			clientes.aviso_duplicado(
-				tipo, escape_html(doc.tax_id), _clientes_con_el_documento(doc.name, tipo, doc.tax_id)
-			)
-		)
-
-
-def _proponer_tipo_de_documento(doc):
-	"""Al crear el cliente sin tipo de documento, y al cambiar su tipo de persona o su NRC si el tipo que tiene era el
-	propuesto: uno que eligió una persona no se cambia."""
-	campo, en_el_salvador = "dte_tipo_documento_identificacion", datos.cliente_en_el_salvador(doc)
-	propuesto = formatos.tipo_de_documento(
-		doc.customer_type, doc.get("dte_nrc"), en_el_salvador=en_el_salvador
-	)
-	antes = doc.get_doc_before_save()
-	if not antes:
-		doc.set(campo, doc.get(campo) or propuesto)
-		return
-	anterior = formatos.tipo_de_documento(
-		antes.customer_type, antes.get("dte_nrc"), en_el_salvador=en_el_salvador
-	)
-	if propuesto != anterior and doc.get(campo) == antes.get(campo) == anterior:
-		# Con el número que ya tiene, el tipo nuevo puede no ser válido: entonces se queda el anterior, con su advertencia.
-		if not formatos.error_documento_identificacion(propuesto, doc.tax_id):
-			doc.set(campo, propuesto)
-
-
-@frappe.whitelist()
-def documento_del_cliente(cliente):
-	"""Para el formulario del cliente, sin guardar: el tipo de documento que se propone y la advertencia del elegido."""
-	doc = frappe.get_doc(frappe.parse_json(cliente))
-	frappe.has_permission(
-		"Customer", "create" if doc.is_new() else "read", None if doc.is_new() else doc.name, throw=True
-	)
-	p = datos.persona(doc)
-	return {
-		"propuesto": formatos.tipo_de_documento(
-			p["tipo_de_persona"], p["nrc"], en_el_salvador=p["en_el_salvador"]
-		),
-		"advertencia": formatos.aviso_tipo_de_documento(p),
-		"pide_actividad": conf.EXPORTACION in tipos_configurados() and not p["en_el_salvador"],
-	}
-
-
-def _clientes_con_el_documento(cliente, tipo, numero):
-	"""[(enlace al cliente, deshabilitado)] de los demás clientes, de cualquier empresa, con ese documento."""
-	documento = clientes.documento_comparable(tipo, numero)
-	# La base de datos descarta los demás sin leerlos; la regla decide según el tipo de documento de cada uno.
-	candidatos = frappe.db.sql(
-		"""select name, customer_name, disabled, tax_id, dte_tipo_documento_identificacion as tipo from `tabCustomer`
-		where replace(replace(tax_id, '-', ''), ' ', '') = %s and name != %s order by disabled, name""",
-		(documento.replace("-", ""), cliente),
-		as_dict=True,
-	)
-	return [
-		(get_link_to_form("Customer", c.name, escape_html(c.customer_name)), c.disabled)
-		for c in candidatos
-		if clientes.documento_comparable(c.tipo, c.tax_id) == documento
-	]
-
-
 def validar_direccion(doc, method=None):
 	"""Al elegir el distrito se completan municipio y departamento; una combinación incorrecta se rechaza."""
 	if doc.get("dte_distrito"):
@@ -150,24 +80,6 @@ def validar_direccion(doc, method=None):
 
 def proponer_tipo_de_item(doc, method=None):
 	doc.dte_tipo_item = conf.tipo_de_item_propuesto(doc.get("dte_tipo_item"), doc.is_stock_item)
-
-
-@frappe.whitelist()
-def tipos_configurados():
-	"""Tipos de DTE de venta que emite algún emisor activo del sitio: los que se ofrecen como tipo habitual del cliente. Vacío,
-	el cliente no muestra la sección del MH. Sin permiso propio: lo lee quien edita un cliente y solo devuelve códigos
-	de tipo de DTE."""
-	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
-	return frappe.get_all(
-		"Tipo DTE Emisor",
-		filters={
-			"parenttype": "Emisor DTE",
-			"parent": ["in", activos],
-			"tipo_documento": ["in", conf.VENTAS],
-		},
-		pluck="tipo_documento",
-		distinct=True,
-	)
 
 
 @frappe.whitelist()
@@ -301,7 +213,7 @@ def _exportacion(doc, habilitados):
 				"habilitados": habilitados,
 				"lineas": lineas,
 				"en_el_salvador": not doc.customer
-				or datos.cliente_en_el_salvador(frappe.get_cached_doc("Customer", doc.customer)),
+				or datos.direccion_en_el_salvador(frappe.get_cached_doc("Customer", doc.customer)),
 			}
 		),
 		"tipo_de_regimen": tipo_de_regimen

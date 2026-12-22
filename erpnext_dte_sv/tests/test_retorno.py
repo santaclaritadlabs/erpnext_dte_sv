@@ -19,8 +19,9 @@ from erpnext_dte_sv import (
 	notas,
 	regularizacion,
 )
-from erpnext_dte_sv.eventos import tipos_configurados, valores_propuestos
+from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.patches import retornar_hasta
+from erpnext_dte_sv.personas import tipos_configurados
 from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, SI, SOLICITUD, PruebaContingencia, avisos, factura
 

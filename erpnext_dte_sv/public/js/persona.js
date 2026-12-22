@@ -1,0 +1,45 @@
+// Lo que comparten los formularios del cliente y del proveedor. El servidor propone (erpnext_dte_sv.personas).
+frappe.provide("erpnext_dte_sv");
+
+// Muestra la sección del MH solo si alguna empresa del sitio emite un tipo de DTE que use esos datos.
+erpnext_dte_sv.tipos_de_la_persona = async function (frm) {
+	const tipos = await frappe.xcall("erpnext_dte_sv.personas.tipos_configurados", { doctype: frm.doctype });
+	frm.toggle_display("dte_seccion", tipos.length > 0);
+	return tipos;
+};
+
+// Los valores que propone el servidor y la advertencia del tipo de documento, que no impide guardar.
+erpnext_dte_sv.proponer_en_la_persona = async function (frm) {
+	const documento = "dte_tipo_documento_identificacion";
+	if (!frm.fields_dict[documento]) return;
+	const r = await frappe.xcall("erpnext_dte_sv.personas.propuestas", { doc: frm.doc });
+	const anteriores = frm.__dte_propuestos || {};
+	frm.__dte_propuestos = r.propuestos;
+	frm.__dte_pregunta = r.pregunta;
+	frm.doc.__dte_pide_actividad = r.pide_actividad;
+	frm.refresh_field("dte_actividad_texto");
+	const cambios = {};
+	for (const [campo, propuesto] of Object.entries(r.propuestos)) {
+		const anterior = anteriores[campo];
+		// Se propone en un registro nuevo y cuando cambia la propuesta, solo si nadie eligió otro valor a mano.
+		const sin_tocar = !frm.doc[campo] || frm.doc[campo] === anterior;
+		const cambio = anterior === undefined ? frm.is_new() : anterior !== propuesto;
+		if (propuesto !== null && cambio && sin_tocar && (frm.doc[campo] || 0) !== propuesto) cambios[campo] = propuesto;
+	}
+	// Cada campo que cambia vuelve a pasar por aquí, con las demás propuestas y la advertencia al día.
+	if (Object.keys(cambios).length) return frm.set_value(cambios);
+	const ayuda = frm.doctype === "Supplier"
+		? __("El número va en el campo de identificación fiscal (Tax ID) del proveedor.")
+		: __("El número va en el campo de identificación fiscal (Tax ID) del cliente.");
+	frm.set_df_property(documento, "description",
+		r.advertencia ? `<span class="text-warning">${r.advertencia}</span>` : ayuda);
+};
+
+erpnext_dte_sv.eventos_de_la_persona = {
+	refresh(frm) {
+		delete frm.__dte_propuestos; // el formulario se reutiliza entre registros
+		erpnext_dte_sv.proponer_en_la_persona(frm);
+	},
+	dte_nrc: (frm) => erpnext_dte_sv.proponer_en_la_persona(frm),
+	dte_tipo_documento_identificacion: (frm) => erpnext_dte_sv.proponer_en_la_persona(frm),
+};
