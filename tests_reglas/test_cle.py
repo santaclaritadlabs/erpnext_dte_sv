@@ -432,6 +432,10 @@ def test_la_factura_de_la_comision_relaciona_la_liquidacion(armar):
 	assert {i["numeroDocumento"] for i in propia["cuerpoDocumento"]} == {None}
 
 
+def test_las_observaciones_no_pasan_del_maximo():
+	assert len(liquidacion(observaciones="a" * 3001)["resumen"]["observaciones"]) == 3000
+
+
 # --- Representación gráfica ---
 
 

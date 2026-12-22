@@ -62,13 +62,13 @@ def renglon(d):
 	comprobante solo lleva en el resumen."""
 	resumen = d["documento"]["resumen"]
 	tipo = documento.tipo(d["documento"])
-	signo = -1 if _resta(tipo, invalidado=d["invalidado"]) else 1
+	resta = _resta(tipo, invalidado=d["invalidado"])
 
 	def con_signo(monto):
-		return r(monto) * signo + CERO  # sumar cero quita el «-0»
+		return -r(monto) if resta else r(monto)
 
 	def venta(clase):
-		return resumen.get(f"total{clase}", CERO) - resumen.get(f"descu{clase}", CERO)
+		return resumen[f"total{clase}"] - resumen.get(f"descu{clase}", CERO)
 
 	# La factura y su retorno llevan el IVA dentro de la venta; el crédito fiscal y sus notas, aparte.
 	incluido = resumen.get("totalIva") or CERO
@@ -101,7 +101,7 @@ def renglon(d):
 
 def saldo(renglones):
 	"""Lo que suman los renglones, con su IVA y su percepción. Puede ser negativo; el comprobante no."""
-	return sum((l[campo] for l in renglones for campo in (*MONTOS, "ivaItem", "ivaPerci")), CERO)
+	return sum(l[campo] for l in renglones for campo in (*MONTOS, "ivaItem", "ivaPerci"))
 
 
 def calcular(renglones):
@@ -109,7 +109,7 @@ def calcular(renglones):
 	cuando los documentos que restan pasan a los que suman (campos 129 y 138)."""
 
 	def suma(campo):
-		return sum((l[campo] for l in renglones), CERO)
+		return sum(l[campo] for l in renglones)
 
 	operaciones = max(CERO, sum(suma(campo) for campo in MONTOS))
 	codigos = {codigo for l in renglones for codigo in l["tributos"] or []}
