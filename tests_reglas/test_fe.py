@@ -139,6 +139,13 @@ def test_calcular_reparte_el_descuento_de_la_factura():
 	assert r["porcentajeDescuento"] == D("10.00")
 
 
+def test_un_descuento_de_un_centavo_entre_dos_mitades():
+	"""Cada mitad redondea a un centavo: la segunda solo toma lo que queda, y nada sale negativo."""
+	_, r = calcular([l("0.50", tasa=0, no_sujeta=1), l("0.50", tasa=0)], descuento=D("0.01"))
+	assert (r["descuNoSuj"], r["descuExenta"], r["descuGravada"]) == (D("0.01"), 0, 0)
+	assert r["subTotal"] == D("0.99")
+
+
 def test_calcular_descuento_sin_iva_se_lleva_a_precio_con_iva():
 	_, r = calcular([l(100, tasa=13)], False, descuento=D("10"), descuento_con_iva=False)
 	assert r["descuGravada"] == D("11.30")

@@ -122,7 +122,8 @@ def validar(cert, empresa, nit_empresa, contrasena, ahora):
 			f"{nit_empresa or 'vacío'}. Carga el certificado de esta empresa.",
 		)
 	privada = llave(cert)
-	if not hmac.compare_digest(hashlib.sha512((contrasena or "").encode()).hexdigest(), cert.clave):
+	resumen = hashlib.sha512((contrasena or "").encode()).hexdigest()
+	if not hmac.compare_digest(resumen.encode(), cert.clave.encode()):
 		raise ErrorDeCertificado(CERT_04, MSG_CERT_04)
 	if not cert.activo or cert.dado_de_baja:
 		raise ErrorDeCertificado(CERT_05, MSG_CERT_05_BAJA)

@@ -94,6 +94,13 @@ def test_linea_exenta_no_lleva_tributos():
 	assert r["tributos"] is None and r["ivaPerci"] == 0 and r["montoTotalOperacion"] == D("50.00")
 
 
+def test_un_articulo_gratis_no_lleva_el_tributo():
+	d = documento_ccf(lineas=[l(**SILLAS), l(0, cantidad=1, precio=0)])
+	assert [c["tributos"] for c in d["cuerpoDocumento"]] == [["20"], None]
+	assert d["resumen"]["tributos"][0]["valor"] == D("26.00")
+	assert validacion.revisar(rd.compacto(d), CATALOGOS) == []
+
+
 @pytest.mark.parametrize("sobre_el_total", [True, False])
 @pytest.mark.parametrize("iva_incluido", [True, False])
 def test_el_total_cuadra_con_erpnext(iva_incluido, sobre_el_total):
