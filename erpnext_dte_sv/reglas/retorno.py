@@ -91,14 +91,14 @@ def calcular(d):
 	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
 	ERPNext; original: el JSON del DTE que se retorna: una exportación va a tasa cero, con su seguro y su flete;
 	agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); con_renta, en cada línea de
-	una compra: si se le retuvo renta; previas: ver notas.ajustar_ventas; y quedan: por_acreditar sin contar este retorno, None si no se
+	una compra: si se le retuvo renta; previas: ver notas.ajustar_totales; y quedan: por_acreditar sin contar este retorno, None si no se
 	revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
 	tipo = documento.tipo(d["original"])
 	ventas = fex.a_tasa_cero if tipo == EXPORTACION else documento.calcular
 	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
 	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
-	notas.ajustar_ventas(cuerpo, resumen, d, con_iva=True)
+	notas.ajustar_totales(cuerpo, resumen, d)
 	resumen["montoTotalOperacion"] += sum(cargos.values())
 	for campo, total in cargos.items():
 		resumen[CARGOS[campo]] = total
