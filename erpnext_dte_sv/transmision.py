@@ -190,8 +190,8 @@ def plazos_de_invalidacion(empresa, documento, procesado):
 		return {}
 	tipo, fec_emi = ident["tipoDte"], datetime.date.fromisoformat(ident["fecEmi"])
 	if tipo in EN_DIAS_HABILES:
-		ultimo = asuetos.ultimo_dia(empresa, procesado.date(), asuetos.del_emisor(empresa))
-		evento, transmitir, invalidar = ri.plazos_en_dias_habiles(fec_emi, ultimo)
+		transmitir = invalidar = asuetos.vencimiento(empresa, procesado.date(), asuetos.del_emisor(empresa))
+		evento = fec_emi  # el evento lleva la fecha del DTE
 	else:
 		evento, transmitir, invalidar = ri.plazos(
 			tipo, fec_emi, procesado, documento["emisor"].get("codActividad")

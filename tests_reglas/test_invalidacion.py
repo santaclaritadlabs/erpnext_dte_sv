@@ -81,15 +81,6 @@ def test_plazos_de_medicamentos():
 	assert set(ri.MEDICAMENTOS) == {"21001", "21008", "46482", "46484", "46491", "47721"}
 
 
-def test_plazos_del_credito_fiscal():
-	"""El evento lleva la fecha del DTE y se transmite hasta el décimo día hábil del mes siguiente al del sello."""
-	assert ri.plazos_en_dias_habiles(d(2027, 1, 28), d(2027, 2, 12)) == (
-		d(2027, 1, 28),
-		dt(2027, 2, 12, 23, 59, 59),
-		dt(2027, 2, 12, 23, 59, 59),
-	)
-
-
 def test_momento_del_evento():
 	emision, despues = dt(2026, 12, 20, 9, 30), dt(2026, 12, 22, 8, 0)
 	assert ri.momento_del_evento("01", emision, despues) == despues

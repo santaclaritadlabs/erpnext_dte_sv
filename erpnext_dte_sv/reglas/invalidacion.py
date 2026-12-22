@@ -97,13 +97,6 @@ def momento_del_evento(tipo, emision, ahora):
 	return emision if tipo in EN_DIAS_HABILES and ahora.date() != emision.date() else ahora
 
 
-def plazos_en_dias_habiles(fec_emi, ultimo_dia):
-	"""Lo mismo que plazos(), para los tipos de EN_DIAS_HABILES. ultimo_dia: el décimo día hábil del mes siguiente al
-	del sello (reglas/plazos.limite)."""
-	hasta = datetime.datetime.combine(ultimo_dia, FIN_DEL_DIA)
-	return fec_emi, hasta, hasta
-
-
 def plazos(tipo, fec_emi, sello, actividad):
 	"""(fecha del evento hasta, transmitir hasta, invalidar hasta) de un DTE del tipo dado, según REGLAS: en la factura,
 	tres meses desde la emisión para la fecha del evento; tres meses (dos años con actividad de medicamentos) desde el
