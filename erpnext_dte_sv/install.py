@@ -310,6 +310,15 @@ def campos_de_documento(dt):
 						"nota o un retorno sea de otro mes.",
 					},
 					{
+						"fieldname": "dte_entrega_pendiente",
+						"fieldtype": "Check",
+						"label": "El inventario sale al cancelar la factura que reemplaza",
+						"read_only": 1,
+						"depends_on": "dte_entrega_pendiente",
+						"description": "Los bienes ya salieron con la factura que esta reemplaza. Al cancelarla, el conector crea la "
+						"entrega de esta.",
+					},
+					{
 						"fieldname": "dte_corrige_a",
 						"fieldtype": "Link",
 						"label": "Corrige a",
@@ -337,6 +346,45 @@ def campos_de_documento(dt):
 	}
 
 
+def campos_del_reemplazo():
+	"""Lo que la factura de reemplazo de una invalidación guarda hasta que se cancela la que reemplaza, y lo que muestran
+	su entrega y el cierre de su caja. Solo se ven cuando tienen valor."""
+
+	def campo(fieldname, label, fieldtype="Data", **kw):
+		return {
+			"fieldname": fieldname,
+			"fieldtype": fieldtype,
+			"label": label,
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": fieldname,
+			**kw,
+		}
+
+	de_la_linea = [
+		campo("dte_orden_original", "Orden de venta original", "Link", options="Sales Order"),
+		campo("dte_fila_orden_original", "Fila de la orden original"),
+		campo("dte_entrega_original", "Entrega original", "Link", options="Delivery Note"),
+		campo("dte_fila_entrega_original", "Fila de la entrega original"),
+	]
+	return {
+		**{f"{dt} Item": de_la_linea for dt in ("Sales Invoice", "POS Invoice")},
+		"Delivery Note": [
+			campo(
+				"dte_entrega_de_reemplazo_de",
+				"Entrega de reemplazo de",
+				"Link",
+				options="Sales Invoice",
+				description="Repite la salida de inventario de la factura que esta reemplazó. Los bienes ya habían salido: no "
+				"lleva nota de remisión.",
+			)
+		],
+		"POS Closing Entry": [
+			campo("dte_fuera_del_cierre", "Ventas fuera de este cierre", "Small Text", insert_after="user")
+		],
+	}
+
+
 def after_install():
 	if not frappe.db.exists("Role", ROL):
 		frappe.get_doc({"doctype": "Role", "role_name": ROL, "desk_access": 1}).insert(
@@ -351,6 +399,7 @@ def after_migrate():
 	for dt in DOCTYPES_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
 	personas_del_cliente()
+	create_custom_fields(campos_del_reemplazo())
 	anotar_version()
 
 
@@ -377,6 +426,7 @@ def _campos_de_la_app():
 	todos = {
 		**campos_de_erpnext(),
 		**{dt: c for d in DOCTYPES_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
+		**campos_del_reemplazo(),
 	}
 	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 
