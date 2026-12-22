@@ -321,9 +321,14 @@ flowchart TB
 <li>Registra A-1 con el dato corregido y la misma serie, y también la consolida. El teléfono sale otra vez.</li>
 </ol>
 <p>Si algo falla, no queda nada: ni devolución, ni venta, ni movimiento de inventario. Todo lo demás es igual que en los otros casos: A dice «Corregida por», A-1 dice «Corrige a», dentro de las 24 horas A-1 conserva el código de generación, el número y la fecha de A, y después lleva un DTE nuevo, el de A queda Descartado con su «DTE nuevo» y sale el aviso DTE-CAJA-07 si cambió el mes.</p>
-<p><strong>La caja.</strong> El cierre del turno solo toma ventas sin consolidar, así que no cuenta la devolución ni A-1. Las dos suman $0 y el dinero nunca salió de la gaveta: lo esperado coincide con lo contado. Para que quien audita las encuentre, el cierre las muestra en «Fuera de este cierre»: «Corrección de POS-0042: devolución POS-0057 por −$800.00 y venta POS-0058 por $800.00, consolidadas al corregir.»</p>
+<p><strong>La caja.</strong> El cierre del turno solo toma ventas sin consolidar, así que no cuenta la devolución ni A-1. Las dos suman $0 y el dinero nunca salió de la gaveta: lo esperado coincide con lo contado. Para que quien audita las encuentre, el cierre las muestra en «Ventas fuera de este cierre»: «Corrección de POS-0042: devolución POS-0057 por -$800.00 y venta POS-0058 por $800.00, consolidadas al corregir.»</p>
 <p><strong>Si el MH tampoco acepta A-1</strong>, el botón aparece en A-1, porque ya está consolidada, y se corrige de la misma forma en un turno abierto.</p>
-<p><strong>Si después se invalida A-1</strong>, ERPNext no deja cancelarla mientras esté consolidada. El conector cancela primero esa consolidación, que es solo de A-1, y luego A-1. No hace falta tocar ningún cierre de caja.</p>
+<p><strong>Si después se invalida A-1</strong>, ERPNext no deja cancelarla mientras esté consolidada. El conector deshace primero esa consolidación, sin tocar ningún cierre validado:</p>
+<ul>
+<li><strong>Sin reemplazo y con el turno abierto:</strong> deshace también la de la devolución. El cierre la toma y espera $800 menos, que es lo que se reembolsó al cliente.</li>
+<li><strong>Sin reemplazo y con el turno cerrado:</strong> cancela solo A-1. El reembolso no aparece en ningún cierre de caja, así que el dinero debe salir de otra cuenta o registrarse aparte.</li>
+<li><strong>Con factura de reemplazo</strong> (motivos 1 y 3): el reemplazo B se crea en el turno de A-1, mientras siga abierto, y puede llevar la misma serie. Cuando el MH confirma la invalidación, se cancela A-1 y B se consolida en su lugar. Si la caja se cierra antes, el cierre no toma B: «Fuera de este cierre: POS-0060, $800.00, reemplaza a POS-0058, que se consolidó al corregirla; se consolida cuando el MH confirme la invalidación.» Si B vale menos que A-1, la diferencia reembolsada tampoco aparece en el cierre.</li>
+</ul>
 <p>Se hace igual con todos los artículos en ese modo, no solo con los que tienen lote o serie, para que haya un solo camino. En modo «Sales Invoice» no cambia nada: ahí la devolución regresa al inventario de inmediato.</p>
 <p><strong>Por qué no en dos pasos</strong> (la devolución en un turno y la venta corregida en el siguiente). También funciona en ERPNext, pero:</p>
 <ul>
@@ -339,7 +344,8 @@ flowchart TB
 <tr><td>Cerrar ese turno, que tenía otra venta de $20</td><td>El cierre toma solo la otra venta y espera $20.</td></tr>
 <tr><td>Un error después de registrar todo</td><td>No queda la devolución, ni A-1, ni el movimiento de inventario.</td></tr>
 <tr><td>El MH rechaza A-1</td><td>El botón aparece en A-1 y la segunda corrección conserva el código de generación.</td></tr>
-<tr><td>Deshacer A-1, con el turno abierto y ya cerrado</td><td>Se cancelan su consolidación y A-1. El cierre del turno sigue validado.</td></tr>
+<tr><td>Invalidar A-1 sin reemplazo</td><td>Con el turno abierto, el cierre espera −$20. Con el turno cerrado, A-1 se cancela y el cierre sigue validado.</td></tr>
+<tr><td>Invalidar A-1 con reemplazo, antes y después de cerrar la caja</td><td>B lleva la misma serie y queda consolidada; los cierres cuadran.</td></tr>
 <tr><td>El cliente devuelve A-1 en la caja</td><td>Se registra como cualquier devolución y entra en el cierre con su reembolso.</td></tr>
 <tr><td>Permisos</td><td>Basta el encargado con sus roles de tienda y «Stock User», que ERPNext pide para lotes y series.</td></tr>
 </tbody>
@@ -352,7 +358,7 @@ flowchart TB
 <li>El botón no puede corregirla, ni ahora ni en otro turno: la venta ya tiene una devolución, o el sitio cambió de modo de caja desde esa venta.</li>
 </ol>
 <p>Una venta que se corrige de la forma normal no lleva la marca, y su devolución se bloquea: con la caja abierta, la venta se cancela y se corrige; con la caja cerrada, se usa el botón. Si solo falta un turno abierto o el permiso del encargado, tampoco lleva la marca, porque el botón la corrige después. Ejemplo: el MH rechaza la venta de una tetera de una caja cerrada; su devolución a mano no se valida («Corrige primero la factura») y el botón sí la corrige.</p>
-<p>Al validar la devolución, el conector recuerda el segundo paso: «Esta devolución no se envía al MH, porque el MH no aceptó la venta POS-0042. Falta registrar la venta con los datos correctos, que llevará un DTE nuevo.»</p>
+<p>Al validar la devolución, el conector recuerda el segundo paso: «Esta devolución no se envía al MH, porque el MH no aceptó la venta POS-0042. Falta registrar la venta con los datos correctos, que llevará un DTE nuevo. Si es de un artículo con lote o serie, regístrala después de cerrar esta caja.» La última frase vale en modo «POS Invoice», donde lo devuelto a mano regresa al inventario al cerrar.</p>
 <p><strong>Qué figura de ERPNext se usa y qué hay que configurar</strong>. La devolución de caja ya existe en ERPNext: es una Sales Invoice o una POS Invoice con «Is Return» y «Return Against» = A. No hay que crear cuentas, ni marcar casillas en el perfil de caja (POS Profile) o en POS Settings:</p>
 <ul>
 <li>La devolución usa las cuentas de A, al revés: efectivo, ingreso por ventas y costo de ventas.</li>
