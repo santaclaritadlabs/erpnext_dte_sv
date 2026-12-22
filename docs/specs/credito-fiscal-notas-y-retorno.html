@@ -136,7 +136,7 @@ flowchart TB
 <tr><td>Precios de las líneas</td><td>Con IVA incluido; el IVA de cada línea va en <code>ivaItem</code>.</td><td>Sin IVA: <code>ventaGravada</code> es el monto neto, y cada línea gravada lleva <code>tributos: ["20"]</code>.</td></tr>
 <tr><td>IVA</td><td>En <code>totalIva</code>.</td><td>En <code>resumen.tributos</code>, una entrada con código 20, «Impuesto al Valor Agregado 13%», y el 13 % de la venta gravada menos su descuento.</td></tr>
 <tr><td>Retención y percepción</td><td>Retención del 1 % (ESP-007).</td><td>Retención del 1 % igual que la factura, y percepción del 1 % cuando aplica (ver <a href="#ccfe-calculo">Cálculo</a>).</td></tr>
-<tr><td>Condición y pagos</td><td colspan="2">Iguales en los dos: contado, crédito u otro, con las reglas de pagos verificadas en ESP-007.</td></tr>
+<tr><td>Condición y pagos</td><td colspan="2">Iguales en los dos: contado, crédito u otro, con las reglas de pagos verificadas en ESP-007. <span id="ccfe-credito">En un CCFE a crédito se espera una observación</span>: la forma de pago va null y el monto en 0.00, como piden las reglas 5 del campo 160 y 6 del campo 161 (Normativa v2.0, Anexo IV), y el ambiente de pruebas del MH lo sella con el código 002 y «resumen.pagos.montoPago Forma de pago difiere del Total a Pagar» (22/12/2026). El DTE queda Procesado, con su sello: según el Manual Tecnológico v2.0 (4.2), las observaciones detallan inconvenientes de algunos campos, «lo que no afecta directamente a la recepción del DTE». El conector guarda la observación con la respuesta y no hace falta corregir nada.</td></tr>
 </tbody>
 </table>
 
