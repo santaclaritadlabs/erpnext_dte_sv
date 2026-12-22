@@ -13,6 +13,8 @@ dependencies = [
     # "frappe~=16.0.0"
     # AWS KMS (protección adicional). Google, Oracle y OpenBao usan bibliotecas que Frappe ya instala.
     "boto3~=1.40",
+    # Valida cada DTE contra el esquema del MH. Frappe 16.68 dejó de instalarla.
+    "jsonschema~=4.0",
 ]
 
 [build-system]
