@@ -11,6 +11,7 @@
   "customer_name",
   "contact_email",
   "columna_liquidacion",
+  "mes_anterior",
   "posting_date",
   "periodo",
   "dte_condicion_operacion",
@@ -84,13 +85,20 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "mes_anterior",
+   "fieldtype": "Check",
+   "label": "Liquidar el mes anterior",
+   "depends_on": "eval:doc.__dte_mes_anterior || doc.mes_anterior",
+   "description": "Quedaron documentos del mes pasado sin liquidar. La liquidación lleva la fecha del último día de ese mes; se puede hasta el décimo día hábil de este mes."
+  },
+  {
    "fieldname": "posting_date",
    "fieldtype": "Date",
    "label": "Fecha",
    "read_only": 1,
    "no_copy": 1,
    "in_list_view": 1,
-   "description": "La del día en que se valida."
+   "description": "La del día en que se valida o, si se liquida el mes anterior, la de su último día."
   },
   {
    "fieldname": "periodo",
