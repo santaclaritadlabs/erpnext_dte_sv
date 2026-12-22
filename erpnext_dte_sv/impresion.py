@@ -13,9 +13,9 @@ import frappe
 from markupsafe import Markup, escape
 
 import erpnext_dte_sv
-from erpnext_dte_sv import bitacora, contingencia, datos
+from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
-from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
+from erpnext_dte_sv.reglas import archivo, autenticacion, fe, plazos, respuesta
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
@@ -153,7 +153,8 @@ def valores(empresa=None):
 				(f"Tributo {rd.TRIBUTO_IVA} · IVA {rd.TASA_IVA} %", "incluido en el precio de la FE"),
 				(
 					"Retención de IVA 1 %",
-					f"desde una base de USD {rd.UMBRAL_RETENCION} sin IVA (agente de retención)",
+					f"desde una base de USD {rd.UMBRAL_RETENCION} sin IVA, si retiene el cliente: gran contribuyente y la empresa no, o "
+					"agente de retención designado por el MH",
 				),
 			],
 		),
@@ -216,7 +217,7 @@ def valores(empresa=None):
 		),
 	]
 	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
-	grupos.append(("Invalidación", _invalidacion()))
+	grupos.append(("Invalidación", _invalidacion(empresa)))
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]
 	otra = otra_app_controla_la_impresion()
 	if otra:
@@ -337,7 +338,7 @@ def _contingencia(espera):
 	]
 
 
-def _invalidacion():
+def _invalidacion(empresa):
 	"""ESP-009, «Valores del MH a la vista»: la tabla de plazos por tipo y los valores fijos, de reglas/invalidacion."""
 	motivos = frappe.get_all("Motivo de invalidacion MH", fields=["codigo", "nombre"], order_by="codigo")
 	filas = [
@@ -349,13 +350,19 @@ def _invalidacion():
 			f"Plazos del tipo {tipo}",
 			f"motivos {', '.join(map(str, r['motivos']))}; fecha del evento hasta {r['meses_evento']} meses después "
 			f"de la emisión; transmisión hasta {r['meses_transmitir']} meses después del sello, a las "
-			f"{ri.FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si la actividad del emisor en el DTE es "
+			f"{plazos.FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si la actividad del emisor en el DTE es "
 			f"{', '.join(ri.MEDICAMENTOS)}",
 		)
 		for tipo, r in ri.REGLAS.items()
 	]
 	return [
 		*filas,
+		(
+			"Plazos en días hábiles",
+			f"tipos {', '.join(plazos.EN_DIAS_HABILES)}: hasta el día hábil número {plazos.DIAS_HABILES} del mes siguiente al "
+			f"del sello, a las {plazos.FIN_DEL_DIA:%H:%M:%S}",
+		),
+		("Lista de asuetos del MH", plazos.texto_de_la_lista(empresa and asuetos.del_emisor(empresa))),
 		(
 			"Después de una contingencia",
 			f"{_horas(ri.PLAZO_CONTINGENCIA)} h desde su fin para las que esperaron por ella",

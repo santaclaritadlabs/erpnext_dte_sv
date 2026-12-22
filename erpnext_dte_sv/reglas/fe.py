@@ -111,10 +111,10 @@ def error_receptor(total, receptor_, cliente):
 	)
 
 
-def error_agente_sin_documento(agente, receptor_, cliente):
-	if not agente or identificado(receptor_):
+def error_retencion_sin_documento(retiene, receptor_, cliente):
+	if not retiene or identificado(receptor_):
 		return None
 	return (
-		f"DTE-FE-06: El cliente {cliente} está marcado como agente de retención de IVA, pero no tiene NIT ni DUI. "
+		f"DTE-FE-06: El cliente {cliente} le retiene el 1 % de IVA a esta empresa, pero no tiene NIT ni DUI. "
 		"Complétalo en el cliente."
 	)

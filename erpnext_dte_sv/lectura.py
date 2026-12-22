@@ -111,7 +111,6 @@ def receptor(inv):
 			"dte_tipo_documento_identificacion",
 			"dte_nrc",
 			"dte_actividad_economica",
-			"dte_agente_retencion",
 		],
 		as_dict=True,
 	)
@@ -131,7 +130,19 @@ def receptor(inv):
 			"telefono": telefono,
 			"correo": inv.get("contact_email"),
 		}
-	), bool(c.dte_agente_retencion)
+	), cliente_retiene(inv)
+
+
+def cliente_retiene(inv):
+	"""Si el cliente le retiene el 1 % de IVA a la empresa, por las casillas de los dos (ESP-010, «Quién retiene»)."""
+	cliente = frappe.db.get_value(
+		"Customer", inv.customer, ["dte_gran_contribuyente", "dte_agente_designado"], as_dict=True
+	)
+	return bool(cliente) and rd.cliente_retiene(
+		emisor_gran_contribuyente=frappe.db.get_value("Emisor DTE", inv.company, "gran_contribuyente"),
+		gran_contribuyente=cliente.dte_gran_contribuyente,
+		agente_designado=cliente.dte_agente_designado,
+	)
 
 
 def es_iva(cuenta):
@@ -263,7 +274,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	)
 	if error:
 		frappe.throw(error, FaltaDato)
-	(rec, avisos), agente = receptor(inv)
+	(rec, avisos), retiene = receptor(inv)
 	return {
 		"identificacion": identificacion,
 		"emisor": emisor(empresa, establecimiento, punto_de_venta),
@@ -273,7 +284,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		"descuento": D(inv.base_discount_amount),
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
-		"agente_retencion": agente,
+		"agente_retencion": retiene,
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),

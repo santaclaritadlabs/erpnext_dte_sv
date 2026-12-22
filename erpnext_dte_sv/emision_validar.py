@@ -76,10 +76,10 @@ def antes_de_validar(inv):
 		)
 	)
 	# El receptor se revisa antes que el formato: su mensaje dice qué falta en el cliente (DTE-FE-01, DTE-FE-06).
-	(receptor, _), agente = lectura.receptor(inv)
+	(receptor, _), retiene = lectura.receptor(inv)
 	retenido = sum(-lectura.D(t.base_tax_amount) for t in inv.taxes if retencion.es_fila_de_retencion(t))
 	datos.error(fe.error_receptor(lectura.total_factura(inv) + retenido, receptor, inv.customer_name))
-	datos.error(fe.error_agente_sin_documento(agente, receptor, inv.customer_name))
+	datos.error(fe.error_retencion_sin_documento(retiene, receptor, inv.customer_name))
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	documento, contenido, avisos = armar(
 		inv,

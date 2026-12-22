@@ -19,7 +19,7 @@ from erpnext_dte_sv.registro import (
 	RECHAZADO,
 	escribir,
 )
-from erpnext_dte_sv.reglas import acciones
+from erpnext_dte_sv.reglas import acciones, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
@@ -138,7 +138,7 @@ def datos_del_cuadro(nombre):
 			zip(("nombre", "tipo", "numero"), _responsable(dte.empresa, frappe.session.user), strict=True)
 		),
 		"fecha_evento": ahora,
-		"periodo": ri.periodo(ahora),
+		"periodo": plazos.periodo(ahora),
 		"con_reemplazo": [str(m) for m in ri.CON_REEMPLAZO],
 		"tipo_dui": TIPO_DUI,
 		"confirmacion": ri.confirmacion(dte.numero_control, dte.documento),

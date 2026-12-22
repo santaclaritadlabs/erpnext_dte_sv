@@ -386,7 +386,7 @@ class TestAlValidar(PruebaFactura):
 			"Customer",
 			"_Test Customer",
 			{
-				"dte_agente_retencion": 1,
+				"dte_gran_contribuyente": 1,
 				"tax_id": "06140101901011",
 				"dte_tipo_documento_identificacion": "36",
 			},
@@ -399,7 +399,7 @@ class TestAlValidar(PruebaFactura):
 			self.assertEqual(rd.r(rd.Decimal(str(fila[0].tax_amount))), rd.Decimal("-1.00"))
 			self.assertEqual(si.grand_total, 112)
 		finally:
-			frappe.db.set_value("Customer", "_Test Customer", "dte_agente_retencion", 0)
+			frappe.db.set_value("Customer", "_Test Customer", "dte_gran_contribuyente", 0)
 
 	def test_formato_del_mh_muestra_los_valores_fijos(self):
 		html = impresion.formato_mh_html(EMPRESA)

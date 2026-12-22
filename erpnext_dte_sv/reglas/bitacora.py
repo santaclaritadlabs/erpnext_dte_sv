@@ -44,6 +44,7 @@ TIPOS = frozenset(
 		"Cambio de «Hasta»",
 		"Prórroga registrada",
 		"Informe técnico confirmado",
+		"Plazo de invalidación recalculado",
 		"Invalidación solicitada",
 		"Invalidación en espera",
 		"Envío de invalidación",
