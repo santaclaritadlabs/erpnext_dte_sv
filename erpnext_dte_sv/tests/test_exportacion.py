@@ -127,9 +127,10 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		self.assertIn(si.dte_nota, mensaje(cm))
 
 	def test_lo_que_falta_se_dice_al_validar(self):
-		sin_recinto = self.de_bienes()
-		sin_recinto.dte_recinto_fiscal = None
-		self.assertIn("DTE-FEX-04", self.error_al_validar(sin_recinto))
+		for campo in ("dte_recinto_fiscal", "incoterm"):
+			incompleta = self.de_bienes()
+			incompleta.set(campo, None)
+			self.assertIn("DTE-FEX-04", self.error_al_validar(incompleta))
 		con_iva = self.de_bienes()
 		con_iva.append("taxes", self.fila_de_iva(13))
 		self.assertIn("DTE-FEX-02", self.error_al_validar(con_iva))

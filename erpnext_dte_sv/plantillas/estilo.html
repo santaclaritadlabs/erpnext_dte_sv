@@ -20,7 +20,7 @@ body{color:#16181b;font-family:"IBM Plex Sans",sans-serif;--acc:{{ color }}}
 .kv dt{color:#4d5259}.kv dd{margin:0}
 .dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
 .dte h2{margin:0;background:var(--acc);color:#fff;font-size:12.7px;font-weight:600;padding:5px 10px;line-height:1.25}
-.dte h2 span{display:block;font-size:14.5px;font-weight:700}
+.dte h2 span{display:block;font-size:16px;font-weight:700}
 .dte .in{padding:6px 10px;display:grid;gap:3px}
 .dte .mono{font-size:12px}
 .dte-linea{width:0;white-space:nowrap}.dte-linea .mono{word-break:normal}
@@ -43,7 +43,8 @@ table.densa th,table.densa td{padding-left:3px;padding-right:3px}
 .tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
 .tot span:nth-child(even){text-align:right;white-space:nowrap}
 .tot .tp{font-size:17px;font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
-.letras{margin:3px 0 0;font-weight:500}
+.letras{margin:5px 0 0;font-weight:500}
+{% if c.incoterm %}{# solo en la FEXE: con un transporte, cabe en una hoja #}.dte h2 span{font-size:14.5px}.letras{margin-top:3px}{% endif %}
 table.pg{width:100%;border-collapse:collapse;margin-top:3px}
 table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
 table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}

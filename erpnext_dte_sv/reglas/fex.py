@@ -122,7 +122,7 @@ def armar(d):
 	regimen (sus códigos), incoterm (el término de ERPNext) y transportes."""
 	cuerpo, resumen = calcular(d)
 	tipo, bienes = tipo_de_exportacion(d["lineas"]), con_bienes(d["lineas"])
-	if bienes and d.get("incoterm"):
+	if bienes:
 		resumen["codIncoterms"], resumen["descIncoterms"] = INCOTERMS[d["incoterm"]]
 	aduana = {
 		"tipoItemExpor": tipo,
@@ -202,8 +202,7 @@ def error_cliente(v):
 	datos = v["receptor"]
 	faltan = [fila for fila in DATOS_DEL_CLIENTE if not datos[fila[0]]]
 	if faltan:
-		nombres = [nombre for _, nombre, _, _ in faltan]
-		lista = " y ".join(filter(None, (", ".join(nombres[:-1]), nombres[-1])))
+		lista = documento.enumerar([nombre for _, nombre, _, _ in faltan])
 		donde = " y en ".join(dict.fromkeys(lugar for *_, lugar in faltan))
 		return (
 			f"DTE-FEX-01: Para emitir una factura de exportación a {v['cliente']} {'faltan' if len(faltan) > 1 else 'falta'} "
@@ -260,15 +259,20 @@ def error_mezcla(lineas):
 def _error_de_aduana(e):
 	faltan = [
 		nombre
-		for campo, nombre in (("recinto", "el recinto fiscal"), ("regimen", "el régimen de exportación"))
+		for campo, nombre in (
+			("recinto", "el recinto fiscal"),
+			("regimen", "el régimen de exportación"),
+			("incoterm", "el Incoterm"),
+		)
 		if not e[campo]
 	]
 	if faltan:
 		return (
 			f"DTE-FEX-04: A esta factura de exportación de bienes le {'faltan' if len(faltan) > 1 else 'falta'} "
-			f"{' y '.join(faltan)}. Llena los dos campos con los datos de la declaración de mercancías."
+			f"{documento.enumerar(faltan)}. El recinto y el régimen están en la declaración de mercancías; el Incoterm es el "
+			"término de entrega que acordaste con el cliente."
 		)
-	if e["incoterm"] and e["incoterm"] not in INCOTERMS:
+	if e["incoterm"] not in INCOTERMS:
 		return msg_json_01(
 			f"El Incoterm {e['incoterm']} no está en el catálogo del MH. Usa uno de estos: {', '.join(INCOTERMS)}."
 		)
