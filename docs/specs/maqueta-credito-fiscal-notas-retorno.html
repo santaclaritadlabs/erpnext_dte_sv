@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta de representación gráfica: crédito fiscal, notas y retorno</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-regular.woff2) format("woff2");font-weight:400}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-medium.woff2) format("woff2");font-weight:500}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-semibold.woff2) format("woff2");font-weight:600}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-500.woff2) format("woff2");font-weight:500 700}
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e3,#1b1c1e);--ink:light-dark(#1d1f22,#e8e6e1);--mut:light-dark(#5d6168,#a3a7ad);--acc:#2f3338}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600}
+h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
+.intro{max-width:72ch;color:var(--mut);margin:0 0 20px}
+.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl legend{float:left;margin-right:8px;font-weight:500;min-width:9em}
+.ctl label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:22px;cursor:pointer;background:light-dark(#fff,#26282b)}
+.ctl input{accent-color:var(--acc);width:18px;height:18px}
+.sw{width:14px;height:14px;border-radius:50%;display:inline-block}
+:focus-visible{outline:2px solid #0b62d6;outline-offset:2px}
+.scroll{overflow-x:auto;padding-bottom:12px}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0;max-width:72ch}
+.bw .paper,.bw .ticket{filter:grayscale(1) contrast(1.15)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}.nw{white-space:nowrap}.br{overflow-wrap:anywhere}.rc .full{grid-column:1/-1}.tot span:nth-child(even),.ticket .r>span:last-child{white-space:nowrap}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
+
+/* Hoja carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 1 mm = 3.78 px. 9.5 pt = 12.7 px */
+#carta{display:flex;flex-direction:column;gap:24px;--m:38px;--fs:1}
+.paper{width:816px;height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:var(--m);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(12.7px*var(--fs));line-height:1.3;display:flex;flex-direction:column;gap:8px}
+.paper .prueba{font-size:calc(17px*var(--fs));padding:5px}
+.pbody{flex:1;min-height:0;overflow:visible;display:flex;flex-direction:column;gap:8px}
+.top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 18px "IBM Plex Sans";letter-spacing:.5px}
+.eh b.n{font-size:calc(18px*var(--fs));line-height:1.15;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:0}
+.par{white-space:nowrap;margin-left:14px}.lbl2{color:#4d5259}
+.kv dt{color:#4d5259}.kv dd{margin:0}
+.dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
+.dte h2{margin:0;background:var(--acc);color:#fff;font-size:calc(12.7px*var(--fs));font-weight:600;padding:5px 10px;line-height:1.25}
+.dte h2 span{display:block;font-size:calc(16px*var(--fs));font-weight:700}
+.dte .in{padding:6px 10px;display:grid;gap:3px}
+.lbl{color:#4d5259;font-weight:500}
+.sec{border-top:1px solid #cfd2d6;padding-top:5px}
+.sec h3{margin:0 0 3px;font-size:calc(13.3px*var(--fs));font-weight:700;color:var(--acc)}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
+.rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
+.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#4d5259}
+.bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right;white-space:nowrap}
+.tot .tp{font-size:calc(17px*var(--fs));font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
+.letras{margin:5px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:3px}
+table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
+table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
+.qrrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px;color:#4d5259}
+.paper .qr{width:96px;height:96px}
+.sh{display:grid;grid-template-columns:1fr auto;gap:2px 16px;border:2px solid var(--acc);border-radius:9px;padding:6px 10px}
+.sh .n{font-weight:700;font-size:calc(14px*var(--fs))}
+.sigue{text-align:right;font-weight:600;color:#4d5259;min-height:1.3em}
+.foot{border-top:1px solid #cfd2d6;padding-top:5px;display:flex;justify-content:space-between;gap:16px;color:#4d5259}
+
+/* Ticket: papel de 80 mm (302 px); el ancho imprimible (72 mm por omisión) va centrado. 8 pt ≈ 10.7 px */
+.ticket{--w:272px;--fs:1;--qr:132px;--fin:38px;width:302px;margin:0 auto;background:#fff;color:#000;padding:14px calc((302px - var(--w))/2) var(--fin);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(11.5px*var(--fs));line-height:1.35}
+.ticket .prueba{font-size:calc(17px*var(--fs));padding:5px;margin:0 0 8px;line-height:1.2}
+.ticket .prueba.fin{margin:10px 0 0}
+.ticket .c{text-align:center}
+.ticket .logo{width:40px;height:40px;font-size:15px;margin:0 auto 4px;border-radius:8px}
+.ticket b.n{font-size:calc(15px*var(--fs));line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right;white-space:nowrap}
+.ticket .h{border:1.5px solid #000;text-align:center;font-weight:600;padding:4px 6px;margin:0 0 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:calc(14px*var(--fs))}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:calc(11px*var(--fs))}
+.ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:var(--qr);height:var(--qr);margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
+.ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
+.ticket .ih{font-weight:600}
+.ajustes select{min-height:44px;font:inherit;padding:0 10px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:8px;background:light-dark(#fff,#26282b);color:inherit}
+.ajustes .campo{display:inline-flex;flex-direction:column;gap:2px;margin:0 14px 8px 0;font-size:14px}
+.crit{max-width:900px}
+.crit li{margin-bottom:6px}
+@media(max-width:600px){.ctl legend{float:none;width:100%}}
+h4.sub{font-size:inherit;font-weight:600;margin:6px 0 2px}
+</style>
+</head>
+<body>
+<div class="band">
+<p class="intro"><a href="credito-fiscal-notas-y-retorno.html#ccfe-rg">← ESP-010 · Crédito fiscal, notas y retorno</a></p>
+<h1>Representación gráfica del crédito fiscal, las notas y el retorno</h1>
+<p class="intro">Maqueta aprobada; es la referencia para programar. Usa el mismo diseño de la Factura (ESP-007): un solo diseño en dos tamaños, carta y ticket de 80 mm, armado desde el JSON firmado y la respuesta del MH. Lo que cambia por tipo son los campos: los del Anexo II de la NCT para el CCFE, la NCE y la NDE, y los del Anexo III para el Evento de Retorno, revisados en las imágenes de las páginas 48 a 101. Elija un ejemplo para ver cada uno.</p>
+
+<div class="ctl">
+<fieldset id="casos"><legend>Ejemplo</legend></fieldset>
+<fieldset><legend>Impresión</legend><label for="bn"><input type="checkbox" id="bn"> Ver en blanco y negro</label></fieldset>
+</div>
+<p class="note" id="explica"></p>
+
+<div id="vista">
+<h2 class="vista">Carta</h2>
+<p class="note" id="paginas"></p>
+<div class="scroll"><div id="carta" aria-label="Representación gráfica en carta"></div></div>
+<h2 class="vista">Ticket de 80 mm</h2>
+<p class="note">Para los puntos de venta con impresora térmica, con los mismos campos, nombres y orden que la carta.</p>
+<div class="scroll"><article class="ticket" id="ticket" aria-label="Representación gráfica en ticket de 80 mm"></article></div>
+<p class="note">El QR de la maqueta es un dibujo; el real lleva la dirección de consulta pública del MH con el ambiente, el código de generación y la fecha, como en la Factura.</p>
+</div>
+</div>
+
+<div class="band crit">
+<h2>Qué cambia frente a la Factura</h2>
+<ul>
+<li><strong>CCFE.</strong> El receptor se identifica con NIT (campo 40), NRC, actividad económica y dirección, todos A. Las líneas van sin IVA. El resumen muestra el tributo «Impuesto al Valor Agregado 13%» con su valor (campos 137 y 138, B; el código del tributo, campo 136, es C y no se muestra), el «Sub total» (139, A), y el «IVA percibido» (141) y el «IVA retenido» (142) solo cuando el CCFE los trae (B). Documentos relacionados, documentos asociados y ventas por cuenta de terceros son secciones B/D: con un guion si no hay.</li>
+<li><strong>NCE y NDE.</strong> «Documentos relacionados» es A: tipo, número (el código de generación del CCFE) y fecha de generación. El receptor lleva tipo y número de documento (A), NRC (B), actividad y dirección (A). El NRC del emisor es B. Por línea aparecen el «IVA retenido», el «IVA percibido» y el «IVA 13 %» solo si traen monto (campos 99 a 101, B); como el MH exige 0.00 en el IVA de la línea, ese casi nunca aparece. El número del documento relacionado de cada línea (campo 80) es C y no se repite: ya está arriba. El resumen no tiene «Sub total» ni descuentos globales (campos 139 y 130 a 132 no aplican a las notas), y trae «Total IVA percibido», «Total IVA retenido» y «Total IVA 13 %» solo con monto (143, 145 y 146, B). No hay pagos.</li>
+<li><strong>Evento de Retorno.</strong> No tiene número de control, y el emisor solo trae NIT y nombre (A). El recuadro dice «Evento» con «Tipo de evento: Evento de Retorno», «Fecha del evento» y «Hora del evento». «Documentos relacionados» (la factura) es A. Cada línea lleva el «Código de generación del DTE» al que se aplica (campo 67, A) y «Compras a sujetos excluidos» (80, A, en 0.00 sobre una factura). El resumen trae «Total compras a sujetos excluidos» y «Total cargos/abonos que no afectan la base imponible» aunque valgan 0.00 (92 y 95, A). No hay condición de la operación ni pagos. El sello de recepción es A, como en los DTE.</li>
+<li>Igual que en la Factura: un campo A sin dato va con un guion y un campo B solo aparece con dato. Los valores de catálogo se muestran solo con su nombre, sin el código del MH, porque el Anexo II y el Anexo III marcan los códigos con C (opcionales) y las descripciones con A o B (por ejemplo, «Impuesto al Valor Agregado 13%» y no «20 · Impuesto al Valor Agregado 13%»); la leyenda de prueba va arriba en el ambiente de pruebas; el QR y el valor en letras (C) se muestran porque ayudan a quien lee.</li>
+</ul>
+</div>
+
+<script>
+{
+const EMISOR={n:"Muebles del Pacífico",rs:"Muebles del Pacífico, S.A. de C.V.",ini:"MP",nit:"0614-150394-102-7",nrc:"123456-7",act:"Venta al por mayor de muebles",dir:"Calle El Mirador y 87 Av. Norte, local 4. Distrito SAN SALVADOR, municipio SAN SALVADOR CENTRO, departamento SAN SALVADOR",tel:"2555-0100",correo:"facturacion@example.com"};
+const SOL={nombre:"Distribuidora El Sol, S.A. de C.V.",tdoc:"NIT",ndoc:"0614-010190-101-3",nrc:"98765-4",act:"Venta al por menor de muebles",correo:"compras@example.com",tel:"2222-0000",dir:"Boulevard Los Próceres 1200. Distrito ANTIGUO CUSCATLÁN, municipio LA LIBERTAD ESTE, departamento LA LIBERTAD"};
+const CCF_SOL={tipo:"Comprobante de crédito fiscal",nc:"DTE-03-M001P001-000000000000210",cg:"6D1E2F3A-4B5C-4D6E-8F70-819203A4B5C6",fecha:"04/01/2027"};
+const TIPOS={"03":"Comprobante de crédito fiscal","05":"Nota de crédito","06":"Nota de débito","18":"Evento de Retorno"};
+// Línea: [n.º, cantidad, unidad, código, descripción, precio, descuento, no sujetas, exentas, gravadas, extras por línea {IVA retenido, ...}, código del DTE (retorno)]
+const CASOS=[
+ {id:"ccfe",t:"03",nom:"CCFE a un gran contribuyente, a crédito",
+  exp:"10 sillas a $20.00 más IVA a Distribuidora El Sol, que es gran contribuyente, de una empresa que no lo es: aparecen el tributo IVA 13 % y el IVA retenido (B). Ventas gravadas 200.00, IVA 26.00, monto total 226.00, retención 2.00, total a pagar 224.00 (PMH-37). En «Otros documentos asociados» va la orden de compra del cliente en la subtabla de documentos del emisor y del receptor (campos 59 y 60, B), escrita en la tabla «Documentos asociados» de la factura; la subtabla de servicios médicos no aparece porque no hay filas. Documentos relacionados y ventas por cuenta de terceros van con guion (B/D).",
+  prueba:false,est:"M001 · P001",cg:CCF_SOL.cg,nc:CCF_SOL.nc,sello:"7F3E9A2C4B1D6E8F0A2B4C6D8E0F1A3B5C7D9E1F",fecha:"04/01/2027",hora:"10:15:42",ver:"4",
+  rec:SOL,rel:null,aso:{docs:[["Receptor","OC-2027-015","Orden de compra de 10 sillas de oficina giratorias"]]},
+  items:[[1,"10","Unidad","SIL-OF1","Silla de oficina giratoria","20.00","0.00","0.00","0.00","200.00"]],
+  cond:"A crédito",pagos:[["—","0.00","—","30 días"]],credito:"A crédito: USD 224.00 a 30 días",
+  res:[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","0.00"],["Total de operaciones gravadas","200.00"],["Suma de operaciones","200.00"],["Total de descuentos (informativo, ya restados)","0.00"],["Sub total","200.00"],["Impuesto al Valor Agregado 13%","26.00"],["Monto total de la operación","226.00"],["IVA retenido","−2.00"]],
+  pagar:"224.00",letras:"DOSCIENTOS VEINTICUATRO 00/100 USD"},
+ {id:"perc",t:"03",nom:"CCFE de un gran contribuyente: percepción",
+  exp:"La empresa emisora es gran contribuyente y el cliente no: el CCFE de $200.00 lleva percepción del 1 % (campo 141, B) y no lleva retención. Total a pagar 228.00 (PMH-37). Venta de contado con transferencia.",
+  prueba:false,est:"M001 · P001",cg:"1A2B3C4D-5E6F-4A7B-8C9D-0E1F2A3B4C5D",nc:"DTE-03-M001P001-000000000000211",sello:"0A1B2C3D4E5F60718293A4B5C6D7E8F901234567",fecha:"05/01/2027",hora:"09:02:11",ver:"4",
+  rec:{nombre:"Comercial Los Ángeles, S.A. de C.V.",ndoc:"0614-220305-103-9",tdoc:"NIT",nrc:"55443-2",act:"Venta al por menor de muebles",correo:null,tel:null,dir:"Final avenida Las Palmeras 15. Distrito SANTA TECLA, municipio LA LIBERTAD SUR, departamento LA LIBERTAD"},rel:null,
+  items:[[1,"10","Unidad","SIL-OF1","Silla de oficina giratoria","20.00","0.00","0.00","0.00","200.00"]],
+  cond:"Contado",pagos:[["Transferencia-Depósito Bancario","228.00","Transferencia 0098231","—"]],
+  res:[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","0.00"],["Total de operaciones gravadas","200.00"],["Suma de operaciones","200.00"],["Total de descuentos (informativo, ya restados)","0.00"],["Sub total","200.00"],["Impuesto al Valor Agregado 13%","26.00"],["Monto total de la operación","226.00"],["IVA percibido","+2.00"]],
+  pagar:"228.00",letras:"DOSCIENTOS VEINTIOCHO 00/100 USD"},
+ {id:"nce",t:"05",nom:"NCE: devolución de 2 sillas",
+  exp:"El 08/01 Distribuidora El Sol devuelve 2 de las 10 sillas del primer ejemplo. La NCE relaciona el CCFE (A) y, como el CCFE llevó retención, aplica el 1 % a su venta gravada (D8): IVA retenido 0.40 en la línea y en el resumen (B). El IVA va solo en el tributo; el «IVA 13 %» de la línea y del resumen vale 0.00 y no aparece.",
+  prueba:false,est:"M001 · P001",cg:"2B3C4D5E-6F70-4819-A2B3-C4D5E6F70819",nc:"DTE-05-M001P001-000000000000212",sello:"9E8D7C6B5A4938271605F4E3D2C1B0A998877665",fecha:"08/01/2027",hora:"14:30:05",ver:"4",
+  rec:SOL,rel:[CCF_SOL],
+  items:[[1,"2","Unidad","SIL-OF1","Silla de oficina giratoria (devolución)","20.00","0.00","0.00","0.00","40.00",{"IVA retenido":"0.40"}]],
+  cond:"A crédito",pagos:null,
+  res:[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","0.00"],["Total de operaciones gravadas","40.00"],["Suma de operaciones","40.00"],["Total de descuentos (informativo, ya restados)","0.00"],["Impuesto al Valor Agregado 13%","5.20"],["Monto total de la operación","45.20"],["Total IVA retenido","−0.40"]],
+  pagar:"44.80",letras:"CUARENTA Y CUATRO 80/100 USD"},
+ {id:"nde",t:"06",nom:"NDE: recargo por pago atrasado",
+  exp:"Distribuidora El Sol pagó el CCFE con atraso y el contrato fija un recargo del 2 % sobre lo que debía: 2 % de $224.00 = $4.48 más IVA. La NDE relaciona el CCFE (A) y lleva una sola línea de servicio, sin repetir las sillas. Como el CCFE llevó retención, la NDE retiene el 1 %: 0.04. Ambiente de pruebas: lleva la leyenda.",
+  prueba:true,est:"M001 · P001",cg:"3C4D5E6F-7081-492A-B3C4-D5E6F7081920",nc:"DTE-06-M001P001-000000000000213",sello:"5A4B3C2D1E0F9A8B7C6D5E4F3A2B1C0D9E8F7A6B",fecha:"15/02/2027",hora:"08:45:30",ver:"4",
+  rec:SOL,rel:[CCF_SOL],
+  items:[[1,"1","Otra","REC-ATR","Recargo por pago atrasado, 2 % sobre USD 224.00","4.48","0.00","0.00","0.00","4.48",{"IVA retenido":"0.04"}]],
+  cond:"A crédito",pagos:null,
+  res:[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","0.00"],["Total de operaciones gravadas","4.48"],["Suma de operaciones","4.48"],["Total de descuentos (informativo, ya restados)","0.00"],["Impuesto al Valor Agregado 13%","0.58"],["Monto total de la operación","5.06"],["Total IVA retenido","−0.04"]],
+  pagar:"5.02",letras:"CINCO 02/100 USD"},
+ {id:"er",t:"18",nom:"Evento de Retorno sobre una factura",
+  exp:"María Elena Rivas compró 2 sillas a $22.60 con IVA incluido en una factura (FE) y devuelve una. El retorno no tiene número de control ni dirección del emisor; relaciona la factura (A) y cada línea lleva el código de generación de esa factura (A). «Compras a sujetos excluidos» y «Total cargos/abonos…» van aunque valgan 0.00 (A).",
+  prueba:false,est:"M001 · P001",cg:"4D5E6F70-8192-4A3B-C4D5-E6F708192A3B",nc:null,sello:"C3B2A1908F7E6D5C4B3A29180F7E6D5C4B3A2918",fecha:"12/01/2027",hora:"11:05:17",ver:"1",
+  rec:{nombre:"María Elena Rivas Castillo",tdoc:"DUI",ndoc:"01234567-0",correo:"maria.rivas@example.com"},
+  rel:[{tipo:"Factura",cg:"8A9B0C1D-2E3F-4A5B-9C6D-7E8F9A0B1C2D",fecha:"10/01/2027"}],
+  items:[[1,"1","Unidad","SIL-OF1","Silla de oficina giratoria","22.60","0.00","0.00","0.00","22.60",{"Compras a sujetos excluidos":"0.00"},"8A9B0C1D-2E3F-4A5B-9C6D-7E8F9A0B1C2D"]],
+  res:[["Total de operaciones no sujetas","0.00"],["Total de operaciones exentas","0.00"],["Total de operaciones gravadas","22.60"],["Total compras a sujetos excluidos","0.00"],["Suma de operaciones","22.60"],["Total cargos/abonos que no afectan la base imponible","0.00"],["Monto total de la operación","22.60"],["IVA 13% (informativo, incluido en ventas gravadas)","2.60"]],
+  pagar:"22.60",letras:"VEINTIDÓS 60/100 USD"}
+];
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+let q="";const fin=(x,y)=>{q+=`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`};
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const inF=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inF&&rnd()>.52)q+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+fin(0,0);fin(18,0);fin(0,18);
+const QR='<svg class="qr" viewBox="-4 -4 33 33" shape-rendering="crispEdges" role="img" aria-label="Código QR de consulta pública"><rect x="-4" y="-4" width="33" height="33" fill="#fff"/>'+q+'</svg>';
+const LEY="DOCUMENTO DE PRUEBA, SIN VALOR LEGAL";
+const esER=c=>c.t==="18";
+const IDENT=c=>esER(c)
+ ?[["Fecha del evento",c.fecha],["Hora del evento",c.hora],["Modelo de facturación","Modelo Facturación previo"],["Tipo de transmisión","Transmisión normal"],["Tipo de moneda","USD"],["Versión",c.ver]]
+ :[["Fecha de generación",c.fecha],["Hora de generación",c.hora],["Modelo de facturación","Modelo Facturación previo"],["Tipo de transmisión","Transmisión normal"],["Tipo de moneda","USD"],["Versión",c.ver]];
+const nw=x=>`<span class="nw">${x}</span>`;
+// Receptor por tipo: CCFE con NIT (campo 40); notas con tipo y número de documento; retorno con tipo, número, nombre y correo
+const recCampos=(c)=>{const r=c.rec;
+ if(esER(c))return[["Nombre",r.nombre],["Tipo de documento de identificación",r.tdoc||"—"],["Número de documento de identificación",nw(r.ndoc||"—")],r.correo&&["Correo electrónico",`<span class="br">${r.correo}</span>`,1]].filter(Boolean);
+ const id=c.t==="03"?[["NIT",nw(r.ndoc)]]:[["Tipo de documento de identificación",r.tdoc],["Número de documento de identificación",nw(r.ndoc)]];
+ return[["Nombre",r.nombre],...id,r.nrc&&["NRC",nw(r.nrc)],["Actividad económica",r.act||"—",1],r.tel&&["Teléfono",nw(r.tel)],r.correo&&["Correo electrónico",`<span class="br">${r.correo}</span>`,1],["Dirección",r.dir||"—",1]].filter(Boolean)};
+const est=c=>c.est.replace(" · "," · punto de venta ");
+const dl=(filas,cls)=>`<dl class="kv ${cls||""}">`+filas.map(([a,b,c,d])=>`<dt>${a}</dt><dd>${b}${c?`<span class="par"><span class="lbl2">${c}</span> ${d}</span>`:""}</dd>`).join("")+"</dl>";
+const ley=c=>c.prueba?`<div class="prueba">${LEY}</div>`:"";
+// Columnas extra por línea (campos B con dato, o A del retorno)
+const extras=c=>{const k=[];c.items.forEach(r=>Object.keys(r[10]||{}).forEach(x=>k.includes(x)||k.push(x)));return k};
+const COLS=c=>{const ex=extras(c);return `<colgroup><col style="width:30px"><col style="width:48px"><col style="width:72px"><col><col style="width:70px"><col style="width:64px"><col style="width:58px"><col style="width:58px"><col style="width:70px">${ex.map(()=>'<col style="width:66px">').join("")}</colgroup><thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th><th>Ventas no sujetas</th><th>Ventas exentas</th><th>Ventas gravadas</th>${ex.map(x=>`<th>${x}</th>`).join("")}</tr></thead>`};
+const desc=r=>`<span class="cod">${r[3]||"—"}</span> ${r[4]}`;
+// En el retorno, el código de generación del DTE de cada línea (campo 67, A) va en un renglón propio bajo el ítem
+const fila=(c,r)=>"<tr"+(r[11]?' style="border-bottom:0"':"")+">"+[r[0],r[1],r[2],desc(r),...r.slice(5,10),...extras(c).map(x=>(r[10]||{})[x]||"0.00")].map(x=>"<td"+(r[11]?' style="border-bottom:0"':"")+">"+x+"</td>").join("")+"</tr>"
+ +(r[11]?`<tr><td></td><td colspan="${8+extras(c).length}" style="text-align:left"><span class="lbl">Código de generación del DTE:</span> <span class="mono" style="word-break:normal">${r[11]}</span></td></tr>`:"");
+// Otros documentos asociados: una subtabla por tipo de elemento; la que no tiene filas no aparece.
+const SUBASO=[["docs","",["Documento asociado","Identificación del documento asociado","Descripción de documento asociado"]],
+ ["med","Servicios médicos",["Nombre del médico","NIT o documento de identificación del médico","Servicio realizado"]]];
+const subAso=c=>SUBASO.filter(([k])=>c.aso&&c.aso[k]&&c.aso[k].length);
+const asoCarta=c=>{const subs=subAso(c);return subs.length?`<section class="sec"><h3>Otros documentos asociados</h3>${subs.map(([k,t,cols])=>`${t?`<h4 class="sub">${t}</h4>`:""}<table class="pg"><thead><tr>${cols.map(x=>`<th style="text-align:left">${x}</th>`).join("")}</tr></thead><tbody>${c.aso[k].map(d=>`<tr>${d.map(x=>`<td style="text-align:left">${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`).join("")}</section>`:""};
+const tkR=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`,tkV=(a,b)=>`<div><span class="l">${a}:</span> ${b}</div>`;
+const asoTicket=c=>{const subs=subAso(c);return subs.length?`<div class="st">Otros documentos asociados</div>${subs.map(([k,t,cols])=>`${t?`<div class="l"><b>${t}</b></div>`:""}${c.aso[k].map(d=>d.map((x,i)=>tkV(cols[i],x)).join("")).join("")}`).join("")}`:tkR("Otros documentos asociados","—")};
+const relacionados=c=>{
+ const rel=c.rel?`<section class="sec"><h3>Documentos relacionados</h3><table class="pg"><thead><tr><th>${esER(c)?"Tipo de DTE":"Tipo de documento relacionado"}</th><th style="text-align:left">${esER(c)?"Código de generación del DTE":"Número de documento relacionado"}</th><th>${esER(c)?"Fecha de generación":"Fecha de generación del documento relacionado"}</th></tr></thead><tbody>${c.rel.map(d=>`<tr><td>${d.tipo}</td><td style="text-align:left;white-space:nowrap;word-break:normal" class="mono">${d.cg}</td><td>${d.fecha}</td></tr>`).join("")}</tbody></table></section>`:"";
+ const aso=asoCarta(c);
+ const vacias=[!c.rel&&"Documentos relacionados",c.t==="03"&&!aso&&"Otros documentos asociados","Ventas por cuenta de terceros"].filter(Boolean);
+ return rel+aso+`<dl class="rc rel">${vacias.map(x=>`<div class="kv"><dt>${x}</dt><dd>—</dd></div>`).join("")}</dl>`};
+const emisorCampos=c=>esER(c)
+ ?[["Nombre",EMISOR.rs],["NIT",`<span class="tn nw">${EMISOR.nit}</span>`],["Establecimiento",est(c)]]
+ :[["Nombre",EMISOR.rs],["Nombre comercial",EMISOR.n],["NIT",`<span class="tn nw">${EMISOR.nit}</span>`,"NRC",`<span class="tn nw">${EMISOR.nrc}</span>`],["Actividad económica",EMISOR.act],["Dirección",EMISOR.dir],["Teléfono",`<span class="tn nw">${EMISOR.tel}</span>`],["Correo electrónico",`<span class="br">${EMISOR.correo}</span>`],["Establecimiento",est(c)]];
+const caja=c=>esER(c)?`Evento<span>Tipo de evento: ${TIPOS[c.t]}</span>`:`Documento Tributario Electrónico<span>Tipo de documento: ${TIPOS[c.t]}</span>`;
+const cabeza=c=>`<div class="top"><div><div class="eh"><div class="logo">${EMISOR.ini}</div><b class="n">${esER(c)?EMISOR.rs:EMISOR.n}</b></div>
+ ${dl(emisorCampos(c))}</div>
+ <section class="dte" aria-label="Datos del documento"><h2>${caja(c)}</h2><div class="in">
+  <div><div class="lbl">Código de generación</div><div class="mono">${c.cg}</div></div>
+  ${c.nc?`<div><div class="lbl">Número de control</div><div class="mono">${c.nc}</div></div>`:""}
+  <div><div class="lbl">Sello de recepción</div><div class="mono"><b>${c.sello}</b></div></div>
+  ${dl((([f,h,m,t,mo,v])=>[f,h,m,t,[mo[0],mo[1],v[0],v[1]]])(IDENT(c)))}
+ </div></section></div>
+ <section class="sec"><h3>Receptor</h3><dl class="rc">${recCampos(c).map(([a,b,w])=>`<div class="kv${w?" full":""}"><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></section>
+ ${relacionados(c)}`;
+const cabezaCorta=c=>`<div class="sh"><span class="n">${EMISOR.rs}</span><span>NIT <span class="tn nw">${EMISOR.nit}</span></span>
+ <span><span class="lbl">${esER(c)?"Tipo de evento":"Tipo de documento"}:</span> ${TIPOS[c.t]}</span><span></span>
+ <span><span class="lbl">Código de generación:</span> <span class="mono">${c.cg}</span></span><span></span>
+ ${c.nc?`<span><span class="lbl">Número de control:</span> <span class="mono">${c.nc}</span></span>`:""}</div>`;
+const pagosHTML=c=>c.pagos?`<table class="pg tn"><thead><tr><th>Forma de pago</th><th>Monto</th><th>Referencia</th><th>Plazo y período</th></tr></thead><tbody>${c.pagos.map(p=>"<tr>"+p.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")}</tbody></table>`:"";
+const pie=c=>`<div class="bot"><section class="sec">${c.cond?`<h3>Condición de la operación: ${c.cond}</h3>`:""}
+  ${pagosHTML(c)}${c.credito?`<p class="letras">${c.credito}</p>`:""}<p class="letras">Valor en letras: ${c.letras}</p>
+  <div class="qrrow">${QR}<span>Consulte este ${esER(c)?"evento":"documento"} en admin.factura.gob.sv con el código QR o con el código de generación y la fecha.</span></div></section>
+ <section class="sec"><h3>Resumen</h3><div class="tot tn">${c.res.map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join("")}<span class="tp">Total a pagar</span><span class="tp">USD ${c.pagar}</span></div></section></div>`;
+function carta(c){
+ const host=document.getElementById("carta");host.innerHTML="";
+ const p=document.createElement("article");p.className="paper";
+ p.innerHTML=ley(c)+`<div class="pbody">${cabeza(c)}<section class="sec det"><h3>Cuerpo del documento (detalle)</h3><table class="it tn">${COLS(c)}<tbody>${c.items.map(r=>fila(c,r)).join("")}</tbody></table></section>${pie(c)}</div><div class="sigue"></div><div class="foot"><span>${EMISOR.n} · ${c.nc||c.cg}</span><span>Página 1 de 1</span></div>`;
+ host.append(p);
+ document.getElementById("paginas").textContent="Con más líneas, la carta se reparte en varias hojas como la de la Factura (ESP-007).";
+}
+function ticket(c){
+ const r=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`,v=(a,b)=>`<div><span class="l">${a}:</span> ${b}</div>`;
+ const ex=extras(c);
+ return ley(c)+`
+ <div class="c"><div class="logo">${EMISOR.ini}</div><b class="n">${esER(c)?EMISOR.rs:EMISOR.n}</b></div>
+ ${emisorCampos(c).map(([a,b,x,y])=>v(a,b)+(x?v(x,y):"")).join("")}
+ <hr><div class="h">${esER(c)?"Evento":"Documento Tributario Electrónico"}<b>${esER(c)?"Tipo de evento":"Tipo de documento"}: ${TIPOS[c.t]}</b></div>
+ <div class="l">Código de generación</div><div class="mono">${c.cg}</div>
+ ${c.nc?`<div class="l">Número de control</div><div class="mono">${c.nc}</div>`:""}
+ <div class="l">Sello de recepción</div><div class="mono"><b>${c.sello.slice(0,20)}<br>${c.sello.slice(20)}</b></div>
+ ${IDENT(c).map(([a,b])=>v(a,b)).join("")}
+ <hr><div class="st">Receptor</div>${recCampos(c).map(([a,b])=>v(a,b)).join("")}
+ <hr>${c.rel?`<div class="st">Documentos relacionados</div>${c.rel.map(d=>v(esER(c)?"Tipo de DTE":"Tipo de documento relacionado",d.tipo)+`<div class="l">${esER(c)?"Código de generación del DTE":"Número de documento relacionado"}</div><div class="mono">${d.cg}</div>`+v(esER(c)?"Fecha de generación":"Fecha de generación del documento relacionado",d.fecha)).join("")}`:r("Documentos relacionados","—")}
+ ${c.t==="03"?asoTicket(c):""}${r("Ventas por cuenta de terceros","—")}
+ <hr><div class="st">Cuerpo del documento (detalle)</div>
+ <div class="th"><div>N.º de ítem | Cantidad | Unidad de medida | Código | Descripción</div><div class="n5"><span>Precio unitario</span><span>Descuento por ítem</span><span>Ventas no sujetas</span><span>Ventas exentas</span><span>Ventas gravadas</span></div></div>
+ ${c.items.map(x=>`<div class="ti"><div>${x[0]} | ${x[1]} | ${x[2]} | <span class="mono">${x[3]||"—"}</span> | ${x[4]}</div>${x[11]?`<div class="l">Código de generación del DTE</div><div class="mono">${x[11]}</div>`:""}<div class="n5 tn">${x.slice(5,10).map(y=>`<span>${y}</span>`).join("")}</div>${ex.map(k=>r(k,(x[10]||{})[k]||"0.00")).join("")}</div>`).join("")}
+ <hr>${c.cond?`<div class="st">Condición de la operación: ${c.cond}</div>`:""}${(c.pagos||[]).map(p=>`<div class="it">${p[0]!=="—"?v("Forma de pago",p[0]):""}${r("Monto",p[1])}${p[2]!=="—"?v("Referencia",p[2]):""}${p[3]!=="—"?v("Plazo y período",p[3]):""}</div>`).join("")}
+ ${c.credito?`<div>${c.credito}</div>`:""}${v("Valor en letras",c.letras)}
+ <hr><div class="st">Resumen</div><div class="tn">${c.res.map(([a,b])=>r(a,b)).join("")}<div class="r t"><span>Total a pagar</span><span>USD ${c.pagar}</span></div></div>
+ ${QR}<div class="c">Consulte este ${esER(c)?"evento":"documento"} en admin.factura.gob.sv</div>`+(c.prueba?`<div class="prueba fin">${LEY}</div>`:"");
+}
+const fsC=document.getElementById("casos");
+fsC.insertAdjacentHTML("beforeend",CASOS.map((c,i)=>`<label for="c${i}"><input type="radio" name="caso" id="c${i}" value="${i}" ${i?"":"checked"}>${c.nom}</label>`).join(""));
+const pinta=i=>{const c=CASOS[i];carta(c);document.getElementById("ticket").innerHTML=ticket(c);document.getElementById("explica").textContent=c.exp};
+fsC.addEventListener("change",e=>pinta(+e.target.value));
+document.getElementById("bn").addEventListener("change",e=>document.getElementById("vista").classList.toggle("bw",e.target.checked));
+const h=new URLSearchParams(location.search).get("caso");const k=CASOS.findIndex(c=>c.id===h);
+if(k>0){document.getElementById("c"+k).checked=true}
+pinta(k>0?k:0);
+}
+</script>
+</body>
+</html>
