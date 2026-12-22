@@ -152,8 +152,17 @@
 <p>La cuenta tiene que estar en la plantilla con 0 %, no ausente: ERPNext aplica la tasa de la plantilla del artículo solo a las cuentas que la plantilla nombra, y a una cuenta que no nombra le aplica la tasa de la factura, es decir el 13 %. Ejemplo: una empresa vende computadoras (gravadas), alquila una casa para vivienda (exenta, Ley del IVA art. 46, letra b) y vende un terreno que era suyo (no sujeto, porque no es un bien mueble, art. 4). Las computadoras quedan sin plantilla, el alquiler con «Sin IVA – exenta» y el terreno con «Sin IVA – no sujeta». La cuenta de IVA es la del plan de cuentas que cada empresa configura.</p>
 <p>Toda factura sujeta a DTE lleva una sola fila de IVA 13 % calculada sobre el total neto; una factura sin esa fila no se valida.</p>
 
-<h3 id="retencion">Clientes que retienen el 1 % de IVA</h3>
-<p>Si algún cliente es gran contribuyente o agente designado por el MH y le retiene a la empresa el 1 % de IVA, el contador marca en ese cliente la casilla «Agente de retención de IVA (1 %)», y el técnico elige en el Emisor DTE la «Cuenta de IVA retenido por clientes», una cuenta de activo de la empresa. El conector pone la fila de retención en la factura cuando la venta gravada sin IVA llega a USD 100.00.</p>
+<h3 id="retencion">Gran contribuyente, retención y percepción del 1 %</h3>
+<p>El conector calcula la retención y la percepción del 1 % de IVA con tres casillas (Código Tributario, arts. 162 y 163). El contador da el dato y el técnico o quien edita los clientes lo marca:</p>
+<ul>
+<li><strong>Emisor DTE, «Gran contribuyente»:</strong> si el MH clasificó a la empresa como gran contribuyente. Entonces sus clientes grandes contribuyentes no le retienen, y sus créditos fiscales con bienes por USD 100.00 o más a clientes que no lo son llevan percepción del 1 %. En ese caso el técnico elige también la «Cuenta de IVA percibido a clientes», una cuenta de pasivo.</li>
+<li><strong>Cliente, «Gran contribuyente»:</strong> si el MH clasificó al cliente como gran contribuyente.</li>
+<li><strong>Cliente, «Agente de retención designado por el MH»:</strong> si el MH designó al cliente para retener a todos sus proveedores, como una alcaldía, un ministerio o una institución autónoma.</li>
+</ul>
+<p>El cliente retiene cuando la venta gravada sin IVA llega a USD 100.00 y es gran contribuyente comprando a una empresa que no lo es, o es agente designado. Para esa fila, el técnico elige en el Emisor DTE la «Cuenta de IVA retenido por clientes», una cuenta de activo. Al actualizar, los clientes que tenían la casilla anterior «Agente de retención de IVA (1 %)» quedan marcados como gran contribuyente y se avisa para revisarlos. Ver <a href="../specs/credito-fiscal-notas-y-retorno.html#quien-retiene">Quién retiene y quién percibe</a>.</p>
+
+<h3 id="asuetos">Lista de asuetos del MH</h3>
+<p>El crédito fiscal, las notas de crédito y débito y el retorno tienen plazos en días hábiles. Para habilitarlos, el técnico crea una Holiday List de ERPNext propia, por ejemplo «Asuetos MH 2027», con los días inhábiles del calendario tributario del MH de ese año, y la elige en el campo «Lista de asuetos del MH» del Emisor DTE (DTE-EMISOR-09). No sirve la lista de Recursos Humanos: un día libre de la empresa sí es hábil para el MH. Crear la lista pide el rol HR Manager. Cada diciembre se agregan los días del año siguiente; el conector avisa el 1 de diciembre si faltan (DTE-HABIL-02), y un asueto de última hora se agrega a la misma lista y los plazos se recalculan.</p>
 
 <h3 id="correo-y-representacion">Correo y representación gráfica</h3>
 <ul>
@@ -237,6 +246,7 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-EMISOR-03</td><td>Al cambiar a un ambiente sin su juego completo de credenciales.</td><td>Cargar antes, en las credenciales de ese ambiente, la contraseña de la API, el certificado y la contraseña de la llave.</td></tr>
 <tr><td>DTE-EMISOR-04</td><td>Al cambiar el NIT de una compañía cuyo Emisor DTE ya tiene certificado.</td><td>El NIT no cambia. Un cambio de razón social se hace solo en el nombre de la compañía.</td></tr>
 <tr><td>DTE-EMISOR-05</td><td>Cuando un administrador DTE cambia un campo que solo cambia el técnico (ambiente, tipos de DTE, numeración, protección adicional).</td><td>Pedir el cambio a un System Manager.</td></tr>
+<tr><td>DTE-EMISOR-09</td><td>Al habilitar el crédito fiscal, la nota de crédito, la nota de débito o el retorno sin «Lista de asuetos del MH».</td><td>El técnico elige la lista (ver <a href="#asuetos">Lista de asuetos del MH</a>).</td></tr>
 <tr><td>DTE-EMISOR-06</td><td>Al cambiar el NIT de una compañía que ya emitió DTE.</td><td>El NIT no cambia; si es otra empresa, se crea aparte.</td></tr>
 <tr><td>DTE-EMISOR-07</td><td>Al pasar a Producción con «Copia externa de los DTE» vacío.</td><td>Elegir un almacenamiento con «Probar archivo» en verde, o «Sin copia externa» con «Acepto este riesgo».</td></tr>
 <tr><td>DTE-EMISOR-08</td><td>Al guardar un color de la representación gráfica con contraste menor de 4.5:1 con el blanco.</td><td>Elegir un color más oscuro.</td></tr>

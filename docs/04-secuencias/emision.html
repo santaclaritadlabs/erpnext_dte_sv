@@ -95,6 +95,7 @@ sequenceDiagram
 <li><strong>Sin respuesta.</strong> El DTE queda en Transmitiendo y se avisa; un administrador DTE puede consultarlo en el MH por su código de generación. La consulta y el reenvío automáticos se describen en <a href="reintentos-y-consulta.html">Reintentos y consulta</a>.</li>
 </ol>
 <p>Cada paso deja una entrada en la bitácora del DTE, con fecha y hora, que no se puede editar ni borrar (RNF-052).</p>
+<p><strong>Notas y retorno.</strong> La NCE, la NDE y el Evento de Retorno siguen los mismos pasos desde una devolución o una nota de débito de ERPNext, con dos diferencias: en la revisión de datos se comprueba que el documento original sea un DTE del conector, vigente y dentro de sus tres meses; y si el original está en Contingencia o Transmitiendo, la nota o el retorno quedan Pendientes con el motivo «Esperando el sello del documento original» y salen solos cuando el original tiene sello (NCT 9.2). El retorno se transmite al mismo servicio de recepción, con <code>tipoDte</code> 18. Ver la especificación de <a href="../specs/credito-fiscal-notas-y-retorno.html#estados">crédito fiscal, notas y retorno</a>.</p>
 </main>
 </body>
 </html>
