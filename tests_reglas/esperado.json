@@ -1107,6 +1107,7 @@
    ]
   ],
   "sello": "SELLO",
+  "tercero": null,
   "tipo": "Factura",
   "titulo_receptor": "Receptor",
   "total": "304.12",
@@ -1247,6 +1248,7 @@
    ]
   ],
   "sello": "S",
+  "tercero": null,
   "tipo": "Factura",
   "titulo_receptor": "Receptor",
   "total": "113.00",

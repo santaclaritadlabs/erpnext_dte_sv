@@ -25,6 +25,7 @@ from erpnext_dte_sv.reglas import (
 	plazos,
 	respuesta,
 	retorno,
+	tercero,
 	tipos,
 )
 from erpnext_dte_sv.reglas import configuracion as conf
@@ -220,6 +221,7 @@ def valores(empresa=None):
 			],
 		),
 		("Exportación", _exportacion()),
+		("Ventas por cuenta de terceros", _terceros()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
@@ -353,6 +355,22 @@ def sin_leyenda():
 		pluck="name",
 		order_by="name",
 	)
+
+
+def _terceros():
+	"""ESP-014, valores del MH a la vista."""
+	return [
+		(
+			"Mandante",
+			"uno por documento, el de sus ítems («Se vende por cuenta de»); una venta no mezcla ítems propios con ítems de un "
+			"mandante ni ítems de dos mandantes",
+		),
+		(
+			"Domicilio fiscal (CAT-032)",
+			f"siempre {tercero.DOMICILIADO}, domiciliado: el conector solo acepta mandantes de El Salvador",
+		),
+		("Notas y retornos", "repiten el mandante del documento que ajustan"),
+	]
 
 
 def _exportacion():

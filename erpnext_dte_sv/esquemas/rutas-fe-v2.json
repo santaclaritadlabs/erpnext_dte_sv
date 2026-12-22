@@ -66,5 +66,8 @@
  "resumen.pagos.referencia": "Referencia del pago",
  "resumen.pagos.plazo": "Plazo del crédito",
  "resumen.pagos.periodo": "Días de crédito (fecha de vencimiento)",
- "otrosDocumentos": "Documentos asociados"
+ "otrosDocumentos": "Documentos asociados",
+ "ventaTercero": "Venta por cuenta de terceros",
+ "ventaTercero.nit": "NIT del mandante (identificación fiscal del cliente)",
+ "ventaTercero.nombre": "Nombre del mandante"
 }

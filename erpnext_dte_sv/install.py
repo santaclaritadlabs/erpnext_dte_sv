@@ -18,6 +18,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 )
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
+from erpnext_dte_sv.reglas.tercero import CASILLA
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
@@ -53,6 +54,19 @@ def _link(fieldname, label, catalogo, **kw):
 		"label": label,
 		"options": catalogo,
 		"link_filters": _vigentes(catalogo),
+		**kw,
+	}
+
+
+def _mandante(label, description, **kw):
+	return {
+		"fieldname": "dte_mandante",
+		"fieldtype": "Link",
+		"label": label,
+		"options": "Customer",
+		"link_filters": json.dumps([["Customer", "dte_es_mandante", "=", 1]]),
+		"ignore_user_permissions": 1,
+		"description": description,
 		**kw,
 	}
 
@@ -143,6 +157,16 @@ def campos_de_erpnext():
 					"proveedores, como una alcaldía, un ministerio o una institución autónoma. No hace falta si ya marcó "
 					"«Gran contribuyente» y no tiene esa designación.",
 				},
+				{
+					# La marca __dte_ofrece_mandante la pone el formulario con lo que dice el servidor.
+					"fieldname": "dte_es_mandante",
+					"fieldtype": "Check",
+					"label": CASILLA,
+					"default": "0",
+					"depends_on": "eval:doc.__dte_ofrece_mandante",
+					"description": "Márquela si la empresa vende bienes o servicios de este cliente por su encargo. Sus ventas "
+					"llevan su nombre y a fin de mes se le emite un comprobante de liquidación.",
+				},
 			],
 		),
 		"Address": cadena(
@@ -185,6 +209,12 @@ def campos_de_erpnext():
 					"Tipo de ítem",
 					"Tipo de item MH",
 					description="Bien, servicio o ambos, como lo pide el MH. Se propone según si el artículo maneja inventario.",
+				),
+				_mandante(
+					"Se vende por cuenta de",
+					"Si este ítem, producto o servicio, es de un mandante, elíjalo. Las facturas con este ítem dirán que la "
+					"venta es por su cuenta. Si lo vende también como propio, cree otro ítem.",
+					depends_on="eval:doc.__dte_con_mandantes",
 				),
 			],
 		),
@@ -234,19 +264,12 @@ def campos_de_erpnext():
 
 def _campos_de_exportacion():
 	"""Los de la factura de exportación (ESP-011). La marca __dte_aduana la pone el formulario con lo que dice el servidor
-	(eventos.exportacion); una factura validada los muestra si los tiene."""
+	(eventos.borrador); una factura validada los muestra si los tiene."""
 	con_aduana = (
 		f"doc.dte_tipo_dte == '{EXPORTACION}' && (doc.__dte_aduana === undefined ? doc.dte_recinto_fiscal : "
 		"doc.__dte_aduana)"
 	)
 	return [
-		{
-			"fieldname": "dte_nota",
-			"fieldtype": "Small Text",
-			"label": "Aviso de exportación",
-			"read_only": 1,
-			"depends_on": "eval:doc.dte_nota",
-		},
 		{
 			"fieldname": "dte_seccion_aduana",
 			"fieldtype": "Section Break",
@@ -351,6 +374,20 @@ def campos_de_documento(dt):
 						"label": "Reemplaza a",
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
+					},
+					_mandante(
+						"Venta por cuenta de",
+						"El mandante de los ítems de esta factura. Se cambia en la ficha de cada ítem, no aquí. Una factura no "
+						"puede mezclar ventas propias y ventas de un mandante.",
+						read_only=1,
+						depends_on="eval:doc.__dte_con_mandantes || doc.dte_mandante",
+					),
+					{
+						"fieldname": "dte_nota",
+						"fieldtype": "Small Text",
+						"label": "Aviso",
+						"read_only": 1,
+						"depends_on": "eval:doc.dte_nota",
 					},
 					*(_campos_de_exportacion() if sale_de(EXPORTACION, dt, VENTA) else ()),
 					{

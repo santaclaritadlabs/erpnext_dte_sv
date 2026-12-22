@@ -25,6 +25,21 @@ def tipos(empresa):
 	return _tipos(empresa, "Emisor DTE")
 
 
+def emite(empresa, tipo):
+	return emisor_activo(empresa) and tipo in tipos(empresa)
+
+
+def tipos_del_sitio():
+	"""Los tipos de DTE que emite algún emisor activo del sitio."""
+	activos = frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name")
+	return frappe.get_all(
+		"Tipo DTE Emisor",
+		filters={"parenttype": "Emisor DTE", "parent": ["in", activos]},
+		pluck="tipo_documento",
+		distinct=True,
+	)
+
+
 def tipos_del_punto_de_venta(punto_de_venta):
 	"""Su lista «Tipos de DTE que emite»: vacía si emite todos los del emisor."""
 	return _tipos(punto_de_venta, "Punto de Venta DTE") if punto_de_venta else []
@@ -250,12 +265,21 @@ def codigo_de_contraparte(dte):
 	)
 
 
-def cliente_en_el_salvador(cliente):
-	"""Por el país de su dirección principal (ESP-010); si no la eligió, la que ERPNext toma por defecto."""
-	direccion = cliente.get("customer_primary_address") or (
+def direccion_principal(cliente):
+	"""La que eligió la persona; si no eligió, la que ERPNext toma por defecto."""
+	return cliente.get("customer_primary_address") or (
 		not cliente.is_new() and get_default_address("Customer", cliente.name)
 	)
-	return clientes.esta_en_el_salvador(direccion and frappe.db.get_value("Address", direccion, "country"))
+
+
+def pais_del_cliente(cliente):
+	"""El de su dirección principal (ESP-010)."""
+	direccion = direccion_principal(cliente)
+	return direccion and frappe.db.get_value("Address", direccion, "country")
+
+
+def cliente_en_el_salvador(cliente):
+	return clientes.esta_en_el_salvador(pais_del_cliente(cliente))
 
 
 def persona(cliente):

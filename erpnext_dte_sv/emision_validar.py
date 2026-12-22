@@ -192,6 +192,7 @@ def al_validar(inv):
 			documento_validado=_copia(inv),
 			documento_original=_original(inv),
 			correo_receptor=inv.get("contact_email"),
+			mandante=inv.dte_mandante,
 			receptor=datos.nombre_de_contraparte(inv),
 		)
 		bitacora.anotar(
@@ -246,6 +247,7 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento_tipo": inv.doctype,
 				"documento": documento or inv.name,
 				"receptor": receptor,
+				"mandante": inv.dte_mandante,
 				"documento_original": _original(inv),
 				"total_pagar": abs(lectura.total_factura(inv)),
 				"fecha_emision": getdate(inv.posting_date),

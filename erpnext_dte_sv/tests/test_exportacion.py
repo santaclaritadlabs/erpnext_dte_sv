@@ -17,7 +17,7 @@ from erpnext_dte_sv import (
 	invalidacion_envio,
 	notas,
 )
-from erpnext_dte_sv.eventos import documento_del_cliente, empresa_exporta, exportacion, valores_propuestos
+from erpnext_dte_sv.eventos import borrador, documento_del_cliente, empresa_exporta, valores_propuestos
 from erpnext_dte_sv.reglas import fex
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
@@ -166,13 +166,13 @@ class TestFacturaDeExportacion(PruebaExportacion):
 	def test_lo_que_muestra_el_formulario(self):
 		si = self.de_bienes()
 		si.dte_tipo_dte = "11"
-		e = exportacion(frappe.as_json(si.as_dict()))
+		e = borrador(frappe.as_json(si.as_dict()))
 		self.assertEqual(
 			(e["exporta"], e["con_aduana"], e["nota"], e["tipo_de_regimen"]),
 			(True, True, None, "EX-1 · Exportación Definitiva"),
 		)
 		si.dte_tipo_dte = "01"
-		e = exportacion(frappe.as_json(si.as_dict()))
+		e = borrador(frappe.as_json(si.as_dict()))
 		self.assertEqual((e["exporta"], e["con_aduana"], e["nota"]), (False, False, fex.SUGERENCIA))
 		self.assertTrue(
 			documento_del_cliente(frappe.get_doc("Customer", CLIENTE).as_json())["pide_actividad"]

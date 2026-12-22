@@ -126,8 +126,8 @@ def test_doscientos_quintales_de_cafe():
 
 
 def test_todos_los_fijos_estan_en_el_documento():
-	d = documento_fex()
-	partes = [d, d["identificacion"], d["receptor"], d["cuerpoDocumento"][0], d["resumen"]]
+	d = documento_fex(tercero={"codDomiciliado": 1})
+	partes = [d, d["identificacion"], d["receptor"], d["ventaTercero"], d["cuerpoDocumento"][0], d["resumen"]]
 	for campo, (valor, _) in fex.FIJOS.items():
 		en = [p[campo] for p in partes if campo in p]
 		assert en, campo

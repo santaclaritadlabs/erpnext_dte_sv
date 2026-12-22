@@ -92,6 +92,14 @@
 	const topes = {};
 	const tope = (perfil) =>
 		(topes[perfil] ??= frappe.xcall("erpnext_dte_sv.eventos.tope_de_items", { pos_profile: perfil }).catch(() => 0));
+	// Un ítem de otro dueño en la venta (DTE-TER-01): la caja lo avisa al agregarlo, con el texto del servidor.
+	let mandantes = null;
+	const avisar_mezcla = async (doc) => {
+		mandantes ??= frappe.xcall("erpnext_dte_sv.eventos.con_mandantes").catch(() => false);
+		if (!(await mandantes)) return;
+		const { nota } = await frappe.xcall("erpnext_dte_sv.eventos.borrador", { doc });
+		if (nota) frappe.show_alert({ indicator: "orange", message: frappe.utils.escape_html(nota) }, 15);
+	};
 	const instalar_tope = () => {
 		const Caja = erpnext.PointOfSale && erpnext.PointOfSale.Controller;
 		if (!Caja || Caja.prototype.__dte) return !!Caja;
@@ -106,7 +114,9 @@
 					"Esta venta llegó a {0} ítems. Cobra esta venta y continúa con una nueva.", [maximo]) });
 				return;
 			}
-			return original.call(this, args);
+			const fila = await original.call(this, args);
+			if (nueva) avisar_mezcla(this.frm.doc);
+			return fila;
 		};
 		return true;
 	};

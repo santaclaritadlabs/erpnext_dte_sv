@@ -8,10 +8,11 @@ import frappe
 from frappe.utils import cstr, getdate, strip_html
 
 from erpnext_dte_sv import conservacion
+from erpnext_dte_sv.datos import direccion_principal, emite
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex
+from erpnext_dte_sv.reglas import asociados, ccf, clientes, fex, tercero
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, RETORNO, SIN_RETENCION
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, EXPORTACION, LIQUIDACION, RETORNO, SIN_RETENCION
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -123,12 +124,13 @@ def _del_extranjero(inv):
 	}
 
 
-def receptor(inv):
-	"""(receptor, avisos) del cliente de la factura: ver documento.receptor y fex.receptor."""
+def _de_la_ficha(cliente):
+	"""Lo que documento.receptor toma de la ficha del cliente."""
 	c = frappe.db.get_value(
 		"Customer",
-		inv.customer,
+		cliente,
 		[
+			"customer_name",
 			"tax_id",
 			"dte_tipo_documento_identificacion",
 			"dte_nrc",
@@ -137,16 +139,23 @@ def receptor(inv):
 		as_dict=True,
 	)
 	cod, desc = actividad(c.dte_actividad_economica)
-	telefono = inv.get("contact_mobile") or (
-		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
-	)
-	cliente = {
-		"nombre": inv.customer_name,
+	return {
+		"nombre": c.customer_name,
 		"tipo_documento": c.dte_tipo_documento_identificacion,
 		"numero": c.tax_id,
 		"nrc": c.dte_nrc,
 		"cod_actividad": cod,
 		"desc_actividad": desc,
+	}
+
+
+def receptor(inv):
+	"""(receptor, avisos) del cliente de la factura: ver documento.receptor y fex.receptor."""
+	telefono = inv.get("contact_mobile") or (
+		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
+	)
+	cliente = _de_la_ficha(inv.customer) | {
+		"nombre": inv.customer_name,
 		"direccion": direccion(inv.customer_address),
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
@@ -154,6 +163,52 @@ def receptor(inv):
 	if inv.dte_tipo_dte == EXPORTACION:
 		return fex.receptor(cliente | _del_extranjero(inv))
 	return rd.receptor(cliente)
+
+
+def receptor_mandante(cliente):
+	"""(receptor, avisos) de un mandante, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
+	ficha = frappe.get_cached_doc("Customer", cliente)
+	return rd.receptor(
+		_de_la_ficha(cliente)
+		| {
+			"direccion": direccion(direccion_principal(ficha)),
+			"telefono": ficha.mobile_no,
+			"correo": ficha.email_id,
+		}
+	)
+
+
+def mandantes(inv):
+	"""[{nombre, mandante, nombre_mandante}] de las líneas de la factura, como lo pide reglas/tercero; vacío si la empresa no
+	emite el comprobante de liquidación, porque entonces no vende por cuenta de nadie."""
+	if not emite(inv.company, LIQUIDACION):
+		return []
+	filas = [it for it in inv.get("items") or [] if it.item_code]
+	mandante_de = dict(
+		frappe.get_all(
+			"Item",
+			filters={"name": ["in", {it.item_code for it in filas}], "dte_mandante": ["is", "set"]},
+			fields=["name", "dte_mandante"],
+			as_list=True,
+		)
+	)
+	nombres = {m: frappe.get_cached_value("Customer", m, "customer_name") for m in set(mandante_de.values())}
+	return [
+		{"nombre": it.item_name, "mandante": m, "nombre_mandante": nombres.get(m)}
+		for it, m in ((it, mandante_de.get(it.item_code)) for it in filas)
+	]
+
+
+def venta_por_cuenta_de(inv):
+	"""La sección ventaTercero de una venta; None si es propia. El mandante lo puso el servidor en la factura al guardarla."""
+	if error := tercero.error_mezcla(mandantes(inv)):
+		frappe.throw(error, FaltaDato)
+	if not inv.dte_mandante:
+		return None
+	datos_del_mandante, _ = receptor_mandante(inv.dte_mandante)
+	if error := tercero.error_datos(datos_del_mandante["nombre"] or inv.dte_mandante, datos_del_mandante):
+		frappe.throw(error, FaltaDato)
+	return tercero.armar(datos_del_mandante)
 
 
 def cliente_retiene(inv):
@@ -463,6 +518,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	return {
 		**comunes,
 		"receptor": receptor(inv)[0],
+		"tercero": venta_por_cuenta_de(inv),
 		"condicion": codigo_de_condicion(inv),
 		"cobros": cobros(inv),
 		"saldo": saldo(inv),

@@ -27,7 +27,10 @@ FIJOS = {
 	"motivoContin": (None, "Sin contingencia; con ella, el motivo que escribió quien la inició."),
 	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
 	"documentoRelacionado": (None, "Sin documentos relacionados."),
-	"ventaTercero": (None, "Sin ventas por cuenta de terceros."),
+	"codDomiciliado": (
+		1,
+		"Venta por cuenta de terceros: mandante domiciliado (CAT-032). En una venta propia, la sección va vacía (null).",
+	),
 	"apendice": (None, "Sin apéndice."),
 	"numeroDocumento": (None, "Por ítem: sin documento relacionado."),
 	"psv": (0, "Por ítem: sin precio sugerido de venta."),
@@ -416,7 +419,7 @@ def receptor_de(documento):
 
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
-	emisor, receptor, relacionados, asociados, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
+	emisor, receptor, relacionados, asociados, tercero, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
 	retención y su percepción."""
 	resumen["totalPagar"] = (
 		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen.get("ivaRete", CERO)
@@ -445,7 +448,7 @@ def armar(d, fijos, cuerpo, resumen):
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
-		"ventaTercero": fijo["ventaTercero"],
+		"ventaTercero": d.get("tercero"),
 		"cuerpoDocumento": cuerpo,
 		"resumen": resumen,
 		"apendice": fijo["apendice"],

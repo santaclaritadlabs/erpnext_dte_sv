@@ -226,6 +226,7 @@ def ficticio(empresa):
 			"correo": "correo@ejemplo.com",
 		},
 		"receptor": {"nombre": "Cliente de prueba", "tipoDocumento": None, "numDocumento": None},
+		"ventaTercero": None,
 		"cuerpoDocumento": [
 			item(1, "Artículo de prueba con una descripción larga para ver el corte de renglón", 1.13),
 			item(2, "Segundo artículo", 2.26),
