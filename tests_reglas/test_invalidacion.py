@@ -5,7 +5,8 @@ import datetime
 
 import pytest
 
-from erpnext_dte_sv.reglas import acciones, estados, fe
+from erpnext_dte_sv.reglas import acciones, estados
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from tests_reglas.test_fe import doc, l
@@ -17,7 +18,7 @@ AHORA = dt(2026, 12, 20, 10, 0)
 
 
 def dte_firmado(**receptor):
-	documento = fe._a_json(doc([l(113)]))
+	documento = rd._a_json(doc([l(113)]))
 	documento["identificacion"].update({"tipoDte": "01", "numeroControl": "DTE-01-M001P001-000000000000123"})
 	documento["receptor"].update(receptor)
 	return documento

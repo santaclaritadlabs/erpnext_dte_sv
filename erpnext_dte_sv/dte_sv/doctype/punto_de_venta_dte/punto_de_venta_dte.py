@@ -3,7 +3,7 @@ from frappe.model.document import Document
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import configuracion as reglas
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.formatos import error_codigo_punto_venta
 
 
@@ -25,9 +25,9 @@ class PuntodeVentaDTE(Document):
 			)
 		)
 		self.titulo = f"{self.codigo_mh} · {self.nombre}"
-		if self.impresion_dte == fe.TICKET and not self.maximo_items_ticket:
-			self.maximo_items_ticket = fe.TOPE_TICKET  # vacío, por ejemplo por la API
-		datos.error(fe.error_tope_fuera_de_rango(self.impresion_dte, self.maximo_items_ticket or 0))
+		if self.impresion_dte == rd.TICKET and not self.maximo_items_ticket:
+			self.maximo_items_ticket = rd.TOPE_TICKET  # vacío, por ejemplo por la API
+		datos.error(rd.error_tope_fuera_de_rango(self.impresion_dte, self.maximo_items_ticket or 0))
 		datos.error(
 			reglas.error_perfil_de_otra_empresa(
 				self.pos_profile,

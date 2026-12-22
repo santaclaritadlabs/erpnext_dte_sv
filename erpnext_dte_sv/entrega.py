@@ -26,7 +26,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.fe import CORREO
+from erpnext_dte_sv.reglas.documento import CORREO
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
 	"Enviado",
@@ -205,9 +205,7 @@ def _correo_de_invalidacion(dte, archivo, empresa):
 	)
 	a = frappe.db.get_value(DT, dte.dte_invalidado, ["documento_tipo", "documento"], as_dict=True)
 	# El mismo cliente de ERPNext (su código, no el nombre): al cliente no se le muestra la factura de otro.
-	mismo_cliente = b and frappe.db.get_value(
-		b.documento_tipo, b.documento, "customer"
-	) == frappe.db.get_value(a.documento_tipo, a.documento, "customer")
+	mismo_cliente = b and datos.codigo_de_contraparte(b) == datos.codigo_de_contraparte(a)
 	reemplazo = (b.numero_control, str(b.fecha_emision)) if mismo_cliente else None
 	cuerpo = representacion.entorno.get_template("correo_invalidacion.html").render(
 		{

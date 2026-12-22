@@ -8,8 +8,9 @@ from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import conexion, conservacion, datos, impresion, llaves, resumen
-from erpnext_dte_sv.reglas import archivo, fe, firma, invalidacion
+from erpnext_dte_sv.reglas import archivo, firma, invalidacion
 from erpnext_dte_sv.reglas import configuracion as reglas
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import proteccion as prot
 from erpnext_dte_sv.reglas.correlativo import ejercicio
 from erpnext_dte_sv.reglas.formatos import solo_digitos
@@ -153,7 +154,7 @@ class EmisorDTE(Document):
 			frappe.throw(f"La espera de respuesta del MH va de {minima} a {maxima} segundos.")
 		if self.activo:
 			datos.error(
-				fe.error_moneda(
+				rd.error_moneda(
 					self.empresa, frappe.get_cached_value("Company", self.empresa, "default_currency")
 				)
 			)

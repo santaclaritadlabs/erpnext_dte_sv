@@ -29,7 +29,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import fe
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
@@ -161,15 +161,15 @@ def _emisor_del_evento(empresa, pdv):
 	)
 	return p.establecimiento, {
 		"nit": lectura.solo_digitos(c.tax_id),
-		"nombre": fe.texto(c.company_name),
-		"nombreResponsable": fe.texto(e.responsable_nombre),
+		"nombre": rd.texto(c.company_name),
+		"nombreResponsable": rd.texto(e.responsable_nombre),
 		"tipoDocResponsable": tipo_doc,
 		"numeroDocResponsable": rc.numero_responsable(e.responsable_documento),
 		"tipoEstablecimiento": tipo_est,
 		"codEstableMH": e.codigo_mh,
 		"codPuntoVentaMH": p.codigo_mh,
-		"telefono": fe.texto(c.phone_no),
-		"correo": fe.texto(c.email),
+		"telefono": rd.texto(c.phone_no),
+		"correo": rd.texto(c.email),
 	}
 
 
@@ -210,7 +210,7 @@ def crear_evento(nombre, pdv, codigos):
 	codigo = str(uuid.uuid4()).upper()
 	try:
 		c, establecimiento, documento = armar_evento(nombre, pdv, codigos, codigo)
-		firmado = conexion.firmar(c.empresa, fe.compacto(documento), c.ambiente)
+		firmado = conexion.firmar(c.empresa, rd.compacto(documento), c.ambiente)
 	except (frappe.ValidationError, LlaveNoDisponible) as e:
 		frappe.db.rollback()
 		frappe.log_error(f"Evento de la contingencia {nombre}", str(e), contingencia.CT, nombre)

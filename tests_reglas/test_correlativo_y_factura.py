@@ -60,10 +60,12 @@ def test_numero_de_control():
 
 
 def test_sujeta_y_aplica():
-	assert fa.sujeta(1, 0, 0) is True
-	assert not fa.sujeta(0, 0, 0)
-	assert not fa.sujeta(1, 1, 0)
-	assert not fa.sujeta(1, 0, 1)
+	assert fa.condicion(0, 0) == fa.VENTA
+	assert fa.condicion(1, 0) is None and fa.condicion(0, 1) is None
+	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
+	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)
+	assert not fa.sujeta(1, "Sales Invoice", None)
+	assert not fa.sujeta(1, "Delivery Note", fa.VENTA)
 	assert fa.aplica(True, ["01"]) is True
 	# un emisor que solo emite desde la factura de punto de venta no toca la factura de venta
 	assert fa.aplica(True, []) is False

@@ -1,4 +1,4 @@
-"""Validación local del JSON de la FE antes de firmar (RF-001): esquema del MH y reglas del Anexo IV.
+"""Validación local del JSON de un DTE antes de firmar (RF-001): esquema del MH y reglas del Anexo IV.
 
 El esquema del MH es solo referencial (MT 6.1); por eso las reglas del Anexo IV se revisan aparte.
 """
@@ -11,18 +11,12 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.fe import (
-	CONTADO,
-	CREDITO,
-	DOS,
-	OTRO,
-	TASA_IVA,
-	UMBRAL_IDENTIFICACION,
-	identificado,
-)
+from erpnext_dte_sv.reglas.configuracion import FACTURA
+from erpnext_dte_sv.reglas.documento import CONTADO, CREDITO, DOS, OTRO, TASA_IVA
+from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
-ESQUEMA_FE = "fe-f-v2.json"
+ESQUEMAS = {FACTURA: "fe-f-v2.json"}  # el esquema del MH de cada tipo de DTE
 ETIQUETAS = json.loads((CARPETA / "rutas-fe-v2.json").read_text(encoding="utf-8"))
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -60,8 +54,8 @@ def etiqueta(ruta):
 
 
 def esquema(documento):
-	"""[(ruta, problema)] contra fe-f-v2.json."""
-	return contra_esquema(ESQUEMA_FE, documento)
+	"""[(ruta, problema)] contra el esquema del MH de su tipo de DTE."""
+	return contra_esquema(ESQUEMAS[documento["identificacion"]["tipoDte"]], documento)
 
 
 def _cerca(a, b):
@@ -79,14 +73,16 @@ def _textos(nodo, ruta=""):
 		yield ruta, nodo
 
 
-def reglas(documento, catalogos):
-	"""[(ruta, problema)] según el Anexo IV y los catálogos.
-	catalogos: {unidades, formas_pago, actividades, documentos, distritos: {(dep, mun, dis)}}."""
-	p = []
-	for ruta, valor in _textos(documento):
-		if valor != valor.strip() or CONTROL.search(valor):
-			p.append((ruta, "tiene espacios al inicio o al final, o caracteres de control"))
+def _revisar_textos(documento, catalogos):
+	return [
+		(ruta, "tiene espacios al inicio o al final, o caracteres de control")
+		for ruta, valor in _textos(documento)
+		if valor != valor.strip() or CONTROL.search(valor)
+	]
 
+
+def _revisar_emisor_y_receptor(documento, catalogos):
+	p = []
 	for parte in ("emisor", "receptor"):
 		d = documento.get(parte) or {}
 		if d.get("codActividad") and d["codActividad"] not in catalogos["actividades"]:
@@ -107,7 +103,11 @@ def reglas(documento, catalogos):
 	rec = documento.get("receptor") or {}
 	if rec.get("tipoDocumento") and rec["tipoDocumento"] not in catalogos["documentos"]:
 		p.append(("receptor.tipoDocumento", f"el código {rec['tipoDocumento']} no está en el catálogo"))
+	return p
 
+
+def _revisar_lineas(documento, catalogos):
+	p = []
 	for i, c in enumerate(documento["cuerpoDocumento"]):
 		base = f"cuerpoDocumento.{i}"
 		if c["uniMedida"] not in catalogos["unidades"]:
@@ -119,29 +119,53 @@ def reglas(documento, catalogos):
 			p.append((f"{base}.ivaItem", "el IVA de la línea no es el 13 % incluido en la venta gravada"))
 		if c["ventaGravada"] == 0 and c["ivaItem"] != 0:
 			p.append((f"{base}.ivaItem", "una venta exenta o no sujeta no lleva IVA"))
+	return p
 
+
+def _revisar_totales(documento, catalogos):
 	r = documento["resumen"]
 	cuerpo = documento["cuerpoDocumento"]
-	for total, campo in (
-		("totalNoSuj", "ventaNoSuj"),
-		("totalExenta", "ventaExenta"),
-		("totalGravada", "ventaGravada"),
-	):
-		if not _cerca(r[total], sum(c[campo] for c in cuerpo)):
-			p.append((f"resumen.{total}", "no es la suma de las líneas"))
-	if not _cerca(r["subTotalVentas"], r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"]):
-		p.append(("resumen.subTotalVentas", "no es la suma de los totales"))
-	globales = r["descuNoSuj"] + r["descuExenta"] + r["descuGravada"]
-	if not _cerca(r["totalDescu"], sum(c["montoDescu"] for c in cuerpo) + globales):
-		p.append(("resumen.totalDescu", "no suma los descuentos de las líneas y los de la factura"))
-	if not _cerca(r["subTotal"], r["subTotalVentas"] - globales):
-		p.append(("resumen.subTotal", "no es la suma de las ventas menos los descuentos de la factura"))
-	iva = sum(c["ivaItem"] for c in cuerpo) - r["descuGravada"] * TASA_IVA / (100 + TASA_IVA)
-	if not _cerca(r["totalIva"], iva):
-		p.append(("resumen.totalIva", "no es el IVA de las líneas menos el del descuento de la factura"))
-	if not _cerca(r["totalPagar"], r["montoTotalOperacion"] - r["ivaRete"]):
-		p.append(("resumen.totalPagar", "no es el monto total menos el IVA retenido"))
 
+	def suma(campo):
+		return sum(c[campo] for c in cuerpo)
+
+	globales = r["descuNoSuj"] + r["descuExenta"] + r["descuGravada"]
+	iva = suma("ivaItem") - r["descuGravada"] * TASA_IVA / (100 + TASA_IVA)
+	return [
+		(f"resumen.{campo}", problema)
+		for campo, calculado, problema in (
+			("totalNoSuj", suma("ventaNoSuj"), "no es la suma de las líneas"),
+			("totalExenta", suma("ventaExenta"), "no es la suma de las líneas"),
+			("totalGravada", suma("ventaGravada"), "no es la suma de las líneas"),
+			(
+				"subTotalVentas",
+				r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"],
+				"no es la suma de los totales",
+			),
+			(
+				"totalDescu",
+				suma("montoDescu") + globales,
+				"no suma los descuentos de las líneas y los de la factura",
+			),
+			(
+				"subTotal",
+				r["subTotalVentas"] - globales,
+				"no es la suma de las ventas menos los descuentos de la factura",
+			),
+			("totalIva", iva, "no es el IVA de las líneas menos el del descuento de la factura"),
+			(
+				"totalPagar",
+				r["montoTotalOperacion"] - r["ivaRete"],
+				"no es el monto total menos el IVA retenido",
+			),
+		)
+		if not _cerca(r[campo], calculado)
+	]
+
+
+def _revisar_pagos(documento, catalogos):
+	p = []
+	r = documento["resumen"]
 	condicion = str(r["condicionOperacion"])
 	for i, pago in enumerate(r.get("pagos") or []):
 		if pago["codigo"] and pago["codigo"] not in catalogos["formas_pago"]:
@@ -156,10 +180,38 @@ def reglas(documento, catalogos):
 			p.append(("resumen.pagos", "los pagos no suman el total a pagar"))
 	if condicion == CREDITO and any(x["codigo"] for x in r.get("pagos") or []):
 		p.append(("resumen.pagos", "un crédito no lleva una forma de pago de contado"))
-
-	if r["montoTotalOperacion"] >= UMBRAL_IDENTIFICACION and not identificado(rec):
-		p.append(("receptor.numDocumento", "desde USD 25,000 hace falta el NIT o DUI del cliente"))
 	return p
+
+
+def _revisar_identificacion_del_cliente(documento, catalogos):
+	if documento["resumen"]["montoTotalOperacion"] >= UMBRAL_IDENTIFICACION and not identificado(
+		documento.get("receptor") or {}
+	):
+		return [("receptor.numDocumento", "desde USD 25,000 hace falta el NIT o DUI del cliente")]
+	return []
+
+
+# Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
+REVISIONES = {
+	FACTURA: (
+		_revisar_textos,
+		_revisar_emisor_y_receptor,
+		_revisar_lineas,
+		_revisar_totales,
+		_revisar_pagos,
+		_revisar_identificacion_del_cliente,
+	),
+}
+
+
+def reglas(documento, catalogos):
+	"""[(ruta, problema)] según el Anexo IV y los catálogos, con las revisiones de su tipo de DTE.
+	catalogos: {unidades, formas_pago, actividades, documentos, distritos: {(dep, mun, dis)}}."""
+	return [
+		problema
+		for revision in REVISIONES[documento["identificacion"]["tipoDte"]]
+		for problema in revision(documento, catalogos)
+	]
 
 
 def revisar(contenido, catalogos):

@@ -229,7 +229,8 @@ class TestInvalidacion(PruebaFactura):
 			si = self.sellada(simulador)
 			b = self.sellada(simulador)
 			lista = invalidacion.facturas_de_reemplazo(si.dte)
-			self.assertEqual([f["value"] for f in lista], [b.name])
+			self.assertEqual([(f["value"], f["cliente"]) for f in lista], [(b.name, b.customer_name)])
+			self.assertIn(f"{b.name} · {b.customer_name} · ", lista[0]["label"])
 			codigo = self.pedir(si, motivo="1", reemplazo_modo="elegir", reemplazo=b.name)["evento"]
 			self.assertEqual(frappe.db.get_value("Sales Invoice", b.name, "dte_reemplaza_a"), si.name)
 			# Ya reemplaza a otra: no aparece más en la lista ni se puede elegir otra vez.

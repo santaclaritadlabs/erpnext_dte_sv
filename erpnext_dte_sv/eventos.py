@@ -4,10 +4,11 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos, emision, lectura, retencion
+from erpnext_dte_sv import datos, emision, emision_validar, lectura, retencion
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
-from erpnext_dte_sv.reglas import factura, fe, formatos
+from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import factura, formatos
 
 # --- Registros maestros ---
 
@@ -128,17 +129,19 @@ def valores_propuestos(
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE."""
 	frappe.has_permission(doctype, "create", throw=True)
-	sujeta = factura.sujeta(datos.emisor_activo(company), int(is_return or 0), int(is_consolidated or 0))
-	if not factura.aplica(sujeta, datos.habilitados(company, doctype)):
+	condicion = factura.condicion(int(is_return or 0), int(is_consolidated or 0))
+	sujeta = factura.sujeta(datos.emisor_activo(company), doctype, condicion)
+	habilitados = datos.habilitados(company, doctype, condicion)
+	if not factura.aplica(sujeta, habilitados):
 		return {"aplica": False}
 	return {
 		"aplica": True,
-		**_propuestos(doctype, company, customer, pos_profile, (posting_date, due_date), punto_de_venta),
+		**_propuestos(habilitados, company, customer, pos_profile, (posting_date, due_date), punto_de_venta),
 	}
 
 
-def _propuestos(doctype, company, customer, pos_profile, fechas, punto_de_venta=None):
-	"""fechas: (fecha del documento, vencimiento)."""
+def _propuestos(habilitados, company, customer, pos_profile, fechas, punto_de_venta=None):
+	"""habilitados: los tipos que el emisor emite desde este documento. fechas: (fecha del documento, vencimiento)."""
 	posting_date, due_date = fechas
 	habitual = customer and frappe.db.get_value("Customer", customer, "dte_tipo_dte_habitual")
 	del_perfil = datos.punto_de_venta_del_perfil(pos_profile)
@@ -147,9 +150,7 @@ def _propuestos(doctype, company, customer, pos_profile, fechas, punto_de_venta=
 		punto_de_venta or datos.punto_de_venta_del_usuario(company, frappe.session.user),
 		datos.puntos_de_venta_activos(company),
 	)
-	habilitados = conf.tipos_del_punto_de_venta(
-		datos.habilitados(company, doctype), datos.tipos_del_punto_de_venta(pdv)
-	)
+	habilitados = conf.tipos_del_punto_de_venta(habilitados, datos.tipos_del_punto_de_venta(pdv))
 	return {
 		"habilitados": habilitados,
 		"dte_tipo_dte": factura.tipo_propuesto(habitual, habilitados),
@@ -170,12 +171,13 @@ def validar_documento(doc, method=None):
 			doc.set(campo, None)
 	if not datos.aplica(doc):
 		return
+	habilitados = datos.habilitados(doc.company, doc.doctype, datos.condicion(doc))
 	propuestos = _propuestos(
-		doc.doctype,
+		habilitados,
 		doc.company,
-		doc.customer,
-		doc.pos_profile,
-		(doc.posting_date, doc.due_date),
+		doc.get("customer"),
+		doc.get("pos_profile"),
+		(doc.posting_date, doc.get("due_date")),
 		doc.dte_punto_venta,
 	)
 	sin_condicion = not doc.get("dte_condicion_operacion")
@@ -184,9 +186,8 @@ def validar_documento(doc, method=None):
 	retencion.poner_retencion(doc)
 	if sin_condicion:
 		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
-		doc.dte_condicion_operacion = fe.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
+		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.total_factura(doc), lectura.saldo(doc))
 
-	habilitados = datos.habilitados(doc.company, doc.doctype)
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	est = (
 		frappe.db.get_value(
@@ -215,7 +216,7 @@ def validar_documento(doc, method=None):
 		)
 	)
 	datos.error(
-		fe.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
+		rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
 	)
 	datos.error(factura.error_inactivo("El punto de venta", pdv.get("codigo_mh"), pdv.get("activo")))
 	datos.error(
@@ -227,12 +228,12 @@ def validar_documento(doc, method=None):
 			est.get("codigo_mh"),
 		)
 	)
-	del_perfil = datos.punto_de_venta_del_perfil(doc.pos_profile)
+	del_perfil = datos.punto_de_venta_del_perfil(doc.get("pos_profile"))
 	datos.error(
 		factura.error_punto_de_venta_de_la_caja(
 			doc.dte_punto_venta,
 			del_perfil,
-			doc.pos_profile,
+			doc.get("pos_profile"),
 			del_perfil and frappe.db.get_value("Punto de Venta DTE", del_perfil, "codigo_mh"),
 		)
 	)
@@ -247,7 +248,7 @@ def tope_de_items(pos_profile):
 		"Punto de Venta DTE", pdv, ["impresion_dte", "maximo_items_ticket"], as_dict=True
 	)
 	return (
-		fe.tope_de_items(v.impresion_dte, v.maximo_items_ticket) if v and v.impresion_dte == fe.TICKET else 0
+		rd.tope_de_items(v.impresion_dte, v.maximo_items_ticket) if v and v.impresion_dte == rd.TICKET else 0
 	)
 
 
@@ -255,11 +256,11 @@ def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja y los cuatro campos obligatorios."""
 	if not datos.sujeta(doc):
 		return
-	pdv = doc.get("dte_punto_venta") or datos.punto_de_venta_del_perfil(doc.pos_profile)
+	pdv = doc.get("dte_punto_venta") or datos.punto_de_venta_del_perfil(doc.get("pos_profile"))
 	bloqueo = conf.error_caja_04(
 		doc.company,
 		doc.doctype,
-		doc.pos_profile,
+		doc.get("pos_profile"),
 		conf.tipos_del_punto_de_venta(datos.tipos(doc.company), datos.tipos_del_punto_de_venta(pdv)),
 		(pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "titulo")) or "sin elegir",
 	)
@@ -269,12 +270,12 @@ def antes_de_validar_documento(doc, method=None):
 	if not datos.aplica(doc):
 		return
 	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
-	emision.antes_de_validar(doc)
+	emision_validar.antes_de_validar(doc)
 
 
 def al_validar_documento(doc, method=None):
 	if datos.aplica(doc):
-		emision.al_validar(doc)
+		emision_validar.al_validar(doc)
 
 
 def antes_de_cancelar_documento(doc, method=None):
@@ -288,7 +289,7 @@ def al_cancelar_documento(doc, method=None):
 def _avisar_bloqueo_de_caja(doc, detalle):
 	"""DTE-CAJA-04: avisa a los System Manager, con copia a los administradores DTE, y lo anota en el registro
 	de errores de Frappe, después de que la venta se deshace. Hace commit."""
-	empresa, cajero, perfil = doc.company, frappe.session.user, doc.pos_profile
+	empresa, cajero, perfil = doc.company, frappe.session.user, doc.get("pos_profile")
 
 	def avisar():
 		asunto = f"[DTE-CAJA-04] Venta de caja bloqueada en {perfil or 'una caja'} de {empresa}"
@@ -307,7 +308,7 @@ def _avisar_bloqueo_de_caja(doc, detalle):
 def validar_plantilla_de_impuestos(doc, method=None):
 	"""«Venta no sujeta» solo en una plantilla que no cobra IVA."""
 	cobra = any(
-		t.tax_rate and frappe.get_cached_value("Account", t.tax_type, "dte_tributo") == fe.TRIBUTO_IVA
+		t.tax_rate and frappe.get_cached_value("Account", t.tax_type, "dte_tributo") == rd.TRIBUTO_IVA
 		for t in doc.get("taxes") or []
 	)
 	if doc.get("dte_no_sujeta") and cobra:
