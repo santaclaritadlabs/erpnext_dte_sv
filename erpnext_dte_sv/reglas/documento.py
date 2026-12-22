@@ -10,6 +10,7 @@ import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
+from erpnext_dte_sv.reglas.configuracion import RETENCION
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT, solo_digitos
 
 TRIBUTO_IVA = "20"
@@ -426,6 +427,11 @@ def tipo(documento):
 	return ident.get("tipoEvento") or ident.get("tipoDte")
 
 
+def ajusta_retencion(documento):
+	"""Si el JSON es el de una nota sobre un comprobante de retención."""
+	return any(d["tipoDocumento"] == RETENCION for d in documento.get("documentoRelacionado") or [])
+
+
 def receptor_de(documento):
 	"""La sección del receptor: el Evento de Retorno la llama «documento»."""
 	return documento["documento" if "documento" in documento else "receptor"]
@@ -468,12 +474,14 @@ def identificacion(ident, fijo):
 
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados, asociados y lo que pide
-	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción."""
-	resumen["totalPagar"] = (
+	cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
+	tipo no lo saca de ellas."""
+	resumen["totalPagar"] = d.get(
+		"total_a_pagar",
 		resumen["montoTotalOperacion"]
 		+ resumen.get("ivaPerci", CERO)
 		- resumen.get("ivaRete", CERO)
-		- resumen.get("reteRenta", CERO)
+		- resumen.get("reteRenta", CERO),
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}

@@ -4,7 +4,8 @@ sale a la red."""
 import json
 
 import frappe
-from frappe.utils import add_days, get_first_day, getdate
+from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
+from frappe.utils import add_days, add_months, get_first_day, getdate
 
 from erpnext_dte_sv import (
 	conexion,
@@ -63,7 +64,8 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		)
 		self.assertEqual((linea["montoSujetoGrav"], linea["ivaRetenido"]), (1000, 10))
 		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
-		self.assertIsNone(notas.de_la_factura(COMPRA, pi.name))
+		seccion = notas.de_la_factura(COMPRA, pi.name)
+		self.assertEqual((seccion["filas"], seccion["se_ofrecen"], seccion["con_seccion"]), ([], [], False))
 
 	def test_cuando_se_retiene(self):
 		def tipo(**kw):
@@ -168,18 +170,6 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		self.assertIn(f"DTE-CRE-08: La compra {pi.name}", self.error_al_validar(self.compra(bill_no=" 15 ")))
 		self.assertTrue(self.validar(self.compra(bill_no="16")).dte)
 
-	def test_devolucion_sin_dte(self):
-		"""La devolución de una compra con comprobante de retención no emite un DTE."""
-		self.assertFalse(
-			valores_propuestos(
-				COMPRA,
-				EMPRESA,
-				supplier=self.proveedor.name,
-				is_return=1,
-				return_against=self.validar(self.compra()).name,
-			)["aplica"]
-		)
-
 	def test_se_invalida_con_reemplazo(self):
 		with mh(sin_esperas=True):
 			pi = self.validar(self.compra())
@@ -198,6 +188,108 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		texto = formato_mh_html(EMPRESA)
 		self.assertIn("fe-cr-v2.json", texto)
 		self.assertIn("código 22, 1% de la venta gravada sin IVA, desde una base de USD 100", texto)
+
+
+class TestNotaSobreRetencion(PruebaRetencion):
+	"""La devolución de una compra con comprobante de retención da una nota de crédito por la retención que se revierte."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("05")
+
+	def devolucion(self, pi, cantidad=20):
+		nota = make_debit_note(pi.name)
+		nota.items[0].qty = -cantidad
+		return nota
+
+	def seccion(self, pi):
+		n = notas.de_la_factura(COMPRA, pi.name)
+		return n["se_ofrecen"], n["con_la_de_erpnext"], [f["monto"] for f in n["filas"]]
+
+	def test_devolver_una_parte_y_el_resto(self):
+		with mh() as simulador:
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+			self.assertEqual(self.seccion(pi), (["05"], False, []))
+			propuesta = retencion.filas_propuestas(json.dumps(self.devolucion(pi).as_dict(), default=str))
+			self.assertEqual([f["tax_amount"] for f in propuesta["filas"]], [-2])
+			self.assertEqual(propuesta["total_al_proveedor"], "")
+			nota = self.validar(self.devolucion(pi))
+			emision.emitir(nota.dte)
+			enviado = simulador.recibidos[-1]
+			entrega.generar_y_entregar(nota.dte)
+			self.assertEqual(self.seccion(pi), (["05"], False, [2]))
+			with self.assertRaisesRegex(frappe.ValidationError, "tiene la nota"):
+				invalidacion.invalidar(pi.dte, json.dumps({**SOLICITUD, "motivo": "2"}))
+			resto = self.validar(self.devolucion(pi, 80))
+		self.assertEqual((enviado["tipoDte"], enviado["version"]), ("05", 4))
+		self.assertEqual((nota.dte_tipo_dte, nota.grand_total, nota.taxes[1].tax_amount), ("05", -224, -2))
+		dte = frappe.get_doc("DTE", nota.dte)
+		self.assertEqual((dte.estado, dte.total_pagar, dte.documento_original), ("Procesado", 2, pi.dte))
+		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		self.assertEqual(json_["documentoRelacionado"][0]["numeroDocumento"], pi.dte)
+		self.assertEqual(json_["resumen"]["ivaRete"], 2)
+		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertEqual((resto.grand_total, resto.taxes[1].tax_amount), (-896, -8))
+		# Ya no queda retención por revertir: la compra vuelve a mostrar el botón de ERPNext.
+		ofrecen, de_erpnext, montos = self.seccion(pi)
+		self.assertEqual((ofrecen, de_erpnext, sorted(montos)), ([], True, [2, 8]))
+
+	def test_la_seccion_del_formulario(self):
+		pi = self.validar(self.compra())
+		nota = self.devolucion(pi)
+		v = valores_propuestos(
+			COMPRA,
+			EMPRESA,
+			supplier=self.proveedor.name,
+			is_return=1,
+			return_against=pi.name,
+			posting_date=nota.posting_date,
+			compra=json.dumps(nota.as_dict(), default=str),
+		)
+		self.assertEqual(
+			(v["aplica"], v["retiene"], v["tipo_fijo"], v["dte_tipo_dte"]), (True, True, True, "05")
+		)
+
+	def test_espera_el_sello_del_comprobante(self):
+		with mh():
+			pi = self.validar(self.compra())
+			nota = self.validar(self.devolucion(pi))
+			emision.emitir(nota.dte)
+			self.assertEqual(
+				frappe.db.get_value("DTE", nota.dte, ["estado", "motivo_espera"]),
+				("Pendiente", "Esperando el sello del documento original"),
+			)
+			emision.emitir(pi.dte)
+			emision.emitir(nota.dte)
+		self.assertEqual(frappe.db.get_value("DTE", nota.dte, "estado"), "Procesado")
+
+	def test_fuera_de_plazo_se_valida_sin_dte(self):
+		with mh():
+			pi = self.validar(self.compra())
+			emision.emitir(pi.dte)
+		frappe.db.set_value("DTE", pi.dte, "fecha_emision", add_months(getdate(), -4))
+		self.assertEqual(self.seccion(pi), ([], True, []))
+		nota = self.validar(self.devolucion(pi))
+		self.assertEqual((nota.docstatus, nota.dte, nota.dte_tipo_dte), (1, None, None))
+		self.assertEqual((nota.grand_total, nota.taxes[1].tax_amount), (-224, -2))
+		self.assertTrue(avisos("DTE-CRE-06"))
+
+	def test_devolver_lo_exento_no_lleva_nota(self):
+		pi = self.validar(self.compra())
+		nota = self.devolucion(pi)
+		nota.items[0].rate = 0
+		nota.items[0].allow_zero_valuation_rate = 1
+		nota = self.validar(nota)
+		self.assertEqual((nota.dte, len(nota.taxes)), (None, 1))
+		self.assertFalse(avisos("DTE-CRE-06"))
+
+	def test_empresa_que_no_emite_notas(self):
+		pi = self.validar(self.compra())
+		em = frappe.get_doc("Emisor DTE", EMPRESA)
+		em.tipos_dte = [t for t in em.tipos_dte if t.tipo_documento != "05"]
+		em.save()
+		self.assertIn("no emite notas de crédito", self.error_al_validar(self.devolucion(pi)))
 
 
 class TestDocumentoDeOtroMes(PruebaRetencion):
