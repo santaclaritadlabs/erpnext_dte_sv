@@ -311,6 +311,13 @@ flowchart TB
 <li>La venta nueva A-1, igual a A pero con el dato corregido y con su DTE.</li>
 </ol>
 <p>La gaveta no cambia: −$20 + $20. La NCT pide exactamente esto ante un rechazo: corregir la operación con un documento que obtenga el sello «y realizar el ajuste contable respectivo» (regla 9.3). Probado en los dos modos de caja: el cierre de ayer no cambia, el de hoy cuadra, y queda una venta neta de $20 con un solo costo.</p>
+<p id="caja-cerrada-lote-o-serie"><strong>Límite: lotes y series en modo «POS Invoice».</strong> En ese modo, ERPNext regresa al inventario lo devuelto hasta que se cierra la caja. Por eso no deja vender otra vez, en el mismo turno, un artículo con serie o el último de su lote. Ejemplo: A vendió el teléfono con serie IMEI-001; la devolución de hoy no lo deja disponible para A-1. El botón lo dice y no registra nada. El encargado registra a mano la devolución en un turno y la venta corregida en el siguiente. En modo «Sales Invoice» el botón sí corrige esas ventas. A mano, a diferencia del botón:</p>
+<ul>
+<li>El DTE de A queda Rechazado, sin «DTE nuevo», y A no dice «Corregida por».</li>
+<li>La devolución no lleva la marca «Corrección de una venta que el MH no aceptó».</li>
+<li>La venta corregida lleva un DTE nuevo, no dice «Corrige a» y no da el aviso DTE-CAJA-07 si cambia el mes.</li>
+</ul>
+<p>«Formato del MH» muestra este límite en «Lo que el conector no hace».</p>
 <p><strong>Qué figura de ERPNext se usa y qué hay que configurar</strong>. La devolución de caja ya existe en ERPNext: es una Sales Invoice o una POS Invoice con «Is Return» y «Return Against» = A. No hay que crear cuentas, ni marcar casillas en el perfil de caja (POS Profile) o en POS Settings:</p>
 <ul>
 <li>La devolución usa las cuentas de A, al revés: efectivo, ingreso por ventas y costo de ventas.</li>
@@ -319,7 +326,8 @@ flowchart TB
 </ul>
 <p><strong>Qué pone el conector</strong> (no está construido):</p>
 <ul>
-<li>Un botón «Corregir venta de caja cerrada» en A. Aparece solo si el DTE de A está Rechazado o fuera de la tolerancia de fecha (DTE-FECHA-02), A está en un cierre validado o consolidada, quien lo ve es encargado de tienda (puede cancelar ventas y abrir la caja), y hay un turno abierto en alguna caja de la misma empresa. Lo decide el servidor (R13).</li>
+<li>Un botón «Corregir venta de caja cerrada» en A. Aparece solo si el DTE de A está Rechazado o fuera de la tolerancia de fecha (DTE-FECHA-02), A está en un cierre validado o consolidada, quien lo ve es encargado de tienda (puede cancelar ventas y abrir la caja), A no tiene ninguna devolución, hay un turno abierto hoy en alguna caja de la misma empresa (ERPNext no vende en un turno abierto otro día) y el sitio todavía guarda las ventas de caja en el mismo documento que A (Sales Invoice o POS Invoice, según POS Settings). Lo decide el servidor (R13), y al confirmar comprueba el turno con la misma regla.</li>
+<li>Si lo único que impide la corrección es una devolución, aunque sea de una parte de A, la venta lo dice en lugar de mostrar el botón, porque la corrección devuelve la venta entera. Ejemplo: de una venta de dos teteras ya se devolvió una. El encargado registra a mano la devolución de la otra y una venta nueva con los datos correctos, que lleva un DTE nuevo.</li>
 <li>El diálogo muestra el motivo del rechazo y deja corregir el dato: en la venta, o en el cliente o el artículo, con su enlace.</li>
 <li>Al confirmar, en una sola transacción, crea y valida la devolución y A-1, con el perfil de la caja abierta, el cajero de ese turno y la fecha de hoy. Si se dejara el perfil de A y las dos cajas estuvieran abiertas, ningún cierre las tomaría.</li>
 <li>La corrección y el cierre del mismo turno no pueden cruzarse. Sin protección, un cierre validado durante la corrección deja la devolución y A-1 fuera de todo cierre. Bloquear el turno con <code>FOR UPDATE</code> al inicio del <code>validate</code> del cierre no basta: el cierre espera, pero se valida igual sin los dos documentos, porque MariaDB (REPEATABLE READ) le sigue mostrando lo que leyó antes, y antes del <code>validate</code> ya hizo entre 12 y 17 consultas. Lo que funciona, probado en los dos modos:
