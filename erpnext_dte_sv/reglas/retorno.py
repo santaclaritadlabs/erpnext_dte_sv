@@ -74,11 +74,21 @@ def calcular(d):
 	if quedan and resumen["montoTotalOperacion"] - quedan[0] == DOS:
 		lineas = notas.quitar_centavo(lineas, DOS, iva_incluido=iva_incluido, con_iva=True)
 		cuerpo, resumen = documento.calcular({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
-	for c in cuerpo:
-		retenido = r((c["ventaGravada"] - c["ivaItem"]) * TASA_RETENCION)
-		c["ivaRete"] = retenido if d.get("agente_retencion") else CERO
-	resumen["ivaRete"] = r(sum(c["ivaRete"] for c in cuerpo))
+	tasa = TASA_RETENCION if d.get("agente_retencion") else CERO
+	resumen["ivaRete"] = r(documento.base_de_retencion(resumen) * tasa)
+	_repartir_retencion(cuerpo, resumen["ivaRete"])
 	return cuerpo, resumen
+
+
+def _repartir_retencion(cuerpo, total):
+	"""La retención se calcula una vez sobre el resumen, como en la factura, y el esquema solo admite centavos por línea: cada
+	una lleva lo que falta para el acumulado hasta ella, y así suman el total."""
+	gravada = sum(c["ventaGravada"] for c in cuerpo)
+	acumulada = puesta = CERO
+	for c in cuerpo:
+		acumulada += c["ventaGravada"]
+		c["ivaRete"] = r(total * acumulada / gravada) - puesta if gravada else CERO
+		puesta += c["ivaRete"]
 
 
 def armar(d):
