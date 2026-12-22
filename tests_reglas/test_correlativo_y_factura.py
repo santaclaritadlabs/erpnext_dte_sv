@@ -60,12 +60,19 @@ def test_numero_de_control():
 
 
 def test_sujeta_y_aplica():
-	assert fa.condicion(es_devolucion=0, sin_dte=False) == fa.VENTA
-	assert fa.condicion(es_devolucion=1, sin_dte=False) == fa.DEVOLUCION
-	assert fa.condicion(es_devolucion=0, sin_dte=True) is None
-	assert fa.condicion(es_devolucion=1, sin_dte=True) is None
+	nada = {"es_devolucion": 0, "es_nota_de_debito": 0, "sin_dte": False}
+	assert fa.condicion(**nada) == fa.VENTA
+	assert fa.condicion(**{**nada, "es_devolucion": 1}) == fa.DEVOLUCION
+	assert fa.condicion(**{**nada, "es_nota_de_debito": 1}) == fa.DEBITO
+	for campo in ("es_devolucion", "es_nota_de_debito"):
+		assert fa.condicion(**{**nada, campo: 1, "sin_dte": True}) is None
 	assert fa.corresponde("03", fa.VENTA, None)
 	assert fa.corresponde("05", fa.DEVOLUCION, "03")
+	assert fa.corresponde("06", fa.DEBITO, "03")
+	assert not fa.corresponde("05", fa.DEBITO, "03") and not fa.corresponde("06", fa.DEBITO, "01")
+	assert fa.ajustes("03", "Sales Invoice") == ["05", "06"]
+	assert fa.ajustes("03", "POS Invoice") == ["05"]  # ERPNext no tiene nota de débito de caja
+	assert fa.ajustes("01", "Sales Invoice") == fa.ajustes("06", "Sales Invoice") == []
 	assert not fa.corresponde("05", fa.DEVOLUCION, "01") and not fa.corresponde("05", fa.DEVOLUCION, None)
 	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
 	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)

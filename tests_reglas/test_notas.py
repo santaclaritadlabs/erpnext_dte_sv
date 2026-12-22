@@ -1,12 +1,13 @@
-"""Nota de crédito (ESP-010): cálculo sobre la devolución de ERPNext, armado, cuándo se emite y valor ajustado."""
+"""Notas de crédito y de débito (ESP-010): cálculo sobre el documento de ERPNext, armado, cuándo se emite y valor ajustado."""
 
 import datetime
 from decimal import Decimal as D
 
 import pytest
 
+from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import estados, notas, validacion
+from erpnext_dte_sv.reglas import estados, nde, notas, validacion
 from tests_reglas.test_ccf import documento_ccf
 from tests_reglas.test_fe import EMISOR, IDENT, l
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
@@ -21,11 +22,12 @@ def original(**kw):
 	return rd.leer(rd.compacto(d))
 
 
-def nota(lineas=None, **kw):
+def nota(lineas=None, regla=notas, **kw):
 	credito_fiscal = kw.pop("original", None) or original()
-	return notas.armar(
+	tipo = regla.FIJOS["tipoDte"][0]
+	return regla.armar(
 		{
-			"identificacion": {**IDENT, "numeroControl": "DTE-05-M001P001-000000000000007"},
+			"identificacion": {**IDENT, "numeroControl": f"DTE-{tipo}-M001P001-000000000000007"},
 			"emisor": EMISOR,
 			"original": credito_fiscal,
 			"lineas": lineas or [l(-40, cantidad=-2, precio=20)],
@@ -50,6 +52,18 @@ def test_dos_sillas_devueltas_con_retencion():
 	assert r["tributos"] == [{"codigo": "20", "descripcion": rd.NOMBRE_IVA, "valor": D("5.20")}]
 	assert (r["montoTotalOperacion"], r["ivaRete"], r["totalPagar"]) == (D("45.20"), D("0.40"), D("44.80"))
 	assert (r["totalIva"], r["codigoRetencionMH"], r["condicionOperacion"]) == (0, None, 2)
+	assert problemas(d) == []
+
+
+def test_recargo_por_pago_atrasado():
+	"""El ejemplo de la maqueta: un cargo de 4.48, con su IVA y la retención del crédito fiscal."""
+	d = nota([l("4.48", cantidad=1, precio="4.48", tipo=2)], nde, agente_retencion=True)
+	r = d["resumen"]
+	assert (r["totalGravada"], r["tributos"][0]["valor"], r["ivaRete"]) == (D("4.48"), D("0.58"), D("0.04"))
+	assert r["totalPagar"] == D("5.02") and r["numPagoElectronico"] is None
+	assert (d["identificacion"]["tipoDte"], d["identificacion"]["version"]) == ("06", 4)
+	assert d["cuerpoDocumento"][0]["numeroDocumento"] == CODIGO
+	assert "numPagoElectronico" not in nota()["resumen"]
 	assert problemas(d) == []
 
 
@@ -105,6 +119,15 @@ def test_el_precio_es_el_de_la_linea_ya_rebajado():
 	assert (c["cantidad"], c["precioUni"], c["montoDescu"], c["ventaGravada"]) == (10, D(1), 0, D(10))
 
 
+@pytest.mark.parametrize("regla,signo", [(notas, -1), (nde, 1)])
+def test_ajuste_de_precio_con_cantidad_cero(regla, signo):
+	"""ERPNext cobra como una unidad la línea con cantidad 0."""
+	d = nota([l(signo * 5, cantidad=0, precio=5)], regla)
+	(c,) = d["cuerpoDocumento"]
+	assert (c["cantidad"], c["precioUni"], c["ventaGravada"]) == (1, D(5), D(5))
+	assert problemas(d) == []
+
+
 def test_la_retencion_de_la_linea_conserva_sus_decimales():
 	d = nota([l("-10.005", cantidad=-1)], agente_retencion=True, percibe=True)
 	(c,) = d["cuerpoDocumento"]
@@ -133,6 +156,13 @@ def test_revisiones_propias_de_la_nota():
 	} <= set(problemas(d))
 
 
+ORIGINAL = {
+	"condicion": conf.DEVOLUCION,
+	"factura": "SINV-1",
+	"tipo": "03",
+	"mismo_cliente": True,
+	"mismo_ambiente": True,
+}
 ESTADOS_CON_ERROR = {
 	"sin factura": (
 		{"factura": None, "estado": None},
@@ -143,6 +173,26 @@ ESTADOS_CON_ERROR = {
 		{"estado": None},
 		"DTE-NOTA-02: La factura SINV-1 no tiene un DTE emitido por el conector, y una devolución solo ajusta uno. "
 		"Documenta el ajuste desde el Sitio de Emisores del MH o consulta con tu contador.",
+	),
+	"cargo sin factura": (
+		{"factura": None, "estado": None, "condicion": conf.DEBITO},
+		"DTE-NOTA-02: Esta nota de débito no dice a qué factura corresponde. Créala desde la factura original, con el botón "
+		"«Nota de débito».",
+	),
+	"cargo sin DTE": (
+		{"estado": None, "condicion": conf.DEBITO},
+		"DTE-NOTA-02: La factura SINV-1 no tiene un DTE emitido por el conector, y una nota de débito solo ajusta uno. "
+		"Documenta el ajuste desde el Sitio de Emisores del MH o consulta con tu contador.",
+	),
+	"una nota sobre otra": (
+		{"tipo": "06"},
+		"DTE-NOTA-02: La factura SINV-1 es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el "
+		"crédito fiscal, o invalida esa nota.",
+	),
+	"otro cliente": (
+		{"mismo_cliente": False},
+		"DTE-NOTA-02: La factura SINV-1 es de otro cliente o de otra empresa. Usa el cliente y la empresa de la factura "
+		"original.",
 	),
 	"otro ambiente": (
 		{"mismo_ambiente": False},
@@ -161,16 +211,22 @@ ESTADOS_CON_ERROR = {
 
 @pytest.mark.parametrize("cambio,mensaje", ESTADOS_CON_ERROR.values(), ids=ESTADOS_CON_ERROR)
 def test_error_original(cambio, mensaje):
-	o = {"factura": "SINV-1", "estado": estados.PROCESADO, "mismo_ambiente": True}
-	assert notas.error_original({**o, **cambio}) == mensaje
+	assert notas.error_original({**ORIGINAL, "estado": estados.PROCESADO, **cambio}) == mensaje
 
 
 def test_original_que_se_puede_ajustar():
-	o = {"factura": "SINV-1", "mismo_ambiente": True}
 	for estado in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA, estados.PROCESADO):
-		assert notas.error_original({**o, "estado": estado}) is None
-	descartado = notas.error_original({**o, "estado": estados.DESCARTADO})
+		assert notas.error_original({**ORIGINAL, "estado": estado}) is None
+	descartado = notas.error_original({**ORIGINAL, "estado": estados.DESCARTADO})
 	assert descartado == ESTADOS_CON_ERROR["sin DTE"][1]
+
+
+def test_una_factura_no_admite_nota_de_debito():
+	assert notas.error_sobre_factura(conf.DEVOLUCION, "SINV-1") is None
+	assert notas.error_sobre_factura(conf.DEBITO, "SINV-1") == (
+		"DTE-NOTA-01: La factura SINV-1 tiene un DTE de tipo factura, que no admite notas de débito. Si se cobró de menos, "
+		"invalida esa factura con el motivo 3 y emite otra con el valor correcto."
+	)
 
 
 def test_plazo_de_tres_meses():
@@ -193,6 +249,7 @@ def test_tope_de_las_notas():
 		("05", estados.RECHAZADO, una),
 		("05", estados.INVALIDADO, una),
 		("05", estados.DESCARTADO, una),
+		("06", estados.PROCESADO, una),  # una nota de débito no cambia lo que se puede acreditar
 	]
 	assert notas.por_acreditar(ccf, []) == (D("180.00"), D("23.40"))
 	assert notas.por_acreditar(ccf, otras) == (D("100.00"), D("13.00"))
@@ -258,28 +315,29 @@ def test_montos_sin_iva():
 @pytest.mark.parametrize(
 	"cambio,ofrece",
 	[
-		({}, True),
-		({"estado": estados.PENDIENTE}, False),
-		({"habilitado": False}, False),
-		({"puede_crear": False}, False),
-		({"en_invalidacion": True}, False),
-		({"hoy": datetime.date(2027, 3, 19)}, True),
-		({"hoy": datetime.date(2027, 3, 20)}, False),
-		({"quedan": (D(0), D(0))}, False),
-		({"quedan": (D("0.01"), D(0))}, True),
+		({}, ["05", "06"]),
+		({"estado": estados.PENDIENTE}, []),
+		({"habilitadas": []}, []),
+		({"habilitadas": ["06"]}, ["06"]),
+		({"puede_crear": False}, []),
+		({"en_invalidacion": True}, []),
+		({"hoy": datetime.date(2027, 3, 19)}, ["05", "06"]),
+		({"hoy": datetime.date(2027, 3, 20)}, []),
+		({"quedan": (D(0), D(0))}, ["06"]),
+		({"quedan": (D("0.01"), D(0))}, ["05", "06"]),
 	],
 )
-def test_cuando_se_ofrece_la_nota(cambio, ofrece):
+def test_notas_que_se_ofrecen(cambio, ofrece):
 	c = {
 		"estado": estados.PROCESADO,
-		"habilitado": True,
+		"habilitadas": ["05", "06"],
 		"puede_crear": True,
 		"en_invalidacion": False,
 		"emision": FECHA,
 		"hoy": FECHA,
 		"quedan": (D(100), D(13)),
 	}
-	assert notas.se_ofrece({**c, **cambio}) is ofrece
+	assert notas.se_ofrecen({**c, **cambio}) == ofrece
 
 
 def test_espera_del_sello_del_original():
@@ -303,6 +361,7 @@ def test_valor_ajustado():
 	sobre_la_factura = [
 		("05", estados.PROCESADO, D("45.20")),
 		("05", estados.CONTINGENCIA, D(10)),
+		("06", estados.PROCESADO, D(5)),
 		("05", estados.RECHAZADO, D(100)),
 	]
-	assert notas.valor_ajustado(D(226), sobre_la_factura) == D("170.80")
+	assert notas.valor_ajustado(D(226), sobre_la_factura) == D("175.80")

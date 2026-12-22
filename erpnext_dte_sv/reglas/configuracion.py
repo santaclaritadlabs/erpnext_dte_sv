@@ -2,22 +2,23 @@
 
 from erpnext_dte_sv.reglas import plazos
 
-FACTURA, CREDITO_FISCAL, NOTA_CREDITO = "01", "03", "05"
+FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO = "01", "03", "05", "06"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4}
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
 	FACTURA: "Factura electrónica",
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
+	NOTA_DEBITO: "Nota de débito electrónica",
 }
 SIGLAS = {
 	FACTURA: "FE",
 	CREDITO_FISCAL: "CCFE",
 	"04": "NRE",
 	NOTA_CREDITO: "NCE",
-	"06": "NDE",
+	NOTA_DEBITO: "NDE",
 	"07": "CRE",
 	"11": "FEXE",
 	"14": "FSEE",
@@ -27,7 +28,7 @@ PLURALES = {
 	"03": "comprobantes de crédito fiscal",
 	"04": "notas de remisión",
 	NOTA_CREDITO: "notas de crédito",
-	"06": "notas de débito",
+	NOTA_DEBITO: "notas de débito",
 	"07": "comprobantes de retención",
 	"08": "comprobantes de liquidación",
 	"09": "documentos contables de liquidación",
@@ -36,9 +37,9 @@ PLURALES = {
 	"15": "comprobantes de donación",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
-VENTA, DEVOLUCION = "venta", "devolución"
+VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
 VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
-NOTAS = (NOTA_CREDITO,)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
+NOTAS = (NOTA_CREDITO, NOTA_DEBITO)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
 # De qué documento de ERPNext, y en qué condición, sale cada tipo de DTE (RF-175). La factura de punto de venta solo
 # existe si POS Settings guarda así las ventas de caja. De aquí salen los hooks, los campos y «Formato del MH».
 ORIGENES = (
@@ -48,6 +49,7 @@ ORIGENES = (
 	("POS Invoice", VENTA, CREDITO_FISCAL),
 	("Sales Invoice", DEVOLUCION, NOTA_CREDITO),
 	("POS Invoice", DEVOLUCION, NOTA_CREDITO),
+	("Sales Invoice", DEBITO, NOTA_DEBITO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -205,6 +207,17 @@ NO_SE_HACE = (
 		NOTAS,
 		"Cargos o abonos que no afectan la base imponible y código de retención del MH.",
 		"noGravado y totalNoGravado van en 0.00, y codigoRetencionMH vacío (null).",
+	),
+	((NOTA_DEBITO,), "Número de pago electrónico.", "numPagoElectronico va vacío (null)."),
+	(
+		(NOTA_DEBITO,),
+		"Nota de débito sobre una factura.",
+		"El botón no aparece; la factura se invalida con motivo 3 y se emite otra.",
+	),
+	(
+		(NOTA_DEBITO,),
+		"Nota de débito sobre una factura de punto de venta (POS Invoice).",
+		"ERPNext no la tiene y el botón no aparece; ese cargo se documenta con un crédito fiscal nuevo.",
 	),
 )
 
