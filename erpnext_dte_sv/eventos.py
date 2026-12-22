@@ -129,7 +129,7 @@ def valores_propuestos(
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE."""
 	frappe.has_permission(doctype, "create", throw=True)
-	condicion = factura.condicion(int(is_return or 0), int(is_consolidated or 0))
+	condicion = factura.condicion(es_devolucion=int(is_return or 0), sin_dte=int(is_consolidated or 0))
 	sujeta = factura.sujeta(datos.emisor_activo(company), doctype, condicion)
 	habilitados = datos.habilitados(company, doctype, condicion)
 	if not factura.aplica(sujeta, habilitados):

@@ -14,10 +14,16 @@ CAMPOS = (
 )
 
 
-def condicion(es_devolucion, es_consolidada):
-	"""La condición del documento en ORIGENES. None si no da un DTE: una devolución o la factura consolidada del cierre
-	de caja."""
-	return None if es_devolucion or es_consolidada else VENTA
+# Los campos que marcan un documento que no emite DTE: la factura que consolida un cierre de caja y la devolución de
+# «Corregir venta de caja cerrada», que deshace una venta que el MH nunca aceptó.
+CONSOLIDADA = "is_consolidated"
+CORRECCION_NO_ACEPTADA = "dte_correccion_no_aceptada"
+SIN_DTE = (CONSOLIDADA, CORRECCION_NO_ACEPTADA)
+
+
+def condicion(*, es_devolucion, sin_dte):
+	"""La condición del documento en ORIGENES. None si no da un DTE: una devolución o uno de SIN_DTE."""
+	return None if es_devolucion or sin_dte else VENTA
 
 
 def sujeta(emisor_activo, doctype, condicion_):
