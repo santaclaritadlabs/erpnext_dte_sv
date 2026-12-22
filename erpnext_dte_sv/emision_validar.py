@@ -13,17 +13,17 @@ from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, e
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import tipos, validacion
-from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, NOTAS, titulo
-from erpnext_dte_sv.reglas.notas import error_tope
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, NOTA_DEBITO, RETORNO, SIN_NUMERO_DE_CONTROL, titulo
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
 
 
 def identificacion_de_muestra(tipo, ambiente, fecha, hora):
+	numero = {} if tipo in SIN_NUMERO_DE_CONTROL else {"numeroControl": NUMERO_DE_MUESTRA.format(tipo=tipo)}
 	return {
 		"ambiente": ambiente,
-		"numeroControl": NUMERO_DE_MUESTRA.format(tipo=tipo),
+		**numero,
 		"codigoGeneracion": CODIGO_DE_MUESTRA,
 		"fecEmi": str(fecha),
 		"horEmi": hora,
@@ -31,11 +31,13 @@ def identificacion_de_muestra(tipo, ambiente, fecha, hora):
 
 
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local, y con DTE-NOTA-04 si la nota
-	de crédito pasa de lo que queda por acreditar."""
+	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local, y con DTE-NOTA-04 o
+	DTE-RET-03 si la nota de crédito o el retorno pasa de lo que queda por acreditar."""
 	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
-	quedan = notas.por_acreditar(inv) if inv.dte_tipo_dte == NOTA_CREDITO else None
-	documento = tipos.REGLAS[inv.dte_tipo_dte].armar({**d, "quedan": quedan})
+	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
+	quedan = notas.por_acreditar(inv) if con_tope else None
+	reglas = tipos.REGLAS[inv.dte_tipo_dte]
+	documento = reglas.armar({**d, "quedan": quedan})
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
@@ -43,7 +45,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	# El total de una devolución es negativo en ERPNext.
 	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
 	if quedan:
-		datos.error(error_tope(inv.return_against, documento["resumen"], quedan))
+		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
 
 
@@ -68,7 +70,7 @@ def antes_de_validar(inv):
 	datos.error(rd.error_fecha(getdate(inv.posting_date), hoy))
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
-	avisos = [] if inv.dte_tipo_dte in NOTAS else _revisar_venta(inv)
+	avisos = [] if inv.dte_tipo_dte in AJUSTES else _revisar_venta(inv)
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	contenido = armar(
 		inv,
@@ -84,7 +86,7 @@ def antes_de_validar(inv):
 
 
 def _revisar_venta(inv):
-	"""Lo que solo se revisa en una venta: los pagos y el cliente. Una nota toma los dos de su crédito fiscal. Devuelve los
+	"""Lo que solo se revisa en una venta: los pagos y el cliente. Una nota o un retorno los toma de su original. Devuelve los
 	avisos sobre el cliente."""
 	# Los pagos se revisan antes del formato: su mensaje dice qué corregir en la factura (DTE-FE-04 a 08).
 	condicion = lectura.codigo_de_condicion(inv)
@@ -213,8 +215,8 @@ def al_validar(inv):
 
 
 def _original(inv):
-	"""El código del DTE que ajusta la nota; None en una venta."""
-	return lectura.original(inv).name if inv.dte_tipo_dte in NOTAS else None
+	"""El código del DTE que ajusta la nota o el retorno; None en una venta."""
+	return lectura.original(inv).name if inv.dte_tipo_dte in AJUSTES else None
 
 
 def _copia(inv):
@@ -235,6 +237,7 @@ def crear(inv, ahora, documento=None, copia=None):
 		frappe.get_doc(
 			{
 				"doctype": DT,
+				"clase": registro.EVENTO_DE_RETORNO if inv.dte_tipo_dte == RETORNO else registro.DOCUMENTO,
 				"codigo_generacion": codigo,
 				"estado": PENDIENTE,
 				"empresa": inv.company,

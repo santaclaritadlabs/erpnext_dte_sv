@@ -179,7 +179,10 @@ def test_ayudas():
 	assert rg.codigo_y_nombre(5, None) == "5"
 	assert (rg.solo_nombre("01", "Factura"), rg.solo_nombre(5, None)) == ("Factura", "5")
 	assert rg.fecha_dmy("2026-12-05") == "05/12/2026"
-	assert rg.codigos_mh("DTE-01-M001P002-000000000000001") == ("M001", "P002")
+	assert rg.codigos_mh({"identificacion": {"numeroControl": "DTE-01-M001P002-000000000000001"}}) == (
+		"M001",
+		"P002",
+	)
 	assert rg.documento_del_receptor("13", "012345678") == "01234567-8"
 	assert rg.documento_del_receptor("36", "06140101901011") == "06140101901011"
 	assert rg.documento_del_receptor("13", None) == rg.GUION

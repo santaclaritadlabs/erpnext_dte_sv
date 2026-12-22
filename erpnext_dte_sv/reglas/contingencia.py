@@ -48,8 +48,8 @@ TIPOS = {
 TIPO_AUTOMATICO = 1
 TIPO_OTRO = 5
 MAX_MOTIVO = 500
-# NCT 9, cuadros 4 y 5: tipos de DTE que admiten contingencia (además del Evento de Retorno, que llega en otra parte).
-ADMITEN = ("01", "03", "04", "05", "06", "07", "11", "14")
+# NCT 9, cuadros 4 y 5, y NCT 13.2, cuadro 7: tipos que admiten contingencia; 18 es el Evento de Retorno.
+ADMITEN = ("01", "03", "04", "05", "06", "07", "11", "14", "18")
 
 # Estados del registro Contingencia DTE, del más grave al más leve después de Activa.
 ACTIVA = "Activa"

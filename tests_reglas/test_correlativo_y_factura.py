@@ -72,7 +72,9 @@ def test_sujeta_y_aplica():
 	assert not fa.corresponde("05", fa.DEBITO, "03") and not fa.corresponde("06", fa.DEBITO, "01")
 	assert fa.ajustes("03", "Sales Invoice") == ["05", "06"]
 	assert fa.ajustes("03", "POS Invoice") == ["05"]  # ERPNext no tiene nota de débito de caja
-	assert fa.ajustes("01", "Sales Invoice") == fa.ajustes("06", "Sales Invoice") == []
+	assert fa.ajustes("01", "Sales Invoice") == fa.ajustes("01", "POS Invoice") == ["18"]
+	assert fa.ajustes("06", "Sales Invoice") == fa.ajustes("18", "Sales Invoice") == []
+	assert fa.corresponde("18", fa.DEVOLUCION, "01") and not fa.corresponde("18", fa.DEVOLUCION, "03")
 	assert not fa.corresponde("05", fa.DEVOLUCION, "01") and not fa.corresponde("05", fa.DEVOLUCION, None)
 	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
 	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)

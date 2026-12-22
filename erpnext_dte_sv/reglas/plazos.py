@@ -12,6 +12,8 @@ SABADO = 5
 # del mes siguiente al del sello.
 EN_DIAS_HABILES = ("03", "05", "06", "18")
 DIAS_HABILES = 10
+# Actividades del emisor con dos años para invalidar o retornar una factura (Anexo V, campo 9, regla 7; MF X).
+MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
 
 
 class Asuetos(NamedTuple):

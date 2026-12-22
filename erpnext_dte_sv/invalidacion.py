@@ -24,6 +24,7 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import acciones, asociados, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
+from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
 RESPONSABLES = "Responsable de Invalidacion DTE"
@@ -132,9 +133,10 @@ def datos_del_cuadro(nombre):
 	dte = envio.leer_dte(nombre)
 	documento = lectura.firmado_vigente(nombre)
 	momento = _momento(dte)
-	nombre_s, tipo_s, numero_s = ri.solicitante_propuesto(documento.get("receptor"))
+	nombre_s, tipo_s, numero_s = ri.solicitante_propuesto(receptor_de(documento))
 	return {
 		"numero_control": dte.numero_control,
+		"codigo_generacion": dte.name,
 		"fecha": dte.fecha_emision,
 		"cliente": dte.receptor,
 		"total": dte.total_pagar,
@@ -151,7 +153,7 @@ def datos_del_cuadro(nombre):
 		"periodo": plazos.periodo(momento),
 		"con_reemplazo": [str(m) for m in ri.REGLAS[dte.tipo_dte]["con_reemplazo"]],
 		"tipo_dui": TIPO_DUI,
-		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.numero_control, dte.documento),
+		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.referencia, dte.documento),
 	}
 
 
@@ -370,7 +372,7 @@ def _crear_evento(a, s, reemplazo):
 				"envios": 0,
 				"copia_externa": None,
 				"situacion": ri.situacion(PENDIENTE),
-				"titulo": f"Invalidación · {a.numero_control} · {a.receptor}"[:140],
+				"titulo": f"Invalidación · {a.referencia} · {a.receptor}"[:140],
 				"version_conector": __version__,
 				**ajustes,
 			}
