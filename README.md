@@ -65,6 +65,8 @@ Ayudamos a pequeños negocios a que sus clientes los encuentren, entiendan lo qu
 
 ¿Tienes un negocio y quieres que te encuentren? La primera conversación es sin costo: [cuéntanos tu caso](https://santaclaritadlabs.com/contacto).
 
+Para consultas sobre este proyecto de código abierto, escribe a [opensource@santaclaritadlabs.com](mailto:opensource@santaclaritadlabs.com).
+
 ## Licencia
 
 GNU General Public License, versión 3 (GPL-3.0). El texto completo está en [LICENSE](LICENSE).
