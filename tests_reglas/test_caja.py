@@ -90,6 +90,12 @@ def test_el_total_no_cambia():
 	)
 
 
+def test_fecha_del_dte():
+	ayer, hoy = datetime.date(2026, 12, 31), datetime.date(2027, 1, 1)
+	assert caja.fecha_del_dte(ayer, hoy, reemplazo_de_caja=False) == ayer
+	assert caja.fecha_del_dte(ayer, hoy, reemplazo_de_caja=True) == hoy
+
+
 def test_aviso_de_cambio_de_mes():
 	diciembre = datetime.date(2026, 12, 31)
 	assert caja.msg_caja_07("POS-0042", diciembre, datetime.date(2026, 12, 1)) is None

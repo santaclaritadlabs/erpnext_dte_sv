@@ -58,12 +58,10 @@ def desde_copia(copia, ident):
 
 
 def _fecha_del_dte(inv):
-	"""La de la factura. El reemplazo de una venta de caja lleva la fecha del turno de esa venta, que pudo abrir ayer, para
-	entrar en su cierre; su DTE se genera hoy."""
-	return (
-		ahora_sv().date()
-		if inv.get("dte_reemplaza_a") and turnos.es_de_caja(inv)
-		else getdate(inv.posting_date)
+	return rcj.fecha_del_dte(
+		getdate(inv.posting_date),
+		ahora_sv().date(),
+		reemplazo_de_caja=bool(inv.get("dte_reemplaza_a") and turnos.es_de_caja(inv)),
 	)
 
 
@@ -187,6 +185,7 @@ def al_validar(inv):
 		nombre = _corregir_venta_de_caja(inv, inv.flags.dte_correccion, ahora)
 	else:
 		nombre = _nuevo_o_enmendado(inv, ahora)
+	avisar_cambio_de_mes(inv, nombre)
 	frappe.db.set_value(
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
@@ -248,19 +247,19 @@ def _corregir_venta_de_caja(inv, correccion, ahora):
 		correccion.dte,
 		detalle={"factura": original, "motivo": "venta de caja corregida", "corregida": inv.name},
 	)
-	avisar_cambio_de_mes(inv, nombre)
 	return nombre
 
 
 def avisar_cambio_de_mes(inv, nombre):
-	"""DTE-CAJA-07: el DTE nuevo de una venta de caja corregida quedó en otro mes que la venta original."""
-	original = inv.get("dte_corrige_a")
-	if not original:
+	"""DTE-CAJA-07: el DTE de una venta de caja corregida, o del reemplazo de una invalidada, quedó en otro mes que la
+	venta."""
+	if not (inv.get("dte_corrige_a") or inv.get("dte_reemplaza_a")):
 		return
+	original = inv.name
 	while anterior := frappe.db.get_value(inv.doctype, original, "dte_corrige_a"):
 		original = anterior
 	fecha = getdate(frappe.db.get_value(inv.doctype, original, "posting_date"))
-	texto = rcj.msg_caja_07(original, fecha, getdate(inv.posting_date))
+	texto = rcj.msg_caja_07(original, fecha, getdate(frappe.db.get_value(DT, nombre, "fecha_emision")))
 	if texto:
 		datos.avisar(
 			datos.administradores(), f"[DTE-CAJA-07] Venta {original} en otro mes", texto, DT, nombre

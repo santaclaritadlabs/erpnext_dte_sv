@@ -94,6 +94,12 @@ def msg_esperan(cantidad, total, enlaces):
 	)
 
 
+def fecha_del_dte(fecha, hoy, *, reemplazo_de_caja):
+	"""La de la factura. El reemplazo de una venta de caja lleva la fecha del turno de esa venta, que pudo abrir ayer, para
+	entrar en su cierre; su DTE se genera hoy."""
+	return hoy if reemplazo_de_caja else fecha
+
+
 def msg_caja_07(venta, fecha_venta, fecha_dte):
 	"""None si el DTE nuevo quedó en el mismo mes que la venta."""
 	if (fecha_venta.year, fecha_venta.month) == (fecha_dte.year, fecha_dte.month):

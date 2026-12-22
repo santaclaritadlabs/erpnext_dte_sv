@@ -11,11 +11,11 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.stock.utils import get_stock_balance
 from frappe.utils import add_days, add_to_date, flt, now_datetime, nowdate
 
-from erpnext_dte_sv import emision, invalidacion, invalidacion_envio, reemplazo
+from erpnext_dte_sv import emision, emision_validar, invalidacion, invalidacion_envio, reemplazo
 from erpnext_dte_sv.caja import copiar_lotes_y_series
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.utils import EMPRESA, PI, SI, SOLICITUD, como, datos_mh, factura, mensaje
+from erpnext_dte_sv.tests.utils import EMPRESA, PI, SI, SOLICITUD, avisos, como, datos_mh, factura, mensaje
 from erpnext_dte_sv.tests.utils_caja import (
 	ALMACEN,
 	CAJERO,
@@ -293,6 +293,11 @@ class CasosDeCaja:
 		self.validar(b)
 		self.assertEqual(str(b.posting_date), ayer)
 		self.assertEqual(str(frappe.db.get_value("DTE", b.dte, "fecha_emision")), nowdate())
+		self.assertFalse(avisos("[DTE-CAJA-07]"))
+		b.db_set("posting_date", add_days(nowdate(), -40))
+		emision_validar.avisar_cambio_de_mes(b, b.dte)
+		self.assertTrue(avisos("[DTE-CAJA-07]"))
+		b.db_set("posting_date", ayer)
 		self.sellar(b)
 		cierre = self.cerrar(self.turno)
 		self.assertEqual(self.ventas_del(cierre), {b.name})
