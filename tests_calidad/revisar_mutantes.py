@@ -36,6 +36,7 @@ ACEPTADOS = {
 	(P + "fex.x_calcular", "survived"): 1,  # con_iva=None vale lo mismo que False
 	(P + "fex.x_tipo_de_regimen", "survived"): 1,  # el valor por omisión "XXXX" tampoco es un régimen
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
+	(P + "fse.x_calcular", "survived"): 3,  # con tasa cero, los precios con IVA y sin IVA son iguales
 	(
 		P + "respuesta.x_se_puede_reutilizar",
 		"survived",

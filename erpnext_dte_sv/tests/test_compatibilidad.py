@@ -30,6 +30,16 @@ CAMPOS_DE_ERPNEXT = [
 	("POS Invoice", "is_return", "Check"),
 	("POS Invoice", "pos_profile", "Link"),
 	("POS Invoice", "consolidated_invoice", "Link"),
+	("Purchase Invoice", "is_return", "Check"),
+	("Purchase Invoice", "is_paid", "Check"),
+	("Purchase Invoice", "paid_amount", "Currency"),
+	("Purchase Invoice", "mode_of_payment", "Link"),
+	("Purchase Invoice", "outstanding_amount", "Currency"),
+	("Purchase Invoice", "tax_withholding_entries", "Table"),
+	("Purchase Taxes and Charges", "is_tax_withholding_account", "Check"),
+	("Tax Withholding Entry", "taxable_name", "Dynamic Link"),
+	("Tax Withholding Entry", "withholding_name", "Dynamic Link"),
+	("Tax Withholding Entry", "withholding_amount", "Currency"),
 	("POS Profile", "company", "Link"),
 	("POS Profile", "disabled", "Check"),
 	("POS Settings", "invoice_type", "Select"),
@@ -52,6 +62,7 @@ class TestCMP02Campos(PruebaDTE):
 			**campos_de_erpnext(),
 			**campos_de_documento("Sales Invoice"),
 			**campos_de_documento("POS Invoice"),
+			**campos_de_documento("Purchase Invoice"),
 		}
 		for dt, campos in esperados.items():
 			for c in campos:

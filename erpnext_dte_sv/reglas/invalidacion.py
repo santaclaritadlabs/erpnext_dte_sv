@@ -16,6 +16,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_DEBITO,
 	NOTAS,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 	plural,
 )
 from erpnext_dte_sv.reglas.contingencia import error_responsable
@@ -49,6 +50,13 @@ REGLAS = {
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# Como la factura, sin los dos años de los medicamentos (MF X).
+	SUJETO_EXCLUIDO: {
+		"motivos": (ERROR, RESCINDIR, OTRO),
+		"con_reemplazo": (ERROR, OTRO),
+		"meses_evento": 3,
+		"meses_transmitir": 3,
+	},
 	# Solo por errores en su contenido (NCT 13.1, cuadro 6, fila 4) y sin reemplazo (MF VII).
 	RETORNO: {"motivos": (ERROR,), "con_reemplazo": ()},
 }
@@ -64,6 +72,11 @@ AYUDA_DE_LA_FACTURA = (
 AYUDA_DE_MOTIVOS = {
 	FACTURA: AYUDA_DE_LA_FACTURA,
 	EXPORTACION: AYUDA_DE_LA_FACTURA,
+	SUJETO_EXCLUIDO: "1: un dato del DTE está mal (proveedor, producto, fecha, precio); antes debes emitir la factura de sujeto "
+	"excluido correcta. 2: el negocio se deshizo por completo, por ejemplo se canceló la compra antes de recibirla; no hay "
+	"factura que la reemplace. 3: se renegoció la compra (otro precio, otra cantidad u otro producto); antes debes emitir la "
+	"factura nueva con lo renegociado. Si devolviste lo que compraste o el proveedor te rebajó el precio, no se invalida: "
+	"corresponde un Evento de Retorno.",
 	CREDITO_FISCAL: "1: un dato del DTE está mal, por ejemplo el cliente o una descripción; antes debes emitir el crédito "
 	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
@@ -124,7 +137,7 @@ def plazos(tipo, fec_emi, sello, actividad):
 	«Facturas de medicamentos»)."""
 	r = REGLAS[tipo]
 	evento_hasta = mas_meses(fec_emi, r["meses_evento"])
-	medicamentos = actividad in MEDICAMENTOS
+	medicamentos = "meses_medicamentos" in r and actividad in MEDICAMENTOS
 	meses = r["meses_medicamentos"] if medicamentos else r["meses_transmitir"]
 	transmitir = datetime.datetime.combine(mas_meses(sello.date(), meses), FIN_DEL_DIA)
 	invalidar = (
@@ -471,10 +484,10 @@ def por_que_no_cancela(mensaje):
 	return f"Para invalidar este DTE, {hacer}. ERPNext dice: «{mensaje}». Después vuelve aquí."
 
 
-def cobrado(total, pendiente, *, es_pos):
-	"""Lo cobrado que ERPNext desenlaza al cancelar la factura y queda como anticipo. En una venta de caja el cobro se
-	revierte con la factura: no queda nada."""
-	return 0 if es_pos else max(total - pendiente, 0)
+def cobrado(total, pendiente, *, con_pago_propio):
+	"""Lo cobrado que ERPNext desenlaza al cancelar la factura y queda como anticipo. En una venta de caja o una compra pagada
+	al validarla, el pago se revierte con la factura: no queda nada."""
+	return 0 if con_pago_propio else max(total - pendiente, 0)
 
 
 def que_hacer(estado, motivo, *, en_plazo):
@@ -508,11 +521,13 @@ def texto_de_plazos(tipo):
 			f"{motivos}; fecha del evento: la de emisión del DTE; transmisión hasta el día hábil número {DIAS_HABILES} del "
 			f"mes siguiente al del sello, a las {FIN_DEL_DIA:%H:%M:%S}"
 		)
-	return (
+	texto = (
 		f"{motivos}; fecha del evento hasta {r['meses_evento']} meses después de la emisión; transmisión hasta "
-		f"{r['meses_transmitir']} meses después del sello, a las {FIN_DEL_DIA:%H:%M:%S}; {r['meses_medicamentos']} meses si "
-		f"la actividad del emisor en el DTE es {', '.join(MEDICAMENTOS)}"
+		f"{r['meses_transmitir']} meses después del sello, a las {FIN_DEL_DIA:%H:%M:%S}"
 	)
+	if "meses_medicamentos" not in r:
+		return texto
+	return f"{texto}; {r['meses_medicamentos']} meses si la actividad del emisor en el DTE es {', '.join(MEDICAMENTOS)}"
 
 
 def situacion(estado, motivo_espera=None, fecha=None, reemplazo=None):
@@ -537,8 +552,8 @@ SIN_SELLO = "El MH ya tenía la invalidación (004): la registró en un envío s
 def pago_sin_asignar(factura, reemplazo, monto):
 	"""Aviso cuando la factura invalidada tenía pagos: ERPNext los desenlaza al cancelarla y quedan como anticipo."""
 	return (
-		f"Al cancelar la factura {factura}, ERPNext desenlazó ${monto:,.2f} cobrados, que quedan como anticipo del "
-		f"cliente. Una persona con permisos de contabilidad los asigna a la factura de reemplazo {reemplazo} con "
+		f"Al cancelar la factura {factura}, ERPNext desenlazó sus pagos por ${monto:,.2f}, que quedan como anticipo sin "
+		f"asignar. Una persona con permisos de contabilidad los asigna a la factura de reemplazo {reemplazo} con "
 		"«Payment Reconciliation». El conector no mueve pagos."
 	)
 

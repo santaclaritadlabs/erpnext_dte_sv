@@ -563,8 +563,8 @@ def test_representacion_grafica_de_bienes():
 		[("Emisor", "Certificado de origen", "N.º CEX-2027-00145")]
 	]
 	assert (m["incoterm"], m["condicion"]) == ("FOB-Libre a bordo", "A crédito")
-	assert m["ventas"] == ["Otros montos no afectos", "Ventas gravadas"]
-	assert (m["items"][0]["ventas"], m["extras"]) == (["0.00", "50,000.00"], [])
+	assert m["montos"] == ["Otros montos no afectos", "Ventas gravadas"]
+	assert (m["items"][0]["montos"], m["extras"]) == (["0.00", "50,000.00"], [])
 	assert m["resumen"] == [
 		("Total de operaciones gravadas", "50,000.00"),
 		("Descuento global a ventas gravadas", "0.00"),

@@ -1,7 +1,7 @@
 """El módulo de reglas de cada tipo de DTE que el conector emite. Todos tienen FIJOS, calcular(d) y armar(d);
-los de una venta, también error_cliente(v)."""
+los de una venta, también error_cliente(v); el de una compra, error_proveedor(v)."""
 
-from erpnext_dte_sv.reglas import ccf, fe, fex, nde, notas, retorno
+from erpnext_dte_sv.reglas import ccf, fe, fex, fse, nde, notas, retorno
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	EXPORTACION,
@@ -9,6 +9,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 )
 
 REGLAS = {
@@ -17,6 +18,7 @@ REGLAS = {
 	NOTA_CREDITO: notas,
 	NOTA_DEBITO: nde,
 	EXPORTACION: fex,
+	SUJETO_EXCLUIDO: fse,
 	RETORNO: retorno,
 }
 # Las reglas con que se ajusta cada tipo de venta. Los dos módulos tienen error_original, error_plazo, por_acreditar,

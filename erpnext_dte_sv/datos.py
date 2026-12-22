@@ -3,7 +3,7 @@
 import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
-from erpnext_dte_sv.reglas import clientes, configuracion, factura
+from erpnext_dte_sv.reglas import clientes, configuracion, factura, proveedores
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -138,16 +138,6 @@ def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 		frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
-def avisar_al_deshacer(asunto, texto, empresa):
-	"""Avisa a los técnicos de lo que detuvo un guardado. Hace commit después de que ese guardado se deshace."""
-
-	def enviar():
-		avisar(tecnicos(), asunto, texto, "Emisor DTE", empresa)
-		frappe.db.commit()
-
-	frappe.db.after_rollback.add(enviar)
-
-
 def hay_numeros_en_el_ano(empresa, ano):
 	return bool(
 		frappe.db.exists("Correlativo DTE", {"empresa": empresa, "ejercicio": ano, "ultimo_numero": [">", 0]})
@@ -232,6 +222,17 @@ def fallar(texto, codigo, exc=frappe.ValidationError, titulo=None):
 		raise
 
 
+def fallar_con_copia(empresa, codigo, asunto, texto):
+	"""Detiene el guardado con el mensaje y lo avisa a los técnicos después de que se deshace. Hace commit entonces."""
+
+	def copia():
+		avisar(tecnicos(), f"[{codigo}] {asunto}", texto, "Emisor DTE", empresa)
+		frappe.db.commit()
+
+	frappe.db.after_rollback.add(copia)
+	fallar(texto, codigo, titulo="Facturación electrónica (MH)")
+
+
 def aviso(mensaje):
 	"""Aviso que no impide guardar."""
 	if mensaje:
@@ -250,12 +251,22 @@ def codigo_de_contraparte(dte):
 	)
 
 
-def direccion_en_el_salvador(persona):
-	"""Por el país de la dirección principal de un cliente o un proveedor; si no la eligió, la que ERPNext toma por
-	defecto."""
-	direccion = persona.get(f"{persona.doctype.lower()}_primary_address") or (
+def contraparte(doc):
+	"""El cliente o el proveedor de un documento de origen, o None si todavía no lo tiene."""
+	campo = configuracion.CONTRAPARTE[doc.doctype]
+	return frappe.get_cached_doc(campo.title(), doc.get(campo)) if doc.get(campo) else None
+
+
+def direccion_principal(persona):
+	"""La dirección principal de un cliente o un proveedor; si no la eligió, la que ERPNext toma por defecto."""
+	return persona.get(f"{persona.doctype.lower()}_primary_address") or (
 		not persona.is_new() and get_default_address(persona.doctype, persona.name)
 	)
+
+
+def direccion_en_el_salvador(persona):
+	"""Por el país de su dirección principal."""
+	direccion = direccion_principal(persona)
 	return clientes.esta_en_el_salvador(direccion and frappe.db.get_value("Address", direccion, "country"))
 
 
@@ -282,10 +293,15 @@ def nombre_de_contraparte(doc):
 	return doc.get(f"{configuracion.CONTRAPARTE[doc.doctype]}_name")
 
 
+def es_compra(doc):
+	return configuracion.CONTRAPARTE.get(doc.doctype) == "supplier"
+
+
 def condicion(doc):
 	return factura.condicion(
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
+		es_compra=es_compra(doc),
 		sin_dte=any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
@@ -300,15 +316,26 @@ def en_caja(doc):
 	return configuracion.es_venta_de_caja(doc.doctype, doc.get("is_pos"))
 
 
+def _tipos_del_proveedor(doc):
+	proveedor = contraparte(doc) if es_compra(doc) else None
+	return (
+		proveedores.tipos_de_la_compra(
+			domiciliado=proveedor.dte_domiciliado, sujeto_excluido=proveedor.dte_sujeto_excluido
+		)
+		if proveedor
+		else ()
+	)
+
+
 def habilitados(doc):
-	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una devolución o una nota de débito, el
-	DTE de su factura original."""
-	condicion_, original = condicion(doc), tipo_del_original(doc)
+	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una compra, su
+	proveedor; en una devolución o una nota de débito, el DTE de su factura original."""
+	condicion_, original, del_proveedor = condicion(doc), tipo_del_original(doc), _tipos_del_proveedor(doc)
 	return [
 		tipo
 		for tipo in tipos(doc.company)
 		if configuracion.sale_de(tipo, doc.doctype, condicion_, en_caja=en_caja(doc))
-		and factura.corresponde(tipo, condicion_, original)
+		and factura.corresponde(tipo, condicion_, original, del_proveedor)
 	]
 
 

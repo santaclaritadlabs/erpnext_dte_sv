@@ -1,5 +1,6 @@
 """Reglas del proveedor (Supplier): su domicilio para impuestos y si es sujeto excluido del IVA (ESP-012)."""
 
+from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO
 from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
 
 
@@ -7,6 +8,12 @@ def excluido_propuesto(tipo_de_persona, nrc, *, domiciliado):
 	"""Si se propone «Sujeto excluido del IVA»: una persona natural domiciliada en El Salvador y sin NRC, de cualquier
 	nacionalidad (LIVA art. 28; CT art. 119 c)."""
 	return bool(domiciliado) and tipo_de_persona == PERSONA_NATURAL and not nrc
+
+
+def tipos_de_la_compra(*, domiciliado, sujeto_excluido):
+	"""Los tipos de DTE que da una compra a este proveedor: la factura de sujeto excluido, nunca a quien vende desde el
+	exterior (CT art. 161)."""
+	return (SUJETO_EXCLUIDO,) if domiciliado and sujeto_excluido else ()
 
 
 def pregunta_domicilio(nombre):

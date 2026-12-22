@@ -74,15 +74,13 @@ def _cuenta(empresa, rotulo):
 	if cuenta:
 		return cuenta
 	if rotulo == PERCEPCION:
-		_avisar_sin_cuenta(empresa)
-		datos.fallar(ccf.SIN_CUENTA_DE_PERCEPCION, ccf.CCF_02, titulo="Facturación electrónica (MH)")
+		datos.fallar_con_copia(
+			empresa,
+			ccf.CCF_02,
+			f"Falta la cuenta de IVA percibido de {empresa}",
+			ccf.SIN_CUENTA_DE_PERCEPCION,
+		)
 	frappe.throw(rd.SIN_CUENTA_DE_RETENCION, title="Facturación electrónica (MH)")
-
-
-def _avisar_sin_cuenta(empresa):
-	"""DTE-CCF-02 con copia a los técnicos. Hace commit después de que el guardado se deshace."""
-	asunto = f"[{ccf.CCF_02}] Falta la cuenta de IVA percibido de {empresa}"
-	datos.avisar_al_deshacer(asunto, ccf.SIN_CUENTA_DE_PERCEPCION, empresa)
 
 
 @frappe.whitelist()
