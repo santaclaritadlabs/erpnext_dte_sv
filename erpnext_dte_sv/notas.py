@@ -136,6 +136,8 @@ def de_la_factura(doctype, name):
 		return None
 	emitidas = datos.tipos(empresa)
 	reglas = tipos.DE_AJUSTE.get(original.tipo_dte)
+	if original.tipo_dte == conf.RETENCION:  # su devolución no da un DTE: queda el botón de ERPNext
+		return None
 	if not reglas:
 		return {"con_valor_ajustado": False, "seccion": rn.SECCION, "filas": [], "se_ofrecen": []}
 	notas = _de(dte)

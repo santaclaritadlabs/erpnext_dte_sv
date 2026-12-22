@@ -178,10 +178,11 @@ def base_de_retencion(resumen):
 	return resumen["totalGravada"] - resumen["descuGravada"] - resumen.get("totalIva", CERO)
 
 
-def cliente_retiene(*, emisor_gran_contribuyente, gran_contribuyente, agente_designado):
-	"""Si el cliente retiene el 1 % de IVA a esta empresa (art. 162 CT): un gran contribuyente, cuando la empresa no lo es
-	(inciso 1), o un agente designado por el MH, sin importar la categoría de la empresa (incisos 3 y 4)."""
-	return bool(agente_designado or (gran_contribuyente and not emisor_gran_contribuyente))
+def comprador_retiene(*, vendedor_gran_contribuyente, gran_contribuyente, agente_designado):
+	"""Si quien compra retiene el 1 % de IVA a quien le vende (art. 162 CT): un gran contribuyente, cuando el vendedor no lo es
+	(inciso 1), o un agente designado por el MH, sin importar la categoría del vendedor (incisos 3 y 4). En una venta compra el
+	cliente; en una compra, la empresa."""
+	return bool(agente_designado or (gran_contribuyente and not vendedor_gran_contribuyente))
 
 
 def retencion(resumen, retiene):
@@ -287,6 +288,15 @@ def datos_que_faltan(faltan):
 	varios = len(faltan) > 1
 	lista = " y ".join(filter(None, (", ".join(faltan[:-1]), faltan[-1])))
 	return f"{'faltan' if varios else 'falta'} {lista}", "Llénalos" if varios else "Llénalo"
+
+
+def faltan_del_proveedor(receptor, campos):
+	"""«falta su NIT. Llénalo en el proveedor.», o None. campos: [(campo del receptor, cómo se nombra, dónde se llena)]."""
+	faltan = [(nombre, donde) for campo, nombre, donde in campos if not receptor[campo]]
+	if not faltan:
+		return None
+	falta, llenar = datos_que_faltan([nombre for nombre, _ in faltan])
+	return f"{falta}. {llenar} en {' y en '.join(dict.fromkeys(donde for _, donde in faltan))}."
 
 
 def receptor_con_documento(c):
@@ -426,6 +436,11 @@ def cerrar_resumen(d, resumen):
 	resumen["totalLetras"] = total_en_letras(resumen["totalPagar"])
 	resumen["condicionOperacion"] = int(d["condicion"])
 	resumen["pagos"] = pagos(d["condicion"], d.get("cobros", []), d.get("saldo", CERO), d.get("dias"))
+
+
+def total(resumen):
+	"""El total de un DTE: lo que se paga o, en un comprobante de retención, lo que se retiene."""
+	return resumen.get("totalPagar", resumen.get("totalIvaRetenido"))
 
 
 def monto_total(resumen):

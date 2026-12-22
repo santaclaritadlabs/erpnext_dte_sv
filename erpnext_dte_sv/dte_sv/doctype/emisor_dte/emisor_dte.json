@@ -13,6 +13,7 @@
   "nombre_empresa",
   "actividad_economica",
   "gran_contribuyente",
+  "agente_retencion",
   "activo",
   "seccion_ambiente",
   "ambiente",
@@ -63,6 +64,7 @@
   "seccion_factura",
   "cuenta_iva_retenido",
   "cuenta_iva_percibido",
+  "cuenta_iva_retenido_proveedores",
   "cuenta_renta_retenida",
   "espera_mh",
   "columna_factura",
@@ -163,10 +165,19 @@
   },
   {
    "default": "0",
-   "description": "Márquela si el MH clasificó a esta empresa como gran contribuyente (tiene la tarjeta de gran contribuyente). Entonces sus clientes grandes contribuyentes no le retienen, y sus créditos fiscales con bienes por USD 100.00 o más a clientes que no lo son llevan percepción del 1 %.",
+   "description": "Márquela si el MH clasificó a esta empresa como gran contribuyente (tiene la tarjeta de gran contribuyente). Entonces sus clientes grandes contribuyentes no le retienen, y sus créditos fiscales con bienes por USD 100.00 o más a clientes que no lo son llevan percepción del 1 %. En compras, la empresa retiene el 1 % de IVA a los proveedores que no son gran contribuyente.",
    "fieldname": "gran_contribuyente",
    "fieldtype": "Check",
    "label": "Gran contribuyente",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => t.tipo_documento === \"07\")",
+   "description": "Márquela si el MH designó a esta empresa agente de retención de IVA. Entonces retiene el 1 % a todos sus proveedores, también a los grandes contribuyentes, salvo que la designación diga otra cosa.",
+   "fieldname": "agente_retencion",
+   "fieldtype": "Check",
+   "label": "Agente de retención designado por el MH",
    "permlevel": 1
   },
   {
@@ -323,7 +334,7 @@
    "permlevel": 1
   },
   {
-   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"03\", \"05\", \"06\", \"18\"].includes(t.tipo_documento))",
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"03\", \"05\", \"06\", \"07\", \"18\"].includes(t.tipo_documento))",
    "description": "La lista de días inhábiles para el MH. Usa una lista propia, no la de Recursos Humanos: un día libre de la empresa sí es hábil para el MH.",
    "fieldname": "lista_asuetos",
    "fieldtype": "Link",
@@ -546,6 +557,15 @@
    "fieldname": "cuenta_iva_percibido",
    "fieldtype": "Link",
    "label": "Cuenta de IVA percibido a clientes",
+   "options": "Account",
+   "permlevel": 1
+  },
+  {
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => t.tipo_documento === \"07\")",
+   "description": "La cuenta de pasivo donde se registra el IVA que la empresa retiene y después entera al MH.",
+   "fieldname": "cuenta_iva_retenido_proveedores",
+   "fieldtype": "Link",
+   "label": "Cuenta de IVA retenido a proveedores",
    "options": "Account",
    "permlevel": 1
   },

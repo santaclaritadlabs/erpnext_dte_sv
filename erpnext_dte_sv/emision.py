@@ -31,7 +31,9 @@ from erpnext_dte_sv.registro import (
 	RECHAZADO,
 	TRANSMITIENDO,
 	VIGENTE_ORIGINAL,
+	admite_contingencia,
 	destinatarios_con_quien_valido,
+	dia_de_validacion,
 	encolar_emision,
 	escribir,
 	hora,
@@ -138,14 +140,26 @@ def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 def emitir(nombre):
 	"""Pasos 1 a 11 del trabajo de emisión. Un solo trabajo por DTE a la vez (RNF-007). Hace commit."""
 	dte = frappe.db.get_value(
-		DT, nombre, ["estado", "empresa", "ambiente", "validado_por", "tipo_dte"], as_dict=True
+		DT,
+		nombre,
+		[
+			"estado",
+			"empresa",
+			"ambiente",
+			"validado_por",
+			"tipo_dte",
+			"fecha_emision",
+			"documento_tipo",
+			"documento",
+		],
+		as_dict=True,
 	)
 	if not dte or dte.estado != PENDIENTE:
 		return
 	usuario = dte.validado_por or CONECTOR
 	# 1 y 2. Sitio autorizado y token: pedirlo puede confirmar la transacción, por eso va antes de tocar el DTE.
 	# En contingencia no se pide el token (ESP-008): firmar no lo necesita.
-	if not (dte.tipo_dte in rc.ADMITEN and contingencia.activa(dte.empresa, dte.ambiente)):
+	if not (admite_contingencia(dte) and contingencia.activa(dte.empresa, dte.ambiente)):
 		error = _pedir_token(dte, nombre)
 		if error:
 			frappe.db.rollback()
@@ -190,7 +204,7 @@ def _pedir_token(dte, nombre):
 			)
 			frappe.db.commit()
 			if intento == rc.INTENTOS_TOKEN:
-				if dte.tipo_dte not in rc.ADMITEN:
+				if not admite_contingencia(dte):
 					return e
 				contingencia.iniciar(
 					dte.empresa, dte.ambiente, inicio, intento_fallido=("autenticación", str(e))
@@ -241,7 +255,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	if dte.estado != PENDIENTE:
 		raise _Fin
 	# Y la contingencia, con el mismo bloqueo que usa quien la termina: si terminó mientras esto esperaba, camino normal.
-	cont = dte.tipo_dte in rc.ADMITEN and contingencia.activa(dte.empresa, dte.ambiente, bloquear=True)
+	cont = admite_contingencia(dte) and contingencia.activa(dte.empresa, dte.ambiente, bloquear=True)
 	_revisar(nombre, dte, usuario)
 	_revisar_original(nombre, dte, cont)
 	numero, documento, contenido = _armar(nombre, dte, cont)
@@ -261,7 +275,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
 	comunes = dict(
 		numero_control=numero,
-		total_pagar=resumen["totalPagar"],
+		total_pagar=rd.total(resumen),
 		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,
@@ -315,7 +329,7 @@ def _revisar(nombre, dte, usuario):
 		)
 		raise _Fin
 	# 4. Fecha.
-	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
+	emision = datetime.datetime.combine(dia_de_validacion(dte), hora(dte.hora_emision))
 	if not rd.dentro_de_tolerancia(emision, ahora_sv()):
 		raise _Espera(
 			rd.msg_fecha_02(emision), factura.FUERA_DE_TOLERANCIA, destinatarios_con_quien_valido(nombre)
@@ -469,11 +483,20 @@ def revisar_pendientes():
 	for d in frappe.get_all(
 		DT,
 		filters={"estado": PENDIENTE, "clase": ["in", DE_ORIGEN]},
-		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera"],
+		fields=[
+			"name",
+			"empresa",
+			"hora_emision",
+			"motivo_espera",
+			"tipo_dte",
+			"fecha_emision",
+			"documento_tipo",
+			"documento",
+		],
 	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 			continue
-		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
+		emision = datetime.datetime.combine(dia_de_validacion(d), hora(d.hora_emision))
 		if not rd.dentro_de_tolerancia(emision, ahora):
 			_esperar(
 				d.name,

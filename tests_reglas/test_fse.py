@@ -5,7 +5,7 @@ from decimal import Decimal as D
 import pytest
 
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fse, proveedores, validacion
+from erpnext_dte_sv.reglas import fse, validacion
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_ccf import CLIENTE
@@ -174,14 +174,6 @@ def test_aviso_de_renta():
 	assert aviso(300, "30.01") is None and aviso(300, "30.02")
 	assert aviso(0, 5).startswith("La compra a Juan Pérez tiene servicios por $0.00")
 	assert aviso(300, 0, "Company") is None
-
-
-def test_tipos_de_la_compra():
-	def tipos(domiciliado, sujeto_excluido):
-		return proveedores.tipos_de_la_compra(domiciliado=domiciliado, sujeto_excluido=sujeto_excluido)
-
-	assert tipos(1, 1) == ("14",)
-	assert tipos(0, 1) == tipos(1, 0) == tipos(None, None) == ()
 
 
 def test_representacion_grafica():

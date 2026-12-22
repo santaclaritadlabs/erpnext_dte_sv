@@ -104,6 +104,8 @@ def test_contingencia_manual_valida(tipo, motivo, hasta):
 )
 def test_siguiente_paso_de_los_reintentos(consulta, envios, paso):
 	assert c.siguiente_paso(consulta, envios) == paso
+	sin_contingencia = c.REENVIAR if paso == c.CONTINGENCIA else paso
+	assert c.siguiente_paso(consulta, envios, con_contingencia=False) == sin_contingencia
 
 
 def test_nunca_mas_de_tres_envios():

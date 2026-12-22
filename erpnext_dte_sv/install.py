@@ -12,11 +12,13 @@ from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
 	DOCTYPES_DE_ORIGEN,
 	EXPORTACION,
+	RETENCION,
 	VENTA,
 	VENTAS,
 	campo_antes_de_la_seccion,
 	sale_de,
 )
+from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
@@ -402,6 +404,7 @@ def campos_de_documento(dt):
 			"Condición de la operación",
 			"Condicion de la operacion MH",
 			description="Contado si se paga al emitir; a crédito si se paga después.",
+			depends_on=f"eval:doc.dte_tipo_dte!='{RETENCION}'",  # un comprobante de retención no la lleva
 		),
 	]
 	campos += [
@@ -516,6 +519,26 @@ def campos_del_reemplazo():
 	}
 
 
+def campos_de_la_compra():
+	"""El documento del proveedor, junto a su número y su fecha. La marca __dte_retiene la pone el formulario con lo que dice el
+	servidor (eventos.valores_propuestos)."""
+	return {
+		"Purchase Invoice": [
+			{
+				"fieldname": "dte_documento_proveedor",
+				"fieldtype": "Select",
+				"label": "Documento del proveedor",
+				"options": "\n".join(("", *DOCUMENTOS)),
+				"insert_after": "supplier_invoice_details",
+				"no_copy": 1,
+				"depends_on": "eval:doc.__dte_retiene || doc.dte_documento_proveedor",
+				"description": "El documento que le dio el proveedor. Pega en «Supplier Invoice No» su código de generación (o su "
+				"número, si es de papel).",
+			}
+		]
+	}
+
+
 def after_install():
 	if not frappe.db.exists("Role", ROL):
 		frappe.get_doc({"doctype": "Role", "role_name": ROL, "desk_access": 1}).insert(
@@ -532,6 +555,7 @@ def after_migrate():
 		domicilio_de_los_proveedores()
 	for dt in DOCTYPES_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
+	create_custom_fields(campos_de_la_compra())
 	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
 	anotar_version()
@@ -569,12 +593,13 @@ def anotar_version():
 
 
 def _campos_de_la_app():
-	todos = {
-		**campos_de_erpnext(),
-		**{dt: c for d in DOCTYPES_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
-		**campos_del_reemplazo(),
-	}
-	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
+	grupos = (
+		campos_de_erpnext(),
+		campos_de_la_compra(),
+		campos_del_reemplazo(),
+		*map(campos_de_documento, DOCTYPES_DE_ORIGEN),
+	)
+	return [f"{dt}-{c['fieldname']}" for grupo in grupos for dt, campos in grupo.items() for c in campos]
 
 
 def before_uninstall():

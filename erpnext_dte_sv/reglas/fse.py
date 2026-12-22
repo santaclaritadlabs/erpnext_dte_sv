@@ -119,14 +119,8 @@ def error_proveedor(receptor, proveedor):
 			f"DTE-FSE-01: El proveedor {proveedor} tiene NRC: está inscrito en IVA y el MH no acepta una factura de sujeto "
 			"excluido a su nombre. Desmarca «Sujeto excluido del IVA» en el proveedor o corrige su NRC."
 		)
-	faltan = [(nombre, donde) for campo, nombre, donde in DATOS_DEL_PROVEEDOR if not receptor[campo]]
-	if not faltan:
-		return None
-	falta, llenar = documento.datos_que_faltan([nombre for nombre, _ in faltan])
-	donde = " y en ".join(dict.fromkeys(donde for _, donde in faltan))
-	return (
-		f"DTE-FSE-01: Para emitir la factura de sujeto excluido a {proveedor} {falta}. {llenar} en {donde}."
-	)
+	faltan = documento.faltan_del_proveedor(receptor, DATOS_DEL_PROVEEDOR)
+	return faltan and f"DTE-FSE-01: Para emitir la factura de sujeto excluido a {proveedor} {faltan}"
 
 
 def error_iva(lleva_iva):

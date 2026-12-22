@@ -221,24 +221,37 @@ def _primer_envio(nombre):
 
 def reintentar(nombre):
 	"""Trabajo de reintentos: pausa de 10 s y consulta; si el MH no lo tiene, reenvía el mismo archivo firmado, hasta tres
-	envíos en total; si aun así no hay respuesta, pasa a contingencia. Hace commit."""
+	envíos en total; si aun así no hay respuesta, pasa a contingencia o, si no la admite, sigue en la revisión periódica. Hace
+	commit."""
 	for _ in range(2 * rc.MAX_ENVIOS):  # tope de vueltas: cada vuelta consulta y, como mucho, reenvía una vez
 		dte = frappe.db.get_value(
 			DT,
 			nombre,
-			["estado", "empresa", "ambiente", "tipo_dte", "envios", "rechazo_004", "clase"],
+			[
+				"estado",
+				"empresa",
+				"ambiente",
+				"envios",
+				"rechazo_004",
+				"clase",
+				"tipo_dte",
+				"fecha_emision",
+				"documento_tipo",
+				"documento",
+			],
 			as_dict=True,
 		)
 		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase not in DE_ORIGEN:
 			return
 		# ESP-008 1.1, DTE en vuelo: si otro DTE ya inició la contingencia, este pasa directo, sin pausa ni consulta; la
 		# consulta previa al evento detecta si el MH selló el original.
-		if dte.tipo_dte in rc.ADMITEN and activa(dte.empresa, dte.ambiente):
+		admite = registro.admite_contingencia(dte)
+		if admite and activa(dte.empresa, dte.ambiente):
 			_a_contingencia(nombre)
 			return
 		time.sleep(rc.PAUSA)
 		salida, http, cuerpo = transmision.consultar(nombre)
-		paso = rc.siguiente_paso(salida, cint(dte.envios))
+		paso = rc.siguiente_paso(salida, cint(dte.envios), con_contingencia=admite)
 		if paso == rc.GUARDAR:
 			transmision.guardar_resultado(nombre, salida, cuerpo, de_consulta=True)
 			return
@@ -278,15 +291,12 @@ def reintentar(nombre):
 			{"http": http, "envio": envios, "salida": "token" if token else "sin respuesta"},
 		)
 		frappe.db.commit()
-		if token:
+		if token or (envios > rc.MAX_ENVIOS):  # sin contingencia, un reenvío en cada revisión periódica
 			return
 
 
 def _a_contingencia(nombre):
-	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
-	if dte.tipo_dte not in rc.ADMITEN:
-		# shortcut: todos los tipos que emite esta versión admiten contingencia; falta decidir qué hace el que no la admita.
-		return
+	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente"], as_dict=True)
 	cont = iniciar(
 		dte.empresa,
 		dte.ambiente,

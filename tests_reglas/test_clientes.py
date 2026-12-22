@@ -54,8 +54,8 @@ def test_aviso_revisar_retencion():
 )
 def test_quien_retiene(emisor, gran_contribuyente, designado, retiene):
 	assert (
-		rd.cliente_retiene(
-			emisor_gran_contribuyente=emisor,
+		rd.comprador_retiene(
+			vendedor_gran_contribuyente=emisor,
 			gran_contribuyente=gran_contribuyente,
 			agente_designado=designado,
 		)
