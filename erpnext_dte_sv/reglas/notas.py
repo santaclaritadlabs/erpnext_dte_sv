@@ -97,9 +97,14 @@ def _suma_de_erpnext(d, *, con_iva):
 	return abs(sum(l["importe"] * (gravada if l["tasa"] == documento.TASA_IVA else 1) for l in d["lineas"]))
 
 
+def _antes_del_descuento(d):
+	"""La suma sobre la que ERPNext aplica el descuento de la factura."""
+	return _suma_de_erpnext(d, con_iva=d.get("descuento_con_iva", True))
+
+
 def _parte_del_descuento(d):
 	"""Qué parte de cada línea rebaja el descuento de la factura, que ERPNext reparte en la misma proporción."""
-	total = _suma_de_erpnext(d, con_iva=d.get("descuento_con_iva", True))
+	total = _antes_del_descuento(d)
 	return abs(Decimal(d.get("descuento") or 0)) / total if total else CERO
 
 
@@ -108,7 +113,7 @@ def lineas_sin_signo(d):
 	tiene descuentos globales. ERPNext redondea el monto del descuento en cada devolución; con el porcentaje sin redondear, las
 	parciales suman el de la factura."""
 	parte, porcentaje = _parte_del_descuento(d), Decimal(d.get("porcentaje") or 0) / 100
-	if abs(parte - porcentaje) * _suma_de_erpnext(d, con_iva=d.get("descuento_con_iva", True)) <= DOS / 2:
+	if r(_antes_del_descuento(d) * porcentaje) == abs(d.get("descuento") or 0):
 		parte = porcentaje
 	return [
 		{
@@ -178,16 +183,13 @@ def ajustar_ventas(cuerpo, resumen, d, *, con_iva):
 		meta = r(_suma(lineas, ventas) + exactos[total]) - puesto
 		resumen[total] = _al_centavo(exactos[total], meta, queda)
 		quedan += queda
-	# Entre todas las columnas tampoco pasan de lo que queda ni se alejan del total de ERPNext: el centavo sale de la que lo admite.
+	# Entre todas tampoco pasan de lo que queda ni de un centavo sobre el total de ERPNext: lo que sobra sale de la que lo admite.
 	suma = sum(resumen[total] for total in exactos)
 	sobra = suma - min(_dentro_de(suma, _total_de_erpnext(d, con_iva=con_iva)), quedan)
 	for total, exacto in exactos.items():
 		if exacto and sobra > 0 and resumen[total] >= exacto:
 			resumen[total] -= DOS
 			sobra -= DOS
-		elif exacto and sobra < 0 and resumen[total] <= exacto:
-			resumen[total] += DOS
-			sobra += DOS
 	resumen["subTotalVentas"] = resumen["montoTotalOperacion"] = sum(resumen[total] for total in exactos)
 
 
