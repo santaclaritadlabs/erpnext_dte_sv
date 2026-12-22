@@ -47,10 +47,10 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	DTE-RET-03 si la nota de crédito o el retorno pasa de lo que queda por acreditar."""
 	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
 	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
-	quedan = notas.por_acreditar(inv) if con_tope else None
+	quedan, previas = notas.por_acreditar(inv) if con_tope else (None, None)
 	de_retencion = datos.es_nota_de_retencion(inv)
 	reglas = tipos.DE_AJUSTE[RETENCION] if de_retencion else tipos.REGLAS[inv.dte_tipo_dte]
-	documento = reglas.armar({**d, "quedan": quedan})
+	documento = reglas.armar({**d, "quedan": quedan, "previas": previas})
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:

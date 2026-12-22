@@ -109,11 +109,11 @@ def test_la_devolucion_completa_no_pasa_por_un_centavo():
 	"""La FEXE redondea su descuento en el resumen y el retorno lo reparte por línea."""
 	lineas = [cafe("-22.60"), cafe("-10.01", cantidad=-1)]
 	cargos = {"seguro": D(-1), "flete": D(-2)}
-	d = er(lineas, quedan=(D("35.60"),), **cargos)
-	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D("22.59"), D("10.01")]
+	o = original()
+	o["resumen"]["totalGravada"] = D("32.60")
+	d = er(lineas, original=o, previas=[], **cargos)
+	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D("22.60"), D("10.01")]
 	assert d["resumen"]["montoTotalOperacion"] == D("35.60") and problemas(d) == []
-	for quedan in ("35.59", "35.61"):
-		assert er(lineas, quedan=(D(quedan),), **cargos)["resumen"]["montoTotalOperacion"] == D("35.61")
 
 
 def test_una_linea_no_sujeta_tambien_va_gravada_a_tasa_cero():

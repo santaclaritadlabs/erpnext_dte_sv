@@ -9,7 +9,6 @@ from erpnext_dte_sv.reglas.configuracion import EXPORTACION, RETORNO, SUJETO_EXC
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
 	CONTADO,
-	DOS,
 	TASA_RETENCION,
 	fecha_sv,
 	miles,
@@ -92,18 +91,14 @@ def calcular(d):
 	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
 	ERPNext; original: el JSON del DTE que se retorna: una exportación va a tasa cero, con su seguro y su flete;
 	agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); con_renta, en cada línea de
-	una compra: si se le retuvo renta; y quedan: por_acreditar sin contar este retorno, None si no se revisa."""
+	una compra: si se le retuvo renta; previas: ver notas.ajustar_totales; y quedan: por_acreditar sin contar este retorno, None si no se
+	revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
 	tipo = documento.tipo(d["original"])
 	ventas = fex.a_tasa_cero if tipo == EXPORTACION else documento.calcular
 	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
 	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
-	# La factura redondea su descuento en el resumen y el retorno lo reparte por línea: devolver todo puede dar un centavo
-	# de más, la holgura del MH (NCT 7.3). Lo que pase de un centavo lo detiene error_tope.
-	quedan = d.get("quedan")
-	if quedan and resumen["montoTotalOperacion"] + sum(cargos.values()) - quedan[0] == DOS:
-		lineas = notas.quitar_centavo(lineas, DOS, iva_incluido=iva_incluido, con_iva=True)
-		cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
+	notas.ajustar_totales(cuerpo, resumen, d)
 	resumen["montoTotalOperacion"] += sum(cargos.values())
 	for campo, total in cargos.items():
 		resumen[CARGOS[campo]] = total

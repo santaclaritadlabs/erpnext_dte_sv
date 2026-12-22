@@ -212,6 +212,17 @@ class TestCuandoNoSeEmite(PruebaNota):
 		self.assertEqual([r["tributos"][0]["valor"] for r in resumenes], [13.05, 13.04])
 		self.assertEqual(ajustado(si), 0)
 
+	def test_devoluciones_parciales_hasta_la_ultima(self):
+		"""De cuatro sillas de 12.50, una por nota: su IVA es 1.625 y las cuatro suman los 6.50 del crédito fiscal."""
+		with mh():
+			borrador = self.borrador()
+			borrador.items[0].update({"qty": 4, "rate": 12.5})
+			si = self.validar(borrador)
+			emision.emitir(si.dte)
+			for _ in range(4):
+				self.validar(self.devolucion(si, 1))
+		self.assertEqual(ajustado(si), 0)
+
 
 class TestNotaDeDebito(PruebaNota):
 	def test_recargo_sobre_un_credito_fiscal_con_retencion(self):

@@ -14,6 +14,7 @@ from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import EMISOR, IDENT, doc, l
 from tests_reglas.test_fse import compra, documento_fse
+from tests_reglas.test_notas import por_partes
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
 FACTURA = "0B3D2C1A-0000-4000-8000-0000000000AB"
@@ -137,18 +138,31 @@ def test_precios_sin_iva():
 	assert (c["precioUni"], c["ventaGravada"], c["ivaItem"]) == (D("56.50"), D("56.50"), D("6.50"))
 
 
+def test_los_retornos_parciales_suman_la_factura():
+	"""12.50 más IVA son 14.125: si cada retorno lo redondeara por su cuenta, el cuarto no cabría."""
+	venta = {"original": original, "regla": er, "montos": retorno.montos}
+	partes, falta = por_partes([1, 1, 1, 1], precio="12.50", iva_incluido=False, **venta)
+	assert [monto for monto, _ in partes] == [D("14.13"), D("14.12"), D("14.13"), D("14.12")]
+	assert falta == [0, 0]
+
+
 def test_la_devolucion_completa_no_pasa_por_un_centavo():
+	o = original([l("22.60", cantidad=2, precio="11.30"), l("10.01")])
+	o["resumen"]["totalGravada"] = D("32.60")
 	lineas = [l("-22.60", cantidad=-2, precio="11.30"), l("-10.01", cantidad=-1)]
-	d = er(lineas, quedan=(D("32.60"),))
-	assert [(c["ventaGravada"], c["montoDescu"]) for c in d["cuerpoDocumento"]] == [
-		(D("22.59"), D("0.01")),
-		(D("10.01"), 0),
-	]
+	d = er(lineas, original=o, previas=[])
+	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D("22.60"), D("10.01")]
 	assert d["resumen"]["montoTotalOperacion"] == D("32.60") and problemas(d) == []
-	(c,) = er([l(-50, cantidad=-1)], iva_incluido=False, quedan=(D("56.49"),))["cuerpoDocumento"]
-	assert c["ventaGravada"] == D("56.49")
-	for quedan in ("32.59", "32.61", "50"):
-		assert er(lineas, quedan=(D(quedan),))["resumen"]["montoTotalOperacion"] == D("32.61")
+
+
+def test_los_retornos_parciales_de_una_compra_suman_la_compra():
+	"""Las columnas de una compra a un sujeto excluido son otras: «compra» en la línea y totalCompraExcluidos."""
+	o, previas = fsee([compra(3, "3.335", "10.005")]), []
+	vuelve_una = {**compra(-1, "3.335", "-3.335"), "con_renta": False}
+	for _ in range(3):
+		previas.append(er([vuelve_una], original=o, iva_incluido=False, previas=previas))
+	totales = [p["resumen"]["totalCompraExcluidos"] for p in previas]
+	assert totales == [D("3.34"), D("3.33"), D("3.34")] and sum(totales) == o["resumen"]["totalCompra"]
 
 
 def test_problemas_propios_del_retorno():

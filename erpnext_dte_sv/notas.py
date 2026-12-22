@@ -119,10 +119,17 @@ def _por_acreditar(original, notas):
 
 
 def por_acreditar(doc):
-	"""Lo que queda por acreditar de la factura original sin contar esta nota de crédito o este retorno."""
+	"""(lo que queda por acreditar de la factura original sin contar esta nota de crédito o este retorno, los JSON de los demás
+	ajustes que lo rebajan)."""
 	original = lectura.original(doc).name
 	# La corrección de una nota rechazada reutiliza su registro, que como rechazado ya no cuenta.
-	return _por_acreditar(original, _de(original, bloquear=True))
+	notas = _de(original, bloquear=True)
+	previas = [
+		rd.leer(n.documento_validado)
+		for n in notas
+		if n.tipo_dte != conf.NOTA_DEBITO and rn.tiene_efecto(n.estado)
+	]
+	return _por_acreditar(original, notas), previas
 
 
 def retencion_que_se_revierte(devolucion):
