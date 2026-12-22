@@ -3,10 +3,10 @@
 import frappe
 from frappe import _dict
 from frappe.model.rename_doc import rename_doc
-from frappe.utils import cint, getdate
+from frappe.utils import cint, escape_html, getdate
 
 from erpnext_dte_sv import compras, datos, emision, emision_validar, lectura, notas, reemplazo, retencion
-from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos
+from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -76,17 +76,43 @@ def validar_direccion(doc, method=None):
 		datos.error(
 			conf.error_municipio_de_otro_departamento(municipio.nombre, municipio.padre, doc.dte_departamento)
 		)
+	for cliente in _mandantes_de_la_direccion(doc):
+		datos.error(tercero.error_fuera_del_pais(escape_html(cliente), doc.country, es_mandante=True))
 
 
-def proponer_tipo_de_item(doc, method=None):
+def _mandantes_de_la_direccion(doc):
+	"""Los nombres de los mandantes que tienen esta dirección como principal."""
+	enlazados = [l.link_name for l in doc.links if l.link_doctype == "Customer"]
+	mandantes = frappe.get_all(
+		"Customer", filters={"name": ["in", enlazados], "dte_es_mandante": 1}, pluck="name"
+	)
+	fichas = [frappe.get_cached_doc("Customer", m) for m in mandantes]
+	return [f.customer_name for f in fichas if datos.direccion_principal(f) == doc.name]
+
+
+def validar_item(doc, method=None):
 	doc.dte_tipo_item = conf.tipo_de_item_propuesto(doc.get("dte_tipo_item"), doc.is_stock_item)
+	if doc.get("dte_mandante") and doc.has_value_changed("dte_mandante"):
+		mandante = frappe.get_cached_doc("Customer", doc.dte_mandante)
+		datos.error(
+			tercero.error_no_es_mandante(
+				escape_html(mandante.customer_name), es_mandante=mandante.dte_es_mandante
+			)
+		)
+
+
+@frappe.whitelist()
+def con_mandantes():
+	"""Si alguna empresa del sitio emite el comprobante de liquidación: el ítem muestra «Se vende por cuenta de»."""
+	frappe.has_permission("Item", "read", throw=True)
+	return conf.LIQUIDACION in datos.tipos_del_sitio()
 
 
 @frappe.whitelist()
 def empresa_exporta(empresa):
 	"""Si la empresa emite facturas de exportación: su cuenta muestra «Concepto en la exportación»."""
 	frappe.has_permission("Account", "read", throw=True)
-	return bool(datos.emisor_activo(empresa)) and conf.EXPORTACION in datos.tipos(empresa)
+	return datos.emite(empresa, conf.EXPORTACION)
 
 
 # --- Ventas de caja sin DTE ---
@@ -147,6 +173,7 @@ def valores_propuestos(
 		"retiene": retiene,
 		"pide_documento": pide_documento,
 		"tipo_fijo": condicion not in conf.PRIMERAS,
+		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and not datos.es_compra(doc),
 		**propuestos,
 		**_del_original(doc),
 	}
@@ -208,15 +235,25 @@ def _marcas_de_correccion(doc):
 		doc.set(campo, anterior.get(campo))
 
 
-def _exportacion(doc, habilitados):
-	"""Lo que la sección muestra de una exportación: si pide los datos aduaneros, su aviso, el tipo del régimen elegido y de
-	quién puede ser un documento asociado."""
+def _mandante(doc, lineas):
+	"""El de los ítems en una venta; el del documento que ajusta en una nota o un retorno. lineas: las de lectura.mandantes."""
+	if doc.dte_tipo_dte in conf.AJUSTES:
+		return frappe.db.get_value(doc.doctype, doc.return_against, "dte_mandante")
+	return tercero.mandante(lineas)
+
+
+def _borrador(doc, habilitados):
+	"""Lo que la sección muestra según los ítems: el mandante, el aviso y, en una exportación, si pide los datos aduaneros,
+	el tipo del régimen elegido y de quién puede ser un documento asociado."""
+	mandantes = lectura.mandantes(doc)
 	exporta, lineas = doc.dte_tipo_dte == conf.EXPORTACION, lectura.articulos(doc)
 	tipo_de_regimen = exporta and fex.tipo_de_regimen(doc.get("dte_regimen"))
 	return {
 		"exporta": exporta,
 		"con_aduana": exporta and fex.con_bienes(lineas),
-		"nota": fex.nota_del_borrador(
+		"mandante": _mandante(doc, mandantes),
+		"nota": (doc.dte_tipo_dte not in conf.AJUSTES and tercero.error_mezcla(mandantes))
+		or fex.nota_del_borrador(
 			{
 				"tipo": doc.dte_tipo_dte,
 				"habilitados": habilitados,
@@ -233,10 +270,16 @@ def _exportacion(doc, habilitados):
 	}
 
 
-def _completar_exportacion(doc, habilitados):
-	"""Al guardar: el aviso y el tipo de régimen, y vacíos los datos aduaneros que ese DTE no lleva."""
-	e = _exportacion(doc, habilitados)
-	doc.update({"dte_nota": e["nota"], "dte_tipo_regimen": e["tipo_de_regimen"] or None})
+def _completar_borrador(doc, habilitados):
+	"""Al guardar: el mandante, el aviso y el tipo de régimen, y vacíos los datos aduaneros que ese DTE no lleva."""
+	e = _borrador(doc, habilitados)
+	doc.update(
+		{
+			"dte_mandante": e["mandante"],
+			"dte_nota": e["nota"],
+			"dte_tipo_regimen": e["tipo_de_regimen"] or None,
+		}
+	)
 	if e["exporta"] and not e["con_aduana"]:
 		doc.update(
 			{
@@ -249,11 +292,11 @@ def _completar_exportacion(doc, habilitados):
 
 
 @frappe.whitelist()
-def exportacion(doc):
+def borrador(doc):
 	"""Para el formulario, sin guardar: lo mismo que el servidor pondrá en la sección al guardar."""
 	inv = frappe.get_doc(frappe.parse_json(doc))
 	frappe.has_permission(inv.doctype, "create" if inv.is_new() else "write", throw=True)
-	return _exportacion(inv, datos.habilitados(inv))
+	return _borrador(inv, datos.habilitados(inv))
 
 
 def _sin_el_dte_de_otro(doc):
@@ -288,6 +331,8 @@ def validar_documento(doc, method=None):
 		_sin_el_dte_de_otro(doc)
 	if datos.es_compra(doc):
 		_preparar_compra(doc)
+	else:
+		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
 	if not datos.aplica(doc):
 		return
 	contraparte = datos.contraparte(doc)
@@ -316,7 +361,7 @@ def validar_documento(doc, method=None):
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
 	if doc.meta.has_field("dte_nota"):
-		_completar_exportacion(doc, habilitados)
+		_completar_borrador(doc, habilitados)
 	_revisar_punto_de_venta(doc, habilitados)
 
 

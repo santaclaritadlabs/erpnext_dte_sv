@@ -17,7 +17,8 @@ erpnext_dte_sv.proponer_en_la_persona = async function (frm) {
 	frm.__dte_propuestos = r.propuestos;
 	frm.__dte_pregunta = r.pregunta;
 	frm.doc.__dte_pide_actividad = r.pide_actividad;
-	frm.refresh_field("dte_actividad_texto");
+	frm.doc.__dte_ofrece_mandante = r.ofrece_mandante;
+	for (const c of ["dte_actividad_texto", "dte_es_mandante"]) frm.refresh_field(c);
 	const cambios = {};
 	for (const [campo, propuesto] of Object.entries(r.propuestos)) {
 		const anterior = anteriores[campo];

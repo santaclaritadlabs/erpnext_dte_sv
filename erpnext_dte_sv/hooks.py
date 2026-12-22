@@ -64,7 +64,7 @@ doc_events = {
 	},
 	"Holiday List": {"on_update": "erpnext_dte_sv.asuetos.lista_guardada"},
 	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},
-	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},
+	"Item": {"validate": "erpnext_dte_sv.eventos.validar_item"},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
