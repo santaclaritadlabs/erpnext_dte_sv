@@ -122,7 +122,10 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		articulo = si.items[0].item_code
 		self.addCleanup(frappe.db.set_value, "Item", articulo, "dte_tipo_item", "1")
 		frappe.db.set_value("Item", articulo, "dte_tipo_item", "3")
-		avisado = lambda: "DTE-CCF-04" in str(frappe.local.message_log)  # noqa: E731
+
+		def avisado():
+			return "DTE-CCF-04" in str(frappe.local.message_log)
+
 		frappe.clear_messages()
 		si.insert()
 		self.assertTrue(avisado())  # y se guardó
