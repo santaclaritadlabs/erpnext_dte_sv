@@ -1,6 +1,8 @@
 """Comprobante de Liquidación Electrónico (CLE, tipo 08, versión 2): qué DTE liquida, el renglón de cada uno, los totales, el
 armado del JSON y sus mensajes (ESP-014). El signo y los montos siguen los campos 80 a 159 del Anexo IV de la Normativa."""
 
+import datetime
+
 from erpnext_dte_sv.reglas import ccf, documento, plazos
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
@@ -198,6 +200,25 @@ def _ya_esta_en(dte):
 	return dte["invalidado_en"] if dte["estado"] == INVALIDADO else dte["activo_en"]
 
 
+def fecha_atrasada(hoy, asuetos):
+	"""La única fecha anterior a hoy que admite un comprobante: el último día del mes pasado, para los documentos que quedaron sin
+	liquidar en él, y hasta el décimo día hábil de este mes. None si ya pasó. asuetos: la lista del emisor o None."""
+	ultimo = hoy.replace(day=1) - datetime.timedelta(days=1)
+	return ultimo if hoy <= plazos.limite(ultimo, asuetos)[0] else None
+
+
+def error_mes_anterior(hoy, atrasada):
+	"""«Liquidar el mes anterior» se ofrece solo en su plazo; este mensaje es para un borrador que se quedó atrás. atrasada: la
+	fecha_atrasada de hoy."""
+	if atrasada:
+		return None
+	anterior = plazos.periodo(hoy.replace(day=1) - datetime.timedelta(days=1))
+	return (
+		f"DTE-CLE-03: Ya no se puede liquidar {anterior}: el plazo es el décimo día hábil del mes siguiente. Quita la marca "
+		"«Liquidar el mes anterior» y consulta con tu contador cómo informar esos documentos al mandante."
+	)
+
+
 def error_de_documento(dte, mandante, fecha):
 	"""Por qué un DTE no entra en la liquidación de ese mandante y esa fecha; None si entra. dte: {codigo, tipo, estado, fecha,
 	invalidado_el, mandante, activo_en, invalidado_en}; los dos últimos, la liquidación vigente que ya lo trae."""
@@ -220,8 +241,8 @@ def error_de_documento(dte, mandante, fecha):
 	if periodo(_del_periodo(dte)) != periodo(fecha):
 		return (
 			f"DTE-CLE-03: El documento {dte['codigo']} es de {plazos.periodo(_del_periodo(dte))} y esta liquidación es de "
-			f"{plazos.periodo(fecha)}. El MH no acepta documentos de otro mes. Quítalo y consulta con tu contador cómo "
-			"informarlo al mandante."
+			f"{plazos.periodo(fecha)}. El MH no acepta documentos de otro mes. Pulsa otra vez «Traer documentos»; si el "
+			"documento es del mes pasado y se ofrece «Liquidar el mes anterior», marca antes esa casilla."
 		)
 	return None
 
@@ -294,24 +315,71 @@ def toca_avisar(hoy, asuetos):
 	return hoy in (plazos.habiles_antes_de_fin_de_mes(hoy, DIAS_DE_AVISO, asuetos), plazos.fin_de_mes(hoy))
 
 
+def mes_que_vencio(hoy, asuetos):
+	"""El último día del mes pasado si ayer venció el plazo para liquidarlo; si no, None."""
+	ayer = hoy - datetime.timedelta(days=1)
+	return None if fecha_atrasada(hoy, asuetos) else fecha_atrasada(ayer, asuetos)
+
+
+def _conteo(tipos):
+	return enumerar([f"{plural(t)}: {tipos.count(t)}" for t in sorted(set(tipos))])
+
+
 def msg_por_liquidar(mandante, tipos, hoy):
 	"""DTE-CLE-04. tipos: el tipo de cada DTE sin liquidar."""
-	conteo = enumerar([f"{plural(t)}: {tipos.count(t)}" for t in sorted(set(tipos))])
 	return (
-		f"{CLE_04}: Faltan por liquidar documentos de {plazos.periodo(hoy)} vendidos por cuenta de {mandante} ({conteo}). Emite la "
+		f"{CLE_04}: Faltan por liquidar documentos de {plazos.periodo(hoy)} vendidos por cuenta de {mandante} ({_conteo(tipos)}). Emite la "
 		f"liquidación a más tardar el {fecha_sv(plazos.fin_de_mes(hoy))}: el MH no acepta en un comprobante de liquidación "
 		"documentos de un mes anterior."
 	)
 
 
-def aviso_al_invalidar(dte, hoy):
-	"""DTE-CLE-06: se invalida un documento ya liquidado cuando su mes terminó, y ningún comprobante nuevo lo puede informar. Una
-	factura no tiene ese problema: su evento lleva la fecha del día (campo 81, regla 3). dte: {codigo, tipo, fecha, activo_en}."""
+def msg_mes_sin_liquidar(mandante, tipos, fecha):
+	"""DTE-CLE-06: venció el plazo para liquidar el mes que terminó en esa fecha. tipos: el tipo de cada DTE sin liquidar."""
+	return (
+		f"{CLE_06}: Quedaron sin liquidar documentos de {plazos.periodo(fecha)} vendidos por cuenta de {mandante} ({_conteo(tipos)}), "
+		"y ya no se puede emitir un comprobante de liquidación de ese mes. Consulta con tu contador cómo informarlos al mandante."
+	)
+
+
+def msg_atrasada_rechazada(nombre, fecha):
+	"""DTE-CLE-06: el MH rechazó un comprobante con la fecha del mes anterior."""
+	return (
+		f"{CLE_06}: El MH rechazó la liquidación {nombre}, que lleva la fecha {fecha_sv(fecha)} porque sus documentos son de "
+		f"{plazos.periodo(fecha)}. Si la rechazó por la fecha, esos documentos quedan sin liquidar: consulta con tu contador cómo "
+		"informarlos al mandante."
+	)
+
+
+def aviso_al_invalidar_liquidacion(nombre, fecha, *, hoy, atrasada):
+	"""DTE-CLE-06: se invalida un comprobante de un mes que ya no se puede liquidar de nuevo. atrasada: la fecha_atrasada de hoy."""
+	if se_puede_repetir(fecha, hoy=hoy, atrasada=atrasada):
+		return None
+	return (
+		f"{CLE_06}: Los documentos de la liquidación {nombre} son de {plazos.periodo(fecha)} y ya no se puede emitir otro comprobante "
+		"de ese mes. Al invalidarla quedan sin liquidar: consulta con tu contador cómo informarlos al mandante."
+	)
+
+
+def se_puede_repetir(fecha, *, hoy, atrasada):
+	"""Si todavía se puede emitir otro comprobante para el mes de uno con esa fecha."""
+	return periodo(fecha) in (periodo(hoy), atrasada and periodo(atrasada))
+
+
+def aviso_al_invalidar(dte, *, hoy, atrasada):
+	"""DTE-CLE-06: se invalida un documento ya liquidado cuando su mes terminó: solo lo puede informar un comprobante con la fecha
+	de ese mes, si todavía se puede. Una factura no tiene ese problema: su evento lleva la fecha del día (campo 81, regla 3).
+	dte: {codigo, tipo, fecha, activo_en}. atrasada: la fecha_atrasada de hoy."""
 	cerrado = periodo(dte["fecha"]) != periodo(hoy) and dte["tipo"] in plazos.EN_DIAS_HABILES
 	if not (dte["activo_en"] and cerrado):
 		return None
+	que_hacer = (
+		"Infórmalo invalidado en una liquidación nueva con «Liquidar el mes anterior», que se ofrece hasta el décimo día hábil de "
+		"este mes, o consulta con tu contador cómo informarlo al mandante."
+		if se_puede_repetir(dte["fecha"], hoy=hoy, atrasada=atrasada)
+		else "El MH no acepta un comprobante nuevo que lo informe invalidado. Consulta con tu contador cómo informarlo al mandante."
+	)
 	return (
 		f"{CLE_06}: El documento {dte['codigo']} ya se informó al mandante en la liquidación {dte['activo_en']}, de "
-		f"{plazos.periodo(dte['fecha'])}. Ese mes ya terminó y el MH no acepta un comprobante nuevo que lo informe invalidado. "
-		"Consulta con tu contador cómo informarlo al mandante."
+		f"{plazos.periodo(dte['fecha'])}, y ese mes ya terminó. {que_hacer}"
 	)

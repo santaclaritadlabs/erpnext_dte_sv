@@ -9,6 +9,7 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
 	__version__,
+	asuetos,
 	bitacora,
 	conexion,
 	conservacion,
@@ -35,11 +36,17 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
+from erpnext_dte_sv.reglas import cle, factura, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import factura, notas, tipos
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SIN_NUMERO_DE_CONTROL, en_corto, titulo
+from erpnext_dte_sv.reglas.configuracion import (
+	AMBIENTES,
+	LIQUIDACION,
+	SIN_NUMERO_DE_CONTROL,
+	en_corto,
+	titulo,
+)
 from erpnext_dte_sv.reglas.correlativo import numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
@@ -315,7 +322,7 @@ def _revisar(nombre, dte, usuario):
 		raise _Fin
 	# 4. Fecha.
 	emision = datetime.datetime.combine(getdate(dte.fecha_emision), hora(dte.hora_emision))
-	if not rd.dentro_de_tolerancia(emision, ahora_sv()):
+	if not _a_tiempo(dte, emision, ahora_sv()):
 		raise _Espera(
 			rd.msg_fecha_02(emision, en_corto(dte.documento_tipo)),
 			factura.FUERA_DE_TOLERANCIA,
@@ -465,18 +472,35 @@ def consultar_en_el_mh(nombre):
 # --- Revisión periódica ---
 
 
+def _a_tiempo(dte, emision, ahora):
+	"""Si todavía se puede transmitir con esa fecha. Un comprobante de liquidación admite además la del último día del mes pasado
+	(ESP-014, «Fin de mes»). dte: tipo_dte y empresa."""
+	return rd.dentro_de_tolerancia(emision, ahora) or (
+		dte.tipo_dte == LIQUIDACION
+		and emision.date() == cle.fecha_atrasada(ahora.date(), asuetos.del_emisor(dte.empresa))
+	)
+
+
 def revisar_pendientes():
 	"""Cada 5 minutos: los Pendientes fuera de tolerancia pasan a DTE-FECHA-02; los demás se encolan. Hace commit."""
 	ahora = ahora_sv()
 	for d in frappe.get_all(
 		DT,
 		filters={"estado": PENDIENTE, "clase": ["in", DE_ORIGEN]},
-		fields=["name", "empresa", "fecha_emision", "hora_emision", "motivo_espera", "documento_tipo"],
+		fields=[
+			"name",
+			"empresa",
+			"tipo_dte",
+			"fecha_emision",
+			"hora_emision",
+			"motivo_espera",
+			"documento_tipo",
+		],
 	):
 		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 			continue
 		emision = datetime.datetime.combine(getdate(d.fecha_emision), hora(d.hora_emision))
-		if not rd.dentro_de_tolerancia(emision, ahora):
+		if not _a_tiempo(d, emision, ahora):
 			_esperar(
 				d.name,
 				d.empresa,

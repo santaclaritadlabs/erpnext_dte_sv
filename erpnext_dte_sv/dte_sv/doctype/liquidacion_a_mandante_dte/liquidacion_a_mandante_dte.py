@@ -3,8 +3,8 @@ from frappe.model.document import Document
 
 from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion
 from erpnext_dte_sv.bitacora import ahora_sv
+from erpnext_dte_sv.reglas import cle, plazos, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
-from erpnext_dte_sv.reglas import plazos, tercero
 
 
 class LiquidacionaMandanteDTE(Document):
@@ -18,6 +18,10 @@ class LiquidacionaMandanteDTE(Document):
 	def _preparar(self):
 		"""La fecha y el mes, y que la empresa, el mandante, el establecimiento y el punto de venta correspondan."""
 		self.posting_date = ahora_sv().date()
+		if self.mes_anterior:
+			atrasada = liquidacion.fecha_atrasada(self.company)
+			datos.error(cle.error_mes_anterior(self.posting_date, atrasada))
+			self.posting_date = atrasada
 		self.periodo = plazos.periodo(self.posting_date)
 		self.dte_tipo_dte = conf.LIQUIDACION
 		habilitados = datos.habilitados(self) if datos.sujeta(self) else []

@@ -1,6 +1,7 @@
 """ESP-014: la liquidación a un mandante, de punta a punta: qué documentos trae, el comprobante de liquidación, su espera cuando el
 MH no responde, su invalidación, la factura de la comisión y los avisos. El MH se simula."""
 
+import datetime
 import json
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from frappe.utils import add_months
 
 from erpnext_dte_sv import (
+	bitacora,
 	conservacion,
 	contingencia,
 	emision,
@@ -19,7 +21,7 @@ from erpnext_dte_sv import (
 	invalidacion_envio,
 	liquidacion,
 )
-from erpnext_dte_sv.reglas import cle
+from erpnext_dte_sv.reglas import cle, factura
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION, LIQUIDACION_A_MANDANTE
 from erpnext_dte_sv.tests.simulador_mh import mh
@@ -292,6 +294,75 @@ class TestInvalidarUnaLiquidacion(PruebaLiquidacion):
 			self.assertIn("DTE-CLE-06", invalidacion.datos_del_cuadro(ccf.dte)["advertencia"])
 			invalidacion.invalidar(ccf.dte, json.dumps(SOLICITUD))
 		self.assertTrue(avisos("DTE-CLE-06"))
+
+
+class TestFinDeMes(PruebaLiquidacion):
+	"""El mes pasado se puede liquidar: la fecha del plazo la decide reglas/cle, que tiene sus pruebas."""
+
+	def setUp(self):
+		super().setUp()
+		self.fin = bitacora.ahora_sv().date().replace(day=1) - datetime.timedelta(days=1)
+		self.enterContext(patch.object(cle, "fecha_atrasada", return_value=self.fin))
+
+	def del_mes_pasado(self):
+		fe = self.factura_sellada()
+		frappe.db.set_value("DTE", fe.dte, "fecha_emision", self.fin)
+		return fe
+
+	def test_lo_que_se_sello_despues_de_fin_de_mes(self):
+		with mh() as falso:
+			self.assertFalse(liquidacion.ofrece_el_mes_anterior(EMPRESA, MANDANTE))
+			fe = self.del_mes_pasado()
+			self.assertTrue(liquidacion.ofrece_el_mes_anterior(EMPRESA, MANDANTE))
+			self.assertEqual(self.nueva().traer_documentos(), cle.NADA_POR_LIQUIDAR)
+			doc = self.liquidar(mes_anterior=1)
+			self.assertEqual((doc.posting_date, [f.dte for f in doc.documentos]), (self.fin, [fe.dte]))
+			emision.revisar_pendientes()
+			self.assertNotEqual(
+				frappe.db.get_value("DTE", doc.dte, "motivo_espera"), factura.FUERA_DE_TOLERANCIA
+			)
+			self.emitida(doc)
+			self.assertFalse(liquidacion.ofrece_el_mes_anterior(EMPRESA, MANDANTE))
+		self.assertEqual(self.firmado(doc.dte)["identificacion"]["fecEmi"], str(self.fin))
+		self.assertIn(doc.dte, falso.sellados)
+
+	def test_el_mh_rechaza_esa_fecha(self):
+		administrador_dte()
+		with mh() as falso:
+			self.del_mes_pasado()
+			doc = self.liquidar(mes_anterior=1)
+			falso.rechazar_recepcion("018", "FECHA NO VÁLIDA")
+			emision.emitir(doc.dte)
+		self.assertEqual(frappe.db.get_value("DTE", doc.dte, "estado"), "Rechazado")
+		self.assertTrue(avisos("DTE-CLE-06"))
+
+	def test_invalidada_despues_de_su_mes(self):
+		"""Si el mes todavía se puede liquidar, la copia lleva su fecha; si no, no hay copia y el cuadro lo advierte."""
+		with mh(sin_esperas=True):
+			fe = self.del_mes_pasado()
+			doc = self.emitida(self.liquidar(mes_anterior=1))
+			self.assertIsNone(invalidacion.datos_del_cuadro(doc.dte)["advertencia"])
+			with patch.object(cle, "fecha_atrasada", return_value=None):
+				self.assertIn("DTE-CLE-06", invalidacion.datos_del_cuadro(doc.dte)["advertencia"])
+				self.assertIsNone(liquidacion.copia_para_corregir(doc.name))
+			copia = frappe.get_doc(LIQUIDACION_A_MANDANTE, self.invalidar(doc, motivo="1")["borrador"])
+			self.assertEqual((copia.mes_anterior, copia.posting_date), (1, self.fin))
+			self.assertIsNone(copia.traer_documentos())
+			self.assertEqual([f.dte for f in copia.documentos], [fe.dte])
+
+	def test_despues_del_plazo(self):
+		administrador_dte()
+		with mh():
+			self.del_mes_pasado()
+			doc = self.nueva(mes_anterior=1)
+			with patch.object(cle, "fecha_atrasada", return_value=None):
+				self.assertFalse(liquidacion.ofrece_el_mes_anterior(EMPRESA, MANDANTE))
+				with self.assertRaises(frappe.ValidationError) as cm:
+					doc.insert()
+				self.assertIn("DTE-CLE-03: Ya no se puede liquidar", str(cm.exception))
+			with patch.object(cle, "mes_que_vencio", return_value=self.fin):
+				liquidacion.avisar_lo_que_falta()
+		self.assertTrue(avisos(f"[DTE-CLE-06] Falta liquidar a {MANDANTE}"))
 
 
 class TestFacturaDeLaComision(PruebaLiquidacion):

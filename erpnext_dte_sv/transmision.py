@@ -25,11 +25,11 @@ from erpnext_dte_sv.registro import (
 	observaciones,
 	revisar_invalidaciones,
 )
+from erpnext_dte_sv.reglas import cle, retorno, tipos, validacion
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas import retorno, tipos, validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, LIQUIDACION
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
 
@@ -243,9 +243,24 @@ def _rechazar(nombre, filas, comunes):
 		**comunes,
 	)
 	motivo = "<br>".join(f"{t} — {c or ''} {e}" for t, c, e in filas)
+	_avisar_atrasada_rechazada(nombre)
 	texto = resp.msg_tx_02(nombre, motivo, hasta)
 	datos.avisar(
 		destinatarios_con_quien_valido(nombre), f"[DTE-TX-02] DTE {nombre} rechazado", texto, DT, nombre
+	)
+
+
+def _avisar_atrasada_rechazada(nombre):
+	"""DTE-CLE-06: un comprobante de liquidación con la fecha del mes anterior."""
+	dte = frappe.db.get_value(DT, nombre, ["tipo_dte", "fecha_emision", "documento"], as_dict=True)
+	if dte.tipo_dte != LIQUIDACION or cle.periodo(dte.fecha_emision) == cle.periodo(ahora_sv()):
+		return
+	datos.avisar(
+		datos.administradores(),
+		f"[{cle.CLE_06}] Liquidación {dte.documento} rechazada",
+		cle.msg_atrasada_rechazada(dte.documento, dte.fecha_emision),
+		DT,
+		nombre,
 	)
 
 

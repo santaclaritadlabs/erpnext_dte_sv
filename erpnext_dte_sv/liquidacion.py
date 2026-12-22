@@ -199,9 +199,28 @@ def armar(doc, renglones):
 		datos.aviso(aviso)
 
 
+def fecha_atrasada(empresa):
+	"""El último día del mes pasado si la empresa todavía puede fechar así una liquidación, o None."""
+	return cle.fecha_atrasada(ahora_sv().date(), asuetos.del_emisor(empresa))
+
+
+@frappe.whitelist()
+def ofrece_el_mes_anterior(empresa, mandante):
+	"""Para el formulario: si quedó algo por liquidar del mes pasado y todavía se puede."""
+	frappe.has_permission(LIQUIDACION_A_MANDANTE, "create", throw=True)
+	fecha = fecha_atrasada(empresa)
+	return bool(fecha and cle.por_liquidar(_del_mes(empresa, fecha, mandante=mandante), mandante, fecha))
+
+
 def copia_para_corregir(nombre):
-	"""El borrador de la liquidación correcta, sin documentos: siguen en la original hasta que el MH selle su invalidación."""
-	copia = frappe.copy_doc(frappe.get_doc(LIQUIDACION_A_MANDANTE, nombre), ignore_no_copy=False)
+	"""El borrador de la liquidación correcta, sin documentos: siguen en la original hasta que el MH selle su invalidación. None si
+	su mes ya no se puede liquidar."""
+	original = frappe.get_doc(LIQUIDACION_A_MANDANTE, nombre)
+	fecha, hoy = getdate(original.posting_date), ahora_sv().date()
+	if not cle.se_puede_repetir(fecha, hoy=hoy, atrasada=fecha_atrasada(original.company)):
+		return None
+	copia = frappe.copy_doc(original, ignore_no_copy=False)
+	copia.mes_anterior = int(cle.periodo(fecha) != cle.periodo(hoy))
 	copia.docstatus = 0  # copy_doc lo conserva cuando corren pruebas
 	copia.insert()
 	return copia.name
@@ -211,33 +230,41 @@ def copia_para_corregir(nombre):
 
 
 def aviso_al_invalidar(dte):
-	"""DTE-CLE-06, o None. dte: el que se va a invalidar (name, tipo_dte y fecha_emision)."""
+	"""DTE-CLE-06, o None. dte: el que se va a invalidar (name, tipo_dte, fecha_emision, empresa y documento)."""
+	fecha = getdate(dte.fecha_emision)
+	meses = {"hoy": ahora_sv().date(), "atrasada": fecha_atrasada(dte.empresa)}
+	if dte.tipo_dte == LIQUIDACION:
+		return cle.aviso_al_invalidar_liquidacion(dte.documento, fecha, **meses)
+	activo_en = ya_liquidados([dte.name]).get(dte.name, {}).get(0)
 	return cle.aviso_al_invalidar(
-		{
-			"codigo": dte.name,
-			"tipo": dte.tipo_dte,
-			"fecha": getdate(dte.fecha_emision),
-			"activo_en": ya_liquidados([dte.name]).get(dte.name, {}).get(0),
-		},
-		ahora_sv().date(),
+		{"codigo": dte.name, "tipo": dte.tipo_dte, "fecha": fecha, "activo_en": activo_en}, **meses
 	)
 
 
 def avisar_lo_que_falta():
-	"""DTE-CLE-04: cinco días hábiles antes de fin de mes, y el último día, un aviso por mandante con documentos por liquidar."""
+	"""Un aviso por mandante con documentos por liquidar: DTE-CLE-04 cinco días hábiles antes de fin de mes y el último día, y
+	DTE-CLE-06 cuando venció el plazo del mes anterior."""
 	hoy = ahora_sv().date()
 	for empresa in frappe.get_all("Emisor DTE", filters={"activo": 1}, pluck="name"):
-		if not (datos.emite(empresa, LIQUIDACION) and cle.toca_avisar(hoy, asuetos.del_emisor(empresa))):
+		if not datos.emite(empresa, LIQUIDACION):
 			continue
-		por_mandante = {}
-		for d in _del_mes(empresa, hoy, mandante=["is", "set"]):
-			if not cle.error_de_documento(d, d["mandante"], hoy):
-				por_mandante.setdefault(d["mandante"], []).append(d["tipo"])
-		for mandante, tipos in por_mandante.items():
-			nombre = frappe.get_cached_value("Customer", mandante, "customer_name")
-			datos.avisar(
-				datos.administradores(),
-				f"[{cle.CLE_04}] Falta liquidar a {nombre}: {plazos.periodo(hoy)}",
-				cle.msg_por_liquidar(nombre, tipos, hoy),
-				nombre=empresa,
-			)
+		lista = asuetos.del_emisor(empresa)
+		if cle.toca_avisar(hoy, lista):
+			_avisar_por_mandante(empresa, hoy, cle.CLE_04, cle.msg_por_liquidar)
+		if vencido := cle.mes_que_vencio(hoy, lista):
+			_avisar_por_mandante(empresa, vencido, cle.CLE_06, cle.msg_mes_sin_liquidar)
+
+
+def _avisar_por_mandante(empresa, fecha, codigo, mensaje):
+	por_mandante = {}
+	for d in _del_mes(empresa, fecha, mandante=["is", "set"]):
+		if not cle.error_de_documento(d, d["mandante"], fecha):
+			por_mandante.setdefault(d["mandante"], []).append(d["tipo"])
+	for mandante, tipos in por_mandante.items():
+		nombre = frappe.get_cached_value("Customer", mandante, "customer_name")
+		datos.avisar(
+			datos.administradores(),
+			f"[{codigo}] Falta liquidar a {nombre}: {plazos.periodo(fecha)}",
+			mensaje(nombre, tipos, fecha),
+			nombre=empresa,
+		)

@@ -316,7 +316,8 @@ def test_solo_documentos_del_mes():
 	assert error(fecha=datetime.date(2027, 1, 1)) is error(fecha=datetime.date(2027, 1, 31)) is None
 	assert error(fecha=datetime.date(2026, 12, 31)) == (
 		f"DTE-CLE-03: El documento {CODIGO} es de diciembre de 2026 y esta liquidación es de enero de 2027. El MH no acepta "
-		"documentos de otro mes. Quítalo y consulta con tu contador cómo informarlo al mandante."
+		"documentos de otro mes. Pulsa otra vez «Traer documentos»; si el documento es del mes pasado y se ofrece «Liquidar el mes "
+		"anterior», marca antes esa casilla."
 	)
 	assert "es de enero de 2026" in error(fecha=datetime.date(2026, 1, 29))
 
@@ -385,16 +386,86 @@ def test_aviso_de_lo_que_falta_liquidar():
 
 
 def test_invalidar_un_documento_de_un_mes_cerrado():
-	hoy = datetime.date(2027, 2, 5)
-	liquidado = dte(tipo="03", activo_en="LIQ-1")
-	assert cle.aviso_al_invalidar(liquidado, FECHA) is None
-	assert cle.aviso_al_invalidar({**liquidado, "tipo": "01"}, hoy) is None
-	assert cle.aviso_al_invalidar({**liquidado, "activo_en": None}, hoy) is None
-	assert cle.aviso_al_invalidar(liquidado, hoy) == (
-		f"DTE-CLE-06: El documento {CODIGO} ya se informó al mandante en la liquidación LIQ-1, de enero de 2027. Ese mes ya "
-		"terminó y el MH no acepta un comprobante nuevo que lo informe invalidado. Consulta con tu contador cómo informarlo al "
-		"mandante."
+	febrero, liquidado = datetime.date(2027, 2, 5), dte(tipo="03", activo_en="LIQ-1")
+	enero = datetime.date(2027, 1, 31)
+
+	def aviso(hoy=febrero, atrasada=None, **cambios):
+		return cle.aviso_al_invalidar({**liquidado, **cambios}, hoy=hoy, atrasada=atrasada)
+
+	assert aviso(hoy=FECHA) is None
+	assert aviso(tipo="01") is None
+	assert aviso(activo_en=None) is None
+	inicio = (
+		f"DTE-CLE-06: El documento {CODIGO} ya se informó al mandante en la liquidación LIQ-1, de enero de 2027, y ese mes ya "
+		"terminó. "
 	)
+	assert aviso() == inicio + (
+		"El MH no acepta un comprobante nuevo que lo informe invalidado. Consulta con tu contador cómo informarlo al mandante."
+	)
+	assert aviso(atrasada=enero) == inicio + (
+		"Infórmalo invalidado en una liquidación nueva con «Liquidar el mes anterior», que se ofrece hasta el décimo día hábil de "
+		"este mes, o consulta con tu contador cómo informarlo al mandante."
+	)
+
+
+# --- Fin de mes ---
+
+ENERO = datetime.date(2027, 1, 31)
+
+
+def febrero(dia):
+	return datetime.date(2027, 2, dia)
+
+
+def test_la_fecha_del_mes_anterior_se_admite_hasta_el_decimo_dia_habil():
+	"""El décimo día hábil de febrero de 2027 es el viernes 12; con un asueto, el lunes 15."""
+	assert cle.fecha_atrasada(febrero(1), None) == ENERO
+	assert cle.fecha_atrasada(febrero(12), None) == ENERO
+	assert cle.fecha_atrasada(febrero(13), None) is None
+	asuetos = Asuetos("MH", ENERO, datetime.date(2027, 12, 31), frozenset({febrero(3)}))
+	assert cle.fecha_atrasada(febrero(15), asuetos) == ENERO
+	assert cle.fecha_atrasada(febrero(16), asuetos) is None
+	assert cle.fecha_atrasada(datetime.date(2027, 1, 4), None) == datetime.date(2026, 12, 31)
+
+
+def test_el_aviso_del_plazo_vencido_sale_una_vez():
+	assert [d for d in range(1, 29) if cle.mes_que_vencio(febrero(d), None)] == [13]
+	assert cle.mes_que_vencio(febrero(13), None) == ENERO
+
+
+def test_un_borrador_del_mes_anterior_que_se_quedo_atras():
+	assert cle.error_mes_anterior(febrero(12), ENERO) is None
+	assert cle.error_mes_anterior(febrero(13), None) == (
+		"DTE-CLE-03: Ya no se puede liquidar enero de 2027: el plazo es el décimo día hábil del mes siguiente. Quita la marca "
+		"«Liquidar el mes anterior» y consulta con tu contador cómo informar esos documentos al mandante."
+	)
+
+
+def test_documentos_que_se_quedaron_sin_liquidar():
+	assert cle.msg_mes_sin_liquidar("Editorial", ["01"], ENERO) == (
+		"DTE-CLE-06: Quedaron sin liquidar documentos de enero de 2027 vendidos por cuenta de Editorial (facturas: 1), y ya no se "
+		"puede emitir un comprobante de liquidación de ese mes. Consulta con tu contador cómo informarlos al mandante."
+	)
+
+
+def test_el_mh_rechaza_la_fecha_del_mes_anterior():
+	assert cle.msg_atrasada_rechazada("LIQ-1", ENERO) == (
+		"DTE-CLE-06: El MH rechazó la liquidación LIQ-1, que lleva la fecha 31/01/2027 porque sus documentos son de enero de 2027. "
+		"Si la rechazó por la fecha, esos documentos quedan sin liquidar: consulta con tu contador cómo informarlos al mandante."
+	)
+
+
+def test_invalidar_una_liquidacion_que_no_se_puede_repetir():
+	def aviso(**meses):
+		return cle.aviso_al_invalidar_liquidacion("LIQ-1", FECHA, **meses)
+
+	assert aviso(hoy=FECHA, atrasada=None) is None
+	assert aviso(hoy=febrero(3), atrasada=ENERO) is None
+	assert aviso(hoy=febrero(15), atrasada=None) == (
+		"DTE-CLE-06: Los documentos de la liquidación LIQ-1 son de enero de 2027 y ya no se puede emitir otro comprobante de ese "
+		"mes. Al invalidarla quedan sin liquidar: consulta con tu contador cómo informarlos al mandante."
+	)
+	assert aviso(hoy=datetime.date(2027, 3, 1), atrasada=febrero(28))
 
 
 # --- La factura de la comisión ---

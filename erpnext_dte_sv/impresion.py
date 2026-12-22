@@ -398,6 +398,11 @@ def _liquidacion():
 			f"negativo en los tipos {', '.join(cle.RESTAN)}; un documento invalidado cambia de signo y lleva la observación "
 			f"«{cle.OBSERVACION}»",
 		),
+		(
+			"Fecha del comprobante",
+			"la del día o, si quedaron documentos del mes anterior, la de su último día, hasta el día hábil número "
+			f"{plazos.DIAS_HABILES} de este mes",
+		),
 		("Contingencia", "no la admite: si el MH no responde, el comprobante espera en la cola"),
 		(
 			f"Aviso {cle.CLE_04}",
