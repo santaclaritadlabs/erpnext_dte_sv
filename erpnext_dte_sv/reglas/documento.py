@@ -18,6 +18,7 @@ TASA_IVA = Decimal(13)
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
+GENERACION_ELECTRONICA = 2  # CAT-007
 # Valores fijos de todos los DTE. Cada tipo les suma los suyos en su módulo; «Formato del MH» muestra esos mismos
 # diccionarios (RNF-097).
 FIJOS = {
@@ -26,13 +27,16 @@ FIJOS = {
 	"tipoContingencia": (None, "Sin contingencia; con ella, el tipo que eligió quien la inició."),
 	"motivoContin": (None, "Sin contingencia; con ella, el motivo que escribió quien la inició."),
 	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
-	"documentoRelacionado": (None, "Sin documentos relacionados."),
+	"documentoRelacionado": (
+		None,
+		"Sin documentos relacionados. Una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+	),
 	"codDomiciliado": (
 		1,
 		"Venta por cuenta de terceros: mandante domiciliado (CAT-032). En una venta propia, la sección va vacía (null).",
 	),
 	"apendice": (None, "Sin apéndice."),
-	"numeroDocumento": (None, "Por ítem: sin documento relacionado."),
+	"numeroDocumento": (None, "Por ítem: sin documento relacionado; con él, su código."),
 	"psv": (0, "Por ítem: sin precio sugerido de venta."),
 	"noGravado": (0, "Por ítem: sin cargos que no afectan la base."),
 	"totalNoGravado": (0, "Resumen: sin cargos que no afectan la base."),
@@ -406,6 +410,12 @@ def dui_con_guion(numero):
 # --- JSON ---
 
 
+def total(documento):
+	"""Lo que se paga: el comprobante de liquidación lo llama total."""
+	resumen = documento["resumen"]
+	return resumen["totalPagar" if "totalPagar" in resumen else "total"]
+
+
 def tipo(documento):
 	"""El tipo del DTE; el Evento de Retorno lo llama tipoEvento. None si el JSON no tiene identificación."""
 	ident = documento.get("identificacion") or {}
@@ -419,7 +429,7 @@ def receptor_de(documento):
 
 def armar(d, fijos, cuerpo, resumen):
 	"""El JSON de un DTE de venta: d trae identificacion: {ambiente, numeroControl, codigoGeneracion, fecEmi, horEmi},
-	emisor, receptor, relacionados, asociados, tercero, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
+	emisor, receptor, relacionado (tipo, código y fecha de un DTE, o None), asociados, tercero, condicion, cobros, saldo y dias. fijos: los valores fijos del tipo. resumen llega con su
 	retención y su percepción."""
 	resumen["totalPagar"] = (
 		resumen["montoTotalOperacion"] + resumen.get("ivaPerci", CERO) - resumen.get("ivaRete", CERO)
@@ -429,6 +439,19 @@ def armar(d, fijos, cuerpo, resumen):
 	resumen["pagos"] = pagos(d["condicion"], d.get("cobros", []), d.get("saldo", CERO), d.get("dias"))
 	ident = d["identificacion"]
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
+	relacionados = None
+	if d.get("relacionado"):
+		tipo_, codigo, fecha = d["relacionado"]
+		relacionados = [
+			{
+				"tipoDocumento": tipo_,
+				"tipoGeneracion": GENERACION_ELECTRONICA,
+				"numeroDocumento": codigo,
+				"fechaEmision": str(fecha),
+			}
+		]
+		for c in cuerpo:  # cada relacionado se cita en el detalle (Anexo IV, campo 80, regla 2)
+			c["numeroDocumento"] = codigo
 	return {
 		"identificacion": {
 			"version": fijo["version"],
@@ -444,7 +467,7 @@ def armar(d, fijos, cuerpo, resumen):
 			"horEmi": ident["horEmi"],
 			"tipoMoneda": fijo["tipoMoneda"],
 		},
-		"documentoRelacionado": d.get("relacionados"),
+		"documentoRelacionado": relacionados,
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
@@ -596,10 +619,10 @@ def dentro_de_tolerancia(emision, ahora):
 	return diferencia <= TOLERANCIA
 
 
-def msg_fecha_02(emision):
+def msg_fecha_02(emision, documento="factura"):
 	return (
 		f"DTE-FECHA-02: El DTE se validó el {emision:%d/%m/%Y %H:%M} y ya no se puede transmitir con esa fecha (el MH "
-		"acepta hasta un día de diferencia). Cancela la factura y emítela de nuevo con la fecha de hoy."
+		f"acepta hasta un día de diferencia). Cancela la {documento} y emítela de nuevo con la fecha de hoy."
 	)
 
 

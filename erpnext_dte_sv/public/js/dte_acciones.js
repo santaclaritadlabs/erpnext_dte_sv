@@ -1,4 +1,4 @@
-// Botones del DTE para la factura y para el registro DTE (RNF-098: cada botón una sola acción, solo cuando aplica).
+// Botones del DTE para su documento de origen y para el registro DTE (RNF-098: cada botón una sola acción, solo cuando aplica).
 // Qué acciones aplican lo decide el servidor (reglas/acciones.py); aquí solo se dibujan.
 frappe.provide("erpnext_dte_sv");
 
@@ -47,6 +47,30 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 		const [rotulo, accion, grupo_propio] = botones[a];
 		frm.add_custom_button(rotulo, accion, grupo_propio || grupo);
 	});
+};
+
+// Los botones del DTE en su documento de origen: una factura o una liquidación a un mandante.
+const DTE_GRUPO = "DTE";
+// El registro DTE tiene además las acciones sobre la representación gráfica y los eventos.
+const DTE_EN_EL_DOCUMENTO = ["imprimir", "reenviar", "emitir_ahora", "consultar"];
+
+erpnext_dte_sv.botones_del_documento = async function (frm) {
+	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
+	const d = (await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name })) || {};
+	const roles = frappe.user_roles;
+	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
+	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", frm.doc.dte), DTE_GRUPO);
+	if (["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado)) {
+		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
+		frm.page.clear_secondary_action();
+	}
+	if (d.estado === "Contingencia") {
+		frm.dashboard.set_headline(__("DTE emitido en contingencia, sin sello todavía: {0}", [frappe.utils.escape_html(
+			d.etapa_contingencia || "")]));
+	}
+	erpnext_dte_sv.botones_del_dte(frm, { nombre: frm.doc.dte, correo: d.correo_receptor, grupo: DTE_GRUPO,
+		acciones: (d.acciones || []).filter((a) => DTE_EN_EL_DOCUMENTO.includes(a)) });
+	erpnext_dte_sv.seccion_invalidacion(frm, frm.doc.doctype, frm.doc.name, DTE_GRUPO);
 };
 
 // El mismo botón en el Emisor DTE y en la Contingencia DTE.

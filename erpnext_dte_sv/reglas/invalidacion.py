@@ -11,6 +11,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
+	LIQUIDACION,
 	NOMBRES,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
@@ -49,6 +50,8 @@ REGLAS = {
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# Primero se invalida el comprobante, que es lo que libera sus documentos, y después se emite el nuevo (MF VII).
+	LIQUIDACION: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	# Solo por errores en su contenido (NCT 13.1, cuadro 6, fila 4) y sin reemplazo (MF VII).
 	RETORNO: {"motivos": (ERROR,), "con_reemplazo": ()},
 }
@@ -72,6 +75,9 @@ AYUDA_DE_MOTIVOS = {
 	"emite la nota correcta desde el crédito fiscal. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
 	"de débito correcta. 2: el cargo no correspondía; no hay nota que la reemplace.",
+	LIQUIDACION: "1: un dato del comprobante está mal, por ejemplo la dirección del mandante; invalídalo primero y después emite el "
+	"correcto en la copia que abre el conector. 2: la liquidación no correspondía; no hay comprobante que la reemplace. En los "
+	"dos casos sus documentos quedan libres para otra liquidación.",
 	RETORNO: "1: un dato del retorno está mal, por ejemplo una cantidad o el producto, o la devolución no se hizo; invalídalo y, "
 	"si hace falta, emite el retorno correcto desde la factura.",
 }
@@ -549,8 +555,25 @@ def correo(numero, fecha, reemplazo=None):
 	return texto
 
 
+def lleva_copia(tipo, motivo):
+	"""Si la invalidación deja preparado el borrador del documento correcto, que se emite después de ella."""
+	return tipo == LIQUIDACION and motivo == ERROR
+
+
+def msg_borrador(tipo, nombre):
+	"""Qué hacer con el borrador que crea «Invalidar DTE»: el reemplazo sale antes que la invalidación y la copia, después."""
+	if tipo == LIQUIDACION:
+		return (
+			f"Se creó el borrador {nombre}. Cuando el MH selle la invalidación, ábrelo, pulsa «Traer documentos», corrige lo que "
+			"estaba mal y valídalo."
+		)
+	return f"Se creó el borrador {nombre}. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle."
+
+
 def confirmacion(tipo, numero, factura):
-	que = "nota" if tipo in NOTAS else "devolución" if tipo == RETORNO else "factura"
+	que = {RETORNO: "devolución", LIQUIDACION: "liquidación", **dict.fromkeys(NOTAS, "nota")}.get(
+		tipo, "factura"
+	)
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
 		f"{que} {factura} se cancela en ERPNext. Una invalidación sellada no se puede deshacer."

@@ -1,0 +1,317 @@
+"""Comprobante de Liquidación Electrónico (CLE, tipo 08, versión 2): qué DTE liquida, el renglón de cada uno, los totales, el
+armado del JSON y sus mensajes (ESP-014). El signo y los montos siguen los campos 80 a 159 del Anexo IV de la Normativa."""
+
+from erpnext_dte_sv.reglas import ccf, documento, plazos
+from erpnext_dte_sv.reglas.configuracion import (
+	AJUSTES,
+	EXPORTACION,
+	LIQUIDACION,
+	NOTA_CREDITO,
+	RETORNO,
+	VENTAS,
+	VERSIONES,
+	plural,
+)
+from erpnext_dte_sv.reglas.documento import (
+	CERO,
+	GENERACION_ELECTRONICA,
+	NOMBRE_IVA,
+	TRIBUTO_IVA,
+	enumerar,
+	fecha_sv,
+	miles,
+	r,
+)
+from erpnext_dte_sv.reglas.estados import INVALIDADO, PROCESADO
+from erpnext_dte_sv.reglas.fex import NOMBRE_TRIBUTO, TRIBUTO_EXPORTACION
+from erpnext_dte_sv.reglas.formatos import TIPO_NIT
+from erpnext_dte_sv.reglas.tercero import DOMICILIADO
+
+MAXIMO = 500  # documentos por comprobante, del esquema
+MAX_OBSERVACIONES = 3000
+OBSERVACION = "DOCUMENTO INVALIDADO"
+# Los que se liquidan (Anexo IV, campo 81, regla 5); la nota de remisión lleva el mandante y no se liquida.
+LIQUIDABLES = (*VENTAS, *AJUSTES)
+# Los que restan mientras valen (campos 90 a 93); invalidados, suman.
+RESTAN = (NOTA_CREDITO, RETORNO)
+# Valores fijos del CLE v2. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
+FIJOS = {
+	"version": (VERSIONES[LIQUIDACION], "Versión 2 del esquema fe-cl-v2.json."),
+	"tipoDte": (LIQUIDACION, "Comprobante de liquidación."),
+	"tipoModelo": documento.FIJOS["tipoModelo"],
+	"tipoOperacion": (1, "Transmisión normal: este documento no admite contingencia."),
+	"tipoMoneda": documento.FIJOS["tipoMoneda"],
+	"fusion": (None, "Sin fusión de empresas."),
+	"codDomiciliado": (DOMICILIADO, "Receptor: mandante domiciliado (CAT-032)."),
+	"nombreComercial": ccf.FIJOS["nombreComercial"],
+	"tipoGeneracion": (GENERACION_ELECTRONICA, "Por renglón: un DTE electrónico."),
+	"apendice": documento.FIJOS["apendice"],
+}
+MONTOS = ("ventaNoSuj", "ventaExenta", "ventaGravada", "exportaciones")
+
+
+# --- Montos ---
+
+
+def _resta(tipo, *, invalidado):
+	return (tipo in RESTAN) != invalidado
+
+
+def renglon(d):
+	"""El renglón de un DTE. d: documento (su JSON), codigo, fecha (de emisión) e invalidado. Trae además ivaPerci, que el
+	comprobante solo lleva en el resumen."""
+	resumen = d["documento"]["resumen"]
+	tipo = documento.tipo(d["documento"])
+	signo = -1 if _resta(tipo, invalidado=d["invalidado"]) else 1
+
+	def con_signo(monto):
+		return r(monto) * signo + CERO  # sumar cero quita el «-0»
+
+	def venta(clase):
+		return resumen.get(f"total{clase}", CERO) - resumen.get(f"descu{clase}", CERO)
+
+	# La factura y su retorno llevan el IVA dentro de la venta; el crédito fiscal y sus notas, aparte.
+	incluido = resumen.get("totalIva") or CERO
+	aparte = sum(t["valor"] for t in resumen.get("tributos") or [] if t["codigo"] == TRIBUTO_IVA)
+	relacionado = d["documento"].get("documentoRelacionado")
+	exporta = tipo == EXPORTACION or (tipo == RETORNO and relacionado[0]["tipoDocumento"] == EXPORTACION)
+	if exporta:
+		# El de una exportación ya trae su seguro y su flete; el de su retorno va sin ellos (campo 93).
+		total = resumen["montoTotalOperacion" if tipo == EXPORTACION else "subTotalVentas"]
+		montos = {"ventaNoSuj": CERO, "ventaExenta": CERO, "ventaGravada": CERO, "exportaciones": total}
+	else:
+		montos = {
+			"ventaNoSuj": venta("NoSuj"),
+			"ventaExenta": venta("Exenta"),
+			"ventaGravada": venta("Gravada") - incluido,
+			"exportaciones": CERO,
+		}
+	return {
+		"tipoDte": tipo,
+		"tipoGeneracion": FIJOS["tipoGeneracion"][0],
+		"numeroDocumento": d["codigo"],
+		"fechaEmision": str(d["fecha"]),
+		**{campo: con_signo(monto) for campo, monto in montos.items()},
+		"tributos": [TRIBUTO_EXPORTACION] if exporta else ([TRIBUTO_IVA] if montos["ventaGravada"] else None),
+		"ivaItem": con_signo(incluido + aparte),
+		"observaciones": OBSERVACION if d["invalidado"] else None,
+		"ivaPerci": con_signo(resumen.get("ivaPerci") or CERO),
+	}
+
+
+def saldo(renglones):
+	"""Lo que suman los renglones, con su IVA y su percepción. Puede ser negativo; el comprobante no."""
+	return sum((l[campo] for l in renglones for campo in (*MONTOS, "ivaItem", "ivaPerci")), CERO)
+
+
+def calcular(renglones):
+	"""Resumen del comprobante, sin la condición ni las observaciones. La suma de operaciones y el valor de un tributo van en 0.00
+	cuando los documentos que restan pasan a los que suman (campos 129 y 138)."""
+
+	def suma(campo):
+		return sum((l[campo] for l in renglones), CERO)
+
+	operaciones = max(CERO, sum(suma(campo) for campo in MONTOS))
+	codigos = {codigo for l in renglones for codigo in l["tributos"] or []}
+	tributos = [
+		{"codigo": codigo, "descripcion": nombre, "valor": valor}
+		for codigo, nombre, valor in (
+			(TRIBUTO_IVA, NOMBRE_IVA, max(CERO, suma("ivaItem"))),
+			(TRIBUTO_EXPORTACION, NOMBRE_TRIBUTO, CERO),
+		)
+		if codigo in codigos
+	]
+	monto = operaciones + sum(t["valor"] for t in tributos)
+	total = monto + suma("ivaPerci")
+	return {
+		"totalNoSuj": suma("ventaNoSuj"),
+		"totalExenta": suma("ventaExenta"),
+		"totalGravada": suma("ventaGravada"),
+		"exportacion": suma("exportaciones"),
+		"subTotalVentas": operaciones,
+		"tributos": tributos or None,
+		"montoTotalOperacion": monto,
+		"ivaPerci": suma("ivaPerci"),
+		"total": total,
+		"totalLetras": documento.total_en_letras(total),
+	}
+
+
+def condicion(elegida, total):
+	"""El código de la condición de la operación: un comprobante en 0.00 solo puede ser de contado (campo 159, regla 2)."""
+	return elegida if total else documento.CONTADO
+
+
+# --- Armado ---
+
+
+def receptor(c):
+	"""El mandante, del que arma documento.receptor. Quien tiene NRC se identifica con su NIT (Anexo II, campo 38)."""
+	datos = ccf.receptor(c)
+	return {
+		"tipoDocumento": TIPO_NIT,
+		"numDocumento": datos.pop("nit"),
+		"codDomiciliado": FIJOS["codDomiciliado"][0],
+		**datos,
+	}
+
+
+def armar(d):
+	"""El JSON del CLE v2. d: identificacion, emisor, receptor (el de documento.receptor), renglones, condicion y observaciones."""
+	fijo = {campo: valor for campo, (valor, _) in FIJOS.items()}
+	resumen = calcular(d["renglones"])
+	return {
+		"identificacion": {
+			**d["identificacion"],
+			**{campo: fijo[campo] for campo in ("version", "tipoDte", "tipoModelo", "tipoOperacion")},
+			**{campo: fijo[campo] for campo in ("tipoMoneda", "fusion")},
+		},
+		"emisor": d["emisor"],
+		"receptor": receptor(d["receptor"]),
+		"cuerpoDocumento": [
+			{"numItem": i, **{campo: valor for campo, valor in l.items() if campo != "ivaPerci"}}
+			for i, l in enumerate(d["renglones"], 1)
+		],
+		"resumen": {
+			**resumen,
+			"condicionOperacion": int(condicion(d["condicion"], resumen["total"])),
+			"observaciones": documento.texto(d.get("observaciones"), MAX_OBSERVACIONES) or None,
+		},
+		"apendice": fijo["apendice"],
+	}
+
+
+# --- Qué DTE entran ---
+
+
+def periodo(fecha):
+	return fecha.year, fecha.month
+
+
+def _del_periodo(dte):
+	"""La fecha que decide en qué mes se liquida: la de emisión o, invalidado, la de su evento (campo 81, regla 3)."""
+	return dte["invalidado_el"] if dte["estado"] == INVALIDADO else dte["fecha"]
+
+
+def _ya_esta_en(dte):
+	"""La liquidación vigente que ya lo informa como está hoy: una vez activo y una vez invalidado (campo 80)."""
+	return dte["invalidado_en"] if dte["estado"] == INVALIDADO else dte["activo_en"]
+
+
+def error_de_documento(dte, mandante, fecha):
+	"""Por qué un DTE no entra en la liquidación de ese mandante y esa fecha; None si entra. dte: {codigo, tipo, estado, fecha,
+	invalidado_el, mandante, activo_en, invalidado_en}; los dos últimos, la liquidación vigente que ya lo trae."""
+	sin_informar = dte["estado"] == INVALIDADO and not (dte["activo_en"] and dte["invalidado_el"])
+	if (
+		dte["mandante"] != mandante
+		or dte["tipo"] not in LIQUIDABLES
+		or dte["estado"] not in (PROCESADO, INVALIDADO)
+		or sin_informar
+	):
+		return (
+			f"DTE-CLE-01: El documento {dte['codigo']} no se puede liquidar: tiene que ser una venta por cuenta de este "
+			"mandante, con sello del MH. Pulsa otra vez «Traer documentos»."
+		)
+	if _ya_esta_en(dte):
+		return (
+			f"DTE-CLE-01: El documento {dte['codigo']} ya está en la liquidación {_ya_esta_en(dte)}. Pulsa otra vez «Traer "
+			"documentos»."
+		)
+	if periodo(_del_periodo(dte)) != periodo(fecha):
+		return (
+			f"DTE-CLE-03: El documento {dte['codigo']} es de {plazos.periodo(_del_periodo(dte))} y esta liquidación es de "
+			f"{plazos.periodo(fecha)}. El MH no acepta documentos de otro mes. Quítalo y consulta con tu contador cómo "
+			"informarlo al mandante."
+		)
+	return None
+
+
+def por_liquidar(dtes, mandante, fecha):
+	"""Los códigos de los que entran, en el orden en que llegan."""
+	return [d["codigo"] for d in dtes if not error_de_documento(d, mandante, fecha)]
+
+
+SIN_DOCUMENTOS = "DTE-CLE-01: Esta liquidación no tiene documentos. Pulsa «Traer documentos»."
+NADA_POR_LIQUIDAR = "No hay documentos de este mandante por liquidar en el mes."
+
+
+def aviso_de_maximo(cuantos):
+	"""DTE-CLE-02."""
+	if cuantos <= MAXIMO:
+		return None
+	return (
+		f"DTE-CLE-02: Hay {cuantos:,} documentos por liquidar y el MH acepta {MAXIMO} por comprobante. Esta liquidación trae los "
+		f"primeros {MAXIMO}: valídala y crea otra del mismo mes para los demás."
+	)
+
+
+def error_de_maximo(cuantos):
+	if cuantos <= MAXIMO:
+		return None
+	return f"DTE-CLE-02: Esta liquidación tiene {cuantos:,} documentos y el MH acepta {MAXIMO}. Pulsa otra vez «Traer documentos»."
+
+
+def error_repetido(codigos):
+	repetido = next((c for i, c in enumerate(codigos) if c in codigos[:i]), None)
+	return repetido and (
+		f"DTE-CLE-01: El documento {repetido} está dos veces. Pulsa otra vez «Traer documentos»."
+	)
+
+
+CLE_05 = "DTE-CLE-05"
+
+
+def error_negativo(mandante, total):
+	"""DTE-CLE-05. total: el de saldo()."""
+	if total >= 0:
+		return None
+	return (
+		f"{CLE_05}: La liquidación de {mandante} quedaría en USD {miles(total)}: los documentos que restan pasan a las ventas, y "
+		"el MH no acepta un comprobante de liquidación negativo. Espera a tener más ventas del mes o consulta con tu contador "
+		"cómo informarlo al mandante."
+	)
+
+
+def error_liquidacion_que_se_cobra(nombre, *, corresponde, estado):
+	"""La lista de «Liquidación que se cobra» solo ofrece las que sirven; este mensaje es para lo que llega por la API o una
+	importación. corresponde: si es de la misma empresa y del mismo cliente. estado: el de su DTE."""
+	if corresponde and estado == PROCESADO:
+		return None
+	return (
+		f"La liquidación {nombre} no se puede relacionar con esta factura: tiene que ser de la misma empresa y del mismo cliente, y "
+		"tener el sello del MH. Elige otra en «Liquidación que se cobra»."
+	)
+
+
+# --- Avisos ---
+
+CLE_04, CLE_06 = "DTE-CLE-04", "DTE-CLE-06"
+DIAS_DE_AVISO = 5  # hábiles, antes de fin de mes
+
+
+def toca_avisar(hoy, asuetos):
+	"""Si hoy se avisa de lo que falta liquidar: cinco días hábiles antes de fin de mes, y el último día."""
+	return hoy in (plazos.habiles_antes_de_fin_de_mes(hoy, DIAS_DE_AVISO, asuetos), plazos.fin_de_mes(hoy))
+
+
+def msg_por_liquidar(mandante, tipos, hoy):
+	"""DTE-CLE-04. tipos: el tipo de cada DTE sin liquidar."""
+	conteo = enumerar([f"{plural(t)}: {tipos.count(t)}" for t in sorted(set(tipos))])
+	return (
+		f"{CLE_04}: Faltan por liquidar documentos de {plazos.periodo(hoy)} vendidos por cuenta de {mandante} ({conteo}). Emite la "
+		f"liquidación a más tardar el {fecha_sv(plazos.fin_de_mes(hoy))}: el MH no acepta en un comprobante de liquidación "
+		"documentos de un mes anterior."
+	)
+
+
+def aviso_al_invalidar(dte, hoy):
+	"""DTE-CLE-06: se invalida un documento ya liquidado cuando su mes terminó, y ningún comprobante nuevo lo puede informar. Una
+	factura no tiene ese problema: su evento lleva la fecha del día (campo 81, regla 3). dte: {codigo, tipo, fecha, activo_en}."""
+	cerrado = periodo(dte["fecha"]) != periodo(hoy) and dte["tipo"] in plazos.EN_DIAS_HABILES
+	if not (dte["activo_en"] and cerrado):
+		return None
+	return (
+		f"{CLE_06}: El documento {dte['codigo']} ya se informó al mandante en la liquidación {dte['activo_en']}, de "
+		f"{plazos.periodo(dte['fecha'])}. Ese mes ya terminó y el MH no acepta un comprobante nuevo que lo informe invalidado. "
+		"Consulta con tu contador cómo informarlo al mandante."
+	)

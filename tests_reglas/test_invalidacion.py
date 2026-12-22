@@ -91,7 +91,7 @@ def test_momento_del_evento():
 def test_motivos_y_ayuda_de_cada_tipo():
 	assert ri.REGLAS["01"]["motivos"] == (ri.ERROR, ri.RESCINDIR, ri.OTRO)
 	assert ri.REGLAS["03"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
-	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "11", "18"}
+	assert set(ri.AYUDA_DE_MOTIVOS) == set(ri.TIPOS) == {"01", "03", "05", "06", "08", "11", "18"}
 	assert ri.REGLAS["11"] == ri.REGLAS["01"] and ri.AYUDA_DE_MOTIVOS["11"] == ri.AYUDA_DE_MOTIVOS["01"]
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
@@ -266,6 +266,29 @@ def test_la_confirmacion_nombra_la_nota():
 	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2")
 	assert "la devolución SINV-2 se cancela en ERPNext" in ri.confirmacion("18", "COD", "SINV-2")
 	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1")
+
+
+def test_una_liquidacion_se_invalida_antes_de_emitir_la_correcta():
+	assert ri.REGLAS["08"] == {"motivos": (ri.ERROR, ri.RESCINDIR), "con_reemplazo": ()}
+	assert ri.AYUDA_DE_MOTIVOS["08"] == (
+		"1: un dato del comprobante está mal, por ejemplo la dirección del mandante; invalídalo primero y después emite el correcto "
+		"en la copia que abre el conector. 2: la liquidación no correspondía; no hay comprobante que la reemplace. En los dos casos "
+		"sus documentos quedan libres para otra liquidación."
+	)
+	assert "la liquidación LIQ-1 se cancela en ERPNext" in ri.confirmacion("08", "DTE-08-1", "LIQ-1")
+	assert ri.lleva_copia("08", ri.ERROR)
+	assert not ri.lleva_copia("08", ri.RESCINDIR)
+	assert not ri.lleva_copia("01", ri.ERROR)
+
+
+def test_que_hacer_con_el_borrador():
+	assert ri.msg_borrador("08", "LIQ-2") == (
+		"Se creó el borrador LIQ-2. Cuando el MH selle la invalidación, ábrelo, pulsa «Traer documentos», corrige lo que estaba mal "
+		"y valídalo."
+	)
+	assert ri.msg_borrador("01", "SINV-2") == (
+		"Se creó el borrador SINV-2. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle."
+	)
 
 
 def test_error_reemplazo():

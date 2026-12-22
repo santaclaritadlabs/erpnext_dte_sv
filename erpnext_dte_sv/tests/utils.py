@@ -229,6 +229,8 @@ def limpiar():
 			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
 				frappe.db.delete(libro, {"voucher_no": ["in", facturas]})
 			frappe.db.delete(dt, {"name": ["in", facturas]})
+	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
+		frappe.db.delete(dt)
 
 
 class PruebaDTE(ERPNextTestSuite):
@@ -480,17 +482,7 @@ class PruebaMandante(PruebaCreditoFiscal):
 
 	def setUp(self):
 		super().setUp()
-		self.habilitar("05", "18")
-		# La fila directa: el Emisor DTE todavía no admite el comprobante de liquidación.
-		frappe.get_doc(
-			{
-				"doctype": "Tipo DTE Emisor",
-				"parent": EMPRESA,
-				"parenttype": "Emisor DTE",
-				"parentfield": "tipos_dte",
-				"tipo_documento": LIQUIDACION,
-			}
-		).insert()
+		self.habilitar("05", "18", LIQUIDACION)
 		frappe.get_doc(
 			{
 				"doctype": "Customer",

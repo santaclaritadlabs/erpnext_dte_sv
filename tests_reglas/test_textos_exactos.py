@@ -181,6 +181,7 @@ def salidas():
 		"tasa_de_linea": rd.error_tasa_de_linea("Art", D(5)),
 		"cuadre": rd.error_cuadre(D("100.00"), D("1100.02")),
 		"fecha_02": rd.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5)),
+		"fecha_02_liquidacion": rd.msg_fecha_02(datetime.datetime(2026, 12, 17, 9, 5), "liquidación"),
 		"credito": [
 			rd.credito_en_palabras(rd.CREDITO, D(1112), 0, 30),
 			rd.credito_en_palabras(rd.OTRO, D(1), D(40), 1),
@@ -442,6 +443,7 @@ def salidas():
 			rd.IVA_SOBRE_EL_NETO,
 		],
 		"cancelar": {e: factura.error_al_cancelar(e) for e in estados.ESTADOS},
+		"cancelar_liquidacion": {e: factura.error_al_cancelar(e, "liquidación") for e in estados.ESTADOS},
 		"caja_05": factura.msg_caja_05(["A", "B"]),
 		"emisor_07": configuracion.MSG_EMISOR_07,
 	}

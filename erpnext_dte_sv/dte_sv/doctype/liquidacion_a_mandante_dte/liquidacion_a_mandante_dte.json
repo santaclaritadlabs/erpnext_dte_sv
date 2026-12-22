@@ -1,0 +1,331 @@
+{
+ "actions": [],
+ "autoname": "format:LIQ-{YYYY}-{#####}",
+ "creation": "2026-12-22 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "seccion_liquidacion",
+  "company",
+  "customer",
+  "customer_name",
+  "contact_email",
+  "columna_liquidacion",
+  "posting_date",
+  "periodo",
+  "dte_condicion_operacion",
+  "seccion_documentos",
+  "documentos",
+  "seccion_totales",
+  "total_no_sujetas",
+  "total_exentas",
+  "total_gravadas",
+  "total_exportacion",
+  "columna_totales",
+  "total_iva",
+  "iva_percibido",
+  "total",
+  "seccion_observaciones",
+  "observaciones",
+  "dte_seccion",
+  "dte_tipo_dte",
+  "dte_establecimiento",
+  "dte_punto_venta",
+  "dte_columna_estado",
+  "dte",
+  "dte_estado",
+  "dte_situacion",
+  "dte_numero_control",
+  "dte_codigo_generacion",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "seccion_liquidacion",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "remember_last_selected_value": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Mandante",
+   "options": "Customer",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "description": "El cliente marcado «Mandante (vendemos por su cuenta)». Es quien recibe el comprobante."
+  },
+  {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Nombre del mandante",
+   "read_only": 1,
+   "fetch_from": "customer.customer_name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "contact_email",
+   "fieldtype": "Data",
+   "label": "Correo del mandante",
+   "read_only": 1,
+   "options": "Email",
+   "fetch_from": "customer.email_id",
+   "description": "El de la ficha del cliente. Ahí se envía el comprobante."
+  },
+  {
+   "fieldname": "columna_liquidacion",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Fecha",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "description": "La del día en que se valida."
+  },
+  {
+   "fieldname": "periodo",
+   "fieldtype": "Data",
+   "label": "Mes que se liquida",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "description": "El mes de la fecha: el MH solo acepta documentos de ese mes."
+  },
+  {
+   "fieldname": "dte_condicion_operacion",
+   "fieldtype": "Link",
+   "label": "Condición de la operación",
+   "options": "Condicion de la operacion MH",
+   "reqd": 1,
+   "default": "1",
+   "link_filters": "[[\"Condicion de la operacion MH\", \"vigente\", \"=\", 1]]",
+   "description": "Contado si el saldo se paga al emitir; a crédito si se paga después."
+  },
+  {
+   "fieldname": "seccion_documentos",
+   "fieldtype": "Section Break",
+   "label": "Documentos que se liquidan"
+  },
+  {
+   "fieldname": "documentos",
+   "fieldtype": "Table",
+   "label": "Documentos",
+   "options": "Documento Liquidado DTE",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Los llena el botón «Traer documentos» con las ventas del mes por cuenta del mandante, sus notas y sus retornos. Un documento invalidado después de liquidarse aparece otra vez, con el signo contrario."
+  },
+  {
+   "fieldname": "seccion_totales",
+   "fieldtype": "Section Break",
+   "label": "Totales"
+  },
+  {
+   "fieldname": "total_no_sujetas",
+   "fieldtype": "Currency",
+   "label": "No sujetas",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "total_exentas",
+   "fieldtype": "Currency",
+   "label": "Exentas",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "total_gravadas",
+   "fieldtype": "Currency",
+   "label": "Gravadas",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "total_exportacion",
+   "fieldtype": "Currency",
+   "label": "Exportación",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "columna_totales",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_iva",
+   "fieldtype": "Currency",
+   "label": "IVA",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "iva_percibido",
+   "fieldtype": "Currency",
+   "label": "IVA percibido",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "seccion_observaciones",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "observaciones",
+   "fieldtype": "Small Text",
+   "label": "Observaciones",
+   "length": 3000,
+   "description": "Opcional, hasta 3,000 caracteres. El mandante las ve en el comprobante."
+  },
+  {
+   "fieldname": "dte_seccion",
+   "fieldtype": "Section Break",
+   "label": "Facturación electrónica (MH)"
+  },
+  {
+   "fieldname": "dte_tipo_dte",
+   "fieldtype": "Link",
+   "label": "Tipo de DTE",
+   "options": "Tipo de documento MH",
+   "read_only": 1,
+   "default": "08"
+  },
+  {
+   "fieldname": "dte_establecimiento",
+   "fieldtype": "Link",
+   "label": "Establecimiento",
+   "options": "Establecimiento DTE",
+   "reqd": 1,
+   "description": "Desde dónde se emite. Aparece en el número de control."
+  },
+  {
+   "fieldname": "dte_punto_venta",
+   "fieldtype": "Link",
+   "label": "Punto de venta",
+   "options": "Punto de Venta DTE",
+   "reqd": 1,
+   "description": "La caja o canal que emite."
+  },
+  {
+   "fieldname": "dte_columna_estado",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dte",
+   "fieldtype": "Link",
+   "label": "DTE",
+   "options": "DTE",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "dte_estado",
+   "fieldtype": "Data",
+   "label": "Estado del DTE",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "dte_situacion",
+   "fieldtype": "Small Text",
+   "label": "Situación",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "dte_numero_control",
+   "fieldtype": "Data",
+   "label": "Número de control",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "dte_codigo_generacion",
+   "fieldtype": "Data",
+   "label": "Código de generación",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Corrige a",
+   "options": "Liquidacion a Mandante DTE",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Liquidacion a Mandante DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts User",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "submit": 1,
+   "amend": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Administrador DTE",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "search_fields": "customer_name, periodo, dte_estado",
+ "show_title_field_in_link": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "customer_name",
+ "track_changes": 1
+}

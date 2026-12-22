@@ -8,9 +8,9 @@ from typing import NamedTuple
 
 FIN_DEL_DIA = datetime.time(23, 59, 59)
 SABADO = 5
-# NCT 13.1, cuadro 6: crédito fiscal, nota de crédito, nota de débito y retorno se invalidan hasta el décimo día hábil
-# del mes siguiente al del sello.
-EN_DIAS_HABILES = ("03", "05", "06", "18")
+# NCT 13.1, cuadro 6: crédito fiscal, nota de crédito, nota de débito, comprobante de liquidación y retorno se invalidan
+# hasta el décimo día hábil del mes siguiente al del sello.
+EN_DIAS_HABILES = ("03", "05", "06", "08", "18")
 DIAS_HABILES = 10
 # Actividades del emisor con dos años para invalidar o retornar una factura (Anexo V, campo 9, regla 7; MF X).
 MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
@@ -43,10 +43,24 @@ def mes_siguiente(fecha):
 	return datetime.date(fecha.year + fecha.month // 12, fecha.month % 12 + 1, 1)
 
 
-def _decimo_habil(primero, inhabiles):
-	dias = (primero + datetime.timedelta(days=n) for n in itertools.count())
+def fin_de_mes(fecha):
+	return mes_siguiente(fecha) - datetime.timedelta(days=1)
+
+
+def _habil(desde, cuantos, inhabiles, *, paso=1):
+	"""El día hábil número `cuantos` contando desde ese día, hacia adelante o, con paso -1, hacia atrás."""
+	dias = (desde + datetime.timedelta(days=n * paso) for n in itertools.count())
 	habiles = (dia for dia in dias if dia.weekday() < SABADO and dia not in inhabiles)
-	return next(itertools.islice(habiles, DIAS_HABILES - 1, None))
+	return next(itertools.islice(habiles, cuantos - 1, None))
+
+
+def habiles_antes_de_fin_de_mes(fecha, cuantos, asuetos):
+	"""El día en que quedan `cuantos` días hábiles del mes, contándolo a él. asuetos: la lista del emisor o None."""
+	return _habil(fin_de_mes(fecha), cuantos, asuetos.dias if asuetos else (), paso=-1)
+
+
+def _decimo_habil(primero, inhabiles):
+	return _habil(primero, DIAS_HABILES, inhabiles)
 
 
 def limite(sello, asuetos):

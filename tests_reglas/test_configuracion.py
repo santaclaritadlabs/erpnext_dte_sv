@@ -82,6 +82,7 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 		"03": ventas,
 		"05": [f"devolución de una {venta}" for venta in ventas],
 		"06": ["nota de débito de una factura de venta"],
+		"08": ["liquidación a mandante"],
 		"11": ["factura de venta, nunca una venta de caja"],
 		"18": [f"devolución de una {venta}" for venta in ventas],
 	}

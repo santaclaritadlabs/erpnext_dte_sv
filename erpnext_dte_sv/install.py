@@ -9,10 +9,12 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
-	DOCTYPES_DE_ORIGEN,
+	DOCTYPES_DE_ERPNEXT,
 	EXPORTACION,
+	LIQUIDACION_A_MANDANTE,
 	VENTA,
 	VENTAS,
+	VENTAS_LOCALES,
 	campo_antes_de_la_seccion,
 	sale_de,
 )
@@ -308,6 +310,21 @@ def _campos_de_exportacion():
 	]
 
 
+def _campo_de_la_liquidacion():
+	"""La factura de la comisión que se le cobra a un mandante. ERPNext no tiene notas de comisión en POS Invoice."""
+	tipos = f"[{', '.join(repr(t) for t in VENTAS_LOCALES)}].includes(doc.dte_tipo_dte)"
+	return [
+		{
+			"fieldname": "dte_liquidacion",
+			"fieldtype": "Link",
+			"label": "Liquidación que se cobra",
+			"options": LIQUIDACION_A_MANDANTE,
+			"depends_on": f"eval:(doc.__dte_con_mandantes && {tipos}) || doc.dte_liquidacion",
+			"description": "Si esta factura cobra la comisión de una liquidación, elíjala. Queda relacionada en el documento.",
+		}
+	]
+
+
 def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
 	campos = [
@@ -375,6 +392,7 @@ def campos_de_documento(dt):
 						"read_only": 1,
 						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
 					},
+					*(_campo_de_la_liquidacion() if dt == "Sales Invoice" else ()),
 					_mandante(
 						"Venta por cuenta de",
 						"El mandante de los ítems de esta factura. Se cambia en la ficha de cada ítem, no aquí. Una factura no "
@@ -447,7 +465,7 @@ def after_install():
 def after_migrate():
 	sincronizar()
 	create_custom_fields(campos_de_erpnext())
-	for dt in DOCTYPES_DE_ORIGEN:
+	for dt in DOCTYPES_DE_ERPNEXT:
 		create_custom_fields(campos_de_documento(dt))
 	personas_del_cliente()
 	anotar_version()
@@ -475,7 +493,7 @@ def anotar_version():
 def _campos_de_la_app():
 	todos = {
 		**campos_de_erpnext(),
-		**{dt: c for d in DOCTYPES_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
+		**{dt: c for d in DOCTYPES_DE_ERPNEXT for dt, c in campos_de_documento(d).items()},
 	}
 	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 

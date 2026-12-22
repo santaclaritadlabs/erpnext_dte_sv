@@ -23,8 +23,9 @@ doctype_js = {
 			"public/js/invalidacion.js",
 			"public/js/documento_de_origen.js",
 		]
-		for doctype in configuracion.DOCTYPES_DE_ORIGEN
+		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
+	configuracion.LIQUIDACION_A_MANDANTE: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
@@ -59,7 +60,7 @@ doc_events = {
 	"Item": {"validate": "erpnext_dte_sv.eventos.validar_item"},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
-	**dict.fromkeys(configuracion.DOCTYPES_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
+	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.emision.revisar_cierre_de_caja"},
 	"Emisor DTE": CONFIGURACION,
 	"Establecimiento DTE": CONFIGURACION,
@@ -82,6 +83,9 @@ override_whitelisted_methods = {"frappe.client.get_password": "erpnext_dte_sv.co
 # La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.
 pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
 
+# La liquidación a mandantes está en el menú solo si alguna empresa emite su comprobante.
+extend_bootinfo = ["erpnext_dte_sv.eventos.menu"]
+
 page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
 
 before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
@@ -103,6 +107,7 @@ scheduler_events = {
 		"erpnext_dte_sv.conexion.revisar_certificados",
 		"erpnext_dte_sv.verificacion.verificacion_diaria",
 		"erpnext_dte_sv.conservacion.verificacion_diaria",
+		"erpnext_dte_sv.liquidacion.avisar_lo_que_falta",
 	],
 }
 

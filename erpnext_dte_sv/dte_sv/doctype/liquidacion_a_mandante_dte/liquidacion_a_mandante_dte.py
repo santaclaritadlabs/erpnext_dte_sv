@@ -1,0 +1,53 @@
+import frappe
+from frappe.model.document import Document
+
+from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion
+from erpnext_dte_sv.bitacora import ahora_sv
+from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.reglas import plazos, tercero
+
+
+class LiquidacionaMandanteDTE(Document):
+	"""Documento de origen del comprobante de liquidación (08). Lo llena el conector; la persona elige a quién y desde dónde."""
+
+	def validate(self):
+		eventos.quitar_dte_copiado(self)
+		self._preparar()
+		self.flags.renglones = liquidacion.completar(self)
+
+	def _preparar(self):
+		"""La fecha y el mes, y que la empresa, el mandante, el establecimiento y el punto de venta correspondan."""
+		self.posting_date = ahora_sv().date()
+		self.periodo = plazos.periodo(self.posting_date)
+		self.dte_tipo_dte = conf.LIQUIDACION
+		habilitados = datos.habilitados(self) if datos.sujeta(self) else []
+		datos.error(conf.error_empresa_no_emite(self.company, self.dte_tipo_dte, habilitados))
+		datos.error(
+			tercero.error_no_es_mandante(
+				self.customer_name,
+				es_mandante=frappe.db.get_value("Customer", self.customer, "dte_es_mandante"),
+			)
+		)
+		eventos.completar_punto_de_venta(self, habilitados)
+		eventos.revisar_punto_de_venta(self, habilitados)
+
+	def before_submit(self):
+		liquidacion.armar(self, self.flags.renglones)
+
+	def on_submit(self):
+		emision_validar.al_validar(self)
+
+	def before_cancel(self):
+		emision.antes_de_cancelar(self)
+
+	def on_cancel(self):
+		# La factura de la comisión que la relaciona sigue vigente (MF VII).
+		self.ignore_linked_doctypes = ("Sales Invoice",)
+		emision.al_cancelar(self)
+
+	@frappe.whitelist()
+	def traer_documentos(self):
+		"""Botón «Traer documentos» del borrador, guardado o sin guardar. Devuelve el aviso que se muestra."""
+		self.check_permission("create" if self.is_new() else "write")
+		self._preparar()
+		return liquidacion.traer_documentos(self)

@@ -322,7 +322,7 @@
    "permlevel": 1
   },
   {
-   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"03\", \"05\", \"06\", \"18\"].includes(t.tipo_documento))",
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"03\", \"05\", \"06\", \"08\", \"18\"].includes(t.tipo_documento))",
    "description": "La lista de días inhábiles para el MH. Usa una lista propia, no la de Recursos Humanos: un día libre de la empresa sí es hábil para el MH.",
    "fieldname": "lista_asuetos",
    "fieldtype": "Link",

@@ -67,6 +67,11 @@ def test_datos_del_mandante():
 	assert "falta su nombre." in tercero.error_datos("Editorial", receptor(nombre=""))
 
 
+def test_datos_del_mandante_de_una_liquidacion():
+	error = tercero.error_datos("Editorial", receptor(nrc=None), "liquidación")
+	assert error.startswith("DTE-TER-02: Esta liquidación es por cuenta de Editorial y falta ")
+
+
 def test_solo_mandantes_de_el_salvador():
 	assert tercero.error_fuera_del_pais("Editorial Andina", None, es_mandante=True) is None
 	assert tercero.error_fuera_del_pais("Editorial Andina", "El Salvador", es_mandante=True) is None

@@ -19,6 +19,7 @@ from erpnext_dte_sv.reglas import (
 	archivo,
 	autenticacion,
 	ccf,
+	cle,
 	fe,
 	fex,
 	notas,
@@ -100,6 +101,12 @@ ARCHIVOS_APP = (
 		"fe-fex-v3.json",
 		conf.VERSIONES[conf.EXPORTACION],
 		"esquemas/fe-fex-v3.json",
+	),
+	(
+		"Esquema del Comprobante de Liquidación",
+		"fe-cl-v2.json",
+		conf.VERSIONES[conf.LIQUIDACION],
+		"esquemas/fe-cl-v2.json",
 	),
 	(
 		"Esquema del Evento de Retorno",
@@ -222,11 +229,13 @@ def valores(empresa=None):
 		),
 		("Exportación", _exportacion()),
 		("Ventas por cuenta de terceros", _terceros()),
+		("Liquidación a mandantes", _liquidacion()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
 				("CAT-003 Modelo de facturación", _lista(rg.MODELOS)),
 				("CAT-004 Tipo de transmisión", _lista(rg.TRANSMISIONES)),
+				("CAT-007 Tipo de generación", _lista(rg.GENERACIONES)),
 				("CAT-018 Plazo", _lista(rg.PLAZOS)),
 			],
 		),
@@ -350,7 +359,7 @@ def sin_leyenda():
 	"""Formatos de factura que no pasan por pdf_body_html: constructor nuevo (beta) u otro generador de PDF."""
 	return frappe.get_all(
 		"Print Format",
-		filters={"doc_type": ["in", conf.DOCTYPES_DE_ORIGEN], "disabled": 0},
+		filters={"doc_type": ["in", conf.DOCTYPES_DE_ERPNEXT], "disabled": 0},
 		or_filters={"print_format_builder_beta": 1, "pdf_generator": ["in", ("WeasyPrint", "Typst")]},
 		pluck="name",
 		order_by="name",
@@ -370,6 +379,30 @@ def _terceros():
 			f"siempre {tercero.DOMICILIADO}, domiciliado: el conector solo acepta mandantes de El Salvador",
 		),
 		("Notas y retornos", "repiten el mandante del documento que ajustan"),
+	]
+
+
+def _liquidacion():
+	"""ESP-014, valores del MH a la vista: las mismas constantes de reglas/cle."""
+	return [
+		(
+			"Documentos por comprobante",
+			f"hasta {cle.MAXIMO}, de los tipos {', '.join(cle.LIQUIDABLES)}; todos del mes de la fecha del comprobante",
+		),
+		(
+			"Mes de un documento invalidado",
+			"el de su evento de invalidación, si una liquidación vigente ya lo informó activo",
+		),
+		(
+			"Signo de los montos",
+			f"negativo en los tipos {', '.join(cle.RESTAN)}; un documento invalidado cambia de signo y lleva la observación "
+			f"«{cle.OBSERVACION}»",
+		),
+		("Contingencia", "no la admite: si el MH no responde, el comprobante espera en la cola"),
+		(
+			f"Aviso {cle.CLE_04}",
+			f"{cle.DIAS_DE_AVISO} días hábiles antes de fin de mes y el último día, si quedan documentos por liquidar",
+		),
 	]
 
 

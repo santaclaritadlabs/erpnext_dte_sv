@@ -82,7 +82,7 @@ def _cuenta(empresa, rotulo):
 def _avisar_sin_cuenta(empresa):
 	"""DTE-CCF-02 con copia a los técnicos. Hace commit después de que el guardado se deshace."""
 	asunto = f"[{ccf.CCF_02}] Falta la cuenta de IVA percibido de {empresa}"
-	datos.avisar_al_deshacer(asunto, ccf.SIN_CUENTA_DE_PERCEPCION, empresa)
+	datos.avisar_al_deshacer(datos.tecnicos(), asunto, ccf.SIN_CUENTA_DE_PERCEPCION, empresa)
 
 
 @frappe.whitelist()

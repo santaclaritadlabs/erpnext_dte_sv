@@ -67,6 +67,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 		size: "large",
 		fields: [
 			{ fieldtype: "HTML", options: `<div class="small">${resumen}</div>` },
+			...(d.advertencia ? [{ fieldtype: "HTML", options: `<div class="alert alert-warning" role="alert">${inv_esc(d.advertencia)}</div>` }] : []),
 			{ fieldname: "motivo", fieldtype: "Select", label: __("Motivo"), reqd: 1, options: ["", ...d.motivos],
 				onchange: () => cuadro.refresh_dependency(),
 				description: d.ayuda_de_motivos },
@@ -96,10 +97,9 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 			frappe.confirm(inv_esc(d.confirmacion), () =>
 				frappe.xcall(`${INV}.invalidar`, { nombre, solicitud: v }).then((r) => {
 					cuadro.hide();
-					if (r.factura_reemplazo) {
-						frappe.msgprint(__("Se creó el borrador {0}. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle.",
-							[inv_esc(r.factura_reemplazo)]));
-						frappe.set_route("Form", r.doctype, r.factura_reemplazo);
+					if (r.borrador) {
+						frappe.msgprint(inv_esc(r.aviso));
+						frappe.set_route("Form", r.doctype, r.borrador);
 					} else {
 						frappe.show_alert({ message: __("Invalidación en cola"), indicator: "green" });
 						frm.reload_doc();

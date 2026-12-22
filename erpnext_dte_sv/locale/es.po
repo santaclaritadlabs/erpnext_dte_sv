@@ -15,3 +15,6 @@ msgstr "Persona jurídica"
 msgctxt "Customer"
 msgid "Individual"
 msgstr "Persona natural"
+
+msgid "Liquidacion a Mandante DTE"
+msgstr "Liquidación a mandante DTE"

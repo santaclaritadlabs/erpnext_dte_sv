@@ -133,15 +133,15 @@ def error_inactivo(que, codigo, activo):
 	return f"{que} {codigo} está inactivo. Elige otro."
 
 
-def error_al_cancelar(estado_del_dte):
-	"""Por qué no se cancela una factura según el estado de su DTE; None si se puede cancelar. Solo se cancela una
+def error_al_cancelar(estado_del_dte, documento="factura"):
+	"""Por qué no se cancela una factura o una liquidación según el estado de su DTE; None si se puede cancelar. Solo se cancela una
 	factura cuyo DTE el MH no tiene: en camino se espera, y con sello o entregado en contingencia se invalida."""
 	return {
-		estados.TRANSMITIENDO: "DTE-ORIGEN-01: El DTE de esta factura se envió al MH y todavía no hay respuesta. Espera la "
+		estados.TRANSMITIENDO: f"DTE-ORIGEN-01: El DTE de esta {documento} se envió al MH y todavía no hay respuesta. Espera la "
 		"respuesta o pide a un administrador DTE que lo consulte en el MH.",
-		estados.CONTINGENCIA: "DTE-ORIGEN-01: El DTE de esta factura se emitió en contingencia y el cliente ya lo recibió. "
+		estados.CONTINGENCIA: f"DTE-ORIGEN-01: El DTE de esta {documento} se emitió en contingencia y el cliente ya lo recibió. "
 		"No se cancela: cuando tenga sello del MH, se invalida.",
-		estados.PROCESADO: "DTE-ORIGEN-02: Esta factura tiene un DTE con sello del MH. No se cancela: se invalida.",
+		estados.PROCESADO: f"DTE-ORIGEN-02: Esta {documento} tiene un DTE con sello del MH. No se cancela: se invalida.",
 	}.get(estado_del_dte)
 
 

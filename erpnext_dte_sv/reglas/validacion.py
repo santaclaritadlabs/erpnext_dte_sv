@@ -11,10 +11,12 @@ from pathlib import Path
 
 import jsonschema
 
+from erpnext_dte_sv.reglas import cle
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
+	LIQUIDACION,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETORNO,
@@ -32,6 +34,7 @@ ESQUEMAS = {
 	CREDITO_FISCAL: "fe-ccf-v4.json",
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
+	LIQUIDACION: "fe-cl-v2.json",
 	EXPORTACION: "fe-fex-v3.json",
 	RETORNO: "fe-eret-v1.json",
 }
@@ -44,6 +47,7 @@ ETIQUETAS = {
 		"rutas-nc-v4.json",
 		"rutas-fex-v3.json",
 		"rutas-eret-v1.json",
+		"rutas-cl-v2.json",
 	)
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
@@ -318,6 +322,29 @@ def _revisar_retorno(documento, catalogos):
 	return p + (_revisar_exportacion if exporta else _revisar_iva_incluido)(documento, catalogos)
 
 
+def _revisar_liquidacion(documento, catalogos):
+	"""Los totales de un comprobante de liquidación son los de sus renglones, y su percepción, la de los DTE que liquida."""
+	r = documento["resumen"]
+	esperado = cle.calcular([{**c, "ivaPerci": CERO} for c in documento["cuerpoDocumento"]])
+	problemas = [
+		(f"resumen.{campo}", "no es la suma de los renglones")
+		for campo in (
+			"totalNoSuj",
+			"totalExenta",
+			"totalGravada",
+			"exportacion",
+			"subTotalVentas",
+			"tributos",
+		)
+		if r[campo] != esperado[campo]
+	]
+	if r["montoTotalOperacion"] != esperado["montoTotalOperacion"]:
+		problemas.append(("resumen.montoTotalOperacion", "no es la suma de operaciones más el IVA"))
+	if r["total"] != r["montoTotalOperacion"] + r["ivaPerci"]:
+		problemas.append(("resumen.total", "no es el monto total más el IVA percibido"))
+	return problemas
+
+
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
 COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
@@ -325,6 +352,7 @@ REVISIONES = {
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
+	LIQUIDACION: (_revisar_textos, _revisar_emisor_y_receptor, _revisar_liquidacion),
 	EXPORTACION: (*COMUNES, _revisar_exportacion),
 	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_retorno, _revisar_ajuste),
 }

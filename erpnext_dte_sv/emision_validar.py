@@ -43,7 +43,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext.
-	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
+	datos.error(rd.error_cuadre(rd.total(documento), abs(lectura.total_factura(inv))))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
@@ -192,7 +192,7 @@ def al_validar(inv):
 			documento_validado=_copia(inv),
 			documento_original=_original(inv),
 			correo_receptor=inv.get("contact_email"),
-			mandante=inv.dte_mandante,
+			mandante=inv.get("dte_mandante"),
 			receptor=datos.nombre_de_contraparte(inv),
 		)
 		bitacora.anotar(
@@ -247,9 +247,9 @@ def crear(inv, ahora, documento=None, copia=None):
 				"documento_tipo": inv.doctype,
 				"documento": documento or inv.name,
 				"receptor": receptor,
-				"mandante": inv.dte_mandante,
+				"mandante": inv.get("dte_mandante"),
 				"documento_original": _original(inv),
-				"total_pagar": abs(lectura.total_factura(inv)),
+				"total_pagar": rd.total(rd.leer(copia)),
 				"fecha_emision": getdate(inv.posting_date),
 				"hora_emision": ahora.strftime("%H:%M:%S"),
 				"establecimiento": inv.dte_establecimiento,

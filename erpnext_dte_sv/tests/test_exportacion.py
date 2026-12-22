@@ -203,7 +203,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 				si.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
 			)
 			frappe.db.commit()
-			b = frappe.get_doc(SI, r["factura_reemplazo"])
+			b = frappe.get_doc(SI, r["borrador"])
 			self.assertEqual(
 				(b.dte_tipo_dte, b.dte_recinto_fiscal, b.dte_regimen, b.incoterm),
 				("11", "02", "1000.000", "FOB"),

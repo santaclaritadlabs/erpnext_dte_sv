@@ -6,7 +6,15 @@ FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", 
 EXPORTACION = "11"
 LIQUIDACION = "08"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4, NOTA_DEBITO: 4, EXPORTACION: 3, RETORNO: 1}
+VERSIONES = {
+	FACTURA: 2,
+	CREDITO_FISCAL: 4,
+	NOTA_CREDITO: 4,
+	NOTA_DEBITO: 4,
+	LIQUIDACION: 2,
+	EXPORTACION: 3,
+	RETORNO: 1,
+}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
 NOMBRES = {
@@ -14,6 +22,8 @@ NOMBRES = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
+	LIQUIDACION: "Comprobante de liquidación electrónico",
+	"09": "Documento contable de liquidación electrónico",
 	EXPORTACION: "Factura de exportación electrónica",
 	RETORNO: "Evento de Retorno",
 }
@@ -24,6 +34,7 @@ SIGLAS = {
 	NOTA_CREDITO: "NCE",
 	NOTA_DEBITO: "NDE",
 	"07": "CRE",
+	LIQUIDACION: "CLE",
 	EXPORTACION: "FEXE",
 	"14": "FSEE",
 	RETORNO: "ER",
@@ -42,7 +53,12 @@ PLURALES = {
 	"15": "comprobantes de donación",
 	RETORNO: "eventos de retorno",
 }
-DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
+LIQUIDACION_A_MANDANTE = "Liquidacion a Mandante DTE"
+DOCUMENTOS = {
+	"Sales Invoice": "factura de venta",
+	"POS Invoice": "factura de punto de venta",
+	LIQUIDACION_A_MANDANTE: "liquidación a mandante",
+}
 VENTA, DEVOLUCION, DEBITO = "venta", "devolución", "nota de débito"
 VENTAS_LOCALES = (FACTURA, CREDITO_FISCAL)
 VENTAS = (*VENTAS_LOCALES, EXPORTACION)  # los tipos que documentan una venta y admiten documentos asociados
@@ -65,10 +81,13 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	(LIQUIDACION_A_MANDANTE, VENTA, LIQUIDACION),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
+# Los de ERPNext reciben los campos y los eventos del conector; la liquidación, que es del conector, ya los trae.
+DOCTYPES_DE_ERPNEXT = tuple(d for d in DOCTYPES_DE_ORIGEN if d != LIQUIDACION_A_MANDANTE)
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
-CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer"}
+CONTRAPARTE = dict.fromkeys(DOCTYPES_DE_ORIGEN, "customer")
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -89,6 +108,11 @@ def titulo(tipo, numero, receptor):
 
 def documento(doctype):
 	return DOCUMENTOS.get(doctype, doctype)
+
+
+def en_corto(doctype):
+	"""Como lo llaman los mensajes: «esta factura» o «esta liquidación»."""
+	return "liquidación" if doctype == LIQUIDACION_A_MANDANTE else "factura"
 
 
 def codigo_ambiente(ambiente):
@@ -188,8 +212,8 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS,
-		"Documentos relacionados, como la nota de remisión.",
-		"documentoRelacionado va vacío (null).",
+		"Documentos relacionados, como la nota de remisión, salvo el comprobante de liquidación.",
+		"documentoRelacionado va vacío (null); una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
 	),
 	(
 		VENTAS + AJUSTES,
@@ -262,6 +286,18 @@ NO_SE_HACE = (
 		"noGravado va siempre en 0.00.",
 	),
 	((EXPORTACION,), "Fusiones.", "fusion va vacío (null)."),
+	(("09",), "Emitirlo.", "El tipo no se ofrece en el Emisor DTE."),
+	(
+		(LIQUIDACION,),
+		"Asientos de la comisión y del pago al mandante.",
+		"El comprobante solo informa; la contabilidad la hace la empresa en ERPNext.",
+	),
+	(
+		(LIQUIDACION,),
+		"Informar un documento invalidado fuera del conector, por ejemplo desde el Sitio de Emisores del MH.",
+		"«Traer documentos» no lo trae: el conector no tiene la fecha de ese evento.",
+	),
+	((LIQUIDACION,), "Fusiones y apéndice.", "fusion y apendice van vacíos (null)."),
 )
 
 

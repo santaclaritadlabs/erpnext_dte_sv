@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	EXPORTACION,
 	FACTURA,
+	LIQUIDACION,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	RETORNO,
@@ -24,6 +25,7 @@ TIPOS_DTE = {
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
+	LIQUIDACION: "Comprobante de liquidación",
 	EXPORTACION: "Factura de exportación",
 	RETORNO: "Evento de Retorno",
 }
@@ -51,6 +53,19 @@ COLUMNAS_DE_TRANSPORTE = (
 )
 # La columna que un Evento de Retorno lleva siempre (Anexo III, campo 80, letra A).
 COMPRAS = "Compras a sujetos excluidos"
+# Los nombres del Anexo II para el comprobante de liquidación; las observaciones, solo si algún documento las trae.
+GENERACIONES = {1: "Físico", rd.GENERACION_ELECTRONICA: "Electrónico"}  # CAT-007
+COLUMNAS_DE_LIQUIDACION = (
+	"N.º de ítem",
+	"Tipo de documento relacionado",
+	"Tipo de generación",
+	"N.º de documento relacionado",
+	"Fecha de generación",
+	"Ventas no sujetas",
+	"Ventas exentas",
+	"Ventas gravadas",
+	"Exportaciones",
+)
 AMBIENTES = {"00": "Modo prueba", "01": "Modo producción"}  # CAT-001
 LEYENDA_PRUEBAS = "DOCUMENTO DE PRUEBA, SIN VALOR LEGAL"
 LEYENDA_PAGINA_PRUEBA = "PÁGINA DE PRUEBA DE IMPRESIÓN, SIN VALOR LEGAL"
@@ -125,6 +140,10 @@ def _negativo(valor):
 	return "−" + _monto(valor)
 
 
+def _con_signo(valor):
+	return _negativo(-valor) if valor < 0 else _monto(valor)
+
+
 def _tributos(r):
 	return [(t["descripcion"], _monto(t["valor"])) for t in r.get("tributos") or []]
 
@@ -193,6 +212,20 @@ def resumen_de_exportacion(r):
 		*_tributos(r),
 		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
 		("Total otros montos no afectos", _monto(r["totalNoGravado"])),
+	]
+
+
+def resumen_de_liquidacion(r):
+	"""Anexo II, CLE: todos sus montos se muestran, también en 0.00; cada clase de venta puede quedar negativa."""
+	return [
+		("Total de operaciones no sujetas", _con_signo(r["totalNoSuj"])),
+		("Total de operaciones exentas", _con_signo(r["totalExenta"])),
+		("Total de operaciones gravadas", _con_signo(r["totalGravada"])),
+		("Total de operaciones de exportación", _con_signo(r["exportacion"])),
+		("Suma de operaciones", _monto(r["subTotalVentas"])),
+		*_tributos(r),
+		("Monto total de la operación", _monto(r["montoTotalOperacion"])),
+		("IVA percibido", _con_signo(r["ivaPerci"])),
 	]
 
 
@@ -335,10 +368,8 @@ def modelo(archivo_dte, nombres):
 	comun = _comun(archivo_dte, nombres)
 	if tipo == RETORNO:
 		return comun | _del_retorno(archivo_dte, nombres, comun)
-	venta = comun | {
+	completo = comun | {
 		"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA),
-		"admite_asociados": "otrosDocumentos" in archivo_dte,
-		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"emisor": comun["emisor"]
 		| {
 			"comercial": em.get("nombreComercial") if con_dato(em.get("nombreComercial")) else None,
@@ -350,6 +381,12 @@ def modelo(archivo_dte, nombres):
 			"correo": em["correo"],
 		},
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
+	}
+	if tipo == LIQUIDACION:
+		return completo | _de_liquidacion(archivo_dte)
+	venta = completo | {
+		"admite_asociados": "otrosDocumentos" in archivo_dte,
+		"asociados": documentos_asociados(archivo_dte.get("otrosDocumentos"), nombres),
 		"pagos": pagos(r, nombres),
 		"credito": credito(r),
 	}
@@ -404,6 +441,31 @@ def _de_exportacion(archivo, nombres):
 	}
 
 
+def _de_liquidacion(archivo):
+	"""Lo propio del CLE (Anexo II): cada línea es un documento liquidado, y no hay documentos relacionados, terceros ni pagos."""
+	cuerpo, r = archivo["cuerpoDocumento"], archivo["resumen"]
+	observadas = any(i["observaciones"] for i in cuerpo)
+	return {
+		"titulo_emisor": "Emisor (comisionista)",
+		"titulo_receptor": "Receptor (mandante)",
+		"columnas": [*COLUMNAS_DE_LIQUIDACION, *(["Observaciones"] if observadas else [])],
+		"liquidados": [
+			[
+				i["numItem"],
+				TIPOS_DTE[i["tipoDte"]],
+				GENERACIONES[i["tipoGeneracion"]],
+				i["numeroDocumento"],
+				fecha_dmy(i["fechaEmision"]),
+				*(_con_signo(i[c]) for c in ("ventaNoSuj", "ventaExenta", "ventaGravada", "exportaciones")),
+				*([i["observaciones"] or GUION] if observadas else []),
+			]
+			for i in cuerpo
+		],
+		"observaciones": r["observaciones"] or GUION,
+		"resumen": resumen_de_liquidacion(r),
+	}
+
+
 def _del_retorno(archivo, nombres, comun):
 	"""Lo propio del Evento de Retorno (Anexo III): el emisor solo con nombre y NIT, sin pagos, y en cada línea la columna de
 	compras a sujetos excluidos y el código de generación del DTE que se retorna. Sobre una exportación, también sus datos
@@ -441,13 +503,6 @@ def _comun(archivo_dte, nombres):
 	ident, em, tipo = archivo_dte["identificacion"], archivo_dte["emisor"], rd.tipo(archivo_dte)
 	de_que = "del evento" if tipo == RETORNO else "de generación"
 	est_mh, pdv_mh = codigos_mh(archivo_dte)
-	cuerpo = archivo_dte["cuerpoDocumento"]
-	ventas = VENTAS_DE_EXPORTACION if tipo == EXPORTACION else VENTAS
-	columnas = [
-		campo
-		for campo in COLUMNAS_CON_DATO
-		if campo not in ventas and any(con_dato(i.get(campo)) for i in cuerpo)
-	]
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",
@@ -474,14 +529,28 @@ def _comun(archivo_dte, nombres):
 			+ (f" (internos: {internos})" if internos else ""),
 		},
 		"relacionados": documentos_relacionados(archivo_dte.get("documentoRelacionado")),
-		"tercero": archivo_dte["ventaTercero"],
+		"tercero": archivo_dte.get("ventaTercero"),
 		"titulo_receptor": "Receptor",
+		**({} if tipo == LIQUIDACION else _detalle(archivo_dte["cuerpoDocumento"], tipo, nombres)),
+		"letras": archivo_dte["resumen"]["totalLetras"],
+		"titulo_total": "Total" if tipo == LIQUIDACION else "Total a pagar",
+		"total": _monto(rd.total(archivo_dte)),
+		"url": url_consulta(ident),
+	}
+
+
+def _detalle(cuerpo, tipo, nombres):
+	"""Las líneas de productos y servicios, con las columnas que lleva ese tipo de DTE."""
+	ventas = VENTAS_DE_EXPORTACION if tipo == EXPORTACION else VENTAS
+	columnas = [
+		campo
+		for campo in COLUMNAS_CON_DATO
+		if campo not in ventas and any(con_dato(i.get(campo)) for i in cuerpo)
+	]
+	return {
 		"ventas": list(ventas.values()),
 		"items": [item(i, nombres, columnas, ventas) for i in cuerpo],
 		"extras": [COLUMNAS_CON_DATO[campo] for campo in columnas],
-		"letras": archivo_dte["resumen"]["totalLetras"],
-		"total": _monto(archivo_dte["resumen"]["totalPagar"]),
-		"url": url_consulta(ident),
 	}
 
 
