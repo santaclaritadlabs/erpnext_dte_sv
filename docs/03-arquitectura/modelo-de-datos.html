@@ -278,6 +278,8 @@ flowchart TB
 <tr><td>Item</td><td>Tipo de ítem</td></tr>
 <tr><td>UOM, Mode of Payment, Account (de impuesto)</td><td>Su código en el catálogo del MH, uno por registro</td></tr>
 <tr><td>Documento de origen (Sales Invoice, POS Invoice u otro)</td><td>Tipo de DTE, establecimiento, punto de venta, condición de la operación. De solo lectura: DTE vinculado, estado, número de control, código de generación y «Reemplaza a» (la factura cuyo DTE se invalida con esta como reemplazo, ESP-009). En Sales Invoice y POS Invoice, la tabla «Documentos asociados» y, de solo lectura, «Valor ajustado (MH)» (ESP-010).</td></tr>
+<tr><td>Purchase Invoice</td><td>Los mismos campos del documento de origen, sin la tabla de documentos asociados, que el esquema de la factura de sujeto excluido no tiene (ESP-012)</td></tr>
+<tr><td>Emisor DTE (de la app)</td><td>Desde ESP-012: cuenta de renta retenida por pagar, que se ve si la empresa emite facturas de sujeto excluido.</td></tr>
 <tr><td>Emisor DTE (de la app)</td><td>Desde ESP-010: lista de asuetos del MH (Holiday List), gran contribuyente y cuenta de IVA percibido a clientes. Ver los <a href="../specs/credito-fiscal-notas-y-retorno.html#campos">campos de ESP-010</a>.</td></tr>
 </tbody>
 </table>
