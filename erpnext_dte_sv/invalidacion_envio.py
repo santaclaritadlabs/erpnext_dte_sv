@@ -441,7 +441,9 @@ def _enviar(codigo, envios, *, reenvio=False):
 			ev.empresa, ev.ambiente, rei.RUTA, rei.cuerpo(AMBIENTES[ev.ambiente], cint(envios), firmado)
 		)
 		salida = rei.clasificar(
-			http, r, token_rechazado=token, hubo_sin_respuesta=reenvio or bool(ev.sin_respuesta_desde)
+			[codigo, ev.dte_invalidado],
+			(http, r, token),
+			hubo_sin_respuesta=reenvio or bool(ev.sin_respuesta_desde),
 		)
 		if salida != rei.SIN_RESPUESTA:
 			break

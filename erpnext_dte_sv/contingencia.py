@@ -283,7 +283,7 @@ def reintentar(nombre):
 		bitacora.anotar("Reenvío", dte.empresa, nombre, detalle={"envio": envios})
 		frappe.db.commit()
 		http, cuerpo, token = transmision.enviar(nombre)
-		if resp.clasificar(http, cuerpo, token)[0] in (resp.PROCESADO, resp.RECHAZADO):
+		if resp.clasificar([nombre], http, cuerpo, token)[0] in (resp.PROCESADO, resp.RECHAZADO):
 			transmision.guardar_respuesta(nombre, http, cuerpo)
 			return
 		bitacora.anotar(

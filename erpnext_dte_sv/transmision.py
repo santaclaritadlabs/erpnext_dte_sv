@@ -56,7 +56,8 @@ def consultar(nombre):
 		RUTA_CONSULTA,
 		{"nitEmisor": nit, "tdte": dte.tipo_dte, "codigoGeneracion": nombre},
 	)
-	return resp.clasificar(http, r, token)[0], http, r
+	salida, r = resp.clasificar([nombre], http, r, token)
+	return salida, http, r
 
 
 def transmitir(nombre, usuario=CONECTOR):
@@ -68,7 +69,7 @@ def transmitir(nombre, usuario=CONECTOR):
 def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario=CONECTOR):
 	"""Paso 10, la respuesta de un envío: la clasifica por estado y sello, la guarda y avisa. Devuelve la salida.
 	Confirma la transacción."""
-	salida, r = resp.clasificar(http, cuerpo, token_rechazado)
+	salida, r = resp.clasificar([nombre], http, cuerpo, token_rechazado)
 	if salida in (resp.SIN_RESPUESTA, resp.TOKEN):
 		return _sin_respuesta_clara(nombre, http, salida, usuario)
 	if salida == resp.RECHAZADO and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
