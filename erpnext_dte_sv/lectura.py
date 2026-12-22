@@ -9,7 +9,6 @@ from frappe.utils import cstr, getdate, strip_html
 
 from erpnext_dte_sv.reglas import asociados, ccf
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
@@ -285,7 +284,7 @@ def ventas(inv, iva):
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
 		"agente_retencion": cliente_retiene(inv),
-		"percibe": inv.dte_tipo_dte == CREDITO_FISCAL and empresa_percibe(inv),
+		"percibe": empresa_percibe(inv),  # la factura (FE) no la lleva: fe.calcular no la usa
 	}
 
 
