@@ -83,7 +83,7 @@ def error_cliente(v):
 	datos = receptor(v["receptor"])
 	faltan = [nombre for campo, nombre in DATOS_DEL_CLIENTE if not datos[campo]]
 	if faltan:
-		lista = " y ".join(filter(None, (", ".join(faltan[:-1]), faltan[-1])))
+		lista = documento.enumerar(faltan)
 		donde = "el cliente" if datos["direccion"] else "el cliente y en su dirección"
 		return (
 			f"DTE-CCF-01: Para emitir un crédito fiscal a {v['cliente']} {'faltan' if len(faltan) > 1 else 'falta'} "

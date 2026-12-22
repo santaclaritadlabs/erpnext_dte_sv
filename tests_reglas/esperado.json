@@ -960,39 +960,45 @@
     "codigo": "G-1",
     "descripcion": "Artículo",
     "descuento": "13.00",
-    "exenta": "0.00",
     "extras": [],
-    "gravada": "226.00",
     "n": 1,
-    "no_sujeta": "0.00",
     "precio": "112.47058824",
-    "unidad": "Unidad"
+    "unidad": "Unidad",
+    "ventas": [
+     "0.00",
+     "0.00",
+     "226.00"
+    ]
    },
    {
     "cantidad": "1",
     "codigo": "A1",
     "descripcion": "Libro de texto",
     "descuento": "0.00",
-    "exenta": "50.00",
     "extras": [],
-    "gravada": "0.00",
     "n": 2,
-    "no_sujeta": "0.00",
     "precio": "50.00",
-    "unidad": "Unidad"
+    "unidad": "Unidad",
+    "ventas": [
+     "0.00",
+     "50.00",
+     "0.00"
+    ]
    },
    {
     "cantidad": "1",
     "codigo": "A1",
     "descripcion": "Artículo",
     "descuento": "0.00",
-    "exenta": "0.00",
     "extras": [],
-    "gravada": "0.00",
     "n": 3,
-    "no_sujeta": "50.00",
     "precio": "50.00",
-    "unidad": "99"
+    "unidad": "99",
+    "ventas": [
+     "50.00",
+     "0.00",
+     "0.00"
+    ]
    }
   ],
   "letras": "TRESCIENTOS CUATRO 12/100 USD",
@@ -1102,8 +1108,14 @@
   ],
   "sello": "SELLO",
   "tipo": "Factura",
+  "titulo_receptor": "Receptor",
   "total": "304.12",
-  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
+  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18",
+  "ventas": [
+   "Ventas no sujetas",
+   "Ventas exentas",
+   "Ventas gravadas"
+  ]
  },
  "modelo_minimo": {
   "admite_asociados": true,
@@ -1158,15 +1170,17 @@
     "codigo": "A1",
     "descripcion": "Artículo",
     "descuento": "0.00",
-    "exenta": "0.00",
     "extras": [
      "2.00"
     ],
-    "gravada": "113.00",
     "n": 1,
-    "no_sujeta": "0.00",
     "precio": "113.00",
-    "unidad": "Unidad"
+    "unidad": "Unidad",
+    "ventas": [
+     "0.00",
+     "0.00",
+     "113.00"
+    ]
    }
   ],
   "letras": "CIENTO TRECE 00/100 USD",
@@ -1234,8 +1248,14 @@
   ],
   "sello": "S",
   "tipo": "Factura",
+  "titulo_receptor": "Receptor",
   "total": "113.00",
-  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=01&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
+  "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=01&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18",
+  "ventas": [
+   "Ventas no sujetas",
+   "Ventas exentas",
+   "Ventas gravadas"
+  ]
  },
  "respuesta": {
   "hora_01": "DTE-HORA-01: La hora del servidor está desfasada 25 minutos respecto del MH. Si llega a 30, el MH rechazará los DTE del último día del período. Sincronice el reloj del servidor.",

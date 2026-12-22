@@ -74,12 +74,15 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert not c.sale_de("01", "Delivery Note", c.VENTA)
 	assert c.sale_de("03", SI, c.VENTA) and c.sale_de("03", PI, c.VENTA)
 	assert not c.sale_de("99", SI, c.VENTA)  # tipo que esta versión no emite
+	assert c.sale_de("11", SI, c.VENTA) and not c.sale_de("11", PI, c.VENTA)
+	assert not c.sale_de("11", SI, c.VENTA, en_caja=True) and c.sale_de("01", SI, c.VENTA, en_caja=True)
 	ventas = ["factura de venta", "factura de punto de venta"]
 	assert c.documentos_por_tipo() == {
 		"01": ventas,
 		"03": ventas,
 		"05": [f"devolución de una {venta}" for venta in ventas],
 		"06": ["nota de débito de una factura de venta"],
+		"11": ["factura de venta, nunca una venta de caja"],
 		"18": [f"devolución de una {venta}" for venta in ventas],
 	}
 	assert c.sale_de("05", SI, c.DEVOLUCION) and not c.sale_de("05", SI, c.VENTA)

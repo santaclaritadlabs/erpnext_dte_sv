@@ -9,6 +9,7 @@ from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	EXPORTACION,
 	FACTURA,
 	NOMBRES,
 	NOTA_CREDITO,
@@ -33,14 +34,16 @@ ERROR, RESCINDIR, OTRO = 1, 2, 3  # CAT-024
 # la emisión para la fecha del evento (Anexo V, campo 9, regla 5) y meses desde el sello para transmitir (NCT 13.1,
 # cuadro 6, filas 2 y 3); con_reemplazo, los motivos que piden antes el DTE que lo reemplaza (Anexo V, campo 48,
 # regla 1). Solo los tipos con fila se invalidan; los demás llegan con sus pruebas en el MH.
+DE_LA_FACTURA = {
+	"motivos": (ERROR, RESCINDIR, OTRO),
+	"con_reemplazo": (ERROR, OTRO),
+	"meses_evento": 3,
+	"meses_transmitir": 3,
+	"meses_medicamentos": 24,
+}
 REGLAS = {
-	FACTURA: {
-		"motivos": (ERROR, RESCINDIR, OTRO),
-		"con_reemplazo": (ERROR, OTRO),
-		"meses_evento": 3,
-		"meses_transmitir": 3,
-		"meses_medicamentos": 24,
-	},
+	FACTURA: DE_LA_FACTURA,
+	EXPORTACION: DE_LA_FACTURA,
 	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
 	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
@@ -51,12 +54,16 @@ REGLAS = {
 }
 TIPOS = tuple(REGLAS)
 # Lo que el cuadro explica junto a los motivos de cada tipo.
-AYUDA_DE_MOTIVOS = {
-	FACTURA: "1: un dato del DTE está mal (cliente, producto, fecha, precio); antes debes emitir la factura correcta. 2: el "
+AYUDA_DE_LA_FACTURA = (
+	"1: un dato del DTE está mal (cliente, producto, fecha, precio); antes debes emitir la factura correcta. 2: el "
 	"negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay factura que la reemplace. "
 	"3: se renegoció la venta (otro precio, otra cantidad u otro producto); antes debes emitir la factura nueva con lo "
 	"renegociado. Si el cliente devolvió lo que compró o se le reembolsó por un defecto, no se invalida: corresponde un "
-	"Evento de Retorno.",
+	"Evento de Retorno."
+)
+AYUDA_DE_MOTIVOS = {
+	FACTURA: AYUDA_DE_LA_FACTURA,
+	EXPORTACION: AYUDA_DE_LA_FACTURA,
 	CREDITO_FISCAL: "1: un dato del DTE está mal, por ejemplo el cliente o una descripción; antes debes emitir el crédito "
 	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
