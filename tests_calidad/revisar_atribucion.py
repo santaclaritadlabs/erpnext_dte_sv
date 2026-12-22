@@ -55,13 +55,23 @@ def main():
 	numero = os.environ["PR"]
 	pr = _gh_json(f"repos/{repo}/pulls/{numero}")
 	descripcion = pr.get("body") or ""
-	if (limpia := limpiar(descripcion)) != descripcion:
-		subprocess.run(
-			["gh", "api", "-X", "PATCH", f"repos/{repo}/pulls/{numero}", "--silent", "-f", f"body={limpia}"],
-			check=True,
-		)
-		print("Se quitó la atribución automática de Claude de la descripción.")
-	partes = [("título", pr.get("title")), ("descripción", limpia)]
+	limpia = limpiar(descripcion)
+	if limpia != descripcion:
+		orden = [
+			"gh",
+			"api",
+			"-X",
+			"PATCH",
+			f"repos/{repo}/pulls/{numero}",
+			"--silent",
+			"-f",
+			f"body={limpia}",
+		]
+		# Sin permiso de escritura (PR desde un fork) la descripción sigue igual y la revisión de abajo la rechaza.
+		if subprocess.run(orden, check=False).returncode == 0:
+			descripcion = limpia
+			print("Se quitó la atribución automática de Claude de la descripción.")
+	partes = [("título", pr.get("title")), ("descripción", descripcion)]
 	partes += [
 		(f"commit {c['sha'][:7]}", c["commit"]["message"])
 		for c in _gh_json(f"repos/{repo}/pulls/{numero}/commits")
