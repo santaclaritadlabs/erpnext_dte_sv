@@ -249,6 +249,16 @@ def error_entrada_de_pago(pago, empresa, donante):
 	)
 
 
+def error_entrada_repetida(pago, donacion):
+	"""DTE-CDE-07: el mismo dinero saldría en dos comprobantes. donacion: la que ya usa esa entrada de pago, o None."""
+	if not donacion:
+		return None
+	return (
+		f"DTE-CDE-07: La entrada de pago {pago} ya está en la donación {donacion}, y el mismo dinero no va en dos "
+		"comprobantes. Elige otra entrada de pago, o cancela o invalida primero esa donación."
+	)
+
+
 def error_cuentas(empresa, sin_cuenta, tecnicos):
 	"""DTE-CDE-06. sin_cuenta: las formas de pago (Mode of Payment) sin cuenta para la empresa; tecnicos: a quién pedirla."""
 	if not sin_cuenta:

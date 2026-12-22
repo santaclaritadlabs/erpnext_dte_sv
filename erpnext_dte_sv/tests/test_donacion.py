@@ -157,6 +157,38 @@ class TestComprobanteDeDonacion(PruebaDonacion):
 		self.assertEqual([(p.mode_of_payment, p.monto) for p in doc.pagos], [("Cash", 500)])
 		self.assertIsNone(doc.asiento)
 
+	def test_una_entrada_de_pago_va_en_una_sola_donacion(self):
+		pago = self.entrada_de_pago()
+		pago.submit()
+		borrador = self.donacion(pagos=(), payment_entry=pago.name).insert()  # un borrador no la ocupa
+		doc = self.validar(self.donacion(pagos=(), payment_entry=pago.name))
+		with self.assertRaises(frappe.ValidationError) as cm:
+			borrador.submit()
+		self.assertIn(
+			f"DTE-CDE-07: La entrada de pago {pago.name} ya está en la donación {doc.name}", mensaje(cm)
+		)
+		sin_pago = donacion_recibida_dte.borrador(
+			frappe.as_json(self.donacion([COMPUTADORA], pagos=()).as_dict())
+		)
+		self.assertEqual(sin_pago["entradas_usadas"], [pago.name])
+		doc.cancel()
+		borrador.reload()
+		borrador.submit()
+		self.assertEqual((borrador.docstatus, borrador.pagos[0].monto), (1, 500))
+
+	def test_el_reemplazo_conserva_la_entrada_de_pago(self):
+		pago = self.entrada_de_pago()
+		pago.submit()
+		with mh(sin_esperas=True):
+			doc = self.validar(self.donacion(pagos=(), payment_entry=pago.name))
+			emision.emitir(doc.dte)
+			r = invalidacion.invalidar(
+				doc.dte, json.dumps({**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"})
+			)
+			b = frappe.get_doc(DONACION_RECIBIDA, r["factura_reemplazo"])
+			b.submit()
+		self.assertEqual((b.docstatus, b.payment_entry, b.asiento), (1, pago.name, None))
+
 	def test_cancelar_antes_de_transmitir_cancela_el_asiento(self):
 		doc = self.validar(self.donacion())
 		doc.cancel()

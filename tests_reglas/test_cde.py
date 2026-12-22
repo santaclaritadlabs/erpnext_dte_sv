@@ -201,6 +201,14 @@ def test_entrada_de_pago():
 		)
 
 
+def test_entrada_de_pago_repetida():
+	assert cde.error_entrada_repetida("PE-1", None) is None
+	assert cde.error_entrada_repetida("PE-1", "DON-1") == (
+		"DTE-CDE-07: La entrada de pago PE-1 ya está en la donación DON-1, y el mismo dinero no va en dos comprobantes. "
+		"Elige otra entrada de pago, o cancela o invalida primero esa donación."
+	)
+
+
 # --- Asiento ---
 
 

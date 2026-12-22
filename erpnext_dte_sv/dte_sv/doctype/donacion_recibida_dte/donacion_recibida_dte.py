@@ -9,6 +9,7 @@ from frappe.utils import flt
 from erpnext_dte_sv import datos, emision, emision_validar, eventos, lectura
 from erpnext_dte_sv.reglas import cde, formatos
 from erpnext_dte_sv.reglas.configuracion import DONACION, DONACION_RECIBIDA, error_empresa_no_emite
+from erpnext_dte_sv.reglas.estados import INVALIDADO
 
 # Los escribe el conector. «Modificar» (amend) copia hasta los campos que no se copian: aquí se vacían.
 DEL_CONECTOR = (
@@ -139,9 +140,30 @@ def _llenar_pagos(doc):
 			"base_received_amount",
 		],
 		as_dict=True,
+		for_update=doc.docstatus == 1,  # dos donaciones que se validan a la vez no usan la misma
 	)
 	datos.error(cde.error_entrada_de_pago(pago, doc.company, doc.customer))
+	datos.error(cde.error_entrada_repetida(pago.name, _entradas_usadas(doc).get(pago.name)))
 	doc.set("pagos", [{"mode_of_payment": pago.mode_of_payment, "monto": pago.base_received_amount}])
+
+
+def _entradas_usadas(doc):
+	"""{entrada de pago: la donación validada del mismo donante que ya la usa}. No cuentan las invalidadas ni la que esta
+	reemplaza, que se cancela cuando el MH sella su invalidación."""
+	return {
+		d.payment_entry: d.name
+		for d in frappe.get_all(
+			DONACION_RECIBIDA,
+			filters={
+				"docstatus": 1,
+				"customer": doc.customer,
+				"payment_entry": ["is", "set"],
+				"name": ["not in", [doc.name or "", doc.dte_reemplaza_a or ""]],
+			},
+			fields=["name", "payment_entry", "dte_estado"],
+		)
+		if d.dte_estado != INVALIDADO
+	}
 
 
 def _cuentas_del_efectivo(doc):
@@ -213,6 +235,7 @@ def borrador(doc):
 		"pagos": [{"mode_of_payment": p.mode_of_payment, "monto": p.monto} for p in doc.pagos]
 		if doc.payment_entry
 		else None,
+		"entradas_usadas": list(_entradas_usadas(doc)),
 	}
 
 

@@ -8,6 +8,7 @@ function donacion_calcular(frm) {
 		const pedido = (frm.__donacion_pedido = (frm.__donacion_pedido || 0) + 1);
 		const r = await frappe.xcall(`${DONACION}.borrador`, { doc: frm.doc });
 		if (pedido !== frm.__donacion_pedido || !r.campos) return; // ya hay un cálculo más nuevo
+		frm.__entradas_usadas = r.entradas_usadas;
 		frm.__donacion_poniendo = true;
 		await frm.set_value(r.campos);
 		(frm.doc.lineas || []).forEach((l) => Object.assign(l, r.lineas[l.name] || {}));
@@ -30,7 +31,7 @@ frappe.ui.form.on("Donacion recibida DTE", {
 		}));
 		frm.set_query("payment_entry", () => ({
 			filters: { company: frm.doc.company, docstatus: 1, payment_type: "Receive", party_type: "Customer",
-				party: frm.doc.customer },
+				party: frm.doc.customer, name: ["not in", ["", ...(frm.__entradas_usadas || [])]] },
 		}));
 		frm.set_query("registrado_en", "lineas", (doc, cdt, cdn) => {
 			const cancelable = { docstatus: ["<", 2], company: doc.company };
