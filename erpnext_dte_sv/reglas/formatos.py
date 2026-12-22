@@ -17,11 +17,11 @@ PERSONA_JURIDICA, PERSONA_NATURAL = "Company", "Individual"  # los valores de ER
 
 
 def solo_digitos(valor):
-	return re.sub(r"\D", "", valor or "")
+	return re.sub("[^0-9]", "", valor or "")
 
 
 def _digitos_con_guiones(valor, cantidades):
-	return bool(re.fullmatch(r"\d+(-\d+)*", valor)) and len(solo_digitos(valor)) in cantidades
+	return bool(re.fullmatch("[0-9]+(-[0-9]+)*", valor)) and len(solo_digitos(valor)) in cantidades
 
 
 def error_nit(valor):
@@ -36,7 +36,7 @@ def error_nrc(valor):
 	"""El NRC no es obligatorio al guardar: vacío no es error."""
 	if not valor:
 		return None
-	ok = re.fullmatch(r"\d+(-\d)?", valor) and 2 <= len(solo_digitos(valor)) <= 8
+	ok = re.fullmatch("[0-9]+(-[0-9])?", valor) and 2 <= len(solo_digitos(valor)) <= 8
 	return None if ok else MSG_NRC
 
 
@@ -95,8 +95,8 @@ def aviso_tipo_de_documento(p):
 
 
 def error_codigo_establecimiento(valor):
-	return None if re.fullmatch(r"[MSBP]\d{3}", valor) else MSG_ESTABLECIMIENTO
+	return None if re.fullmatch("[MSBP][0-9]{3}", valor) else MSG_ESTABLECIMIENTO
 
 
 def error_codigo_punto_venta(valor):
-	return None if re.fullmatch(r"P\d{3}", valor) else MSG_PUNTO_VENTA
+	return None if re.fullmatch("P[0-9]{3}", valor) else MSG_PUNTO_VENTA

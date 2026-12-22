@@ -288,6 +288,9 @@ def test_reenvio_de_un_evento_que_el_mh_ya_tenia_pmh_20():
 		"Validaciones no superadas",
 	]
 	assert c.observaciones_evento({"mensaje": " ", "observaciones": None}) == []
+	for sin_forma in (True, "texto", {"a": 1}):  # el MH siempre ha enviado una lista
+		assert c.observaciones_evento({"mensaje": "M", "observaciones": sin_forma}) == ["M"]
+		assert not c.ya_lo_tenia({"mensaje": "M", "observaciones": sin_forma}, codigo)
 
 
 def test_cuerpo_y_respuesta_del_lote():
@@ -317,6 +320,7 @@ def test_resultados_del_lote():
 	r = c.resultados_lote(consulta)
 	assert set(r) == {"A1", "B2"} and r["B2"]["codigoMsg"] == "004"
 	assert c.resultados_lote(None) == {} and c.resultados_lote({"procesados": None}) == {}
+	assert c.resultados_lote({"procesados": True, "rechazados": "texto"}) == {}
 
 
 def test_plazos_vencido_y_aviso_a_las_6_horas():

@@ -18,6 +18,7 @@ def test_nit_valido(nit):
 		"-06140101901011",
 		"0614--010190-101-1",
 		"0123456789",
+		"00000000٣",
 	],
 )
 def test_nit_invalido(nit):
@@ -29,7 +30,7 @@ def test_dui_valido(dui):
 	assert f.error_dui(dui) is None
 
 
-@pytest.mark.parametrize("dui", ["01234567", "0123456789", "0614-010190-101-1", "01234567-X"])
+@pytest.mark.parametrize("dui", ["01234567", "0123456789", "0614-010190-101-1", "01234567-X", "00000000٣"])
 def test_dui_invalido(dui):
 	assert f.error_dui(dui) == f.MSG_DUI
 
@@ -39,7 +40,7 @@ def test_nrc_valido(nrc):
 	assert f.error_nrc(nrc) is None
 
 
-@pytest.mark.parametrize("nrc", ["1", "123456789", "1234567-89", "12-34-5", "12a", "-12", "12345678-9"])
+@pytest.mark.parametrize("nrc", ["1", "123456789", "1234567-89", "12-34-5", "12a", "-12", "12345678-9", "0٣"])
 def test_nrc_invalido(nrc):
 	assert f.error_nrc(nrc) == f.MSG_NRC
 
@@ -133,6 +134,7 @@ def test_tras_un_cambio_solo_se_sigue_la_propuesta_si_nadie_eligio_otro_valor():
 
 
 def test_solo_digitos():
+	assert f.solo_digitos("0-1٣") == "01"
 	assert f.solo_digitos("0614-010190-101-1") == "06140101901011"
 	assert f.solo_digitos(None) == ""
 
@@ -142,12 +144,13 @@ def test_codigo_establecimiento_valido(codigo):
 	assert f.error_codigo_establecimiento(codigo) is None
 
 
-@pytest.mark.parametrize("codigo", ["X001", "M01", "M0001", "m001", "MA01", ""])
+@pytest.mark.parametrize("codigo", ["X001", "M01", "M0001", "m001", "MA01", "", "B00٣"])
 def test_codigo_establecimiento_invalido(codigo):
 	assert f.error_codigo_establecimiento(codigo) == f.MSG_ESTABLECIMIENTO
 
 
 def test_codigo_punto_de_venta():
+	assert f.error_codigo_punto_venta("P00٣") == f.MSG_PUNTO_VENTA
 	assert f.error_codigo_punto_venta("P001") is None
 	for malo in ("M001", "P01", "P0001", "p001"):
 		assert f.error_codigo_punto_venta(malo) == f.MSG_PUNTO_VENTA
