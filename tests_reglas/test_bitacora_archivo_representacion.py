@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, bitacora, respuesta
+from erpnext_dte_sv.reglas import archivo, bitacora, respuesta, resumenes
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_fe import doc, l
@@ -203,7 +203,7 @@ def test_ayudas():
 	],
 )
 def test_con_dato(valor, con):
-	assert rg.con_dato(valor) is con
+	assert resumenes.con_dato(valor) is con
 
 
 def test_direccion():
@@ -216,7 +216,7 @@ def test_direccion():
 
 def test_resumen():
 	r = rd._a_json(doc([l(113)], agente_retencion=True))["resumen"]
-	filas = dict(rg.resumen(r))
+	filas = dict(resumenes.resumen(r))
 	assert filas["Total de operaciones gravadas"] == "113.00"
 	assert filas["Sub total"] == "113.00"
 	assert filas["IVA 13% (incluido en ventas gravadas)"] == "13.00"
@@ -224,14 +224,14 @@ def test_resumen():
 	assert "Descuento global a ventas gravadas" not in filas
 	assert "Total cargos/abonos que no afectan la base imponible" not in filas
 	con_desc = rd._a_json(doc([l(113)], descuento=D(13)))["resumen"]
-	assert dict(rg.resumen(con_desc))["Descuento global a ventas gravadas"] == "−13.00"
-	assert "IVA retenido" not in dict(rg.resumen(con_desc))
+	assert dict(resumenes.resumen(con_desc))["Descuento global a ventas gravadas"] == "−13.00"
+	assert "IVA retenido" not in dict(resumenes.resumen(con_desc))
 	extra = {**r, "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
-	filas = dict(rg.resumen(extra))
+	filas = dict(resumenes.resumen(extra))
 	assert (
 		filas["Turismo"] == "3.00" and filas["Total cargos/abonos que no afectan la base imponible"] == "2.00"
 	)
-	orden = [f[0] for f in rg.resumen(r)]
+	orden = [f[0] for f in resumenes.resumen(r)]
 	assert (
 		orden.index("Suma de operaciones")
 		< orden.index("Sub total")
@@ -397,7 +397,7 @@ def test_modelo_de_un_credito_fiscal():
 	con_orden = respuesta.archivo_dte(rd._a_json(documento_ccf(asociados=[orden])), "a.b.c", "SELLO")
 	assert rg.modelo(con_orden, nombres)["asociados"][0]["filas"] == [("2", "OC-1", "Orden")]
 	retenido = rd._a_json(documento_ccf(agente_retencion=True))["resumen"]
-	assert rg.resumen(retenido)[-1] == ("IVA retenido", "−2.00")
+	assert resumenes.resumen(retenido)[-1] == ("IVA retenido", "−2.00")
 
 
 def test_un_codigo_que_el_catalogo_no_tiene_se_muestra_como_codigo():

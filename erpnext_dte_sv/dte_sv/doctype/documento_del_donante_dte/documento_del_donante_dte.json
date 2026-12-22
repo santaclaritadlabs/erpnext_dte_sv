@@ -1,0 +1,43 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 15:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "identificacion",
+  "descripcion"
+ ],
+ "fields": [
+  {
+   "fieldname": "identificacion",
+   "fieldtype": "Data",
+   "label": "Identificación del documento",
+   "length": 100,
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 4,
+   "description": "Su nombre y número, por ejemplo Carta de donación 003. De 3 a 100 caracteres."
+  },
+  {
+   "fieldname": "descripcion",
+   "fieldtype": "Small Text",
+   "label": "Descripción",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 6,
+   "description": "Qué es o para qué se presenta. De 3 a 300 caracteres."
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-22 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Documento del donante DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

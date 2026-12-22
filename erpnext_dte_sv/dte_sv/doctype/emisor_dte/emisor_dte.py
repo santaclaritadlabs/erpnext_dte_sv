@@ -8,7 +8,7 @@ from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import asuetos, conexion, conservacion, datos, impresion, llaves, resumen
-from erpnext_dte_sv.reglas import archivo, firma, invalidacion
+from erpnext_dte_sv.reglas import archivo, cde, firma, invalidacion
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import proteccion as prot
@@ -120,6 +120,11 @@ class EmisorDTE(Document):
 		datos.error(reglas.error_tipo_repetido(tipos))
 		datos.error(reglas.error_sin_tipos(self.empresa, self.activo, tipos))
 		datos.error(reglas.error_sin_asuetos(tipos, self.lista_asuetos))
+		datos.error(
+			cde.error_emisor(
+				tipos, self.resolucion_donatario, self.detalle_resolucion, self.cuenta_donaciones
+			)
+		)
 		for tipo in set(datos.tipos(self.name)) - set(tipos):
 			datos.error(
 				reglas.error_tipo_en_punto_de_venta(tipo, datos.punto_de_venta_con_tipo(self.empresa, tipo))

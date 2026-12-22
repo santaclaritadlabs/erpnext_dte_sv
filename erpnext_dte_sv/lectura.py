@@ -10,10 +10,23 @@ from frappe.utils import cstr, getdate, strip_html
 from erpnext_dte_sv import compras, conservacion
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
-from erpnext_dte_sv.reglas import asociados, ccf, cle, clientes, cre, fex, fse, nota_retencion, tercero
+from erpnext_dte_sv.reglas import (
+	asociados,
+	ccf,
+	cde,
+	cle,
+	clientes,
+	cre,
+	fex,
+	fse,
+	nota_retencion,
+	tercero,
+	tipos,
+)
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
+	DONACION,
 	EXPORTACION,
 	LIQUIDACION,
 	LIQUIDACION_A_MANDANTE,
@@ -148,7 +161,7 @@ def receptor(inv):
 	cliente es la de la factura; la del proveedor, su dirección principal."""
 	c = base.contraparte(inv)
 	telefono = inv.get("contact_mobile") or (
-		inv.contact_person and frappe.db.get_value("Contact", inv.contact_person, "phone")
+		inv.get("contact_person") and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
 	persona = _de_la_ficha(c) | {
 		"nombre": base.nombre_de_contraparte(inv),
@@ -156,8 +169,8 @@ def receptor(inv):
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
 	}
-	if inv.dte_tipo_dte == EXPORTACION:
-		return fex.receptor(persona | _del_extranjero(inv))
+	if inv.dte_tipo_dte in (EXPORTACION, DONACION):
+		return tipos.REGLAS[inv.dte_tipo_dte].receptor(persona | _del_extranjero(inv))
 	return rd.receptor(persona)
 
 
@@ -378,7 +391,8 @@ def renta(inv):
 	return {
 		"operacion": sum((D(e.withholding_amount) for e in propias), D(0)),
 		"en_la_compra": sum(
-			(D(t.base_tax_amount) for t in inv.taxes if t.get("is_tax_withholding_account")), D(0)
+			(D(t.base_tax_amount) for t in inv.get("taxes") or [] if t.get("is_tax_withholding_account")),
+			D(0),
 		),
 		"por_anticipo": por_anticipo,
 	}
@@ -656,9 +670,46 @@ def _exportacion(inv):
 	return d
 
 
+def lineas_de_donacion(doc):
+	"""Las líneas de una donación con sus columnas fijas y su valor donado. tipo y unidad: None mientras no se elijan."""
+	return [
+		cde.completar(
+			{
+				"tipo": int(_codigo("Tipo de donacion MH", l.tipo_donacion)) if l.tipo_donacion else None,
+				"cantidad": D(l.cantidad),
+				"unidad": int(_codigo("Unidad de medida MH", l.unidad)) if l.unidad else None,
+				"valor_unitario": D(l.valor_unitario),
+				"depreciacion": D(l.depreciacion),
+				"codigo": l.item_code,
+				"descripcion": l.descripcion,
+			}
+		)
+		for l in doc.get("lineas") or []
+	]
+
+
+def _donacion(doc):
+	"""Lo que pide cde.armar además de la identificación y el emisor."""
+	resolucion = frappe.db.get_value(
+		"Emisor DTE",
+		doc.company,
+		["resolucion_donatario as identificacion", "detalle_resolucion as descripcion"],
+		as_dict=True,
+	)
+	return {
+		"receptor": receptor(doc)[0],
+		"resolucion": resolucion,
+		"documentos": tabla(doc, "documentos", ("identificacion", "descripcion")),
+		"lineas": lineas_de_donacion(doc),
+		"pagos": [(_forma_de_pago(p.mode_of_payment), D(p.monto)) for p in doc.pagos],
+	}
+
+
 def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Lo que pide armar de cada tipo."""
 	datos_del_emisor = emisor(empresa, establecimiento, punto_de_venta)
+	if inv.dte_tipo_dte == DONACION:
+		return {"identificacion": identificacion, "emisor": datos_del_emisor, **_donacion(inv)}
 	if inv.dte_tipo_dte == RETORNO:
 		datos_del_emisor |= codigos_del_mh(establecimiento, punto_de_venta)
 	comunes = {"identificacion": identificacion, "emisor": datos_del_emisor}

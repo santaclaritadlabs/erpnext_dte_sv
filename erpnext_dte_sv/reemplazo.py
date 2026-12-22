@@ -17,6 +17,7 @@ from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.caja import copiar_datos_del_dte, copiar_lotes_y_series
 from erpnext_dte_sv.registro import DESCARTADO, DT, INVALIDACION, PENDIENTE, escribir
 from erpnext_dte_sv.reglas import caja as rcj
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
 
 SI, PI = "Sales Invoice", "POS Invoice"
 # Campo de ERPNext → campo del conector que lo guarda mientras la factura reemplazada siga validada.
@@ -43,6 +44,18 @@ def crear(a):
 		original, ignore_no_copy=False
 	)  # sin el DTE, el estado, los números ni los enlaces de A
 	b.docstatus = 0
+	b.dte_reemplaza_a = a.documento
+	if a.documento_tipo in DOCTYPES_DE_ERPNEXT:
+		_completar_factura(original, b)
+	else:  # una donación no tiene turno, plazo ni inventario
+		b.posting_date = getdate(ahora_sv())
+	b.flags.dte_reemplazo = True
+	b.insert()
+	return b.name
+
+
+def _completar_factura(original, b):
+	"""Lo que ERPNext no copia de una factura y su reemplazo necesita."""
 	b.set_posting_time = 1
 	if turnos.es_de_caja(original):
 		# El cierre toma las ventas por su fecha y ERPNext exige la del turno, que puede ser de ayer.
@@ -53,7 +66,6 @@ def crear(a):
 	# Los mismos días de crédito desde hoy; ERPNext arma de nuevo el calendario de pagos.
 	b.due_date = add_days(b.posting_date, (getdate(original.due_date) - getdate(original.posting_date)).days)
 	b.payment_schedule = []
-	b.dte_reemplaza_a = a.documento
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
 	if original.get("is_paid"):  # una compra pagada al validarla: ERPNext copia el modo de pago, no el monto
 		b.paid_amount, b.base_paid_amount = original.paid_amount, original.base_paid_amount
@@ -67,9 +79,6 @@ def crear(a):
 			copia.set(guardado, fila.get(campo) or fila.get(guardado))
 		if original.doctype == PI:  # ERPNext pide el lote o la serie en cada venta de caja
 			copiar_lotes_y_series(fila, copia)
-	b.flags.dte_reemplazo = True
-	b.insert()
-	return b.name
 
 
 def _movio_inventario(factura):

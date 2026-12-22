@@ -1,9 +1,10 @@
 """El módulo de reglas de cada tipo de DTE que el conector emite. Todos tienen FIJOS, calcular(d) y armar(d);
 los de una venta, también error_cliente(v); el de una compra, error_proveedor(v)."""
 
-from erpnext_dte_sv.reglas import ccf, cle, cre, fe, fex, fse, nde, nota_retencion, notas, retorno
+from erpnext_dte_sv.reglas import ccf, cde, cle, cre, fe, fex, fse, nde, nota_retencion, notas, retorno
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
+	DONACION,
 	EXPORTACION,
 	FACTURA,
 	LIQUIDACION,
@@ -23,6 +24,7 @@ REGLAS = {
 	LIQUIDACION: cle,
 	EXPORTACION: fex,
 	SUJETO_EXCLUIDO: fse,
+	DONACION: cde,
 	RETORNO: retorno,
 }
 # Las reglas con que se ajusta cada tipo de venta o de compra. Los tres módulos tienen error_original, error_plazo, por_acreditar,
