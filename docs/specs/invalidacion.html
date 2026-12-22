@@ -475,7 +475,7 @@ Límite conocido: una venta normal validada mientras se valida el cierre corre e
 </table>
 
 <h3 id="sin-respuesta">Evento sin respuesta</h3>
-<p>«Sin respuesta» tiene la misma definición que en ESP-008: sin respuesta en el tiempo de «Espera de respuesta del MH», error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON o sin estado reconocible. La consulta del DTE no sirve para saber si el MH recibió el evento: después de una invalidación sellada, consultadte sigue mostrando la factura PROCESADO con su propio sello, sin mención de la invalidación, y con el código del evento responde 999 (PMH-10). Lo que sí sirve es reenviar el mismo evento: si el MH ya lo tenía, responde 004 citando el código de generación del evento (PMH-11).</p>
+<p>«Sin respuesta» tiene la misma definición que en ESP-008: sin respuesta en el tiempo de «Espera de respuesta del MH», error de red o TLS, HTTP 5xx, 404 o 429, cuerpo que no es JSON o sin estado reconocible, o respuesta con el código de generación de otro documento. Aquí valen el código del evento y el del DTE que invalida, porque el MT 4.5 no dice cuál de los dos trae la respuesta. La consulta del DTE no sirve para saber si el MH recibió el evento: después de una invalidación sellada, consultadte sigue mostrando la factura PROCESADO con su propio sello, sin mención de la invalidación, y con el código del evento responde 999 (PMH-10). Lo que sí sirve es reenviar el mismo evento: si el MH ya lo tenía, responde 004 citando el código de generación del evento (PMH-11).</p>
 <pre class="mermaid diagrama-chico">
 flowchart TB
   A["Envío del evento sin respuesta"] --> C{"¿Ya se reenvió
