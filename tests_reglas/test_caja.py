@@ -54,7 +54,7 @@ def test_el_boton_no_aparece(cambio):
 	assert caja.puede_corregir({**VENTA, **cambio}) is False
 
 
-A_MANO = {**VENTA, "devuelta": True, "no_regresa": False}
+A_MANO = {**VENTA, "devuelta": True}
 
 
 @pytest.mark.parametrize(
@@ -62,7 +62,6 @@ A_MANO = {**VENTA, "devuelta": True, "no_regresa": False}
 	[
 		{},
 		{"estado": estados.PENDIENTE, "motivo_espera": factura.FUERA_DE_TOLERANCIA},
-		{"devuelta": False, "no_regresa": True},
 		{"devuelta": False, "mismo_modo": False},
 		{"es_encargado": False, "turnos": []},
 	],
@@ -92,6 +91,16 @@ def test_aviso_de_la_devolucion_a_mano():
 	assert caja.msg_devolucion_sin_dte("POS-0042") == (
 		"Esta devolución no se envía al MH, porque el MH no aceptó la venta POS-0042. Falta registrar la venta con los datos "
 		"correctos, que llevará un DTE nuevo. Si es de un artículo con lote o serie, regístrala después de cerrar esta caja."
+	)
+
+
+def test_el_cierre_muestra_la_correccion_que_no_toma():
+	assert caja.msg_reemplazo_fuera_del_cierre("POS-0060", 1800, "POS-0058") == (
+		"Fuera de este cierre: POS-0060, $1,800.00, reemplaza a POS-0058, que se consolidó al corregirla; se consolida cuando "
+		"el MH confirme la invalidación."
+	)
+	assert caja.msg_correccion_fuera_del_cierre("POS-0042", ("POS-0057", -1800), ("POS-0058", 1800)) == (
+		"Corrección de POS-0042: devolución POS-0057 por -$1,800.00 y venta POS-0058 por $1,800.00, consolidadas al corregir."
 	)
 
 
@@ -159,12 +168,6 @@ def test_textos():
 	assert caja.TURNO_CERRADO == (
 		"Esa caja ya no tiene el turno abierto: la cerraron mientras corregías la venta. No se registró nada. Repite la "
 		"corrección en otro turno abierto."
-	)
-	assert caja.LOTE_O_SERIE_SIN_REGRESAR == (
-		"El lote o la serie de esta venta no tiene otra existencia. En este sitio («POS Invoice» en POS Settings), ERPNext "
-		"regresa una devolución al inventario hasta que se cierra la caja, y por eso no deja venderlo otra vez en el mismo "
-		"turno. No se registró nada. Registra a mano la devolución en este turno y la venta corregida en el siguiente: "
-		"llevará un DTE nuevo."
 	)
 	assert caja.msg_no_aceptada("POS-0042", rechazada=True) == (
 		"El MH rechazó la venta POS-0042. Avisa a tu encargado para que la corrija."

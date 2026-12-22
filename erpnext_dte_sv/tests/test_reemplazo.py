@@ -461,3 +461,60 @@ class TestReemplazoFacturaDePuntoDeVenta(CasosDeCaja, PruebaReemplazo):
 				invalidacion_envio.ensayar_cancelacion(b.dte, "Administrator"),
 				rcj.error_cierre_grande(cierre.name, 1),
 			)
+
+	def corregida_con_serie(self):
+		"""Una venta de caja cerrada con serie, ya corregida en el turno abierto y sellada."""
+		self.con_permiso_de_lotes()
+		usuario(ENCARGADO, ["Sales Manager", "Accounts Manager", "Sales User", "Stock User"])
+		self.articulo = self.con_existencias("TETERA-SERIE", 1, **SERIE)
+		venta = self.rechazada_y_cerrada(articulo=self.articulo)
+		c = self.sellar(self.corregir(venta))
+		self.assertTrue(c.consolidated_invoice)
+		return c, self.devolucion_de(venta)
+
+	def test_una_venta_corregida_se_reemplaza_en_su_turno(self):
+		c, devolucion = self.corregida_con_serie()
+		b = self.reemplazar(c)
+		self.assertEqual(*self.salida_de(c, b))
+		self.assertTrue(b.consolidated_invoice)
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((self.ventas_del(cierre), self.efectivo(cierre)), (set(), 0))
+		self.assertEqual(
+			cierre.dte_fuera_del_cierre,
+			rcj.msg_correccion_fuera_del_cierre(
+				devolucion.return_against, (devolucion.name, -20), (b.name, 20)
+			),
+		)
+		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (0, 17.7))
+
+	def test_el_cierre_no_toma_el_reemplazo_a_medias_de_una_venta_corregida(self):
+		c, _ = self.corregida_con_serie()
+		evento, b = self.pedir(c)
+		self.sellar(self.validar(b))
+		# Sin ventas, ERPNext consolida en las pruebas todas las del sitio.
+		otra = self.vender(self.con_existencias("TETERA-DTE-2", 1))
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((self.ventas_del(cierre), self.efectivo(cierre)), ({otra.name}, 20))
+		self.assertIn(rcj.msg_reemplazo_fuera_del_cierre(b.name, 20, c.name), cierre.dte_fuera_del_cierre)
+		self.assertEqual(self.transmitir(evento), "Procesado", self.situacion)
+		self.assertEqual(frappe.db.get_value(PI, c.name, "docstatus"), 2)
+		self.assertTrue(b.reload().consolidated_invoice)
+		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (0, 35.4))
+
+	def test_una_venta_corregida_se_invalida_y_el_cierre_cuenta_el_reembolso(self):
+		c, devolucion = self.corregida_con_serie()
+		evento, _ = self.pedir(c, motivo="2", reemplazo_modo=None)
+		self.assertEqual(self.transmitir(evento), "Procesado", self.situacion)
+		self.assertEqual(frappe.db.get_value(PI, c.name, "docstatus"), 2)
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((self.ventas_del(cierre), self.efectivo(cierre)), ({devolucion.name}, -20))
+		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (1, 0))
+
+	def test_una_venta_corregida_se_invalida_sin_tocar_su_caja_cerrada(self):
+		c, _ = self.corregida_con_serie()
+		cierre = self.cerrar(self.turno)
+		evento, _ = self.pedir(c, motivo="2", reemplazo_modo=None)
+		self.assertEqual(self.transmitir(evento), "Procesado", self.situacion)
+		self.assertEqual(frappe.db.get_value(PI, c.name, "docstatus"), 2)
+		self.assertEqual(cierre.reload().docstatus, 1)
+		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (1, 0))

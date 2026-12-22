@@ -9,6 +9,7 @@ from erpnext_dte_sv.registro import DT, INVALIDACION
 from erpnext_dte_sv.reglas import caja as rcj
 
 APERTURA, CIERRE = "POS Opening Entry", "POS Closing Entry"
+CONSOLIDACION = "POS Invoice Merge Log"
 
 
 def abiertos(empresa):
@@ -48,6 +49,61 @@ def cierre_de(doctype, venta):
 		else ("Sales Invoice Reference", "sales_invoice")
 	)
 	return frappe.db.get_value(tabla, {campo: venta, "parenttype": CIERRE, "docstatus": 1}, "parent")
+
+
+def consolidacion_propia(venta):
+	"""La consolidación de una POS Invoice que se hizo sin un cierre, o None."""
+	nombre = frappe.db.get_value(
+		"POS Invoice Reference", {"pos_invoice": venta, "parenttype": CONSOLIDACION, "docstatus": 1}, "parent"
+	)
+	return None if not nombre or frappe.db.get_value(CONSOLIDACION, nombre, "pos_closing_entry") else nombre
+
+
+def devolucion_consolidada_con(venta):
+	"""Si la POS Invoice se consolidó al corregir otra, o al reemplazar a la corregida, la devolución de esa corrección; si
+	no, None. Una persona también puede consolidar ventas sin un cierre: esas no cuentan."""
+	if not consolidacion_propia(venta):
+		return None
+	campos = ["dte_reemplaza_a", "dte_corrige_a"]
+	reemplazada, corregida = frappe.db.get_value("POS Invoice", venta, campos)
+	while reemplazada and not corregida:
+		reemplazada, corregida = frappe.db.get_value("POS Invoice", reemplazada, campos)
+	return corregida and frappe.db.get_value(
+		"POS Invoice",
+		{"return_against": corregida, "docstatus": 1, "dte_correccion_no_aceptada": 1},
+		["name", "grand_total", "return_against"],
+		as_dict=True,
+	)
+
+
+def correcciones_consolidadas(cierre):
+	"""[(venta corregida, su devolución)] del turno de un cierre que se consolidaron al corregir: el cierre no las toma."""
+	ventas = frappe.get_all(
+		"POS Invoice",
+		filters={
+			"pos_profile": cierre.pos_profile,
+			"owner": cierre.user,
+			"docstatus": 1,
+			"is_return": 0,
+			"consolidated_invoice": ["is", "set"],
+			"creation": [">=", cierre.period_start_date],
+		},
+		fields=["name", "grand_total"],
+		order_by="creation",
+	)
+	con_devolucion = [(v, devolucion_consolidada_con(v.name)) for v in ventas]
+	return [(v, d) for v, d in con_devolucion if d]
+
+
+def reemplazan_una_correccion(ventas):
+	"""{venta: la que reemplaza}, de las que reemplazan a una venta corregida que se consolidó al corregirla. El cierre
+	tampoco las toma: se consolidan al cancelarse la que reemplazan."""
+	reemplazos = frappe.get_all(
+		"POS Invoice",
+		filters={"name": ["in", list(ventas)], "dte_reemplaza_a": ["is", "set"]},
+		fields=["name", "dte_reemplaza_a"],
+	)
+	return {r.name: r.dte_reemplaza_a for r in reemplazos if devolucion_consolidada_con(r.dte_reemplaza_a)}
 
 
 def es_de_caja(factura):

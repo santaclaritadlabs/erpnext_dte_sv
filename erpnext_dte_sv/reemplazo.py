@@ -14,7 +14,7 @@ from frappe.utils import add_days, flt, getdate
 
 from erpnext_dte_sv import datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.caja import copiar_lotes_y_series
+from erpnext_dte_sv.caja import consolidar, copiar_lotes_y_series, deshacer_consolidacion
 from erpnext_dte_sv.registro import DESCARTADO, DT, INVALIDACION, PENDIENTE, escribir
 from erpnext_dte_sv.reglas import caja as rcj
 
@@ -77,8 +77,10 @@ def _entregas(factura):
 
 
 def _revisar_turno(original):
-	"""El reemplazo de una venta de caja solo se guarda en el turno de esa venta: así entra en su mismo cierre."""
-	if turnos.en_cierre(original.doctype, original.name) or not turnos.del_documento(original):
+	"""El reemplazo de una venta de caja solo se guarda en el turno de esa venta: así entra en su mismo cierre. Una
+	venta que se consolidó al corregirla todavía no está en ninguno."""
+	cerrada = turnos.en_cierre(original.doctype, original.name) and not _se_consolido_al_corregir(original)
+	if cerrada or not turnos.del_documento(original):
 		frappe.throw(rcj.msg_turno_del_reemplazo(original.name), title="Factura de reemplazo")
 
 
@@ -131,12 +133,22 @@ def _reemplazada(doc):
 	return frappe.get_doc(doc.doctype, nombre)
 
 
+def _se_consolido_al_corregir(venta):
+	return venta.doctype == PI and bool(turnos.devolucion_consolidada_con(venta.name))
+
+
+def _reserva(original):
+	"""Si las unidades de una POS Invoice son para su reemplazo: hasta que el cierre la consolida o, si se consolidó al
+	corregirla, hasta que se cancela."""
+	return not original.consolidated_invoice or _se_consolido_al_corregir(original)
+
+
 class FacturaDePuntoDeVenta(Document):
 	"""Extensión de POS Invoice (hook extend_doctype_class): el reemplazo toma las unidades que A tiene reservadas."""
 
 	def validate_stock_availablility(self):
 		original = _reemplazada(self) if self.get("dte_reemplaza_a") else None
-		if not original or original.consolidated_invoice:
+		if not original or not _reserva(original):
 			return super().validate_stock_availablility()
 		reservado = {}
 		for fila in original.items:
@@ -169,7 +181,7 @@ class PaqueteDeLotesYSeries(Document):
 		if self.voucher_type != PI or not self.voucher_no:
 			return False
 		original = _reemplazada(frappe.get_doc(PI, self.voucher_no))
-		if not original or original.consolidated_invoice:
+		if not original or not _reserva(original):
 			return False
 		reservados = Counter()
 		for e in frappe.get_all(
@@ -277,7 +289,10 @@ def cancelar(factura):
 	"""Cancela la factura. Si es el reemplazo de una invalidación que se descartó, su cierre tomó el reemplazo y no la
 	original: en la misma transacción se cancela el cierre, se cancela el reemplazo y se rehace con la original."""
 	if not original_sin_cierre(factura.doctype, factura.name):
+		reemplazo = deshacer_consolidacion(factura)
 		factura.cancel()
+		if reemplazo:
+			consolidar(frappe.get_doc(factura.doctype, reemplazo))
 		return
 	cierre = turnos.cierre_de(factura.doctype, factura.name)
 	anterior = frappe.get_doc(turnos.CIERRE, cierre)
