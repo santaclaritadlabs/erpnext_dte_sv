@@ -280,7 +280,7 @@ def lo_que_queda(original, ajustes, montos_):
 	"""Los montos del DTE original menos los de sus ajustes con efecto. ajustes: [(tipo, estado, resumen)]; montos_: la función
 	que da los montos de un resumen."""
 	restan = [montos_(resumen) for _, estado, resumen in ajustes if tiene_efecto(estado)]
-	return tuple(total - sum(ajuste) for total, *ajuste in zip(montos_(original), *restan, strict=True))
+	return tuple(total - sum(ajuste[n] for ajuste in restan) for n, total in enumerate(montos_(original)))
 
 
 def error_tope(factura, nota, quedan):
