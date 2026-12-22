@@ -164,8 +164,13 @@ def calcular(d):
 def armar(d, fijos=FIJOS):
 	"""El JSON de la nota. d: lo que piden calcular y documento.armar, más original: el JSON del crédito fiscal. fijos: los
 	valores fijos del tipo de nota."""
+	condicion = str(d["original"]["resumen"]["condicionOperacion"])
+	return armar_con({**d, "condicion": condicion}, fijos, *calcular(d))
+
+
+def armar_con(d, fijos, cuerpo, resumen):
+	"""El JSON de una nota con su cuerpo y su resumen ya calculados. d: lo que pide armar, y condicion."""
 	original = d["original"]["identificacion"]
-	cuerpo, resumen = calcular(d)
 	for c in cuerpo:
 		c["numeroDocumento"] = original["codigoGeneracion"]
 	receptor = documento.receptor_con_documento(d["original"]["receptor"])
@@ -181,7 +186,6 @@ def armar(d, fijos=FIJOS):
 			"emisor": {campo: d["emisor"][campo] for campo in EMISOR},
 			"receptor": {campo: receptor[campo] for campo in RECEPTOR},
 			"relacionados": [relacionado],
-			"condicion": str(d["original"]["resumen"]["condicionOperacion"]),
 		},
 		fijos,
 		cuerpo,

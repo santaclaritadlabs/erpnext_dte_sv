@@ -55,12 +55,22 @@ def retencion_al_proveedor(compra, proveedor):
 		)
 	):
 		return None
+	return cre.retencion(compra.get("dte_documento_proveedor"), _lineas(compra))
+
+
+def _lineas(compra):
+	"""[(neto, tasa)] para cre.base."""
 	filas = _filas_de_iva(compra)
-	lineas = [
+	return [
 		(
 			Decimal(cstr(it.get("base_net_amount") or 0)),
 			cre.tasa_de_linea(filas, _tasas_de_iva(it, filas)),
 		)
 		for it in compra.get("items") or []
 	]
-	return cre.retencion(compra.get("dte_documento_proveedor"), lineas)
+
+
+def base_devuelta(devolucion):
+	"""La venta gravada que devuelve una devolución de una compra con comprobante de retención, sin signo."""
+	documento = frappe.db.get_value(devolucion.doctype, devolucion.return_against, "dte_documento_proveedor")
+	return abs(cre.base(documento, _lineas(devolucion)))
