@@ -113,11 +113,16 @@ def explicar(texto, codigo, etiqueta):
 	return campo, explicacion or "Revisa ese dato en la factura o en el registro de donde sale."
 
 
+def lista(valor):
+	"""Un campo del MH que debe ser una lista; vacía si llega con otra forma."""
+	return valor if isinstance(valor, list) else []
+
+
 def observaciones(cuerpo, etiqueta):
 	"""Filas de la tabla de observaciones: [(texto original, campo, explicación)]."""
 	filas = []
 	codigo = str(cuerpo.get("codigoMsg"))
-	textos = [o for o in (cuerpo.get("observaciones") or []) if isinstance(o, str) and o.strip()]
+	textos = [o for o in lista(cuerpo.get("observaciones")) if isinstance(o, str) and o.strip()]
 	if cuerpo.get("estado") == "RECHAZADO" or not textos:
 		descripcion = str(cuerpo.get("descripcionMsg") or "")
 		if descripcion and codigo not in ("001",):

@@ -17,7 +17,7 @@ def documento_comparable(tipo, numero):
 	"""El número como se compara: solo dígitos en NIT y DUI (o sin tipo, si solo lleva números y guiones); en los demás
 	documentos, el texto sin espacios y en mayúsculas."""
 	texto = "".join((numero or "").split()).upper()
-	if tipo in NOMBRES or (not tipo and re.fullmatch(r"[\d-]+", texto)):
+	if tipo in NOMBRES or (not tipo and re.fullmatch("[0-9-]+", texto)):
 		return solo_digitos(texto)
 	return texto
 
