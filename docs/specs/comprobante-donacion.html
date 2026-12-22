@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: comprobante de donación · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-015</p>
+<h1>Comprobante de donación</h1>
+<p class="nota"><strong>Versión 1.0, aprobada.</strong> Se apoya en ESP-005 a ESP-010: <a href="app-y-configuracion.html">app y configuración</a>, <a href="firma-y-autenticacion.html">firma y autenticación</a>, <a href="factura-punta-a-punta.html">factura de punta a punta</a>, <a href="reintentos-y-contingencia.html">reintentos y contingencia</a>, <a href="invalidacion.html">invalidación</a> y el crédito fiscal, las notas y el retorno (ESP-010), que trae los días hábiles. Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">El Comprobante de Donación Electrónico (CDE) lo emite una entidad sin fines de lucro calificada como donataria (artículo 6 de la Ley de Impuesto sobre la Renta) a la persona o empresa que le dona dinero, bienes o servicios. Al donante le sirve para deducir la donación de su renta. Ejemplo: una fundación recibe $500.00 en efectivo de una empresa y una computadora usada de una persona; le emite a cada uno su CDE. ERPNext v16 no tiene un documento de donaciones, así que el CDE sale de un DocType nuevo del conector.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-016, RF-050, RF-115, RF-121, RF-122, RF-123, RF-136, RF-175, RNF-090 a RNF-098.</dd>
+<dt>Se basa en</dt><dd>ESP-005 (Emisor DTE, tipos habilitados y documento de origen, correlativo único), ESP-006, ESP-007 (trabajo de emisión, archivos, bitácora, representación gráfica, entrega), ESP-008, ESP-009 y ESP-010 (días hábiles).</dd>
+<dt>Fuentes del MH</dt><dd>NCT 2.1 (emisores de comprobantes de donación), 4, 7 (la donación se documenta cuando efectivamente se realiza), 9 (cuadro 4: el CDE no entra en contingencia), 13.1 (cuadro 6) y Anexo II (emisor = donatario, receptor = donante, nacionalidad del donante, resolución del art. 6 LISR obligatoria en «Otros documentos asociados», tipo de donación, depreciación, pagos solo para efectivo); MF VII, XVI (en el CDE solo los códigos 1 Emisor y 2 Receptor, con al menos un registro del donatario), XX (llenado de los ítems por tipo de donación) y XXIV (25 CDE de prueba); esquema <code>fe-cd-v2.json</code>; Catálogos v1.1: CAT-014, CAT-017, CAT-020, CAT-021, CAT-022, CAT-026, CAT-032.</dd>
+<dt>Verificado en el ambiente de pruebas</dt><dd>Corridas el 20/12/2026, de 09:34 a 09:50 (hora de El Salvador). PMH-81 a PMH-85 concluidas; resultados en <a href="#verificar">Lo que se verifica en el MH</a>.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16. ERPNext v16 no trae un DocType de donaciones; la app «Non Profit» de Frappe, que lo tenía, no publica una rama para v16.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>: en el ambiente de pruebas se sellan un CDE en efectivo, uno de un bien usado y uno de un servicio, y uno se invalida dentro de su plazo.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Incluye</th><th>Queda para otra parte o no se hace</th></tr></thead>
+<tbody>
+<tr><td>CDE (15) desde un DocType nuevo «Donación recibida DTE», con una o varias donaciones de los tres tipos (CAT-026: efectivo, bien, servicio).</td><td>El asiento de los bienes donados y su alta como activo o inventario: los hace la entidad y los enlaza a la línea (D2). El asiento del efectivo sí lo hace el conector.</td></tr>
+<tr><td>La resolución de calificación del donatario, guardada una vez en el Emisor DTE y puesta en cada CDE.</td><td>Valuar los bienes donados: el valor y la depreciación los pone la entidad.</td></tr>
+<tr><td>Donantes de El Salvador y del exterior, personas o empresas.</td><td>Donaciones anónimas: el esquema pide el documento del donante.</td></tr>
+<tr><td>Invalidar el CDE con su plazo.</td><td>CDE en contingencia: el MH no lo permite; espera en cola.</td></tr>
+</tbody>
+</table>
+<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y el panel de auditoría, como dice ESP-007.</p>
+
+<h2 id="mapa">Mapa de esta entrega</h2>
+<p>Ejemplo: el 11/01/2027 la «Fundación Manos Unidas» recibe de «Café La Cumbre, S.A. de C.V.» $500.00 por transferencia y una computadora usada que costó $900.00 y tiene $300.00 de depreciación. La persona registra una «Donación recibida DTE» con el donante y dos líneas; al validarla, el CDE se sella con un valor total de $1,100.00, lleva la resolución de la fundación y llega por correo al donante. Cada caja lleva a su sección.</p>
+<pre class="mermaid diagrama-mapa">
+flowchart TB
+  A["1. Emisor DTE con la resolución de donatario"] --> B["2. «Donación recibida DTE»: donante y líneas"]
+  B --> C{"3. Tipo de cada línea"}
+  C -- "Efectivo" --> D["Cantidad 1, unidad 99, sin depreciación, con forma de pago"]
+  C -- "Bien" --> E["Cantidad, unidad y depreciación si es usado"]
+  C -- "Servicio" --> F["Cantidad, unidad 99, sin depreciación"]
+  D --> G["4. CDE sellado y entregado al donante"]
+  E --> G
+  F --> G
+  G --> H["5. «Invalidar DTE»"]
+  click A "#emisor"
+  click B "#donacion"
+  click C "#lineas"
+  click H "#invalidar"
+</pre>
+
+<h2 id="orden">Orden de construcción</h2>
+<ol>
+<li><strong>Resolución en el Emisor DTE</strong> y el DocType «Donación recibida DTE».</li>
+<li><strong>CDE</strong>, con su cola sin contingencia y su invalidación.</li>
+</ol>
+
+<h2 id="emisor">La entidad donataria</h2>
+<p>El CDE identifica al emisor con tipo y número de documento (no con el campo NIT de los demás tipos): el conector pone «36 · NIT» y el NIT de la empresa. El NRC va nulo si la entidad no está inscrita en IVA. La resolución que la califica como donataria es obligatoria en cada CDE, en «Otros documentos asociados» con el código 1 (Emisor) de CAT-021 (Anexo II; MF XVI). El Emisor DTE gana dos campos para escribirla una vez:</p>
+<ul>
+<li>«Resolución de donatario (art. 6 LISR)»: número y fecha de la resolución, por ejemplo «Resolución 10001-NEX-0123-2025, del 15/03/2025».</li>
+<li>«Detalle de la resolución»: texto opcional, hasta 300 caracteres.</li>
+</ul>
+<p>Sin la resolución, el CDE no se puede habilitar en el Emisor DTE (DTE-CDE-01).</p>
+
+<h2 id="donacion">La donación recibida</h2>
+<table>
+<thead><tr><th>Campo</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td>Empresa, Establecimiento, Punto de venta</td><td>Como en la factura (ESP-007).</td></tr>
+<tr><td>Fecha</td><td>El día en que la donación se hizo efectiva (NCT 7). Debe ser hoy, como la factura: el CDE se genera cuando se recibe.</td></tr>
+<tr><td>Donante</td><td>Link a Customer. Pide tipo y número de documento y nombre; actividad, dirección y teléfono si los tiene. País (nacionalidad, CAT-020) y domiciliado o no (CAT-032) salen de la dirección principal del cliente, con la regla única de ESP-012 («está en El Salvador» si su país es El Salvador o está vacío).</td></tr>
+<tr><td>Donaciones</td><td>Tabla de líneas, ver <a href="#lineas">abajo</a>. Hasta 2,000.</td></tr>
+<tr><td>Formas de pago</td><td>Tabla con la forma de pago («Mode of Payment» de ERPNext, que lleva su código CAT-017, ESP-007) y el monto, solo si hay líneas en efectivo; la suma debe ser el total en efectivo. Puede llenarse desde una Payment Entry ya registrada; entonces el conector no hace el asiento del efectivo (ver <a href="#cuentas">Contabilidad</a>).</td></tr>
+<tr><td>Asiento del efectivo</td><td>Enlace de solo lectura al asiento que el conector crea al validar la donación.</tr>
+<tr><td>Documentos del donante</td><td>Tabla opcional, hasta 9 renglones, para un contrato o carta del donante (código 2, Receptor). La resolución del donatario la pone el conector en el primer renglón.</td></tr>
+</tbody>
+</table>
+<p>Un donante extranjero sin documento salvadoreño usa «37 · Otro» o «03 · Pasaporte», como el cliente del exterior en la FEXE (ESP-011).</p>
+
+<h3 id="lineas">Las líneas, por tipo de donación</h3>
+<table>
+<thead><tr><th>Tipo (CAT-026)</th><th>Cantidad</th><th>Unidad (CAT-014)</th><th>Depreciación</th><th>Valor donado</th></tr></thead>
+<tbody>
+<tr><td>1 · Efectivo</td><td>1, fija</td><td>99 · Otra, fija</td><td>0.00, fija</td><td>Valor unitario.</td></tr>
+<tr><td>2 · Bien</td><td>La que escribe la persona</td><td>La del ítem o la que elige</td><td>La que escribe, para un bien usado</td><td>Valor unitario × cantidad − depreciación. Otro valor: el MH rechaza con 502 (PMH-82).</td></tr>
+<tr><td>3 · Servicio</td><td>La que escribe la persona</td><td>99 · Otra, fija</td><td>0.00, fija</td><td>Valor unitario × cantidad.</td></tr>
+</tbody>
+</table>
+<p>La línea pide además una descripción (por ejemplo «Computadora portátil marca X, modelo Y, año 2022») y, opcional, un ítem de ERPNext. Las columnas fijas se llenan solas y no se pueden cambiar (MF XX). En el ejemplo de la fundación: efectivo 1 × $500.00 = $500.00; bien 1 × $900.00 − $300.00 = $600.00; total $1,100.00.</p>
+<p><strong>De dónde sale el valor.</strong> El conector no lo calcula ni lo revisa: lo escribe quien registra la donación, con el dato que da el donante. La regla es de la Ley de Impuesto sobre la Renta (art. 32, numeral 4): en una donación de servicios o en especie, el valor deducible es el <em>costo</em> de lo donado para el donante, no su precio de venta; si el bien ya se depreció, es el costo menos la depreciación deducida. Por eso la línea tiene «Valor unitario» (el costo) y «Depreciación» (lo ya deducido). Ejemplos: la computadora que costó $900.00 y lleva $300.00 depreciados se dona por $600.00; un despacho de abogados que dona 10 horas de asesoría pone lo que le costaron esas horas (por ejemplo, el salario del abogado), no la tarifa que cobra a sus clientes. La deducción la reclama el donante; la entidad escribe el costo que él le informa. La ayuda de «Valor unitario» lo dice: «El costo de lo donado para el donante, no su precio de venta (art. 32 LISR). Pídaselo al donante.»</p>
+
+<h2 id="invalidar">Invalidar el CDE</h2>
+<table>
+<thead><tr><th>Motivos (CAT-024)</th><th>Fecha del evento</th><th>Transmitir hasta</th><th>Orden con el reemplazo</th></tr></thead>
+<tbody>
+<tr><td>1 y 2 (NCT 13.1, cuadro 6, fila 1).</td><td>La fecha de emisión del CDE, como el CCFE (ESP-010, D4).</td><td>Décimo día hábil del mes siguiente al del sello.</td><td>Con motivo 1, primero el CDE nuevo con sello (MF VII), con el flujo guiado de ESP-009 (D6) sobre una copia de la donación.</td></tr>
+</tbody>
+</table>
+<p>Invalidar el CDE cancela la «Donación recibida DTE» y su asiento del efectivo. Antes de enviar la invalidación, el ensayo de cancelación de ESP-009 incluye ese asiento: si ERPNext no lo deja cancelar (por ejemplo, el período contable está cerrado), la invalidación espera, como con la factura. Si la donación tiene una Payment Entry enlazada, el conector no la toca: la entidad decide qué hacer con el dinero.</p>
+
+<h2 id="estados">Estados</h2>
+<p>Los de siempre, sin Contingencia. Si el MH no responde, el CDE queda en Pendiente con el motivo «El MH no responde; este documento no admite contingencia» y se envía cuando vuelve el servicio (RF-136). Nunca se entrega sin sello.</p>
+
+<h2 id="entrega">Entrega y representación gráfica</h2>
+<p>El CDE sale por correo al donante con los archivos de ESP-007; si no tiene correo, se le entrega impreso. La representación gráfica muestra la resolución del donatario y el «Total de la donación». <strong>Maqueta:</strong> <a href="maqueta-comprobante-donacion.html">representación gráfica del CDE</a>, en carta y en ticket. La NCT pide entregar cada DTE con su representación gráfica, y también los Eventos de Invalidación y de Retorno (NCT 6 y 11; contenido según la columna «Representación gráfica» de los Anexos II y III).</p>
+
+<h2 id="listas">Listas del DTE: de dónde sale cada elemento</h2>
+<p>Cada lista del esquema sale de un campo o de una tabla de ERPNext; ninguna queda sin origen. Cuando el elemento es un documento que emitió el conector (por ejemplo una NRE o la factura que se devuelve), nadie escribe su código: el conector sigue el vínculo que ERPNext ya guarda (la entrega de cada línea, «Return Against» o un campo Link) hasta el registro DTE de ese documento, y de ahí toma el tipo, el código de generación y la fecha. Así el elemento queda conectado desde el documento de ERPNext hasta el DTE relacionado: si ese DTE todavía no tiene sello, el nuevo espera; si está invalidado, no se relaciona. Solo se escribe a mano lo que no existe en ERPNext, como el número de un permiso o el de un documento de papel de un proveedor.</p>
+<p>En la representación gráfica cada elemento ocupa su propia línea, nunca concatenado con otros, y una lista vacía muestra un guion. Ejemplo: «Nota de remisión · B90DD6E1-1B1D-425C-A339-D40BAAE408F3 · 04/01/2027» en una línea y la segunda NRE en la siguiente.</p>
+<table>
+<thead><tr><th>Lista del JSON</th><th>Hasta</th><th>De dónde sale cada elemento</th><th>Si no hay ninguno</th></tr></thead>
+<tbody>
+<tr><td>CDE: <code>otrosDocumentos</code></td><td>10</td><td>El primer elemento es siempre la resolución de donatario, de los campos «Resolución de donatario (art. 6 LISR)» y «Detalle de la resolución» del Emisor DTE. Los siguientes, de la tabla «Documentos del donante» de la «Donación recibida DTE», uno por renglón.</td><td>No ocurre: sin resolución el CDE no se habilita (DTE-CDE-01).</td></tr>
+<tr><td>CDE: <code>cuerpoDocumento</code></td><td>2,000</td><td>La tabla «Donaciones», una línea por renglón (ver <a href="#lineas">Las líneas</a>).</td><td>No ocurre: la donación sin líneas no se valida.</td></tr>
+<tr><td>CDE: <code>pagos</code></td><td>—</td><td>La tabla «Formas de pago» de la donación, un elemento por renglón, solo con líneas en efectivo.</td><td>null: la donación sin efectivo.</td></tr>
+<tr><td><code>apendice</code></td><td>10</td><td>No se usa, como en la factura (ESP-007): el Anexo II marca toda la sección con C.</td><td>null.</td></tr>
+</tbody>
+</table>
+
+<h2 id="cuentas">Contabilidad de la donación y cuentas</h2>
+<p><strong>Para emitir el CDE no hace falta ninguna cuenta.</strong> El conector no lee montos de la contabilidad para armarlo: todo sale de la «Donación recibida DTE».</p>
+<p><strong>El asiento del efectivo lo hace el conector</strong> (D2). Al validar una donación con líneas en efectivo, crea y valida un Journal Entry con la fecha de la donación y lo enlaza en «Asiento del efectivo»:</p>
+<ul>
+<li><strong>Debe:</strong> por cada renglón de «Formas de pago», la cuenta que esa «Mode of Payment» tiene para la empresa de la donación (su tabla «Accounts», la misma que usa ERPNext en una venta de caja), por el monto del renglón.</li>
+<li><strong>Haber:</strong> la «Cuenta de ingresos por donaciones» del Emisor DTE, por el total en efectivo.</li>
+</ul>
+<p>Ejemplo, con la donación de la fundación: $500.00 por transferencia («Mode of Payment» «Transferencia», con la cuenta «Banco Agrícola») y la computadora usada de $600.00. El conector emite el CDE por $1,100.00 y crea un asiento: debe Banco Agrícola $500.00, haber Ingresos por donaciones $500.00. La computadora no entra a ese asiento; si además se donaran horas de asesoría, tampoco.</p>
+<p><strong>Los bienes los registra la entidad</strong>, porque darlos de alta pide decisiones que el conector no puede tomar: un activo fijo necesita un artículo marcado como activo y su categoría, y una mercadería, su almacén. Cada línea de bien tiene un campo opcional «Registrado en» para enlazar el Asset, el Stock Entry o el Journal Entry que hizo el contador; así la donación queda conectada con su registro. Un servicio donado no lleva asiento: no entra dinero ni un bien.</p>
+<p><strong>No se hace el asiento</strong> cuando las formas de pago se llenaron desde una Payment Entry: esa Payment Entry ya registró el dinero, y un segundo asiento lo contaría dos veces.</p>
+<p><strong>Regla de generalidad.</strong> El conector no crea cuentas ni supone un catálogo: usa la cuenta que el técnico elige una vez en el Emisor DTE y las que cada «Mode of Payment» ya tiene en ERPNext. El contador decide cuáles son.</p>
+<table>
+<thead><tr><th>Cuenta</th><th>Dónde se elige</th><th>Quién</th><th>Si falta</th></tr></thead>
+<tbody>
+<tr><td>Ingresos por donaciones (de tipo ingreso, de la empresa del emisor)</td><td>Emisor DTE, «Cuenta de ingresos por donaciones»</td><td>El técnico, con la cuenta que indica el contador.</td><td>El CDE no se puede habilitar (DTE-CDE-05).</td></tr>
+<tr><td>Cuenta de cada forma de pago</td><td>«Mode of Payment», tabla «Accounts», una fila por empresa</td><td>El técnico, como para las ventas de caja.</td><td>La donación no se valida (DTE-CDE-06).</td></tr>
+</tbody>
+</table>
+<h2 id="campos">Campos nuevos y cambiados</h2>
+<table>
+<thead><tr><th>DocType</th><th>Campo</th><th>Tipo</th><th>Quién y cuándo</th><th>Ayuda que se muestra</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>Resolución de donatario (art. 6 LISR)</td><td>Data</td><td>El técnico, con la resolución que da el contador.</td><td>«El número y la fecha de la resolución que califica a la entidad para recibir donaciones deducibles. Va en cada comprobante de donación.»</td></tr>
+<tr><td>Emisor DTE</td><td>Cuenta de ingresos por donaciones</td><td>Link a Account (de tipo ingreso, no de grupo, de la empresa del emisor)</td><td>El técnico, con la cuenta que indica el contador.</td><td>«La cuenta donde el conector registra las donaciones en efectivo.»</td></tr>
+<tr><td>Donación recibida DTE</td><td>Asiento del efectivo</td><td>Link a Journal Entry, solo lectura</td><td>El conector, al validar.</td><td>—</td></tr>
+<tr><td>Línea de donación DTE</td><td>Registrado en</td><td>Dynamic Link (Asset, Stock Entry o Journal Entry), opcional, solo en líneas de bien</td><td>El contador, cuando registra el bien.</td><td>«El activo, la entrada de inventario o el asiento donde registró este bien.»</td></tr>
+<tr><td>Emisor DTE</td><td>Detalle de la resolución</td><td>Small Text</td><td>El técnico, opcional.</td><td>«Un dato más de la resolución, si hace falta. Hasta 300 caracteres.»</td></tr>
+<tr><td>Donación recibida DTE</td><td>DocType nuevo</td><td>Ver <a href="#donacion">La donación recibida</a></td><td>Quien registra las donaciones.</td><td>—</td></tr>
+<tr><td>Línea de donación DTE</td><td>Tipo de donación, Descripción, Ítem, Cantidad, Unidad, Valor unitario, Depreciación, Valor donado</td><td>Tabla hija; tipo como «código · nombre» de CAT-026</td><td>Quien registra; el conector llena las columnas fijas y el valor donado.</td><td>Tipo: «Efectivo, un bien o un servicio.» Depreciación: «Solo para un bien usado: cuánto perdió de valor.»</td></tr>
+</tbody>
+</table>
+<p><strong>Cuándo se ven estos campos.</strong> Todos se crean al instalar o actualizar el conector, en todos los sitios, aunque la empresa no esté autorizada para el CDE (15). Quedan ocultos hasta que el técnico habilita el tipo en la tabla «Tipos de DTE» del Emisor DTE; quitarlo los vuelve a ocultar sin borrar datos. El servidor decide qué tipos tiene habilitados cada empresa y el formulario solo dibuja (R13). Así se ve cada uno:</p>
+<table>
+<thead><tr><th>Dónde</th><th>Se muestra si…</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE: «Resolución de donatario», «Detalle de la resolución» y «Cuenta de ingresos por donaciones»</td><td>Su tabla «Tipos de DTE» tiene el CDE.</td></tr>
+<tr><td>DocTypes «Donación recibida DTE» y «Línea de donación DTE»</td><td>El acceso en el menú aparece solo si alguna empresa del sitio tiene habilitado el CDE, y la lista de empresas al crear una donación ofrece solo las que lo tienen.</td></tr>
+</tbody>
+</table>
+<p>CAT-026 se suma a los catálogos que trae la app.</p>
+
+<h2 id="valores">Valores del MH a la vista</h2>
+<p>«Formato del MH» suma: en el grupo «Documento de origen», la fila CDE con «Donación recibida DTE»; el esquema y la versión del CDE (2) con su SHA-256; CAT-026 y las columnas fijas de cada tipo; que el CDE no entra en contingencia; la resolución que se pone en cada CDE; y la fila 15 de la tabla de plazos de invalidación.</p>
+<p><strong>Lo que el conector no hace, a la vista.</strong> «Formato del MH» tiene un grupo «Lo que el conector no hace», para que el técnico, el contador o un auditor vean qué no soporta esta versión sin leer el código. Sale de la constante <code>NO_SE_HACE</code> de <code>reglas/configuracion.py</code>, con una fila por caso: el tipo de DTE, lo que no se hace y qué pasa en su lugar. Las filas de el CDE:</p>
+<table>
+<thead><tr><th>DTE</th><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>15 · CDE</td><td>Donaciones anónimas.</td><td>Todo CDE lleva los datos del donante.</td></tr>
+<tr><td>15 · CDE</td><td>Asiento de los bienes donados y su alta como activo o inventario.</td><td>Lo hace la entidad y lo enlaza en «Registrado en» de la línea. El efectivo sí se contabiliza solo.</td></tr>
+</tbody>
+</table>
+
+<h2 id="avisos">Avisos y códigos</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>A quién</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CDE-01</td><td>Al habilitar el CDE en un Emisor DTE sin «Resolución de donatario».</td><td>El técnico.</td><td>Escribir la resolución que da el contador.</td></tr>
+<tr><td class="c">DTE-CDE-02</td><td>Al validar una donación cuyo donante no tiene tipo o número de documento, o nombre.</td><td>Quien valida.</td><td>Completar el dato en el cliente.</td></tr>
+<tr><td class="c">DTE-CDE-03</td><td>Al validar una donación con efectivo cuyas formas de pago no suman el efectivo, o con formas de pago y sin efectivo.</td><td>Quien valida.</td><td>Corregir la tabla de formas de pago.</td></tr>
+<tr><td class="c">DTE-CDE-04</td><td>Al validar una línea de bien con depreciación mayor que valor unitario × cantidad.</td><td>Quien valida.</td><td>Revisar el valor o la depreciación.</td></tr>
+<tr><td class="c">DTE-CDE-05</td><td>Al habilitar el CDE en un Emisor DTE sin «Cuenta de ingresos por donaciones».</td><td>El técnico.</td><td>Elegir la cuenta que indica el contador.</td></tr>
+<tr><td class="c">DTE-CDE-06</td><td>Al validar una donación con una forma de pago que no tiene cuenta para la empresa.</td><td>Quien valida; copia al técnico.</td><td>Agregar la cuenta en la «Mode of Payment».</td></tr>
+</tbody>
+</table>
+<p>Cada código tiene su texto exacto en <code>reglas/</code> con su prueba (regla R7).</p>
+
+<h2 id="roles">Roles y permisos</h2>
+<p>«Donación recibida DTE»: crear y validar, Accounts User y Accounts Manager; leer, Administrador DTE. La resolución del Emisor DTE la escribe el técnico (System Manager), como el resto de la configuración. Invalidar un CDE sigue ESP-009.</p>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Reglas puras.</strong> <code>reglas/cde.py</code>: columnas fijas y valor donado por tipo, pagos solo con efectivo, resolución en «Otros documentos asociados», armado del CDE y las filas del asiento del efectivo (cuenta y monto por forma de pago).</li>
+<li><strong>DocType.</strong> <code>donacion_recibida_dte</code> y su tabla hija leen, llaman a <code>reglas/cde.py</code> y guardan, y crean el asiento del efectivo en la misma transacción de la validación; el envío usa el trabajo de emisión de ESP-007 con la marca «sin contingencia» de ESP-014; si el CDE se construye antes, esa marca la construye esta parte.</li>
+<li><strong>Esquema.</strong> <code>fe-cd-v2.json</code> con su archivo de nombres de campo.</li>
+<li><strong>Invalidación.</strong> La tabla de <code>reglas/invalidacion.py</code> gana la fila 15.</li>
+</ul>
+
+<h2 id="verificar">Lo que se verifica en el MH</h2>
+<p>Pruebas nuevas para ESP-001, en el ambiente de pruebas, antes del código. El ambiente de pruebas del emisor de prueba no es donatario; PMH-81 dice si el MH deja emitir un CDE sin esa calificación. Los donantes son ficticios.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envía</th><th>Qué se decide</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-81</td><td>CDE en efectivo de $500.00 con pago por transferencia y una resolución ficticia.</td><td>Si el emisor de prueba puede emitir un CDE; forma del CDE.</td><td>Sellado: el emisor de pruebas puede emitir CDE.</td></tr>
+<tr><td class="c">PMH-82</td><td>CDE con un bien usado con depreciación y un servicio, sin pagos.</td><td>Columnas por tipo; pagos nulos sin efectivo.</td><td>Sellado con bien de 300.00 menos 100.00 de depreciación = 200.00 y un servicio. Con valor 300.00: 502 «El calculo de valor donado es erroneo».</td></tr>
+<tr><td class="c">PMH-83</td><td>CDE con efectivo y un bien, con pagos solo por el efectivo.</td><td>Cómo trata el MH los pagos en un CDE mixto (D3).</td><td>Sellado con pagos por el efectivo; también sellado con pagos por el total. El MH no revisa la suma de pagos.</td></tr>
+<tr><td class="c">PMH-84</td><td>CDE a un donante extranjero con pasaporte, no domiciliado, sin dirección.</td><td>Datos mínimos del donante extranjero.</td><td>Sellado con pasaporte, no domiciliado, país US y dirección, NRC y actividad null.</td></tr>
+<tr><td class="c">PMH-85</td><td>CDE con <code>tipoModelo</code> 2; después, invalidar un CDE con motivo 1 y su reemplazo.</td><td>Que el CDE no entra en contingencia; orden de invalidación.</td><td><code>tipoModelo</code> 2 o <code>tipoOperacion</code> 2: 096. Reemplazo sellado y después invalidación con motivo 1: procesada.</td></tr>
+</tbody>
+</table>
+<p>Pruebas mínimas del MH antes de autorizar: 25 CDE (MF XXIV).</p>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Líneas</td><td>Cada tipo con sus columnas fijas; valor donado con y sin depreciación; depreciación mayor que el valor.</td></tr>
+<tr><td class="c">CDE</td><td>El ejemplo de la fundación; resolución en el primer renglón de otros documentos; pagos solo con efectivo; donante nacional y extranjero.</td></tr>
+<tr><td class="c">Asiento</td><td>Efectivo en dos formas de pago: dos débitos y un crédito; sin efectivo: sin asiento; desde Payment Entry: sin asiento; cancelar la donación cancela el asiento; forma de pago sin cuenta (DTE-CDE-06).</td></tr>
+<tr><td class="c">Cola</td><td>Sin respuesta del MH el CDE espera en Pendiente y nunca entra en contingencia.</td></tr>
+<tr><td class="c">Invalidación</td><td>Fila 15: motivos 1 y 2 (el 3 no se ofrece), fecha del evento, plazo, reemplazo primero.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<ol>
+<li>Escribir la resolución y elegir la cuenta de ingresos por donaciones en el Emisor DTE, y habilitar el CDE.</li>
+<li>Registrar el ejemplo de la fundación (efectivo y computadora usada): el CDE se sella con $1,100.00, el donante recibe el correo y la donación enlaza un asiento por los $500.00 del efectivo contra «Ingresos por donaciones». Enlazar en la computadora el Asset que creó el contador.</li>
+<li>Registrar una donación de un servicio a un donante extranjero: el CDE se sella.</li>
+<li>Invalidar el primero con motivo 1: se crea la copia, se corrige, se sella el nuevo y después la invalidación.</li>
+<li>Revisar el JSON y el PDF de una donación con una carta del donante: <code>otrosDocumentos</code> trae primero la resolución del Emisor DTE y después la carta, y el PDF las muestra en dos líneas. En una donación sin efectivo, <code>pagos</code> va null y «Formas de pago» muestra un guion.</li>
+</ol>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>En el PR de esta especificación: requisito RF-115 (lo decidido en D1 a D3); modelo de datos («Donación recibida DTE» y su tabla hija, campos del Emisor DTE); casos de uso (registrar una donación); guía de instalación (resolución de donatario); ESP-001 (PMH-81 a PMH-85); ESP-009 (fila 15); trazabilidad.</p>
+
+<h2 id="decisiones">Decisiones y puntos abiertos</h2>
+<p><strong>D1. DocType propio para la donación</strong> (decidida por la documentación del MH, 21/12/2026). La donación se registra en «Donación recibida DTE», que cubre los tres tipos y puede enlazar la Payment Entry del efectivo. Fuente: CAT-026 y el esquema <code>fe-cd-v2.json</code> admiten donaciones en efectivo, en bienes y en servicios. ERPNext v16 no tiene un documento de donaciones, y una Payment Entry solo registra dinero, así que emitir desde ella dejaría fuera dos de los tres tipos que el MH pide.</p>
+<p><strong>D2. Contabilidad de la donación</strong> (decidida). El conector hace el asiento del efectivo, con la cuenta de cada forma de pago y una «Cuenta de ingresos por donaciones» elegida en el Emisor DTE; los bienes los registra la entidad y los enlaza a la línea (ver <a href="#cuentas">Contabilidad de la donación y cuentas</a>). Se descartaron solo enlazar (el contador seguiría haciendo cada asiento a mano) y contabilizar también los bienes (pediría artículo, categoría de activo o almacén en cada bien donado). El asiento completo de los bienes queda para una extensión del conector, cuando una entidad que lo use lo necesite.</p>
+<p><strong>D3. Pagos en un CDE mixto</strong> (decidida por la documentación del MH, 21/12/2026). Los pagos llevan solo el monto del efectivo. Fuente: el Anexo II pide pagos cuando la donación es en efectivo y nulos cuando es un bien o un servicio, así que los pagos describen solo el dinero recibido. Si un CDE trae efectivo y bienes, la parte en bienes no lleva pago. PMH-83 mostró que el MH no revisa la suma, así que la regla la hace cumplir el conector (DTE-CDE-03).</p>
+<p id="no-se-hace"><strong>No se hace.</strong> Lo que toca a un DTE se ve también en «Formato del MH», grupo «Lo que el conector no hace». Asiento y alta de los bienes donados (se enlazan, D2); donaciones anónimas; CDE en contingencia.</p>
+</main>
+</body>
+</html>

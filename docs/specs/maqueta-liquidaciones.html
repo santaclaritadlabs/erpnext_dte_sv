@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Representación gráfica del Comprobante de Liquidación</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-regular.woff2) format("woff2");font-weight:400}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-medium.woff2) format("woff2");font-weight:500}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-semibold.woff2) format("woff2");font-weight:600}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-500.woff2) format("woff2");font-weight:500 700}
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e3,#1b1c1e);--ink:light-dark(#1d1f22,#e8e6e1);--mut:light-dark(#5d6168,#a3a7ad);--acc:#2f3338}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600}
+h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
+.intro{max-width:72ch;color:var(--mut);margin:0 0 20px}
+.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl legend{float:left;margin-right:8px;font-weight:500;min-width:9em}
+.ctl label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:22px;cursor:pointer;background:light-dark(#fff,#26282b)}
+.ctl input{accent-color:var(--acc);width:18px;height:18px}
+.sw{width:14px;height:14px;border-radius:50%;display:inline-block}
+:focus-visible{outline:2px solid #0b62d6;outline-offset:2px}
+.scroll{overflow-x:auto;padding-bottom:12px}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0;max-width:72ch}
+.bw .paper,.bw .ticket{filter:grayscale(1) contrast(1.15)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}.nw{white-space:nowrap}.br{overflow-wrap:anywhere}.rc .full{grid-column:1/-1}.tot span:nth-child(even),.ticket .r>span:last-child{white-space:nowrap}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
+
+/* Hoja carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 1 mm = 3.78 px. 9.5 pt = 12.7 px */
+#carta{display:flex;flex-direction:column;gap:24px;--m:38px;--fs:1}
+.paper{width:816px;height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:var(--m);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(12.7px*var(--fs));line-height:1.3;display:flex;flex-direction:column;gap:8px}
+.paper .prueba{font-size:calc(17px*var(--fs));padding:5px}
+.pbody{flex:1;min-height:0;overflow:visible;display:flex;flex-direction:column;gap:8px}
+.top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 18px "IBM Plex Sans";letter-spacing:.5px}
+.eh b.n{font-size:calc(18px*var(--fs));line-height:1.15;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:0}
+.par{white-space:nowrap;margin-left:14px}.lbl2{color:#4d5259}
+.kv dt{color:#4d5259}.kv dd{margin:0}
+.dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
+.dte h2{margin:0;background:var(--acc);color:#fff;font-size:calc(12.7px*var(--fs));font-weight:600;padding:5px 10px;line-height:1.25}
+.dte h2 span{display:block;font-size:calc(16px*var(--fs));font-weight:700}
+.dte .in{padding:6px 10px;display:grid;gap:3px}
+.lbl{color:#4d5259;font-weight:500}
+.sec{border-top:1px solid #cfd2d6;padding-top:5px}
+.sec h3{margin:0 0 3px;font-size:calc(13.3px*var(--fs));font-weight:700;color:var(--acc)}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
+.rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
+.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#4d5259}
+.bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right;white-space:nowrap}
+.tot .tp{font-size:calc(17px*var(--fs));font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
+.letras{margin:5px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:3px}
+table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
+table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
+.qrrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px;color:#4d5259}
+.paper .qr{width:96px;height:96px}
+.sh{display:grid;grid-template-columns:1fr auto;gap:2px 16px;border:2px solid var(--acc);border-radius:9px;padding:6px 10px}
+.sh .n{font-weight:700;font-size:calc(14px*var(--fs))}
+.sigue{text-align:right;font-weight:600;color:#4d5259;min-height:1.3em}
+.foot{border-top:1px solid #cfd2d6;padding-top:5px;display:flex;justify-content:space-between;gap:16px;color:#4d5259}
+
+/* Ticket: papel de 80 mm (302 px); el ancho imprimible (72 mm por omisión) va centrado. 8 pt ≈ 10.7 px */
+.ticket{--w:272px;--fs:1;--qr:132px;--fin:38px;width:302px;margin:0 auto;background:#fff;color:#000;padding:14px calc((302px - var(--w))/2) var(--fin);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(11.5px*var(--fs));line-height:1.35}
+.ticket .prueba{font-size:calc(17px*var(--fs));padding:5px;margin:0 0 8px;line-height:1.2}
+.ticket .prueba.fin{margin:10px 0 0}
+.ticket .c{text-align:center}
+.ticket .logo{width:40px;height:40px;font-size:15px;margin:0 auto 4px;border-radius:8px}
+.ticket b.n{font-size:calc(15px*var(--fs));line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right;white-space:nowrap}
+.ticket .h{border:1.5px solid #000;text-align:center;font-weight:600;padding:4px 6px;margin:0 0 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:calc(14px*var(--fs))}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:calc(11px*var(--fs))}
+.ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:var(--qr);height:var(--qr);margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
+.ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
+.ticket .ih{font-weight:600}
+.ajustes select{min-height:44px;font:inherit;padding:0 10px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:8px;background:light-dark(#fff,#26282b);color:inherit}
+.ajustes .campo{display:inline-flex;flex-direction:column;gap:2px;margin:0 14px 8px 0;font-size:14px}
+.crit{max-width:900px}
+.crit li{margin-bottom:6px}
+@media(max-width:600px){.ctl legend{float:none;width:100%}}
+.paper .pbody{gap:16px}.paper .sec{padding-top:8px}.paper .sec h3{margin-bottom:6px}.cells .w2{grid-column:span 2}
+.cells{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 16px;margin:0}.cells>div{min-width:0}.cells dt{color:#4d5259;font-size:.92em}.cells dd{margin:0;overflow-wrap:anywhere}.cells .w2{grid-column:span 2}.cells .w3{grid-column:1/-1}
+.c3 .cells{grid-template-columns:repeat(3,1fr)}
+.dte .cells{grid-template-columns:1fr 1fr}
+.ticket .cells{display:block}
+.dte h2 span{font-size:calc(13.3px*var(--fs));font-weight:500}
+
+table.it th:nth-child(-n+4){text-align:left}
+.cells.c3g{grid-template-columns:repeat(3,1fr)}
+.paper{height:auto;min-height:1056px}
+.ticket .ir{display:flex;justify-content:space-between;gap:8px}.ticket .ir span:first-child{flex:none}.ticket .ir span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.corto{display:flex;justify-content:space-between;gap:12px;border-bottom:1.5px solid #16181b;padding-bottom:6px;font-size:.95em}.sigue{margin-top:auto;text-align:right;font-weight:600}.gt{margin:4px 0 2px;font-weight:600;font-size:.95em}.dnota{font-size:.92em;color:#4d5259}
+.paper .pbody{gap:10px}.paper .pbody>.sec .cells{grid-template-columns:repeat(4,1fr);gap:4px 14px}.paper .pbody>.sec .cells.c3g{grid-template-columns:repeat(5,1fr)}
+.paper .top .cells{gap:3px 12px;grid-template-columns:repeat(3,1fr)}.paper .top .cells .w2{grid-column:span 3}.paper .qr{width:80px;height:80px}.paper .tot{gap:0 12px}.paper{line-height:1.25}#carta{--fs:.93;--m:34px}.paper .dte .cells{gap:2px 10px}
+</style>
+</head>
+<body>
+<div class="band">
+<p class="intro"><a href="terceros-y-liquidaciones.html#entrega">← ESP-014 · Ventas por cuenta de terceros y liquidaciones</a></p>
+<h1>Representación gráfica del Comprobante de Liquidación</h1>
+<p class="intro">Maqueta aprobada: es la referencia para programar. Es el PDF que recibe el mandante con la liquidación del mes. Todos los datos son de ejemplo.</p>
+<div class="ctl">
+<fieldset id="casos"><legend>Ejemplo</legend></fieldset>
+<fieldset><legend>Impresión</legend><label for="bn"><input type="checkbox" id="bn"> Ver en blanco y negro</label></fieldset>
+</div>
+<p class="note" id="explica"></p>
+<div id="vista">
+<h2 class="vista">Carta</h2>
+<p class="note">Cuando el punto de venta del documento imprime en carta. Con más ítems de los que caben, sigue en otras hojas como la factura (ESP-007).</p>
+<div class="scroll"><div id="carta" aria-label="Representación gráfica en carta"></div></div>
+<h2 class="vista">Ticket de 80 mm</h2>
+<p class="note">Cuando el punto de venta imprime en ticket. Usa los ajustes de impresión de ese punto de venta.</p>
+<div class="scroll"><article class="ticket" id="ticket" aria-label="Representación gráfica en ticket de 80 mm"></article></div>
+<p class="note">El QR de la maqueta es un dibujo. El real lleva a la consulta pública del MH (<code>https://admin.factura.gob.sv/consultaPublica?ambiente=00|01&amp;codGen=…&amp;fechaEmi=…</code>), como en la factura.</p>
+</div>
+</div>
+<div class="band crit">
+<h2>Criterios de diseño</h2>
+<ul>
+<li>Los títulos de emisor y receptor usan primero el nombre de la sección en la Normativa y entre paréntesis el papel por el que se le conoce, cuando lo hay: el Anexo V nombra al exportador, al agente de retención, al comisionista y al donatario (sección 3), y al sujeto de retención, al mandante, al sujeto excluido y al donante (sección 4). El receptor de la FEXE va como «Receptor (cliente)»: la Normativa no le da otro nombre, y «importador» podría confundir, porque quien importa en destino puede no ser quien paga (por ejemplo en una venta triangular o con Incoterm DDP).</li>
+<li>Cada lista del documento (documentos relacionados, otros documentos asociados) muestra una línea por elemento, nunca concatenados, y un guion si está vacía. En carta es una tabla; en ticket, un renglón por elemento. Una sección sin datos se reduce a su título con un guion («Venta por cuenta de terceros: —»), para dejar espacio. En la FEXE, el transporte va en su propia sección, «Detalles de transporte», debajo del receptor, y solo aparece cuando la factura tiene transporte; sus campos conservan los nombres del Anexo II (NCT 11.3), aunque en el JSON viajan como un elemento de otros documentos asociados. La NCT 11.3.1 permite mostrar los datos en cualquier posición mientras correspondan con el DTE. «Otros documentos asociados» queda como una tabla de los documentos del emisor y del receptor.</li>
+<li>Usa el diseño de la representación gráfica de la factura (<a href="maqueta-representacion-grafica.html">maqueta de ESP-007</a>): la misma letra, el color de acento del Emisor DTE, carta o ticket según el punto de venta, leyenda de prueba en el ambiente de pruebas y lectura igual en blanco y negro.</li>
+<li>Los nombres de campo y su orden siguen la representación sugerida del Manual Funcional para este tipo. Se muestran los campos que la columna «Representación gráfica» del Anexo II (o del Anexo III para el Evento de Retorno) marca A, con guion si el JSON trae null; los marcados B, solo cuando el JSON trae el dato. De los catálogos se imprime solo el nombre: el Anexo marca C (opcional) los códigos de catálogo, como el del tributo, la actividad económica o la unidad de medida. NIT, NRC, código de generación, número de control y código del establecimiento sí se imprimen porque identifican al documento o a la persona.</li>
+<li>No se agrega texto que no venga del JSON o de su sello (NCT 11.3.1). Los montos salen del JSON tal como se firmó.</li>
+<li>Los encabezados dicen «Emisor (comisionista)» y «Receptor (mandante)»: primero el nombre de la sección en la Normativa y entre paréntesis el papel que el Anexo V le da en el CLE (secciones 3 y 4).</li><li>Cada renglón muestra el resumen de un DTE, no sus ítems (MF XVII, regla 3). Los montos negativos (nota de crédito, DTE invalidado) se muestran con signo menos.</li><li>Las facturas por cuenta de un mandante muestran el bloque «Venta por cuenta de terceros» con su NIT y nombre; ese cambio va en las maquetas de la factura y del crédito fiscal.</li><li>El Documento Contable de Liquidación (DCLE) no tiene maqueta porque no se construye por ahora (ESP-014, D5).</li>
+</ul>
+</div>
+<script>
+{
+const M=[{"nom": "Liquidación de enero al mandante", "exp": "El ejemplo de ESP-014: la librería liquida a la editorial las ventas de enero hechas por su cuenta. Cada renglón es el resumen de un DTE; la nota de crédito va en negativo (PMH-73). Emitido el 29/01/2027, dentro del mes (PMH-76). Emitido en carta.", "prueba": false, "sup": "Documento Tributario Electrónico", "titulo": "Comprobante de Liquidación", "ver": 2, "em": {"n": "Librería El Faro", "ini": "EF", "h": "Emisor (comisionista)", "f": [["Nombre", "Librería El Faro, S.A. de C.V.", "w2"], ["NIT", "06143003031033"], ["NRC", "6789012"], ["Actividad económica", "Venta al por menor de libros", "w2"], ["Dirección", "San Salvador, San Salvador Centro, San Salvador. Paseo General Escalón 3800", "w2"], ["Teléfono", "2263-0100"], ["Correo electrónico", "facturacion@example.com"]]}, "id": {"cg": "DC0C5133-1B88-4013-8AA6-D726999EF460", "nc": "DTE-08-M001P001-000000000000003", "sello": "2027A9B8C7D6E5F4031221304F5E6D7C8B9A0F1E", "fecha": "29/01/2027 17:30:12", "modelo": "Modelo de facturación previo", "trans": "Transmisión normal"}, "secs": [{"h": "Receptor (mandante)", "f": [["Nombre", "Editorial Cuscatlán, S.A. de C.V.", "w2"], ["Tipo de documento de identificación", "NIT"], ["Número de documento de identificación", "06141212121012"], ["NRC", "7890123"], ["Actividad económica", "Edición de libros", "w2"], ["Dirección", "San Salvador, San Salvador Centro, San Salvador. Calle Arce 1010", "w2"], ["Teléfono", "2222-0100"], ["Correo electrónico", "liquidaciones@example.com"], ["Nombre comercial", null]]}], "items": {"cols": ["N°", "Tipo de documento relacionado", "Tipo de generación", "N° de documento relacionado", "Fecha", "Ventas no sujetas", "Ventas exentas", "Ventas gravadas", "Exportaciones"], "rows": [["1", "Factura", "Electrónico", "<span class=\"mono\">531DBA90…3764BB2738C5</span>", "12/01/2027", "0.00", "0.00", "88.50", "0.00"], ["2", "Comprobante de crédito fiscal", "Electrónico", "<span class=\"mono\">8512548F…7B68A41E8A84</span>", "18/01/2027", "0.00", "0.00", "250.00", "0.00"], ["3", "Nota de crédito", "Electrónico", "<span class=\"mono\">8A36F111…8CFA95117CDD</span>", "22/01/2027", "0.00", "0.00", "-25.00", "0.00"]]}, "extra": [["Condición de la operación", "A crédito"], ["Observaciones", null]], "tot": [["Total de operaciones no sujetas", "0.00"], ["Total de operaciones exentas", "0.00"], ["Total de operaciones gravadas", "313.50"], ["Total de operaciones de exportación", "0.00"], ["Suma de operaciones", "313.50"], ["Impuesto al Valor Agregado 13 %", "40.76"], ["Monto total de la operación", "354.26"], ["IVA percibido", "0.00"], ["Total", "354.26", true]], "letras": "TRESCIENTOS CINCUENTA Y CUATRO 26/100 USD"}, {"nom": "Liquidación con un DTE invalidado, ambiente de pruebas", "exp": "En marzo se invalidó una factura de enero ya liquidada: aparece en negativo en el CLE de marzo, junto a las ventas del mes, con la observación «DOCUMENTO INVALIDADO» (PMH-75, D6). Emitido en ticket, en ambiente de pruebas.", "prueba": true, "sup": "Documento Tributario Electrónico", "titulo": "Comprobante de Liquidación", "ver": 2, "em": {"n": "Librería El Faro", "ini": "EF", "h": "Emisor (comisionista)", "f": [["Nombre", "Librería El Faro, S.A. de C.V.", "w2"], ["NIT", "06143003031033"], ["NRC", "6789012"], ["Actividad económica", "Venta al por menor de libros", "w2"], ["Dirección", "San Salvador, San Salvador Centro, San Salvador. Paseo General Escalón 3800", "w2"], ["Teléfono", "2263-0100"], ["Correo electrónico", "facturacion@example.com"]]}, "id": {"cg": "72B5EE45-6A75-4F26-9E9D-A11842EC7E84", "nc": "DTE-08-M001P001-000000000000005", "sello": "20271F2E3D4C5B6A7988A7B6C5D4E3F201928374", "fecha": "30/03/2027 17:05:41", "modelo": "Modelo de facturación previo", "trans": "Transmisión normal"}, "secs": [{"h": "Receptor (mandante)", "f": [["Nombre", "Editorial Cuscatlán, S.A. de C.V.", "w2"], ["Tipo de documento de identificación", "NIT"], ["Número de documento de identificación", "06141212121012"], ["NRC", "7890123"], ["Actividad económica", "Edición de libros", "w2"], ["Dirección", "San Salvador, San Salvador Centro, San Salvador. Calle Arce 1010", "w2"], ["Teléfono", "2222-0100"], ["Correo electrónico", "liquidaciones@example.com"], ["Nombre comercial", null]]}], "items": {"cols": ["N°", "Tipo de documento relacionado", "Tipo de generación", "N° de documento relacionado", "Fecha", "Ventas no sujetas", "Ventas exentas", "Ventas gravadas", "Exportaciones", "Observaciones"], "rows": [["1", "Factura", "Electrónico", "<span class=\"mono\">4A1B2C3D…9E8F7A6B5C4D</span>", "10/03/2027", "0.00", "0.00", "120.00", "0.00", null], ["2", "Factura", "Electrónico", "<span class=\"mono\">531DBA90…3764BB2738C5</span>", "12/01/2027", "0.00", "0.00", "-88.50", "0.00", "DOCUMENTO INVALIDADO"]]}, "extra": [["Condición de la operación", "A crédito"], ["Observaciones", null]], "tot": [["Total de operaciones no sujetas", "0.00"], ["Total de operaciones exentas", "0.00"], ["Total de operaciones gravadas", "31.50"], ["Total de operaciones de exportación", "0.00"], ["Suma de operaciones", "31.50"], ["Impuesto al Valor Agregado 13 %", "4.10"], ["Monto total de la operación", "35.60"], ["IVA percibido", "0.00"], ["Total", "35.60", true]], "letras": "TREINTA Y CINCO 60/100 USD"}];
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+let q="";const fin=(x,y)=>{q+=`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`};
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const inF=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inF&&rnd()>.52)q+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+fin(0,0);fin(18,0);fin(0,18);
+const QR='<svg class="qr" viewBox="-4 -4 33 33" shape-rendering="crispEdges" role="img" aria-label="Código QR de consulta pública"><rect x="-4" y="-4" width="33" height="33" fill="#fff"/>'+q+'</svg>';
+const LEY="DOCUMENTO DE PRUEBA, SIN VALOR LEGAL";
+const ley=c=>c.prueba?`<div class="prueba">${LEY}</div>`:"";
+const val=v=>v===null||v===undefined||v===""?"—":v;
+const cells=(f,cls)=>`<dl class="cells ${cls||""}">${f.map(([a,b,w])=>`<div class="${w||""}"><dt>${a}</dt><dd>${val(b)}</dd></div>`).join("")}</dl>`;
+const ident=c=>[["Código de generación",`<span class="mono">${c.id.cg}</span>`,"w2"],["Número de control",c.id.nc?`<span class="mono">${c.id.nc}</span>`:null,"w2"],["Sello de recepción",`<span class="mono"><b>${c.id.sello}</b></span>`,"w2"],["Modelo de facturación",c.id.modelo],["Tipo de transmisión",c.id.trans],[c.id.lfecha||"Fecha y hora de generación",c.id.fecha,"w2"]].filter(x=>x[0]!=="Número de control"||c.id.nc);
+const tabla=c=>{const t=c.items;return `<table class="it"><thead><tr>${t.cols.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(v=>`<td>${val(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`};
+const lista=t=>t.rows.length?`<table class="it"><thead><tr>${t.cols.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(v=>`<td>${val(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="vacia">—</p>`;
+const totales=c=>`<div class="tot">${c.tot.map(([a,b,f])=>`<span class="${f?"tp":""}">${a}</span><span class="${f?"tp":""} tn">${b}</span>`).join("")}</div>`;
+function carta(c){
+ const grupos=g=>g.filter(x=>x.rows.length).map(x=>`${x.t?`<p class="gt">${x.t}</p>`:""}${lista(x)}`).join("");
+ const vacio=s=>s.f&&!s.grupos&&!s.lista&&s.f.every(x=>x[1]===null||x[1]===undefined||x[1]==="");
+ const secs=c.secs.map(s=>vacio(s)?`<section class="sec"><h3>${s.h}: <span class="vacia">—</span></h3></section>`:s.grupos?(s.grupos.some(x=>x.rows.length)?`<section class="sec"><h3>${s.h}</h3>${grupos(s.grupos)}</section>`:`<section class="sec"><h3>${s.h}: <span class="vacia">—</span></h3></section>`):s.lista&&!s.lista.rows.length?`<section class="sec"><h3>${s.h}: <span class="vacia">—</span></h3></section>`:`<section class="sec"><h3>${s.h}</h3>${s.nota?`<p class="dnota">${s.nota}</p>`:""}${s.lista?lista(s.lista):cells(s.f,s.cls)}</section>`).join("");
+ const post=(c.post||[]).map(s=>`<section class="sec"><h3>${s.h}</h3>${cells(s.f,s.cls)}</section>`).join("");
+ const P=c.paginas||[c.items.rows.length],M=P.length;let k=0;
+ const tab=rows=>tabla({items:{cols:c.items.cols,rows}});
+ const corto=`<div class="corto"><div><b>${c.em.n}</b> · NIT ${c.em.f.find(x=>x[0]==="NIT"||x[0]==="Número de documento de identificación")[1]}</div><div>${c.titulo} · Código de generación <span class="mono">${c.id.cg}</span> · Número de control <span class="mono">${c.id.nc}</span></div></div>`;
+ const pags=P.map((n,p)=>{const rows=c.items.rows.slice(k,k+n);k+=n;const ult=p===M-1;
+  const cab=p===0?`<div class="top"><div><div class="eh"><div class="logo">${c.em.ini}</div><b class="n">${c.em.n}</b></div>
+  <section class="sec"><h3>${c.em.h}</h3>${cells(c.em.f)}</section></div>
+  <section class="dte" aria-label="Identificación del documento"><h2>${c.sup}<span>${c.titulo} · Versión ${c.ver}</span></h2><div class="in">${cells(ident(c))}</div></section></div>
+ ${secs}`:corto;
+  const fin=ult?`<div class="bot"><section class="sec"><h3>Resumen</h3>${cells(c.extra||[])}<p class="letras">Valor en letras: ${c.letras}</p></section><section class="sec">${totales(c)}</section></div>
+ ${post}
+ <div class="qrrow">${QR}<span>Consulte este documento en admin.factura.gob.sv con el código QR, o con el código de generación y la fecha de generación.</span></div>`:`<p class="sigue">Continúa en la página ${p+2}</p>`;
+  return `<article class="paper" aria-label="Página ${p+1} de ${M}">${ley(c)}<div class="pbody">${cab}
+ <section class="sec"><h3>${c.items.h||"Cuerpo del documento"}</h3>${tab(rows)}</section>
+ ${fin}
+ </div><div class="foot"><span>${c.em.n} · ${c.id.cg}</span><span>Página ${p+1} de ${M}</span></div></article>`});
+ document.getElementById("carta").innerHTML=pags.join("");
+}
+function ticket(c){
+ const v=(a,b)=>`<div><span class="l">${a}:</span> ${val(b)}</div>`,L=f=>f.map(([a,b])=>v(a,b)).join("");
+ const it=c.items.rows.map(r=>`<div class="ti">${c.items.cols.map((h,i)=>r[i]===null||r[i]===undefined||r[i]===""?"":`<div class="ir"><span class="l">${h}</span><span>${r[i]}</span></div>`).join("")}</div>`).join("");
+ const LL=t=>t.rows.length?t.rows.map(r=>`<div>${r.filter(x=>x!==null&&x!==undefined&&x!=="").join(" · ")}</div>`).join(""):"<div>—</div>";
+ const GG=g=>g.some(x=>x.rows.length)?g.filter(x=>x.rows.length).map(x=>`${x.t?`<div class="l">${x.t}</div>`:""}${LL(x)}`).join(""):"<div>—</div>";
+ const vt=s=>s.f&&!s.grupos&&!s.lista&&s.f.every(x=>x[1]===null||x[1]===undefined||x[1]==="");
+ const secs=c.secs.map(s=>vt(s)?`<hr><div class="st">${s.h}: —</div>`:`<hr><div class="st">${s.h}</div>${s.grupos?GG(s.grupos):s.lista?LL(s.lista):L(s.f)}`).join("");
+ const post=(c.post||[]).map(s=>`<hr><div class="st">${s.h}</div>${L(s.f)}`).join("");
+ return ley(c)+`<div class="c"><div class="logo">${c.em.ini}</div><b class="n">${c.em.n}</b></div>
+ <div class="st">${c.em.h}</div>${L(c.em.f)}
+ <hr><div class="h">${c.sup}<b>${c.titulo} · Versión ${c.ver}</b></div>
+ ${ident(c).map(([a,b])=>v(a,b)).join("")}
+ ${secs}<hr><div class="st">${c.items.h||"Cuerpo del documento"}</div>${it}
+ <hr><div class="st">Resumen</div>${L(c.extra||[])}${c.tot.map(([a,b,f])=>`<div class="r ${f?"t":""}"><span>${a}</span><span>${b}</span></div>`).join("")}
+ <div>Valor en letras: ${c.letras}</div>${post}
+ ${QR}<div class="c">Consulte este documento en admin.factura.gob.sv</div>`+(c.prueba?`<div class="prueba fin">${LEY}</div>`:"");
+}
+const fsC=document.getElementById("casos");
+fsC.insertAdjacentHTML("beforeend",M.map((c,i)=>`<label for="c${i}"><input type="radio" name="caso" id="c${i}" value="${i}" ${i?"":"checked"}>${c.nom}</label>`).join(""));
+const pinta=i=>{const c=M[i];carta(c);document.getElementById("ticket").innerHTML=ticket(c);document.getElementById("explica").textContent=c.exp};
+fsC.addEventListener("change",e=>pinta(+e.target.value));
+document.getElementById("bn").addEventListener("change",e=>document.getElementById("vista").classList.toggle("bw",e.target.checked));
+pinta(0);
+}
+</script>
+</body>
+</html>
