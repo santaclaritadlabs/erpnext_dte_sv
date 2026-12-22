@@ -458,21 +458,60 @@ def test_el_dte_invalidado_no_tiene_acciones():
 	assert acciones.del_dte(estados.INVALIDADO, es_administrador=True) == []
 
 
+DESCARTADA = {
+	"factura": "A",
+	"estado": estados.PROCESADO,
+	"reemplazo": "B",
+	"reemplazo_validado": True,
+	"estado_reemplazo": estados.PROCESADO,
+	"en_cierre": True,
+	"caja_abierta": False,
+	"vencida": False,
+}
+
+
 def test_descartada_con_el_reemplazo_dentro_del_cierre():
 	quedan = (
-		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Quedan dos DTE por la misma "
-		"venta: A, que ningún cierre de caja tomó, y B, que está en el cierre. "
+		"Quedan dos DTE por la misma venta: A, que ningún cierre de caja tomó, y B, que está en el cierre. "
 	)
-	assert ri.msg_inv_10("NUM", "causa", factura="A") == (
-		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Si hace falta, pide otra "
-		"invalidación."
-	)
-	assert ri.msg_inv_10("NUM", "causa", factura="A", reemplazo_en_cierre="B") == quedan + (
+	assert ri.que_hacer_si_se_descarta(DESCARTADA) == quedan + (
 		"Pide de nuevo la invalidación de A y elige B como reemplazo. Si no se puede, invalida B con el motivo 1 y A como "
 		"reemplazo; el conector rehace el cierre con A."
 	)
-	assert ri.msg_inv_10("NUM", "causa", factura="A", reemplazo_en_cierre="B", vencida=True) == quedan + (
+	assert ri.que_hacer_si_se_descarta({**DESCARTADA, "vencida": True}) == quedan + (
 		"Como A ya no se puede invalidar, invalida B con el motivo 1 y A como reemplazo; el conector rehace el cierre con A."
+	)
+
+
+def test_descartada_con_la_caja_abierta():
+	abierta = {**DESCARTADA, "en_cierre": False, "caja_abierta": True}
+	quedan = "Quedan dos DTE por la misma venta: A y B. El cierre de la caja contará las dos. "
+	assert ri.que_hacer_si_se_descarta(abierta) == quedan + (
+		"Pide de nuevo la invalidación de A antes de cerrar la caja y elige B como reemplazo. Si no se puede, invalida B con "
+		"el motivo 1 y A como reemplazo."
+	)
+	assert ri.que_hacer_si_se_descarta({**abierta, "vencida": True}) == quedan + (
+		"Como A ya no se puede invalidar, invalida B con el motivo 1 y A como reemplazo antes de cerrar la caja."
+	)
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{"en_cierre": False},
+		{"reemplazo_validado": False},
+		{"estado_reemplazo": None},
+		{"estado_reemplazo": estados.RECHAZADO},
+		{"estado_reemplazo": estados.DESCARTADO},
+		{"estado": estados.RECHAZADO},
+		{"estado": estados.INVALIDADO},
+	],
+)
+def test_descartada_sin_dos_dte_por_la_venta(cambio):
+	assert ri.que_hacer_si_se_descarta({**DESCARTADA, **cambio}) == ri.PIDE_OTRA
+	assert ri.msg_inv_10("NUM", "causa") == (
+		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Si hace falta, pide otra "
+		"invalidación."
 	)
 
 

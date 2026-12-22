@@ -114,9 +114,9 @@ def msg_caja_07(venta, fecha_venta, fecha_dte):
 def fuera_del_cierre(v):
 	"""Si el cierre deja fuera una venta que se está reemplazando: su dinero ya lo cuenta el reemplazo. v: evento (estado de
 	su invalidación), motivo, reemplazo_validado y estado_reemplazo (de su DTE). El reemplazo está en el mismo cierre. Con
-	el evento Procesado, falta solo que ERPNext la cancele."""
+	el evento Procesado, falta solo que ERPNext la cancele; con el evento Rechazado, que se corrija y se envíe de nuevo."""
 	return bool(
-		v["evento"] in (PENDIENTE, TRANSMITIENDO, PROCESADO)
+		v["evento"] in (PENDIENTE, TRANSMITIENDO, RECHAZADO, PROCESADO)
 		and v["motivo"] in CON_REEMPLAZO
 		and v["reemplazo_validado"]
 		and v["estado_reemplazo"] in (PROCESADO, TRANSMITIENDO, CONTINGENCIA)

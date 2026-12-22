@@ -324,7 +324,7 @@ def _sin_confirmar():
 
 def _rehacer(anterior):
 	"""El cierre nuevo lleva la fecha, el fondo y lo contado del anterior."""
-	# shortcut: si otra venta del turno está a medio reemplazar, el cierre no se rehace y la invalidación espera a que esa
+	# Si otra venta del turno está a medio reemplazar, el cierre no se rehace y la invalidación espera a que esa
 	# termine.
 	nuevo = make_closing_entry_from_opening(frappe.get_doc(turnos.APERTURA, anterior.pos_opening_entry))
 	for campo in ("period_end_date", "posting_date", "posting_time"):

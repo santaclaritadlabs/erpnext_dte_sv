@@ -255,6 +255,28 @@ class CasosDeCaja:
 		self.assertEqual(frappe.db.get_value("POS Opening Entry", self.turno.name, "status"), "Closed")
 		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (0, 17.7))
 
+	def test_con_la_invalidacion_rechazada_el_cierre_tambien_deja_fuera_la_original(self):
+		a = self.sellar(self.vender())
+		evento, b = self.pedir(a)
+		self.sellar(self.validar(b))
+		frappe.db.set_value("DTE", evento, "estado", "Rechazado")
+		self.assertEqual(self.ventas_del(self.cerrar(self.turno)), {b.name})
+
+	def test_descartada_con_la_caja_abierta_se_invalida_el_reemplazo(self):
+		a = self.sellar(self.vender())
+		evento, b = self.pedir(a)
+		self.sellar(self.validar(b))
+		frappe.clear_messages()
+		invalidacion.descartar(evento)
+		frappe.db.commit()
+		self.assertIn(f"{a.name} y {b.name}. El cierre de la caja contará las dos", str(frappe.message_log))
+		evento, _ = self.pedir(b, reemplazo_modo="elegir", reemplazo=a.name)
+		self.assertEqual(self.transmitir(evento), "Procesado", self.situacion)
+		self.assertEqual(frappe.db.get_value(b.doctype, b.name, "docstatus"), 2)
+		cierre = self.cerrar(self.turno)
+		self.assertEqual((self.ventas_del(cierre), self.efectivo(cierre)), ({a.name}, 20))
+		self.assertEqual((get_stock_balance(self.articulo, ALMACEN), self.ingreso()), (0, 17.7))
+
 	def test_con_otro_turno_abierto_la_invalidacion_del_reemplazo_espera(self):
 		_a, b, _ = self.descartada()
 		self.abrir()

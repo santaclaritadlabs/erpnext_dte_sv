@@ -192,23 +192,46 @@ def descartar_evento(ev, causa):
 		detalle={"causa": causa or "la descartó una persona"},
 		usuario="Conector" if causa else None,
 	)
+	a = leer_dte(ev.dte_invalidado)
+	que_hacer = _que_hacer(ev, a)
 	if causa:
-		a = leer_dte(ev.dte_invalidado)
-		en_el_cierre = ev.factura_reemplazo and turnos.cierre_de(ev.reemplazo_tipo, ev.factura_reemplazo)
-		sobra = (
-			ev.factura_reemplazo
-			if en_el_cierre and not turnos.en_cierre(a.documento_tipo, a.documento)
-			else None
-		)
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores()),
 			f"[DTE-INV-10] Invalidación {ev.name} descartada",
-			ri.msg_inv_10(
-				a.numero_control, causa, factura=a.documento, reemplazo_en_cierre=sobra, vencida=_vencio(a)
-			),
+			ri.msg_inv_10(a.numero_control, causa, que_hacer),
 			DT,
 			ev.name,
 		)
+	elif que_hacer != ri.PIDE_OTRA:
+		datos.aviso(que_hacer)
+
+
+def _que_hacer(ev, a):
+	b = (
+		frappe.db.get_value(
+			ev.reemplazo_tipo, ev.factura_reemplazo, ["name", "docstatus", "dte"], as_dict=True
+		)
+		if ev.factura_reemplazo
+		else None
+	)
+	if not b:
+		return ri.PIDE_OTRA
+	original = frappe.get_doc(a.documento_tipo, a.documento)
+	return ri.que_hacer_si_se_descarta(
+		{
+			"factura": original.name,
+			"estado": a.estado,
+			"reemplazo": b.name,
+			"reemplazo_validado": b.docstatus == 1,
+			"estado_reemplazo": b.dte and frappe.db.get_value(DT, b.dte, "estado"),
+			"en_cierre": bool(
+				turnos.cierre_de(ev.reemplazo_tipo, b.name)
+				and not turnos.en_cierre(a.documento_tipo, a.documento)
+			),
+			"caja_abierta": bool(turnos.es_de_caja(original) and turnos.del_documento(original)),
+			"vencida": _vencio(a),
+		}
+	)
 
 
 def _espera_del_reemplazo(ev):

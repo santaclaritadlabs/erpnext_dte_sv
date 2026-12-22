@@ -153,6 +153,7 @@ REEMPLAZADA = {
 	[
 		{},
 		{"evento": estados.TRANSMITIENDO, "motivo": 3},
+		{"evento": estados.RECHAZADO},  # se corrige y se envía de nuevo
 		{"evento": estados.PROCESADO},  # sellada: falta que ERPNext la cancele
 		{"estado_reemplazo": estados.TRANSMITIENDO},
 		{"estado_reemplazo": estados.CONTINGENCIA},
@@ -166,7 +167,6 @@ def test_la_reemplazada_queda_fuera_del_cierre(cambio):
 	"cambio",
 	[
 		{"evento": estados.DESCARTADO},
-		{"evento": estados.RECHAZADO},
 		{"motivo": 2},
 		{"reemplazo_validado": False},
 		{"estado_reemplazo": None},
