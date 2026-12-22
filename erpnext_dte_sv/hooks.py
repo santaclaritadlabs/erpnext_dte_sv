@@ -1,3 +1,4 @@
+from erpnext_dte_sv.reglas import configuracion
 from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 
 app_name = "erpnext_dte_sv"
@@ -16,16 +17,14 @@ after_migrate = "erpnext_dte_sv.install.after_migrate"
 before_uninstall = "erpnext_dte_sv.install.before_uninstall"
 
 doctype_js = {
-	"Sales Invoice": [
-		"public/js/dte_acciones.js",
-		"public/js/invalidacion.js",
-		"public/js/documento_de_origen.js",
-	],
-	"POS Invoice": [
-		"public/js/dte_acciones.js",
-		"public/js/invalidacion.js",
-		"public/js/documento_de_origen.js",
-	],
+	**{
+		doctype: [
+			"public/js/dte_acciones.js",
+			"public/js/invalidacion.js",
+			"public/js/documento_de_origen.js",
+		]
+		for doctype in configuracion.DOCTYPES_DE_ORIGEN
+	},
 	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
@@ -33,7 +32,7 @@ doctype_js = {
 	"Customer": "public/js/cliente.js",
 }
 
-FACTURA = {
+DOCUMENTO_DE_ORIGEN = {
 	"validate": "erpnext_dte_sv.eventos.validar_documento",
 	"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
 	"on_submit": "erpnext_dte_sv.eventos.al_validar_documento",
@@ -57,8 +56,7 @@ doc_events = {
 	"Item": {"validate": "erpnext_dte_sv.eventos.proponer_tipo_de_item"},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
-	"Sales Invoice": FACTURA,
-	"POS Invoice": FACTURA,
+	**dict.fromkeys(configuracion.DOCTYPES_DE_ORIGEN, DOCUMENTO_DE_ORIGEN),
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.emision.revisar_cierre_de_caja"},
 	"Emisor DTE": CONFIGURACION,
 	"Establecimiento DTE": CONFIGURACION,

@@ -21,6 +21,7 @@ from erpnext_dte_sv.registro import (
 )
 from erpnext_dte_sv.reglas import acciones
 from erpnext_dte_sv.reglas import invalidacion as ri
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
 
 RESPONSABLES = "Responsable de Invalidacion DTE"
@@ -149,7 +150,7 @@ def _datos_reemplazo(a, factura):
 	b = frappe.db.get_value(
 		a.documento_tipo,
 		factura,
-		["name", "company", "docstatus", "is_return", "dte", "dte_reemplaza_a", "customer"],
+		["name", "company", "docstatus", "is_return", "dte", "dte_reemplaza_a"],
 		as_dict=True,
 	)
 	if not b:
@@ -187,16 +188,17 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 	if por_que_no(nombre, frappe.session.user, ensayar=False):
 		frappe.throw(ri.msg_inv_01(ri.NO_PUEDES))
 	a = envio.leer_dte(nombre)
+	contraparte = CONTRAPARTE[a.documento_tipo]
 	filtros = {"company": a.empresa, "docstatus": 1, "is_return": 0, "name": ["!=", a.documento]}
 	if not cint(otros_clientes):
-		filtros["customer"] = frappe.db.get_value(a.documento_tipo, a.documento, "customer")
+		filtros[contraparte] = datos.codigo_de_contraparte(a)
 	salida = []
 	# shortcut: revisa las 200 facturas más recientes y ofrece hasta 50; sin búsqueda por texto. Agregarla si un
 	# emisor necesita reemplazar con una factura más antigua.
 	for f in frappe.get_all(
 		a.documento_tipo,
 		filters={**filtros, "dte": ["is", "set"], "dte_reemplaza_a": ["is", "not set"]},
-		fields=["name", "customer_name", "posting_date", "grand_total", "dte"],
+		fields=["name", f"{contraparte}_name as nombre", "posting_date", "grand_total", "dte"],
 		order_by="posting_date desc, creation desc",
 		limit=200,
 	):
@@ -205,9 +207,9 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 			salida.append(
 				{
 					"value": f.name,
-					"label": f"{f.name} · {f.customer_name} · {getdate(f.posting_date):%d/%m/%Y} · "
+					"label": f"{f.name} · {f.nombre} · {getdate(f.posting_date):%d/%m/%Y} · "
 					f"${f.grand_total:,.2f} · {b['estado']}",
-					"cliente": f.customer_name,
+					"cliente": f.nombre,
 					"fecha": f.posting_date,
 					"total": f.grand_total,
 				}

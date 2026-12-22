@@ -19,6 +19,7 @@ from erpnext_dte_sv import (
 	retencion,
 	verificacion,
 )
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import fe
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
@@ -80,7 +81,7 @@ class TestPuntaAPunta(PruebaFactura):
 
 	def test_el_dte_se_firma_con_la_copia_tomada_al_validar(self):
 		si = self.validada()
-		copia = fe.leer(frappe.db.get_value("DTE", si.dte, "documento_validado"))
+		copia = rd.leer(frappe.db.get_value("DTE", si.dte, "documento_validado"))
 		# Cambios en la empresa, el cliente y el artículo después de validar no llegan al DTE.
 		nombre = frappe.db.get_value("Company", EMPRESA, "company_name")
 		tipo = frappe.db.get_value("Item", si.items[0].item_code, "dte_tipo_item")
@@ -99,7 +100,7 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(dte.estado, "Procesado")
 		firmado = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
 		for parte in ("emisor", "receptor", "cuerpoDocumento", "resumen"):
-			self.assertEqual(fe.compacto(firmado[parte]), fe.compacto(copia[parte]))
+			self.assertEqual(rd.compacto(firmado[parte]), rd.compacto(copia[parte]))
 		self.assertEqual(firmado["identificacion"]["numeroControl"], dte.numero_control)
 		self.assertTrue(
 			frappe.get_all(
@@ -395,7 +396,7 @@ class TestAlValidar(PruebaFactura):
 			si.insert()
 			fila = [t for t in si.taxes if t.description == retencion.ROTULO_RETENCION]
 			self.assertEqual(len(fila), 1)
-			self.assertEqual(fe.r(fe.Decimal(str(fila[0].tax_amount))), fe.Decimal("-1.00"))
+			self.assertEqual(rd.r(rd.Decimal(str(fila[0].tax_amount))), rd.Decimal("-1.00"))
 			self.assertEqual(si.grand_total, 112)
 		finally:
 			frappe.db.set_value("Customer", "_Test Customer", "dte_agente_retencion", 0)
@@ -614,8 +615,8 @@ class TestPreciosSinIva(PruebaFactura):
 				si.contact_email = "cliente@example.com"
 				si.insert()
 				si.submit()  # la revisión de cuadre corre al validar
-				documento = fe.leer(frappe.db.get_value("DTE", {"documento": si.name}, "documento_validado"))
-				self.assertEqual(documento["resumen"]["totalPagar"], fe.Decimal(str(si.grand_total)))
+				documento = rd.leer(frappe.db.get_value("DTE", {"documento": si.name}, "documento_validado"))
+				self.assertEqual(documento["resumen"]["totalPagar"], rd.Decimal(str(si.grand_total)))
 				self.assertEqual(len(documento["cuerpoDocumento"]), lineas)
 				frappe.db.rollback()
 

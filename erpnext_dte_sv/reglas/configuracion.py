@@ -17,9 +17,16 @@ PLURALES = {
 	"15": "comprobantes de donación",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
-# De qué documento de ERPNext sale cada tipo (RF-175). La factura de punto de venta solo existe si POS Settings
-# guarda así las ventas de caja. Crece con cada entrega; «Formato del MH» la muestra desde aquí.
-ORIGENES = {FACTURA: ("Sales Invoice", "POS Invoice")}
+VENTA = "venta"
+# De qué documento de ERPNext, y en qué condición, sale cada tipo de DTE (RF-175). La factura de punto de venta solo
+# existe si POS Settings guarda así las ventas de caja. De aquí salen los hooks, los campos y «Formato del MH».
+ORIGENES = (
+	("Sales Invoice", VENTA, FACTURA),
+	("POS Invoice", VENTA, FACTURA),
+)
+DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
+# El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
+CONTRAPARTE = {"Sales Invoice": "customer", "POS Invoice": "customer"}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -108,8 +115,16 @@ def error_empresa_no_emite(empresa, tipo, tipos_del_emisor):
 	return f"La empresa {empresa} no emite {plural(tipo)}."
 
 
-def sale_de(tipo, doctype):
-	return doctype in ORIGENES.get(tipo, ())
+def sale_de(tipo, doctype, condicion):
+	return (doctype, condicion, tipo) in ORIGENES
+
+
+def documentos_por_tipo():
+	"""{tipo de DTE: [los documentos de ERPNext de los que sale]}, para «Formato del MH»."""
+	salida = {}
+	for doctype, _, tipo in ORIGENES:
+		salida.setdefault(tipo, []).append(documento(doctype))
+	return salida
 
 
 def tipos_del_punto_de_venta(del_emisor, del_punto_de_venta):
