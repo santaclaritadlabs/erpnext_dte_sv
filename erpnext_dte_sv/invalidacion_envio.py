@@ -97,6 +97,7 @@ def leer_dte(nombre):
 			"contingencia",
 			"correo_receptor",
 			"retornar_hasta",
+			"espera_a",
 		],
 		as_dict=True,
 	)

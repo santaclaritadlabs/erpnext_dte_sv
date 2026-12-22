@@ -273,11 +273,21 @@ def test_documento_con_dos_dte():
 		"DTE-INV-03: El plazo para invalidar la NCE DTE-05-1 venció el 12/02/2027. Sin invalidar ese DTE, la devolución no se "
 		"puede cancelar: consulta con tu contador."
 	)
-	assert ri.aviso_otro_vigente("14", "07", "DTE-07-1") == (
-		"Esta compra tiene otro DTE vigente: CRE DTE-07-1. Para cancelar la compra, invalida también ese DTE."
+	assert ri.aviso_otro_vigente("14", "07", "DTE-07-1", hasta) == (
+		"Esta compra tiene otro DTE vigente: CRE DTE-07-1. Para cancelar la compra, invalida también ese DTE a más tardar el "
+		"12/02/2027."
 	)
-	assert ri.aviso_otro_vigente("05", "18", "ABC").startswith(
-		"Esta devolución tiene otro DTE vigente: ER ABC."
+	assert ri.aviso_otro_vigente("05", "18", "ABC", None) == (
+		"Esta devolución tiene otro DTE vigente: ER ABC. Para cancelar la devolución, invalida también ese DTE."
+	)
+	solo_uno = condiciones(primero_invalidado=True, invalidar_hasta=hasta, ahora=dt(2027, 2, 13, 9, 0))
+	assert ri.por_que_no({**solo_uno, "tipo": "07"}) == (
+		"DTE-INV-03: El plazo para invalidar este DTE venció el 12/02/2027 y la factura de sujeto excluido de esta compra ya está "
+		"invalidada: la compra no se puede cancelar ni devolver. Consulta con tu contador."
+	)
+	assert ri.por_que_no({**solo_uno, "tipo": "05"}) == (
+		"DTE-INV-03: El plazo para invalidar este DTE venció el 12/02/2027 y el Evento de Retorno de esta devolución ya está "
+		"invalidado: la devolución no se puede cancelar. Consulta con tu contador."
 	)
 	assert ri.confirmacion("14", "NUM", "PINV-1", con_otro=True) == (
 		"Se enviará al MH la invalidación del DTE NUM. Con el sello del MH, este DTE pierde su validez y la factura PINV-1 se "

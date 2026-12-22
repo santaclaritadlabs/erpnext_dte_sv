@@ -347,6 +347,29 @@ class TestDosDTE(PruebaNoInscritos):
 				self.assertIn("El plazo para invalidar el CRE DTE-07-", s["por_que_no"])
 				self.assertEqual(s["acciones"], [])
 
+	def test_el_mh_rechaza_la_segunda_invalidacion(self):
+		"""La compra sigue validada: la persona corrige el evento o, si el plazo ya venció, lo ve en la compra."""
+		with mh() as simulador:
+			pi = self.validar(self.compra())
+			fsee, comprobante = self.emitir(pi)
+			invalidacion_envio.transmitir(self.invalidar(fsee, "2"))
+			simulador.rechazar_invalidacion = ("020", "DATO INCORRECTO")
+			evento = self.invalidar(comprobante, "2")
+			invalidacion_envio.transmitir(evento)
+			self.assertEqual(frappe.db.get_value("DTE", evento, "estado"), "Rechazado")
+			self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 1)
+			simulador.rechazar_invalidacion = None
+			invalidacion.descartar(evento)
+			vence = frappe.db.get_value("DTE", comprobante, "invalidar_hasta")
+			frappe.db.set_value("DTE", comprobante, "invalidar_hasta", add_to_date(ahora_sv(), days=-1))
+			self.assertIn(
+				"la compra no se puede cancelar ni devolver",
+				invalidacion.de_la_factura(COMPRA, pi.name, comprobante)["por_que_no"],
+			)
+			frappe.db.set_value("DTE", comprobante, "invalidar_hasta", vence)
+			invalidacion_envio.transmitir(self.invalidar(comprobante, "2"))
+		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 2)
+
 	def test_contingencia(self):
 		with mh() as simulador:
 			pi = self.validar(self.compra())

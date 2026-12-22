@@ -153,7 +153,8 @@ def plazos(tipo, fec_emi, sello, actividad):
 
 def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
-	estado, en_curso, otro_vencido (lo que pide error_otro_vencido, o None), invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
+	estado, en_curso, otro_vencido (lo que pide error_otro_vencido, o None), primero_invalidado (si es el segundo DTE del documento y el primero ya se
+	invalidó), invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
 	se ajusta, hasta cuándo) o None), ahora, devolucion, sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
@@ -198,12 +199,24 @@ def _con_articulo(tipo):
 	return f"{'la' if tipo in (NOTA_CREDITO, SUJETO_EXCLUIDO) else 'el'} {SIGLAS[tipo]}"
 
 
-def aviso_otro_vigente(tipo, tipo_del_otro, referencia):
-	"""Lo que advierte el cuadro si el documento tiene otro DTE vigente. tipo: el del DTE que se invalida."""
+def error_primero_invalidado(tipo, hasta):
+	"""El segundo DTE de una compra o de su devolución, con el primero ya invalidado y su propio plazo vencido: no queda cómo
+	deshacer el documento, porque una compra con la factura invalidada tampoco admite devolución."""
+	que = (
+		"la factura de sujeto excluido de esta compra ya está invalidada: la compra no se puede cancelar ni devolver"
+		if tipo in COMPRAS
+		else "el Evento de Retorno de esta devolución ya está invalidado: la devolución no se puede cancelar"
+	)
+	return f"{msg_inv_03(hasta)[:-1]} y {que}. Consulta con tu contador."
+
+
+def aviso_otro_vigente(tipo, tipo_del_otro, referencia, hasta):
+	"""Lo que advierte el cuadro si el documento tiene otro DTE vigente. tipo: el del DTE que se invalida; hasta: cuándo vence el
+	plazo del otro, o None si todavía no tiene sello."""
 	que = "compra" if tipo in COMPRAS else "devolución"
 	return (
 		f"Esta {que} tiene otro DTE vigente: {SIGLAS[tipo_del_otro]} {referencia}. Para cancelar la {que}, invalida también "
-		"ese DTE."
+		f"ese DTE{f' a más tardar el {hasta:%d/%m/%Y}' if hasta else ''}."
 	)
 
 
@@ -211,6 +224,8 @@ def _fuera_de_plazo(c):
 	if c.get("otro_vencido"):
 		return error_otro_vencido(*c["otro_vencido"])
 	if c["invalidar_hasta"] and c["ahora"] > c["invalidar_hasta"]:
+		if c.get("primero_invalidado"):
+			return error_primero_invalidado(c["tipo"], c["invalidar_hasta"])
 		return msg_inv_03(c["invalidar_hasta"], c.get("ajuste"))
 	return None
 

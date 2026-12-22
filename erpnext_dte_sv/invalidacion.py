@@ -15,6 +15,7 @@ from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DT,
 	INVALIDACION,
+	INVALIDADO,
 	PENDIENTE,
 	PROCESADO,
 	RECHAZADO,
@@ -60,6 +61,8 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"estado": dte.estado,
 			"en_curso": envio.en_curso(nombre),
 			"otro_vencido": _otro_vencido(dte),
+			"primero_invalidado": bool(dte.espera_a)
+			and frappe.db.get_value(DT, dte.espera_a, "estado") == INVALIDADO,
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
@@ -173,7 +176,10 @@ def datos_del_cuadro(nombre):
 		"tipo_dui": TIPO_DUI,
 		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.referencia, dte.documento, con_otro=bool(otros)),
 		"aviso": ri.aviso_otro_vigente(
-			dte.tipo_dte, otros[0].tipo_dte, otros[0].numero_control or otros[0].name
+			dte.tipo_dte,
+			otros[0].tipo_dte,
+			otros[0].numero_control or otros[0].name,
+			otros[0].invalidar_hasta and get_datetime(otros[0].invalidar_hasta),
 		)
 		if otros
 		else None,
