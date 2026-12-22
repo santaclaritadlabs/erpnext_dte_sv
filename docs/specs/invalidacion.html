@@ -379,6 +379,7 @@ flowchart TB
 </ul>
 Límite conocido: una venta normal validada mientras se valida el cierre corre el mismo riesgo. Es una carrera de ERPNext que existe sin el conector, y no se cubre: obligaría a bloquear el turno en cada venta.</li>
 <li>El aviso de la pantalla de caja ante un rechazo (hoy, en <code>punto_de_venta.js</code>: «Ábrelo en "Ventas recientes" y corrígelo (cancelar y corregir)») cambia a: «El MH rechazó la venta POS-0042. Avisa a tu encargado para que la corrija.» El texto se define en <code>reglas/</code> (R7).</li>
+<li>Los «Encargados de tienda» del Establecimiento DTE de la venta reciben el aviso en sus notificaciones de ERPNext, aunque no haya ninguna caja abierta: «El MH rechazó la venta POS-0042. Es de una caja ya cerrada: con un turno abierto, abre la venta y pulsa «Corregir venta de caja cerrada».»</li>
 <li>Campos nuevos: «Corrige a» en A-1 (Link a A, solo lectura, «No Copy»). La devolución lleva la marca «Corrección de una venta que el MH no aceptó» (solo lectura) y es una excepción más de <code>reglas/factura.sujeta</code>: no se envía al MH. ESP-010 lista en una tabla todas las devoluciones que no emiten DTE y las exime de DTE-RET-01 y DTE-NOTA-02; esta es una de ellas.</li>
 </ul>
 <p><strong>Código y fecha del DTE de A-1.</strong> La NCT, regla 10, pide que un documento corregido lleve «el mismo Código de Generación» que el rechazado, dentro de las 24 horas del rechazo.</p>

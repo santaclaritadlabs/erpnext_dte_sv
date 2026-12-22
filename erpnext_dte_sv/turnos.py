@@ -157,17 +157,22 @@ def reemplazadas(ventas):
 
 
 def avisar_no_aceptada(nombre, codigo, *, rechazada):
-	"""Si la venta del DTE es de una caja ya cerrada, avisa a los cajeros con turno abierto en la empresa. codigo: el del
-	aviso DTE- que recibieron los administradores."""
-	dte = frappe.db.get_value(DT, nombre, ["empresa", "documento_tipo", "documento"], as_dict=True)
+	"""Si la venta del DTE es de una caja ya cerrada, avisa a los encargados de su establecimiento y a los cajeros con
+	turno abierto en la empresa. codigo: el del aviso DTE- que recibieron los administradores."""
+	dte = frappe.db.get_value(
+		DT, nombre, ["empresa", "establecimiento", "documento_tipo", "documento"], as_dict=True
+	)
 	if not en_cierre(dte.documento_tipo, dte.documento):
 		return
+	asunto = f"[{codigo}] Venta {dte.documento} sin corregir"
 	texto = rcj.msg_no_aceptada(dte.documento, rechazada=rechazada)
 	cajeros = [t.user for t in abiertos(dte.empresa)]
-	if not cajeros:
-		return
-	datos.avisar(
-		cajeros, f"[{codigo}] Venta {dte.documento} sin corregir", texto, dte.documento_tipo, dte.documento
-	)
+	# Primero los encargados: a quien también tiene un turno abierto no le llega otra vez el mismo aviso.
+	for usuarios, mensaje in (
+		(datos.encargados(dte.establecimiento), rcj.msg_al_encargado(dte.documento, rechazada=rechazada)),
+		(cajeros, texto),
+	):
+		if usuarios:
+			datos.avisar(usuarios, asunto, mensaje, dte.documento_tipo, dte.documento)
 	for cajero in cajeros:
 		frappe.publish_realtime("dte_venta_no_aceptada", {"texto": texto}, user=cajero, after_commit=True)

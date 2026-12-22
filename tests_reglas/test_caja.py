@@ -224,6 +224,17 @@ def test_si_no_la_reemplaza_nadie_entra_en_el_cierre(cambio):
 	assert caja.fuera_del_cierre({**REEMPLAZADA, **cambio}) is False
 
 
+def test_aviso_al_encargado():
+	assert caja.msg_al_encargado("POS-0042", rechazada=True) == (
+		"El MH rechazó la venta POS-0042. Es de una caja ya cerrada: con un turno abierto, abre la venta y pulsa "
+		"«Corregir venta de caja cerrada»."
+	)
+	assert caja.msg_al_encargado("POS-0042", rechazada=False) == (
+		"La venta POS-0042 ya no se puede enviar al MH con su fecha. Es de una caja ya cerrada: con un turno abierto, "
+		"abre la venta y pulsa «Corregir venta de caja cerrada»."
+	)
+
+
 def test_textos_del_reemplazo():
 	assert caja.msg_fuera_del_cierre("POS-0041", 1020, "POS-0042") == (
 		"Fuera de este cierre: POS-0041, $1,020.00, reemplazada por POS-0042; se cancela cuando el MH confirme su "
