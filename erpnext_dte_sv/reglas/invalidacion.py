@@ -390,6 +390,12 @@ def rechazo_de_medicamentos(codigo_msg, actividad, fecha_evento, evento_hasta):
 # escribe en el idioma del usuario y no da otro dato del caso. En otro idioma sale el texto general.
 PASOS = (
 	(
+		("is currently open", "está abierto"),
+		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura",
+		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de "
+		"nuevo el cierre con la fecha del anterior",
+	),
+	(
 		("POS Closing Entry", "cierre de TPV", "cierre de POS"),
 		"cancela el cierre de caja; créalo y valídalo de nuevo después de invalidar. El conector no toca el cierre: "
 		"cambia los arqueos de la caja",
@@ -644,11 +650,35 @@ REEMPLAZO_DESCARTADO = "el DTE de la factura de reemplazo se descartó"
 YA_INVALIDADO_POR_OTRA = "el DTE ya quedó invalidado por otra solicitud"
 
 
-def msg_inv_10(numero, causa):
-	return (
-		f"DTE-INV-10: Se descartó la invalidación del DTE {numero}: {causa}. La factura sigue vigente. Si hace "
-		"falta, pide otra invalidación."
-	)
+PIDE_OTRA = "Si hace falta, pide otra invalidación."
+SIN_VIGENCIA = (estados.RECHAZADO, estados.DESCARTADO, estados.INVALIDADO)
+
+
+def que_hacer_si_se_descarta(v):
+	"""Si quedan dos DTE por una venta de caja, dice cómo dejar uno solo. v: factura (la original) y estado (de su DTE),
+	reemplazo, reemplazo_validado y estado_reemplazo (de su DTE), en_cierre (el cierre tomó el reemplazo y no la original),
+	caja_abierta (el turno de la venta sigue abierto) y vencida (la original ya no se puede invalidar)."""
+	dos = v["reemplazo_validado"] and not {v["estado"], v["estado_reemplazo"]} & {None, *SIN_VIGENCIA}
+	if not dos or not (v["en_cierre"] or v["caja_abierta"]):
+		return PIDE_OTRA
+	a, b = v["factura"], v["reemplazo"]
+	invalidar_b = f"invalida {b} con el motivo {ERROR} y {a} como reemplazo"
+	if v["en_cierre"]:
+		quedan = f"{a}, que ningún cierre de caja tomó, y {b}, que está en el cierre"
+		antes = ""
+		invalidar_b += f"; el conector rehace el cierre con {a}"
+	else:
+		quedan = f"{a} y {b}. El cierre de la caja contará las dos"
+		antes = " antes de cerrar la caja"
+	texto = f"Quedan dos DTE por la misma venta: {quedan}. "
+	if v["vencida"]:
+		return f"{texto}Como {a} ya no se puede invalidar, {invalidar_b}{antes}."
+	return f"{texto}Pide de nuevo la invalidación de {a}{antes} y elige {b} como reemplazo. Si no se puede, {invalidar_b}."
+
+
+def msg_inv_10(numero, causa, que_hacer=PIDE_OTRA):
+	"""que_hacer: el de que_hacer_si_se_descarta."""
+	return f"DTE-INV-10: Se descartó la invalidación del DTE {numero}: {causa}. La factura sigue vigente. {que_hacer}"
 
 
 def msg_inv_11(reemplazo, factura, hasta):

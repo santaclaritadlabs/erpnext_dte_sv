@@ -2,6 +2,12 @@
 venta de caja cerrada». Las decisiones están en reglas/caja.py; los turnos de ERPNext, en turnos.py."""
 
 import frappe
+from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import (
+	get_invoices,
+	get_payments,
+	get_session_invoices,
+	get_taxes,
+)
 from erpnext.controllers.sales_and_purchase_return import make_return_doc
 from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
 	BatchNegativeStockError,
@@ -10,13 +16,13 @@ from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle impor
 from erpnext.stock.serial_batch_bundle import SerialBatchCreation
 from frappe import _dict
 from frappe.model.document import Document
-from frappe.utils import get_datetime, getdate, now, nowdate, strip_html
+from frappe.utils import flt, get_datetime, getdate, now, nowdate, strip_html
 
 from erpnext_dte_sv import datos, lectura, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, RECHAZADO, hora
+from erpnext_dte_sv.reglas import asociados, factura
 from erpnext_dte_sv.reglas import caja as rcj
-from erpnext_dte_sv.reglas import factura
 
 # --- Cierre de caja ---
 
@@ -27,7 +33,31 @@ class CierreDeCaja(Document):
 	def validate(self):
 		if datos.emisor_activo(self.company):
 			self._bloquear_turno()
+			self._dejar_fuera_las_reemplazadas()
 		super().validate()
+
+	def _dejar_fuera_las_reemplazadas(self):
+		"""La lista llega sin ellas (facturas_del_turno); si una cambió desde entonces, el cierre se crea de nuevo."""
+		contadas = {r.pos_invoice for r in self.pos_invoices} | {r.sales_invoice for r in self.sales_invoices}
+		lista = get_session_invoices(self.period_start_date, now(), self.pos_profile, self.user)
+		self.flags.dte_fuera = fuera = turnos.reemplazadas({v.name for v in lista})
+		if contadas & fuera.keys():
+			frappe.throw(rcj.msg_sobra_en_el_cierre(sorted(contadas & fuera.keys())), title="Cierre de caja")
+		self.dte_fuera_del_cierre = "\n".join(
+			rcj.msg_fuera_del_cierre(v.name, v.grand_total, fuera[v.name]) for v in lista if v.name in fuera
+		)
+
+	def validate_session_invoices_are_included(self):
+		"""ERPNext exige todas las ventas del turno: las reemplazadas cuentan como incluidas solo en esta revisión."""
+		filas = self.sales_invoices
+		try:
+			self.sales_invoices = [
+				*filas,
+				*(_dict(sales_invoice=venta) for venta in self.flags.dte_fuera or {}),
+			]
+			super().validate_session_invoices_are_included()
+		finally:
+			self.sales_invoices = filas
 
 	def _bloquear_turno(self):
 		"""DTE-CAJA-08: bloquea el turno y compara su «modified» con el que esta transacción ya veía. La corrección lo
@@ -41,6 +71,22 @@ class CierreDeCaja(Document):
 			actual = None
 		if actual != visto:
 			frappe.throw(rcj.CAJA_08, title="Cierre de caja")
+
+
+@frappe.whitelist()
+def facturas_del_turno(start, end, pos_profile, user):
+	"""La lista con que ERPNext arma un cierre de caja, sin las ventas cuyo reemplazo ya está en el mismo turno."""
+	datos_del_turno = get_invoices(start, end, pos_profile, user)
+	ventas = datos_del_turno["invoices"]
+	fuera = turnos.reemplazadas({v.name for v in ventas})
+	if not fuera:
+		return datos_del_turno
+	ventas = [v for v in ventas if v.name not in fuera]
+	return {
+		"invoices": ventas,
+		"payments": get_payments(ventas),
+		"taxes": get_taxes(ventas),
+	}
 
 
 def revisar_cierre(doc, method=None):
@@ -254,6 +300,7 @@ def _venta_corregida(venta, cambios):
 	b.pricing_rules = []
 	b.dte_corrige_a = venta.name
 	b.dte_tipo_dte, b.dte_condicion_operacion = venta.dte_tipo_dte, venta.dte_condicion_operacion
+	copiar_asociados(venta, b)
 	if cambios.get("cliente") and cambios["cliente"] != b.customer:
 		b.customer = cambios["cliente"]
 		b.contact_person = b.contact_display = None
@@ -271,10 +318,20 @@ def _venta_corregida(venta, cambios):
 	return b
 
 
+def copiar_asociados(original, copia):
+	"""Los «Documentos asociados» del DTE, que ERPNext no copia."""
+	for fila in original.dte_documentos_asociados:
+		copia.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
+
+
 def copiar_lotes_y_series(original, linea):
 	"""La línea nueva sale con los mismos lotes y series que la original. ERPNext los guarda en un paquete (Serial and
-	Batch Bundle) que es de un solo documento: se duplica."""
-	if not original.serial_and_batch_bundle:
+	Batch Bundle) que es de un solo documento: se duplica. Si lleva menos unidades, se quitan las que sobran; si lleva más,
+	los elige ERPNext."""
+	falta = flt(linea.qty) * flt(linea.conversion_factor or 1)
+	if not original.serial_and_batch_bundle or falta > flt(original.qty) * flt(
+		original.conversion_factor or 1
+	):
 		return
 	paquete = SerialBatchCreation(
 		{
@@ -285,6 +342,16 @@ def copiar_lotes_y_series(original, linea):
 		}
 	)
 	paquete.duplicate_package()
-	linea.serial_and_batch_bundle = paquete.serial_and_batch_bundle
+	copia = frappe.get_doc("Serial and Batch Bundle", paquete.serial_and_batch_bundle)
+	if abs(flt(copia.total_qty)) > falta:
+		salen = []
+		for entrada in copia.entries:
+			entrada.qty = -min(abs(flt(entrada.qty)), falta)
+			falta += entrada.qty
+			if entrada.qty:
+				salen.append(entrada)
+		copia.entries = salen
+		copia.save()
+	linea.serial_and_batch_bundle = copia.name
 	linea.use_serial_batch_fields = 0
 	linea.serial_no = linea.batch_no = None

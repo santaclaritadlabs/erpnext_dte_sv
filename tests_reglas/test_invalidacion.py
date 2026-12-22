@@ -517,3 +517,73 @@ def test_texto_de_plazos():
 		"motivos 1, 2; fecha del evento: la de emisión del DTE; transmisión hasta el día hábil número 10 del mes siguiente al "
 		"del sello, a las 23:59:59"
 	)
+
+
+DESCARTADA = {
+	"factura": "A",
+	"estado": estados.PROCESADO,
+	"reemplazo": "B",
+	"reemplazo_validado": True,
+	"estado_reemplazo": estados.PROCESADO,
+	"en_cierre": True,
+	"caja_abierta": False,
+	"vencida": False,
+}
+
+
+def test_descartada_con_el_reemplazo_dentro_del_cierre():
+	quedan = (
+		"Quedan dos DTE por la misma venta: A, que ningún cierre de caja tomó, y B, que está en el cierre. "
+	)
+	assert ri.que_hacer_si_se_descarta(DESCARTADA) == quedan + (
+		"Pide de nuevo la invalidación de A y elige B como reemplazo. Si no se puede, invalida B con el motivo 1 y A como "
+		"reemplazo; el conector rehace el cierre con A."
+	)
+	assert ri.que_hacer_si_se_descarta({**DESCARTADA, "vencida": True}) == quedan + (
+		"Como A ya no se puede invalidar, invalida B con el motivo 1 y A como reemplazo; el conector rehace el cierre con A."
+	)
+
+
+def test_descartada_con_la_caja_abierta():
+	abierta = {**DESCARTADA, "en_cierre": False, "caja_abierta": True}
+	quedan = "Quedan dos DTE por la misma venta: A y B. El cierre de la caja contará las dos. "
+	assert ri.que_hacer_si_se_descarta(abierta) == quedan + (
+		"Pide de nuevo la invalidación de A antes de cerrar la caja y elige B como reemplazo. Si no se puede, invalida B con "
+		"el motivo 1 y A como reemplazo."
+	)
+	assert ri.que_hacer_si_se_descarta({**abierta, "vencida": True}) == quedan + (
+		"Como A ya no se puede invalidar, invalida B con el motivo 1 y A como reemplazo antes de cerrar la caja."
+	)
+
+
+@pytest.mark.parametrize(
+	"cambio",
+	[
+		{"en_cierre": False},
+		{"reemplazo_validado": False},
+		{"estado_reemplazo": None},
+		{"estado_reemplazo": estados.RECHAZADO},
+		{"estado_reemplazo": estados.DESCARTADO},
+		{"estado": estados.RECHAZADO},
+		{"estado": estados.INVALIDADO},
+	],
+)
+def test_descartada_sin_dos_dte_por_la_venta(cambio):
+	assert ri.que_hacer_si_se_descarta({**DESCARTADA, **cambio}) == ri.PIDE_OTRA
+	assert ri.msg_inv_10("NUM", "causa") == (
+		"DTE-INV-10: Se descartó la invalidación del DTE NUM: causa. La factura sigue vigente. Si hace falta, pide otra "
+		"invalidación."
+	)
+
+
+@pytest.mark.parametrize(
+	"mensaje", ["POS Profile - P is currently open.", "El perfil de PdV P está abierto."]
+)
+def test_pasos_con_otro_turno_abierto(mensaje):
+	assert ri.pasos(mensaje) == (
+		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura"
+	)
+	assert ri.pasos(mensaje, despues_del_sello=True) == (
+		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de nuevo el "
+		"cierre con la fecha del anterior"
+	)

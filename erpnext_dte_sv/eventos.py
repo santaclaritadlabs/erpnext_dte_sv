@@ -5,7 +5,7 @@ from frappe import _dict
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, escape_html, get_link_to_form, getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, retencion
+from erpnext_dte_sv import datos, emision, emision_validar, lectura, notas, reemplazo, retencion
 from erpnext_dte_sv.reglas import asociados, clientes, factura, formatos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
@@ -406,17 +406,24 @@ def _revisar_caja(doc):
 		frappe.throw(f"{bloqueo[0]}<br><br>{bloqueo[1]}", title="Venta no completada")
 
 
+def antes_de_guardar_documento(doc, method=None):
+	reemplazo.antes_de_guardar(doc)
+
+
 def al_validar_documento(doc, method=None):
+	reemplazo.al_validar(doc)
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
 
 
 def antes_de_cancelar_documento(doc, method=None):
 	emision.antes_de_cancelar(doc)
+	reemplazo.antes_de_cancelar(doc)
 
 
 def al_cancelar_documento(doc, method=None):
 	emision.al_cancelar(doc)
+	reemplazo.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):
