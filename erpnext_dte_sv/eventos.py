@@ -5,8 +5,19 @@ from frappe import _dict
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, escape_html, getdate
 
-from erpnext_dte_sv import compras, datos, emision, emision_validar, lectura, notas, reemplazo, retencion
+from erpnext_dte_sv import (
+	caja,
+	compras,
+	datos,
+	emision,
+	emision_validar,
+	lectura,
+	notas,
+	reemplazo,
+	retencion,
+)
 from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, tercero
+from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
@@ -243,8 +254,9 @@ def _del_original(doc):
 
 
 def _marcas_de_correccion(doc):
-	"""«Corrige a» y la marca de su devolución solo las pone «Corregir venta de caja cerrada»: quien crea el documento a
-	mano o por la API no las trae. Al enmendar una venta corregida se conservan las de la anterior."""
+	"""«Corrige a» solo la pone «Corregir venta de caja cerrada»; la marca de la devolución, el botón o el conector, si el
+	botón no puede corregir esa venta. Quien guarda el documento a mano o por la API no las cambia. Al enmendar una venta
+	corregida se conservan las de la anterior."""
 	if doc.flags.dte_correccion or datos.es_compra(doc):
 		return
 	campos = ("dte_corrige_a", "dte_correccion_no_aceptada")
@@ -253,6 +265,8 @@ def _marcas_de_correccion(doc):
 	) or {}
 	for campo in campos:
 		doc.set(campo, anterior.get(campo))
+	if not doc.dte_correccion_no_aceptada:
+		doc.dte_correccion_no_aceptada = caja.devolucion_sin_dte(doc)
 
 
 def _mandante(doc, lineas):
@@ -395,8 +409,7 @@ def _preparar_compra(doc):
 
 def _preparar(doc):
 	"""Lo que se limpia o se completa aunque la empresa no emita DTE."""
-	if doc.is_new():
-		_marcas_de_correccion(doc)
+	_marcas_de_correccion(doc)
 	if datos.es_compra(doc):
 		_preparar_compra(doc)
 	else:
@@ -509,6 +522,8 @@ def al_validar_documento(doc, method=None):
 	reemplazo.al_validar(doc)
 	if datos.aplica(doc):
 		emision_validar.al_validar(doc)
+	elif doc.get("dte_correccion_no_aceptada") and not doc.flags.dte_correccion:
+		datos.aviso(rcj.msg_devolucion_sin_dte(doc.return_against))
 	elif retencion.lleva_retencion(doc) and doc.is_return:
 		notas.avisar_sin_nota(doc, abs(compras.retenido(doc)))
 

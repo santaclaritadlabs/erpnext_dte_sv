@@ -184,6 +184,28 @@ def _conserva_dte(dte, ahora):
 	)
 
 
+def devolucion_sin_dte(doc):
+	"""Si la devolución solo deshace en ERPNext una venta de caja cerrada que el MH no aceptó. Lo decide el conector cada vez
+	que se guarda, no la persona."""
+	dte = doc.is_return and frappe.db.get_value(doc.doctype, doc.return_against, "dte")
+	if not dte:
+		return False
+	venta = frappe.get_doc(doc.doctype, doc.return_against)
+	articulos = {i.item_code for i in [*venta.items, *venta.packed_items]}
+	con_lote_o_serie = frappe.get_all(
+		"Item",
+		filters={"name": ["in", articulos]},
+		or_filters={"has_batch_no": 1, "has_serial_no": 1},
+		limit=1,
+	)
+	return rcj.devolucion_sin_dte(
+		{
+			**_condiciones(venta, _leer_dte(dte), []),
+			"no_regresa": venta.doctype == "POS Invoice" and con_lote_o_serie,
+		}
+	)
+
+
 @frappe.whitelist()
 def de_la_venta(doctype, name):
 	"""Lo que la sección «Facturación electrónica (MH)» de una venta de caja muestra: si «Corregir venta de caja cerrada»
