@@ -20,8 +20,9 @@ def _vigentes(doctype, *extra):
 
 
 def _final_de_la_primera_pestana(dt):
+	# Los de la app son «dte», el enlace al DTE, y los que empiezan con «dte_»: la sección nunca va detrás de uno suyo.
 	campos = [
-		(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if not d.fieldname.startswith("dte_")
+		(d.fieldname, d.fieldtype) for d in frappe.get_meta(dt).fields if d.fieldname.split("_")[0] != "dte"
 	]
 	return campo_antes_de_la_seccion(campos)
 

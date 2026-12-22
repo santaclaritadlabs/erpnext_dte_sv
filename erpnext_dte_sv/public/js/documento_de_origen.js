@@ -3,9 +3,15 @@
 const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion"];
 const DTE_SECCION = "Facturación electrónica (MH)";
 
+// Lo que el servidor dice que se ve. No enumerable: Frappe borra del documento lo que el servidor no conoce cada vez que lo
+// recalcula, por ejemplo al elegir un artículo, y la sección se escondería.
+function dte_marcar(frm, marca, valor) {
+	Object.defineProperty(frm.doc, marca, { value: valor, writable: true, configurable: true, enumerable: false });
+}
+
 function dte_proponer(frm, sobrescribir = []) {
 	if (frm.doc.docstatus !== 0 || !frm.doc.company || !frm.fields_dict.dte_seccion) {
-		frm.doc.__dte_aplica = !!frm.doc.dte_tipo_dte;
+		dte_marcar(frm, "__dte_aplica", !!frm.doc.dte_tipo_dte);
 		return dte_mostrar(frm);
 	}
 	frappe
@@ -24,7 +30,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 		})
 		.then(async (v) => {
-			frm.doc.__dte_aplica = v.aplica;
+			dte_marcar(frm, "__dte_aplica", v.aplica);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
 			if (v.aplica) {
@@ -186,7 +192,7 @@ async function dte_botones(frm) {
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
 async function dte_notas(frm) {
-	frm.doc.__dte_notas = false;
+	dte_marcar(frm, "__dte_notas", false);
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {
 		const n = await frappe.xcall("erpnext_dte_sv.notas.de_la_factura", { doctype: frm.doctype, name: frm.doc.name });
 		if (n) {
@@ -200,7 +206,7 @@ async function dte_notas(frm) {
 				frm.add_custom_button(__("Nota de débito"), () =>
 					frappe.model.open_mapped_doc({ method: "erpnext_dte_sv.notas.nota_de_debito", frm }), __("Create"));
 			}
-			frm.doc.__dte_notas = n.con_valor_ajustado;
+			dte_marcar(frm, "__dte_notas", n.con_valor_ajustado);
 			frm.get_field("dte_notas").html(dte_tabla_de_notas(n, frm.doc.currency));
 			frm.set_df_property("dte_seccion_notas", "label", __(n.seccion.titulo));
 		}

@@ -75,6 +75,15 @@ class TestInstalacion(PruebaDTE):
 			con_seccion = [i for i, p in enumerate(pestanas) if any(d.fieldname == "dte_seccion" for d in p)]
 			self.assertEqual(con_seccion, datos[:1], dt)
 
+	def test_cada_actualizacion_deja_los_campos_del_documento_en_su_orden(self):
+		for _ in range(2):
+			install.after_migrate()
+			for dt in ("Sales Invoice", "POS Invoice"):
+				declarados = [c["fieldname"] for c in install.campos_de_documento(dt)[dt]]
+				del_formulario = [d.fieldname for d in frappe.get_meta(dt, cached=False).fields]
+				i = del_formulario.index("dte_seccion")
+				self.assertEqual(del_formulario[i : i + len(declarados)], declarados, dt)
+
 	def test_desinstalar_quita_los_campos_agregados(self):
 		try:
 			install.before_uninstall()
