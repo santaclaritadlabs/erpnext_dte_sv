@@ -405,8 +405,8 @@ def _corregir_venta_de_caja(inv, correccion, ahora):
 
 def avisar_cambio_de_mes(inv, nombre):
 	"""DTE-CAJA-07: el DTE de una venta de caja corregida, o del reemplazo de una invalidada, quedó en otro mes que la
-	venta."""
-	if datos.es_compra(inv) or not (inv.get("dte_corrige_a") or inv.get("dte_reemplaza_a")):
+	venta. Solo una venta tiene «Corrige a»; una compra y una donación no."""
+	if not inv.meta.has_field("dte_corrige_a") or not (inv.dte_corrige_a or inv.dte_reemplaza_a):
 		return
 	original = inv.name
 	while anterior := frappe.db.get_value(inv.doctype, original, "dte_corrige_a"):

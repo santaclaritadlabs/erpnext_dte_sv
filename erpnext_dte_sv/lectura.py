@@ -391,7 +391,8 @@ def renta(inv):
 	return {
 		"operacion": sum((D(e.withholding_amount) for e in propias), D(0)),
 		"en_la_compra": sum(
-			(D(t.base_tax_amount) for t in inv.taxes if t.get("is_tax_withholding_account")), D(0)
+			(D(t.base_tax_amount) for t in inv.get("taxes") or [] if t.get("is_tax_withholding_account")),
+			D(0),
 		),
 		"por_anticipo": por_anticipo,
 	}
