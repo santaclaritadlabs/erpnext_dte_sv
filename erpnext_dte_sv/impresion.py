@@ -18,6 +18,7 @@ from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
 from erpnext_dte_sv.reglas import archivo, autenticacion, fe, respuesta
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
@@ -27,7 +28,6 @@ LEYENDA = (
 	'<div style="border:3px solid #000;padding:8px;margin:0 0 12px;text-align:center;font-size:16px;'
 	'font-weight:700">Documento interno, no es comprobante fiscal. Use "Imprimir DTE"</div>'
 )
-FACTURAS = ("Sales Invoice", "POS Invoice")
 ESTE_HOOK = "erpnext_dte_sv.impresion.pdf_body_html"
 CARPETA = os.path.dirname(__file__)
 
@@ -89,7 +89,7 @@ def _anterior():
 
 
 def lleva_leyenda(doc):
-	if not doc or doc.get("doctype") not in FACTURAS:
+	if not doc or doc.get("doctype") not in conf.DOCTYPES_DE_ORIGEN:
 		return False
 	return bool(datos.aplica(doc))
 
@@ -141,8 +141,8 @@ def valores(empresa=None):
 			"Documento de origen",
 			[
 				*(
-					(f"{tipo} · {conf.plural(tipo)}", ", ".join(conf.documento(d) for d in docs))
-					for tipo, docs in conf.ORIGENES.items()
+					(f"{tipo} · {conf.plural(tipo)}", ", ".join(documentos))
+					for tipo, documentos in conf.documentos_por_tipo().items()
 				),
 				("Ventas de caja de este sitio (POS Settings)", conf.documento(datos.doc_ventas_caja())),
 			],
@@ -150,10 +150,10 @@ def valores(empresa=None):
 		(
 			"Impuestos",
 			[
-				(f"Tributo {fe.TRIBUTO_IVA} · IVA {fe.TASA_IVA} %", "incluido en el precio de la FE"),
+				(f"Tributo {rd.TRIBUTO_IVA} · IVA {rd.TASA_IVA} %", "incluido en el precio de la FE"),
 				(
 					"Retención de IVA 1 %",
-					f"desde una base de USD {fe.UMBRAL_RETENCION} sin IVA (agente de retención)",
+					f"desde una base de USD {rd.UMBRAL_RETENCION} sin IVA (agente de retención)",
 				),
 			],
 		),
@@ -188,20 +188,20 @@ def valores(empresa=None):
 				("Planificador", f"cada {respuesta.REVISION_CADA} min"),
 				(
 					"Tolerancia de fecha",
-					f"{fe.TOLERANCIA.days} día; {int(fe.TOLERANCIA_FIN_DE_PERIODO.seconds / 60)} min el último "
+					f"{rd.TOLERANCIA.days} día; {int(rd.TOLERANCIA_FIN_DE_PERIODO.seconds / 60)} min el último "
 					"día del período",
 				),
 				("Corrección de un rechazo", f"{int(respuesta.PLAZO_CORRECCION.total_seconds() // 3600)} h"),
 				(
 					"Máximo de ítems",
-					f"{fe.MAX_ITEMS} en carta; en ticket, el de cada punto de venta ({fe.TOPE_TICKET} por omisión, "
-					f"de 1 a {fe.TOPE_TICKET_MAXIMO})",
+					f"{rd.MAX_ITEMS} en carta; en ticket, el de cada punto de venta ({rd.TOPE_TICKET} por omisión, "
+					f"de 1 a {rd.TOPE_TICKET_MAXIMO})",
 				),
 				(
 					"Aviso de reloj desfasado (DTE-HORA-01)",
 					f"{int(respuesta.DESFASE_RELOJ.total_seconds() // 60)} min",
 				),
-				("Plazo máximo de un crédito", f"{fe.MAX_DIAS} días"),
+				("Plazo máximo de un crédito", f"{rd.MAX_DIAS} días"),
 				(
 					"Espera del sello en la pantalla de punto de venta",
 					f"{respuesta.ESPERA_DEL_SELLO_EN_CAJA} s",
@@ -266,7 +266,7 @@ def sin_leyenda():
 	"""Formatos de factura que no pasan por pdf_body_html: constructor nuevo (beta) u otro generador de PDF."""
 	return frappe.get_all(
 		"Print Format",
-		filters={"doc_type": ["in", FACTURAS], "disabled": 0},
+		filters={"doc_type": ["in", conf.DOCTYPES_DE_ORIGEN], "disabled": 0},
 		or_filters={"print_format_builder_beta": 1, "pdf_generator": ["in", ("WeasyPrint", "Typst")]},
 		pluck="name",
 		order_by="name",

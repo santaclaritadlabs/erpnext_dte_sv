@@ -2,7 +2,7 @@
 propuestos y validaciones."""
 
 from erpnext_dte_sv.reglas import estados
-from erpnext_dte_sv.reglas.configuracion import FACTURA, plural
+from erpnext_dte_sv.reglas.configuracion import FACTURA, ORIGENES, VENTA, plural
 
 CONTADO = "1"
 A_CREDITO = "2"
@@ -14,9 +14,15 @@ CAMPOS = (
 )
 
 
-def sujeta(emisor_activo, es_devolucion, es_consolidada):
-	"""Venta que el conector revisa. Las devoluciones y la factura consolidada del cierre de caja no."""
-	return bool(emisor_activo) and not es_devolucion and not es_consolidada
+def condicion(es_devolucion, es_consolidada):
+	"""La condición del documento en ORIGENES. None si no da un DTE: una devolución o la factura consolidada del cierre
+	de caja."""
+	return None if es_devolucion or es_consolidada else VENTA
+
+
+def sujeta(emisor_activo, doctype, condicion_):
+	"""Documento que el conector revisa: tiene una fila en ORIGENES con esa condición."""
+	return bool(emisor_activo) and any((d, c) == (doctype, condicion_) for d, c, _ in ORIGENES)
 
 
 def aplica(sujeta, habilitados):

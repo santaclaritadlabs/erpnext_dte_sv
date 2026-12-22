@@ -22,11 +22,17 @@ ACEPTADOS = {
 	): 1,  # `>` en vez de `>=`: ningún color da un contraste de 4.5 exacto
 	(P + "bitacora.x_canonico", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
 	(P + "contingencia.x_situacion_contingencia", "survived"): 1,  # `/` en vez de `//` dentro de int()
-	(P + "fe.x_cifra", "survived"): 1,  # max() sin el 0: el mínimo de decimales nunca es negativo
-	(P + "fe.x_compacto", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
-	(P + "fe.x_miles", "survived"): 1,  # Decimal(2).scaleb(): al redondear solo cuenta el exponente
-	(P + "fe.x_texto", "survived"): 1,  # la misma expresión regular con las letras hexadecimales en mayúscula
-	(P + "fe.x_total_en_letras", "survived"): 1,  # `* 101`: con dos decimales los centavos salen iguales
+	(P + "documento.x_cifra", "survived"): 1,  # max() sin el 0: el mínimo de decimales nunca es negativo
+	(P + "documento.x_compacto", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
+	(P + "documento.x_miles", "survived"): 1,  # Decimal(2).scaleb(): al redondear solo cuenta el exponente
+	(
+		P + "documento.x_texto",
+		"survived",
+	): 1,  # la misma expresión regular con las letras hexadecimales en mayúscula
+	(
+		P + "documento.x_total_en_letras",
+		"survived",
+	): 1,  # `* 101`: con dos decimales los centavos salen iguales
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
 	(
 		P + "respuesta.x_se_puede_reutilizar",

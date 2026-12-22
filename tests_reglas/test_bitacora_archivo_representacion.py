@@ -4,7 +4,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, bitacora, fe, respuesta
+from erpnext_dte_sv.reglas import archivo, bitacora, respuesta
+from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_fe import doc, l
 
@@ -167,7 +168,7 @@ def nombres(catalogo, codigo):
 
 
 def archivo_dte(**kw):
-	return respuesta.archivo_dte(fe._a_json(doc([l(113)], **kw)), "a.b.c", "SELLO")
+	return respuesta.archivo_dte(rd._a_json(doc([l(113)], **kw)), "a.b.c", "SELLO")
 
 
 def test_ayudas():
@@ -210,7 +211,7 @@ def test_direccion():
 
 
 def test_resumen():
-	r = fe._a_json(doc([l(113)], agente_retencion=True))["resumen"]
+	r = rd._a_json(doc([l(113)], agente_retencion=True))["resumen"]
 	filas = dict(rg.resumen(r))
 	assert filas["Total de operaciones gravadas"] == "113.00"
 	assert filas["Sub total"] == "113.00"
@@ -218,7 +219,7 @@ def test_resumen():
 	assert filas["IVA retenido"] == "−1.00"
 	assert "Descuento global a ventas gravadas" not in filas
 	assert "Total cargos/abonos que no afectan la base imponible" not in filas
-	con_desc = fe._a_json(doc([l(113)], descuento=D(13)))["resumen"]
+	con_desc = rd._a_json(doc([l(113)], descuento=D(13)))["resumen"]
 	assert dict(rg.resumen(con_desc))["Descuento global a ventas gravadas"] == "−13.00"
 	assert "IVA retenido" not in dict(rg.resumen(con_desc))
 	extra = {**r, "totalNoGravado": 2, "tributos": [{"descripcion": "Turismo", "valor": 3}]}
@@ -235,17 +236,17 @@ def test_resumen():
 
 
 def test_pagos_y_credito():
-	r = fe._a_json(doc([l(113)], cobros=[("01", D(113), "R1")]))["resumen"]
+	r = rd._a_json(doc([l(113)], cobros=[("01", D(113), "R1")]))["resumen"]
 	assert rg.pagos(r, nombres) == [
 		{"forma": "01 · Billetes y monedas", "monto": "113.00", "referencia": "R1", "plazo": rg.GUION}
 	]
 	assert rg.credito(r) is None
-	credito = fe._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30))["resumen"]
+	credito = rd._a_json(doc([l(113)], condicion="2", saldo=D(113), dias=30))["resumen"]
 	assert rg.pagos(credito, nombres) == [
 		{"forma": rg.GUION, "monto": "0.00", "referencia": rg.GUION, "plazo": "01 · Días · 30"}
 	]
 	assert rg.credito(credito) == "A crédito: USD 113.00 a 30 días"
-	otro = fe._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))[
+	otro = rd._a_json(doc([l(113)], condicion="3", cobros=[("01", D(13), None)], saldo=D(100), dias=15))[
 		"resumen"
 	]
 	assert rg.credito(otro) == "Saldo a crédito: USD 100.00 a 15 días"
@@ -253,7 +254,7 @@ def test_pagos_y_credito():
 
 
 def test_item():
-	i = fe._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
+	i = rd._a_json(doc([l(113, cantidad="1.5", precio="75.3333")]))["cuerpoDocumento"][0]
 	it = rg.item(i, nombres)
 	assert (it["n"], it["cantidad"], it["unidad"], it["codigo"]) == (1, "1.5", "59 · Unidad", "A1")
 	assert (it["precio"], it["descuento"], it["gravada"], it["exenta"]) == (

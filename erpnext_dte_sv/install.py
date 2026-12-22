@@ -7,11 +7,10 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from erpnext_dte_sv import __version__, bitacora
 from erpnext_dte_sv.catalogos import sincronizar
-from erpnext_dte_sv.reglas.configuracion import campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, campo_antes_de_la_seccion
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
-DOCUMENTOS_DE_ORIGEN = ("Sales Invoice", "POS Invoice")
 
 
 def _vigentes(doctype, *extra):
@@ -284,7 +283,7 @@ def after_install():
 def after_migrate():
 	sincronizar()
 	create_custom_fields(campos_de_erpnext())
-	for dt in DOCUMENTOS_DE_ORIGEN:
+	for dt in DOCTYPES_DE_ORIGEN:
 		create_custom_fields(campos_de_documento(dt))
 	anotar_version()
 
@@ -301,7 +300,7 @@ def anotar_version():
 def _campos_de_la_app():
 	todos = {
 		**campos_de_erpnext(),
-		**{dt: c for d in DOCUMENTOS_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
+		**{dt: c for d in DOCTYPES_DE_ORIGEN for dt, c in campos_de_documento(d).items()},
 	}
 	return [f"{dt}-{c['fieldname']}" for dt, campos in todos.items() for c in campos]
 
