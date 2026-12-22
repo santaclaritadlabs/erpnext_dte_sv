@@ -20,6 +20,7 @@ from erpnext_dte_sv.reglas import (
 	autenticacion,
 	ccf,
 	cre,
+	factura,
 	fe,
 	fex,
 	fse,
@@ -192,13 +193,17 @@ def valores(empresa=None):
 		*(
 			(
 				f"Valores fijos del JSON · {conf.NOMBRES[tipo]}",
-				_fijos(regla),
+				_fijos(regla.FIJOS),
 			)
 			for tipo, regla in tipos.REGLAS.items()
 		),
 		(
+			f"Valores fijos del JSON · {conf.NOMBRES[conf.RETENCION]} del 13 %, los que cambian",
+			_fijos(cre.FIJOS_DEL_TRECE),
+		),
+		(
 			f"Valores fijos del JSON · {conf.NOMBRES[conf.NOTA_CREDITO]} sobre un comprobante de retención",
-			_fijos(nota_retencion),
+			_fijos(nota_retencion.FIJOS),
 		),
 		(
 			"Documento de origen",
@@ -224,9 +229,24 @@ def valores(empresa=None):
 				),
 				(
 					"Retención de IVA 1 % a un proveedor (comprobante de retención)",
-					f"código {cre.FIJOS['codigoRetencionMH'][0]}, {rd.TASA_RETENCION:.0%} de la venta gravada sin IVA, desde una base "
+					f"código {cre.UNO}, {cre.TASAS[cre.UNO]:.0%} de la venta gravada sin IVA, desde una base "
 					f"de USD {rd.UMBRAL_RETENCION}, si la empresa es gran contribuyente y el proveedor no, o si es agente de retención "
-					"designado por el MH",
+					"designado por el MH. Una empresa mediana solo retiene por los artículos marcados con la retención del 13 % de una "
+					"persona natural con NRC",
+				),
+				(
+					"Retención de IVA 13 % a no inscritos (comprobante de retención)",
+					f"código {cre.TRECE}, {cre.TASAS[cre.TRECE]:.0%} de los artículos marcados con esa retención, desde una base de USD "
+					f"{rd.UMBRAL_RETENCION} en la compra, si la empresa es gran o mediano contribuyente y el proveedor, una persona natural "
+					"sujeto excluido y sin NRC (CT art. 162, inciso 7). Acompaña a la factura de sujeto excluido, cuyo total a pagar no la "
+					f"resta: va en sus pagos con la forma {fse.FORMA_DEL_IVA_RETENIDO} y la referencia «{fse.REFERENCIA_DEL_IVA_RETENIDO}»",
+				),
+				(
+					"Dos DTE en una compra o en su devolución",
+					"; ".join(
+						f"el tipo {segundo} espera el sello del tipo {primero}"
+						for primero, segundo in factura.SEGUNDO.items()
+					),
 				),
 				(
 					"Documento del proveedor en el comprobante de retención",
@@ -250,7 +270,7 @@ def valores(empresa=None):
 				),
 				(
 					"Nota de crédito sobre un comprobante de retención",
-					f"{rd.TASA_RETENCION:.0%} de la venta gravada que se devuelve, sin pasar de lo retenido; ese IVA es su monto total y "
+					f"{' o '.join(f'{tasa:.0%}' for tasa in cre.TASAS.values())} de la venta gravada que se devuelve, sin pasar de lo retenido; ese IVA es su monto total y "
 					"su total a pagar",
 				),
 				(
@@ -542,9 +562,9 @@ def _invalidacion(empresa):
 	]
 
 
-def _fijos(regla):
-	"""Los valores fijos de un módulo de reglas, cada uno con su razón."""
-	return [(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in regla.FIJOS.items()]
+def _fijos(fijos):
+	"""Los valores fijos de un tipo de DTE, cada uno con su razón."""
+	return [(c, f"{'null' if v is None else v}: {razon}") for c, (v, razon) in fijos.items()]
 
 
 def _lista(d):

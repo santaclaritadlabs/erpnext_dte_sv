@@ -21,7 +21,7 @@ IVA = [("IVA", D(13))]
 
 def datos(**kw):
 	return {
-		"retencion": (D("1000.00"), D("10.00")),
+		"retencion": cre.Retencion("22", D("1000.00"), D("10.00")),
 		"documento": CREDITO,
 		"numero": UUID,
 		"fecha": EMISION,
@@ -62,8 +62,71 @@ def documento_cre(**kw):
 	],
 )
 def test_cuanto_se_retiene(documento, lineas, esperado):
-	resultado = cre.retencion(documento, [(D(neto), tasa) for neto, tasa in lineas])
-	assert resultado == (esperado and tuple(map(D, esperado)))
+	resultado = cre.retencion("22", documento, [(D(neto), tasa) for neto, tasa in lineas])
+	assert resultado == (esperado and ("22", *map(D, esperado)))
+
+
+@pytest.mark.parametrize(
+	("lineas", "esperado"),
+	[
+		([(500, None)], ("500.00", "65.00")),
+		([(100, None)], ("100.00", "13.00")),
+		([(60, None), (40, 13)], ("100.00", "13.00")),
+		([("99.99", None)], None),
+		([], None),
+	],
+)
+def test_cuanto_se_retiene_a_un_no_inscrito(lineas, esperado):
+	resultado = cre.retencion("C4", None, [(D(neto), tasa) for neto, tasa in lineas])
+	assert resultado == (esperado and ("C4", *map(D, esperado)))
+
+
+GRANDE = {"gran_contribuyente": 1, "mediano_contribuyente": 0, "agente_retencion": 0, "emite_los_dos": True}
+MEDIANA = {**GRANDE, "gran_contribuyente": 0, "mediano_contribuyente": 1}
+CHICA = {**GRANDE, "gran_contribuyente": 0}
+DESIGNADA = {**CHICA, "agente_retencion": 1}
+NO_INSCRITO = {
+	"dte_domiciliado": 1,
+	"dte_sujeto_excluido": 1,
+	"dte_gran_contribuyente": 0,
+	"dte_nrc": None,
+	"supplier_type": "Individual",
+}
+INSCRITO = {**NO_INSCRITO, "dte_sujeto_excluido": 0, "dte_nrc": "123"}
+
+
+@pytest.mark.parametrize(
+	("empresa", "proveedor", "con_marcados", "sin_marcados"),
+	[
+		(GRANDE, NO_INSCRITO, "C4", None),
+		(MEDIANA, NO_INSCRITO, "C4", None),
+		(CHICA, NO_INSCRITO, None, None),
+		(DESIGNADA, NO_INSCRITO, None, None),
+		({**GRANDE, "emite_los_dos": False}, NO_INSCRITO, None, None),
+		(GRANDE, {**NO_INSCRITO, "dte_nrc": "1"}, None, None),
+		(GRANDE, {**NO_INSCRITO, "supplier_type": "Company"}, None, None),
+		(GRANDE, {**NO_INSCRITO, "dte_domiciliado": 0}, None, None),
+		(GRANDE, INSCRITO, "22", "22"),
+		(DESIGNADA, INSCRITO, "22", "22"),
+		(GRANDE, {**INSCRITO, "dte_gran_contribuyente": 1}, None, None),
+		(DESIGNADA, {**INSCRITO, "dte_gran_contribuyente": 1}, "22", "22"),
+		(MEDIANA, INSCRITO, "22", None),
+		(MEDIANA, {**INSCRITO, "supplier_type": "Company"}, None, None),
+		(MEDIANA, {**INSCRITO, "dte_nrc": ""}, None, None),
+		(CHICA, INSCRITO, None, None),
+	],
+)
+def test_codigo_de_retencion(empresa, proveedor, con_marcados, sin_marcados):
+	assert cre.codigo_de_retencion(empresa, proveedor, con_marcados=True) == con_marcados
+	assert cre.codigo_de_retencion(empresa, proveedor, con_marcados=False) == sin_marcados
+
+
+def test_solo_lo_marcado():
+	assert cre.solo_lo_marcado("C4", GRANDE, NO_INSCRITO)
+	assert cre.solo_lo_marcado("22", MEDIANA, INSCRITO)
+	assert not cre.solo_lo_marcado("22", GRANDE, INSCRITO)
+	assert not cre.solo_lo_marcado("22", {**MEDIANA, "agente_retencion": 1}, INSCRITO)
+	assert not cre.solo_lo_marcado("22", {**MEDIANA, "gran_contribuyente": 1}, INSCRITO)
 
 
 @pytest.mark.parametrize(
@@ -133,6 +196,39 @@ def test_armado():
 	assert (papel["tipoDte"], papel["tipoGeneracion"], papel["numeroDocumento"]) == ("01", 1, "123")
 
 
+def cre_del_trece():
+	return documento_cre(retencion=cre.retencion("C4", None, [(D(500), None)]))
+
+
+def test_armado_del_trece():
+	"""PMH-92: sin documento relacionado y con el IVA retenido como IVA del resumen."""
+	d = cre_del_trece()
+	assert d["cuerpoDocumento"] == [
+		{
+			"numItem": 1,
+			"tipoDte": None,
+			"tipoGeneracion": None,
+			"numeroDocumento": None,
+			"fechaEmision": None,
+			"montoSujetoGrav": 500,
+			"codigoRetencionMH": "C4",
+			"ivaRetenido": 65,
+			"descripcion": "Compra ACC-PINV-2026-00001",
+		}
+	]
+	assert (d["resumen"]["totalIva"], d["resumen"]["totalIvaRetenido"]) == (65, 65)
+	assert validacion.revisar(rd.compacto(d), CATALOGOS) == []
+	for campo, (valor, _) in cre.FIJOS_DEL_TRECE.items():
+		assert d["cuerpoDocumento"][0][campo] == valor, campo
+	d["cuerpoDocumento"][0]["ivaRetenido"] = D(5)
+	assert validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)[0] == (
+		"cuerpoDocumento.0.ivaRetenido",
+		"no es el 13 % del monto sujeto a retención",
+	)
+	celdas = rg.modelo({**rd.leer(rd.compacto(cre_del_trece())), "selloRecibido": "S"}, nombres)["items"][0]
+	assert celdas["celdas"][1:5] == ["—", "—", "—", "Compra ACC-PINV-2026-00001"]
+
+
 def test_fijos_coinciden_con_el_armado():
 	d = documento_cre()
 	partes = {**d["cuerpoDocumento"][0], **d["receptor"], **d["resumen"], **d, **d["identificacion"]}
@@ -187,7 +283,19 @@ def test_errores():
 
 
 def test_avisos():
-	assert cre.FILA_REPETIDA == "La retención del 1 % ya la agrega el conector; se quitó la fila repetida."
+	assert cre.FILA_REPETIDA == "La retención de IVA ya la agrega el conector; se quitó la fila repetida."
+	assert cre.AVISO_POR_OPCION == (
+		"La ley pide esta retención solo si el proveedor se dedica exclusivamente a estas operaciones (art. 162, inciso 7). Si no "
+		"es así, elige «Otro» en «Documento del proveedor» para quitarla."
+	)
+	assert cre.SIN_CUENTA_DEL_TRECE == (
+		"DTE-CRE-07: Esta compra lleva la retención del 13 % de IVA a una persona no inscrita y falta la «Cuenta de IVA retenido "
+		"13 % a no inscritos» del Emisor DTE. Pide al técnico que la configure."
+	)
+	assert cre.ROTULOS == {
+		"22": "Retención IVA 1 % al proveedor (art. 162 CT)",
+		"C4": "Retención IVA 13 % a no inscritos (art. 162 CT)",
+	}
 	assert cre.aviso_otro_mes(datos()) == (
 		"DTE-CRE-04: El crédito fiscal del proveedor es del 28/11/2026. El comprobante de retención saldrá con esa fecha, "
 		"porque el MH lo exige en el mismo mes. La retención de $10.00 va en el F07 de noviembre de 2026; si ya se presentó, "

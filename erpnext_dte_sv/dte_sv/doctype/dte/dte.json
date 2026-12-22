@@ -17,6 +17,7 @@
   "documento_tipo",
   "documento",
   "documento_original",
+  "espera_a",
   "facturas_anteriores",
   "receptor",
   "total_pagar",
@@ -192,6 +193,16 @@
    "fieldname": "documento_original",
    "fieldtype": "Link",
    "label": "Documento original",
+   "options": "DTE",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "depends_on": "espera_a",
+   "description": "El otro DTE de este mismo documento, que recibe su sello primero.",
+   "fieldname": "espera_a",
+   "fieldtype": "Link",
+   "label": "Espera el sello de",
    "options": "DTE",
    "read_only": 1,
    "search_index": 1

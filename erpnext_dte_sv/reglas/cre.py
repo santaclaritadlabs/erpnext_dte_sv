@@ -1,12 +1,21 @@
-"""Comprobante de Retención Electrónico (CRE, tipo 07, versión 2): lo que emite la empresa que le retiene a un proveedor el 1 %
-de IVA (ESP-012; art. 162 CT). La empresa es el emisor y el proveedor, el receptor."""
+"""Comprobante de Retención Electrónico (CRE, tipo 07, versión 2): lo que emite la empresa que le retiene IVA a un proveedor, el
+1 % o, a una persona natural no inscrita, el 13 % (ESP-012; art. 162 CT). La empresa es el emisor y el proveedor, el receptor."""
 
 import re
+from typing import NamedTuple
 
 from erpnext_dte_sv.reglas import documento, plazos
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, RETENCION, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, TASA_IVA, TASA_RETENCION, UMBRAL_RETENCION, miles, r
+from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
 
+UNO, TRECE = "22", "C4"  # CAT-006: retención de IVA del 1 % y del 13 %
+TASAS = {UNO: TASA_RETENCION, TRECE: TASA_IVA / 100}
+# Con qué nombre va en los impuestos de la compra la fila que deduce cada retención.
+ROTULOS = {
+	UNO: "Retención IVA 1 % al proveedor (art. 162 CT)",
+	TRECE: "Retención IVA 13 % a no inscritos (art. 162 CT)",
+}
 # Valores fijos del CRE v2. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
 FIJOS = {
 	"version": (VERSIONES[RETENCION], "Versión 2 del esquema fe-cr-v2.json."),
@@ -25,8 +34,16 @@ FIJOS = {
 	},
 	"fusion": (None, "Esta versión no documenta fusiones."),
 	"nombreComercial": (None, "Receptor: ERPNext no guarda el nombre comercial del proveedor."),
-	"codigoRetencionMH": ("22", "Retención de IVA del 1 % (CAT-006)."),
+	"codigoRetencionMH": (UNO, "Retención de IVA del 1 % (CAT-006)."),
 	"totalIva": (CERO, "El MH lo exige en 0.00 con el código 22."),
+}
+# Los que cambian en el de la retención del 13 %, que no relaciona ningún documento: el MH rechaza la factura de sujeto excluido.
+SIN_DOCUMENTO = ("tipoDte", "tipoGeneracion", "numeroDocumento", "fechaEmision")
+FIJOS_DEL_TRECE = {
+	"codigoRetencionMH": (TRECE, "Retención de IVA del 13 % (CAT-006)."),
+	**dict.fromkeys(
+		SIN_DOCUMENTO, (None, "Por ítem: el MH no admite relacionar la factura de sujeto excluido.")
+	),
 }
 EMISOR = (
 	"nit",
@@ -64,8 +81,56 @@ def tipo_de_generacion(numero_):
 	return ELECTRONICO if CODIGO_DE_GENERACION.fullmatch(numero_) else EN_PAPEL
 
 
-# --- Cuánto se retiene ---
+# --- A quién y cuánto se retiene ---
 
+
+class Retencion(NamedTuple):
+	codigo: str
+	base: object
+	monto: object
+
+
+def codigo_de_retencion(empresa, proveedor, *, con_marcados):
+	"""El código de CAT-006 de lo que la empresa le retiene al proveedor, o None. empresa: gran_contribuyente, mediano_contribuyente,
+	agente_retencion y emite_los_dos, si emite la factura de sujeto excluido y el comprobante de retención; proveedor:
+	dte_domiciliado, dte_sujeto_excluido, dte_gran_contribuyente, dte_nrc y supplier_type. con_marcados: si la compra tiene
+	artículos con la retención del 13 % (art. 162 CT, inciso 7)."""
+	if not proveedor.get("dte_domiciliado"):
+		return None
+	natural = proveedor.get("supplier_type") == PERSONA_NATURAL
+	if proveedor.get("dte_sujeto_excluido"):
+		obligada = empresa["gran_contribuyente"] or empresa["mediano_contribuyente"]
+		corresponde = natural and not proveedor.get("dte_nrc") and obligada and empresa["emite_los_dos"]
+		return TRECE if corresponde and con_marcados else None
+	if documento.comprador_retiene(
+		vendedor_gran_contribuyente=proveedor.get("dte_gran_contribuyente"),
+		gran_contribuyente=empresa["gran_contribuyente"],
+		agente_designado=empresa["agente_retencion"],
+	):
+		return UNO
+	return UNO if solo_por_lo_marcado(empresa, proveedor) and con_marcados else None
+
+
+def solo_por_lo_marcado(empresa, proveedor):
+	"""Si el 1 % solo sale del inciso 7: una empresa mediana que le compra a una persona natural inscrita por opción."""
+	return bool(
+		empresa["mediano_contribuyente"]
+		and not empresa["gran_contribuyente"]
+		and not empresa["agente_retencion"]
+		and proveedor.get("supplier_type") == PERSONA_NATURAL
+		and proveedor.get("dte_nrc")
+	)
+
+
+def solo_lo_marcado(codigo, empresa, proveedor):
+	"""Si la base es solo la de los artículos marcados: la del 13 % y la del 1 % que sale del inciso 7."""
+	return codigo == TRECE or solo_por_lo_marcado(empresa, proveedor)
+
+
+AVISO_POR_OPCION = (
+	"La ley pide esta retención solo si el proveedor se dedica exclusivamente a estas operaciones (art. 162, inciso 7). Si no es "
+	"así, elige «Otro» en «Documento del proveedor» para quitarla."
+)
 NO_APLICA = "N/A"  # marca «no aplica» de ERPNext en la plantilla de impuestos del artículo
 
 
@@ -78,20 +143,22 @@ def tasa_de_linea(filas, del_articulo):
 	return max(propias.get(cuenta, tasa) for cuenta, tasa in filas)
 
 
-def base(documento_, lineas):
+def base(codigo, documento_, lineas):
 	"""La venta gravada neta del documento del proveedor. lineas: [(neto, tasa)], con el IVA que la compra lleva aparte, None si
 	no tiene ninguna fila de IVA. Así se registra una factura, que trae el IVA dentro del precio; un crédito fiscal sin IVA no
-	tiene venta gravada."""
+	tiene venta gravada. Un no inscrito no entrega documento ni cobra IVA."""
+	if codigo == TRECE:
+		return r(sum(neto for neto, _ in lineas))
 	aparte = sum(neto for neto, tasa in lineas if tasa)
 	dentro = sum(neto for neto, tasa in lineas if tasa is None)
 	return r(aparte + (0 if documento_ == CREDITO_DEL_PROVEEDOR else dentro / (1 + TASA_IVA / 100)))
 
 
-def retencion(documento_, lineas):
-	"""(base, IVA retenido) de una compra a un proveedor al que la empresa le retiene; None si no se retiene: con otro documento o
-	con una base menor que USD 100.00 (art. 162 CT, inciso 2)."""
-	base_ = CERO if documento_ == OTRO else base(documento_, lineas)
-	return (base_, r(base_ * TASA_RETENCION)) if base_ >= UMBRAL_RETENCION else None
+def retencion(codigo, documento_, lineas):
+	"""La Retencion de una compra a un proveedor al que la empresa le retiene; None si no se retiene: con otro documento o con una
+	base menor que USD 100.00 (art. 162 CT, inciso 2)."""
+	base_ = CERO if documento_ == OTRO else base(codigo, documento_, lineas)
+	return Retencion(codigo, base_, r(base_ * TASAS[codigo])) if base_ >= UMBRAL_RETENCION else None
 
 
 # --- Armado ---
@@ -108,23 +175,31 @@ def es_de_otro_mes(del_proveedor, de_la_compra):
 
 
 def calcular(d):
-	"""Cuerpo y resumen. d: retencion (base, IVA retenido), documento («Documento del proveedor»), numero y fecha de ese documento, y
-	compra, el nombre de la compra en ERPNext."""
-	base_, retenido = d["retencion"]
+	"""Cuerpo y resumen. d: retencion, compra, el nombre de la compra en ERPNext, y, con la del 1 %, documento («Documento del
+	proveedor») con su numero y su fecha."""
+	codigo, base_, retenido = d["retencion"]
+	del_trece = codigo == TRECE
+	relacionado = (
+		dict.fromkeys(SIN_DOCUMENTO)
+		if del_trece
+		else {
+			"tipoDte": TIPOS[d["documento"]],
+			"tipoGeneracion": tipo_de_generacion(d["numero"]),
+			"numeroDocumento": d["numero"],
+			"fechaEmision": str(d["fecha"]),
+		}
+	)
 	linea = {
 		"numItem": 1,
-		"tipoDte": TIPOS[d["documento"]],
-		"tipoGeneracion": tipo_de_generacion(d["numero"]),
-		"numeroDocumento": d["numero"],
-		"fechaEmision": str(d["fecha"]),
+		**relacionado,
 		"montoSujetoGrav": base_,
-		"codigoRetencionMH": FIJOS["codigoRetencionMH"][0],
+		"codigoRetencionMH": codigo,
 		"ivaRetenido": retenido,
 		"descripcion": f"Compra {d['compra']}",
 	}
 	return [linea], {
 		"totalSujetoRetencion": base_,
-		"totalIva": FIJOS["totalIva"][0],
+		"totalIva": retenido if del_trece else FIJOS["totalIva"][0],
 		"totalIvaRetenido": retenido,
 		"totalLetras": documento.total_en_letras(retenido),
 		"observaciones": FIJOS["observaciones"][0],
@@ -152,7 +227,12 @@ SIN_CUENTA = (
 	f"{CRE_03}: La empresa le retiene a este proveedor el 1 % de IVA y falta la «Cuenta de IVA retenido a proveedores» del Emisor "
 	"DTE. Pide al técnico que la configure."
 )
-FILA_REPETIDA = "La retención del 1 % ya la agrega el conector; se quitó la fila repetida."
+CRE_07 = "DTE-CRE-07"
+SIN_CUENTA_DEL_TRECE = (
+	f"{CRE_07}: Esta compra lleva la retención del 13 % de IVA a una persona no inscrita y falta la «Cuenta de IVA retenido 13 % a "
+	"no inscritos» del Emisor DTE. Pide al técnico que la configure."
+)
+FILA_REPETIDA = "La retención de IVA ya la agrega el conector; se quitó la fila repetida."
 DATOS_DEL_DOCUMENTO = (
 	("documento", "el «Documento del proveedor»"),
 	("numero", "su número («Supplier Invoice No»)"),
@@ -210,7 +290,7 @@ def aviso_otro_mes(d):
 	"""DTE-CRE-04: lo que se confirma si el documento del proveedor es de un mes anterior. d: retencion, documento y fecha."""
 	return (
 		f"{CRE_04}: {_el_documento(d['documento'])} del proveedor es del {d['fecha']:%d/%m/%Y}. El comprobante de retención saldrá con "
-		f"esa fecha, porque el MH lo exige en el mismo mes. La retención de ${miles(d['retencion'][1])} va en el F07 de "
+		f"esa fecha, porque el MH lo exige en el mismo mes. La retención de ${miles(d['retencion'].monto)} va en el F07 de "
 		f"{plazos.periodo(d['fecha'])}; si ya se presentó, hay que presentar una modificatoria."
 	)
 

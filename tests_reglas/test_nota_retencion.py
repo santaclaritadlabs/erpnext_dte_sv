@@ -10,7 +10,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, factura, invalidacion, nota_retencion, tipos, validacion
 from erpnext_dte_sv.reglas import representacion as rg
 from tests_reglas.test_bitacora_archivo_representacion import nombres
-from tests_reglas.test_cre import documento_cre
+from tests_reglas.test_cre import cre_del_trece, documento_cre
 from tests_reglas.test_fe import EMISOR, IDENT
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
@@ -25,12 +25,12 @@ ORIGINAL = {
 }
 
 
-def nota(base="200.00", quedan="10.00"):
+def nota(base="200.00", quedan="10.00", original=None):
 	return nota_retencion.armar(
 		{
 			"identificacion": {**IDENT, "numeroControl": "DTE-05-M001P001-000000000000009"},
 			"emisor": EMISOR,
-			"original": rd.leer(rd.compacto(documento_cre())),
+			"original": rd.leer(rd.compacto(original or documento_cre())),
 			"base": D(base),
 			"quedan": (D(quedan),),
 			"compra": COMPRA,
@@ -93,6 +93,21 @@ def test_devolucion_de_doscientos():
 	assert validacion.revisar(rd.compacto(d), CATALOGOS) == []
 
 
+def test_devolucion_a_un_no_inscrito():
+	"""PMH-93: USD 100.00 de una compra con la retención del 13 %."""
+	d = nota("100.00", "65.00", cre_del_trece())
+	assert d["cuerpoDocumento"][0]["ivaRete"] == 13
+	resumen = d["resumen"]
+	assert (resumen["ivaRete"], resumen["totalPagar"], resumen["totalIva"]) == (13, 13, 0)
+	assert resumen["codigoRetencionMH"] == "C4"
+	assert validacion.revisar(rd.compacto(d), CATALOGOS) == []
+	d["cuerpoDocumento"][0]["ivaRete"] = D("13.01")
+	assert validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)[0] == (
+		"cuerpoDocumento.0.ivaRete",
+		"pasa del 13 % de la venta gravada de la línea",
+	)
+
+
 def test_fijos_coinciden_con_el_armado():
 	d = nota()
 	partes = {
@@ -109,20 +124,28 @@ def test_fijos_coinciden_con_el_armado():
 
 
 @pytest.mark.parametrize(
-	("base", "queda", "retenido"),
-	[("200", "10", "2.00"), ("150.50", "10", "1.51"), ("150.50", "1.50", "1.50"), ("0.49", "1", "0.00")],
+	("codigo", "base", "queda", "retenido"),
+	[
+		("22", "200", "10", "2.00"),
+		("22", "150.50", "10", "1.51"),
+		("22", "150.50", "1.50", "1.50"),
+		("22", "0.49", "1", "0.00"),
+		("C4", "100", "65", "13.00"),
+		("C4", "100", "12", "12.00"),
+	],
 )
-def test_lo_que_revierte(base, queda, retenido):
-	assert nota_retencion.ajuste(D(base), D(queda)) == D(retenido)
+def test_lo_que_revierte(codigo, base, queda, retenido):
+	assert nota_retencion.ajuste(codigo, D(base), D(queda)) == D(retenido)
 
 
 def test_cuando_no_lleva_nota():
 	ultimo = datetime.date(2027, 2, 15)
-	assert not nota_retencion.sin_nota(EMISION, ultimo, D(200))
-	assert nota_retencion.sin_nota(EMISION, ultimo + datetime.timedelta(1), D(200))
-	assert nota_retencion.sin_nota(EMISION, EMISION, D(0))
-	assert nota_retencion.sin_nota(EMISION, EMISION, D("0.49"))
-	assert not nota_retencion.sin_nota(EMISION, EMISION, D("0.50"))
+	assert not nota_retencion.sin_nota(EMISION, ultimo, "22", D(200))
+	assert nota_retencion.sin_nota(EMISION, ultimo + datetime.timedelta(1), "22", D(200))
+	assert nota_retencion.sin_nota(EMISION, EMISION, "22", D(0))
+	assert nota_retencion.sin_nota(EMISION, EMISION, "22", D("0.49"))
+	assert not nota_retencion.sin_nota(EMISION, EMISION, "22", D("0.50"))
+	assert not nota_retencion.sin_nota(EMISION, EMISION, "C4", D("0.49"))
 	assert not nota_retencion.queda_la_devolucion_de_erpnext(ultimo, ultimo, (D("0.01"),))
 	assert nota_retencion.queda_la_devolucion_de_erpnext(ultimo, ultimo, (D(0),))
 	assert nota_retencion.queda_la_devolucion_de_erpnext(ultimo + datetime.timedelta(1), ultimo, (D(1),))

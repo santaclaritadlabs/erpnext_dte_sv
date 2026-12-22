@@ -1,13 +1,11 @@
-"""El envío de una invalidación (ESP-009): la espera en cola, el ensayo de cancelación, el trabajo que firma y envía el
+"""El envío de una invalidación (ESP-009): la espera en cola, el trabajo que firma y envía el
 evento, la respuesta del MH, la cancelación de la factura y la revisión periódica. Las decisiones están en
 reglas/invalidacion.py; aquí se lee, se llama a la regla y se guarda."""
 
-import contextlib
 import json
 import time
 
 import frappe
-from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
@@ -21,6 +19,14 @@ from erpnext_dte_sv import (
 	turnos,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
+from erpnext_dte_sv.invalidacion_base import (
+	como,
+	ensayar_cancelacion,
+	leer_dte,
+	leer_evento,
+	otros_vigentes,
+	quien_pidio_y,
+)
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DESCARTADO,
@@ -31,6 +37,7 @@ from erpnext_dte_sv.registro import (
 	PROCESADO,
 	RECHAZADO,
 	TRANSMITIENDO,
+	del_tipo,
 	encolar_entrega,
 	escribir,
 	observaciones,
@@ -43,146 +50,20 @@ from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
-ENSAYO = "dte_ensayo_cancelacion"
-EN_CURSO = (PENDIENTE, TRANSMITIENDO, RECHAZADO)
-CAMPOS_EVENTO = (
-	"name",
-	"estado",
-	"empresa",
-	"ambiente",
-	"dte_invalidado",
-	"motivo_invalidacion",
-	"descripcion_invalidacion",
-	"reemplazo_tipo",
-	"factura_reemplazo",
-	"dte_reemplazo",
-	"solicita_nombre",
-	"solicita_tipo",
-	"solicita_numero",
-	"realiza_nombre",
-	"realiza_tipo",
-	"realiza_numero",
-	"fecha_emision",
-	"hora_emision",
-	"validado_por",
-	"envios",
-	"sin_respuesta_desde",
-	"motivo_espera",
-	"contingencia_espera",
-	"transmitir_antes",
-	"ultimo_envio",
-)
-
-
-def leer_evento(codigo, bloquear=False):
-	return frappe.db.get_value(DT, codigo, CAMPOS_EVENTO, as_dict=True, for_update=bloquear)
-
-
-def leer_dte(nombre):
-	"""referencia: con qué se le nombra a una persona, su número de control o, si no tiene, su código de generación."""
-	dte = frappe.db.get_value(
-		DT,
-		nombre,
-		[
-			"name",
-			"estado",
-			"empresa",
-			"ambiente",
-			"tipo_dte",
-			"documento_tipo",
-			"documento",
-			"numero_control",
-			"fecha_emision",
-			"hora_emision",
-			"receptor",
-			"total_pagar",
-			"sello",
-			"invalidar_hasta",
-			"fecha_evento_hasta",
-			"transmitir_invalidacion_hasta",
-			"invalidado_por",
-			"contingencia",
-			"correo_receptor",
-			"retornar_hasta",
-		],
-		as_dict=True,
-	)
-	if dte:
-		dte.referencia = dte.numero_control or dte.name
-	return dte
-
-
-def en_curso(nombre, *, bloquear=False):
-	"""La invalidación Pendiente, Transmitiendo o Rechazada sin descartar del DTE, o None (un evento por DTE). Con
-	bloquear, la lectura ve lo último confirmado aunque la transacción ya haya leído antes (REPEATABLE-READ)."""
-	return frappe.db.get_value(
-		DT,
-		{"clase": INVALIDACION, "dte_invalidado": nombre, "estado": ["in", EN_CURSO]},
-		"name",
-		for_update=bloquear,
-	)
-
-
-def es_administrador(usuario=None):
-	return bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles(usuario)))
-
-
-def quien_pidio_y(ev, usuarios):
-	"""Quien pidió la invalidación (si sigue activo) más los usuarios dados."""
-	activos = set(usuarios)
-	if ev.validado_por and frappe.db.get_value("User", ev.validado_por, "enabled"):
-		activos.add(ev.validado_por)
-	return sorted(activos - {"Administrator", "Guest"})
-
-
-@contextlib.contextmanager
-def como(usuario):
-	"""Corre el bloque con los permisos de usuario sin tocar la sesión web: frappe.set_user vacía session.data
-	(csrf_token, session_expiry…) y Frappe la guardaría vacía al terminar la petición."""
-	if usuario == frappe.session.user:
-		yield
-		return
-	local = frappe.local
-	guardado = (local.session, local.role_permissions, local.user_perms, local.cache)
-	local.session = _dict(user=usuario, sid=usuario, data=_dict())
-	local.role_permissions, local.user_perms, local.cache = {}, None, {}
-	try:
-		yield
-	finally:
-		local.session, local.role_permissions, local.user_perms, local.cache = guardado
-
-
-def ensayar_cancelacion(nombre, usuario):
-	"""None si ERPNext deja cancelar la factura del DTE con ese usuario; si no, su mensaje. ERPNext cancela de verdad
-	dentro de un punto de guardado que se deshace enseguida: no queda nada escrito. Los trabajos y avisos que la
-	cancelación dejó para después de confirmar se descartan, así que se llama sin nada pendiente en la transacción."""
-	doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"], as_dict=True)
-	mensajes = len(frappe.local.message_log)
-	frappe.db.savepoint(ENSAYO)
-	try:
-		with como(usuario):
-			escribir(nombre, estado=INVALIDADO)  # como estará al cancelar de verdad, después del sello
-			reemplazo.cancelar(frappe.get_doc(doc.documento_tipo, doc.documento))
-		return None
-	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
-		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
-	finally:
-		frappe.db.rollback(save_point=ENSAYO)
-		for callbacks in (
-			frappe.db.before_commit,
-			frappe.db.after_commit,
-			frappe.db.before_rollback,
-			frappe.db.after_rollback,
-		):
-			callbacks.reset()
-		del frappe.local.message_log[mensajes:]
-		if frappe.db.get_value(doc.documento_tipo, doc.documento, "docstatus") != 1:
-			frappe.log_error(
-				"Ensayo de cancelación", f"{doc.documento} no volvió a quedar validada", DT, nombre
-			)
-
 
 def soltar_reemplazo(ev):
+	"""Quita «Reemplaza a» de la factura de reemplazo, salvo que la use la invalidación del otro DTE del documento."""
+	en_uso = frappe.db.exists(
+		DT,
+		{
+			"clase": INVALIDACION,
+			"factura_reemplazo": ev.factura_reemplazo or "",
+			"name": ["!=", ev.name],
+			"estado": ["!=", DESCARTADO],
+		},
+	)
+	if en_uso:
+		return
 	if ev.factura_reemplazo and frappe.db.exists(ev.reemplazo_tipo, ev.factura_reemplazo):
 		frappe.db.set_value(
 			ev.reemplazo_tipo, ev.factura_reemplazo, "dte_reemplaza_a", None, update_modified=False
@@ -242,17 +123,32 @@ def _que_hacer(ev, a):
 	)
 
 
+CAMPOS_DEL_REEMPLAZO = ["estado", "contingencia", "corregir_hasta", "documento", "espera_a"]
+
+
+def _dte_de_reemplazo(ev):
+	return ev.dte_reemplazo and frappe.db.get_value(DT, ev.dte_reemplazo, CAMPOS_DEL_REEMPLAZO, as_dict=True)
+
+
+def _seguir_a(ev, dte_b):
+	if dte_b:
+		escribir(ev.name, dte_reemplazo=dte_b)
+		ev.dte_reemplazo = dte_b
+
+
 def _espera_del_reemplazo(ev):
 	"""Motivo de espera, DESCARTAR con su causa, o (None, None) si el reemplazo ya tiene sello. Sigue al DTE de B, no a la
 	factura: la corrección de un rechazo cancela B y la corrige con el mismo DTE."""
+	tipo = frappe.db.get_value(DT, ev.dte_invalidado, "tipo_dte")
 	if not ev.dte_reemplazo and ev.factura_reemplazo:
-		dte_b = frappe.db.get_value(ev.reemplazo_tipo, ev.factura_reemplazo, "dte")
-		if dte_b:
-			escribir(ev.name, dte_reemplazo=dte_b)
-			ev.dte_reemplazo = dte_b
-	b = ev.dte_reemplazo and frappe.db.get_value(
-		DT, ev.dte_reemplazo, ["estado", "contingencia", "corregir_hasta", "documento"], as_dict=True
-	)
+		_seguir_a(ev, del_tipo(ev.reemplazo_tipo, ev.factura_reemplazo, tipo))
+	b = _dte_de_reemplazo(ev)
+	if b and b.espera_a and b.estado == DESCARTADO:
+		# El segundo DTE de una compra que se corrige se descarta con ella: se sigue al primero, que conserva su código.
+		b = frappe.db.get_value(DT, b.espera_a, CAMPOS_DEL_REEMPLAZO, as_dict=True)
+		if b.documento != ev.factura_reemplazo:
+			_seguir_a(ev, del_tipo(ev.reemplazo_tipo, b.documento, tipo))
+			b = _dte_de_reemplazo(ev)
 	if b and b.documento != ev.factura_reemplazo:  # la corrección de B es otra factura con el mismo DTE
 		escribir(ev.name, factura_reemplazo=b.documento)
 		frappe.db.set_value(
@@ -278,6 +174,8 @@ def _espera_del_reemplazo(ev):
 	)
 	if espera == ri.DESCARTAR and b and b.estado == DESCARTADO:
 		return espera, ri.REEMPLAZO_DESCARTADO
+	if espera == ri.DESCARTAR and not b and docstatus == 1:
+		return espera, ri.REEMPLAZO_SIN_ESE_DTE
 	if espera == ri.DESCARTAR:
 		return espera, ri.REEMPLAZO_SIN_CORRECCION if b else ri.REEMPLAZO_BORRADO
 	return espera, None
@@ -660,10 +558,11 @@ def _sellado(ev, r, *, con_sello=True):
 
 def cancelar_factura(codigo):
 	"""ERPNext cancela la factura del DTE invalidado con los permisos de quien pidió la invalidación (D5). Si no deja,
-	la factura queda validada con el DTE Invalidado y sale DTE-INV-07. Hace commit."""
+	la factura queda validada con el DTE Invalidado y sale DTE-INV-07. Con otro DTE vigente no se cancela: lo hará la
+	invalidación de ese. Hace commit."""
 	ev = leer_evento(codigo)
 	a = leer_dte(ev.dte_invalidado)
-	if frappe.db.get_value(a.documento_tipo, a.documento, "docstatus") != 1:
+	if frappe.db.get_value(a.documento_tipo, a.documento, "docstatus") != 1 or otros_vigentes(a.name, a):
 		return
 	try:
 		with como(ev.validado_por):

@@ -21,6 +21,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETORNO,
 	SUJETO_EXCLUIDO,
 )
+from erpnext_dte_sv.reglas.cre import TASAS
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
 	CONTADO,
@@ -28,7 +29,6 @@ from erpnext_dte_sv.reglas.documento import (
 	DOS,
 	OTRO,
 	TASA_IVA,
-	TASA_RETENCION,
 	TRIBUTO_IVA,
 	ajusta_retencion,
 )
@@ -271,13 +271,20 @@ def _revisar_totales_de_compra(documento, catalogos):
 	]
 
 
+def _tasa_en_palabras(codigo):
+	return f"{TASAS[codigo]:.0%}".replace("%", " %")
+
+
 def _revisar_retencion(documento, catalogos):
-	"""El MH comprueba que cada retención con el código 22 sea exactamente el 1 % de su base (020)."""
+	"""El MH comprueba que cada retención con el código 22 sea exactamente el 1 % de su base (020); con el C4 es el 13 %."""
 	r, cuerpo = documento["resumen"], documento["cuerpoDocumento"]
 	p = [
-		(f"cuerpoDocumento.{i}.ivaRetenido", "no es el 1 % del monto sujeto a retención")
+		(
+			f"cuerpoDocumento.{i}.ivaRetenido",
+			f"no es el {_tasa_en_palabras(c['codigoRetencionMH'])} del monto sujeto a retención",
+		)
 		for i, c in enumerate(cuerpo)
-		if c["ivaRetenido"] != redondear(c["montoSujetoGrav"] * TASA_RETENCION)
+		if c["ivaRetenido"] != redondear(c["montoSujetoGrav"] * TASAS[c["codigoRetencionMH"]])
 	]
 	for campo, de_la_linea in (
 		("totalSujetoRetencion", "montoSujetoGrav"),
@@ -291,10 +298,14 @@ def _revisar_retencion(documento, catalogos):
 def _revisar_nota_de_retencion(documento, catalogos):
 	"""La nota sobre un comprobante de retención lleva como total el IVA retenido que revierte."""
 	r, cuerpo = documento["resumen"], documento["cuerpoDocumento"]
+	codigo = r["codigoRetencionMH"]
 	p = [
-		(f"cuerpoDocumento.{i}.ivaRete", "pasa del 1 % de la venta gravada de la línea")
+		(
+			f"cuerpoDocumento.{i}.ivaRete",
+			f"pasa del {_tasa_en_palabras(codigo)} de la venta gravada de la línea",
+		)
 		for i, c in enumerate(cuerpo)
-		if c["ivaRete"] > redondear(c["ventaGravada"] * TASA_RETENCION)
+		if c["ivaRete"] > redondear(c["ventaGravada"] * TASAS[codigo])
 	]
 	retenido = sum(c["ivaRete"] for c in cuerpo)
 	return p + [

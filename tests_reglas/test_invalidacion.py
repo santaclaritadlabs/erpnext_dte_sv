@@ -264,6 +264,39 @@ def test_un_credito_fiscal_con_nota_o_fuera_de_plazo():
 	)
 
 
+def test_documento_con_dos_dte():
+	hasta = datetime.datetime(2027, 2, 12, 23, 59)
+	assert ri.por_que_no(condiciones(otro_vencido=("07", "DTE-07-1", hasta))) == (
+		"DTE-INV-03: El plazo para invalidar el CRE DTE-07-1 venció el 12/02/2027. Para devolver la compra, usa la devolución: "
+		"Evento de Retorno sobre la FSEE y nota de crédito sobre el CRE."
+	)
+	assert ri.error_otro_vencido("05", "DTE-05-1", hasta) == (
+		"DTE-INV-03: El plazo para invalidar la NCE DTE-05-1 venció el 12/02/2027. Sin invalidar ese DTE, la devolución no se "
+		"puede cancelar: consulta con tu contador."
+	)
+	assert ri.aviso_otro_vigente("14", "07", "DTE-07-1", hasta) == (
+		"Esta compra tiene otro DTE vigente: CRE DTE-07-1. Para cancelar la compra, invalida también ese DTE a más tardar el "
+		"12/02/2027."
+	)
+	assert ri.aviso_otro_vigente("05", "18", "ABC", None) == (
+		"Esta devolución tiene otro DTE vigente: ER ABC. Para cancelar la devolución, invalida también ese DTE."
+	)
+	solo_uno = condiciones(primero_invalidado=True, invalidar_hasta=hasta, ahora=dt(2027, 2, 13, 9, 0))
+	assert ri.por_que_no({**solo_uno, "tipo": "07"}) == (
+		"DTE-INV-03: El plazo para invalidar este DTE venció el 12/02/2027 y la factura de sujeto excluido de esta compra ya está "
+		"invalidada: la compra no se puede cancelar ni devolver. Consulta con tu contador."
+	)
+	assert ri.por_que_no({**solo_uno, "tipo": "05"}) == (
+		"DTE-INV-03: El plazo para invalidar este DTE venció el 12/02/2027 y el Evento de Retorno de esta devolución ya está "
+		"invalidado: la devolución no se puede cancelar. Consulta con tu contador."
+	)
+	assert ri.confirmacion("14", "NUM", "PINV-1", con_otro=True) == (
+		"Se enviará al MH la invalidación del DTE NUM. Con el sello del MH, este DTE pierde su validez y la factura PINV-1 se "
+		"cancela en ERPNext cuando se invalide también su otro DTE. Una invalidación sellada no se puede deshacer."
+	)
+	assert ri.REEMPLAZO_SIN_ESE_DTE == "la factura de reemplazo no dio un DTE del mismo tipo"
+
+
 def test_la_confirmacion_nombra_la_nota():
 	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2")
 	assert "la devolución SINV-2 se cancela en ERPNext" in ri.confirmacion("18", "COD", "SINV-2")

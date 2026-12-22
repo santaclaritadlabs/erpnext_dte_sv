@@ -7,9 +7,9 @@ from frappe import _dict
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import compras, datos, invalidacion_envio, lectura
+from erpnext_dte_sv import compras, datos, invalidacion_base, lectura
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.registro import DT, PROCESADO
+from erpnext_dte_sv.registro import DT, PROCESADO, de_documento
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import factura, fex, nota_retencion, retorno, tipos
@@ -123,10 +123,11 @@ def por_acreditar(doc):
 
 
 def retencion_que_se_revierte(devolucion):
-	"""El IVA retenido que revierte la devolución de una compra con comprobante de retención."""
-	original = lectura.original(devolucion).name
+	"""(código, IVA retenido que revierte) de la devolución de una compra con comprobante de retención."""
+	original = datos.retencion_original(devolucion).name
 	quedan = _por_acreditar(original, _de(original))
-	return nota_retencion.ajuste(compras.base_devuelta(devolucion), quedan[0])
+	codigo = lectura.codigo_del_comprobante(devolucion)
+	return codigo, nota_retencion.ajuste(codigo, compras.base_devuelta(devolucion, codigo), quedan[0])
 
 
 def avisar_sin_nota(devolucion, retenido):
@@ -137,13 +138,18 @@ def avisar_sin_nota(devolucion, retenido):
 		{
 			"devolucion": devolucion.name,
 			"compra": devolucion.return_against,
-			"emision": getdate(lectura.original(devolucion).fecha_emision),
+			"emision": getdate(datos.retencion_original(devolucion).fecha_emision),
 			"retenido": retenido,
 		}
 	)
 	datos.aviso(texto)
 	asunto = f"[{nota_retencion.CRE_06}] Devolución sin nota de crédito: {devolucion.name}"
 	datos.avisar(datos.administradores(), asunto, texto, devolucion.doctype, devolucion.name)
+
+
+def _del_segundo(doctype, name, principal):
+	"""Las notas sobre los demás DTE del documento."""
+	return [n for d in de_documento(doctype, name) if d.name != principal for n in _de(d.name)]
 
 
 @frappe.whitelist()
@@ -190,14 +196,14 @@ def de_la_factura(doctype, name):
 				"doctype": n.documento_tipo,
 				"documento": n.documento,
 			}
-			for n in notas
+			for n in (*notas, *_del_segundo(doctype, name, dte))
 		],
 		"se_ofrecen": rn.se_ofrecen(
 			{
 				"estado": original.estado,
 				"habilitadas": habilitadas,
 				"puede_crear": frappe.has_permission(doctype, "create"),
-				"en_invalidacion": bool(invalidacion_envio.en_curso(dte)),
+				"en_invalidacion": bool(invalidacion_base.en_curso(dte)),
 				"limite": limite,
 				"hoy": hoy,
 				"quedan": quedan,
