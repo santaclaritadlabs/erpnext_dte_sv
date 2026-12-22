@@ -13,7 +13,8 @@ from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, encolar_emision, e
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import tipos, validacion
-from erpnext_dte_sv.reglas.configuracion import NOTAS, titulo
+from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, NOTAS, titulo
+from erpnext_dte_sv.reglas.notas import error_tope
 
 CODIGO_DE_MUESTRA = "00000000-0000-4000-8000-000000000000"
 NUMERO_DE_MUESTRA = "DTE-{tipo}-M001P001-000000000000001"
@@ -30,15 +31,19 @@ def identificacion_de_muestra(tipo, ambiente, fecha, hora):
 
 
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
-	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local."""
+	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local, y con DTE-NOTA-04 si la nota
+	de crédito pasa de lo que queda por acreditar."""
 	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
-	documento = tipos.REGLAS[inv.dte_tipo_dte].armar(d)
+	quedan = notas.por_acreditar(inv) if inv.dte_tipo_dte == NOTA_CREDITO else None
+	documento = tipos.REGLAS[inv.dte_tipo_dte].armar({**d, "quedan": quedan})
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	# El total de una devolución es negativo en ERPNext.
 	datos.error(rd.error_cuadre(documento["resumen"]["totalPagar"], abs(lectura.total_factura(inv))))
+	if quedan:
+		datos.error(error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
 
 
@@ -72,8 +77,6 @@ def antes_de_validar(inv):
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
 	)
-	if inv.dte_tipo_dte in NOTAS:
-		notas.revisar_tope(inv, contenido)
 	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
 	inv.flags.dte_documento_validado = contenido.decode()
 	for aviso in avisos:

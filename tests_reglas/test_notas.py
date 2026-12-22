@@ -262,6 +262,51 @@ def test_tope_de_las_notas():
 	assert notas.error_tope("SINV-1", una, (D("40.00"), D("5.19"))) == mensaje.format("40.00", "5.19")
 
 
+def test_la_devolucion_completa_no_pasa_por_un_centavo():
+	"""El descuento de 19.90, redondeado en el resumen del crédito fiscal y por línea en la nota, daría 3,922.86."""
+	precios = [(5, "62.27", 13), (2, "787.04", 13), (6, "333.84", 13), (3, "17.34", 0)]
+
+	def lineas(signo):
+		return [l(signo * n * D(p), cantidad=signo * n, precio=p, tasa=t) for n, p, t in precios]
+
+	ccf = original(lineas=lineas(1), descuento=D("19.90"))
+	quedan = notas.montos(ccf["resumen"])
+	assert quedan[0] == D("3922.85")
+	devolucion = {"lineas": lineas(-1), "original": ccf, "descuento": D("-19.90")}
+	assert notas.montos(nota(**devolucion)["resumen"])[0] == D("3922.86")
+	d = nota(**devolucion, quedan=quedan)
+	assert notas.montos(d["resumen"]) == quedan
+	assert d["resumen"]["montoTotalOperacion"] == ccf["resumen"]["montoTotalOperacion"]
+	assert problemas(d) == [] and notas.error_tope("SINV-1", d["resumen"], quedan) is None
+
+
+def test_el_centavo_sale_de_la_linea_mayor():
+	"""En lineas y precios como vienen de ERPNext: con el IVA incluido, un centavo de ventas son 1.13."""
+	lineas = [l("-5.65", precio="5.65"), l("-22.60", precio="22.60"), l("-11.30", precio="11.30")]
+	d = nota(lineas, iva_incluido=True, quedan=(D("34.99"), D("4.54")))
+	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D(5), D("19.99"), D(10)]
+	assert [c["montoDescu"] for c in d["cuerpoDocumento"]] == [0, D("0.01"), 0]
+	assert notas.montos(d["resumen"]) == (D("34.99"), D("4.54"))  # el 13 % es 4.55
+	assert d["resumen"]["montoTotalOperacion"] == D("39.53") and problemas(d) == []
+	(c,) = nota(quedan=(D("39.99"), D("5.20")))["cuerpoDocumento"]
+	assert (c["ventaGravada"], c["montoDescu"]) == (D("39.99"), D("0.01"))
+	exenta = nota([l(-50, precio=50, tasa=0)], iva_incluido=True, quedan=(D("49.99"), D(0)))
+	assert exenta["cuerpoDocumento"][0]["ventaExenta"] == D("49.99")
+
+
+@pytest.mark.parametrize("quedan", [(D("39.98"), D("5.20")), (D("40.00"), D("5.18")), (D(50), D(7))])
+def test_fuera_de_la_holgura_la_nota_no_cambia(quedan):
+	assert notas.montos(nota(quedan=quedan)["resumen"]) == (D("40.00"), D("5.20"))
+
+
+def test_el_iva_cede_un_centavo_solo_dentro_de_la_holgura():
+	d = nota(quedan=(D("40.00"), D("5.19")))
+	assert notas.montos(d["resumen"]) == (D("40.00"), D("5.19")) and problemas(d) == []
+	assert d["resumen"]["montoTotalOperacion"] == D("45.19")
+	hacia_abajo = nota([l("-10.01", precio="10.01")], quedan=(D("10.01"), D("1.29")))  # el 13 % es 1.3013
+	assert notas.montos(hacia_abajo["resumen"]) == (D("10.01"), D("1.30"))
+
+
 def test_montos_sin_iva():
 	exenta = nota([l(-50, cantidad=-1, precio=50, tasa=0)])["resumen"]
 	assert notas.montos(exenta) == (D("50.00"), 0)
@@ -301,9 +346,13 @@ def test_espera_del_sello_del_original():
 		assert notas.espera(estado) == "Esperando el sello del documento original"
 	for estado in (estados.RECHAZADO, estados.DESCARTADO, estados.INVALIDADO):
 		assert notas.espera(estado) == "DTE-NOTA-05"
-	assert notas.msg_nota_05("SINV-2", "SINV-1") == (
-		"DTE-NOTA-05: La nota SINV-2 esperaba el sello del crédito fiscal de la factura SINV-1, y ese crédito fiscal no lo "
-		"recibió. Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
+	assert notas.msg_nota_05("SINV-2", "SINV-1", estados.RECHAZADO) == (
+		"DTE-NOTA-05: La nota SINV-2 esperaba el sello del crédito fiscal de la factura SINV-1, y ese crédito fiscal quedó "
+		"Rechazado. Cancela la nota, corrige el crédito fiscal y crea la nota de nuevo desde él."
+	)
+	assert notas.msg_nota_05("SINV-2", "SINV-1", estados.INVALIDADO) == (
+		"DTE-NOTA-05: La nota SINV-2 esperaba el sello del crédito fiscal de la factura SINV-1, y ese crédito fiscal quedó "
+		"Invalidado. Cancela la nota: ese crédito fiscal ya no se ajusta."
 	)
 
 

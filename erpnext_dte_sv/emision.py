@@ -325,7 +325,11 @@ def _revisar_original(nombre, dte, cont):
 	original = frappe.db.get_value(DT, dte.documento_original, ["estado", "documento"], as_dict=True)
 	espera = notas.espera(original.estado)
 	if espera == notas.ORIGINAL_RECHAZADO:
-		raise _Espera(notas.msg_nota_05(dte.documento, original.documento), espera, datos.administradores())
+		raise _Espera(
+			notas.msg_nota_05(dte.documento, original.documento, original.estado),
+			espera,
+			datos.administradores(),
+		)
 	if espera and not cont:
 		raise _Espera(espera, espera)
 
