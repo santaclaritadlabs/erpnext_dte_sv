@@ -1,6 +1,7 @@
 """Plazos en días hábiles (ESP-010, «Días hábiles»): reglas puras. Los días inhábiles llegan ya leídos de la «Lista de
 asuetos del MH» del Emisor DTE."""
 
+import calendar
 import datetime
 import itertools
 from typing import NamedTuple
@@ -20,6 +21,13 @@ class Asuetos(NamedTuple):
 	desde: datetime.date
 	hasta: datetime.date
 	dias: frozenset
+
+
+def mas_meses(fecha, meses):
+	"""El mismo día, `meses` después; si ese día no existe en el mes, el último día del mes (30/11 → 28/02)."""
+	m = fecha.month - 1 + meses
+	ano, mes = fecha.year + m // 12, m % 12 + 1
+	return datetime.date(ano, mes, min(fecha.day, calendar.monthrange(ano, mes)[1]))
 
 
 def periodo(fecha):

@@ -910,8 +910,8 @@
   ]
  },
  "modelo": {
+  "admite_asociados": true,
   "asociados": [],
-  "cargos": false,
   "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
   "condicion": "3",
   "credito": "Saldo a crédito: USD 204.12 a 15 días",
@@ -927,6 +927,7 @@
    "nrc": "1234567",
    "telefono": "22220000"
   },
+  "extras": [],
   "identificacion": [
    [
     "Fecha de generación",
@@ -960,9 +961,9 @@
     "descripcion": "Artículo",
     "descuento": "13.00",
     "exenta": "0.00",
+    "extras": [],
     "gravada": "226.00",
     "n": 1,
-    "no_gravado": null,
     "no_sujeta": "0.00",
     "precio": "112.47058824",
     "unidad": "Unidad"
@@ -973,9 +974,9 @@
     "descripcion": "Libro de texto",
     "descuento": "0.00",
     "exenta": "50.00",
+    "extras": [],
     "gravada": "0.00",
     "n": 2,
-    "no_gravado": null,
     "no_sujeta": "0.00",
     "precio": "50.00",
     "unidad": "Unidad"
@@ -986,9 +987,9 @@
     "descripcion": "Artículo",
     "descuento": "0.00",
     "exenta": "0.00",
+    "extras": [],
     "gravada": "0.00",
     "n": 3,
-    "no_gravado": null,
     "no_sujeta": "50.00",
     "precio": "50.00",
     "unidad": "99"
@@ -1048,6 +1049,7 @@
     true
    ]
   ],
+  "relacionados": [],
   "resumen": [
    [
     "Total de operaciones no sujetas",
@@ -1104,8 +1106,8 @@
   "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
  },
  "modelo_minimo": {
+  "admite_asociados": true,
   "asociados": [],
-  "cargos": true,
   "codigo": "8B51B3B1-F731-465F-B301-1F5709EA7495",
   "condicion": "A crédito",
   "credito": "A crédito: USD 113.00 a 30 días",
@@ -1121,6 +1123,9 @@
    "nrc": null,
    "telefono": "22220000"
   },
+  "extras": [
+   "Cargos/abonos que no afectan la base imponible"
+  ],
   "identificacion": [
    [
     "Fecha de generación",
@@ -1154,9 +1159,11 @@
     "descripcion": "Artículo",
     "descuento": "0.00",
     "exenta": "0.00",
+    "extras": [
+     "2.00"
+    ],
     "gravada": "113.00",
     "n": 1,
-    "no_gravado": "2.00",
     "no_sujeta": "0.00",
     "precio": "113.00",
     "unidad": "Unidad"
@@ -1190,6 +1197,7 @@
     false
    ]
   ],
+  "relacionados": [],
   "resumen": [
    [
     "Total de operaciones no sujetas",

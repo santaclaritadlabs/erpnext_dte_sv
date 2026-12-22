@@ -16,6 +16,7 @@
   "ambiente",
   "documento_tipo",
   "documento",
+  "documento_original",
   "facturas_anteriores",
   "receptor",
   "total_pagar",
@@ -183,6 +184,16 @@
    "options": "documento_tipo",
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "depends_on": "documento_original",
+   "description": "El DTE que ajusta esta nota.",
+   "fieldname": "documento_original",
+   "fieldtype": "Link",
+   "label": "Documento original",
+   "options": "DTE",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "facturas_anteriores",
@@ -670,7 +681,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-22 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

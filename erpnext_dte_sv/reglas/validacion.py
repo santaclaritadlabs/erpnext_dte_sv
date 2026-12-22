@@ -11,17 +11,17 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA
+from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
 # El esquema del MH de cada tipo de DTE.
-ESQUEMAS = {FACTURA: "fe-f-v2.json", CREDITO_FISCAL: "fe-ccf-v4.json"}
+ESQUEMAS = {FACTURA: "fe-f-v2.json", CREDITO_FISCAL: "fe-ccf-v4.json", NOTA_CREDITO: "fe-nc-v4.json"}
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
 ETIQUETAS = {
 	ruta: nombre
-	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json")
+	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json", "rutas-nc-v4.json")
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -151,9 +151,9 @@ def _revisar_iva_aparte(documento, catalogos):
 	]
 	r = documento["resumen"]
 	iva = sum(t["valor"] for t in r["tributos"] or [])
-	if not _cerca(iva, (r["totalGravada"] - r["descuGravada"]) * TASA_IVA / 100):
+	if not _cerca(iva, (r["totalGravada"] - r.get("descuGravada", CERO)) * TASA_IVA / 100):
 		p.append(("resumen.tributos", "el IVA no es el 13 % de las ventas gravadas menos su descuento"))
-	if not _cerca(r["montoTotalOperacion"], r["subTotal"] + iva):
+	if not _cerca(r["montoTotalOperacion"], r.get("subTotal", r["subTotalVentas"]) + iva):
 		p.append(("resumen.montoTotalOperacion", "no es el subtotal más el IVA"))
 	return p
 
@@ -165,7 +165,8 @@ def _revisar_totales(documento, catalogos):
 	def suma(campo):
 		return sum(c[campo] for c in cuerpo)
 
-	globales = r["descuNoSuj"] + r["descuExenta"] + r["descuGravada"]
+	# Una nota no tiene descuentos de la factura ni subtotal: van repartidos en sus líneas.
+	globales = sum(r.get(campo, CERO) for campo in ("descuNoSuj", "descuExenta", "descuGravada"))
 	return [
 		(f"resumen.{campo}", problema)
 		for campo, calculado, problema in (
@@ -193,7 +194,7 @@ def _revisar_totales(documento, catalogos):
 				"no es el monto total más el IVA percibido menos el IVA retenido",
 			),
 		)
-		if not _cerca(r[campo], calculado)
+		if campo in r and not _cerca(r[campo], calculado)
 	]
 
 
@@ -225,11 +226,27 @@ def _revisar_identificacion_del_cliente(documento, catalogos):
 	return []
 
 
+def _revisar_nota(documento, catalogos):
+	"""Lo propio de una nota: cada línea cita el documento relacionado, y la retención y la percepción van por línea."""
+	relacionados = {d["numeroDocumento"] for d in documento["documentoRelacionado"]}
+	cuerpo, r = documento["cuerpoDocumento"], documento["resumen"]
+	p = [
+		(f"cuerpoDocumento.{i}.numeroDocumento", "no es el documento relacionado de la nota")
+		for i, c in enumerate(cuerpo)
+		if c["numeroDocumento"] not in relacionados
+	]
+	for campo in ("ivaPerci", "ivaRete"):
+		if not _cerca(r[campo], sum(c[campo] for c in cuerpo)):
+			p.append((f"resumen.{campo}", "no es la suma de las líneas"))
+	return p
+
+
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
 COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
 	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
+	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_nota),
 }
 
 

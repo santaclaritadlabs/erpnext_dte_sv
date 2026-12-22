@@ -22,7 +22,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, avisos, como, mensaje
+from erpnext_dte_sv.tests.utils import EMPRESA, PruebaContingencia, avisos, como, mensaje
 
 CT = "Contingencia DTE"
 
@@ -33,18 +33,6 @@ def _dte(nombre, *campos):
 
 def _firmado(nombre, archivo):
 	return json.loads(conservacion.contenido_firmado(conservacion.leer(nombre, archivo).decode()))
-
-
-class PruebaContingencia(PruebaFactura):
-	def contingencia_automatica(self, falso):
-		"""Una venta que el MH recibe sin responder: tres envíos y la contingencia automática."""
-		si = self.validada()
-		falso.caido = True
-		falso.llamadas.clear()
-		emision.emitir(si.dte)  # el token ya estaba: falla la recepción, no la autenticación
-		self.assertEqual(_dte(si.dte, "estado").estado, "Transmitiendo")
-		contingencia.reintentar(si.dte)
-		return si
 
 
 class TestReintentos(PruebaContingencia):

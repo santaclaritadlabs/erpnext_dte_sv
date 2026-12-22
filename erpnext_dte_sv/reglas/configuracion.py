@@ -2,17 +2,21 @@
 
 from erpnext_dte_sv.reglas import plazos
 
-FACTURA, CREDITO_FISCAL = "01", "03"
+FACTURA, CREDITO_FISCAL, NOTA_CREDITO = "01", "03", "05"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
-VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4}
+VERSIONES = {FACTURA: 2, CREDITO_FISCAL: 4, NOTA_CREDITO: 4}
 TIPOS_SOPORTADOS = frozenset(VERSIONES)
 # Como se nombra cada tipo en el asunto del correo y en los listados del conector.
-NOMBRES = {FACTURA: "Factura electrónica", CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico"}
+NOMBRES = {
+	FACTURA: "Factura electrónica",
+	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
+	NOTA_CREDITO: "Nota de crédito electrónica",
+}
 SIGLAS = {
 	FACTURA: "FE",
 	CREDITO_FISCAL: "CCFE",
 	"04": "NRE",
-	"05": "NCE",
+	NOTA_CREDITO: "NCE",
 	"06": "NDE",
 	"07": "CRE",
 	"11": "FEXE",
@@ -22,7 +26,7 @@ PLURALES = {
 	"01": "facturas",
 	"03": "comprobantes de crédito fiscal",
 	"04": "notas de remisión",
-	"05": "notas de crédito",
+	NOTA_CREDITO: "notas de crédito",
 	"06": "notas de débito",
 	"07": "comprobantes de retención",
 	"08": "comprobantes de liquidación",
@@ -32,8 +36,9 @@ PLURALES = {
 	"15": "comprobantes de donación",
 }
 DOCUMENTOS = {"Sales Invoice": "factura de venta", "POS Invoice": "factura de punto de venta"}
-VENTA = "venta"
+VENTA, DEVOLUCION = "venta", "devolución"
 VENTAS = (FACTURA, CREDITO_FISCAL)  # los tipos que documentan una venta y admiten documentos asociados
+NOTAS = (NOTA_CREDITO,)  # los tipos que ajustan otro DTE, el de la factura de «Return Against»
 # De qué documento de ERPNext, y en qué condición, sale cada tipo de DTE (RF-175). La factura de punto de venta solo
 # existe si POS Settings guarda así las ventas de caja. De aquí salen los hooks, los campos y «Formato del MH».
 ORIGENES = (
@@ -41,6 +46,8 @@ ORIGENES = (
 	("POS Invoice", VENTA, FACTURA),
 	("Sales Invoice", VENTA, CREDITO_FISCAL),
 	("POS Invoice", VENTA, CREDITO_FISCAL),
+	("Sales Invoice", DEVOLUCION, NOTA_CREDITO),
+	("POS Invoice", DEVOLUCION, NOTA_CREDITO),
 )
 DOCTYPES_DE_ORIGEN = tuple(dict.fromkeys(doctype for doctype, _, _ in ORIGENES))
 # El campo con el cliente o el proveedor de cada documento de origen; su nombre está en <campo>_name.
@@ -166,7 +173,7 @@ NO_SE_HACE = (
 		"Documentos relacionados, como la nota de remisión.",
 		"documentoRelacionado va vacío (null).",
 	),
-	(VENTAS, "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
+	(VENTAS + NOTAS, "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
 	(
 		VENTAS,
 		"Precio sugerido de venta y cargos o abonos que no afectan la base imponible.",
@@ -177,15 +184,37 @@ NO_SE_HACE = (
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
 	),
-	(VENTAS, "Apéndice.", "apendice va vacío (null)."),
+	(VENTAS + NOTAS, "Apéndice.", "apendice va vacío (null)."),
+	(NOTAS, "Fusiones.", "fusion va vacío (null)."),
+	(
+		NOTAS,
+		"Varios documentos relacionados en una nota.",
+		"Lleva uno: la factura de «Return Against». Para ajustar dos documentos se emite una nota por cada uno.",
+	),
+	(
+		NOTAS,
+		"Notas sobre un documento que no emitió el conector, en papel o desde el Sitio de Emisores del MH.",
+		"El botón no aparece; ese documento se ajusta desde el Sitio de Emisores del MH.",
+	),
+	(
+		NOTAS,
+		"Notas sobre un comprobante de retención.",
+		"El comprobante de retención no muestra los botones de nota.",
+	),
+	(
+		NOTAS,
+		"Cargos o abonos que no afectan la base imponible y código de retención del MH.",
+		"noGravado y totalNoGravado van en 0.00, y codigoRetencionMH vacío (null).",
+	),
 )
 
 
 def documentos_por_tipo():
 	"""{tipo de DTE: [los documentos de ERPNext de los que sale]}, para «Formato del MH»."""
 	salida = {}
-	for doctype, _, tipo in ORIGENES:
-		salida.setdefault(tipo, []).append(documento(doctype))
+	for doctype, condicion, tipo in ORIGENES:
+		nombre = documento(doctype) if condicion == VENTA else f"{condicion} de una {documento(doctype)}"
+		salida.setdefault(tipo, []).append(nombre)
 	return salida
 
 
