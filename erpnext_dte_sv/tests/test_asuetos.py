@@ -179,6 +179,7 @@ class TestClientes(Prueba):
 			"Customer",
 			{"fieldname": gran_contribuyente.ANTERIOR, "fieldtype": "Check", "label": "Agente de retención"},
 		)
+		self.addCleanup(self._quitar_el_campo_anterior)
 		marcado, otro = cliente("Marcado", "06140101901013"), cliente("Otro", "06140101901021")
 		frappe.db.set_value("Customer", marcado.name, gran_contribuyente.ANTERIOR, 1)
 		gran_contribuyente.execute()
@@ -186,3 +187,8 @@ class TestClientes(Prueba):
 		self.assertEqual(frappe.db.get_value("Customer", otro.name, "dte_gran_contribuyente"), 0)
 		self.assertFalse(frappe.db.exists("Custom Field", f"Customer-{gran_contribuyente.ANTERIOR}"))
 		self.assertIn(self.administrador, avisos(clientes.ASUNTO_REVISAR_RETENCION))
+
+	def _quitar_el_campo_anterior(self):
+		"""Crear el campo confirma la transacción; el borrado del parche se deshace con la prueba."""
+		frappe.db.delete("Custom Field", f"Customer-{gran_contribuyente.ANTERIOR}")
+		frappe.db.commit()

@@ -51,6 +51,7 @@ def recalcular(empresa):
 			"fecha_procesamiento": ["is", "set"],
 		},
 		fields=["name", "fecha_procesamiento", "invalidar_hasta"],
+		order_by="name",
 	):
 		por_mes[get_datetime(d.fecha_procesamiento).date().replace(day=1)].append(d)
 	asuetos = por_mes and del_emisor(empresa)
