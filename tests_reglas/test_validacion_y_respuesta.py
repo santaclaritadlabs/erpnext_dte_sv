@@ -196,6 +196,11 @@ def etiqueta(ruta):
 	return {"resumen.totalPagar": "Total a pagar"}.get(ruta)
 
 
+def test_observaciones_con_otra_forma():
+	for sin_forma in (True, "texto", {"a": 1}):
+		assert respuesta.observaciones({"codigoMsg": "001", "observaciones": sin_forma}, etiqueta) == []
+
+
 def test_explicar():
 	assert respuesta._rutas("[resumen.totalPagar] CALCULO INCORRECTO") == ["resumen.totalPagar"]
 	assert respuesta._rutas("resumen.totalPagar no cuadra") == ["resumen.totalPagar"]

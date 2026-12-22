@@ -8,6 +8,7 @@ import re
 
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
+from erpnext_dte_sv.reglas.respuesta import lista
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
 PAUSA = 10  # segundos entre intentos (D1): fija, no se configura
@@ -243,7 +244,7 @@ def clasificar_evento(http, cuerpo):
 
 def ya_lo_tenia(cuerpo, codigo_evento):
 	"""PMH-20: reenviar un evento ya recibido se rechaza citando el código del propio evento. Entonces el MH ya lo tiene."""
-	textos = [cuerpo.get("mensaje"), *(cuerpo.get("observaciones") or [])] if isinstance(cuerpo, dict) else []
+	textos = [cuerpo.get("mensaje"), *lista(cuerpo.get("observaciones"))] if isinstance(cuerpo, dict) else []
 	return any(
 		isinstance(t, str) and "YA EXISTE" in t.upper() and codigo_evento.upper() in t.upper() for t in textos
 	)
@@ -251,7 +252,7 @@ def ya_lo_tenia(cuerpo, codigo_evento):
 
 def observaciones_evento(cuerpo):
 	"""Las observaciones primero: traen la causa; el mensaje («Error de validacion») va al final."""
-	textos = [*(cuerpo.get("observaciones") or []), cuerpo.get("mensaje")] if isinstance(cuerpo, dict) else []
+	textos = [*lista(cuerpo.get("observaciones")), cuerpo.get("mensaje")] if isinstance(cuerpo, dict) else []
 	return [t for t in textos if isinstance(t, str) and t.strip()]
 
 
@@ -283,7 +284,7 @@ def resultados_lote(cuerpo):
 		return {}
 	salida = {}
 	for clave in ("procesados", "rechazados"):
-		for r in cuerpo.get(clave) or []:
+		for r in lista(cuerpo.get(clave)):
 			if isinstance(r, dict) and r.get("codigoGeneracion"):
 				salida[str(r["codigoGeneracion"]).upper()] = r
 	return salida
@@ -362,9 +363,9 @@ def error_responsable(tipo, numero):
 	numero = (numero or "").strip()
 	if not numero:
 		return "Escribe el número de documento del responsable."
-	if tipo == TIPO_DUI and not re.fullmatch(r"\d{9}", numero):
+	if tipo == TIPO_DUI and not re.fullmatch("[0-9]{9}", numero):
 		return "El DUI son 9 números sin guion, por ejemplo 012345678."
-	if tipo == TIPO_NIT and not re.fullmatch(r"\d{14}", numero):
+	if tipo == TIPO_NIT and not re.fullmatch("[0-9]{14}", numero):
 		return "El NIT son 14 números sin guiones, por ejemplo 06140101001234."
 	if len(numero) > TIPO_OTROS_MAX:
 		return f"El número de documento tiene {len(numero)} caracteres; el máximo es {TIPO_OTROS_MAX}."

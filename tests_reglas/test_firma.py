@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -138,7 +139,6 @@ def test_cert_02_nit_de_otra_empresa():
 def test_cert_03_llave_ilegible_o_de_otro_certificado():
 	assert falla("DTE-CERT-03", s.certificado(publica=s.OTRA_LLAVE)) == firma.MSG_CERT_03
 	cert = firma.leer(s.certificado())
-	from dataclasses import replace
 
 	falla("DTE-CERT-03", replace(cert, llave_privada=b"basura"))
 	from cryptography.hazmat.primitives import serialization
@@ -159,6 +159,7 @@ def test_cert_03_llave_ilegible_o_de_otro_certificado():
 def test_cert_04_contrasena_equivocada():
 	assert falla("DTE-CERT-04", s.certificado(), contrasena="la de la API") == firma.MSG_CERT_04
 	falla("DTE-CERT-04", s.certificado(), contrasena=None)
+	falla("DTE-CERT-04", replace(firma.leer(s.certificado()), clave="contraseña"))
 
 
 def test_cert_05_vigencia_y_baja():
@@ -249,7 +250,6 @@ def test_contrasena_vacia():
 
 
 def test_fechas_en_hora_de_el_salvador():
-	from dataclasses import replace
 
 	noche = 1940382000  # 28/06/2031 03:00 UTC = 27/06/2031 21:00 en El Salvador
 	assert firma.fecha(noche) == "27/06/2031"

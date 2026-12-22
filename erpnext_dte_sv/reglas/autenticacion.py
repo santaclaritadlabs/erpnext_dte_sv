@@ -36,7 +36,7 @@ def vencimiento(token, obtenido):
 		contenido = token.split(".")[1]  # «Bearer <encabezado>.<contenido>.<firma>»
 		exp = json.loads(base64.urlsafe_b64decode(contenido + "=="))["exp"]
 		return int(exp)
-	except IndexError, ValueError, KeyError, TypeError:
+	except IndexError, ValueError, KeyError, TypeError, OverflowError:
 		return obtenido + DURACION_SIN_EXP
 
 
@@ -58,7 +58,11 @@ def clasificar(http, cuerpo):
 		return SIN_RESPUESTA, None, "", ""
 	codigo, mensaje = _codigo_y_mensaje(cuerpo)
 	interno = cuerpo.get("body") if isinstance(cuerpo.get("body"), dict) else {}
-	if str(cuerpo.get("status")).upper() == "OK" and interno.get("token"):
+	if (
+		str(cuerpo.get("status")).upper() == "OK"
+		and isinstance(interno.get("token"), str)
+		and interno["token"]
+	):
 		return TOKEN, interno["token"], codigo, mensaje
 	if http in (404, 429) or http >= 500 or codigo == "109":
 		return SIN_RESPUESTA, None, codigo, mensaje

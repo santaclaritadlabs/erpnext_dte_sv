@@ -34,6 +34,7 @@ def test_vencimiento_sale_del_token():
 	assert a.vencimiento("Bearer a.%%%.c", 5) == 5 + 24 * 3600
 	assert a.vencimiento(jwt(exp="no"), 5) == 5 + 24 * 3600
 	assert a.vencimiento(jwt(exp=None), 5) == 5 + 24 * 3600
+	assert a.vencimiento(jwt(exp=float("inf")), 5) == 5 + 24 * 3600
 
 
 def test_vigente_con_margen_de_10_minutos():
@@ -68,6 +69,7 @@ def test_vigente_con_margen_de_10_minutos():
 		(200, None, a.SIN_RESPUESTA),
 		(200, ["lista"], a.SIN_RESPUESTA),
 		(499, {}, a.RECHAZADAS),
+		(200, {"status": "OK", "body": {"token": True}}, a.RECHAZADAS),
 	],
 )
 def test_clasificar(http, cuerpo, salida):
