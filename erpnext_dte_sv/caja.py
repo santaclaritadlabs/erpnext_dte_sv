@@ -148,6 +148,7 @@ def de_la_venta(doctype, name):
 	return {
 		"boton": rcj.BOTON if rcj.puede_corregir(condiciones) else None,
 		"por_que_no": rcj.por_que_no(condiciones),
+		"en_cierre": condiciones["en_cierre"],
 		"corregida_por": frappe.db.get_value(
 			doctype, {"dte_corrige_a": name, "docstatus": ["<", 2]}, "name", order_by="creation desc"
 		),
@@ -168,7 +169,8 @@ def datos_del_cuadro(doctype, name):
 	)
 	return {
 		"titulo": rcj.BOTON,
-		"motivo": [f"{o.texto} {o.explicacion or ''}".strip() for o in observaciones] or [dte.situacion],
+		"motivo": [f"{o.texto.rstrip('.')}. {o.explicacion or ''}".strip() for o in observaciones]
+		or [dte.situacion],
 		"conserva": _conserva_dte(dte, ahora_sv()),
 		"turnos": [{"value": t.name, "label": f"{t.pos_profile} · {t.user}"} for t in abiertos],
 		"cliente": venta.customer,
