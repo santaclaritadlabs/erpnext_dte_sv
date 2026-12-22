@@ -19,10 +19,12 @@ def error_mezcla(lineas):
 	grupos = {}
 	for l in lineas:
 		de_quien = f"de {l['nombre_mandante']}" if l["mandante"] else "venta propia"
-		grupos.setdefault((l["mandante"], de_quien), {})[l["nombre"]] = None
+		grupos.setdefault((l["mandante"], de_quien), []).append(l["nombre"])
 	if len(grupos) < 2:
 		return None
-	detalle = documento.enumerar([f"{', '.join(nombres)} ({de})" for (_, de), nombres in grupos.items()])
+	detalle = documento.enumerar(
+		[f"{', '.join(dict.fromkeys(nombres))} ({de})" for (_, de), nombres in grupos.items()]
+	)
 	return (
 		f"DTE-TER-01: Esta venta mezcla ítems de distintos dueños: {detalle}. El MH no acepta en un mismo documento ventas "
 		"propias y ventas por cuenta de un mandante, ni ventas de dos mandantes. Haz un documento para cada uno."

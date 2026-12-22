@@ -61,6 +61,9 @@ def test_datos_del_mandante():
 		"DTE-TER-02: Esta venta es por cuenta de Editorial y faltan su NIT, su actividad económica y su dirección con "
 		"distrito. Llénalos en el cliente y en su dirección principal, sección Facturación electrónica (MH)."
 	)
+	assert "y faltan su NIT y su NRC. Llénalos en el cliente, sección" in (
+		tercero.error_datos("Editorial", receptor(numero=None, nrc=None))
+	)
 	assert "falta su nombre." in tercero.error_datos("Editorial", receptor(nombre=""))
 
 
