@@ -200,10 +200,14 @@ def _ya_esta_en(dte):
 	return dte["invalidado_en"] if dte["estado"] == INVALIDADO else dte["activo_en"]
 
 
+def _fin_del_mes_pasado(hoy):
+	return hoy.replace(day=1) - datetime.timedelta(days=1)
+
+
 def fecha_atrasada(hoy, asuetos):
 	"""La única fecha anterior a hoy que admite un comprobante: el último día del mes pasado, para los documentos que quedaron sin
 	liquidar en él, y hasta el décimo día hábil de este mes. None si ya pasó. asuetos: la lista del emisor o None."""
-	ultimo = hoy.replace(day=1) - datetime.timedelta(days=1)
+	ultimo = _fin_del_mes_pasado(hoy)
 	return ultimo if hoy <= plazos.limite(ultimo, asuetos)[0] else None
 
 
@@ -212,7 +216,7 @@ def error_mes_anterior(hoy, atrasada):
 	fecha_atrasada de hoy."""
 	if atrasada:
 		return None
-	anterior = plazos.periodo(hoy.replace(day=1) - datetime.timedelta(days=1))
+	anterior = plazos.periodo(_fin_del_mes_pasado(hoy))
 	return (
 		f"DTE-CLE-03: Ya no se puede liquidar {anterior}: el plazo es el décimo día hábil del mes siguiente. Quita la marca "
 		"«Liquidar el mes anterior» y consulta con tu contador cómo informar esos documentos al mandante."

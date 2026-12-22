@@ -431,6 +431,8 @@ def test_la_fecha_del_mes_anterior_se_admite_hasta_el_decimo_dia_habil():
 def test_el_aviso_del_plazo_vencido_sale_una_vez():
 	assert [d for d in range(1, 29) if cle.mes_que_vencio(febrero(d), None)] == [13]
 	assert cle.mes_que_vencio(febrero(13), None) == ENERO
+	asuetos = Asuetos("MH", ENERO, datetime.date(2027, 12, 31), frozenset({febrero(3)}))
+	assert [d for d in range(1, 29) if cle.mes_que_vencio(febrero(d), asuetos)] == [16]
 
 
 def test_un_borrador_del_mes_anterior_que_se_quedo_atras():
