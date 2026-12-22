@@ -111,10 +111,11 @@ def jws(codigo, version):
 # --- Respuesta del MH ---
 
 
-def clasificar(http, r, *, token_rechazado, hubo_sin_respuesta):
-	"""Por estado y sello, como la recepción. Un 004 después de un envío sin respuesta = el MH lo registró en ese
+def clasificar(codigos, respuesta, *, hubo_sin_respuesta):
+	"""codigos: el del evento y el del DTE que invalida, porque el MT 4.5 no dice cuál de los dos trae la respuesta.
+	respuesta: (http, JSON, si el MH rechazó el token). Por estado y sello, como la recepción. Un 004 después de un envío sin respuesta = el MH lo registró en ese
 	envío (PMH-11); un 015 = otro evento ya invalidó el DTE (PMH-11b)."""
-	salida, r = resp.clasificar(http, r, token_rechazado)
+	salida, r = resp.clasificar(codigos, *respuesta)
 	if salida != estados.RECHAZADO:
 		return salida
 	codigo = str(r.get("codigoMsg"))

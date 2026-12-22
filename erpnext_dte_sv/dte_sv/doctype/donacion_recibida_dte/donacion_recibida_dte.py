@@ -129,6 +129,7 @@ def _llenar_pagos(doc):
 			"party",
 			"mode_of_payment",
 			"base_received_amount",
+			"total_allocated_amount",
 		],
 		as_dict=True,
 		for_update=doc.docstatus == 1,  # dos donaciones que se validan a la vez no usan la misma

@@ -158,6 +158,20 @@ class TestComprobanteDeDonacion(PruebaDonacion):
 		self.assertEqual([(p.mode_of_payment, p.monto) for p in doc.pagos], [("Cash", 500)])
 		self.assertIsNone(doc.asiento)
 
+	def test_una_entrada_de_pago_ya_aplicada_no_es_una_donacion(self):
+		pago = self.entrada_de_pago()
+		pago.submit()
+		borrador = self.donacion(pagos=(), payment_entry=pago.name).insert()
+		pago.db_set(
+			"total_allocated_amount", 100
+		)  # se aplicó a una factura mientras la donación era un borrador
+		with self.assertRaises(frappe.ValidationError) as cm:
+			borrador.submit()
+		self.assertEqual(
+			mensaje(cm),
+			f"La entrada de pago {pago.name} ya paga una factura o un pedido, y una donación no paga nada. Elige otra.",
+		)
+
 	def test_una_entrada_de_pago_va_en_una_sola_donacion(self):
 		pago = self.entrada_de_pago()
 		pago.submit()

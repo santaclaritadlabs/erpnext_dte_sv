@@ -86,6 +86,23 @@ class TestReintentos(PruebaContingencia):
 		self.assertEqual((d.estado, d.sello, d.envios), ("Procesado", falso.sellados[si.dte], 1))
 		self.assertFalse(frappe.db.exists(CT))
 
+	def test_el_sello_de_otro_documento_no_vale_y_la_consulta_trae_el_propio(self):
+		with mh(sin_esperas=True) as falso:
+			si = self.validada()
+			ajeno = {
+				"estado": "PROCESADO",
+				"selloRecibido": "S" * 40,
+				"codigoGeneracion": rc.CODIGO_DE_PRUEBA,
+			}
+			with patch.object(falso, "_procesado", lambda codigo: ajeno):
+				emision.emitir(si.dte)
+			self.assertEqual(_dte(si.dte, "estado", "sello"), {"estado": "Transmitiendo", "sello": None})
+			contingencia.reintentar(si.dte)
+		self.assertEqual(falso.rutas.count(transmision.RUTA_RECEPCION), 1)
+		self.assertEqual(
+			_dte(si.dte, "estado", "sello"), {"estado": "Procesado", "sello": falso.sellados[si.dte]}
+		)
+
 	def test_un_004_de_un_dte_ya_sellado_queda_procesado(self):
 		with mh(sin_esperas=True) as falso:
 			si = self.validada()

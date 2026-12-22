@@ -237,13 +237,14 @@ def armar(d):
 
 def error_entrada_de_pago(pago, empresa, donante):
 	"""Por qué el efectivo no puede salir de esa entrada de pago (Payment Entry). pago: name, docstatus, company, payment_type,
-	party_type, party y mode_of_payment."""
+	party_type, party, mode_of_payment y total_allocated_amount."""
 	motivos = (
 		(pago["docstatus"] != 1, "no está validada"),
 		(pago["company"] != empresa, "es de otra empresa"),
 		(pago["payment_type"] != "Receive", "no es un cobro"),
 		((pago["party_type"], pago["party"]) != ("Customer", donante), "no es de este donante"),
 		(not pago["mode_of_payment"], "no tiene forma de pago"),
+		(pago["total_allocated_amount"], "ya paga una factura o un pedido, y una donación no paga nada"),
 	)
 	return next(
 		(f"La entrada de pago {pago['name']} {razon}. Elige otra." for falla, razon in motivos if falla), None

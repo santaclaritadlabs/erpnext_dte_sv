@@ -187,6 +187,7 @@ def test_entrada_de_pago():
 		"party_type": "Customer",
 		"party": "Ana",
 		"mode_of_payment": "Cash",
+		"total_allocated_amount": 0,
 	}
 	assert cde.error_entrada_de_pago(pago, "X", "Ana") is None
 	for cambio, razon in (
@@ -196,6 +197,7 @@ def test_entrada_de_pago():
 		({"party": "Luis"}, "no es de este donante"),
 		({"party_type": "Supplier"}, "no es de este donante"),
 		({"mode_of_payment": None}, "no tiene forma de pago"),
+		({"total_allocated_amount": 0.01}, "ya paga una factura o un pedido, y una donación no paga nada"),
 	):
 		assert cde.error_entrada_de_pago(pago | cambio, "X", "Ana") == (
 			f"La entrada de pago PE-1 {razon}. Elige otra."
