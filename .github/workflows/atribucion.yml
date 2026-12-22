@@ -1,4 +1,6 @@
-# Falla si el título, la descripción o un comentario del PR trae la atribución automática de Claude.
+# Quita de la descripción del PR la atribución automática de Claude, y falla si queda en el título, los commits o un
+# comentario. No se repite: GitHub no dispara tareas por las ediciones hechas con GITHUB_TOKEN. En un PR desde un fork
+# el permiso es solo de lectura: no limpia, solo falla. GitHub bloquea pull_request_target en repositorios públicos.
 name: Atribución de PRs
 
 on:
@@ -10,7 +12,7 @@ on:
 permissions:
   contents: read
   issues: read
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   atribucion:
@@ -18,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Revisar título, descripción y comentarios
+      - name: Limpiar la descripción y revisar el resto del PR
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || github.event.issue.number }}
