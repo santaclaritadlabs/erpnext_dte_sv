@@ -206,8 +206,7 @@ def test_todo_original_tiene_su_ajuste_o_su_mensaje():
 			mensaje = tipos.DE_AJUSTE.get(tipo, notas).error_original(
 				{**ORIGINAL, "tipo": tipo, "condicion": condicion}
 			)
-			if tipo == conf.FACTURA:
-				mensaje = mensaje or notas.error_sobre_factura(condicion, "SINV-1")
+			mensaje = mensaje or notas.error_sin_nota_de_debito(condicion, "SINV-1", tipo)
 			assert bool(mensaje) != ((tipo, condicion) in factura.AJUSTE), (tipo, condicion)
 
 
@@ -289,7 +288,7 @@ def test_representacion_grafica():
 	assert m["relacionados"] == [("Factura", FACTURA, "18/12/2026")]
 	assert m["extras"] == ["Compras a sujetos excluidos", "IVA retenido"]
 	(linea,) = m["items"]
-	assert (linea["extras"], linea["codigo_dte"], linea["gravada"]) == (["0.00", "0.50"], FACTURA, "56.50")
+	assert (linea["extras"], linea["codigo_dte"], linea["ventas"][-1]) == (["0.00", "0.50"], FACTURA, "56.50")
 	assert m["resumen"] == [
 		("Total de operaciones no sujetas", "0.00"),
 		("Total de operaciones exentas", "0.00"),

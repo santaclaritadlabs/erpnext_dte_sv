@@ -7420,6 +7420,652 @@
     "codigo": "4",
     "nombre": "Transporte (solo aplica para Factura de exportación)"
    }
+  ],
+  "Recinto fiscal MH": [
+   {
+    "codigo": "01",
+    "nombre": "Terrestre San Bartolo"
+   },
+   {
+    "codigo": "02",
+    "nombre": "Marítima de Acajutla"
+   },
+   {
+    "codigo": "03",
+    "nombre": "Aérea De Comalapa"
+   },
+   {
+    "codigo": "04",
+    "nombre": "Terrestre Las Chinamas"
+   },
+   {
+    "codigo": "05",
+    "nombre": "Terrestre La Hachadura"
+   },
+   {
+    "codigo": "06",
+    "nombre": "Terrestre Santa Ana"
+   },
+   {
+    "codigo": "07",
+    "nombre": "Terrestre San Cristóbal"
+   },
+   {
+    "codigo": "08",
+    "nombre": "Terrestre Anguiatú"
+   },
+   {
+    "codigo": "09",
+    "nombre": "Terrestre El Amatillo"
+   },
+   {
+    "codigo": "10",
+    "nombre": "Marítima La Unión"
+   },
+   {
+    "codigo": "11",
+    "nombre": "Terrestre El Poy"
+   },
+   {
+    "codigo": "12",
+    "nombre": "Terrestre Metalío"
+   },
+   {
+    "codigo": "15",
+    "nombre": "Fardos Postales"
+   },
+   {
+    "codigo": "16",
+    "nombre": "Z.F. San Marcos"
+   },
+   {
+    "codigo": "17",
+    "nombre": "Z.F. El Pedregal"
+   },
+   {
+    "codigo": "18",
+    "nombre": "Z.F. San Bartolo"
+   },
+   {
+    "codigo": "20",
+    "nombre": "Z.F. Exportsalva"
+   },
+   {
+    "codigo": "21",
+    "nombre": "Z.F. American Park"
+   },
+   {
+    "codigo": "23",
+    "nombre": "Z.F. Internacional"
+   },
+   {
+    "codigo": "24",
+    "nombre": "Z.F. Diez"
+   },
+   {
+    "codigo": "26",
+    "nombre": "Z.F. Miramar"
+   },
+   {
+    "codigo": "27",
+    "nombre": "Z.F. Santo Tomas"
+   },
+   {
+    "codigo": "28",
+    "nombre": "Z.F. Santa Tecla"
+   },
+   {
+    "codigo": "29",
+    "nombre": "Z.F. Santa Ana"
+   },
+   {
+    "codigo": "30",
+    "nombre": "Z.F. La Concordia"
+   },
+   {
+    "codigo": "31",
+    "nombre": "Aérea Ilopango"
+   },
+   {
+    "codigo": "32",
+    "nombre": "Z.F. Pipil"
+   },
+   {
+    "codigo": "33",
+    "nombre": "Puerto Barillas"
+   },
+   {
+    "codigo": "34",
+    "nombre": "Z.F. Calvo Conservas"
+   },
+   {
+    "codigo": "35",
+    "nombre": "Feria Internacional"
+   },
+   {
+    "codigo": "36",
+    "nombre": "Aduana El Papalón"
+   },
+   {
+    "codigo": "37",
+    "nombre": "Z.F. Sam-Li"
+   },
+   {
+    "codigo": "38",
+    "nombre": "Z.F. San José"
+   },
+   {
+    "codigo": "39",
+    "nombre": "Z.F. Las Mercedes"
+   },
+   {
+    "codigo": "40",
+    "nombre": "Z.F. EMCO"
+   },
+   {
+    "codigo": "41",
+    "nombre": "Z.F. Gigante"
+   },
+   {
+    "codigo": "42",
+    "nombre": "Z.F. NOVABES"
+   },
+   {
+    "codigo": "43",
+    "nombre": "Z.F. INHDELVA"
+   },
+   {
+    "codigo": "71",
+    "nombre": "Aldesa"
+   },
+   {
+    "codigo": "72",
+    "nombre": "Agdosa Merliot"
+   },
+   {
+    "codigo": "73",
+    "nombre": "Bodesa"
+   },
+   {
+    "codigo": "76",
+    "nombre": "Delegacion DHL"
+   },
+   {
+    "codigo": "77",
+    "nombre": "Transauto"
+   },
+   {
+    "codigo": "80",
+    "nombre": "Nejapa"
+   },
+   {
+    "codigo": "81",
+    "nombre": "Almaconsa"
+   },
+   {
+    "codigo": "83",
+    "nombre": "Agdosa Apopa"
+   },
+   {
+    "codigo": "85",
+    "nombre": "Gutiérrez Courier Y Cargo"
+   },
+   {
+    "codigo": "99",
+    "nombre": "San Bartolo Envío Hn/Gt"
+   }
+  ],
+  "Regimen MH": [
+   {
+    "codigo": "1000.000",
+    "nombre": "Exportación Definitiva, Régimen Común"
+   },
+   {
+    "codigo": "1040.000",
+    "nombre": "Exportación Definitiva Sustitución de Mercancías, Régimen Común"
+   },
+   {
+    "codigo": "1041.020",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Provisional, Franq. Presidenciales exento de DAI"
+   },
+   {
+    "codigo": "1041.021",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Provisional, Franq. Presidenciales exento de DAI e IVA"
+   },
+   {
+    "codigo": "1048.025",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Maquinaria y Equipo LZF. DPA"
+   },
+   {
+    "codigo": "1048.031",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Distribución Internacional"
+   },
+   {
+    "codigo": "1048.032",
+    "nombre": "Exportación Definitiva Proveniente. de Franquicia Definitiva, Operaciones Internacionales de Logística"
+   },
+   {
+    "codigo": "1048.033",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Centro Internacional de llamadas(Call Center)"
+   },
+   {
+    "codigo": "1048.034",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Tecnologias de Información LSI"
+   },
+   {
+    "codigo": "1048.035",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Investigación y Desarrollo LSI"
+   },
+   {
+    "codigo": "1048.036",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Reparación y Mantenimiento de Embarcaciones Marítimas LSI"
+   },
+   {
+    "codigo": "1048.037",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Reparación y Mantenimiento de Aeronaves LSI"
+   },
+   {
+    "codigo": "1048.038",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Procesos Empresariales LSI"
+   },
+   {
+    "codigo": "1048.039",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Servicios Medico-Hospitalarios LSI"
+   },
+   {
+    "codigo": "1048.040",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Servicios Financieros Internacionales LSI"
+   },
+   {
+    "codigo": "1048.043",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Reparación y Mantenimiento de Contenedores LSI"
+   },
+   {
+    "codigo": "1048.044",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Reparación de Equipos Tecnológicos LSI"
+   },
+   {
+    "codigo": "1048.054",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Atención Ancianos y Convalecientes LSI"
+   },
+   {
+    "codigo": "1048.055",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Telemedicina LSI"
+   },
+   {
+    "codigo": "1048.056",
+    "nombre": "Exportación Definitiva Proveniente de Franquicia Definitiva, Cinematografía LSI"
+   },
+   {
+    "codigo": "1052.000",
+    "nombre": "Exportación Definitiva de DPA con origen en Compras Locales, Régimen Común"
+   },
+   {
+    "codigo": "1054.000",
+    "nombre": "Exportación Definitiva de Zona Franca con origen en Compras Locales, Régimen Común"
+   },
+   {
+    "codigo": "1100.000",
+    "nombre": "Exportación Definitiva de Envíos de Socorro , Régimen Común"
+   },
+   {
+    "codigo": "1200.000",
+    "nombre": "Exportación Definitiva de Envíos Postales, Régimen Común"
+   },
+   {
+    "codigo": "1300.000",
+    "nombre": "Exportación Definitiva Envíos que requieren despacho urgente, Régimen Común"
+   },
+   {
+    "codigo": "1400.000",
+    "nombre": "Exportación Definitiva Courier, Régimen Común"
+   },
+   {
+    "codigo": "1400.011",
+    "nombre": "Exportación Definitiva Courier, Muestras Sin Valor Comercial"
+   },
+   {
+    "codigo": "1400.012",
+    "nombre": "Exportación Definitiva Courier, Material Publicitario"
+   },
+   {
+    "codigo": "1400.017",
+    "nombre": "Exportación Definitiva Courier, Declaración de Documentos"
+   },
+   {
+    "codigo": "1500.000",
+    "nombre": "Exportación Definitiva Menaje de casa, Régimen Común"
+   },
+   {
+    "codigo": "2100.000",
+    "nombre": "Exportación Temporal para Perfeccionamiento Pasivo, Régimen Común"
+   },
+   {
+    "codigo": "2100.065",
+    "nombre": "Exportación Temporal para Perfeccionamiento Pasivo, De Mercado Nacional a ZF o DPA"
+   },
+   {
+    "codigo": "2200.000",
+    "nombre": "Exportación Temporal con Reimportación en el mismo estado, Régimen Común"
+   },
+   {
+    "codigo": "2200.065",
+    "nombre": "Exportación Temporal con Reimportación en el mismo estado, De Mercado Nacional a ZF o DPA"
+   },
+   {
+    "codigo": "2400.000",
+    "nombre": "Traslados Definitivos"
+   },
+   {
+    "codigo": "3050.000",
+    "nombre": "Reexportación Proveniente de Importación Temporal, Régimen Común"
+   },
+   {
+    "codigo": "3051.000",
+    "nombre": "Reexportación Proveniente de Tiendas Libres, Régimen Común"
+   },
+   {
+    "codigo": "3052.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal para Perfeccionamiento Activo, Régimen Común"
+   },
+   {
+    "codigo": "3053.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal, Régimen Común"
+   },
+   {
+    "codigo": "3054.000",
+    "nombre": "Reexportación Proveniente de Régimen de Zona Franca, Régimen Común"
+   },
+   {
+    "codigo": "3055.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal para Perfeccionamiento Activo con Garantía, Régimen Común"
+   },
+   {
+    "codigo": "3056.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Régimen Común"
+   },
+   {
+    "codigo": "3056.047",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Remisión a Departamento de Subastas"
+   },
+   {
+    "codigo": "3056.057",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Remisión entre Usuarios Directos del Mismo Parque de Servicios"
+   },
+   {
+    "codigo": "3056.058",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Remisión entre Usuarios Directos de Diferente Parque de Servicios"
+   },
+   {
+    "codigo": "3056.072",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Decreto 738 Eléctricos e Híbridos"
+   },
+   {
+    "codigo": "3056.081",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, Remisión entre Usuarios Directos LSI"
+   },
+   {
+    "codigo": "3056.084",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, De una LSI para un DPA"
+   },
+   {
+    "codigo": "3056.085",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Distribución Internacional Parque de Servicios, De una LSI para una ZF"
+   },
+   {
+    "codigo": "3057.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, Régimen Común"
+   },
+   {
+    "codigo": "3057.047",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, Remisión a Departamento de Subastas"
+   },
+   {
+    "codigo": "3057.057",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, Remisión entre Usuarios Directos del Mismo Parque de Servicios"
+   },
+   {
+    "codigo": "3057.058",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, Remisión entre Usuarios Directos de Diferente Parque de Servicios"
+   },
+   {
+    "codigo": "3057.081",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, Remisión entre Usuarios Directos LSI"
+   },
+   {
+    "codigo": "3057.084",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, De una LSI para un DPA"
+   },
+   {
+    "codigo": "3057.085",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Operaciones Internacional de Logística Parque de Servicios, De una LSI para una ZF"
+   },
+   {
+    "codigo": "3058.033",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Centro Internacional de llamadas(Call Center)"
+   },
+   {
+    "codigo": "3058.034",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Tecnologías de Información LSI"
+   },
+   {
+    "codigo": "3058.035",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Investigación y Desarrollo LSI"
+   },
+   {
+    "codigo": "3058.036",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Reparación y Mantenimiento de Embarcaciones Marítimas LSI"
+   },
+   {
+    "codigo": "3058.037",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Reparación y Mantenimiento de Aeronaves LSI"
+   },
+   {
+    "codigo": "3058.038",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Procesos Empresariales LSI"
+   },
+   {
+    "codigo": "3058.039",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Servicios Medico-Hospitalarios LSI"
+   },
+   {
+    "codigo": "3058.040",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Servicios Financieros Internacionales LSI"
+   },
+   {
+    "codigo": "3058.043",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Reparación y Mantenimiento de Contenedores LSI"
+   },
+   {
+    "codigo": "3058.044",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Reparación de Equipos Tecnológicos LSI"
+   },
+   {
+    "codigo": "3058.054",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Atención Ancianos y Convalecientes LSI"
+   },
+   {
+    "codigo": "3058.055",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Telemedicina LSI"
+   },
+   {
+    "codigo": "3058.056",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Cinematografía LSI"
+   },
+   {
+    "codigo": "3058.082",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Centro Servicio LSI, Remisión entre Centros de Servicios LSI"
+   },
+   {
+    "codigo": "3059.000",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Reparación de Equipo Tecnológico Parque de Servicios, Régimen Común"
+   },
+   {
+    "codigo": "3059.057",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Reparación de Equipo Tecnológico Parque de Servicios, Remisión entre Usuarios Directos del Mismo Parque de Servicios"
+   },
+   {
+    "codigo": "3059.058",
+    "nombre": "Reexportación Proveniente de Admisión Temporal Reparación de Equipo Tecnológico Parque de Servicios, Remisión entre Usuarios Directos de Diferente Parque de Servicios"
+   },
+   {
+    "codigo": "3059.033",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Centro Internacional de llamadas(Call Center)"
+   },
+   {
+    "codigo": "3059.034",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Tecnologías de Información LSI"
+   },
+   {
+    "codigo": "3059.035",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Investigación y Desarrollo LSI"
+   },
+   {
+    "codigo": "3059.038",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Procesos Empresariales LSI"
+   },
+   {
+    "codigo": "3059.039",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Servicios Medico-Hospitalarios LSI"
+   },
+   {
+    "codigo": "3059.040",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Servicios Financieros Internacionales LSI"
+   },
+   {
+    "codigo": "3059.044",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Reparación de Equipos Tecnológicos LSI"
+   },
+   {
+    "codigo": "3059.047",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Remisión a Departamento de Subastas"
+   },
+   {
+    "codigo": "3059.054",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Atención Ancianos y Convalecientes LSI"
+   },
+   {
+    "codigo": "3059.055",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Telemedicina LS"
+   },
+   {
+    "codigo": "3059.056",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Cinematografía LSI"
+   },
+   {
+    "codigo": "3059.081",
+    "nombre": "Reexportación Proveniente de Servicios Internacionales en Parques de Servicios, Remisión entre Usuarios Directos"
+   },
+   {
+    "codigo": "3070.000",
+    "nombre": "Reexportación Proveniente de Depósito., Régimen Común"
+   },
+   {
+    "codigo": "3070.047",
+    "nombre": "Reexportación Proveniente de Depósito., Remisión a Departamento de Subastas"
+   },
+   {
+    "codigo": "3070.072",
+    "nombre": "Reexportación Proveniente de Depósito., Decreto 738 Eléctricos e Híbridos"
+   },
+   {
+    "codigo": "3071.000",
+    "nombre": "Reexp. Prov. de Deposito."
+   },
+   {
+    "codigo": "0000.000",
+    "nombre": "Tránsito Aduanero"
+   }
+  ],
+  "Tipo de regimen MH": [
+   {
+    "codigo": "EX-1",
+    "nombre": "Exportación Definitiva"
+   },
+   {
+    "codigo": "EX-2",
+    "nombre": "Exportación Temporal"
+   },
+   {
+    "codigo": "EX-3",
+    "nombre": "Reexportación"
+   },
+   {
+    "codigo": "TA-1",
+    "nombre": "Tránsito Aduanero"
+   }
+  ],
+  "Medio de transporte MH": [
+   {
+    "codigo": "1",
+    "nombre": "TERRESTRE"
+   },
+   {
+    "codigo": "2",
+    "nombre": "AÉREO"
+   },
+   {
+    "codigo": "3",
+    "nombre": "MARÍTIMO"
+   },
+   {
+    "codigo": "4",
+    "nombre": "FERREO"
+   },
+   {
+    "codigo": "5",
+    "nombre": "MULTIMODAL"
+   },
+   {
+    "codigo": "6",
+    "nombre": "CORREO"
+   }
   ]
- }
+ },
+ "incoterms": [
+  {
+   "codigo": "01",
+   "nombre": "EXW-En fabrica"
+  },
+  {
+   "codigo": "02",
+   "nombre": "FCA-Libre transportista"
+  },
+  {
+   "codigo": "03",
+   "nombre": "CPT-Transporte pagado hasta"
+  },
+  {
+   "codigo": "04",
+   "nombre": "CIP-Transporte y seguro pagado hasta"
+  },
+  {
+   "codigo": "05",
+   "nombre": "DAP-Entrega en el lugar"
+  },
+  {
+   "codigo": "06",
+   "nombre": "DPU-Entregado en el lugar descargado"
+  },
+  {
+   "codigo": "07",
+   "nombre": "DDP-Entrega con impuestos pagados"
+  },
+  {
+   "codigo": "08",
+   "nombre": "FAS-Libre al costado del buque"
+  },
+  {
+   "codigo": "09",
+   "nombre": "FOB-Libre a bordo"
+  },
+  {
+   "codigo": "10",
+   "nombre": "CFR-Costo y flete"
+  },
+  {
+   "codigo": "11",
+   "nombre": "CIF- Costo seguro y flete"
+  }
+ ]
 }

@@ -11,10 +11,18 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, FACTURA, NOTA_CREDITO, NOTA_DEBITO, RETORNO
+from erpnext_dte_sv.reglas.configuracion import (
+	CREDITO_FISCAL,
+	EXPORTACION,
+	FACTURA,
+	NOTA_CREDITO,
+	NOTA_DEBITO,
+	RETORNO,
+)
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, CREDITO, DOS, OTRO, TASA_IVA, TRIBUTO_IVA
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.fe import UMBRAL_IDENTIFICACION, identificado
+from erpnext_dte_sv.reglas.fex import BIENES, TRIBUTO_EXPORTACION, tipo_de_regimen
 
 CARPETA = Path(__file__).parent.parent / "esquemas"
 # El esquema del MH de cada tipo de DTE.
@@ -23,12 +31,19 @@ ESQUEMAS = {
 	CREDITO_FISCAL: "fe-ccf-v4.json",
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
+	EXPORTACION: "fe-fex-v3.json",
 	RETORNO: "fe-eret-v1.json",
 }
 # El nombre de cada campo en los mensajes. La factura tiene casi todos; cada archivo siguiente, solo los propios de su tipo.
 ETIQUETAS = {
 	ruta: nombre
-	for archivo in ("rutas-fe-v2.json", "rutas-ccf-v4.json", "rutas-nc-v4.json", "rutas-eret-v1.json")
+	for archivo in (
+		"rutas-fe-v2.json",
+		"rutas-ccf-v4.json",
+		"rutas-nc-v4.json",
+		"rutas-fex-v3.json",
+		"rutas-eret-v1.json",
+	)
 	for ruta, nombre in json.loads((CARPETA / archivo).read_text(encoding="utf-8")).items()
 }
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -125,7 +140,7 @@ def _revisar_lineas(documento, catalogos):
 		base = f"cuerpoDocumento.{i}"
 		if c["uniMedida"] not in catalogos["unidades"]:
 			p.append((f"{base}.uniMedida", f"el código {c['uniMedida']} no está en el catálogo de unidades"))
-		venta = c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"]
+		venta = sum(c.get(campo, CERO) for campo in ("ventaNoSuj", "ventaExenta", "ventaGravada"))
 		if not _cerca(c["cantidad"] * c["precioUni"] - c["montoDescu"], venta):
 			p.append((f"{base}.precioUni", "cantidad × precio − descuento no da la venta de la línea"))
 	return p
@@ -170,7 +185,7 @@ def _revisar_totales(documento, catalogos):
 	cuerpo = documento["cuerpoDocumento"]
 
 	def suma(campo):
-		return sum(c[campo] for c in cuerpo)
+		return sum(c.get(campo, CERO) for c in cuerpo)
 
 	# Una nota no tiene descuentos de la factura ni subtotal: van repartidos en sus líneas.
 	globales = sum(r.get(campo, CERO) for campo in ("descuNoSuj", "descuExenta", "descuGravada"))
@@ -182,7 +197,7 @@ def _revisar_totales(documento, catalogos):
 			("totalGravada", suma("ventaGravada"), "no es la suma de las líneas"),
 			(
 				"subTotalVentas",
-				r["totalNoSuj"] + r["totalExenta"] + r["totalGravada"],
+				sum(r.get(campo, CERO) for campo in ("totalNoSuj", "totalExenta", "totalGravada")),
 				"no es la suma de los totales",
 			),
 			(
@@ -192,12 +207,12 @@ def _revisar_totales(documento, catalogos):
 			),
 			(
 				"subTotal",
-				r["subTotalVentas"] - globales,
+				r.get("subTotalVentas", CERO) - globales,
 				"no es la suma de las ventas menos los descuentos de la factura",
 			),
 			(
 				"totalPagar",
-				r["montoTotalOperacion"] + r.get("ivaPerci", CERO) - r["ivaRete"],
+				r["montoTotalOperacion"] + r.get("ivaPerci", CERO) - r.get("ivaRete", CERO),
 				"no es el monto total más el IVA percibido menos el IVA retenido",
 			),
 		)
@@ -250,6 +265,41 @@ def _revisar_ajuste(documento, catalogos):
 	return p
 
 
+def _revisar_exportacion(documento, catalogos):
+	"""Lo propio de una exportación: los datos aduaneros, el país, el tributo C3 y el monto total."""
+	em, r = documento["emisor"], documento["resumen"]
+	bienes = em["tipoItemExpor"] == BIENES
+	codigos = (
+		("emisor.recintoFiscal", em["recintoFiscal"], "recintos"),
+		("emisor.regimen", em["regimen"], "regimenes"),
+		("receptor.codPais", documento["receptor"]["codPais"], "paises"),
+	)
+	p = [
+		(ruta, f"el código {codigo} no está en el catálogo")
+		for ruta, codigo, catalogo in codigos
+		if codigo and codigo not in catalogos[catalogo]
+	]
+	for campo in ("recintoFiscal", "regimen", "tipoRegimen"):
+		if bool(em[campo]) != bienes:
+			p.append((f"emisor.{campo}", "lo lleva una exportación de bienes, y nunca una de servicios"))
+	if em["tipoRegimen"] != tipo_de_regimen(em["regimen"]):
+		p.append(("emisor.tipoRegimen", "no es el del régimen de exportación"))
+	p += [
+		(f"cuerpoDocumento.{i}.tributos", f"cada línea lleva solo el tributo {TRIBUTO_EXPORTACION}")
+		for i, c in enumerate(documento["cuerpoDocumento"])
+		if c["tributos"] != [TRIBUTO_EXPORTACION]
+	]
+	if [(t["codigo"], t["valor"]) for t in r["tributos"] or []] != [(TRIBUTO_EXPORTACION, 0)]:
+		p.append(("resumen.tributos", f"lleva solo el tributo {TRIBUTO_EXPORTACION}, con valor 0.00"))
+	if not bienes and (r["seguro"] or r["flete"]):
+		p.append(("resumen.flete", "una exportación de servicios no lleva seguro ni flete"))
+	if not _cerca(r["montoTotalOperacion"], r["totalGravada"] - r["descuGravada"] + r["seguro"] + r["flete"]):
+		p.append(
+			("resumen.montoTotalOperacion", "no es la venta gravada menos su descuento, más seguro y flete")
+		)
+	return p
+
+
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
 COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
@@ -257,13 +307,14 @@ REVISIONES = {
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
+	EXPORTACION: (*COMUNES, _revisar_exportacion),
 	RETORNO: (_revisar_textos, _revisar_lineas, _revisar_totales, _revisar_iva_incluido, _revisar_ajuste),
 }
 
 
 def reglas(documento, catalogos):
 	"""[(ruta, problema)] según el Anexo IV y los catálogos, con las revisiones de su tipo de DTE.
-	catalogos: {unidades, formas_pago, actividades, documentos, distritos: {(dep, mun, dis)}}."""
+	catalogos: {unidades, formas_pago, actividades, documentos, recintos, regimenes, paises, distritos: {(dep, mun, dis)}}."""
 	return [
 		problema for revision in REVISIONES[tipo_de(documento)] for problema in revision(documento, catalogos)
 	]

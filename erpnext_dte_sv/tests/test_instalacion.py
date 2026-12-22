@@ -24,6 +24,10 @@ CONTEOS = {
 	"Motivo de invalidacion MH": 3,
 	"Tipo de servicio medico MH": 6,
 	"Documento asociado MH": 4,
+	"Recinto fiscal MH": 48,
+	"Regimen MH": 90,
+	"Tipo de regimen MH": 4,
+	"Medio de transporte MH": 6,
 }
 
 

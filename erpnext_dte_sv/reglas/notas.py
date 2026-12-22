@@ -6,7 +6,16 @@ from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
-from erpnext_dte_sv.reglas.configuracion import DEBITO, NOTA_CREDITO, NOTA_DEBITO, NOTAS, RETORNO, VERSIONES
+from erpnext_dte_sv.reglas.configuracion import (
+	DEBITO,
+	EXPORTACION,
+	FACTURA,
+	NOTA_CREDITO,
+	NOTA_DEBITO,
+	NOTAS,
+	RETORNO,
+	VERSIONES,
+)
 from erpnext_dte_sv.reglas.documento import CERO, DOS, OCHO, TASA_RETENCION, TRIBUTO_IVA, fecha_sv, miles, r
 from erpnext_dte_sv.reglas.plazos import mas_meses
 
@@ -191,12 +200,15 @@ def _nota_02(texto):
 	return f"DTE-NOTA-02: {texto}"
 
 
-def error_sobre_factura(condicion, factura):
-	"""DTE-NOTA-01: el MH solo relaciona una nota de débito con un crédito fiscal (RF-024)."""
-	if condicion != DEBITO:
+SIN_NOTA_DE_DEBITO = {FACTURA: "factura", EXPORTACION: "factura de exportación"}
+
+
+def error_sin_nota_de_debito(condicion, factura, tipo):
+	"""DTE-NOTA-01: el MH solo relaciona una nota de débito con un crédito fiscal (RF-024). tipo: el del DTE de la factura."""
+	if condicion != DEBITO or tipo not in SIN_NOTA_DE_DEBITO:
 		return None
 	return (
-		f"DTE-NOTA-01: La factura {factura} tiene un DTE de tipo factura, que no admite notas de débito. Si se cobró de menos, "
+		f"DTE-NOTA-01: La factura {factura} tiene un DTE de tipo {SIN_NOTA_DE_DEBITO[tipo]}, que no admite notas de débito. Si se cobró de menos, "
 		"invalida esa factura con el motivo 3 y emite otra con el valor correcto."
 	)
 
@@ -219,6 +231,11 @@ def error_original(o):
 		return _nota_02(
 			f"La factura {factura} es una nota, y una nota solo ajusta un crédito fiscal. Haz el ajuste desde el crédito "
 			"fiscal, o invalida esa nota."
+		)
+	if o["tipo"] == EXPORTACION:
+		return _nota_02(
+			f"La factura {factura} es una factura de exportación, y esta versión del conector todavía no emite su retorno. "
+			"Documéntalo desde el Sitio de Emisores del MH."
 		)
 	if o["tipo"] == RETORNO:
 		return _nota_02(

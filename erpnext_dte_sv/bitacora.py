@@ -283,21 +283,26 @@ def empresa_guardada(doc, method=None):
 
 def maestro_guardado(doc, method=None):
 	"""Códigos del MH de una unidad, un modo de pago o una cuenta de impuesto, y el tipo de factura de caja."""
-	campo = {
-		"UOM": "dte_unidad_medida",
-		"Mode of Payment": "dte_forma_pago",
-		"Account": "dte_tributo",
-		"POS Settings": "invoice_type",
+	campos = {
+		"UOM": ("dte_unidad_medida",),
+		"Mode of Payment": ("dte_forma_pago",),
+		"Account": ("dte_tributo", "dte_concepto_exportacion"),
+		"POS Settings": ("invoice_type",),
 	}[doc.doctype]
 	antes = doc.get_doc_before_save()
-	if antes and (antes.get(campo) or None) == (doc.get(campo) or None):
+	cambios = {
+		campo: [antes.get(campo) if antes else None, doc.get(campo)]
+		for campo in campos
+		if not antes or (antes.get(campo) or None) != (doc.get(campo) or None)
+	}
+	if not cambios:
 		return
 	anotar(
 		"Cambio de configuración",
 		doc.get("company"),
 		detalle={
 			"documento": [doc.doctype, doc.name],
-			"cambios": {campo: [antes.get(campo) if antes else None, doc.get(campo)]},
+			"cambios": cambios,
 		},
 	)
 

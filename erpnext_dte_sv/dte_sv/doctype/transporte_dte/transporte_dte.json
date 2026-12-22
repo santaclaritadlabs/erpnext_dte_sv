@@ -1,0 +1,62 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "modo",
+  "identificacion",
+  "conductor_documento",
+  "conductor_nombre"
+ ],
+ "fields": [
+  {
+   "fieldname": "modo",
+   "fieldtype": "Link",
+   "label": "Modo de transporte",
+   "options": "Medio de transporte MH",
+   "link_filters": "[[\"Medio de transporte MH\", \"vigente\", \"=\", 1]]",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "identificacion",
+   "fieldtype": "Data",
+   "label": "Identificación del transporte",
+   "length": 70,
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "La placa del camión, el número del contenedor o la guía aérea. De 5 a 70 caracteres."
+  },
+  {
+   "fieldname": "conductor_documento",
+   "fieldtype": "Data",
+   "label": "Documento del conductor",
+   "length": 100,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "El número de su documento de identificación. De 5 a 100 caracteres."
+  },
+  {
+   "fieldname": "conductor_nombre",
+   "fieldtype": "Data",
+   "label": "Nombre del conductor",
+   "length": 200,
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Nombre y apellidos. De 5 a 200 caracteres."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Transporte DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

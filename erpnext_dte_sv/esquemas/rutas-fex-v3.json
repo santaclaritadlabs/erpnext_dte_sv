@@ -1,0 +1,14 @@
+{
+ "emisor.tipoItemExpor": "Tipo de exportación (tipo de ítem de los artículos)",
+ "emisor.recintoFiscal": "Recinto fiscal",
+ "emisor.tipoRegimen": "Tipo de régimen",
+ "emisor.regimen": "Régimen de exportación",
+ "receptor.codPais": "País de la dirección del cliente",
+ "receptor.nombrePais": "País de la dirección del cliente",
+ "receptor.complemento": "Dirección del cliente",
+ "receptor.tipoPersona": "Tipo de persona del cliente",
+ "resumen.seguro": "Seguro",
+ "resumen.flete": "Flete",
+ "resumen.codIncoterms": "Incoterm",
+ "resumen.descIncoterms": "Incoterm"
+}

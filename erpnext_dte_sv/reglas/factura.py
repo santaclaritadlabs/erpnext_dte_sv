@@ -9,6 +9,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	FACTURA,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
+	NUNCA_EN_CAJA,
 	ORIGENES,
 	RETORNO,
 	VENTA,
@@ -72,9 +73,9 @@ def aplica(sujeta, habilitados):
 	return bool(sujeta) and bool(habilitados)
 
 
-def tipo_propuesto(habitual, habilitados):
-	"""El habitual del cliente; si no tiene, factura. Vacío si el propuesto no está habilitado."""
-	propuesto = habitual or FACTURA
+def tipo_propuesto(habitual, habilitados, *, en_caja=False):
+	"""El habitual del cliente; si no tiene, o si la caja no lo emite, factura. Vacío si el propuesto no está habilitado."""
+	propuesto = FACTURA if not habitual or (en_caja and habitual in NUNCA_EN_CAJA) else habitual
 	return propuesto if propuesto in habilitados else ""
 
 

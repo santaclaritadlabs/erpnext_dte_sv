@@ -175,6 +175,17 @@
 <p>La devolución de una factura (FE) se reporta al MH con un Evento de Retorno, no con una nota de crédito. Al actualizar a esta versión, el técnico elige la «Lista de asuetos del MH» y agrega «18 · Evento de Retorno» en «Tipos de DTE» del Emisor DTE; si un Punto de venta DTE limita sus tipos, lo agrega también ahí. Sin ese tipo, ERPNext no deja validar la devolución de una factura con DTE y muestra «La empresa X no emite eventos de retorno.», porque la devolución quedaría sin documento ante el MH.</p>
 <p>Desde una factura con sello, «Crear» › «Retorno» abre la devolución de ERPNext con el tipo de DTE ya puesto; quien factura deja las cantidades que vuelven y la valida. Una devolución de caja (POS Invoice) emite su retorno de la misma forma. El retorno no lleva número de control: se identifica por su código de generación. La factura sigue vigente, muestra sus retornos en una tabla y su «Valor ajustado (MH)» baja; ejemplo: una factura de $113.00 con un retorno de $56.50 vale $56.50. El plazo es «Retornar hasta», en el registro DTE de la factura: tres meses desde la emisión o desde el sello, lo que venza primero.</p>
 
+<h3 id="exportacion">Factura de exportación</h3>
+<p>Para emitir facturas de exportación, el técnico hace cuatro cosas:</p>
+<ol>
+<li>Agrega «11 · Factura de exportación» en «Tipos de DTE» del Emisor DTE y, si un Punto de venta DTE limita sus tipos, también ahí.</li>
+<li>Crea la plantilla de impuestos de artículo «Exportación 0 %», con la cuenta de IVA débito fiscal a tasa 0 %. Una exportación con IVA, exenta o con otro impuesto no se valida (DTE-FEX-02).</li>
+<li>Si la empresa cobra al cliente el seguro o el flete, marca la cuenta de cada uno en «Concepto en la exportación». En la factura, cada cargo es una fila de «Sales Taxes and Charges» de tipo «Actual» con esa cuenta.</li>
+<li>Revisa el «Tipo de ítem» de los artículos que se exportan: con él, el conector sabe si la factura es de bienes o de servicios. Una factura no mezcla los dos (DTE-FEX-09).</li>
+</ol>
+<p>Quien edita los clientes llena, en cada cliente del extranjero, su documento (tipo «Otro» con el número fiscal de su país, o «Pasaporte»), «Actividad del cliente (texto)» y una dirección de facturación con su país. Quien factura elige «Factura de exportación» en «Tipo de DTE» de la factura de venta. Con bienes, llena además «Recinto fiscal» y «Régimen de exportación», que están en la declaración de mercancías, y puede agregar el Incoterm, los transportes y los documentos asociados. Con servicios, la sección no pide esos datos. Una venta de caja no puede ser una factura de exportación (DTE-FEX-08).</p>
+<p>Ejemplo: 200 quintales de café a $250.00, con $80.00 de seguro y $350.00 de flete, dan una factura de exportación por $50,430.00. Ver <a href="../specs/factura-exportacion.html">ESP-011</a>.</p>
+
 <h3 id="asuetos">Lista de asuetos del MH</h3>
 <p>El crédito fiscal, las notas de crédito y débito y el retorno tienen plazos en días hábiles. Para habilitarlos, el técnico crea una Holiday List de ERPNext propia, por ejemplo «Asuetos MH 2027», con los días inhábiles del calendario tributario del MH de ese año, y la elige en el campo «Lista de asuetos del MH» del Emisor DTE (DTE-EMISOR-09). No sirve la lista de Recursos Humanos: un día libre de la empresa sí es hábil para el MH. Crear la lista pide el rol HR Manager. Cada diciembre se agregan los días del año siguiente; el conector avisa el 1 de diciembre si faltan (DTE-HABIL-02), y un asueto de última hora se agrega a la misma lista y los plazos se recalculan. Un día marcado como medio día libre («Half Day») cuenta como hábil.</p>
 
@@ -279,6 +290,15 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-RET-02</td><td>Al validar una devolución después de «Retornar hasta» de la factura.</td><td>Consultar con el contador cómo documentar la devolución.</td></tr>
 <tr><td>DTE-RET-03</td><td>Al validar un retorno que, con los demás, pasa del monto total de la factura.</td><td>Reducir las cantidades o los precios a lo que dice el mensaje.</td></tr>
 <tr><td>DTE-RET-04</td><td>Aviso a los Administradores DTE: un retorno esperaba el sello de su factura, y el DTE de esa factura quedó rechazado, descartado o invalidado.</td><td>Cancelar la devolución. Si el MH rechazó la factura, corregirla y crear la devolución de nuevo desde ella.</td></tr>
+<tr><td>DTE-FEX-01</td><td>Al validar una factura de exportación a un cliente al que le falta un dato: documento, tipo de persona, actividad, país o dirección.</td><td>Llenar el dato donde dice el mensaje.</td></tr>
+<tr><td>DTE-FEX-02</td><td>Al validar una factura de exportación con IVA, con líneas exentas o con un impuesto o cargo que no es seguro ni flete.</td><td>Usar la plantilla «Exportación 0 %», marcar la cuenta del cargo en «Concepto en la exportación» o cambiar el tipo de DTE.</td></tr>
+<tr><td>DTE-FEX-03</td><td>Al validar una factura de exportación a un cliente de otro país identificado con NIT o DUI.</td><td>Cambiar su tipo de documento a «Otro» o «Pasaporte».</td></tr>
+<tr><td>DTE-FEX-04</td><td>Al validar una exportación de bienes sin recinto fiscal o sin régimen de exportación.</td><td>Llenar los dos campos con los datos de la declaración de mercancías.</td></tr>
+<tr><td>DTE-FEX-05</td><td>Al validar una exportación solo de servicios que cobra seguro o flete.</td><td>Quitar esas filas o revisar el «Tipo de ítem» de los artículos.</td></tr>
+<tr><td>DTE-FEX-06</td><td>Al validar una factura con más de 20 filas entre documentos asociados y transportes.</td><td>Dejar 20 como máximo entre las dos tablas.</td></tr>
+<tr><td>DTE-FEX-08</td><td>Al guardar, por la API o una importación, una venta de caja con el tipo factura de exportación.</td><td>Hacer la exportación desde una factura de venta.</td></tr>
+<tr><td>DTE-FEX-09</td><td>Al validar una factura de exportación con bienes y servicios. El borrador muestra el mismo aviso.</td><td>Hacer una factura con los bienes y otra con los servicios.</td></tr>
+<tr><td>DTE-FEX-10</td><td>Al validar una factura de exportación con una fila incompleta en «Documentos asociados» o en «Transportes para el MH».</td><td>Completar o borrar la fila que dice el mensaje.</td></tr>
 <tr><td>DTE-FECHA-02</td><td>Un DTE pendiente salió de la tolerancia de fecha antes de firmarse.</td><td>Cancelar la factura y emitirla de nuevo con la fecha de hoy.</td></tr>
 <tr><td>DTE-TX-01, DTE-TX-02</td><td>El MH no respondió, o rechazó el DTE.</td><td>Consultar el DTE en el MH; ante un rechazo, corregir la factura en 24 horas.</td></tr>
 <tr><td>DTE-ORIGEN-01, 02</td><td>Cancelar por la API una factura con DTE en Transmitiendo o Procesado.</td><td>Esperar la respuesta, o invalidar el DTE (parte de invalidación).</td></tr>

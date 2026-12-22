@@ -112,6 +112,9 @@ def test_tipo_propuesto():
 	assert fa.tipo_propuesto("03", ["01", "03"]) == "03"
 	assert fa.tipo_propuesto("03", ["01"]) == ""
 	assert fa.tipo_propuesto(None, ["03"]) == ""
+	assert fa.tipo_propuesto("11", ["01", "11"]) == "11"
+	assert fa.tipo_propuesto("11", ["01"], en_caja=True) == "01"  # la caja no la ofrece
+	assert fa.tipo_propuesto("03", ["01", "03"], en_caja=True) == "03"
 
 
 def test_punto_de_venta_propuesto():

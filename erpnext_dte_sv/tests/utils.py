@@ -222,6 +222,7 @@ def limpiar():
 				"Sales Invoice Payment",
 				"POS Invoice Item",
 				"Documento Asociado DTE",
+				"Transporte DTE",
 			):
 				frappe.db.delete(hija, {"parent": ["in", facturas], "parenttype": dt})
 			for libro in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
@@ -468,3 +469,109 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		)
 		frappe.db.set_value("Emisor DTE", EMPRESA, campo, cuenta)
 		return cuenta
+
+
+CAMION = {
+	"modo": "1",
+	"identificacion": "Placa C 123BCD",
+	"conductor_documento": "02345678-9",
+	"conductor_nombre": "José Antonio Martínez",
+}
+CERTIFICADO = {
+	"de_quien": "1",
+	"identificacion": "Certificado de origen",
+	"descripcion": "N.º CEX-2027-00145",
+}
+
+
+class PruebaExportacion(PruebaContingencia):
+	"""Una empresa que exporta: un cliente de Estados Unidos, las cuentas de seguro y flete, y un servicio."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("11")
+		abbr = frappe.get_cached_value("Company", EMPRESA, "abbr")
+		self.cuenta_iva = f"{IVA} - {abbr}"
+		self.cargos = {
+			"Seguro": f"_Test Account Insurance Charges - {abbr}",
+			"Flete": f"_Test Account Shipping Charges - {abbr}",
+		}
+		for concepto, cuenta in self.cargos.items():
+			frappe.db.set_value("Account", cuenta, "dte_concepto_exportacion", concepto)
+			frappe.clear_document_cache("Account", cuenta)
+		datos = {
+			"tax_id": "84-1234567",
+			"dte_tipo_documento_identificacion": "37",
+			"dte_actividad_texto": "Importación y tostado de café",
+			"dte_tipo_dte_habitual": "11",
+			"customer_type": "Company",
+		}
+		antes = frappe.db.get_value("Customer", CLIENTE, list(datos), as_dict=True)
+		frappe.db.set_value("Customer", CLIENTE, datos)
+		self.direccion = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "Green Coffee Imports",
+				"address_type": "Billing",
+				"address_line1": "500 Market St",
+				"address_line2": "Suite 12",
+				"city": "Oakland",
+				"state": "CA",
+				"pincode": "94607",
+				"country": "United States",
+				"links": [{"link_doctype": "Customer", "link_name": CLIENTE}],
+			}
+		).insert()
+		if not frappe.db.exists("Item", "Instalación DTE"):
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": "Instalación DTE",
+					"item_group": "_Test Item Group",
+					"stock_uom": "Nos",
+					"is_stock_item": 0,
+				}
+			).insert()
+		self.addCleanup(self._limpiar, antes)
+		frappe.db.commit()
+
+	def _limpiar(self, cliente):
+		frappe.db.set_value("Customer", CLIENTE, cliente)
+		for cuenta in self.cargos.values():
+			frappe.db.set_value("Account", cuenta, "dte_concepto_exportacion", None)
+			frappe.clear_document_cache("Account", cuenta)
+		frappe.delete_doc("Address", self.direccion.name, force=True)
+		frappe.db.commit()
+
+	def exportacion(self, seguro=80, flete=350, **kw):
+		"""Doscientos quintales de café de USD 250.00, con el tipo de DTE que propone el cliente."""
+		si = factura(**{"rate": 250, "qty": 200, **kw})
+		si.taxes = []
+		for cuenta, monto in ((self.cargos["Seguro"], seguro), (self.cargos["Flete"], flete)):
+			if monto:
+				si.append(
+					"taxes",
+					{
+						"charge_type": "Actual",
+						"account_head": cuenta,
+						"tax_amount": monto,
+						"description": cuenta,
+						"cost_center": si.items[0].cost_center,
+					},
+				)
+		si.customer_address = self.direccion.name
+		si.contact_email = "compras@example.com"
+		si.disable_rounded_total = 1
+		return si
+
+	def de_bienes(self, **kw):
+		si = self.exportacion(**kw)
+		si.update({"dte_recinto_fiscal": "02", "dte_regimen": "1000.000", "incoterm": "FOB"})
+		si.append("dte_documentos_asociados", CERTIFICADO)
+		si.append("dte_transportes", CAMION)
+		return si
+
+	def de_servicios(self, **kw):
+		return self.exportacion(
+			seguro=0, flete=0, item_code="Instalación DTE", **{"qty": 1, "rate": 2000, **kw}
+		)

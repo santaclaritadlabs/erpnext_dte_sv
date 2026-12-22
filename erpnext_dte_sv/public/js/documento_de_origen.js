@@ -26,6 +26,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_debit_note: frm.doc.is_debit_note,
 			is_consolidated: frm.doc.is_consolidated,
 			return_against: frm.doc.return_against,
+			is_pos: frm.doc.is_pos,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 		})
@@ -61,8 +62,29 @@ function dte_proponer(frm, sobrescribir = []) {
 				frm.set_df_property("dte_tipo_dte", "read_only", v.tipo_fijo || correccion ? 1 : 0);
 				frm.set_df_property("dte_condicion_operacion", "read_only", v.tipo_fijo ? 1 : 0);
 			}
+			dte_exportacion(frm);
 			dte_mostrar(frm);
 		});
+}
+
+// Los datos aduaneros, el aviso y el tipo de régimen de una exportación, como los pondrá el servidor al guardar.
+function dte_exportacion(frm) {
+	frm = frm.doc ? frm : cur_frm;
+	if (!frm || frm.doc.docstatus !== 0 || !frm.__dte_habilitados || !frm.fields_dict.dte_nota) return;
+	// Sin exportación habilitada, solo hay que borrar lo que quedó de cuando sí lo estaba, como al marcar la venta de caja.
+	if (!frm.__dte_habilitados.includes("11") && !frm.doc.dte_nota && !frm.doc.__dte_aduana) return;
+	clearTimeout(frm.__dte_exportacion);
+	frm.__dte_exportacion = setTimeout(async () => {
+		const e = await frappe.xcall("erpnext_dte_sv.eventos.exportacion", { doc: frm.doc });
+		dte_marcar(frm, "__dte_aduana", e.con_aduana);
+		frm.doc.dte_nota = e.nota;
+		frm.doc.dte_tipo_regimen = e.tipo_de_regimen;
+		frm.__dte_asociados = e.documentos_asociados;
+		frm.toggle_display("incoterm", !e.exporta || e.con_aduana);
+		for (const campo of ["dte_seccion", "dte_nota", "dte_tipo_regimen", "dte_seccion_aduana", "dte_seccion_transporte"]) {
+			frm.refresh_field(campo);
+		}
+	}, 600);
 }
 
 async function dte_mostrar(frm) {
@@ -128,16 +150,22 @@ const dte_eventos = {
 	},
 	dte_tipo_dte(frm) {
 		frm.refresh_field("dte_seccion_asociados");
+		dte_exportacion(frm);
 		dte_retencion(frm); // la percepción es solo del crédito fiscal
 		return dte_mostrar(frm);
 	},
+	dte_regimen: (frm) => dte_exportacion(frm),
 	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
 
 frappe.ui.form.on("Sales Invoice", dte_eventos);
 frappe.ui.form.on("POS Invoice", dte_eventos);
 for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
-	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: dte_retencion, items_remove: dte_retencion });
+	const cambio = (frm) => {
+		dte_exportacion(frm);
+		dte_retencion(frm);
+	};
+	frappe.ui.form.on(hija, { qty: dte_retencion, rate: dte_retencion, item_code: cambio, items_remove: cambio });
 }
 
 // --- Retención y percepción de IVA del 1 %: las mismas reglas del servidor, para ver el total antes de cobrar ---

@@ -6,9 +6,7 @@ from pathlib import Path
 import frappe
 from frappe.model.document import Document
 
-from erpnext_dte_sv.reglas.catalogos import CAMPOS, comparar, registros
-
-CARPETA = Path(__file__).parent
+from erpnext_dte_sv.reglas.catalogos import CAMPOS, archivo_vigente, comparar, registros
 
 
 class CatalogoMH(Document):
@@ -24,14 +22,6 @@ class CatalogoMH(Document):
 def _solo_la_app():
 	if not frappe.flags.dte_sincronizando_catalogos:
 		frappe.throw("Los catálogos del MH solo los actualiza la app.", frappe.PermissionError)
-
-
-def archivo_vigente():
-	"""El archivo de datos de la versión más reciente del MH."""
-	return max(
-		CARPETA.glob("mh-st-003-v*.json"),
-		key=lambda p: tuple(int(x) for x in p.stem.split("-v")[1].split(".")),
-	)
 
 
 def sincronizar(archivo=None):

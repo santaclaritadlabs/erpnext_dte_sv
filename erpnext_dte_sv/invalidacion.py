@@ -21,7 +21,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import acciones, asociados, plazos
+from erpnext_dte_sv.reglas import acciones, asociados, fex, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE
 from erpnext_dte_sv.reglas.documento import receptor_de
@@ -291,8 +291,14 @@ def _factura_de_reemplazo(a):
 	b.dte_reemplaza_a = a.documento
 	b.return_against = original.return_against  # la de una nota de débito; ERPNext no la copia
 	b.dte_tipo_dte = original.dte_tipo_dte
-	for fila in original.dte_documentos_asociados:
-		b.append("dte_documentos_asociados", {campo: fila.get(campo) for campo in asociados.CAMPOS})
+	for campo in ("dte_recinto_fiscal", "dte_regimen"):
+		b.set(campo, original.get(campo))
+	for campo, columnas in (
+		("dte_documentos_asociados", asociados.CAMPOS),
+		("dte_transportes", fex.CAMPOS_DEL_TRANSPORTE),
+	):
+		for fila in lectura.tabla(original, campo, columnas):
+			b.append(campo, fila)
 	b.insert()
 	return b.name
 
