@@ -35,9 +35,9 @@ code{overflow-wrap:anywhere}
 
 <dl class="meta">
 <dt>Requisitos</dt><dd>RF-180 a RF-185, RF-110, RNF-090 a RNF-098.</dd>
-<dt>Base legal</dt><dd>Código Tributario (CT), arts. 48, 53, 62-A, 101, 104, 110, 123, 145, 147, 154, 156, 156-A, 156-B, 158, 158-A, 160, 161, 164, 212 a 216 y 246, y el artículo que multa no entregar la constancia (literal j); Decreto Legislativo 544 de 2026, que quitó la retención del 3 % sobre títulos valores del art. 158; Ley de Impuesto sobre la Renta (LISR), arts. 16, 29-A numerales 12 y 13, 72 y 74-A; Ley de Firma Electrónica, art. 6; <a href="https://www.hacienda.gob.es/sgt/normativadoctrina/tributaria/cdi/boe_el_salvador.pdf">convenio con España</a> para evitar la doble imposición, arts. 6, 7, 8, 11, 12 y 13 y protocolo; guía del MH sobre regímenes fiscales preferentes para 2027 (MH.UVI.DGII/006.002/2026).</dd>
+<dt>Base legal</dt><dd>Código Tributario (CT), arts. 48, 53, 62-A, 104, 110, 123, 145, 147, 154, 156, 156-A, 156-B, 158, 158-A, 160, 161, 164, 212 a 216, 244 literal j) y 246; Decreto Legislativo 544 de 2026, que quitó la retención del 3 % sobre títulos valores del art. 158; Ley de Impuesto sobre la Renta (LISR), arts. 16, 29-A numerales 12 y 13, 72 y 74-A; Ley de Firma Electrónica, art. 6; <a href="https://www.hacienda.gob.es/sgt/normativadoctrina/tributaria/cdi/boe_el_salvador.pdf">convenio con España</a> para evitar la doble imposición, arts. 6, 7, 8, 11, 12 y 13 y protocolo; guía del MH sobre regímenes fiscales preferentes para 2027 (MH.UVI.DGII/006.002/2026).</dd>
 <dt>Versiones</dt><dd>ERPNext y Frappe v16. Usa la función estándar de retención (Tax Withholding Category, Tax Withholding Group y Tax Withholding Entry) solo en las compras.</dd>
-<dt>Verificado</dt><dd>17 casos en un sitio de prueba con ERPNext 16.63, el 22/12/2026, sin enviar nada al MH. Ver <a href="#verificado">Lo que se probó en ERPNext</a>.</dd>
+<dt>Verificado</dt><dd>17 casos el 22/12/2026 y 7 el 23/12/2026 en un sitio de prueba con ERPNext 16.63, sin enviar nada al MH. Ver <a href="#verificado">Lo que se probó en ERPNext</a>.</dd>
 <dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>.</dd>
 </dl>
 
@@ -91,6 +91,7 @@ flowchart TB
 <ul>
 <li><strong>Anticipo o pago definitivo.</strong> Lo retenido a alguien del país es un anticipo de su impuesto (arts. 156 y 156-A). Lo retenido a un no domiciliado es pago definitivo (arts. 158 y 158-A). La constancia lo dice.</li>
 <li><strong>Intereses a una empresa del país.</strong> El art. 156-B manda retener 10 % sobre el «rendimiento de los capitales invertidos o de títulos valores». El conector no sabe si un interés entra ahí: deja 0 % y avisa para que la persona lo revise (DTE-RENTA-06).</li>
+<li><strong>Proveedor del país exento de renta.</strong> Una empresa que opera en zona franca, o que goza de otra exención, también lleva la retención. Los arts. 156 y 156-A alcanzan a todo domiciliado y no la exceptúan. Ejemplo: por una licencia de $1,000.00 se le retienen $50.00. El proveedor los descuenta en su declaración anual o pide su devolución.</li>
 <li><strong>Quién compra.</strong> Los arts. 156 y 156-A obligan a empresas y a personas naturales titulares de una empresa. El conector supone que la empresa de ERPNext es una de las dos.</li>
 <li><strong>Si no se retiene:</strong> la multa es el 75 % de lo no retenido (art. 246 b), y el gasto no es deducible (LISR, art. 29-A, numerales 12 y 13).</li>
 </ul>
@@ -154,7 +155,7 @@ flowchart TB
 <li><strong>El motivo a la vista.</strong> Cada línea de la compra dice por qué lleva esa tasa. Ejemplos: «25 %: paraíso fiscal, constituida en Delaware», «25 %: dirección en Delaware, lista del MH para 2027», «20 %: domiciliada en Costa Rica, país con convenio», «10 %: convenio con España, art. 12, certificado válido hasta el 14/03/2028», «20 %: domiciliada en España, sin certificado vigente» y «20 %: no domiciliado; Canadá no está en la lista del MH para 2027».</li>
 <li><strong>Las excepciones no significan cero.</strong> La guía del MH aclara que, en los literales a), b) y c) del art. 158-A, se retiene lo que diga el art. 158 o el convenio. Solo dejan de llevar 25 %.</li>
 <li><strong>Bienes.</strong> El art. 158 grava la renta obtenida en el país, y la LISR (art. 16) cuenta como tal la que viene de bienes situados en El Salvador. Un bien importado estaba afuera al comprarlo, por eso no lleva renta. Si un no domiciliado vende un bien que ya está aquí, puede tocar 20 %. El conector avisa al comprar un bien a un no domiciliado con dirección en El Salvador (DTE-RENTA-14), y la persona agrega la retención si corresponde.</li>
-<li><strong>Zona franca y servicios internacionales.</strong> Una empresa que goza de esa exención del Impuesto sobre la Renta no retiene por servicios del exterior, licencias ni alquiler de equipo (art. 158 inciso 2). La ley limita la exención a ese inciso: no la extiende al 25 % del art. 158-A ni a las tasas reducidas. El conector no la aplica solo; la persona quita la retención de la línea.</li>
+<li><strong>La empresa que compra está en zona franca o presta servicios internacionales.</strong> Si goza de la exención del Impuesto sobre la Renta, no retiene por servicios del exterior, licencias ni alquiler de equipo (art. 158 inciso 2). La ley limita la exención a ese inciso: no la extiende al 25 % del art. 158-A ni a las tasas reducidas. El conector no la aplica solo; la persona quita la retención de la línea.</li>
 </ul>
 
 <h3 id="convenio">Convenio para evitar la doble tributación</h3>
@@ -206,7 +207,7 @@ flowchart TB
 <li><strong>Países y territorios completos</strong>, como Irlanda, Países Bajos, Singapur, Suiza, Puerto Rico, Hong Kong o Belice.</li>
 <li><strong>Solo una parte de un país.</strong> En Estados Unidos: Dakota del Sur, Delaware, Florida, Nevada, Texas, Washington y Wyoming. También Azores (Portugal), Campione d'Italia (Italia), Labuán (Malasia) y Qeshm (Irán).</li>
 </ul>
-<p><strong>La casilla «Es de un paraíso fiscal».</strong> Aparece en la ficha del proveedor cuando su dirección principal es de otro país. No aparece si ese país es de Centroamérica o tiene convenio registrado, porque ahí no cambia la tasa (paso 3 de la tabla anterior).</p>
+<p><strong>La casilla «Es de un paraíso fiscal».</strong> Aparece en la ficha del proveedor cuando su dirección principal es de otro país. No aparece si ese país es Costa Rica, Guatemala, Honduras o Nicaragua, o si tiene convenio registrado, porque ahí no cambia la tasa (paso 3 de la tabla anterior). Sí aparece con los demás países de la región: Belice está en la lista del MH y sale marcada; Panamá no está y sale sin marcar.</p>
 <ol>
 <li>Al guardar la dirección, el conector compara el país con la lista del MH. Si el país está completo en la lista, marca la casilla.</li>
 <li>Si el MH lista solo una parte del país, compara también el estado de la dirección. Ejemplo: con Estados Unidos y «Delaware» o «DE», la marca.</li>
@@ -224,10 +225,11 @@ flowchart TB
 </tbody>
 </table>
 <p><strong>Debida diligencia.</strong> El art. 158-A también alcanza a la empresa que «se haya constituido» en un paraíso fiscal, y la dirección no lo dice. Quien registra al proveedor lo averigua: suele estar en el contrato, en los términos de servicio o en el registro mercantil. Si el país es uno de los que el MH lista en parte y la casilla queda sin marcar, el conector lo recuerda sin bloquear (DTE-RENTA-16): «Su dirección está en California. ¿Se constituyó en otro estado? Muchas empresas de Estados Unidos se constituyen en Delaware».</p>
-<p><strong>El estado se escribe a mano.</strong> En ERPNext v16, el país de la dirección se elige de una lista, pero «State/Province» es texto libre y puede quedar vacío. El conector compara sin distinguir mayúsculas ni tildes y reconoce el nombre del estado en inglés y en español y su abreviatura postal: SD, DE, FL, NV, TX, WA y WY. Si el estado falta o no se reconoce, la casilla no se marca y el mismo aviso pide revisarlo. No se cambia el campo de ERPNext por una lista.</p>
+<p><strong>Entidades con un régimen especial.</strong> La guía del MH (apartado 2.1.3) también trata como preferente a una entidad con un régimen especial, por ejemplo un holding, un trust o una IBC, aunque su país no esté en la lista. La ayuda de la casilla y DTE-RENTA-16 lo recuerdan.</p>
+<p><strong>El estado se escribe a mano.</strong> En ERPNext v16, el país de la dirección se elige de una lista, pero «State/Province» es texto libre y puede quedar vacío. El conector compara sin distinguir mayúsculas ni tildes y reconoce el nombre del estado en inglés y en español y su abreviatura postal: SD, DE, FL, NV, TX, WA y WY. Puerto Rico, las Islas Vírgenes de Estados Unidos y las Islas Marianas están completos en la lista, pero una dirección puede traerlos con país «United States»: también reconoce PR, VI y MP. Si el estado falta o no se reconoce, la casilla no se marca y el mismo aviso pide revisarlo. No se cambia el campo de ERPNext por una lista.</p>
 <p><strong>Por qué está en el proveedor y no en cada dirección.</strong> Un proveedor puede tener varias direcciones, pero la tasa depende de la empresa. Si cambia la dirección principal, el conector vuelve a proponer la casilla y avisa si contradice lo que la persona había puesto.</p>
 <p><strong>Pagos a través de otro.</strong> El art. 158-A también cubre el pago que pasa por un intermediario de un paraíso fiscal. El conector no lo detecta. La ayuda del campo lo recuerda.</p>
-<p><strong>Países con convenio.</strong> Los literales b) y c) del art. 158-A exceptúan a quien está <em>domiciliado</em> en Centroamérica o en un país con convenio vigente. La guía de 2027 nombra a Costa Rica, Guatemala, Honduras, Nicaragua y España. Ninguno está en la lista de paraísos fiscales, pero la excepción sirve cuando la empresa se constituyó en otro lugar o tiene allí un régimen preferente. El domicilio sale de la dirección principal del proveedor.</p>
+<p><strong>Países con convenio.</strong> Los literales b) y c) del art. 158-A exceptúan a quien está <em>domiciliado</em> en un país del convenio centroamericano de asistencia o en uno con convenio vigente. La guía de 2027 nombra a Costa Rica, Guatemala, Honduras, Nicaragua y España. Ninguno está en la lista de paraísos fiscales, pero la excepción sirve cuando la empresa se constituyó en otro lugar o tiene allí un régimen preferente. El domicilio sale de la dirección principal del proveedor.</p>
 <p><strong>Cambio de año.</strong> Con cada lista nueva, el conector revisa a los proveedores y avisa cuáles cambian (DTE-RENTA-12). El aviso incluye a los que se marcaron a mano, porque el conector no sabe si su motivo sigue vigente. Si falta la lista del año de la compra, usa la última y lo dice (DTE-RENTA-08).</p>
 
 <h2 id="compra">La renta en la compra</h2>
@@ -246,7 +248,8 @@ flowchart TB
 <ul>
 <li><strong>Con retención de IVA del 1 %.</strong> Las dos retenciones conviven: una licencia de $1,000.00 más IVA, con 1 % de IVA retenido y 5 % de renta, deja $1,070.00 a pagar. La base de la renta sigue en $1,000.00.</li>
 <li><strong>La persona puede cambiarla.</strong> Puede cambiar el tipo de renta de una línea o quitarle la retención. El conector avisa qué esperaba y no bloquea (DTE-RENTA-03). El cambio queda en la bitácora con su autor.</li>
-<li><strong>Datos que faltan.</strong> Si una línea lleva renta y al proveedor le falta tipo de persona, país, número de identificación o domicilio, la compra no se valida (DTE-RENTA-01). El art. 145 exige los tres últimos en la constancia.</li>
+<li><strong>Datos que faltan.</strong> Si una línea lleva renta y al proveedor le falta país, número de identificación o domicilio, la compra no se valida (DTE-RENTA-01). El art. 145 exige la identificación y el domicilio en la constancia.</li>
+<li><strong>Una persona registrada como empresa.</strong> ERPNext crea cada proveedor como «Persona jurídica». Si nadie lo cambia, los servicios de un pintor llevan 0 % en vez de 10 %. El conector avisa al guardar el proveedor y al registrar la compra si una persona jurídica domiciliada se identifica con DUI o no tiene NRC (DTE-RENTA-17): «Juan Pérez figura como empresa y se identifica con DUI. Si es una persona, sus servicios llevan 10 % de renta».</li>
 </ul>
 
 <h3 id="anticipos">Anticipos</h3>
@@ -256,14 +259,18 @@ flowchart TB
 <li>En la factura de $300.00 se asigna ese anticipo. ERPNext retiene solo sobre los $200.00 que faltan: $20.00, con otra constancia.</li>
 <li>En total, $30.00.</li>
 </ol>
+<p><strong>De dónde sale su tipo de renta.</strong> El pago de un anticipo no tiene artículos. Por eso muestra el campo «Tipo de renta», con la misma lista del artículo, y el conector lo copia a la categoría de ERPNext. Es obligatorio cuando el proveedor pertenece a un grupo que retiene. Si se paga por un bien, la persona elige «Ninguno: es un bien». Si el pago sale de una orden de compra y todos sus artículos tienen el mismo tipo, el conector lo propone.</p>
+<p><strong>Tipos distintos.</strong> ERPNext solo descuenta el anticipo de las líneas de su mismo tipo. Ejemplo: un anticipo de $100.00 por «Servicios» y una factura de $300.00 por «Licencias» retienen $40.00 en vez de $30.00. El conector avisa si el tipo del anticipo no está en la factura, o si sus líneas de ese tipo suman menos que el anticipo (DTE-RENTA-04).</p>
 <p><strong>Riesgo.</strong> Si nadie asigna el anticipo a la factura, ERPNext retiene $40.00 y no avisa. El conector busca anticipos del proveedor con renta y sin asignar, y pide revisarlos antes de validar (DTE-RENTA-04).</p>
 
 <h3 id="devoluciones">Devoluciones y anulaciones</h3>
-<p>Una devolución revierte la renta en proporción: al devolver 4 de 10 licencias, de los $50.00 se revierten $20.00. Devolver solo el teclado no cambia la renta. Cancelar la compra revierte todo.</p>
+<p>Una devolución revierte la renta en proporción: al devolver 4 de 10 licencias, de los $50.00 se revierten $20.00. Devolver solo el teclado no cambia la renta. Cancelar la compra revierte todo. ERPNext lo hace solo, con las <a href="#categorias">categorías configuradas como dice esta especificación</a>.</p>
+<p><strong>Devolución parcial de una compra pagada.</strong> ERPNext calcula mal lo pagado y no deja validar. Ejemplo: una compra de $300.00 con «Está pagado» retuvo $30.00. Al devolver $120.00, el total sale bien, −$108.00, pero lo pagado queda en −$90.00, porque ERPNext resta la renta de toda la compra. El conector pone lo pagado igual al total de la devolución, −$108.00. La renta por pagar baja de $30.00 a $18.00.</p>
 <p>Si la devolución se hace en un mes posterior al de la compra, la renta original pudo haberse declarado ya. El conector avisa para que el contador haga el ajuste (DTE-RENTA-10). La decisión y su base legal están en <a href="#d9">D9</a>.</p>
 
 <h3 id="fsee">Relación con la factura de sujeto excluido</h3>
 <p>La factura de sujeto excluido (FSEE, ESP-012) lleva la renta en su campo <code>reteRenta</code>. El monto debe salir de la <strong>tabla de retenciones</strong> de la compra, no de la tabla de impuestos. En el ejemplo del anticipo, la tabla de impuestos dice $20.00, porque los otros $10.00 se retuvieron antes. La renta de la operación es $30.00.</p>
+<p><strong>Un solo aviso.</strong> ESP-012 avisa si la renta de una persona natural no es el 10 % de sus servicios, según el «Tipo de ítem» del artículo. Con «Calcular la retención de renta» marcada, DTE-RENTA-03 reemplaza ese aviso, porque usa el «Tipo de renta», que es más exacto. Ejemplo: una licencia registrada como bien lleva 10 %, y el aviso de ESP-012 diría que sobra. Sin la casilla, el de ESP-012 sigue igual. El 10 % se define una sola vez, en <code>reglas/renta.py</code>, y <code>reglas/fse.py</code> lo toma de ahí (R8).</p>
 <p>La factura y la FSEE usan la misma cuenta: «Cuenta de renta retenida por pagar» del Emisor DTE.</p>
 
 <h3 id="asumida">Cuando el proveedor no acepta el descuento</h3>
@@ -280,11 +287,11 @@ flowchart TB
 <p>El conector agrega y recalcula la fila del gasto. ERPNext no la ajusta si cambia el precio.</p>
 
 <h2 id="constancia">Constancia de retención</h2>
-<p>El art. 145 obliga a entregarla <strong>al momento de retener</strong> por servicios, por anticipos y a proveedores no domiciliados. No entregarla, o entregarla incompleta, tiene una multa de un salario mínimo mensual por cada una. El conector la genera en todas las retenciones de renta, también en las licencias de empresas del país, para no tener dos procedimientos.</p>
-<p><strong>Maqueta:</strong> <a href="maqueta-constancia-retencion-renta.html">constancia de retención de renta</a>, con siete ejemplos.</p>
+<p>El art. 145 obliga a entregarla <strong>al momento de retener</strong> por servicios, por anticipos y a proveedores no domiciliados. No entregarla, o entregarla incompleta, tiene una multa de un salario mínimo mensual por cada una (art. 244 j). El conector la genera en todas las retenciones de renta, también en las licencias de empresas del país, para no tener dos procedimientos.</p>
+<p><strong>Maqueta:</strong> <a href="maqueta-constancia-retencion-renta.html">constancia de retención de renta</a>, con ocho ejemplos.</p>
 <ol>
 <li>Al validar la compra o el pago del anticipo, el conector crea una «Constancia de retención de renta» con número propio, por ejemplo RENTA-2027-00001, y copia los datos de ese momento.</li>
-<li>Si la compra da una FSEE, la constancia espera el sello, para citar el código de generación.</li>
+<li>Si la compra da una FSEE, la constancia espera el sello, para citar el código de generación. Si la FSEE sale en contingencia, la constancia sale con ella. Si el MH la rechaza y al terminar el día no hay sello, la constancia sale igual y cita el número de la compra, porque el art. 145 pide entregarla al retener.</li>
 <li>Genera el PDF en carta, con la firma configurada.</li>
 <li>Lo envía al correo del proveedor y lo guarda con su huella SHA-256, como los archivos de ESP-007. El art. 147 pide conservarlo 10 años.</li>
 </ol>
@@ -293,7 +300,7 @@ flowchart TB
 <li><strong>Contenido agregado:</strong> tasa, artículo de la ley o del convenio, documento que respalda el pago, y si es anticipo o pago definitivo.</li>
 <li><strong>Una compra, una constancia</strong>, con una línea por concepto.</li>
 <li><strong>Si la compra cambia.</strong> Una devolución genera una constancia nueva, por lo que quedó retenido, que nombra a la que reemplaza. Una compra cancelada, o devuelta por completo, deja la constancia «Anulada» y se avisa al proveedor por correo.</li>
-<li><strong>Firma (D2).</strong> El Emisor DTE guarda nombre, cargo e imagen de la firma de quien firma. Sin imagen, el PDF sale con la línea vacía y estado «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. Solo entonces se puede enviar.</li>
+<li><strong>Firma (D2).</strong> El Emisor DTE guarda nombre, cargo e imagen de la firma de quien firma. Sin imagen, el PDF sale con la línea vacía y estado «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. Solo entonces se puede enviar. La imagen es un archivo privado del Emisor DTE: solo la ve quien puede leer ese registro, y solo el conector la pone en el PDF.</li>
 <li><strong>Sin correo.</strong> Si el proveedor no tiene correo, queda «Por entregar» para imprimirla (DTE-RENTA-09).</li>
 </ul>
 
@@ -335,12 +342,12 @@ flowchart TB
 <table>
 <thead><tr><th>Grupo del proveedor</th><th>Tipo de renta</th><th>Fila del F14</th><th>Proveedores</th><th>Monto</th><th>Impuesto</th></tr></thead>
 <tbody>
-<tr><td>Persona natural del país</td><td>Servicios; transporte internacional</td><td>31 · Servicios sin dependencia laboral</td><td>60</td><td>106</td><td>152</td></tr>
+<tr><td>Persona natural del país</td><td>Servicios; transporte internacional</td><td>31 · Servicios sin dependencia laboral <small>interpretación</small></td><td>60</td><td>106</td><td>152</td></tr>
 <tr><td>Persona natural del país</td><td>Alquiler de inmuebles</td><td>35 · Servicios de arrendamiento a personas naturales</td><td>68</td><td>114</td><td>160</td></tr>
 <tr><td>Persona natural del país</td><td>Intereses</td><td>44 · Operaciones de renta y asimiladas (rendimiento de capitales, títulos valores, otros) <small>interpretación</small></td><td>84</td><td>130</td><td>178</td></tr>
 <tr><td>Persona natural del país</td><td>Licencias y otros intangibles; alquiler de equipo; derechos de películas, música y televisión</td><td>42 · Uso o concesión de uso de derechos de bienes tangibles e intangibles <small>interpretación</small></td><td>80</td><td>126</td><td>174</td></tr>
 <tr><td>Empresa del país</td><td>Licencias y otros intangibles; alquiler de equipo; derechos de películas, música y televisión</td><td>43 · Uso o concesión de uso de derechos de bienes tangibles e intangibles <small>interpretación</small></td><td>82</td><td>128</td><td>176</td></tr>
-<tr><td>Empresa del país</td><td>Intereses, si la persona agrega el 10 % del art. 156-B</td><td>44 · Operaciones de renta y asimiladas <small>interpretación</small></td><td>84</td><td>130</td><td>178</td></tr>
+<tr><td>Empresa del país</td><td>Intereses, si la persona agrega el 10 % del art. 156-B</td><td>44 · Operaciones de renta y asimiladas</td><td>84</td><td>130</td><td>178</td></tr>
 <tr><td>No domiciliado</td><td>Servicios prestados desde el exterior</td><td>70 · Servicios utilizados en el país por actividades originadas en el exterior</td><td>240</td><td>276</td><td>310</td></tr>
 <tr><td>No domiciliado</td><td>Servicios prestados en El Salvador; alquiler de inmuebles; un bien que ya estaba en el país</td><td>69 · Rentas obtenidas en el país por personas no domiciliadas</td><td>238</td><td>274</td><td>308</td></tr>
 <tr><td>No domiciliado</td><td>Intereses</td><td>66 · Rendimiento de capitales invertidos, títulos valores, otros <small>interpretación</small></td><td>232</td><td>268</td><td>302</td></tr>
@@ -354,6 +361,7 @@ flowchart TB
 </table>
 <ul>
 <li><strong>Interpretación.</strong> Las filas marcadas así no nombran el caso con exactitud, o el formulario corta su texto. En las filas 42 y 43 no se lee a quién aplican: se toman como persona natural y empresa, el orden de las filas 40 y 41. El contador las confirma.</li>
+<li><strong>Filas parecidas que no se usan.</strong> La 32, «Prestación de otros servicios sin dependencia laboral», es casi igual a la 31 y el formulario no dice qué las separa. Las 47, 50 y 51 tienen el nombre de la 69, la 68 y la 70, pero son para retenciones que se acreditan; la de un no domiciliado es pago definitivo (art. 158). La 37 nombra intereses, premios y otras utilidades de empresas del país, que son otra retención (art. 159). La 44 lleva el nombre del art. 156-B y por eso le toca a los intereses de una empresa.</li>
 <li><strong>Uso o transferencia.</strong> La tabla supone que la empresa paga por <em>usar</em> un programa, una marca o un equipo. Si <em>compra</em> el derecho para quedárselo, la fila es otra: 40 (persona natural: 76, 122 y 170), 41 (empresa: 78, 124 y 172) o 68 (no domiciliado: 236, 272 y 306). El conector no los distingue; la tasa es la misma.</li>
 <li><strong>Dónde se prestó el servicio.</strong> El conector supone que un no domiciliado trabajó desde el exterior, fila 70. Solo lo pregunta en los servicios con <a href="#convenio">convenio</a>. Si el informe tiene un servicio prestado en El Salvador sin convenio, el contador lo pasa a la fila 69; la tasa es la misma.</li>
 <li><strong>Convenio.</strong> Cambia la tasa, no la fila. Una línea con 0 % no va al F14, porque no hubo retención.</li>
@@ -369,7 +377,7 @@ flowchart TB
 <tbody>
 <tr><td>Renta retenida por pagar</td><td>Pasivo</td><td>Emisor DTE: «Cuenta de renta retenida por pagar». Existe desde ESP-012 y es la misma para todas las compras.</td><td>No se puede activar el cálculo (DTE-RENTA-05).</td></tr>
 <tr><td>Renta retenida por clientes</td><td>Activo</td><td>Emisor DTE: «Cuenta de renta retenida por clientes».</td><td>No se puede registrar la renta en el pago recibido (DTE-RENTA-05).</td></tr>
-<tr><td>Renta asumida por la empresa</td><td>Gasto</td><td>Emisor DTE: «Cuenta de renta asumida» (D1), por ejemplo «Renta asumida (no deducible)». Esta cuenta se usa solo para la renta asumida, porque ese gasto no es deducible.</td><td>No se puede marcar «La empresa asume la renta» (DTE-RENTA-05).</td></tr>
+<tr><td>Renta asumida por la empresa</td><td>Gasto</td><td>Emisor DTE: «Cuenta de renta asumida» (D1), por ejemplo «Renta asumida (no deducible)». Esta cuenta se usa solo para la renta asumida, porque el conector y el contador tratan ese gasto como no deducible.</td><td>No se puede marcar «La empresa asume la renta» (DTE-RENTA-05).</td></tr>
 </tbody>
 </table>
 
@@ -382,12 +390,13 @@ flowchart TB
 <tr><td>Emisor DTE</td><td>Nombre, cargo e imagen de la firma</td><td>Data, Data, imagen privada</td><td>El técnico, con autorización de quien firma.</td></tr>
 <tr><td>Item</td><td>Tipo de renta</td><td>Select</td><td>Quien crea el artículo.</td></tr>
 <tr><td>Supplier</td><td>Domiciliado en El Salvador para impuestos</td><td>Check, propuesto por la dirección. Existe desde ESP-012.</td><td>Casi nunca se toca. Lo revisa quien crea el proveedor.</td></tr>
-<tr><td>Supplier</td><td>Es de un paraíso fiscal; motivo</td><td>Check, propuesto por la dirección; texto, obligatorio si se cambia lo propuesto</td><td>Quien crea el proveedor. Solo con dirección en otro país, sin convenio y fuera de Centroamérica.</td></tr>
+<tr><td>Supplier</td><td>Es de un paraíso fiscal; motivo</td><td>Check, propuesto por la dirección; texto, obligatorio si se cambia lo propuesto</td><td>Quien crea el proveedor. Solo con dirección en otro país, si no es Costa Rica, Guatemala, Honduras, Nicaragua ni un país con convenio registrado.</td></tr>
 <tr><td>Supplier</td><td>Aplicar el convenio con &lt;país&gt;</td><td>Check</td><td>Quien crea el proveedor. Solo si el país tiene convenio registrado.</td></tr>
 <tr><td>Supplier</td><td>Certificado de residencia fiscal; fecha de emisión; válido hasta</td><td>Archivo privado; Date; Date, propuesto</td><td>Quien crea el proveedor. Obligatorios al marcar la casilla del convenio.</td></tr>
 <tr><td>Supplier</td><td>Grupo de renta</td><td>Solo lectura</td><td>El conector.</td></tr>
 <tr><td>Supplier, Purchase Invoice</td><td>La empresa asume la renta (D1)</td><td>Check</td><td>Quien crea el proveedor; se puede cambiar en la compra.</td></tr>
 <tr><td>Purchase Invoice Item, Payment Entry</td><td>¿Dónde se prestó el servicio?</td><td>Select: En El Salvador (valor inicial), Desde el exterior</td><td>Quien registra la compra o el anticipo. Solo en servicios y con certificado vigente.</td></tr>
+<tr><td>Payment Entry</td><td>Tipo de renta</td><td>Select, con la lista del artículo; obligatorio en un anticipo a un proveedor de un grupo que retiene</td><td>Quien registra el anticipo.</td></tr>
 <tr><td>Purchase Invoice Item</td><td>Motivo de la renta</td><td>Texto, solo lectura</td><td>El conector.</td></tr>
 <tr><td>Payment Entry</td><td>Renta retenida por el cliente</td><td>Tabla</td><td>Quien registra el cobro.</td></tr>
 <tr><td>Convenio de doble tributación</td><td>DocType nuevo: país, vigencia y tabla de tipo de renta, tasa y artículo</td><td>—</td><td>El conector trae el de España. El técnico agrega otros con los datos del contador.</td></tr>
@@ -395,8 +404,9 @@ flowchart TB
 </tbody>
 </table>
 <p><strong>Cuándo se ven.</strong> Los campos del Emisor DTE, siempre. Los demás, cuando la empresa del documento tiene marcada «Calcular la retención de renta»; en Item y Supplier basta una empresa del sitio. «Domiciliado en El Salvador para impuestos» se ve también si alguna empresa tiene habilitada la FSEE. Desmarcarla los oculta sin borrar datos. Lo decide el servidor (R13).</p>
-<p><strong>Categorías de ERPNext.</strong> El conector crea una por tipo de renta, sin mínimos, con una fila para cada grupo y 0 % donde no se retiene. A los cuatro grupos de la tabla de tasas suma uno por convenio, hoy «Convenio con España», y una categoría «Servicios prestados desde el exterior» para la fila que lleva 0 %. Al registrar otro convenio se crea su grupo. El conector pone el grupo del convenio en la compra o en el anticipo cuando el certificado está vigente en esa fecha. Si falta una fila, ERPNext no deja guardar la compra y no explica por qué. Las filas valen hasta el 31/12/2099, porque una fecha vencida tiene el mismo efecto. Una reforma cierra la fila y agrega otra.</p>
-<p>En ERPNext, Accounts User puede cambiar esas tasas. En las categorías del conector no: al guardarlas se reponen las tasas de la ley. La cuenta sale del Emisor DTE.</p>
+<p id="categorias"><strong>Categorías de ERPNext.</strong> El conector crea una por tipo de renta, con los dos umbrales en 0 y las casillas «Disable Cumulative Threshold» y «Disable Transaction Threshold» <strong>sin marcar</strong>. Así se retiene desde el primer centavo, una compra no se suma con las anteriores y la devolución revierte la renta. Con las casillas marcadas, la devolución no la revierte. Cada categoría lleva una fila para cada grupo y 0 % donde no se retiene. A los cuatro grupos de la tabla de tasas suma uno por convenio, hoy «Convenio con España», y una categoría «Servicios prestados desde el exterior» para la fila que lleva 0 %. Al registrar otro convenio se crea su grupo. El conector pone el grupo del convenio en la compra o en el anticipo cuando el certificado está vigente en esa fecha. Si falta una fila, ERPNext no deja guardar la compra y no explica por qué. Las filas valen hasta el 31/12/2099, porque una fecha vencida tiene el mismo efecto. Una reforma cierra la fila y agrega otra.</p>
+<p><strong>Varias empresas en el mismo sitio.</strong> El artículo y el proveedor son de todas. Si una empresa no marcó «Calcular la retención de renta», el conector deja sin marcar la retención de ERPNext (<code>apply_tds</code>) en sus compras y pagos nuevos cuando el grupo del proveedor es uno de los del conector. Ejemplo: la empresa A calcula la renta y la B no; una compra de la B al mismo pintor se guarda sin renta. Lo que alguien configuró a mano, con categorías propias, no se toca.</p>
+<p>En ERPNext, Accounts User puede cambiar esas tasas. En las categorías del conector no: al guardarlas se reponen las tasas de la ley, los umbrales y las dos casillas. La cuenta sale del Emisor DTE.</p>
 
 <h2 id="valores">Valores a la vista</h2>
 <p>«Formato del MH» suma un grupo «Retención de renta»: la tabla de <a href="#tasas">tasas</a> con sus artículos, la lista de regímenes preferentes con su año y su número de guía, los convenios registrados con sus tasas y artículos, las <a href="#f14">filas del F14</a> con su versión, y estas filas en «Lo que el conector no hace»:</p>
@@ -407,6 +417,7 @@ flowchart TB
 <tr><td>Saber si un servicio de un proveedor con convenio se prestó desde el exterior.</td><td>Con certificado vigente se retiene 10 %, como si se hubiera prestado aquí. La persona de compras lo cambia y queda en 0 % (D7).</td></tr>
 <tr><td>Comprobar que el certificado de residencia sea auténtico.</td><td>Lo revisa quien lo adjunta.</td></tr>
 <tr><td>Exención de las empresas en zona franca o de servicios internacionales (art. 158 inciso 2).</td><td>La persona quita la retención de la línea.</td></tr>
+<tr><td>Reconocer a la persona natural contratada para recolectar productos agrícolas de temporada, que no lleva retención (art. 156).</td><td>La persona quita la retención de la línea.</td></tr>
 <tr><td>Porcentaje mayor autorizado por el MH a pedido del proveedor (art. 156 inciso 3).</td><td>La persona cambia la tasa en la compra.</td></tr>
 <tr><td>IVA de servicios del exterior (art. 161).</td><td>El contador lo declara aparte.</td></tr>
 </tbody>
@@ -416,10 +427,10 @@ flowchart TB
 <table>
 <thead><tr><th>Código</th><th>Cuándo</th><th>¿Bloquea?</th><th>Qué hacer</th></tr></thead>
 <tbody>
-<tr><td class="c">DTE-RENTA-01</td><td>La compra lleva renta y al proveedor le falta tipo de persona, país, identificación o domicilio.</td><td>Sí</td><td>Completar el proveedor.</td></tr>
+<tr><td class="c">DTE-RENTA-01</td><td>La compra lleva renta y al proveedor le falta país, identificación o domicilio.</td><td>Sí</td><td>Completar el proveedor.</td></tr>
 <tr><td class="c">DTE-RENTA-02</td><td>Artículo sin inventario y sin tipo de renta.</td><td>No</td><td>Elegir el tipo, o seguir si no lleva renta.</td></tr>
 <tr><td class="c">DTE-RENTA-03</td><td>La retención de una línea no es la de la tabla.</td><td>No</td><td>Revisar el cambio.</td></tr>
-<tr><td class="c">DTE-RENTA-04</td><td>El proveedor tiene un anticipo con renta sin asignar.</td><td>No; pide confirmar</td><td>Asignar el anticipo a la compra.</td></tr>
+<tr><td class="c">DTE-RENTA-04</td><td>El proveedor tiene un anticipo con renta sin asignar, o el anticipo asignado es de un tipo de renta que las líneas no cubren.</td><td>No; pide confirmar</td><td>Asignar el anticipo a la compra, o corregir el tipo de renta de la línea o del anticipo.</td></tr>
 <tr><td class="c">DTE-RENTA-05</td><td>Falta una cuenta en el Emisor DTE.</td><td>Sí</td><td>El técnico la elige.</td></tr>
 <tr><td class="c">DTE-RENTA-06</td><td>Intereses a una empresa del país.</td><td>No</td><td>Revisar si aplica el art. 156-B.</td></tr>
 <tr><td class="c">DTE-RENTA-07</td><td>La persona indica que un servicio con convenio se prestó «Desde el exterior» y la línea queda en 0 %.</td><td>No</td><td>Confirmar que nadie vino a El Salvador a prestarlo, y guardar el contrato y una prueba de dónde se trabajó.</td></tr>
@@ -432,6 +443,7 @@ flowchart TB
 <tr><td class="c">DTE-RENTA-14</td><td>Compra de un bien a un no domiciliado con dirección en El Salvador.</td><td>No</td><td>Si el bien ya estaba en el país, agregar la retención del 20 %.</td></tr>
 <tr><td class="c">DTE-RENTA-15</td><td>El certificado de residencia vence en 30 días o ya venció.</td><td>No</td><td>Pedir uno nuevo al proveedor.</td></tr>
 <tr><td class="c">DTE-RENTA-16</td><td>Dirección en un país que el MH lista en parte, con la casilla de paraíso fiscal sin marcar o con un estado que no se reconoce.</td><td>No</td><td>Averiguar dónde se constituyó el proveedor y corregir la casilla si hace falta.</td></tr>
+<tr><td class="c">DTE-RENTA-17</td><td>Una persona jurídica domiciliada se identifica con DUI o no tiene NRC.</td><td>No</td><td>Si es una persona, cambiar «Tipo de proveedor» a «Persona natural».</td></tr>
 </tbody>
 </table>
 <p>El texto exacto de cada código va en <code>reglas/</code> con su prueba (R7).</p>
@@ -444,8 +456,11 @@ flowchart TB
 <li><strong><code>reglas/renta.py</code></strong>, sin importar Frappe (R6): tabla de tasas, grupo del proveedor, si la dirección está en un paraíso fiscal, vigencia del certificado y tasa del convenio, comparación entre lo esperado y lo retenido, fila del F14 y propuesta en ventas.</li>
 <li><strong><code>datos/regimenes_preferentes_2027.json</code></strong>: la lista, con año, número de guía, código de país y las formas de escribir cada estado.</li>
 <li><strong><code>datos/convenios.json</code></strong>: el convenio con España, para cargarlo al instalar en «Convenio de doble tributación». Después se usa el DocType.</li>
-<li><strong><code>renta.py</code></strong>: lee y escribe en ERPNext: categorías, grupos, compra y cobro.</li>
-<li><strong><code>constancia_renta.py</code></strong>: crea la constancia. Usa el PDF, el correo y el archivo de ESP-007, sin copiarlos (R1).</li>
+<li><strong><code>renta_configuracion.py</code></strong>, módulo base (R3): categorías, grupos, convenios y grupo del proveedor.</li>
+<li><strong><code>renta_compra.py</code></strong> y <strong><code>renta_cobro.py</code></strong>, servicios: la renta en la compra y en el anticipo, y la que retiene el cliente en el cobro.</li>
+<li><strong><code>constancia_renta.py</code></strong>, flujo: crea, envía, reemplaza y anula la constancia. Usa el PDF, el correo y el archivo de ESP-007, sin copiarlos (R1).</li>
+<li><strong>Informes de Frappe</strong> (<code>report/</code>): «Renta retenida a proveedores» y «Renta retenida por clientes». Leen y llaman a <code>reglas/renta.py</code>.</li>
+<li><strong>Tareas programadas</strong> en <code>hooks.py</code>: el recordatorio mensual (DTE-RENTA-11), el vencimiento de certificados (DTE-RENTA-15) y la revisión por la lista nueva (DTE-RENTA-12).</li>
 <li><strong>Constantes</strong> únicas para los grupos, los tipos de renta y los estados de la constancia (R8). «Formato del MH» lee las mismas (R9).</li>
 </ul>
 
@@ -458,25 +473,30 @@ flowchart TB
 <tr><td>Sin mínimo</td><td>Retiene desde $1.00. De $33.33 al 10 % retiene $3.33.</td></tr>
 <tr><td>Junto con la retención de IVA del 1 %</td><td>La base no cambia, en cualquier orden.</td></tr>
 <tr><td>Anticipo asignado y sin asignar</td><td>$30.00 y $40.00. Con una asignación parcial de $50.00, la factura retuvo $24.44 y no $25.00.</td></tr>
-<tr><td>Devolución, cancelación y enmienda</td><td>Revierten y vuelven a calcular bien.</td></tr>
+<tr><td>Anticipo de $100.00 de otro tipo de renta, factura de $300.00</td><td>$40.00, de más y sin aviso. Si la factura tiene $100.00 o más del tipo del anticipo, $30.00.</td></tr>
+<tr><td>Compras seguidas al mismo proveedor</td><td>No se acumulan: $300.00 retiene $30.00; la siguiente, de $200.00, retiene $20.00.</td></tr>
+<tr><td>Devolución a crédito, cancelación y enmienda</td><td>Revierten y vuelven a calcular bien.</td></tr>
+<tr><td>Devolución completa de una compra pagada</td><td>Casillas «Disable…» sin marcar: −$270.00, saldos en cero, y la compra siguiente retiene bien. Marcadas: no se valida.</td></tr>
+<tr><td>Devolución del 40 % de una compra pagada</td><td>ERPNext no la valida: pone lo pagado en −$90.00. Con −$108.00 corregido en el borrador, sí.</td></tr>
+<tr><td>Compra en otra empresa del sitio, sin cuenta en la categoría</td><td>No se guarda. Con <code>apply_tds</code> sin marcar, sí, y sin renta.</td></tr>
 <tr><td>Compra en euros</td><td>Funciona, con una cuenta por pagar en euros.</td></tr>
 <tr><td>Renta asumida</td><td>Proveedor $100.00, gasto extra $20.00, renta por pagar $20.00. También con la compra marcada como pagada.</td></tr>
 <tr><td>Cobro con deducción</td><td>Factura pagada y saldo en cero. También con pagos parciales y con un pago de dos facturas.</td></tr>
 <tr><td>Retención estándar en ventas</td><td>No sirve: suma en vez de restar.</td></tr>
 </tbody>
 </table>
-<p><strong>Falta probar:</strong> las pantallas (todo se hizo por el servidor); los permisos entrando con cada rol; asignar el anticipo después de validar la compra; pagos en otra moneda; una compra pagada con tarjeta; una venta de caja en la que el cliente retiene; y el grupo del convenio en la compra, también con un anticipo retenido antes de que el certificado venciera.</p>
+<p><strong>Falta probar:</strong> dos devoluciones parciales de una misma compra pagada, y una con IVA; las pantallas (todo se hizo por el servidor); los permisos entrando con cada rol; asignar el anticipo después de validar la compra; pagos en otra moneda; una compra pagada con tarjeta; una venta de caja en la que el cliente retiene; y el grupo del convenio en la compra, también con un anticipo retenido antes de que el certificado venciera.</p>
 <p><strong>Falta resolver en el código:</strong> la diferencia de $0.56 cuando el anticipo se asigna en parte. El conector debe avisar con DTE-RENTA-03.</p>
 
 <h2 id="pruebas">Pruebas automáticas</h2>
 <table>
 <thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
 <tbody>
-<tr><td class="c">Tasas</td><td>Cada celda de la tabla, con su artículo.</td></tr>
-<tr><td class="c">Proveedor</td><td>Cada fila de la tabla de grupos; dirección aquí y en otro país; pregunta por pasaporte; los cinco pasos del no domiciliado, con su motivo; naviera de Singapur; Irlanda; «Delaware», «DE» y «delaware»; California; «Washington» y «Washington, D.C.»; estado vacío; un cambio con motivo y sin él; casilla que no aparece en Costa Rica ni España; una lista del año siguiente.</td></tr>
+<tr><td class="c">Tasas</td><td>Cada celda de la tabla, con su artículo; una empresa del país en zona franca lleva 5 % en una licencia.</td></tr>
+<tr><td class="c">Proveedor</td><td>Cada fila de la tabla de grupos; dirección aquí y en otro país; pregunta por pasaporte; persona jurídica con DUI, sin NRC y con los dos datos en orden; los cinco pasos del no domiciliado, con su motivo; naviera de Singapur; Irlanda; «Delaware», «DE» y «delaware»; California; «Washington» y «Washington, D.C.»; «PR» con país «United States»; estado vacío; un cambio con motivo y sin él; casilla que no aparece en Costa Rica ni España, y sí en Belice (marcada) y Panamá (sin marcar); una lista del año siguiente.</td></tr>
 <tr><td class="c">Convenio</td><td>Cada fila de la tabla, con y sin certificado; el día de la emisión, el del vencimiento y el siguiente; sin archivo; servicio que sale en 10 %, y en 0 % al cambiarlo a «Desde el exterior»; sin certificado, 20 % y sin la pregunta; un proveedor de Costa Rica no ve la casilla; marcarla sin archivo no guarda; un convenio nuevo registrado en pantalla se aplica; un tipo de renta sin fila conserva su tasa; una compra anterior no cambia cuando el certificado vence.</td></tr>
-<tr><td class="c">Compra</td><td>Los ejemplos de esta página; anticipo asignado y sin asignar; devolución total y parcial de una compra pagada, en el mismo mes y en otro (D9); la compra siguiente al mismo proveedor; cambio manual; categoría alterada.</td></tr>
-<tr><td class="c">Constancia</td><td>Los siete ejemplos de la maqueta; sin firma; sin correo; reemplazo y anulación.</td></tr>
+<tr><td class="c">Compra</td><td>Los ejemplos de esta página; anticipo asignado, sin asignar, de otro tipo y sin tipo; devolución total y parcial de una compra pagada, en el mismo mes y en otro (D9); la compra siguiente al mismo proveedor; cambio manual; categoría alterada; dos empresas, una con el cálculo activo y otra sin él.</td></tr>
+<tr><td class="c">Constancia</td><td>Los ocho ejemplos de la maqueta; sin firma; sin correo; reemplazo y anulación; FSEE sellada, en contingencia y rechazada.</td></tr>
 <tr><td class="c">Informe</td><td>Cada fila de la <a href="#f14">tabla del F14</a>; dos compras del mismo proveedor cuentan como un proveedor; anticipo y factura en meses distintos; devolución del mismo mes y de otro; línea en 0 %; retención sin fila asignada.</td></tr>
 <tr><td class="c">Ventas</td><td>La factura y el CCFE no cambian; cobro de una factura, parcial y de dos facturas; DTE-RENTA-13.</td></tr>
 </tbody>
@@ -505,7 +525,7 @@ flowchart TB
 <p><strong>D8. Licencias de programas de un proveedor de España</strong> (cerrada; duda para la consulta al MH). El art. 12 del convenio cubre los derechos de autor, pero no nombra los programas de computadora. El conector los trata como cánones, con 10 %.</p>
 <h3 id="d9">D9. Devolución de una compra con renta retenida (decidida; duda para la consulta al MH)</h3>
 <p>Qué se hace con la renta ya retenida cuando se devuelve una compra. La ley no regula este caso: la decisión es una inferencia de sus reglas generales y la duda va en la consulta al MH.</p>
-<p><strong>El problema en ERPNext.</strong> En una compra de $300.00 marcada «Está pagado» se retienen $30.00 y se pagan $270.00. Al devolverla, ERPNext no resta la renta: el total queda en −$300.00 y lo pagado en −$270.00, y no deja guardar. Pasa también sin el conector. Mientras no se programe esta decisión, se desmarca «Está pagado» en la devolución y se valida. Se probó hasta ahí; falta probar la entrada de pago aparte por los $270.00. Después de una devolución así, la siguiente compra «Está pagado» a ese proveedor, con factura de sujeto excluido, no se valida (DTE-JSON-01); a crédito sí.</p>
+<p><strong>Qué hace ERPNext.</strong> En una compra de $300.00 marcada «Está pagado» se retienen $30.00 y se pagan $270.00. Con las <a href="#categorias">categorías del conector</a>, devolverla completa cuadra: total y pagado −$270.00, renta −$30.00, saldo del proveedor y renta por pagar en cero. La siguiente compra a ese proveedor se valida y retiene bien. Con las casillas «Disable…» marcadas, ERPNext no resta la renta y la devolución no se puede validar: es el caso que describe ESP-012 en <a href="sujeto-excluido-y-retencion.html#devolver-pagada-con-renta">Devolver una compra pagada con renta</a>.</p>
 <p><strong>Qué dice la ley.</strong> Los artículos son del Código Tributario.</p>
 <table>
 <thead><tr><th>Tema</th><th>Qué dice</th><th>Fuente</th></tr></thead>
@@ -538,11 +558,10 @@ flowchart TB
 <li><strong>Devolución parcial:</strong> se aplica lo mismo, en proporción.</li>
 <li><strong>Desventaja aceptada:</strong> con montos pequeños, el trámite puede costar más que lo recuperado.</li>
 <li><strong>Renta asumida por la empresa (D1):</strong> el proveedor devuelve los $100.00 que recibió, y la renta que se recupere es de la empresa.</li>
-<li><strong>Qué hace el conector:</strong> resta la renta en la devolución, cambia la constancia y, en un mes posterior, avisa con el monto y la fecha límite de dos años (DTE-RENTA-10). No presenta la modificatoria ni la solicitud.</li>
+<li><strong>Qué hace el conector:</strong> configura las categorías para que ERPNext reste la renta, corrige lo pagado en una <a href="#devoluciones">devolución parcial</a>, cambia la constancia y, en un mes posterior, avisa con el monto y la fecha límite de dos años (DTE-RENTA-10). No presenta la modificatoria ni la solicitud.</li>
 <li><strong>Alternativa que no se eligió, solo posible con un proveedor domiciliado:</strong> no tocar la retención. El proveedor devuelve los $300.00 completos, conserva su constancia y descuenta los $30.00 en su declaración anual. Evita el trámite ante el MH, pero el proveedor tiene que aceptarla y tampoco hay una regla que la confirme.</li>
 </ul>
 <p><strong>Dudas para la consulta al MH:</strong> si una retención correcta el día del pago se considera «indebida» cuando la operación se devuelve después, y si basta declarar el neto cuando la devolución ocurre en el mismo mes.</p>
-<p><strong>Por probar en ERPNext:</strong> que la devolución cuadre en $270.00 y que la siguiente compra a ese proveedor ya se valide.</p>
 
 <h3 id="d10">D10. Casillas del proveedor y tasas de los convenios (decidida)</h3>
 <p>Son las casillas «Es de un paraíso fiscal» y «Aplicar el convenio con &lt;país&gt;», y las tasas registradas por país y tipo de renta, como dicen <a href="#convenio">Convenio</a> y <a href="#paraiso">Proveedor en un paraíso fiscal</a>.</p>
