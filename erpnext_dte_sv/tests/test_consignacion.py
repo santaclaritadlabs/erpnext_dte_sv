@@ -72,7 +72,7 @@ class TestConsignacion(PruebaRemision):
 			frappe.clear_messages()
 			return textos
 
-		frappe.clear_messages()  # los que dejó otra prueba
+		avisos()  # los que dejó otra prueba
 		primera = self.validar(self.liquidada())
 		self.assertFalse(avisos())
 		segunda = self.liquidada().insert()
