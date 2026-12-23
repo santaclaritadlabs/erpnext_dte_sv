@@ -235,13 +235,13 @@ SIN_CUENTA_DEL_TRECE = (
 FILA_REPETIDA = "La retención de IVA ya la agrega el conector; se quitó la fila repetida."
 DATOS_DEL_DOCUMENTO = (
 	("documento", "el «Documento del proveedor»"),
-	("numero", "su número («Supplier Invoice No»)"),
-	("fecha", "su fecha («Supplier Invoice Date»)"),
+	("numero", "su número («Factura de proveedor No.»)"),
+	("fecha", "su fecha («Fecha de factura de proveedor»)"),
 )
 DATOS_DEL_PROVEEDOR = (
 	("nombre", "su nombre", "el proveedor"),
 	("tipoDocumento", "su tipo de documento de identificación", "el proveedor"),
-	("numDocumento", "su NIT (Tax ID)", "el proveedor"),
+	("numDocumento", "su NIT («ID Fiscal»)", "el proveedor"),
 	("codActividad", "su actividad económica", "el proveedor"),
 	("direccion", "el distrito de su dirección", "la dirección del proveedor"),
 )

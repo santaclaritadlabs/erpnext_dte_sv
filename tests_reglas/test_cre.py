@@ -256,14 +256,14 @@ def test_errores():
 	assert cre.error_documento(datos()) is None
 	assert cre.error_documento(datos(documento=None, numero="", fecha=None)) == (
 		"DTE-CRE-01: La empresa le retiene a este proveedor el 1 % de IVA, y para el comprobante de retención faltan el "
-		"«Documento del proveedor», su número («Supplier Invoice No») y su fecha («Supplier Invoice Date»). Llénalos en la "
+		"«Documento del proveedor», su número («Factura de proveedor No.») y su fecha («Fecha de factura de proveedor»). Llénalos en la "
 		"compra. Si el proveedor no dio un crédito fiscal ni una factura, elige «Otro» en «Documento del proveedor»."
 	)
 	assert cre.error_proveedor(rd.receptor(CLIENTE)[0], "La Pluma") is None
 	sin_datos = {"tipo_documento": "", "numero": "", "cod_actividad": "", "direccion": None}
 	assert cre.error_proveedor(rd.receptor({**CLIENTE, **sin_datos})[0], "La Pluma") == (
 		"DTE-CRE-02: Para emitir el comprobante de retención a La Pluma faltan su tipo de documento de identificación, su NIT "
-		"(Tax ID), su actividad económica y el distrito de su dirección. Llénalos en el proveedor y en la dirección del "
+		"(«ID Fiscal»), su actividad económica y el distrito de su dirección. Llénalos en el proveedor y en la dirección del "
 		"proveedor."
 	)
 	assert cre.SIN_CUENTA == (

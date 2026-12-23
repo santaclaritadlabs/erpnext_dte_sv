@@ -228,7 +228,10 @@ def valores(empresa=None):
 					(f"{tipo} · {conf.plural(tipo)}", ", ".join(documentos))
 					for tipo, documentos in conf.documentos_por_tipo().items()
 				),
-				("Ventas de caja de este sitio (POS Settings)", conf.documento(datos.doc_ventas_caja())),
+				(
+					"Ventas de caja de este sitio (Configuración de PdV)",
+					conf.documento(datos.doc_ventas_caja()),
+				),
 			],
 		),
 		(

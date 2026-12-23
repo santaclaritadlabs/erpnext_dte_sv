@@ -139,7 +139,7 @@ def test_errores_del_proveedor():
 	)
 	assert fse.error_proveedor(receptor(tipo_documento="", numero="", direccion=None), "Juan Pérez") == (
 		"DTE-FSE-01: Para emitir la factura de sujeto excluido a Juan Pérez faltan su tipo de documento de identificación, su "
-		"número de documento (Tax ID) y el distrito de su dirección. Llénalos en el proveedor y en la dirección del proveedor."
+		"número de documento («ID Fiscal») y el distrito de su dirección. Llénalos en el proveedor y en la dirección del proveedor."
 	)
 	assert fse.error_proveedor(receptor(nrc="1234-5"), "Juan Pérez") == (
 		"DTE-FSE-01: El proveedor Juan Pérez tiene NRC: está inscrito en IVA y el MH no acepta una factura de sujeto excluido a "

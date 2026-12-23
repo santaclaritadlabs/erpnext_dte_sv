@@ -25,7 +25,15 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, PruebaFactura, avisos, como
+from erpnext_dte_sv.tests.utils import (
+	EMPRESA,
+	SOLICITUD,
+	PruebaFactura,
+	avisos,
+	como,
+	factura,
+	punto_de_venta,
+)
 
 
 def usuario_contable(correo="contable.dte@example.com", roles=("Administrador DTE", "Accounts Manager")):
@@ -166,7 +174,7 @@ class TestInvalidacion(PruebaFactura):
 			try:
 				error = invalidacion_base.ensayar_cancelacion(si.dte, contable) or ""
 				self.assertIn("not authorized to add or update entries before", error)
-				self.assertIn("Accounts Frozen Till Date", ri.por_que_no_cancela(error))
+				self.assertIn("Cuentas congeladas hasta la fecha", ri.por_que_no_cancela(error))
 				invalidacion_envio.transmitir(codigo)
 				ev = frappe.db.get_value("DTE", codigo, ["estado", "motivo_espera"], as_dict=True)
 				self.assertEqual((ev.estado, ev.motivo_espera), ("Pendiente", ri.ESPERA_CANCELAR))
@@ -203,6 +211,27 @@ class TestInvalidacion(PruebaFactura):
 		self.assertEqual(enviado["documento"]["codigoGeneracionR"], factura_b.dte)
 		self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 2)
+
+	def test_el_borrador_de_reemplazo_conserva_el_punto_de_venta(self):
+		"""Con dos activos y sin uno asignado a la persona, no hay cuál proponer."""
+		otro = punto_de_venta(self.est, "P002").name
+		si = factura()
+		si.dte_establecimiento, si.dte_punto_venta = self.est.name, otro
+		with mh(sin_esperas=True):
+			self.validar(si)
+			emision.emitir(si.dte)
+			solicitud = {"motivo": "1", "reemplazo_modo": "crear"}
+			r = self.pedir(si, **solicitud)
+			campos = ["dte_establecimiento", "dte_punto_venta"]
+			copiados = frappe.db.get_value("Sales Invoice", r["borrador"], campos)
+			self.assertEqual(copiados, (self.est.name, otro))
+			invalidacion.descartar(r["evento"])
+			frappe.db.set_value("Punto de Venta DTE", otro, "activo", 0)
+			r = self.pedir(si, **solicitud)
+		# El otro ya no emite: se propone el único activo.
+		self.assertEqual(
+			frappe.db.get_value("Sales Invoice", r["borrador"], "dte_punto_venta"), self.pdv.name
+		)
 
 	def test_reemplazo_borrado_descarta_la_invalidacion(self):
 		with mh(sin_esperas=True) as simulador:

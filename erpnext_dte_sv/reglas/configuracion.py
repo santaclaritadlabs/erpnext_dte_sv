@@ -267,7 +267,7 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS,
-		"Rehacer solo un cierre de caja de 10 ventas o más, si POS Settings guarda las ventas de caja como «POS Invoice», para "
+		"Rehacer solo un cierre de caja de 10 ventas o más, si «Configuración de PdV» guarda las ventas de caja como «Factura PdV», para "
 		"cancelar una factura que ese cierre tomó.",
 		"La invalidación espera con DTE-INV-07: una persona cancela el cierre, la invalidación sale y la persona crea el "
 		"cierre de nuevo.",
@@ -282,7 +282,7 @@ NO_SE_HACE = (
 	(
 		(SUJETO_EXCLUIDO,),
 		"Calcular la renta que se retiene.",
-		"reteRenta lleva la que ERPNext calculó en la compra con su «Tax Withholding Category».",
+		"reteRenta lleva la que ERPNext calculó en la compra con su «Categoría de Retención de Impuestos».",
 	),
 	(
 		(RETENCION,),
@@ -302,7 +302,7 @@ NO_SE_HACE = (
 	(
 		AJUSTES,
 		"Varios documentos relacionados en una nota o un retorno.",
-		"Lleva uno: la factura de «Return Against». Para ajustar dos documentos se emite una nota o un retorno por cada uno.",
+		"Lleva uno: la factura de «Devolución contra». Para ajustar dos documentos se emite una nota o un retorno por cada uno.",
 	),
 	(
 		AJUSTES,
@@ -332,7 +332,7 @@ NO_SE_HACE = (
 	),
 	(
 		(NOTA_DEBITO,),
-		"Nota de débito sobre una factura de punto de venta (POS Invoice).",
+		"Nota de débito sobre una factura de punto de venta (Factura PdV).",
 		"ERPNext no la tiene y el botón no aparece; ese cargo se documenta con un crédito fiscal nuevo.",
 	),
 	(

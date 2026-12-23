@@ -141,7 +141,7 @@ def test_datos_del_donante():
 	assert cde.error_donante("Ana", cde.receptor(CAFE)[0]) is None
 	sin_numero = cde.receptor({**CAFE, "numero": None})[0] | {"tipoDocumento": "36"}
 	assert cde.error_donante("Ana", sin_numero) == (
-		"DTE-CDE-02: Para emitir el comprobante de donación a Ana falta su número de documento (Tax ID). Complétalo en el "
+		"DTE-CDE-02: Para emitir el comprobante de donación a Ana falta su número de documento («ID Fiscal»). Complétalo en el "
 		"cliente."
 	)
 	dos = cde.error_donante("Ana", {"nombre": "Ana", "tipoDocumento": None, "numDocumento": None})
@@ -149,7 +149,7 @@ def test_datos_del_donante():
 	nada = {"nombre": None, "tipoDocumento": None, "numDocumento": None}
 	assert cde.error_donante("Ana", nada) == (
 		"DTE-CDE-02: Para emitir el comprobante de donación a Ana faltan su nombre, su tipo de documento de identificación y su "
-		"número de documento (Tax ID). Complétalos en el cliente."
+		"número de documento («ID Fiscal»). Complétalos en el cliente."
 	)
 
 

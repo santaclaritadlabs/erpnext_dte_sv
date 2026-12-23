@@ -289,7 +289,7 @@ FALTA = "DTE-FEX-01: Para emitir una factura de exportación a Green Coffee Impo
 		),
 		(
 			{"tipo_documento": None},
-			"faltan su tipo de documento de identificación y su número de documento (Tax ID). Llénalos en el cliente, "
+			"faltan su tipo de documento de identificación y su número de documento («ID Fiscal»). Llénalos en el cliente, "
 			"sección Facturación electrónica (MH) y en el cliente.",
 		),
 		({"complemento": ""}, "falta su dirección. Llénala en su dirección de facturación."),
