@@ -131,6 +131,7 @@ class TestCorregirNRE(PruebaRemision):
 			links=[{"link_doctype": "Customer", "link_name": CLIENTE}],
 			is_your_company_address=0,
 		)
+		self.addCleanup(self._borrar_direccion, casa.name)
 		self.corregir(vehicle_no="P123-456", shipping_address_name=casa.name, dte_titulo_bienes="05")
 		self.enviar()
 		d = self.json_de(self.dn)
@@ -139,6 +140,11 @@ class TestCorregirNRE(PruebaRemision):
 		self.assertEqual((self.dn.vehicle_no, self.dn.shipping_address_name), ("P123-456", casa.name))
 		self.assertIn("Km 12", self.dn.shipping_address)
 		self.assertFalse(frappe.db.exists(DN, {"return_against": self.dn.name}))
+
+	def _borrar_direccion(self, nombre):
+		"""Es del cliente que usan las demás pruebas: si queda, ERPNext la puede tomar como su dirección principal."""
+		frappe.delete_doc("Address", nombre, force=True)
+		frappe.db.commit()
 
 	def test_lo_que_no_se_corrige(self):
 		ajena = direccion(address_title="Otra")
