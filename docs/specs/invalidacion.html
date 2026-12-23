@@ -432,7 +432,7 @@ Límite conocido: una venta normal validada mientras se valida el cierre corre e
 <table>
 <thead><tr><th>Estado de la factura de reemplazo (B)</th><th>Qué hace el conector con la invalidación de A</th></tr></thead>
 <tbody>
-<tr><td class="c">Borrador (aún no validada)</td><td>Espera, «Esperando la factura de reemplazo». La factura A muestra «Invalidación pendiente: falta validar la factura de reemplazo ACC-SINV-2026-00124», con el enlace. Si B sigue en borrador 6 horas antes de «Invalidar hasta» de A, aviso DTE-INV-11 a quien la pidió y a los administradores DTE. Si alguien borra el borrador de B, o vence «Invalidar hasta», la solicitud se descarta sola con el aviso DTE-INV-10 y A sigue vigente.</td></tr>
+<tr><td class="c">Borrador (aún no validada)</td><td>Espera, «Esperando la factura de reemplazo». La factura A muestra «Invalidación pendiente: falta validar la factura de reemplazo ACC-SINV-2026-00124», con el enlace. Si B sigue en borrador 6 horas antes de «Invalidar hasta» de A, aviso DTE-INV-11 a quien la pidió y a los administradores DTE. Si alguien borra el borrador de B, o vence «Invalidar hasta», la solicitud se descarta sola con el aviso DTE-INV-10 y A sigue vigente. Al vencer, el conector borra el borrador de B (ver <a href="#borrador-de-reemplazo">El borrador de reemplazo</a>).</td></tr>
 <tr><td class="c">Procesado</td><td>B ya tiene sello: el evento se arma y se envía.</td></tr>
 <tr><td class="c">Transmitiendo</td><td>B se está enviando al MH: espera su resultado; lo normal es que el sello llegue en segundos.</td></tr>
 <tr><td class="c">Contingencia</td><td>B se emitió sin sello porque el MH no respondía: «Esperando el sello del reemplazo». La invalidación de A sale sola cuando B recibe su sello en el lote.</td></tr>
@@ -610,10 +610,18 @@ stateDiagram-v2
 <tr><td class="c">Transmitiendo</td><td>Enviado, sin respuesta todavía.</td><td>«Invalidación enviada al MH, esperando respuesta.»</td></tr>
 <tr><td class="c">Procesado</td><td>El MH lo selló, o confirmó que ya lo tenía.</td><td>El DTE en Invalidado: «DTE invalidado el 19/12/2026 (evento 6F1C…).»</td></tr>
 <tr><td class="c">Rechazado</td><td>El MH lo rechazó; el DTE sigue válido.</td><td>«El MH rechazó la invalidación: …» con la explicación.</td></tr>
-<tr><td class="c">Descartado</td><td>Alguien desistió, o el conector la descartó porque ya no aplicaba. Nunca se envió con éxito.</td><td>Nada: la factura vuelve a mostrar su DTE Procesado y, si sigue en plazo, el botón «Invalidar DTE».</td></tr>
+<tr><td class="c">Descartado</td><td>Alguien desistió, o el conector la descartó porque ya no aplicaba. Nunca se envió con éxito. El borrador de su reemplazo se borró.</td><td>Nada: la factura vuelve a mostrar su DTE Procesado y, si sigue en plazo, el botón «Invalidar DTE».</td></tr>
 </tbody>
 </table>
 <p>Una invalidación Pendiente o Rechazada se puede descartar con «Descartar la invalidación». Una Transmitiendo no, porque el MH puede haberla recibido.</p>
+<p id="borrador-de-reemplazo"><strong>El borrador de reemplazo se borra con la invalidación.</strong> Al descartarla, el conector borra la factura de reemplazo si sigue en borrador: validarla después daría un segundo DTE por la misma operación. También borra la corrección en borrador de un reemplazo que el MH rechazó. «Descartar la invalidación» dice antes de confirmar qué borrador se va a borrar. Para seguir otro día no se descarta: la invalidación espera y el borrador sigue enlazado.</p>
+<ul>
+<li>Una factura de reemplazo ya validada no se borra: solo pierde «Reemplaza a».</li>
+<li>El borrador se conserva si lo usa la invalidación del otro DTE del mismo documento. Se borra al descartar la última.</li>
+<li>Vale también cuando la descarta el conector, por ejemplo al vencer «Invalidar hasta». El aviso DTE-INV-10 dice qué borrador se borró.</li>
+<li>Si ERPNext no deja borrar el borrador, por ejemplo porque otro documento lo enlaza, la invalidación se descarta igual y el aviso pide borrarlo a mano.</li>
+<li>Los System Manager pueden restaurar un borrador borrado desde la lista «Deleted Document» de ERPNext. Vuelve como una factura normal, sin seguir la invalidación.</li>
+</ul>
 
 <h2 id="vista">Lo que se ve</h2>
 <table>

@@ -310,6 +310,40 @@ class TestDosDTE(PruebaNoInscritos):
 		)
 		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 2)
 
+	def test_el_borrador_de_los_dos_se_borra_con_la_ultima_invalidacion(self):
+		with mh():
+			pi = self.validar(self.compra())
+			eventos = [self.invalidar(c, "1", reemplazo_modo="crear") for c in self.emitir(pi)]
+			nueva = frappe.db.get_value("DTE", eventos[0], "factura_reemplazo")
+			invalidacion.descartar(eventos[0])
+			self.assertTrue(frappe.db.exists(COMPRA, nueva))
+			invalidacion.descartar(eventos[1])
+		self.assertFalse(frappe.db.exists(COMPRA, nueva))
+		# ERPNext puede dar ese número a otra compra.
+		self.assertFalse(frappe.db.exists("DTE", {"factura_reemplazo": nueva}))
+
+	def test_la_correccion_en_borrador_del_reemplazo_se_borra(self):
+		"""El MH rechazó el reemplazo y su corrección sigue en borrador."""
+		with mh():
+			pi = self.validar(self.compra())
+			_, comprobante = self.emitir(pi)
+			evento = self.invalidar(comprobante, "1", reemplazo_modo="crear")
+			nueva = frappe.get_doc(COMPRA, frappe.db.get_value("DTE", evento, "factura_reemplazo"))
+			nueva.submit()
+			nueva.reload()
+			for codigo in self.emitir(nueva):
+				frappe.db.set_value("DTE", codigo, "estado", "Rechazado")
+			nueva.reload()
+			nueva.cancel()
+			corregida = frappe.copy_doc(nueva, ignore_no_copy=False)
+			corregida.docstatus = 0
+			corregida.amended_from = nueva.name
+			corregida.dte_reemplaza_a = pi.name
+			corregida.insert()
+			invalidacion.descartar(evento)
+		self.assertFalse(frappe.db.exists(COMPRA, corregida.name))
+		self.assertEqual(frappe.db.get_value(COMPRA, nueva.name, "docstatus"), 2)
+
 	def test_la_correccion_del_reemplazo_no_descarta_la_invalidacion(self):
 		with mh() as simulador:
 			pi = self.validar(self.compra())

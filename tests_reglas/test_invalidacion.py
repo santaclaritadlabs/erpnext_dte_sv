@@ -679,3 +679,18 @@ def test_pasos_con_otro_turno_abierto(mensaje):
 		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de nuevo el "
 		"cierre con la fecha del anterior"
 	)
+
+
+def test_textos_al_borrar_el_borrador_de_reemplazo():
+	assert (
+		ri.confirmar_descarte([]) == "La invalidación queda Descartada y el DTE sigue válido. ¿Descartarla?"
+	)
+	assert ri.confirmar_descarte(["B"]) == (
+		"La invalidación queda Descartada, el DTE sigue válido y se borra el borrador de reemplazo B. Si quieres seguir otro "
+		"día, no la descartes: el borrador se conserva. ¿Descartarla?"
+	)
+	assert ri.msg_borrador_borrado("B") == "Se borró el borrador de reemplazo B."
+	assert ri.msg_borrador_sin_borrar("B", "está en uso") == (
+		"ERPNext no dejó borrar el borrador de reemplazo B: «está en uso». Bórralo a mano: si lo validas, sale otro DTE por "
+		"la misma operación."
+	)

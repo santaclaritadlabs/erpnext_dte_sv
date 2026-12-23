@@ -52,9 +52,9 @@ from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 
-def soltar_reemplazo(ev):
-	"""Quita «Reemplaza a» de la factura de reemplazo, salvo que la use la invalidación del otro DTE del documento."""
-	en_uso = frappe.db.exists(
+def _reemplazo_en_uso(ev):
+	"""Si la invalidación del otro DTE del documento usa la misma factura de reemplazo."""
+	return frappe.db.exists(
 		DT,
 		{
 			"clase": INVALIDACION,
@@ -63,7 +63,11 @@ def soltar_reemplazo(ev):
 			"estado": ["!=", DESCARTADO],
 		},
 	)
-	if en_uso:
+
+
+def soltar_reemplazo(ev):
+	"""Quita «Reemplaza a» de la factura de reemplazo, salvo que la use la invalidación del otro DTE del documento."""
+	if _reemplazo_en_uso(ev):
 		return
 	if ev.factura_reemplazo and frappe.db.exists(ev.reemplazo_tipo, ev.factura_reemplazo):
 		frappe.db.set_value(
@@ -71,15 +75,61 @@ def soltar_reemplazo(ev):
 		)
 
 
+def borradores_de_reemplazo(ev, bloquear=False):
+	"""Los borradores que se borran si ev se descarta: el de la factura de reemplazo o el de su corrección. Ninguno si los
+	usa la invalidación del otro DTE del documento."""
+	if not ev.factura_reemplazo or _reemplazo_en_uso(ev):
+		return []
+	return frappe.db.get_values(
+		ev.reemplazo_tipo,
+		{"dte_reemplaza_a": frappe.db.get_value(DT, ev.dte_invalidado, "documento"), "docstatus": 0},
+		"name",
+		for_update=bloquear,
+		pluck=True,
+	)
+
+
+def _borrar_borradores(ev):
+	"""Borra los borradores de reemplazo sin pedir permiso de borrar, porque los creó el conector. Devuelve los textos para
+	el aviso. El que ERPNext no deja borrar queda como una factura normal."""
+	textos = []
+	for borrador in borradores_de_reemplazo(ev, bloquear=True):
+		frappe.db.savepoint("borrador_de_reemplazo")
+		try:
+			frappe.delete_doc(ev.reemplazo_tipo, borrador, ignore_permissions=True)
+			textos.append(ri.msg_borrador_borrado(borrador))
+		except frappe.ValidationError as e:
+			frappe.db.rollback(save_point="borrador_de_reemplazo")
+			frappe.clear_last_message()  # va en el aviso
+			frappe.db.set_value(ev.reemplazo_tipo, borrador, "dte_reemplaza_a", None, update_modified=False)
+			textos.append(ri.msg_borrador_sin_borrar(borrador, frappe.utils.strip_html(str(e))))
+	return textos
+
+
+def _olvidar_reemplazo_borrado(ev):
+	"""ERPNext puede dar a otra factura el número de un borrador borrado: ninguna invalidación lo sigue nombrando."""
+	if ev.factura_reemplazo and not frappe.db.exists(ev.reemplazo_tipo, ev.factura_reemplazo):
+		nombran = {"clase": INVALIDACION, "reemplazo_tipo": ev.reemplazo_tipo}
+		nombran["factura_reemplazo"] = ev.factura_reemplazo
+		for evento in frappe.get_all(DT, filters=nombran, pluck="name"):
+			escribir(evento, factura_reemplazo=None)
+
+
 def descartar_evento(ev, causa):
-	"""Descartada por una persona (causa None) o por el conector (DTE-INV-10)."""
+	"""Descartada por una persona (causa None) o por el conector (DTE-INV-10). El borrador de su reemplazo se borra."""
 	escribir(ev.name, estado=DESCARTADO, motivo_espera=None, situacion=ri.situacion(DESCARTADO))
+	borrados = _borrar_borradores(ev)
 	soltar_reemplazo(ev)
+	_olvidar_reemplazo_borrado(ev)
 	bitacora.anotar(
 		"Invalidación descartada",
 		ev.empresa,
 		ev.name,
-		detalle={"causa": causa or "la descartó una persona"},
+		detalle={
+			"causa": causa or "la descartó una persona",
+			"reemplazo": ev.factura_reemplazo,
+			"borrador": borrados,
+		},
 		usuario="Conector" if causa else None,
 	)
 	a = leer_dte(ev.dte_invalidado)
@@ -88,12 +138,12 @@ def descartar_evento(ev, causa):
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores()),
 			f"[DTE-INV-10] Invalidación {ev.name} descartada",
-			ri.msg_inv_10(a.referencia, causa, que_hacer),
+			ri.msg_inv_10(a.referencia, causa, " ".join([*borrados, que_hacer])),
 			DT,
 			ev.name,
 		)
-	elif que_hacer != ri.PIDE_OTRA:
-		datos.aviso(que_hacer)
+	else:
+		datos.aviso(" ".join([*borrados, *([que_hacer] if que_hacer != ri.PIDE_OTRA else [])]))
 
 
 def _que_hacer(ev, a):

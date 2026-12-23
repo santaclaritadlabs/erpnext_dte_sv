@@ -33,8 +33,8 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 				(v) => llamar("entrega.regenerar", { nombre, motivo: v.motivo }, () => __("Representación gráfica regenerada")),
 				__("Regenerar representación gráfica"), __("Regenerar")), __("Representación gráfica")],
 		corregir_invalidacion: [__("Corregir la invalidación"), () => erpnext_dte_sv.cuadro_corregir_invalidacion(frm)],
-		descartar_invalidacion: [__("Descartar la invalidación"), () =>
-			frappe.confirm(__("La invalidación queda Descartada y el DTE sigue válido. ¿Descartarla?"),
+		descartar_invalidacion: [__("Descartar la invalidación"), async () =>
+			frappe.confirm(frappe.utils.escape_html(await frappe.xcall("erpnext_dte_sv.invalidacion.confirmar_descarte", { codigo: nombre })),
 				() => llamar("invalidacion.descartar", { codigo: nombre }))],
 		imprimir_invalidacion: [__("Imprimir invalidación"), () => abrir("entrega.imprimir")],
 		reenviar_invalidacion: [__("Reenviar invalidación por correo"), () =>

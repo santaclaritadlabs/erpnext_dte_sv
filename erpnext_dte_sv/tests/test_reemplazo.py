@@ -396,6 +396,18 @@ class CasosDeCaja:
 		self.articulo = self.con_existencias("TETERA-LOTE", 1, **LOTE)
 		self.test_un_cierre_con_el_reemplazo_a_medias_deja_fuera_la_original()
 
+	def test_al_descartar_el_borrador_con_lote_se_borra_y_el_cierre_cuenta_la_original(self):
+		self.con_permiso_de_lotes()
+		articulo = self.con_existencias("TETERA-LOTE", 1, **LOTE)
+		a = self.sellar(self.vender(articulo))
+		evento, b = self.pedir(a)
+		invalidacion.descartar(evento)
+		frappe.db.commit()
+		self.assertFalse(frappe.db.exists(b.doctype, b.name))
+		self.assertFalse(frappe.db.exists("Serial and Batch Bundle", {"voucher_no": b.name}))
+		self.assertEqual(self.ventas_del(self.cerrar(self.turno)), {a.name})
+		self.assertEqual(get_stock_balance(articulo, ALMACEN), 0)
+
 	def reemplazar_y_comparar(self, articulo, quedan):
 		self.con_permiso_de_lotes()
 		a = self.sellar(self.vender(articulo))

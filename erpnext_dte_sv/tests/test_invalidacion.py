@@ -314,12 +314,59 @@ class TestInvalidacion(PruebaFactura):
 		with mh(sin_esperas=True) as simulador:
 			si = self.sellada(simulador)
 			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
-		invalidacion.descartar(r["evento"])
+		with como(usuario_contable()), patch.object(frappe, "msgprint") as aviso:
+			self.assertEqual(
+				invalidacion.confirmar_descarte(r["evento"]), ri.confirmar_descarte([r["borrador"]])
+			)
+			invalidacion.descartar(r["evento"])
 		frappe.db.commit()
-		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
-		self.assertIsNone(frappe.db.get_value("Sales Invoice", r["borrador"], "dte_reemplaza_a"))
+		self.assertEqual(aviso.call_args.args[0], ri.msg_borrador_borrado(r["borrador"]))
+		self.assertFalse(frappe.db.exists("Sales Invoice", r["borrador"]))
+		self.assertEqual(
+			frappe.db.get_value("DTE", r["evento"], ["estado", "factura_reemplazo"]), ("Descartado", None)
+		)
 		self.assertEqual(
 			invalidacion.de_la_factura("Sales Invoice", si.name, si.dte)["acciones"], ["invalidar"]
+		)
+
+	def test_vencido_el_plazo_se_borra_el_borrador(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
+			ayer = frappe.utils.add_days(bitacora.ahora_sv(), -1)
+			frappe.db.set_value("DTE", si.dte, "invalidar_hasta", ayer)
+			invalidacion_envio.transmitir(r["evento"])
+		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
+		self.assertFalse(frappe.db.exists("Sales Invoice", r["borrador"]))
+		aviso = frappe.get_last_doc("Notification Log", {"subject": ["like", "%DTE-INV-10%"]})
+		self.assertIn(ri.msg_borrador_borrado(r["borrador"]), aviso.email_content)
+
+	def test_un_reemplazo_validado_no_se_borra(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
+			frappe.get_doc("Sales Invoice", r["borrador"]).submit()
+			frappe.db.commit()
+			self.assertEqual(invalidacion.confirmar_descarte(r["evento"]), ri.confirmar_descarte([]))
+			invalidacion.descartar(r["evento"])
+		self.assertEqual(
+			frappe.db.get_value("Sales Invoice", r["borrador"], ["docstatus", "dte_reemplaza_a"]), (1, None)
+		)
+
+	def test_un_borrador_que_erpnext_no_deja_borrar(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
+		en_uso = frappe.LinkExistsError("<b>está en uso</b>")
+		with (
+			patch.object(frappe, "delete_doc", side_effect=en_uso),
+			patch.object(frappe, "msgprint") as aviso,
+		):
+			invalidacion.descartar(r["evento"])
+		self.assertEqual(aviso.call_args.args[0], ri.msg_borrador_sin_borrar(r["borrador"], "está en uso"))
+		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
+		self.assertEqual(
+			frappe.db.get_value("Sales Invoice", r["borrador"], ["docstatus", "dte_reemplaza_a"]), (0, None)
 		)
 
 	def test_formato_del_mh_muestra_la_invalidacion(self):
