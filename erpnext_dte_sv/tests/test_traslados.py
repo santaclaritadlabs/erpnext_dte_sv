@@ -125,13 +125,14 @@ class TestTraslados(PruebaRemision):
 		"""La marca no calla la nota de un traslado. Lo que regresa del taller de un subcontratista no lleva una."""
 		se = self.sellar(self.sala, is_return=1)
 		self.assertEqual((se.dte_tipo_dte, se.dte_titulo_bienes), ("04", "04"))
+		sin_guardar = {"purpose": "Material Transfer", "is_return": 1}
 		taller = create_warehouse("Taller de un tercero", company=EMPRESA)
-		del_taller = self.transferencia(BODEGA, origen=taller, is_return=1)
+		del_taller = self.transferencia(BODEGA, origen=taller, **sin_guardar)
 		self.assertIn("DTE-NRE-05", traslados.error(del_taller))
 		del_taller.subcontracting_order = "SC-ORD-1"
 		self.assertIsNone(traslados.error(del_taller))
 		self.assertIsNone(traslados.envio(del_taller))
-		de_bodega = self.transferencia(self.sala, is_return=1, subcontracting_order="SC-ORD-1")
+		de_bodega = self.transferencia(self.sala, subcontracting_order="SC-ORD-1", **sin_guardar)
 		self.assertTrue(traslados.envio(de_bodega))
 
 	def test_las_que_no_dan_una_nota(self):
