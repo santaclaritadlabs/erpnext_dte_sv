@@ -490,6 +490,13 @@ def corregir(codigo, solicitud):
 	frappe.db.after_commit.add(lambda: envio.encolar(codigo))
 
 
+@frappe.whitelist()
+def confirmar_descarte(codigo):
+	"""La pregunta de «Descartar la invalidación», con el borrador que se va a borrar."""
+	ev, _ = _puede_gestionar(codigo, (PENDIENTE, RECHAZADO))
+	return ri.confirmar_descarte(envio.borradores_de_reemplazo(ev))
+
+
 @frappe.whitelist(methods=["POST"])
 def descartar(codigo):
 	"""«Descartar la invalidación» Pendiente o Rechazada: la factura vuelve a su estado normal. Una Transmitiendo no se

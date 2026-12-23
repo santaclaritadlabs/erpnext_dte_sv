@@ -162,7 +162,7 @@ flowchart TB
 <tr><td>1 y 2 (NCT 13.1, cuadro 6, fila 1).</td><td>La fecha de emisión del CLE, como el CCFE (ESP-010, D4).</td><td>Décimo día hábil del mes siguiente al del sello.</td><td>Primero se invalida el CLE, con el reemplazo nulo, y después se emite el nuevo, como la NCE (MF VII). Los DTE del CLE invalidado quedan libres para el nuevo.</td><td>Una FE o un CCFE que relaciona el CLE se invalida sin invalidar el CLE (MF VII).</td></tr>
 </tbody>
 </table>
-<p>El flujo guiado de ESP-009 (D6) se adapta: con motivo 1, el diálogo invalida el CLE y después abre una copia de la liquidación para corregir y validar. Invalidar el CLE cancela la «Liquidación a mandante DTE».</p>
+<p>El flujo guiado de ESP-009 (D6) se adapta: con motivo 1, el diálogo invalida el CLE y después abre una copia de la liquidación para corregir y validar. Si la invalidación se descarta, el conector borra esa copia mientras siga en borrador (<a href="invalidacion.html#borrador-de-reemplazo">ESP-009</a>). Invalidar el CLE cancela la «Liquidación a mandante DTE».</p>
 
 <h2 id="estados">Estados</h2>
 <p>Los de siempre, sin Contingencia para el CLE. Un CLE que espera porque el MH no responde lo dice en su situación: «El MH no responde; este documento no admite contingencia». Si no se llegó a enviar, queda en Pendiente; si se envió sin respuesta, en Transmitiendo, porque puede que el MH ya lo tenga, y el conector lo consulta antes de reenviarlo.</p>

@@ -38,6 +38,7 @@
   "dte_situacion",
   "dte_numero_control",
   "dte_codigo_generacion",
+  "dte_reemplaza_a",
   "amended_from"
  ],
  "fields": [
@@ -283,6 +284,15 @@
    "no_copy": 1
   },
   {
+   "fieldname": "dte_reemplaza_a",
+   "fieldtype": "Data",
+   "label": "Reemplaza a",
+   "depends_on": "dte_reemplaza_a",
+   "description": "La liquidación cuyo DTE se invalida y que esta liquidación reemplaza.",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Corrige a",
@@ -294,7 +304,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-22 18:00:00.000000",
+ "modified": "2026-12-23 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Liquidacion a Mandante DTE",

@@ -311,6 +311,18 @@ class TestInvalidarUnaLiquidacion(PruebaLiquidacion):
 			copia.reload()
 			self.emitida(copia)
 
+	def test_al_descartar_se_borra_la_copia(self):
+		with mh(sin_esperas=True):
+			self.factura_sellada()
+			doc = self.emitida(self.liquidar())
+			r = invalidacion.invalidar(doc.dte, json.dumps({**SOLICITUD, "motivo": "1"}))
+			frappe.db.commit()
+			self.assertIn(r["borrador"], invalidacion.confirmar_descarte(r["evento"]))
+			invalidacion.descartar(r["evento"])
+		self.assertFalse(frappe.db.exists(LIQUIDACION_A_MANDANTE, r["borrador"]))
+		doc.reload()
+		self.assertEqual((doc.docstatus, doc.dte_estado), (1, "Procesado"))
+
 	def test_primero_se_invalida_la_que_resta(self):
 		"""Si no, al mandante le quedaría solo el renglón que resta."""
 		with mh(sin_esperas=True):

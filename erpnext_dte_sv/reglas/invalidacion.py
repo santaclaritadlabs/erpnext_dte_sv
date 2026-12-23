@@ -679,6 +679,27 @@ def que_hacer_si_se_descarta(v):
 	return f"{texto}Pide de nuevo la invalidación de {a}{antes} y elige {b} como reemplazo. Si no se puede, {invalidar_b}."
 
 
+def confirmar_descarte(borradores):
+	"""Lo que pregunta «Descartar la invalidación». borradores: los de su reemplazo, que se borran."""
+	if not borradores:
+		return "La invalidación queda Descartada y el DTE sigue válido. ¿Descartarla?"
+	return (
+		f"La invalidación queda Descartada, el DTE sigue válido y se borra el borrador de reemplazo "
+		f"{' y '.join(borradores)}. Si quieres seguir otro día, no la descartes: el borrador se conserva. ¿Descartarla?"
+	)
+
+
+def msg_borrador_borrado(borrador):
+	return f"Se borró el borrador de reemplazo {borrador}."
+
+
+def msg_borrador_sin_borrar(borrador, mensaje):
+	return (
+		f"ERPNext no dejó borrar el borrador de reemplazo {borrador}: «{mensaje}». Bórralo a mano: si lo validas, "
+		"sale otro DTE por la misma operación."
+	)
+
+
 def msg_inv_10(numero, causa, que_hacer=PIDE_OTRA):
 	"""que_hacer: el de que_hacer_si_se_descarta."""
 	return f"DTE-INV-10: Se descartó la invalidación del DTE {numero}: {causa}. La factura sigue vigente. {que_hacer}"
