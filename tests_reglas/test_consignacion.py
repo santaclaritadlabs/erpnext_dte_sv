@@ -37,6 +37,16 @@ def test_el_codigo():
 		)
 
 
+def test_un_cle_repetido_se_avisa():
+	assert rc.msg_cle_repetido(CLE, ["FV-1"]) == (
+		f"El CLE {CLE} ya está en la factura validada FV-1. Si es la misma liquidación, no la registres otra vez: contarías dos veces el "
+		"ingreso y la salida del inventario."
+	)
+	assert f"El CLE {CLE} ya está en las facturas validadas FV-1, FV-2. Si es" in rc.msg_cle_repetido(
+		CLE, ["FV-1", "FV-2"]
+	)
+
+
 def test_sale_del_inventario_en_consignacion():
 	assert error(actualiza_inventario=0) == (
 		"DTE-NRE-07: Los bienes de una venta liquidada salen del almacén en consignación con esta factura. Marca «Actualizar el "

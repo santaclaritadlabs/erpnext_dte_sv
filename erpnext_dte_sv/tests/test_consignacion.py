@@ -66,6 +66,26 @@ class TestConsignacion(PruebaRemision):
 		corregida = self.validar(frappe.copy_doc(si).update({"amended_from": si.name, "docstatus": 0}))
 		self.assertEqual((corregida.dte, corregida.dte_cle_recibido), (None, CLE))
 
+	def test_el_mismo_cle_en_otra_factura(self):
+		def avisos():
+			textos = [m["message"] for m in frappe.get_message_log() if "ya está en" in m["message"]]
+			frappe.clear_messages()
+			return textos
+
+		primera = self.validar(self.liquidada())
+		self.assertFalse(avisos())
+		segunda = self.liquidada().insert()
+		(aviso,) = avisos()
+		self.assertIn(f"El CLE {CLE} ya está en la factura validada {primera.name}.", aviso)
+		segunda.submit()  # avisa, no bloquea
+		self.assertEqual(segunda.docstatus, 1)
+		avisos()
+		segunda.cancel()
+		primera.reload()
+		primera.cancel()
+		self.validar(self.liquidada())
+		self.assertFalse(avisos())
+
 	def test_la_venta_normal_desde_consignacion(self):
 		"""Lo que la librería compra para sí lleva su factura, que no relaciona la nota de consignación."""
 		with mh():

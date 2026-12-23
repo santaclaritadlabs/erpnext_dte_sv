@@ -41,6 +41,22 @@ def preparar(doc):
 	doc.update({"dte_nota": None, "dte_liquidacion": None})
 	doc.dte_situacion = doc.dte_cle_recibido and reglas.situacion(doc.dte_cle_recibido)
 	retencion.poner_filas(doc)
+	if otras := _con_el_mismo_cle(doc):
+		datos.aviso(reglas.msg_cle_repetido(escape_html(doc.dte_cle_recibido), otras))
+
+
+def _con_el_mismo_cle(doc):
+	"""Las otras facturas validadas de la empresa que registran esa liquidación."""
+	if not doc.dte_cle_recibido:
+		return []
+	filtros = {
+		"company": doc.company,
+		"dte_cle_recibido": doc.dte_cle_recibido,
+		"docstatus": 1,
+		"is_return": 0,
+		"name": ["!=", doc.name or ""],
+	}
+	return frappe.get_all("Sales Invoice", filters=filtros, pluck="name", order_by="name")
 
 
 def revisar(doc):

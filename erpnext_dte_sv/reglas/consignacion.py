@@ -43,5 +43,14 @@ def msg_otra_linea(articulo, cliente):
 	)
 
 
+def msg_cle_repetido(codigo, facturas):
+	"""Avisa sin bloquear: la normativa no dice que un comprobante se registre en una sola factura."""
+	una = len(facturas) == 1
+	return (
+		f"El CLE {codigo} ya está en {'la factura validada' if una else 'las facturas validadas'} {', '.join(facturas)}. Si es la misma "
+		"liquidación, no la registres otra vez: contarías dos veces el ingreso y la salida del inventario."
+	)
+
+
 def situacion(codigo):
 	return f"Sin DTE: venta liquidada con el CLE {codigo}"
