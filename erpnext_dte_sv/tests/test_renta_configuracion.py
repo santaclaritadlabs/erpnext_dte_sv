@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from erpnext_dte_sv import bitacora, impresion, install, personas, renta_configuracion
+from erpnext_dte_sv import bitacora, impresion, personas, renta_configuracion
 from erpnext_dte_sv.reglas import renta
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
@@ -94,6 +94,11 @@ class TestCategorias(PruebaRenta):
 
 
 class TestConvenio(PruebaRenta):
+	def migrar(self):
+		"""Lo que hace la instalación con la renta. install.after_migrate completo hace commit al anotar la versión."""
+		renta_configuracion.cargar_convenios()
+		renta_configuracion.preparar()
+
 	def test_lo_que_edita_el_tecnico_se_queda_y_va_a_la_bitacora(self):
 		convenio = frappe.get_doc(CONVENIO, "Spain")
 		self.assertEqual((convenio.nombre, convenio.grupo), ("España", "Convenio con España"))
@@ -106,7 +111,7 @@ class TestConvenio(PruebaRenta):
 				"Bitacora DTE", {"cadena": "Sitio", "detalle": ["like", f'%"tasas"%{CONVENIO}%']}
 			)
 		)
-		install.after_migrate()
+		self.migrar()
 		tasas = {
 			f.tax_withholding_group: f.tax_withholding_rate
 			for f in frappe.get_doc("Tax Withholding Category", SERVICIOS).rates
@@ -115,7 +120,7 @@ class TestConvenio(PruebaRenta):
 
 	def test_borrado_no_vuelve_al_actualizar(self):
 		frappe.delete_doc(CONVENIO, "Spain")
-		install.after_migrate()
+		self.migrar()
 		self.assertFalse(frappe.db.exists(CONVENIO, "Spain"))
 		grupos = {
 			f.tax_withholding_group for f in frappe.get_doc("Tax Withholding Category", SERVICIOS).rates
