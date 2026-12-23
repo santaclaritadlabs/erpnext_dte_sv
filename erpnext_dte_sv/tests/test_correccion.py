@@ -89,6 +89,10 @@ class TestCorregirNRE(PruebaRemision):
 			{"return_against": self.dn.name},
 			["name", "issue_credit_note", "dte", "docstatus", correccion.MARCA],
 		)
+		self.assertIn(
+			f"«Corregir NRE», que creó la devolución {devolucion.name}.",
+			invalidacion.de_la_factura(DN, self.dn.name, c)["por_que_no"],
+		)
 		vuelven = {"voucher_no": devolucion.pop("name"), "warehouse": self.dn.items[0].warehouse}
 		self.assertEqual(frappe.db.get_value("Stock Ledger Entry", vuelven, "actual_qty"), 2)
 		self.assertEqual(tuple(devolucion.values()), (0, None, 1, 1))

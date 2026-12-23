@@ -169,6 +169,11 @@ def condiciones(**kw):
 			"notas de entrega y transferencias de material (rol Stock Manager)",
 		),
 		({"tipo": "04", "devolucion": "DN-2"}, "Esta entrega tiene la devolución DN-2: primero cancélala."),
+		(
+			{"tipo": "04", "devolucion": "DN-2", "de_correccion": True},
+			"Esta entrega ya se corrigió con «Corregir NRE», que creó la devolución DN-2. Cancela esa devolución solo si vas a "
+			"invalidar la nota de remisión.",
+		),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
 		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),

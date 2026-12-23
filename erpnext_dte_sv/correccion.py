@@ -15,9 +15,9 @@ from erpnext_dte_sv.reglas import correccion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import ENTREGA
+from erpnext_dte_sv.reglas.correccion import MARCA
 from erpnext_dte_sv.reglas.nre import DE_LA_ENTREGA
 
-MARCA = "dte_devolucion_de_correccion"
 CAMPOS = ("transporter", "vehicle_no", "driver_name", "dte_titulo_bienes", "shipping_address_name")
 
 

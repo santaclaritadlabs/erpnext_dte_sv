@@ -85,11 +85,7 @@ def por_que_no(nombre, usuario, *, ensayar=True, corrige=False):
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
-			"devolucion": not corrige
-			and _marca_de_devolucion(dte)
-			and frappe.db.get_value(
-				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
-			),
+			**({"devolucion": None} if corrige else _devolucion(dte)),
 			"otra_liquidacion": dte.tipo_dte == LIQUIDACION and liquidacion.la_que_resta(dte.documento),
 			"sitio_ok": empresa_sitio == conexion.identidad_actual(),
 		}
@@ -240,6 +236,21 @@ def _marca_de_devolucion(a):
 	"""El campo que marca una devolución en el documento del DTE; ninguno en el que no se devuelve con otro igual, como una donación o
 	una transferencia de material."""
 	return ("is_return",) if frappe.get_meta(a.documento_tipo).has_field("return_against") else ()
+
+
+def _devolucion(a):
+	"""La devolución vigente del documento del DTE y si la creó «Corregir NRE»; primero, la que hizo una persona."""
+	if not _marca_de_devolucion(a):
+		return {"devolucion": None}
+	marca = [correccion.MARCA] if a.documento_tipo == ENTREGA else []
+	d = frappe.db.get_value(
+		a.documento_tipo,
+		{"return_against": a.documento, "docstatus": 1},
+		["name", *marca],
+		order_by=f"{correccion.MARCA} asc" if marca else None,
+		as_dict=True,
+	)
+	return {"devolucion": d and d.name, "de_correccion": bool(d and d.get(correccion.MARCA))}
 
 
 def _datos_reemplazo(a, factura):
