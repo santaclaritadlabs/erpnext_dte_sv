@@ -689,6 +689,7 @@ def test_textos_al_borrar_el_borrador_de_reemplazo():
 		"La invalidación queda Descartada, el DTE sigue válido y se borra el borrador de reemplazo B. Si quieres seguir otro "
 		"día, no la descartes: el borrador se conserva. ¿Descartarla?"
 	)
+	assert "se borra el borrador de reemplazo B y C. Si" in ri.confirmar_descarte(["B", "C"])
 	assert ri.msg_borrador_borrado("B") == "Se borró el borrador de reemplazo B."
 	assert ri.msg_borrador_sin_borrar("B", "está en uso") == (
 		"ERPNext no dejó borrar el borrador de reemplazo B: «está en uso». Bórralo a mano: si lo validas, sale otro DTE por "
