@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 
 import frappe
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days
 
@@ -14,6 +15,7 @@ EMPRESA_2 = "_Test Company 1"
 NIT = "0614-010190-101-1"
 SI, PI = "Sales Invoice", "POS Invoice"
 COMPRA = "Purchase Invoice"
+DN = "Delivery Note"
 
 
 IVA = "_Test Account VAT"
@@ -216,7 +218,7 @@ def limpiar():
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
-	for dt in (SI, PI, COMPRA):
+	for dt in (SI, PI, COMPRA, DN):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
 	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
 		frappe.db.delete(dt)
@@ -233,6 +235,7 @@ def borrar_facturas(dt, filtros):
 		"Sales Taxes and Charges",
 		"Sales Invoice Payment",
 		"POS Invoice Item",
+		"Delivery Note Item",
 		"Purchase Invoice Item",
 		"Purchase Taxes and Charges",
 		"Purchase Invoice Advance",
@@ -514,6 +517,46 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		for fila in asociados:
 			si.append("dte_documentos_asociados", fila)
 		return si
+
+
+class PruebaRemision(PruebaCreditoFiscal):
+	"""Una ferretería que emite además notas de remisión."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("04")
+		cuentas = frappe.get_all("Account", {"company": EMPRESA, "account_currency": "INR"}, pluck="name")
+		self._moneda_de_las_cuentas(cuentas, "USD")
+		self.addCleanup(self._moneda_de_las_cuentas, cuentas, "INR")
+		make_stock_entry(item_code="_Test Item", target="_Test Warehouse - _TC", qty=100, basic_rate=5)
+
+	def _moneda_de_las_cuentas(self, cuentas, moneda):
+		"""ERPNext no guarda una entrega si las cuentas llevan otra moneda, y las de prueba llevan INR."""
+		frappe.db.set_value("Account", {"name": ["in", cuentas]}, "account_currency", moneda)
+		frappe.clear_cache(doctype="Account")
+		frappe.db.commit()
+
+	def entrega(self, **kw):
+		"""Cuarenta bolsas de cemento de USD 9.00 más IVA, sin guardar."""
+		from erpnext.stock.doctype.delivery_note.test_delivery_note import create_delivery_note
+
+		dn = create_delivery_note(
+			**{"qty": 40, "rate": 9, "currency": "USD", "posting_date": bitacora.ahora_sv().date(), **kw},
+			do_not_save=1,
+		)
+		dn.shipping_address_name = self.direccion.name
+		dn.contact_email = "compras@example.com"
+		dn.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": datos_mh(),
+				"rate": 13,
+				"description": "IVA 13 %",
+				"cost_center": dn.items[0].cost_center,
+			},
+		)
+		return dn
 
 
 MANDANTE, LIBRO = "Editorial Cuscatlán", "Libro DTE"

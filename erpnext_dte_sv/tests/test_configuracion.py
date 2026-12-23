@@ -42,9 +42,9 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})
 		frappe.db.delete("Emisor DTE", EMPRESA)
 		self.assertError(
-			"Esta versión del conector todavía no emite notas de remisión.",
+			"Esta versión del conector todavía no emite documentos contables de liquidación.",
 			emisor,
-			tipos=("04",),
+			tipos=("09",),
 		)
 		self.assertError("El tipo de DTE 01 está repetido en Tipos de DTE.", emisor, tipos=("01", "01"))
 

@@ -14,11 +14,13 @@ from erpnext_dte_sv.reglas.configuracion import (
 	LIQUIDACION,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
+	REMISION,
 	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
 )
 from erpnext_dte_sv.reglas.resumenes import (
+	MONTO_TOTAL,
 	con_dato,
 	con_signo,
 	monto,
@@ -27,6 +29,7 @@ from erpnext_dte_sv.reglas.resumenes import (
 	resumen_de_exportacion,
 	resumen_de_liquidacion,
 	resumen_de_nota_de_retencion,
+	resumen_de_remision,
 	resumen_de_retencion,
 	resumen_del_retorno,
 )
@@ -38,6 +41,7 @@ PLAZOS = {"01": "Días", "02": "Meses", "03": "Años"}  # CAT-018
 TIPOS_DTE = {
 	FACTURA: "Factura",
 	CREDITO_FISCAL: "Comprobante de crédito fiscal",
+	REMISION: "Nota de remisión",
 	NOTA_CREDITO: "Nota de crédito",
 	NOTA_DEBITO: "Nota de débito",
 	RETENCION: "Comprobante de retención",
@@ -337,6 +341,8 @@ def modelo(archivo_dte, nombres):
 	documento |= {"receptor": _receptor(archivo_dte["receptor"], nombres, con_actividad=tipo != FACTURA)}
 	if tipo == RETENCION:
 		return documento | _de_la_retencion(r)
+	if tipo == REMISION:
+		return documento | _de_la_remision(archivo_dte, nombres)
 	con_condicion = documento | {
 		"condicion": solo_nombre(r["condicionOperacion"], nombres("condicion", str(r["condicionOperacion"]))),
 	}
@@ -437,6 +443,21 @@ def _de_exportacion(archivo, nombres):
 		"columnas_de_transporte": COLUMNAS_DE_TRANSPORTE,
 		"incoterm": r["descIncoterms"] or GUION,
 		"resumen": resumen_de_exportacion(r),
+	}
+
+
+def _de_la_remision(archivo, nombres):
+	"""Lo propio de la nota de remisión (Anexo II): el título de los bienes y el transporte; no tiene condición ni pagos."""
+	rec, r = archivo["receptor"], archivo["resumen"]
+	titulo = solo_nombre(rec["bienTitulo"], nombres("titulo_de_bienes", rec["bienTitulo"]))
+	return {
+		"receptor": [
+			*_receptor(rec, nombres, con_actividad=True),
+			("Bienes remitidos a título de", titulo, False),
+		],
+		"apendice": [(fila["etiqueta"], fila["valor"]) for fila in archivo["apendice"] or []],
+		"resumen": resumen_de_remision(r),
+		"titulo_total": MONTO_TOTAL,
 	}
 
 

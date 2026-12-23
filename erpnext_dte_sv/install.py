@@ -11,6 +11,7 @@ from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
 	DOCTYPES_DE_ERPNEXT,
+	ENTREGAS,
 	EXPORTACION,
 	LIQUIDACION_A_MANDANTE,
 	RETENCION,
@@ -23,6 +24,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
+from erpnext_dte_sv.reglas.nre import DE_LA_ENTREGA, PROPIEDAD
 from erpnext_dte_sv.reglas.tercero import CASILLA
 
 ROL = "Administrador DTE"
@@ -428,9 +430,76 @@ def _campo_de_la_liquidacion():
 	]
 
 
+def _campo_del_titulo():
+	catalogo = "Titulo de remision MH"
+	return _link(
+		"dte_titulo_bienes",
+		"Bienes remitidos a título de",
+		catalogo,
+		link_filters=_vigentes(catalogo, [catalogo, "name", "in", list(DE_LA_ENTREGA)]),
+		default=PROPIEDAD,
+		description="Propiedad si los bienes son de una venta, ya facturada o por facturar. Otros si se entregan por otra razón, por "
+		"ejemplo una muestra o un préstamo.",
+	)
+
+
+def _campos_de_la_factura(dt):
+	"""Los de una venta o una compra, que una entrega no lleva: su reemplazo, el mandante, los asociados y sus notas."""
+	es_compra = CONTRAPARTE[dt] == "supplier"
+	return [
+		{
+			# Texto y no enlace: un enlace desde una factura validada impediría cancelar la reemplazada.
+			"fieldname": "dte_reemplaza_a",
+			"fieldtype": "Data",
+			"label": "Reemplaza a",
+			"read_only": 1,
+			"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
+		},
+		*(_campo_de_la_liquidacion() if dt == "Sales Invoice" else ()),
+		_mandante(
+			"Venta por cuenta de",
+			"El mandante de los ítems de esta factura. Se cambia en la ficha de cada ítem, no aquí. Una factura no "
+			"puede mezclar ventas propias y ventas de un mandante.",
+			read_only=1,
+			depends_on="eval:doc.__dte_con_mandantes || doc.dte_mandante",
+		),
+		{
+			"fieldname": "dte_nota",
+			"fieldtype": "Small Text",
+			"label": "Aviso",
+			"read_only": 1,
+			"depends_on": "eval:doc.dte_nota",
+		},
+		*(_campos_de_exportacion() if sale_de(EXPORTACION, dt, VENTA) else ()),
+		*([] if es_compra else DOCUMENTOS_ASOCIADOS),
+		# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
+		{
+			"fieldname": "dte_seccion_notas",
+			"fieldtype": "Section Break",
+			"label": "Notas sobre este crédito fiscal",
+			"depends_on": "eval:doc.__dte_notas",
+		},
+		{"fieldname": "dte_notas", "fieldtype": "HTML", "label": "Notas"},
+		{
+			"fieldname": "dte_valor_ajustado",
+			"fieldtype": "Currency",
+			"label": "Valor ajustado (MH)",
+			"options": "Company:company:default_currency",
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"in_standard_filter": 1,
+			"depends_on": "eval:doc.__dte_valor_ajustado",
+			"description": "Total de la operación del crédito fiscal o la factura, menos las notas de crédito y los "
+			"retornos, más las notas de débito, sin contar los invalidados ni los rechazados. Es el valor de hoy, aunque una "
+			"nota o un retorno sea de otro mes.",
+		},
+		*([] if es_compra else _campos_de_correccion(dt)),
+	]
+
+
 def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
-	es_compra = CONTRAPARTE[dt] == "supplier"
+	es_entrega = dt in ENTREGAS
 	campos = [
 		_link("dte_tipo_dte", "Tipo de DTE", "Tipo de documento MH"),
 		_link(
@@ -448,7 +517,9 @@ def campos_de_documento(dt):
 			link_filters=json.dumps([["Punto de Venta DTE", "activo", "=", 1]]),
 			description="La caja o canal que emite.",
 		),
-		_link(
+		_campo_del_titulo()
+		if es_entrega
+		else _link(
 			"dte_condicion_operacion",
 			"Condición de la operación",
 			"Condicion de la operacion MH",
@@ -486,66 +557,17 @@ def campos_de_documento(dt):
 			"read_only": 1,
 		},
 	]
+	if not es_entrega:
+		campos += _campos_de_la_factura(dt)
+	ultimo = "dte_titulo_bienes" if es_entrega else "dte_condicion_operacion"
 	return {
 		dt: cadena(
 			dt,
-			[
-				{**c, "no_copy": 1}
-				for c in [
-					*campos,
-					{
-						# Texto y no enlace: un enlace desde una factura validada impediría cancelar la reemplazada.
-						"fieldname": "dte_reemplaza_a",
-						"fieldtype": "Data",
-						"label": "Reemplaza a",
-						"read_only": 1,
-						"description": "La factura cuyo DTE se invalida y que esta factura reemplaza.",
-					},
-					*(_campo_de_la_liquidacion() if dt == "Sales Invoice" else ()),
-					_mandante(
-						"Venta por cuenta de",
-						"El mandante de los ítems de esta factura. Se cambia en la ficha de cada ítem, no aquí. Una factura no "
-						"puede mezclar ventas propias y ventas de un mandante.",
-						read_only=1,
-						depends_on="eval:doc.__dte_con_mandantes || doc.dte_mandante",
-					),
-					{
-						"fieldname": "dte_nota",
-						"fieldtype": "Small Text",
-						"label": "Aviso",
-						"read_only": 1,
-						"depends_on": "eval:doc.dte_nota",
-					},
-					*(_campos_de_exportacion() if sale_de(EXPORTACION, dt, VENTA) else ()),
-					*([] if es_compra else DOCUMENTOS_ASOCIADOS),
-					# La marca __dte_notas la pone el formulario con lo que dice el servidor (notas.de_la_factura).
-					{
-						"fieldname": "dte_seccion_notas",
-						"fieldtype": "Section Break",
-						"label": "Notas sobre este crédito fiscal",
-						"depends_on": "eval:doc.__dte_notas",
-					},
-					{"fieldname": "dte_notas", "fieldtype": "HTML", "label": "Notas"},
-					{
-						"fieldname": "dte_valor_ajustado",
-						"fieldtype": "Currency",
-						"label": "Valor ajustado (MH)",
-						"options": "Company:company:default_currency",
-						"read_only": 1,
-						"allow_on_submit": 1,
-						"in_standard_filter": 1,
-						"depends_on": "eval:doc.__dte_valor_ajustado",
-						"description": "Total de la operación del crédito fiscal o la factura, menos las notas de crédito y los "
-						"retornos, más las notas de débito, sin contar los invalidados ni los rechazados. Es el valor de hoy, aunque una "
-						"nota o un retorno sea de otro mes.",
-					},
-					*([] if es_compra else _campos_de_correccion(dt)),
-				]
-			],
+			[{**c, "no_copy": 1} for c in campos],
 			depends_on="eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
 			# Abierta mientras falte un valor o haya un aviso; plegada cuando están los cuatro.
 			collapsible_depends_on="eval:doc.dte_nota || !(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
-			"&& doc.dte_condicion_operacion)",
+			f"&& doc.{ultimo})",
 		)
 	}
 

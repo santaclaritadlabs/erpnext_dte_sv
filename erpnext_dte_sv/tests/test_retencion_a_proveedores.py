@@ -73,7 +73,7 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 				COMPRA,
 				EMPRESA,
 				supplier=self.proveedor.name,
-				compra=json.dumps(self.compra(**kw).as_dict(), default=str),
+				documento=json.dumps(self.compra(**kw).as_dict(), default=str),
 			)
 			return v["retiene"], v.get("dte_tipo_dte")
 
@@ -152,7 +152,7 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		pi.items = []
 		pi.append("items", {})
 		compra = json.dumps(pi.as_dict(), default=str)
-		v = valores_propuestos(COMPRA, EMPRESA, supplier=self.proveedor.name, compra=compra)
+		v = valores_propuestos(COMPRA, EMPRESA, supplier=self.proveedor.name, documento=compra)
 		self.assertEqual((v["retiene"], v.get("dte_tipo_dte")), (True, None))
 		self.assertEqual(retencion.filas_propuestas(compra)["filas"], [])
 
@@ -254,7 +254,7 @@ class TestNotaSobreRetencion(PruebaRetencion):
 			is_return=1,
 			return_against=pi.name,
 			posting_date=nota.posting_date,
-			compra=json.dumps(nota.as_dict(), default=str),
+			documento=json.dumps(nota.as_dict(), default=str),
 		)
 		self.assertEqual(
 			(v["aplica"], v["retiene"], v["tipo_fijo"], v["dte_tipo_dte"]), (True, True, True, "05")

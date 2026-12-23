@@ -24,6 +24,7 @@ from erpnext_dte_sv.caja import (
 from erpnext_dte_sv.registro import DESCARTADO, DT, INVALIDACION, PENDIENTE, escribir
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
+from erpnext_dte_sv.reglas.factura import ENTREGA_DEL_REEMPLAZO as ENTREGA_DE
 
 SI, PI = "Sales Invoice", "POS Invoice"
 # Campo de ERPNext → campo del conector que lo guarda mientras la factura reemplazada siga validada.
@@ -34,7 +35,6 @@ ENLACES = {
 	"dn_detail": "dte_fila_entrega_original",
 }
 ENTREGA_PENDIENTE = "dte_entrega_pendiente"
-ENTREGA_DE = "dte_entrega_de_reemplazo_de"
 
 
 # --- El borrador ---
@@ -129,6 +129,10 @@ def conservar_reemplaza_a(doc):
 def antes_de_guardar(doc):
 	"""Los campos del reemplazo solo los pone el conector; al enmendar se conservan. ERPNext vuelve a marcar «Update Stock»
 	desde el perfil de caja cada vez que completa la factura."""
+	if datos.es_entrega(doc):  # no reemplaza a otra; la del reemplazo de una factura solo la crea el conector
+		if doc.is_new() and not doc.flags.dte_reemplazo:
+			doc.set(ENTREGA_DE, None)
+		return
 	conservar_reemplaza_a(doc)
 	original = _reemplazada(doc)
 	if original and turnos.es_de_caja(original) and not doc.get("dte_corrige_a"):
@@ -265,6 +269,8 @@ def antes_de_cancelar(doc):
 def al_cancelar(a):
 	"""En la misma transacción de la cancelación de A, su reemplazo recibe los enlaces a la orden y a la entrega, y la
 	salida de inventario. Si algo falla, A tampoco se cancela."""
+	if datos.es_entrega(a):
+		return
 	nombre = frappe.db.get_value(a.doctype, {"dte_reemplaza_a": a.name, "docstatus": 1}, "name")
 	if not nombre:
 		return
@@ -319,6 +325,7 @@ def _entregar(a, b):
 	entrega.flags.ignore_permissions = True
 	entrega = make_delivery_note(b.name, entrega)
 	entrega.set(ENTREGA_DE, b.name)
+	entrega.flags.dte_reemplazo = True
 	entrega.ignore_pricing_rule = 1
 	# Si a también era un reemplazo, sus lotes y series están en su propia entrega.
 	propia = frappe.db.get_value("Delivery Note", {ENTREGA_DE: a.name}, "name", order_by="creation desc")

@@ -9,7 +9,8 @@ def test_ambiente_y_textos():
 	assert c.plural("03") == "comprobantes de crédito fiscal"
 	assert c.plural("99") == "documentos de tipo 99"
 	assert c.documento(PI) == "factura de punto de venta"
-	assert c.documento("Delivery Note") == "Delivery Note"
+	assert c.documento("Delivery Note") == "nota de entrega" and c.en_corto("Delivery Note") == "entrega"
+	assert c.documento("Stock Entry") == "Stock Entry"
 	assert (
 		c.error_empresa_con_emisor("X", True)
 		== "La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra."
@@ -71,7 +72,7 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.error_empresa_no_emite("X", "", ["01"]) is None
 	assert c.sale_de("01", SI, c.VENTA) and c.sale_de("01", PI, c.VENTA)
 	assert not c.sale_de("01", SI, None)  # una devolución o la factura consolidada
-	assert not c.sale_de("01", "Delivery Note", c.VENTA)
+	assert not c.sale_de("01", "Delivery Note", c.VENTA) and c.sale_de("04", "Delivery Note", c.VENTA)
 	assert c.sale_de("03", SI, c.VENTA) and c.sale_de("03", PI, c.VENTA)
 	assert not c.sale_de("99", SI, c.VENTA)  # tipo que esta versión no emite
 	assert c.sale_de("11", SI, c.VENTA) and not c.sale_de("11", PI, c.VENTA)
@@ -80,6 +81,7 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.documentos_por_tipo() == {
 		"01": ventas,
 		"03": ventas,
+		"04": ["nota de entrega"],
 		"05": [f"devolución de una {documento}" for documento in (*ventas, "factura de compra")],
 		"06": ["nota de débito de una factura de venta"],
 		"07": ["factura de compra"],

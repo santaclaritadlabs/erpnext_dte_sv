@@ -17,6 +17,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	NOTAS,
+	REMISION,
 	RETENCION,
 	RETORNO,
 	SIGLAS,
@@ -46,6 +47,8 @@ REGLAS = {
 	EXPORTACION: DE_LA_FACTURA,
 	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
 	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# En días hábiles. Cancela la entrega: solo sirve si no se hizo.
+	REMISION: {"motivos": (RESCINDIR,), "con_reemplazo": ()},
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
@@ -86,6 +89,8 @@ AYUDA_DE_MOTIVOS = {
 	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
 	"crédito o Nota de débito.",
+	REMISION: "2: la entrega no se hizo, por ejemplo se deshizo la venta antes de que los bienes salieran de la bodega; no hay "
+	"nota que la reemplace. Si el cliente devolvió lo que se le entregó, no se invalida: registra la devolución de la entrega.",
 	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
 	"emite la nota correcta desde el documento original. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
@@ -163,7 +168,9 @@ def por_que_no(c):
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
 	if not c["puede_cancelar"]:
-		return msg_inv_01(SIN_PERMISO_DE_CANCELAR)
+		return msg_inv_01(
+			SIN_PERMISO_DE_CANCELAR_ENTREGAS if c["tipo"] == REMISION else SIN_PERMISO_DE_CANCELAR
+		)
 	if c["tipo"] not in TIPOS:
 		return msg_inv_01(f"Esta versión del conector todavía no invalida {plural(c['tipo'])}.")
 	if c["estado"] == estados.INVALIDADO:
@@ -236,6 +243,8 @@ def _va_primero(c):
 		)
 	if not c["devolucion"]:
 		return None
+	if c["tipo"] == REMISION:
+		return f"Esta entrega tiene la devolución {c['devolucion']}: primero cancélala."
 	if c["tipo"] in (CREDITO_FISCAL, RETENCION):
 		return (
 			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
@@ -260,6 +269,7 @@ def no_se_puede_cambiar(estado):
 
 
 SIN_PERMISO_DE_CANCELAR = "Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager."
+SIN_PERMISO_DE_CANCELAR_ENTREGAS = "Para invalidar necesitas permiso de cancelar notas de entrega (rol Stock Manager). Pídeselo al System Manager."
 
 
 def error_solicitud(tipo, motivo, descripcion, personas):
@@ -384,6 +394,11 @@ PASOS = (
 		("Delivery Note", "Nota de entrega"),
 		"cancela la nota de entrega (devuelve el inventario)",
 		"cancela la nota de entrega (devuelve el inventario) y después la factura",
+	),
+	(
+		("has already been submitted", "ya ha sido validada", "ya se ha validado"),
+		"cancela el documento que usa esta entrega; si es una factura con sello del MH, invalídala",
+		"cancela el documento que usa esta entrega y después la entrega",
 	),
 	(
 		("status is Closed", "status is On Hold", "el estado es"),
@@ -546,6 +561,7 @@ def msg_borrador(tipo, nombre):
 def confirmacion(tipo, numero, factura, *, con_otro=False):
 	"""con_otro: si el documento tiene otro DTE vigente, que también hay que invalidar."""
 	que = {
+		REMISION: "entrega",
 		RETORNO: "devolución",
 		LIQUIDACION: "liquidación",
 		DONACION: "donación",
