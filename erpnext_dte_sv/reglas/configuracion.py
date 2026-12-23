@@ -312,6 +312,12 @@ NO_SE_HACE = (
 	),
 	(
 		(REMISION,),
+		"Subir una cantidad con «Corregir NRE», bajar parte de una línea con lotes o números de serie, o corregir así la nota de una "
+		"transferencia.",
+		"Lo que salió de más va en otra entrega con su nota. Una transferencia se invalida con el motivo 2 y se hace de nuevo.",
+	),
+	(
+		(REMISION,),
 		"Declarar varios vehículos en una nota: el esquema no tiene sección de transporte.",
 		"Una entrega por vehículo. Transportista, placa y conductor van en el apéndice.",
 	),

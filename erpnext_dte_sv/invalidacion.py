@@ -35,13 +35,15 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import acciones, plazos
+from erpnext_dte_sv.reglas import acciones, correccion, plazos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.cle import CLE_06
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
+	ENTREGA,
 	LIQUIDACION,
 	NOMBRE_DE_CONTRAPARTE,
+	REMISION,
 )
 from erpnext_dte_sv.reglas.documento import receptor_de
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI
@@ -52,7 +54,7 @@ RESPONSABLES = "Responsable de Invalidacion DTE"
 def _otro_vencido(dte):
 	"""(tipo, referencia, hasta cuándo se podía) del DTE cuyo plazo para invalidar ya venció, si el documento tiene dos
 	vigentes: sin invalidar los dos, no se cancela. None si no hay."""
-	otros = base.otros_vigentes(dte.name, dte)
+	otros = [d for d in base.otros_vigentes(dte.name, dte) if d.tipo_dte != dte.tipo_dte]
 	return next(
 		(
 			(d.tipo_dte, d.numero_control or d.name, get_datetime(d.invalidar_hasta))
@@ -63,9 +65,9 @@ def _otro_vencido(dte):
 	)
 
 
-def por_que_no(nombre, usuario, *, ensayar=True):
+def por_que_no(nombre, usuario, *, ensayar=True, corrige=False):
 	"""El mensaje de la primera condición de «Cuándo se puede invalidar» que falta, o None. El ensayo de cancelación va
-	al final, solo si lo demás se cumple."""
+	al final, solo si lo demás se cumple. corrige: la invalidación es la de «Corregir NRE», que no cancela el documento."""
 	dte = base.leer_dte(nombre)
 	empresa_sitio = frappe.db.get_value("Emisor DTE", dte.empresa, "sitio_autorizado")
 	error = ri.por_que_no(
@@ -76,14 +78,15 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			),
 			"tipo": dte.tipo_dte,
 			"estado": dte.estado,
-			"en_curso": base.en_curso(nombre),
+			"en_curso": _en_curso_sin_nota(nombre) if corrige else base.en_curso(nombre),
 			"otro_vencido": _otro_vencido(dte),
 			"primero_invalidado": bool(dte.espera_a)
 			and frappe.db.get_value(DT, dte.espera_a, "estado") == INVALIDADO,
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
-			"devolucion": _marca_de_devolucion(dte)
+			"devolucion": not corrige
+			and _marca_de_devolucion(dte)
 			and frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
 			),
@@ -91,10 +94,26 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"sitio_ok": empresa_sitio == conexion.identidad_actual(),
 		}
 	)
-	if error or not ensayar:
+	if error or corrige or not ensayar:
 		return error
 	mensaje = base.ensayar_cancelacion(nombre, usuario)
 	return ri.por_que_no_cancela(mensaje, dte.documento_tipo) if mensaje else None
+
+
+def por_que_no_corregir(nombre, usuario):
+	"""Por qué no se puede usar «Corregir NRE» en ese DTE, o None. No cancela la entrega: no la detienen su factura ni sus
+	devoluciones."""
+	dte = base.leer_dte(nombre)
+	if (dte.tipo_dte, dte.documento_tipo, dte.estado) != (REMISION, ENTREGA, PROCESADO):
+		return ri.msg_inv_01(correccion.SOLO_ENTREGAS)
+	return por_que_no(nombre, usuario, corrige=True)
+
+
+def _en_curso_sin_nota(nombre):
+	"""La invalidación en curso de una nota que se corrige, salvo que la nota nueva ya no pueda salir: entonces se corrige otra vez."""
+	evento = base.en_curso(nombre)
+	nueva = evento and frappe.db.get_value(DT, evento, "dte_reemplazo")
+	return None if nueva and correccion.no_saldra(*base.de_la_nueva(nueva)) else evento
 
 
 @frappe.whitelist(methods=["POST"])
@@ -131,6 +150,8 @@ def de_la_factura(doctype, name, dte):
 		salida["por_que_no"] = por_que_no(nombre, frappe.session.user)
 		if not salida["por_que_no"]:
 			salida["acciones"].append(acciones.INVALIDAR)
+	if admin and not por_que_no_corregir(nombre, frappe.session.user):
+		salida["acciones"].append(acciones.CORREGIR_NRE)
 	return salida
 
 
@@ -155,11 +176,21 @@ def _motivos(tipo):
 		{"value": m.codigo, "label": f"{m.codigo} · {m.nombre}"}
 		for m in frappe.get_all(
 			"Motivo de invalidacion MH",
-			filters={"vigente": 1, "codigo": ["in", [str(m) for m in ri.REGLAS[tipo]["motivos"]]]},
+			filters={"vigente": 1, "codigo": ["in", [str(m) for m in ri.motivos_del_cuadro(tipo)]]},
 			fields=["codigo", "nombre"],
 			order_by="codigo",
 		)
 	]
+
+
+def personas_propuestas(dte, documento):
+	"""Quién solicita y quién realiza, como los propone el cuadro. documento: el firmado."""
+	campos = ("nombre", "tipo", "numero")
+	return {
+		"solicita": dict(zip(campos, ri.solicitante_propuesto(receptor_de(documento)), strict=True)),
+		"realiza": dict(zip(campos, _responsable(dte.empresa, frappe.session.user), strict=True)),
+		"tipo_dui": TIPO_DUI,
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -172,7 +203,6 @@ def datos_del_cuadro(nombre):
 	documento = lectura.firmado_vigente(nombre)
 	momento = _momento(dte)
 	otros = base.otros_vigentes(nombre, dte)
-	nombre_s, tipo_s, numero_s = ri.solicitante_propuesto(receptor_de(documento))
 	return {
 		"numero_control": dte.numero_control,
 		"codigo_generacion": dte.name,
@@ -185,14 +215,10 @@ def datos_del_cuadro(nombre):
 		"factura": dte.documento,
 		"motivos": _motivos(dte.tipo_dte),
 		"ayuda_de_motivos": ri.AYUDA_DE_MOTIVOS[dte.tipo_dte],
-		"solicita": {"nombre": nombre_s, "tipo": tipo_s, "numero": numero_s},
-		"realiza": dict(
-			zip(("nombre", "tipo", "numero"), _responsable(dte.empresa, frappe.session.user), strict=True)
-		),
+		**personas_propuestas(dte, documento),
 		"fecha_evento": momento,
 		"periodo": plazos.periodo(momento),
-		"con_reemplazo": [str(m) for m in ri.REGLAS[dte.tipo_dte]["con_reemplazo"]],
-		"tipo_dui": TIPO_DUI,
+		"con_reemplazo": [str(m) for m in ri.con_reemplazo_en_el_cuadro(dte.tipo_dte)],
 		"advertencia": liquidacion.aviso_al_invalidar(dte),
 		"confirmacion": ri.confirmacion(
 			dte.tipo_dte, dte.referencia, dte.documento, dte.documento_tipo, con_otro=bool(otros)
@@ -261,7 +287,7 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 	if por_que_no(nombre, frappe.session.user, ensayar=False):
 		frappe.throw(ri.msg_inv_01(ri.NO_PUEDES))
 	a = base.leer_dte(nombre)
-	if not ri.REGLAS[a.tipo_dte]["con_reemplazo"]:
+	if not ri.con_reemplazo_en_el_cuadro(a.tipo_dte):
 		return []
 	contraparte = CONTRAPARTE[a.documento_tipo]
 	filtros = {"company": a.empresa, "docstatus": 1, "name": ["!=", a.documento]}
@@ -301,7 +327,7 @@ def _personas(s):
 	]
 
 
-def _revisar_solicitud(s, tipo):
+def revisar_solicitud(s, tipo):
 	"""Los datos que escribió la persona, ya limpios. Detiene con el primer error."""
 	s = {k: (v.strip() if isinstance(v, str) else v) for k, v in s.items()}
 	s["motivo"] = cint(s.get("motivo"))
@@ -311,7 +337,7 @@ def _revisar_solicitud(s, tipo):
 	return s
 
 
-def _agregar_responsable(empresa, s):
+def agregar_responsable(empresa, s):
 	"""La primera vez que alguien invalida, sus datos quedan en «Responsables de invalidación» del Emisor DTE."""
 	usuario = frappe.session.user
 	if frappe.db.exists(RESPONSABLES, {"parent": empresa, "parenttype": "Emisor DTE", "usuario": usuario}):
@@ -361,7 +387,9 @@ def invalidar(nombre, solicitud):
 	if error:
 		frappe.throw(error)
 	a = base.leer_dte(nombre)
-	s = _revisar_solicitud(frappe.parse_json(solicitud), a.tipo_dte)
+	s = revisar_solicitud(frappe.parse_json(solicitud), a.tipo_dte)
+	if s["motivo"] not in ri.motivos_del_cuadro(a.tipo_dte):
+		frappe.throw(ri.SIN_MOTIVO, title="Invalidar DTE")
 	frappe.db.get_value(DT, nombre, "name", for_update=True)  # dos personas a la vez: una sola invalidación
 	if base.en_curso(nombre, bloquear=True):
 		frappe.throw(ri.msg_inv_01(ri.EN_CURSO))
@@ -378,8 +406,8 @@ def invalidar(nombre, solicitud):
 			if not reemplazo:
 				reemplazo = creada = fr.crear(a)
 		datos.error(ri.error_reemplazo(a.tipo_dte, s["motivo"], reemplazo))
-	codigo = _crear_evento(a, s, reemplazo)
-	_agregar_responsable(a.empresa, s)
+	codigo = crear_evento(a, s, reemplazo)
+	agregar_responsable(a.empresa, s)
 	frappe.db.after_commit.add(lambda: envio.encolar(codigo))
 	if aviso := liquidacion.aviso_al_invalidar(a):
 		datos.avisar(datos.administradores(), f"[{CLE_06}] DTE {a.referencia} liquidado", aviso, DT, nombre)
@@ -393,7 +421,8 @@ def invalidar(nombre, solicitud):
 	}
 
 
-def _crear_evento(a, s, reemplazo):
+def crear_evento(a, s, reemplazo, dte_reemplazo=None):
+	"""El registro DTE del Evento de Invalidación, Pendiente. dte_reemplazo: si ya se sabe cuál es el DTE nuevo."""
 	codigo = str(uuid.uuid4()).upper()
 	momento = _momento(a)
 	ajustes = frappe.db.get_value(
@@ -418,6 +447,7 @@ def _crear_evento(a, s, reemplazo):
 				"descripcion_invalidacion": s["descripcion"],
 				"reemplazo_tipo": a.documento_tipo if reemplazo else None,
 				"factura_reemplazo": reemplazo,
+				"dte_reemplazo": dte_reemplazo,
 				**{k: s[k] for k in ("solicita_nombre", "solicita_tipo", "solicita_numero")},
 				**{k: s[k] for k in ("realiza_nombre", "realiza_tipo", "realiza_numero")},
 				"receptor": a.receptor,
@@ -465,6 +495,15 @@ def _puede_gestionar(codigo, estados):
 	return ev, a
 
 
+def cambiar_solicitud(codigo, s, **valores):
+	"""Los datos que la persona escribió de nuevo en una invalidación que no ha salido. Devuelve los campos que se escribieron."""
+	personas = ("solicita_nombre", "solicita_tipo", "solicita_numero")
+	personas += ("realiza_nombre", "realiza_tipo", "realiza_numero")
+	valores = {**{k: s[k] for k in personas}, **valores}
+	escribir(codigo, descripcion_invalidacion=s["descripcion"], situacion=ri.situacion(PENDIENTE), **valores)
+	return list(valores)
+
+
 @frappe.whitelist(methods=["POST"])
 def corregir(codigo, solicitud):
 	"""«Corregir la invalidación» de una rechazada: los datos nuevos y el mismo código de generación (NCT 10). La nueva
@@ -472,25 +511,18 @@ def corregir(codigo, solicitud):
 	ev, a = _puede_gestionar(codigo, (RECHAZADO,))
 	if a.transmitir_invalidacion_hasta and ahora_sv() > get_datetime(a.transmitir_invalidacion_hasta):
 		frappe.throw(ri.msg_inv_03(get_datetime(a.transmitir_invalidacion_hasta)))
-	s = _revisar_solicitud({**frappe.parse_json(solicitud), "motivo": ev.motivo_invalidacion}, a.tipo_dte)
-	valores = {k: s[k] for k in ("solicita_nombre", "solicita_tipo", "solicita_numero")}
-	valores |= {k: s[k] for k in ("realiza_nombre", "realiza_tipo", "realiza_numero")}
+	s = revisar_solicitud({**frappe.parse_json(solicitud), "motivo": ev.motivo_invalidacion}, a.tipo_dte)
+	valores = {}
 	if (
-		ri.lleva_reemplazo(a.tipo_dte, cint(ev.motivo_invalidacion))
+		not base.es_correccion(ev, a)
+		and ri.lleva_reemplazo(a.tipo_dte, cint(ev.motivo_invalidacion))
 		and s.get("reemplazo")
 		and s["reemplazo"] != ev.factura_reemplazo
 	):
 		envio.soltar_reemplazo(ev)
-		valores |= {"factura_reemplazo": _elegida(a, s["reemplazo"]), "dte_reemplazo": None}
-	escribir(
-		codigo,
-		estado=PENDIENTE,
-		descripcion_invalidacion=s["descripcion"],
-		sin_respuesta_desde=None,
-		situacion=ri.situacion(PENDIENTE),
-		**valores,
-	)
-	bitacora.anotar("Invalidación corregida", ev.empresa, codigo, detalle={"cambios": list(valores)})
+		valores = {"factura_reemplazo": _elegida(a, s["reemplazo"]), "dte_reemplazo": None}
+	cambios = cambiar_solicitud(codigo, s, estado=PENDIENTE, sin_respuesta_desde=None, **valores)
+	bitacora.anotar("Invalidación corregida", ev.empresa, codigo, detalle={"cambios": cambios})
 	frappe.db.after_commit.add(lambda: envio.encolar(codigo))
 
 
@@ -505,5 +537,7 @@ def confirmar_descarte(codigo):
 def descartar(codigo):
 	"""«Descartar la invalidación» Pendiente o Rechazada: la factura vuelve a su estado normal. Una Transmitiendo no se
 	descarta: el MH puede haberla recibido."""
-	ev, _ = _puede_gestionar(codigo, (PENDIENTE, RECHAZADO))
+	ev, a = _puede_gestionar(codigo, (PENDIENTE, RECHAZADO))
+	if not base.se_descarta(ev, a):
+		frappe.throw(ri.msg_inv_01(correccion.NO_SE_DESCARTA))
 	envio.descartar_evento(ev, None)

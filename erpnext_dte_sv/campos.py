@@ -353,7 +353,13 @@ def campos_del_reemplazo():
 				options="Sales Invoice",
 				description="Repite la salida de inventario de la factura que esta reemplazó. Los bienes ya habían salido: no "
 				"lleva nota de remisión.",
-			)
+			),
+			campo(
+				"dte_devolucion_de_correccion",
+				"Devolución de «Corregir NRE»",
+				"Check",
+				description="Lo que la nota de remisión decía de más y no salió del almacén. No es una devolución del cliente.",
+			),
 		],
 		"POS Closing Entry": [
 			campo("dte_fuera_del_cierre", "Ventas fuera de este cierre", "Small Text", insert_after="user")

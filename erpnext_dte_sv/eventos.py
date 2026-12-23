@@ -9,6 +9,7 @@ from erpnext_dte_sv import (
 	caja,
 	compras,
 	consignacion,
+	correccion,
 	datos,
 	emision,
 	emision_validar,
@@ -441,6 +442,8 @@ def _preparar(doc):
 	_marcas_de_correccion(doc)
 	if doc.doctype == conf.TRANSFERENCIA:
 		traslados.preparar(doc)
+	elif doc.doctype == conf.ENTREGA:
+		correccion.al_guardar(doc)
 	elif datos.es_compra(doc):
 		_preparar_compra(doc)
 	elif datos.es_venta(doc):
@@ -595,6 +598,7 @@ def antes_de_cancelar_documento(doc, method=None):
 def al_cancelar_documento(doc, method=None):
 	emision.al_cancelar(doc)
 	reemplazo.al_cancelar(doc)
+	correccion.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):

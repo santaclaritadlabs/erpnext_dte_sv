@@ -49,8 +49,12 @@ REGLAS = {
 	EXPORTACION: DE_LA_FACTURA,
 	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
 	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
-	# En días hábiles. Cancela la entrega: solo sirve si no se hizo.
-	REMISION: {"motivos": (RESCINDIR,), "con_reemplazo": ()},
+	# En días hábiles. «Invalidar DTE» cancela la entrega: solo sirve si no se hizo. El motivo 1 es el de «Corregir NRE».
+	REMISION: {
+		"motivos": (ERROR, RESCINDIR),
+		"con_reemplazo": (ERROR,),
+		"en_el_cuadro": (RESCINDIR,),
+	},
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
@@ -92,7 +96,8 @@ AYUDA_DE_MOTIVOS = {
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
 	"crédito o Nota de débito.",
 	REMISION: "2: la entrega o el traslado no se hizo, por ejemplo se deshizo la venta antes de que los bienes salieran de la bodega; no hay "
-	"nota que la reemplace. Si el cliente devolvió lo que se le entregó, no se invalida: registra la devolución de la entrega.",
+	"nota que la reemplace. Si un dato de la nota de una entrega está mal, usa «Corregir NRE». Si el cliente devolvió lo que se le "
+	"entregó, no se invalida: registra la devolución de la entrega.",
 	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
 	"emite la nota correcta desde el documento original. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
@@ -274,11 +279,24 @@ SIN_PERMISO_DE_CANCELAR = "Para invalidar necesitas permiso de cancelar facturas
 SIN_PERMISO_DE_CANCELAR_ENTREGAS = "Para invalidar necesitas permiso de cancelar notas de entrega y transferencias de material (rol Stock Manager). Pídeselo al System Manager."
 
 
+SIN_MOTIVO = "Elige el motivo de la invalidación."
+
+
+def motivos_del_cuadro(tipo):
+	"""Los que ofrece «Invalidar DTE»."""
+	return REGLAS[tipo].get("en_el_cuadro", REGLAS[tipo]["motivos"])
+
+
+def con_reemplazo_en_el_cuadro(tipo):
+	"""Los motivos de «Invalidar DTE» en que una persona crea o elige el reemplazo."""
+	return [m for m in motivos_del_cuadro(tipo) if lleva_reemplazo(tipo, m)]
+
+
 def error_solicitud(tipo, motivo, descripcion, personas):
 	"""Mensaje del primer dato que falta o está mal en el cuadro, o None. tipo: tipo de DTE (sus motivos salen de
 	REGLAS). personas: [(rótulo, nombre, tipo, número)]."""
 	if motivo not in REGLAS[tipo]["motivos"]:
-		return "Elige el motivo de la invalidación."
+		return SIN_MOTIVO
 	if not (descripcion or "").strip():
 		return "Escribe la descripción: qué dato está mal o qué pasó. El MH la lee en el evento."
 	if len(descripcion.strip()) > MAX_DESCRIPCION:
