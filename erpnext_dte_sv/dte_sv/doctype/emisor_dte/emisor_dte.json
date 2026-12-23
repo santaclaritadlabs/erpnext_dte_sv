@@ -80,6 +80,11 @@
   "columna_renta",
   "cuenta_renta_retenida",
   "cuenta_renta_asumida",
+  "seccion_firma",
+  "firma_nombre",
+  "firma_cargo",
+  "columna_firma",
+  "firma_imagen",
   "seccion_archivo",
   "copia_externa",
   "aviso_sin_copia",
@@ -690,6 +695,39 @@
    "permlevel": 1,
    "depends_on": "calcular_renta",
    "description": "La cuenta de gasto de la renta que la empresa paga por un proveedor que cobra completo, por ejemplo «Renta asumida (no deducible)». Úsela solo para esto. Hace falta solo si marca «La empresa asume la renta» en un proveedor o en una compra."
+  },
+  {
+   "fieldname": "seccion_firma",
+   "fieldtype": "Section Break",
+   "label": "Firma de las constancias de retención de renta",
+   "permlevel": 1,
+   "depends_on": "calcular_renta",
+   "description": "Quien firma las constancias que reciben los proveedores (Código Tributario, art. 145): el representante legal o un apoderado, con su autorización."
+  },
+  {
+   "fieldname": "firma_nombre",
+   "fieldtype": "Data",
+   "label": "Nombre de quien firma",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "firma_cargo",
+   "fieldtype": "Data",
+   "label": "Cargo",
+   "permlevel": 1,
+   "description": "Por ejemplo, «Representante legal»."
+  },
+  {
+   "fieldname": "columna_firma",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "firma_imagen",
+   "fieldtype": "Attach Image",
+   "label": "Imagen de la firma",
+   "permlevel": 1,
+   "description": "Con ella, la constancia sale firmada y se envía sola al proveedor. Sin ella, cada constancia se imprime, se firma a mano y se adjunta escaneada. Se guarda como archivo privado: solo la ve quien puede abrir este registro."
   },
   {
    "fieldname": "seccion_archivo",

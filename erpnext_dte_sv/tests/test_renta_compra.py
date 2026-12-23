@@ -6,8 +6,9 @@ import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
 from frappe.utils import add_days, add_months, getdate, today
 
-from erpnext_dte_sv import bitacora, renta_compra, retencion
+from erpnext_dte_sv import bitacora, constancia_renta, emision, renta_compra, retencion
 from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	COMPRA,
 	EMPRESA,
@@ -457,3 +458,12 @@ class TestConFacturaDeSujetoExcluido(PruebaSujetoExcluido):
 		pi.reload()
 		resumen = json.loads(frappe.db.get_value("DTE", pi.dte, "documento_validado"))["resumen"]
 		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
+		constancia = constancia_renta.del_documento("Purchase Invoice", pi.name)
+		self.assertEqual((constancia["estado"], constancia["acciones"]), ("Espera el sello", []))
+		with mh():
+			emision.emitir(pi.dte)
+		constancia_renta.revisar()
+		constancia_renta.emitir(constancia["nombre"])
+		constancia = frappe.get_doc(constancia_renta.DT, constancia["nombre"])
+		self.assertEqual((constancia.estado, constancia.renta), ("Falta firma", 30))
+		self.assertIn(["Código de generación", pi.dte, 2], json.loads(constancia.datos)["respaldo"])

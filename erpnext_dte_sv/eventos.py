@@ -9,6 +9,7 @@ from erpnext_dte_sv import (
 	caja,
 	compras,
 	consignacion,
+	constancia_renta,
 	correccion,
 	datos,
 	emision,
@@ -645,6 +646,8 @@ def al_validar_documento(doc, method=None):
 		datos.aviso(rcj.msg_devolucion_sin_dte(doc.return_against))
 	elif retencion.lleva_retencion(doc) and doc.is_return:
 		notas.avisar_sin_nota(doc, abs(compras.retenido(doc)))
+	if datos.es_compra(doc):
+		constancia_renta.al_validar(doc)
 
 
 def antes_de_cancelar_documento(doc, method=None):
@@ -658,6 +661,7 @@ def al_cancelar_documento(doc, method=None):
 	correccion.al_cancelar(doc)
 	if datos.es_compra(doc):
 		renta_compra.al_cancelar(doc)
+		constancia_renta.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):

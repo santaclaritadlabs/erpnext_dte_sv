@@ -919,6 +919,7 @@ class PruebaSujetoExcluido(PruebaContingencia):
 
 	def _borrar_proveedor(self):
 		borrar_facturas(COMPRA, {"supplier": self.proveedor.name})
+		frappe.db.delete("Constancia de retencion de renta", {"proveedor": self.proveedor.name})
 		for dt in ("Payment Ledger Entry", "GL Entry", "Payment Entry"):
 			frappe.db.delete(dt, {"party": self.proveedor.name})
 		for dt, nombre in (("Supplier", self.proveedor.name), ("Address", self.direccion.name)):

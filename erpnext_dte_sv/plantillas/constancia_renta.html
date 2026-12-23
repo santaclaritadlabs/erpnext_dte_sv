@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Constancia de retención de renta {{ c.numero }}</title>
+<style>
+{% include "estilo.html" %}
+.paper .pbody{gap:16px}.paper .sec{padding-top:8px}.paper .sec h3{margin-bottom:6px}
+.cells{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 18px;margin:0}.cells>div{min-width:0}.cells dt{color:#4d5259;font-size:.92em}.cells dd{margin:0;overflow-wrap:anywhere}
+.c4 .cells{grid-template-columns:repeat(4,1fr)}.cells .w2{grid-column:span 2}.cells .w4{grid-column:1/-1}
+table.rt th,table.rt td,table.rt td:nth-child(2){text-align:left;white-space:normal;overflow-wrap:anywhere}
+table.rt td.num,table.rt th.num{text-align:right;white-space:nowrap}
+table.rt th:last-child,table.rt td:last-child{padding-left:14px}
+table.rt tfoot td{font-weight:700;border-bottom:0;border-top:1.5px solid #16181b}
+.decl{margin:0;line-height:1.5}
+.firma{margin-top:auto;padding-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:end}
+.firma .raya{border-top:1.5px solid #16181b;padding-top:6px;line-height:1.4}
+.firma img{height:58px;max-width:100%;object-fit:contain;object-position:left bottom;display:block;margin:0 0 -4px 30px}
+.sust{border:1.5px solid #16181b;border-radius:6px;padding:7px 10px;margin:0}
+</style>
+</head>
+<body>
+{%- macro celdas(filas) -%}
+<dl class="cells">{% for a, b, ancho in filas if b %}<div class="{{ 'w%d' % ancho if ancho > 1 }}"><dt>{{ a }}</dt><dd>{{ b }}</dd></div>{% endfor %}</dl>
+{%- endmacro -%}
+<article class="paper" aria-label="Constancia de retención de renta">
+{%- if c.leyenda %}<div class="prueba">{{ c.leyenda }}</div>{% endif -%}
+<div class="pbody">
+ <div class="top"><div class="eh">{% if logo_uri %}<div class="logo img"><img src="{{ logo_uri }}" alt="Logo de {{ c.agente.nombre }}"></div>{% else %}<div class="logo">{{ c.agente.iniciales }}</div>{% endif %}<b class="n">{{ c.agente.nombre }}</b></div>
+  <section class="dte"><h2>Impuesto sobre la Renta<span>Constancia de retención</span></h2><div class="in">{{ celdas([("Número", c.numero, 1), ("Fecha de la retención", c.fecha, 1)]) }}</div></section></div>
+ {% if c.sustituye %}<p class="sust">{{ c.sustituye }}</p>{% endif %}
+ <section class="sec c4"><h3>Agente de retención</h3>{{ celdas(c.agente.celdas) }}</section>
+ <section class="sec c4"><h3>Sujeto de retención</h3>{{ celdas(c.sujeto) }}</section>
+ <section class="sec"><h3>Cantidades retenidas</h3>
+  <table class="it rt"><thead><tr><th>Concepto del pago</th><th>Tipo de renta</th><th class="num">Monto sujeto</th><th class="num">Tasa</th><th class="num">Renta retenida</th><th>Base legal</th></tr></thead>
+  <tbody>{% for f in c.filas %}<tr>{% for v in f %}<td class="{{ 'num' if loop.index0 in (2, 3, 4) }}">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  <tfoot><tr><td colspan="2">Total</td><td class="num">{{ c.base }}</td><td></td><td class="num">{{ c.renta }}</td><td></td></tr></tfoot></table>
+  <p class="letras">Renta retenida en letras: {{ c.letras }}</p>{% if c.asumida %}<p class="letras">{{ c.asumida }}</p>{% endif %}</section>
+ <section class="sec c4"><h3>Documento que respalda el pago</h3>{{ celdas(c.respaldo) }}</section>
+ <section class="sec"><h3>Carácter de la retención</h3><p class="decl">{{ c.caracter }}</p></section>
+ <p class="decl">{{ c.declaracion }}</p>
+ <div class="firma"><div>{% if c.firma_uri %}<img src="{{ c.firma_uri }}" alt="Firma de {{ c.firma.nombre }}">{% endif %}<div class="raya"><b>{{ c.firma.nombre or "Nombre:" }}</b><br>{{ c.firma.cargo or "Cargo:" }}<br>{{ c.agente.nombre }}</div></div><div></div></div>
+</div><div class="foot"><span>{{ c.agente.nombre }} · {{ c.numero }}</span><span>Página 1 de 1</span></div></article>
+</body>
+</html>

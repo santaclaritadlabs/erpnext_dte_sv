@@ -17,7 +17,7 @@ from erpnext_dte_sv import (
 	renta_configuracion,
 	resumen,
 )
-from erpnext_dte_sv.reglas import archivo, cde, firma, invalidacion, renta
+from erpnext_dte_sv.reglas import archivo, cde, constancia_renta, firma, invalidacion, renta
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import proteccion as prot
@@ -172,6 +172,7 @@ class EmisorDTE(Document):
 	def _validar_ajustes(self, antes):
 		"""Color, espera, moneda, copia externa y resumen diario."""
 		datos.error(archivo.error_color(self.color_rg))
+		datos.error(constancia_renta.error_firma_publica(self.firma_imagen))
 		minima, maxima = conexion.ESPERA_POR_OMISION, conexion.ESPERA_MAXIMA
 		if not minima <= (self.espera_mh or minima) <= maxima:
 			frappe.throw(f"La espera de respuesta del MH va de {minima} a {maxima} segundos.")

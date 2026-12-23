@@ -1,0 +1,211 @@
+"""ESP-016: qué dice la constancia de retención de renta, sus estados y lo que sigue retenido después de una devolución."""
+
+import datetime
+from decimal import Decimal as D
+
+import pytest
+
+from erpnext_dte_sv.reglas import archivo, renta
+from erpnext_dte_sv.reglas import constancia_renta as t
+
+ESPANA = {renta.INTANGIBLES: (10, "convenio con España, art. 12")}
+LINEA = {
+	"concepto": "Pintura",
+	"tipo_de_renta": "Servicios",
+	"base": "1300.00",
+	"tasa": "10.0",
+	"renta": "130.00",
+	"base_legal": "CT, art. 156",
+}
+
+
+def test_a_quien_se_retiene():
+	assert t.persona("Company", domiciliado=1) == "Persona jurídica domiciliada"
+	assert t.persona("Individual", domiciliado=1) == "Persona natural domiciliada"
+	assert t.persona("Company", domiciliado=0) == "Persona jurídica no domiciliada"
+
+
+@pytest.mark.parametrize(
+	("tipo", "grupo", "tasas", "anticipo", "texto"),
+	[
+		(renta.SERVICIOS, renta.NATURAL, None, False, "CT, art. 156"),
+		(renta.SERVICIOS, renta.NATURAL, None, True, "CT, art. 156, inciso 2"),
+		(renta.INTANGIBLES, renta.EMPRESA, None, True, "CT, art. 156-A b)"),
+		(renta.SERVICIOS, renta.PARAISO, None, True, "CT, art. 158-A"),
+		(
+			renta.INTANGIBLES,
+			renta.NO_DOMICILIADO,
+			ESPANA,
+			False,
+			"CT, art. 158; convenio con España, art. 12",
+		),
+		(renta.SERVICIOS, renta.NO_DOMICILIADO, ESPANA, False, "CT, art. 158"),
+		(renta.SERVICIOS, renta.EMPRESA, None, True, "Agregada por el agente de retención"),
+	],
+)
+def test_base_legal(tipo, grupo, tasas, anticipo, texto):
+	assert t.base_legal(tipo, {"grupo": grupo, "tasas": tasas}, anticipo=anticipo) == texto
+
+
+def test_concepto():
+	assert t.concepto(["Pintura", "Limpieza", "Pintura"], "Servicios", anticipo=False) == "Pintura, Limpieza"
+	assert (
+		t.concepto(["Reparación de techo"], "Servicios", anticipo=True) == "Anticipo por reparación de techo"
+	)
+	assert t.concepto([], "Servicios", anticipo=True) == "Anticipo por servicios"
+	assert (
+		t.concepto(["a" * 80, "b" * 78, "c"], "Servicios", anticipo=False)
+		== f"{'a' * 80}, {'b' * 78} y 1 más"
+	)
+	assert t.concepto(["a" * 200, "b", "c"], "Servicios", anticipo=False) == f"{'a' * 200} y 2 más"
+
+
+def test_lo_que_dice():
+	copia = {
+		"numero": "RENTA-2027-00001",
+		"domiciliado": True,
+		"asume": False,
+		"lineas": [LINEA, LINEA | {"tasa": 5, "renta": 65}],
+	}
+	m = t.modelo(copia)
+	assert m["filas"] == [
+		("Pintura", "Servicios", "$1,300.00", "10 %", "$130.00", "CT, art. 156"),
+		("Pintura", "Servicios", "$1,300.00", "5 %", "$65.00", "CT, art. 156"),
+	]
+	assert (m["base"], m["renta"], m["numero"]) == ("$2,600.00", "$195.00", "RENTA-2027-00001")
+	assert m["letras"] == "Ciento noventa y cinco 00/100 dólares de los Estados Unidos de América."
+	assert m["caracter"] == "Anticipo del Impuesto sobre la Renta del sujeto de retención."
+	assert m["asumida"] is None and m["plantilla"] == "constancia_renta.html"
+	assert m["declaracion"] == (
+		"El agente de retención hace constar que retuvo la cantidad indicada, y entrega esta constancia al sujeto de retención en "
+		"cumplimiento del artículo 145 del Código Tributario."
+	)
+	m = t.modelo(copia | {"domiciliado": False, "asume": True})
+	assert m["caracter"] == "Pago definitivo del Impuesto sobre la Renta."
+	assert m["asumida"] == "La renta no se descontó del pago: la asumió el agente de retención."
+
+
+def test_a_cual_reemplaza():
+	texto = "Reemplaza a la constancia RENTA-2027-00002, del 08/01/2027, por "
+	fecha = datetime.date(2027, 1, 8)
+	assert (
+		t.sustituye("RENTA-2027-00002", fecha, devolucion=True) == texto + "devolución parcial de la compra."
+	)
+	assert (
+		t.sustituye("RENTA-2027-00002", fecha, devolucion=False)
+		== texto + "la cancelación de una devolución."
+	)
+
+
+def test_restar():
+	montos = {"S": (D(300), D(30)), "L": (D(200), D(20))}
+	assert t.restar(montos, {}) == montos
+	assert t.restar(montos, {"S": (D(100), D(10)), "L": (D(200), D(20))}) == {"S": (D(200), D(20))}
+
+
+def test_repartir_lo_revertido():
+	propia, anticipos = {"S": (D(200), D(20))}, {"P1": {"S": (D(60), D(6))}, "P2": {"S": (D(40), D(4))}}
+	assert t.repartir(propia, anticipos, {}) == {None: {}, "P1": {}, "P2": {}}
+	# La mitad de la compra sale solo de su constancia
+	mitad = t.repartir(propia, anticipos, {"S": (D(150), D(15))})
+	assert mitad == {None: {"S": (D(150), D(15))}, "P1": {}, "P2": {}}
+	# Casi toda: primero la de la compra y después los anticipos, en orden
+	casi = t.repartir(propia, anticipos, {"S": (D(280), D(28))})
+	assert casi == {None: {"S": (D(200), D(20))}, "P1": {"S": (D(60), D(6))}, "P2": {"S": (D(20), D(2))}}
+	assert t.repartir({}, {}, {"S": (D(1), D(1))}) == {None: {}}
+
+
+def test_cuando_se_detiene():
+	assert t.por_entregar(con_firma=False, correo="a@b.c") == t.FALTA_FIRMA
+	assert t.por_entregar(con_firma=True, correo=None) == t.POR_ENTREGAR
+	assert t.por_entregar(con_firma=True, correo="a@b.c") is None
+
+
+def test_acciones():
+	for estado in (t.ESPERA_SELLO, t.POR_GENERAR, t.ANULADA):
+		assert t.acciones(estado, puede_firmar=True) == []
+	assert t.acciones(t.FALTA_FIRMA, puede_firmar=True) == ["imprimir", "adjuntar_firmada"]
+	assert t.acciones(t.FALTA_FIRMA, puede_firmar=False) == ["imprimir"]
+	assert t.acciones(t.REEMPLAZADA, puede_firmar=True) == ["imprimir"]
+	for estado in (t.POR_ENTREGAR, t.ENVIANDO, t.ENVIADA, t.ERROR_AL_ENVIAR, t.IMPRESA):
+		assert t.acciones(estado, puede_firmar=False) == ["imprimir", "reenviar"]
+
+
+def test_archivo_firmado():
+	assert t.extension_de_la_firmada(b"%PDF-1.7") == "pdf"
+	assert t.extension_de_la_firmada(b"\xff\xd8\xff\xe0") == "jpg"
+	assert t.extension_de_la_firmada(b"\x89PNG\r\n") == "png"
+	assert t.extension_de_la_firmada(b"<html>%PDF") is None
+	assert t.ERROR_ARCHIVO_FIRMADO == "Adjunte la constancia firmada y escaneada en PDF, JPG o PNG."
+
+
+FIN = " El Código Tributario pide entregarla al retener (art. 145), y no hacerlo tiene multa (art. 244, literal j)."
+
+
+@pytest.mark.parametrize(
+	("estado", "motivo", "texto"),
+	[
+		(
+			t.FALTA_FIRMA,
+			None,
+			"no tiene firma. Imprímala, fírmela y adjúntela escaneada con «Adjuntar firmada». Para que las siguientes salgan solas, cargue la "
+			"imagen de la firma en el Emisor DTE.",
+		),
+		(
+			t.POR_ENTREGAR,
+			None,
+			"no se puede enviar: el proveedor no tiene correo. Imprímala y entréguela, o escriba el correo con «Reenviar por correo».",
+		),
+		(
+			t.ERROR_AL_ENVIAR,
+			"x" * 400,
+			f"no se pudo enviar: {'x' * 300}. Revise el correo y use «Reenviar por correo».",
+		),
+		(
+			t.POR_GENERAR,
+			"y" * 400,
+			f"no se pudo generar: {'y' * 300}. El conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico que revise el "
+			"Chrome que genera los PDF.",
+		),
+	],
+)
+def test_aviso_sin_entregar(estado, motivo, texto):
+	aviso = t.aviso_sin_entregar("RENTA-2027-00001", "Juan Pérez", estado, motivo)
+	assert aviso == f"DTE-RENTA-09: La constancia RENTA-2027-00001 de Juan Pérez {texto}{FIN}"
+
+
+def test_aviso_sin_motivo():
+	assert "no se pudo enviar: . Revise" in t.aviso_sin_entregar("R", "J", t.ERROR_AL_ENVIAR)
+	assert "no se pudo generar: . El" in t.aviso_sin_entregar("R", "J", t.POR_GENERAR)
+
+
+def test_correos():
+	assert t.correo("Aurora", "RENTA-2027-00001", D(1030)) == (
+		"Constancia de retención de renta RENTA-2027-00001 de Aurora",
+		"Aurora le envía la constancia de los $1,030.00 que le retuvo de Impuesto sobre la Renta. Guárdela: es el comprobante de esa retención.",
+	)
+	assert t.correo_de_anulacion("Aurora", "RENTA-2027-00001", "ACC-PINV-2027-00001") == (
+		"Constancia de retención de renta RENTA-2027-00001 anulada",
+		"Aurora le informa que la constancia de retención de renta RENTA-2027-00001 ya no vale, porque la operación que la originó "
+		"(ACC-PINV-2027-00001) se anuló o se devolvió por completo. No la use en su declaración.",
+	)
+
+
+def test_la_imagen_de_la_firma_es_privada():
+	assert t.error_firma_publica(None) is None
+	assert t.error_firma_publica("/private/files/firma.png") is None
+	assert t.error_firma_publica("/files/firma.png") == (
+		"La imagen de la firma es un archivo público: cualquiera que conozca su dirección la puede descargar. Quítela y súbala otra vez "
+		"como archivo privado."
+	)
+
+
+def test_los_mensajes_del_archivo_dicen_de_que_es():
+	assert archivo.de_quien("RENTA-2027-00001") == "La constancia RENTA-2027-00001"
+	assert archivo.de_quien("7B1C2F0A") == "El DTE 7B1C2F0A"
+	assert archivo.msg_arch_02("a.pdf", "RENTA-2027-00001").startswith(
+		"DTE-ARCH-02: El archivo a.pdf de la constancia RENTA-2027-00001 no coincide"
+	)
+	assert archivo.msg_arch_03("a.pdf", "RENTA-2027-00001").startswith(
+		"DTE-ARCH-03: El archivo a.pdf de la constancia RENTA-2027-00001 cambió"
+	)
