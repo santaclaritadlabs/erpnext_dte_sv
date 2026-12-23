@@ -42,6 +42,7 @@ CATALOGOS = {
 	"servicio_medico": "Tipo de servicio medico MH",
 	"motivo": "Motivo de invalidacion MH",
 	"tipo_donacion": "Tipo de donacion MH",
+	"titulo_de_bienes": "Titulo de remision MH",
 	"pais": "Pais MH",
 }
 AJUSTES = ("margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")

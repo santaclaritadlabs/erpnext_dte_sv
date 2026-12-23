@@ -95,9 +95,10 @@ def test_motivos_y_ayuda_de_cada_tipo():
 	assert (
 		set(ri.AYUDA_DE_MOTIVOS)
 		== set(ri.TIPOS)
-		== {"01", "03", "05", "06", "07", "08", "11", "14", "15", "18"}
+		== {"01", "03", "04", "05", "06", "07", "08", "11", "14", "15", "18"}
 	)
 	assert ri.REGLAS["15"] == {"motivos": (ri.ERROR, ri.RESCINDIR), "con_reemplazo": (ri.ERROR,)}
+	assert ri.REGLAS["04"] == {"motivos": (ri.RESCINDIR,), "con_reemplazo": ()}
 	assert ri.REGLAS["11"] == ri.REGLAS["01"] and ri.AYUDA_DE_MOTIVOS["11"] == ri.AYUDA_DE_MOTIVOS["01"]
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
@@ -151,7 +152,9 @@ def condiciones(**kw):
 		({"estado": estados.CONTINGENCIA, "invalidar_hasta": None}, None),
 		({"es_admin": False}, "Administrador DTE"),
 		({"puede_cancelar": False}, "Accounts Manager"),
-		({"tipo": "04"}, "todavía no invalida"),
+		({"tipo": "09"}, "todavía no invalida"),
+		({"tipo": "04", "puede_cancelar": False}, "notas de entrega (rol Stock Manager)"),
+		({"tipo": "04", "devolucion": "DN-2"}, "Esta entrega tiene la devolución DN-2: primero cancélala."),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
 		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),

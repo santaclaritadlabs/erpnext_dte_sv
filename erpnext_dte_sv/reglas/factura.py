@@ -7,6 +7,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	DEBITO,
 	DEVOLUCION,
+	ENTREGAS,
 	EXPORTACION,
 	FACTURA,
 	NOTA_CREDITO,
@@ -29,6 +30,8 @@ CAMPOS = (
 	("dte_punto_venta", "el punto de venta"),
 	("dte_condicion_operacion", "la condición de la operación"),
 )
+# Una entrega no se cobra: en vez de la condición lleva el título.
+CAMPOS_DE_LA_ENTREGA = (*CAMPOS[:3], ("dte_titulo_bienes", "el título al que se remiten los bienes"))
 
 
 # Los documentos que no emiten DTE, por el campo de ERPNext que los marca. Una devolución de esta lista tampoco pasa por
@@ -37,7 +40,9 @@ CAMPOS = (
 # cerrada» deshace una venta que el MH nunca aceptó.
 CONSOLIDADA = "is_consolidated"
 CORRECCION_NO_ACEPTADA = "dte_correccion_no_aceptada"
-SIN_DTE = (CONSOLIDADA, CORRECCION_NO_ACEPTADA)
+# La entrega que hace el conector al reemplazar una factura repite una salida que ya ocurrió.
+ENTREGA_DEL_REEMPLAZO = "dte_entrega_de_reemplazo_de"
+SIN_DTE = (CONSOLIDADA, CORRECCION_NO_ACEPTADA, ENTREGA_DEL_REEMPLAZO)
 # El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo.
 AJUSTE = {
 	(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO,
@@ -52,6 +57,11 @@ AJUSTE = {
 # El segundo DTE de un mismo documento, por el tipo del primero: el comprobante de la retención del 13 % que acompaña a una
 # factura de sujeto excluido y, si se devuelve la compra, la nota sobre ese comprobante que acompaña al retorno.
 SEGUNDO = {SUJETO_EXCLUIDO: RETENCION, RETORNO: NOTA_CREDITO}
+
+
+def campos(doctype):
+	"""Los campos obligatorios de la sección en ese documento."""
+	return CAMPOS_DE_LA_ENTREGA if doctype in ENTREGAS else CAMPOS
 
 
 def se_retorna(tipo):
@@ -97,10 +107,10 @@ def aplica(sujeta, habilitados):
 	return bool(sujeta) and bool(habilitados)
 
 
-def tipo_propuesto(habitual, habilitados, *, en_caja=False, es_compra=False):
+def tipo_propuesto(habitual, habilitados, *, en_caja=False, es_venta=True):
 	"""En una venta, el habitual del cliente; si no tiene, o si la caja no lo emite, factura; vacío si el propuesto no está
-	habilitado. En una compra, el primero de los que admite."""
-	if es_compra:
+	habilitado. En una compra o en una entrega, el primero de los que admite."""
+	if not es_venta:
 		return next(iter(habilitados), "")
 	propuesto = FACTURA if not habitual or (en_caja and habitual in NUNCA_EN_CAJA) else habitual
 	return propuesto if propuesto in habilitados else ""
@@ -119,10 +129,10 @@ def condicion_propuesta(fecha, vencimiento):
 	return A_CREDITO if vencimiento and vencimiento > fecha else CONTADO
 
 
-def error_falta_campo(valores):
-	"""valores: {campo: valor}. Devuelve el mensaje del primer campo vacío."""
-	for campo, nombre in CAMPOS:
-		if not valores.get(campo):
+def error_falta_campo(doc):
+	"""Devuelve el mensaje del primer campo vacío."""
+	for campo, nombre in campos(doc.get("doctype")):
+		if not doc.get(campo):
 			return f"Falta {nombre}. Elige {'uno' if nombre.startswith('el ') else 'una'} en la sección Facturación electrónica (MH)."
 	return None
 

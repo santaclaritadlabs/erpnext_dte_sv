@@ -4,6 +4,8 @@ from decimal import Decimal
 
 from erpnext_dte_sv.reglas import documento as rd
 
+MONTO_TOTAL = "Monto total de la operación"
+
 
 def con_dato(valor):
 	"""Regla B: un texto no vacío o un monto distinto de 0.00."""
@@ -35,6 +37,11 @@ def resumen_de_nota_de_retencion(r):
 	return [*resumen({**r, "ivaRete": 0}), ("Total IVA retenido", monto(r["ivaRete"]))]
 
 
+def resumen_de_remision(r):
+	"""El monto total de la operación va al final, como total del documento: la nota de remisión no se cobra."""
+	return [fila for fila in resumen(r) if fila[0] != MONTO_TOTAL]
+
+
 def resumen(r):
 	"""Una nota no tiene «Sub total» ni descuentos globales, y nombra «Total» a la retención y a la percepción."""
 	es_nota = "subTotal" not in r
@@ -58,7 +65,7 @@ def resumen(r):
 	filas += tributos(r)
 	if con_dato(r.get("totalNoGravado")):
 		filas.append(("Total cargos/abonos que no afectan la base imponible", monto(r["totalNoGravado"])))
-	filas.append(("Monto total de la operación", monto(r["montoTotalOperacion"])))
+	filas.append((MONTO_TOTAL, monto(r["montoTotalOperacion"])))
 	if "totalIva" in r and not es_nota:
 		filas.append(("IVA 13% (incluido en ventas gravadas)", monto(r["totalIva"])))
 	if con_dato(r.get("ivaPerci")):
@@ -80,7 +87,7 @@ def resumen_del_retorno(r, *, exporta=False):
 		("Suma de operaciones", monto(r["subTotalVentas"])),
 		*([*cargos, *tributos(r)] if exporta else []),
 		("Total cargos/abonos que no afectan la base imponible", monto(r["totalNoGravado"])),
-		("Monto total de la operación", monto(r["montoTotalOperacion"])),
+		(MONTO_TOTAL, monto(r["montoTotalOperacion"])),
 		*([] if exporta else iva),
 	]
 	if con_dato(r["ivaRete"]):
@@ -99,7 +106,7 @@ def resumen_de_exportacion(r):
 		("Seguro", monto(r["seguro"])),
 		("Flete", monto(r["flete"])),
 		*tributos(r),
-		("Monto total de la operación", monto(r["montoTotalOperacion"])),
+		(MONTO_TOTAL, monto(r["montoTotalOperacion"])),
 		("Total otros montos no afectos", monto(r["totalNoGravado"])),
 	]
 
@@ -131,6 +138,6 @@ def resumen_de_liquidacion(r):
 		("Total de operaciones de exportación", con_signo(r["exportacion"])),
 		("Suma de operaciones", monto(r["subTotalVentas"])),
 		*tributos(r),
-		("Monto total de la operación", monto(r["montoTotalOperacion"])),
+		(MONTO_TOTAL, monto(r["montoTotalOperacion"])),
 		("IVA percibido", con_signo(r["ivaPerci"])),
 	]

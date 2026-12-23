@@ -20,6 +20,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	LIQUIDACION,
 	NOTA_CREDITO,
 	NOTA_DEBITO,
+	REMISION,
 	RETENCION,
 	RETORNO,
 	SUJETO_EXCLUIDO,
@@ -46,6 +47,7 @@ CARPETA = Path(__file__).parent.parent / "esquemas"
 ESQUEMAS = {
 	FACTURA: "fe-f-v2.json",
 	CREDITO_FISCAL: "fe-ccf-v4.json",
+	REMISION: "fe-nr-v4.json",
 	NOTA_CREDITO: "fe-nc-v4.json",
 	NOTA_DEBITO: "fe-nd-v4.json",
 	RETENCION: "fe-cr-v2.json",
@@ -61,6 +63,7 @@ ETIQUETAS = {
 	for archivo in (
 		"rutas-fe-v2.json",
 		"rutas-ccf-v4.json",
+		"rutas-nr-v4.json",
 		"rutas-nc-v4.json",
 		"rutas-fex-v3.json",
 		"rutas-cd-v2.json",
@@ -487,6 +490,13 @@ COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisa
 REVISIONES = {
 	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
 	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
+	REMISION: (
+		_revisar_textos,
+		_revisar_emisor_y_receptor,
+		_revisar_lineas,
+		_revisar_totales,
+		_revisar_iva_aparte,
+	),
 	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
 	LIQUIDACION: (_revisar_textos, _revisar_emisor_y_receptor, _revisar_liquidacion),

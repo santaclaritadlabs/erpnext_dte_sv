@@ -340,12 +340,33 @@ def es_compra(doc):
 	return configuracion.CONTRAPARTE.get(doc.doctype) == "supplier"
 
 
+def es_entrega(doc):
+	return doc.doctype in configuracion.ENTREGAS
+
+
+def es_venta(doc):
+	"""Una factura de venta o de punto de venta, o una nota sobre ella."""
+	return not es_compra(doc) and not es_entrega(doc)
+
+
 def condicion(doc):
 	return factura.condicion(
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
-		sin_dte=_devolucion_sin_dte(doc) or any(doc.get(campo) for campo in factura.SIN_DTE),
+		sin_dte=_devolucion_sin_dte(doc)
+		or _entrega_interna(doc)
+		or any(doc.get(campo) for campo in factura.SIN_DTE),
+	)
+
+
+def _entrega_interna(doc):
+	"""La entrega a un cliente interno que es la misma empresa: mueve sus bienes, no se los entrega a otro."""
+	return (
+		es_entrega(doc)
+		and bool(doc.get("customer"))
+		and frappe.db.get_value("Customer", doc.customer, ["is_internal_customer", "represents_company"])
+		== (1, doc.company)
 	)
 
 

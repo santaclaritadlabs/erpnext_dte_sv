@@ -411,7 +411,7 @@ class TestInvalidacion(PruebaFactura):
 		grupos = dict(impresion.valores(EMPRESA))
 		filas = dict(grupos["Invalidación"])
 		self.assertEqual(
-			filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 05, 06, 07, 14, 08, 18, 15"
+			filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 04, 05, 06, 07, 14, 08, 18, 15"
 		)
 		self.assertIn("47721", filas["Plazos del tipo 01"])
 		self.assertIn("día hábil número 10", filas["Plazos del tipo 03"])

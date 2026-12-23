@@ -453,9 +453,9 @@ def cerrar_resumen(d, resumen):
 
 
 def total(resumen):
-	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención, el total de uno de liquidación o lo
-	donado."""
-	campos = ("totalPagar", "totalIvaRetenido", "total", "valorTotal")
+	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención, el total de uno de liquidación, lo
+	donado o, en una nota de remisión, el monto de la operación."""
+	campos = ("totalPagar", "totalIvaRetenido", "total", "valorTotal", "montoTotalOperacion")
 	return next(resumen[campo] for campo in campos if campo in resumen)
 
 
@@ -638,10 +638,10 @@ def error_impuestos(filas_iva, tasa, no_aplica):
 		)
 	if filas_iva != 1:
 		return (
-			"DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
+			"DTE-JSON-01: El documento no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
 			"empresa."
 			if not filas_iva
-			else "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una."
+			else "DTE-JSON-01: El documento tiene más de una fila de IVA. Deja solo una."
 		)
 	if tasa != TASA_IVA:
 		return f"DTE-JSON-01: La fila de IVA de la factura tiene una tasa de {tasa} %. El IVA es del 13 %."

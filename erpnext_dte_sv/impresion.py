@@ -28,6 +28,7 @@ from erpnext_dte_sv.reglas import (
 	fse,
 	nota_retencion,
 	notas,
+	nre,
 	plazos,
 	respuesta,
 	retorno,
@@ -89,6 +90,12 @@ ARCHIVOS_APP = (
 		"fe-ccf-v4.json",
 		conf.VERSIONES[conf.CREDITO_FISCAL],
 		"esquemas/fe-ccf-v4.json",
+	),
+	(
+		"Esquema de la Nota de Remisión",
+		"fe-nr-v4.json",
+		conf.VERSIONES[conf.REMISION],
+		"esquemas/fe-nr-v4.json",
 	),
 	(
 		"Esquema de la Nota de Crédito",
@@ -303,6 +310,7 @@ def valores(empresa=None):
 		("Ventas por cuenta de terceros", _terceros()),
 		("Liquidación a mandantes", _liquidacion()),
 		("Donación", _donacion()),
+		("Remisión", _remision()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
@@ -521,6 +529,23 @@ def _exportacion():
 		(
 			"Otros documentos asociados",
 			f"hasta {fex.MAX_ASOCIADOS} entre documentos y transportes; el transporte va con el código {fex.TRANSPORTE} de CAT-021",
+		),
+	]
+
+
+def _remision():
+	"""ESP-013, valores del MH a la vista: las mismas constantes de reglas/nre."""
+	titulos = frappe.get_all("Titulo de remision MH", fields=["codigo", "nombre"], order_by="codigo")
+	return [
+		("Bienes remitidos a título de (CAT-025)", "; ".join(f"{t.codigo} · {t.nombre}" for t in titulos)),
+		(
+			"Títulos que ofrece una entrega",
+			f"{' y '.join(nre.DE_LA_ENTREGA)}; propone {nre.PROPIEDAD}",
+		),
+		(
+			"Transporte, en el apéndice",
+			", ".join(etiqueta for _, etiqueta in nre.TRANSPORTE.values())
+			+ f"; hasta {nre.MAX_VALOR} caracteres cada uno",
 		),
 	]
 

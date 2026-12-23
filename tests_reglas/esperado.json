@@ -310,8 +310,8 @@
   "fecha_02_liquidacion": "DTE-FECHA-02: El DTE se validó el 17/12/2026 09:05 y ya no se puede transmitir con esa fecha (el MH acepta hasta un día de diferencia). Cancela la liquidación y emítela de nuevo con la fecha de hoy.",
   "fecha_sv": "18/12/2026",
   "impuestos": [
-   "DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la empresa.",
-   "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una.",
+   "DTE-JSON-01: El documento no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la empresa.",
+   "DTE-JSON-01: El documento tiene más de una fila de IVA. Deja solo una.",
    "DTE-JSON-01: La fila de IVA de la factura tiene una tasa de 15 %. El IVA es del 13 %.",
    "DTE-JSON-01: La línea 3 tiene el IVA marcado como «no aplica». Usa una plantilla de impuestos del artículo con el IVA al 13 % o al 0 %."
   ],
@@ -829,7 +829,7 @@
   "por_que_no": [
    "DTE-INV-01: Para invalidar necesitas el rol Administrador DTE o System Manager.",
    "DTE-INV-01: Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager.",
-   "DTE-INV-01: Esta versión del conector todavía no invalida notas de remisión.",
+   "DTE-INV-01: Esta versión del conector todavía no invalida documentos contables de liquidación.",
    "DTE-INV-01: Este DTE no tiene sello del MH: no se puede invalidar.",
    "DTE-INV-01: Este DTE ya está invalidado.",
    "DTE-INV-01: Ya hay una invalidación en curso para este DTE.",

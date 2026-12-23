@@ -9,7 +9,7 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, compras, datos, lectura, notas, registro, retencion, turnos
+from erpnext_dte_sv import bitacora, compras, datos, lectura, notas, registro, remision, retencion, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
@@ -45,7 +45,8 @@ def identificacion_de_muestra(tipo, ambiente, fecha, hora):
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local, y con DTE-NOTA-04 o
 	DTE-RET-03 si la nota de crédito o el retorno pasa de lo que queda por acreditar."""
-	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
+	leer = remision.datos if datos.es_entrega(inv) else lectura.datos
+	d = leer(inv, identificacion, empresa, establecimiento, punto_de_venta)
 	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
 	quedan, previas = notas.por_acreditar(inv) if con_tope else (None, None)
 	de_retencion = datos.es_nota_de_retencion(inv)
@@ -167,13 +168,15 @@ def _palabras(inv):
 
 
 def _revisar_operacion(inv):
-	"""Lo que se revisa en una venta o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original, y
+	"""Lo que se revisa en una venta, una entrega o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original, y
 	una donación revisa los suyos en su formulario.
 	Devuelve los avisos sobre el receptor."""
 	if inv.dte_tipo_dte in (*AJUSTES, DONACION):
 		return []
 	if inv.dte_tipo_dte == RETENCION:
 		return _revisar_retencion(inv)
+	if datos.es_entrega(inv):  # no se cobra
+		return _revisar_cliente(inv)
 	_revisar_pagos(inv)
 	return _revisar_compra(inv) if datos.es_compra(inv) else _revisar_cliente(inv)
 

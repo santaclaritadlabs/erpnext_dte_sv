@@ -170,7 +170,7 @@ class TestRetencionANoInscritos(PruebaNoInscritos):
 	def test_el_formulario(self):
 		compra = self.compra()
 		v = valores_propuestos(
-			COMPRA, EMPRESA, supplier=self.proveedor.name, compra=json.dumps(compra.as_dict(), default=str)
+			COMPRA, EMPRESA, supplier=self.proveedor.name, documento=json.dumps(compra.as_dict(), default=str)
 		)
 		self.assertEqual((v["dte_tipo_dte"], v["retiene"], v["pide_documento"]), ("14", True, False))
 		filas = retencion.filas_propuestas(json.dumps(compra.as_dict(), default=str))
@@ -197,7 +197,7 @@ class TestRetencionANoInscritos(PruebaNoInscritos):
 			cre.AVISO_POR_OPCION, json.dumps(frappe.get_message_log(), ensure_ascii=False, default=str)
 		)
 		v = valores_propuestos(
-			COMPRA, EMPRESA, supplier=self.proveedor.name, compra=json.dumps(pi.as_dict(), default=str)
+			COMPRA, EMPRESA, supplier=self.proveedor.name, documento=json.dumps(pi.as_dict(), default=str)
 		)
 		self.assertTrue(v["pide_documento"])
 		pi.dte_documento_proveedor = "Otro"

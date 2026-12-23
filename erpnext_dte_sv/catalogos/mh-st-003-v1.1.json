@@ -8034,6 +8034,28 @@
     "codigo": "3",
     "nombre": "Servicio"
    }
+  ],
+  "Titulo de remision MH": [
+   {
+    "codigo": "01",
+    "nombre": "Depósito"
+   },
+   {
+    "codigo": "02",
+    "nombre": "Propiedad"
+   },
+   {
+    "codigo": "03",
+    "nombre": "Consignación"
+   },
+   {
+    "codigo": "04",
+    "nombre": "Traslado"
+   },
+   {
+    "codigo": "05",
+    "nombre": "Otros"
+   }
   ]
  },
  "incoterms": [

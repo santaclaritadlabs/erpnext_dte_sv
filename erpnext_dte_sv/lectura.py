@@ -156,16 +156,22 @@ def _de_la_ficha(persona):
 	}
 
 
+def _direccion_de(inv, persona):
+	if base.es_compra(inv):
+		return base.direccion_principal(persona)
+	return inv.shipping_address_name if base.es_entrega(inv) else inv.customer_address
+
+
 def receptor(inv):
 	"""(receptor, avisos) del cliente o del proveedor de la factura: ver documento.receptor y fex.receptor. La dirección del
-	cliente es la de la factura; la del proveedor, su dirección principal."""
+	cliente es la de la factura o, en una entrega, adonde van los bienes; la del proveedor, su dirección principal."""
 	c = base.contraparte(inv)
 	telefono = inv.get("contact_mobile") or (
 		inv.get("contact_person") and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
 	persona = _de_la_ficha(c) | {
 		"nombre": base.nombre_de_contraparte(inv),
-		"direccion": direccion(base.direccion_principal(c) if base.es_compra(inv) else inv.customer_address),
+		"direccion": direccion(_direccion_de(inv, c)),
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
 	}
@@ -303,7 +309,7 @@ def _linea(it):
 
 def _revisar_cuantas_lineas(inv):
 	if len(inv.items) > rd.MAX_ITEMS:
-		falta(f"La factura tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
+		falta(f"El documento tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
 
 
 def lineas(inv, iva):
@@ -606,7 +612,7 @@ def _operacion(inv):
 	}
 
 
-def _fila_de_iva(inv):
+def fila_de_iva(inv):
 	"""La única fila de IVA que lleva una factura local, con su 13 % sobre el neto."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
@@ -724,11 +730,11 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
 	if inv.dte_tipo_dte in AJUSTES:
 		exporto = rd.tipo(comunes["original"]) == EXPORTACION
-		return {**comunes, **(_a_tasa_cero(inv) if exporto else ventas(inv, _fila_de_iva(inv)))}
+		return {**comunes, **(_a_tasa_cero(inv) if exporto else ventas(inv, fila_de_iva(inv)))}
 	if inv.dte_tipo_dte == EXPORTACION:
 		comunes |= _exportacion(inv)
 	else:
-		comunes |= ventas(inv, _fila_de_iva(inv))
+		comunes |= ventas(inv, fila_de_iva(inv))
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
 	return {
 		**comunes,

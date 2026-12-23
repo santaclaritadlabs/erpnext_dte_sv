@@ -259,6 +259,8 @@ def facturas_de_reemplazo(nombre, otros_clientes=0):
 	if por_que_no(nombre, frappe.session.user, ensayar=False):
 		frappe.throw(ri.msg_inv_01(ri.NO_PUEDES))
 	a = base.leer_dte(nombre)
+	if not ri.REGLAS[a.tipo_dte]["con_reemplazo"]:
+		return []
 	contraparte = CONTRAPARTE[a.documento_tipo]
 	filtros = {"company": a.empresa, "docstatus": 1, "name": ["!=", a.documento]}
 	filtros |= dict.fromkeys(_marca_de_devolucion(a), 0)

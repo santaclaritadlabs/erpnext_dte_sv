@@ -79,11 +79,12 @@ def test_sujeta_y_aplica():
 	assert fa.ajustes("06", "Sales Invoice") == fa.ajustes("18", "Sales Invoice") == []
 	assert fa.corresponde("18", fa.DEVOLUCION, "01") and not fa.corresponde("18", fa.DEVOLUCION, "03")
 	assert not fa.corresponde("05", fa.DEVOLUCION, "01") and not fa.corresponde("05", fa.DEVOLUCION, None)
-	assert fa.SIN_DTE == ("is_consolidated", "dte_correccion_no_aceptada")
+	assert fa.SIN_DTE == ("is_consolidated", "dte_correccion_no_aceptada", "dte_entrega_de_reemplazo_de")
 	assert fa.sujeta(1, "Sales Invoice", fa.VENTA) is True
 	assert not fa.sujeta(0, "Sales Invoice", fa.VENTA)
 	assert not fa.sujeta(1, "Sales Invoice", None)
-	assert not fa.sujeta(1, "Delivery Note", fa.VENTA)
+	assert fa.sujeta(1, "Delivery Note", fa.VENTA) and not fa.sujeta(1, "Delivery Note", fa.DEVOLUCION)
+	assert not fa.sujeta(1, "Sales Order", fa.VENTA)
 	assert fa.aplica(True, ["01"]) is True
 	# un emisor que solo emite desde la factura de punto de venta no toca la factura de venta
 	assert fa.aplica(True, []) is False
@@ -119,8 +120,8 @@ def test_tipo_propuesto():
 	assert fa.tipo_propuesto("11", ["01", "11"]) == "11"
 	assert fa.tipo_propuesto("11", ["01"], en_caja=True) == "01"  # la caja no la ofrece
 	assert fa.tipo_propuesto("03", ["01", "03"], en_caja=True) == "03"
-	assert fa.tipo_propuesto(None, ["14"], es_compra=True) == "14"
-	assert fa.tipo_propuesto(None, [], es_compra=True) == ""
+	assert fa.tipo_propuesto(None, ["14"], es_venta=False) == "14"
+	assert fa.tipo_propuesto(None, [], es_venta=False) == ""
 
 
 def test_punto_de_venta_propuesto():
@@ -153,6 +154,11 @@ def test_falta_campo():
 		"Falta la condición de la operación. Elige una en la sección Facturación electrónica (MH)."
 	)
 	assert fa.error_falta_campo({}).startswith("Falta el tipo de DTE.")
+	entrega = {**completos, "doctype": "Delivery Note", "dte_condicion_operacion": None}
+	assert fa.error_falta_campo(entrega) == (
+		"Falta el título al que se remiten los bienes. Elige uno en la sección Facturación electrónica (MH)."
+	)
+	assert fa.error_falta_campo({**entrega, "dte_titulo_bienes": "02"}) is None
 
 
 def test_coherencia():
