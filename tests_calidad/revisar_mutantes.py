@@ -24,7 +24,6 @@ ACEPTADOS = {
 	(P + "contingencia.x_situacion_contingencia", "survived"): 1,  # `/` en vez de `//` dentro de int()
 	(P + "documento.x_cifra", "survived"): 1,  # max() sin el 0: el mínimo de decimales nunca es negativo
 	(P + "documento.x_compacto", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
-	("survived",): 1,  # `0 <=` en vez de `0 <`: con un centavo o menos ya volvió
 	(P + "documento.x_miles", "survived"): 1,  # Decimal(2).scaleb(): al redondear solo cuenta el exponente
 	(
 		P + "documento.x_texto",
