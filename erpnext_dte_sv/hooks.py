@@ -81,8 +81,15 @@ doc_events = {
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
 	"Payment Entry": {
-		"before_validate": "erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
-		"validate": "erpnext_dte_sv.renta_compra.validar_pago",
+		"before_validate": [
+			"erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
+			"erpnext_dte_sv.renta_cobro.antes_de_guardar_pago",
+		],
+		"validate": [
+			"erpnext_dte_sv.renta_compra.validar_pago",
+			"erpnext_dte_sv.renta_cobro.validar_pago",
+		],
+		"before_update_after_submit": "erpnext_dte_sv.renta_cobro.antes_de_cambiar_pago_validado",
 		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
 		"on_submit": "erpnext_dte_sv.constancia_renta.al_validar",
 		"on_cancel": [
@@ -158,6 +165,7 @@ scheduler_events = {
 		"erpnext_dte_sv.relacionados.avisar_sin_factura",
 		"erpnext_dte_sv.renta_configuracion.revisar_certificados",
 		"erpnext_dte_sv.renta_configuracion.revisar_lista_nueva",
+		"erpnext_dte_sv.renta_cobro.recordar",
 	],
 }
 

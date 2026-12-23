@@ -80,6 +80,7 @@
   "columna_renta",
   "cuenta_renta_retenida",
   "cuenta_renta_asumida",
+  "cuenta_renta_clientes",
   "seccion_firma",
   "firma_nombre",
   "firma_cargo",
@@ -697,6 +698,15 @@
    "description": "La cuenta de gasto de la renta que la empresa paga por un proveedor que cobra completo, por ejemplo «Renta asumida (no deducible)». Úsela solo para esto. Hace falta solo si marca «La empresa asume la renta» en un proveedor o en una compra."
   },
   {
+   "fieldname": "cuenta_renta_clientes",
+   "fieldtype": "Link",
+   "label": "Cuenta de renta retenida por clientes",
+   "options": "Account",
+   "permlevel": 1,
+   "depends_on": "calcular_renta",
+   "description": "La cuenta de activo con la renta que los clientes le retienen a la empresa: es un saldo a favor para su declaración anual. Hace falta para registrarla en los pagos recibidos."
+  },
+  {
    "fieldname": "seccion_firma",
    "fieldtype": "Section Break",
    "label": "Firma de las constancias de retención de renta",
@@ -1057,7 +1067,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-23 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

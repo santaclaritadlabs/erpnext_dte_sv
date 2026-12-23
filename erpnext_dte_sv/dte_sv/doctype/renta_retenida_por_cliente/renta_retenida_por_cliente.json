@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "field_order": [
+  "factura",
+  "base",
+  "tasa",
+  "monto",
+  "columna_constancia",
+  "numero_constancia",
+  "fecha_constancia",
+  "constancia"
+ ],
+ "fields": [
+  {
+   "fieldname": "factura",
+   "fieldtype": "Link",
+   "label": "Factura",
+   "options": "Sales Invoice",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "search_index": 1
+  },
+  {
+   "fieldname": "base",
+   "fieldtype": "Currency",
+   "label": "Base",
+   "options": "Company:company:default_currency",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Lo que el cliente pagó sin IVA."
+  },
+  {
+   "fieldname": "tasa",
+   "fieldtype": "Percent",
+   "label": "Tasa",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "monto",
+   "fieldtype": "Currency",
+   "label": "Renta retenida",
+   "options": "Company:company:default_currency",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Vacío: la base por la tasa."
+  },
+  {
+   "fieldname": "columna_constancia",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "numero_constancia",
+   "fieldtype": "Data",
+   "label": "Número de la constancia",
+   "allow_on_submit": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "fecha_constancia",
+   "fieldtype": "Date",
+   "label": "Fecha de la constancia",
+   "allow_on_submit": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "constancia",
+   "fieldtype": "Attach",
+   "label": "Constancia",
+   "allow_on_submit": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "La que entrega el cliente (Código Tributario, art. 145). Se puede adjuntar después de validar el pago."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-23 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Renta retenida por cliente",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
