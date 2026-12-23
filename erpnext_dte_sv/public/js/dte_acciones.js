@@ -67,8 +67,12 @@ erpnext_dte_sv.botones_del_documento = async function (frm) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}
-	// Una entrega corregida tiene dos notas: los botones de cada una van en su grupo.
-	todos.forEach((d, i) => (d.otra_del_tipo = todos.findIndex((o) => o.sigla === d.sigla) !== i));
+	// Una entrega corregida tiene dos notas: los botones de cada una van en su grupo y su franja dice cuál es.
+	todos.forEach((d, i) => {
+		d.otra_del_tipo = todos.findIndex((o) => o.sigla === d.sigla) !== i;
+		d.titulo = todos.filter((o) => o.sigla === d.sigla).length > 1
+			? `${d.tipo} ${d.numero_control || d.name} (${d.estado.toLowerCase()})` : d.tipo;
+	});
 	todos.forEach((d) => dte_botones_de(frm, d, varios));
 };
 
@@ -84,7 +88,7 @@ function dte_botones_de(frm, d, varios) {
 	erpnext_dte_sv.botones_del_dte(frm, { nombre: d.name, correo: d.correo_receptor, grupo,
 		acciones: (d.acciones || []).filter((a) => DTE_EN_EL_DOCUMENTO.includes(a)) });
 	erpnext_dte_sv.seccion_invalidacion(frm, { doctype: frm.doc.doctype, name: frm.doc.name, dte: d.name, grupo,
-		titulo: varios ? d.tipo : "" });
+		titulo: varios ? d.titulo : "" });
 }
 
 // Los DTE de un documento que da más de uno, el principal primero. Una sola columna: la tabla va en un tercio del formulario.
