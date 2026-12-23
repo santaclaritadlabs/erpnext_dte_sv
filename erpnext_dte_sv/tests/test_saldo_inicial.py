@@ -121,7 +121,15 @@ class TestSaldoInicialDeVenta(CasosDeSaldoInicial, PruebaFactura):
 
 	def setUp(self):
 		super().setUp()
-		frappe.db.set_value("Account", "Debtors - _TC", "account_currency", "USD")
+		# La herramienta usa la cuenta por cobrar de la empresa, que ERPNext trae en INR; las demás pruebas cuentan con eso.
+		self.addCleanup(
+			self.moneda_por_cobrar, frappe.db.get_value("Account", "Debtors - _TC", "account_currency")
+		)
+		self.moneda_por_cobrar("USD")
+
+	def moneda_por_cobrar(self, moneda):
+		frappe.db.set_value("Account", "Debtors - _TC", "account_currency", moneda)
+		frappe.db.commit()
 		frappe.clear_cache(doctype="Account")
 
 	def saldo(self, cuenta=None, **valores):
