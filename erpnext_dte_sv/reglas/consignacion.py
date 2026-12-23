@@ -14,7 +14,7 @@ def error(v):
 	factura no puede llevar esa operación), codigo, actualiza_inventario y lineas: [(artículo, almacén, si lleva inventario)]."""
 	if not v["almacenes"]:
 		return NO_SE_OFRECE
-	if not CODIGO_DE_GENERACION.fullmatch(v["codigo"] or ""):
+	if not CODIGO_DE_GENERACION.fullmatch(str(v["codigo"])):
 		return CODIGO
 	if not v["actualiza_inventario"]:
 		return SIN_INVENTARIO
