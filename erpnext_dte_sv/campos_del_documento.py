@@ -273,11 +273,17 @@ ES_SALDO_INICIAL = f"doc.dte_situacion=='{SALDO_INICIAL}'"
 def _sin_dte_si_es_saldo_inicial(campos):
 	"""Un saldo inicial no los pide: la sección solo dice por qué no emite."""
 	return [
-		{**c, "depends_on": f"{c.get('depends_on') or 'eval:true'} && !({ES_SALDO_INICIAL})"}
+		{**c, "depends_on": f"eval:({_condicion(c)}) && !({ES_SALDO_INICIAL})"}
 		if c["fieldtype"] == "Link"
 		else c
 		for c in campos
 	]
+
+
+def _condicion(campo):
+	"""El depends_on de un campo como expresión: Frappe acepta «eval:…» o solo el nombre de otro campo."""
+	depende = campo.get("depends_on") or "eval:true"
+	return depende[len("eval:") :] if depende.startswith("eval:") else f"doc.{depende}"
 
 
 def _sin_dte_si_es_liquidada(campos):
