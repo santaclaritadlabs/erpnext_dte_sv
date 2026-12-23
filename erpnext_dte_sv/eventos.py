@@ -400,6 +400,10 @@ def _preparar_compra(doc):
 	retención se pone o se quita aunque la compra ya no dé un DTE."""
 	if doc.dte_tipo_dte and doc.dte_tipo_dte not in datos.habilitados(doc):
 		doc.dte_tipo_dte = None
+	if datos.emisor_activo(doc.company):
+		retencion.descontar_renta_del_pago(
+			doc
+		)  # antes de la fila de IVA, que parte de una compra pagada completa
 	if retencion.lleva_retencion(doc):
 		doc.bill_no = cre.numero(doc.bill_no)
 		retencion.poner_filas(doc)

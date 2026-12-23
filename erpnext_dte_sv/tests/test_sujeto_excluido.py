@@ -21,6 +21,7 @@ from erpnext_dte_sv.tests.utils import (
 	mensaje,
 )
 
+PAGADA = {"is_paid": 1, "mode_of_payment": "Cash", "cash_bank_account": "Cash - _TC"}
 CREDITO = {
 	"is_paid": 0,
 	"paid_amount": 0,
@@ -277,6 +278,65 @@ class TestRentaRetenida(PruebaRetornoDeCompra):
 		resumen = self.json(self.validar(self.servicio()))
 		self.assertEqual((resumen["reteRenta"], resumen["totalPagar"]), (30, 270))
 		self.assertEqual((resumen["condicionOperacion"], resumen["pagos"][0]["periodo"]), (2, 30))
+
+	def test_pagada_con_renta(self):
+		"""ERPNext llena la cantidad pagada con USD 300.00 antes de restar la renta de 30.00: se pagan 270.00."""
+		for pagado, queda, condicion in ((0, 270, 1), (300, 270, 1), (270, 270, 1), (100, 100, 3)):
+			with self.subTest(pagado=pagado):
+				pi = self.validar(self.servicio(**PAGADA, paid_amount=pagado, base_paid_amount=pagado))
+				self.assertEqual(
+					(pi.paid_amount, pi.base_paid_amount, pi.outstanding_amount), (queda, queda, 270 - queda)
+				)
+				resumen = self.json(pi)
+				self.assertEqual((resumen["totalPagar"], resumen["condicionOperacion"]), (270, condicion))
+				self.assertEqual(resumen["pagos"][0]["montoPago"], queda)
+
+	def test_pagada_con_renta_en_un_solo_paso(self):
+		pi = self.servicio(**PAGADA, dte_condicion_operacion="1")
+		pi.submit()
+		self.assertEqual((pi.paid_amount, pi.outstanding_amount), (270, 0))
+		del_efectivo = {"voucher_no": pi.name, "account": "Cash - _TC", "is_cancelled": 0}
+		self.assertEqual(frappe.db.get_value("GL Entry", del_efectivo, "credit"), 270)
+
+	def test_pagada_con_renta_y_total_redondeado(self):
+		"""ERPNext redondea los dólares al centavo, también con «Total redondeado» activo."""
+		pi = self.validar(self.servicio(**PAGADA, paid_amount=0, disable_rounded_total=0))
+		self.assertEqual((pi.rounded_total, pi.paid_amount, pi.outstanding_amount), (270, 270, 0))
+
+	def test_pagada_con_renta_sin_dte_de_la_empresa(self):
+		"""El DTE lo emite el proveedor: la renta se resta igual del pago."""
+		self.proveedor.db_set("dte_sujeto_excluido", 0)
+		frappe.clear_document_cache("Supplier", self.proveedor.name)
+		pi = self.validar(self.servicio(**PAGADA))
+		self.assertEqual((pi.dte, pi.paid_amount, pi.outstanding_amount), (None, 270, 0))
+
+	def test_alquiler_pagado_con_renta_e_iva_retenido(self):
+		"""De USD 500.00 se retienen 50.00 de renta y 65.00 de IVA: se pagan 385.00."""
+		self.habilitar("07")
+		self.proveedor.reload()
+		self.proveedor.update({"dte_actividad_economica": "46900"}).save()
+		otra = {"root_type": "Liability", "account_type": "", "name": ["!=", self.cuenta]}
+		cuenta = frappe.db.get_value("Account", {"company": EMPRESA, "is_group": 0, **otra})
+		frappe.db.set_value("Account", cuenta, "account_currency", "USD")
+		frappe.db.set_value(
+			"Emisor DTE",
+			EMPRESA,
+			{"mediano_contribuyente": 1, "cuenta_iva_retenido_no_inscritos": cuenta},
+		)
+		frappe.db.set_value("Item", "_Test Item", "dte_retencion_no_inscritos", 1)
+		frappe.clear_document_cache("Item", "_Test Item")
+		self.addCleanup(frappe.clear_document_cache, "Item", "_Test Item")
+		self.addCleanup(frappe.db.set_value, "Item", "_Test Item", "dte_retencion_no_inscritos", 0)
+		for un_paso in (False, True):
+			with self.subTest(un_paso=un_paso):
+				pi = self.servicio(**PAGADA, dte_condicion_operacion="1")
+				pi.items[0].rate = 5
+				if un_paso:
+					pi.submit()
+				else:
+					pi = self.validar(pi)
+				self.assertEqual(sorted(t.tax_amount for t in pi.taxes), [50, 65])
+				self.assertEqual((pi.grand_total, pi.paid_amount, pi.outstanding_amount), (385, 385, 0))
 
 	def test_con_anticipo(self):
 		"""De 300.00, un anticipo de 100.00 que ya retuvo 10.00: la renta de la operación es 30.00 y el pago, de 90.00."""
