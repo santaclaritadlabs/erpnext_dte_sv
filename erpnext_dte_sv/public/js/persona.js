@@ -30,8 +30,8 @@ erpnext_dte_sv.proponer_en_la_persona = async function (frm) {
 	// Cada campo que cambia vuelve a pasar por aquí, con las demás propuestas y la advertencia al día.
 	if (Object.keys(cambios).length) return frm.set_value(cambios);
 	const ayuda = frm.doctype === "Supplier"
-		? __("El número va en el campo de identificación fiscal (Tax ID) del proveedor.")
-		: __("El número va en el campo de identificación fiscal (Tax ID) del cliente.");
+		? __("El número va en el campo de identificación fiscal («ID Fiscal») del proveedor.")
+		: __("El número va en el campo de identificación fiscal («ID Fiscal») del cliente.");
 	frm.set_df_property(documento, "description",
 		r.advertencia ? `<span class="text-warning">${r.advertencia}</span>` : ayuda);
 };

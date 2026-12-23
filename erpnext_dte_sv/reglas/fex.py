@@ -189,7 +189,7 @@ EN_EL_CLIENTE = "el cliente, sección Facturación electrónica (MH)"
 EN_SU_DIRECCION = "su dirección de facturación"
 DATOS_DEL_CLIENTE = (
 	("tipoDocumento", "su tipo de documento de identificación", "Llénalo", EN_EL_CLIENTE),
-	("numDocumento", "su número de documento (Tax ID)", "Llénalo", "el cliente"),
+	("numDocumento", "su número de documento («ID Fiscal»)", "Llénalo", "el cliente"),
 	("tipoPersona", "su tipo de persona (Customer Type)", "Llénalo", "el cliente"),
 	("descActividad", "la actividad del cliente", "Llénala", EN_EL_CLIENTE),
 	("codPais", "su país", "Llénalo", EN_SU_DIRECCION),

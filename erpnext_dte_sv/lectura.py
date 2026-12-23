@@ -350,7 +350,7 @@ def cobros(inv):
 	if inv.get("is_paid") and D(inv.paid_amount):
 		if not inv.mode_of_payment:
 			falta(
-				"La compra está marcada como pagada («Is Paid») y no tiene modo de pago. Elígelo en la compra."
+				"La compra está marcada como pagada («Está pagado») y no tiene modo de pago. Elígelo en la compra."
 			)
 		resultado.append(
 			(_forma_de_pago(inv.mode_of_payment), D(inv.paid_amount) * D(inv.conversion_rate or 1), None)

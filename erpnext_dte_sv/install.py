@@ -118,7 +118,7 @@ def _identificacion(quien):
 			"dte_tipo_documento_identificacion",
 			"Tipo de documento de identificación",
 			"Tipo de documento de identificacion MH",
-			description=f"El número va en el campo de identificación fiscal (Tax ID) del {quien}.",
+			description=f"El número va en el campo de identificación fiscal («ID Fiscal») del {quien}.",
 		),
 		NRC,
 		_link(
@@ -602,7 +602,7 @@ def campos_de_la_compra():
 				"insert_after": "supplier_invoice_details",
 				"no_copy": 1,
 				"depends_on": "eval:(doc.__dte_pide_documento && !doc.is_return) || doc.dte_documento_proveedor",
-				"description": "El documento que le dio el proveedor. Pega en «Supplier Invoice No» su código de generación (o su "
+				"description": "El documento que le dio el proveedor. Pega en «Factura de proveedor No.» su código de generación (o su "
 				"número, si es de papel).",
 			}
 		]

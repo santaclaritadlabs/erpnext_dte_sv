@@ -103,7 +103,7 @@ def error_donante(cliente, datos):
 		for campo, nombre in (
 			("nombre", "su nombre"),
 			("tipoDocumento", "su tipo de documento de identificación"),
-			("numDocumento", "su número de documento (Tax ID)"),
+			("numDocumento", "su número de documento («ID Fiscal»)"),
 		)
 		if not datos[campo]
 	]

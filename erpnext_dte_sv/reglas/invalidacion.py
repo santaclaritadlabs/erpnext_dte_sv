@@ -400,28 +400,28 @@ PASOS = (
 	(
 		("not authorized to add or update entries before", "No tiene permisos para agregar o actualizar"),
 		"pide la invalidación una persona con el rol permitido para asientos congelados, o el contador mueve la "
-		"fecha de congelamiento de la empresa («Accounts Frozen Till Date»)",
+		"fecha de congelamiento de la empresa («Cuentas congeladas hasta la fecha»)",
 		"el contador cancela la factura con el rol permitido para asientos congelados, o mueve la fecha de "
-		"congelamiento de la empresa («Accounts Frozen Till Date»)",
+		"congelamiento de la empresa («Cuentas congeladas hasta la fecha»)",
 	),
 	(
 		("closed Accounting Period", "período contable cerrado"),
-		"el contador reabre el período contable o quita Sales Invoice de sus documentos cerrados",
-		"el contador reabre el período contable o quita Sales Invoice de sus documentos cerrados",
+		"el contador reabre el período contable o quita «Factura de Venta» de sus «Documentos Cerrados»",
+		"el contador reabre el período contable o quita «Factura de Venta» de sus «Documentos Cerrados»",
 	),
 	(
 		("Books have been closed", "libros estarán cerrados"),
-		"el contador resuelve el cierre del ejercicio (Period Closing Voucher); con «Enable Immutable Ledger» "
-		"activado en Accounts Settings, ERPNext sí cancela la factura",
-		"el contador resuelve el cierre del ejercicio (Period Closing Voucher); con «Enable Immutable Ledger» "
-		"activado en Accounts Settings, ERPNext sí cancela la factura",
+		"el contador resuelve el cierre del ejercicio («Cierre de período»); con «Habilitar Libro Mayor inmutable» "
+		"activado en «Configuración de cuentas», ERPNext sí cancela la factura",
+		"el contador resuelve el cierre del ejercicio («Cierre de período»); con «Habilitar Libro Mayor inmutable» "
+		"activado en «Configuración de cuentas», ERPNext sí cancela la factura",
 	),
 	(
 		("Stock transactions before", "operaciones de inventario antes de"),
-		"pide la invalidación una persona con el rol autorizado de Stock Settings, o el contador o el encargado de "
-		"inventario mueve la fecha «Stock Frozen Upto»",
-		"el contador o el encargado de inventario cancela la factura con el rol autorizado de Stock Settings, o "
-		"mueve la fecha «Stock Frozen Upto»",
+		"pide la invalidación una persona con el rol autorizado de «Configuración de inventarios», o el contador o el encargado de "
+		"inventario mueve la fecha «Stock congelado hasta»",
+		"el contador o el encargado de inventario cancela la factura con el rol autorizado de «Configuración de inventarios», o "
+		"mueve la fecha «Stock congelado hasta»",
 	),
 )
 
@@ -512,7 +512,7 @@ def pago_sin_asignar(factura, reemplazo, monto):
 	return (
 		f"Al cancelar la factura {factura}, ERPNext desenlazó sus pagos por ${monto:,.2f}, que quedan como anticipo sin "
 		f"asignar. Una persona con permisos de contabilidad los asigna a la factura de reemplazo {reemplazo} con "
-		"«Payment Reconciliation». El conector no mueve pagos."
+		"«Conciliación de pagos». El conector no mueve pagos."
 	)
 
 

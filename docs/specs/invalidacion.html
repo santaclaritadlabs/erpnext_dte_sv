@@ -209,7 +209,7 @@ flowchart TB
 <p><strong>El orden, guiado por el conector.</strong> La persona empieza siempre por la factura equivocada, A, y el conector la lleva por los pasos en el orden que exige el MH:</p>
 <ol>
 <li>En A pulsa «Invalidar DTE» y, en el cuadro, elige el motivo. Con «2 · Rescindir la operación» (la venta se deshizo por completo) no hay factura de reemplazo: la invalidación sale en cuanto se confirma.</li>
-<li>Con motivo 1 o 3 elige «Crear la factura de reemplazo» y confirma. El conector guarda la solicitud de invalidación de A (con su fecha y hora, D1) en espera, «Esperando la factura de reemplazo», crea una factura nueva en borrador copiada de A, con fecha de hoy y el campo «Reemplaza a» = A, y la abre.</li>
+<li>Con motivo 1 o 3 elige «Crear la factura de reemplazo» y confirma. El conector guarda la solicitud de invalidación de A (con su fecha y hora, D1) en espera, «Esperando la factura de reemplazo», crea una factura nueva en borrador copiada de A, con fecha de hoy y el campo «Reemplaza a» = A, y la abre. El borrador conserva el establecimiento y el punto de venta de A. Si ese punto de venta ya no está activo o no emite ese tipo de DTE, el conector propone uno como en una factura nueva.</li>
 <li>La persona corrige en B lo que estaba mal (el nombre, el precio, la cantidad o el producto) y la valida. El DTE de B se transmite como cualquier factura y el MH lo sella.</li>
 <li>Con el sello de B, el conector transmite sola la invalidación de A, con B como reemplazo. Con el sello de la invalidación, el DTE de A pasa a Invalidado y la factura A se cancela en ERPNext (D2).</li>
 </ol>

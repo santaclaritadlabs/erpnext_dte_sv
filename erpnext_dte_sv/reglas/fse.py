@@ -109,7 +109,7 @@ SIN_CUENTA_DE_RENTA = (
 DATOS_DEL_PROVEEDOR = (
 	("nombre", "su nombre", "el proveedor"),
 	("tipoDocumento", "su tipo de documento de identificación", "el proveedor"),
-	("numDocumento", "su número de documento (Tax ID)", "el proveedor"),
+	("numDocumento", "su número de documento («ID Fiscal»)", "el proveedor"),
 	("direccion", "el distrito de su dirección", "la dirección del proveedor"),
 )
 

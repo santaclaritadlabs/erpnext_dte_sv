@@ -79,12 +79,23 @@ def _completar_factura(original, b):
 		for campo in ("bill_no", "bill_date", "dte_documento_proveedor"):
 			b.set(campo, original.get(campo))
 	copiar_datos_del_dte(original, b)
+	if not turnos.es_de_caja(original) and _emite_ese_tipo(original):
+		b.dte_establecimiento, b.dte_punto_venta = original.dte_establecimiento, original.dte_punto_venta
 	b.set(ENTREGA_PENDIENTE, int(_movio_inventario(original)))
 	for fila, copia in zip(original.items, b.items, strict=True):
 		for campo, guardado in ENLACES.items():
 			copia.set(guardado, fila.get(campo) or fila.get(guardado))
 		if original.doctype == PI:  # ERPNext pide el lote o la serie en cada venta de caja
 			copiar_lotes_y_series(fila, copia)
+
+
+def _emite_ese_tipo(original):
+	"""Si el punto de venta de la factura original sigue activo y emite su tipo de DTE."""
+	pdv = original.dte_punto_venta
+	tipos = datos.tipos_del_punto_de_venta(pdv)
+	return pdv in datos.puntos_de_venta_activos(original.company) and (
+		not tipos or original.dte_tipo_dte in tipos
+	)
 
 
 def _movio_inventario(factura):

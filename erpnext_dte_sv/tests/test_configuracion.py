@@ -117,7 +117,9 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		frappe.db.set_single_value("POS Settings", "invoice_type", PI)
 		grupo = dict(dict(impresion.valores(EMPRESA))["Documento de origen"])
 		self.assertEqual(grupo["01 · facturas"], "factura de venta, factura de punto de venta")
-		self.assertEqual(grupo["Ventas de caja de este sitio (POS Settings)"], "factura de punto de venta")
+		self.assertEqual(
+			grupo["Ventas de caja de este sitio (Configuración de PdV)"], "factura de punto de venta"
+		)
 
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique

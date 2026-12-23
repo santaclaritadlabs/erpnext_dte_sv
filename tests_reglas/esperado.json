@@ -824,7 +824,7 @@
    "tipo": "01 · Factura",
    "url": "https://admin.factura.gob.sv/consultaPublica?ambiente=00&codGen=8B51B3B1-F731-465F-B301-1F5709EA7495&fechaEmi=2026-12-18"
   },
-  "pago_sin_asignar": "Al cancelar la factura SINV-1, ERPNext desenlazó sus pagos por $1,234.50, que quedan como anticipo sin asignar. Una persona con permisos de contabilidad los asigna a la factura de reemplazo SINV-2 con «Payment Reconciliation». El conector no mueve pagos.",
+  "pago_sin_asignar": "Al cancelar la factura SINV-1, ERPNext desenlazó sus pagos por $1,234.50, que quedan como anticipo sin asignar. Una persona con permisos de contabilidad los asigna a la factura de reemplazo SINV-2 con «Conciliación de pagos». El conector no mueve pagos.",
   "periodo": "diciembre de 2026",
   "por_que_no": [
    "DTE-INV-01: Para invalidar necesitas el rol Administrador DTE o System Manager.",
