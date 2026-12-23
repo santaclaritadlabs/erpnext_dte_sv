@@ -196,10 +196,20 @@ def ajustar_totales(cuerpo, resumen, d):
 	hasta = min(hasta, queda_iva)
 	iva = _entre(desde, r(meta_iva + (total - meta - meta_iva) / 2), hasta)
 	_repartir(min(total - iva, quedan), cuerpo, resumen)
-	resumen["subTotalVentas"] = _ventas(resumen)
 	if tributos:
-		tributos[0]["valor"] = _entre(desde, total - resumen["subTotalVentas"], hasta)
+		# Si el IVA no cuadra con el total gravado del resumen, ese centavo pasa de las ventas al IVA, o al revés, sin cambiar
+		# el total.
+		iva = _iva_que_cuadra(resumen, total, queda_iva)
+		_repartir(min(total - iva, quedan), cuerpo, resumen)
+		tributos[0]["valor"] = _iva_que_cuadra(resumen, total, queda_iva)
+	resumen["subTotalVentas"] = _ventas(resumen)
 	resumen["montoTotalOperacion"] = resumen["subTotalVentas"] + _tributos([resumen])
+
+
+def _iva_que_cuadra(resumen, total, queda_iva):
+	"""Lo que falta para el total, a no más de un centavo del 13 % del total gravado del resumen: así lo compara el MH."""
+	desde, hasta = _holgura(resumen["totalGravada"] * IVA)
+	return _entre(desde, total - _ventas(resumen), min(hasta, queda_iva))
 
 
 def _metas(original, todas, resumenes):
