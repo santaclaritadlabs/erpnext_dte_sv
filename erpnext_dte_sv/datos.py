@@ -367,7 +367,8 @@ def es_venta(doc):
 
 def condicion(doc):
 	return factura.condicion(
-		es_devolucion=doc.get("is_return"),
+		es_devolucion=doc.get("is_return")
+		and doc.doctype != configuracion.TRANSFERENCIA,  # la suya no quita la nota
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
