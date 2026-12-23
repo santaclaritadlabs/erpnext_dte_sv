@@ -93,7 +93,10 @@ def corregir(nombre, solicitud):
 	if not previa and _contenido(nota.flags.dte_documento_validado) == _contenido(
 		frappe.db.get_value(DT, nombre, "documento_validado")
 	):
-		datos.error(reglas.SIN_CAMBIOS)
+		if not devolucion:
+			datos.error(reglas.SIN_CAMBIOS)
+		# Alguien canceló la devolución de una corrección: con esta, la entrega y su nota vuelven a decir lo mismo.
+		return {"avisos": _avisos(entrega, lineas), "sin_nota": reglas.DEVOLUCION_REPUESTA}
 	nueva = _emitir(nota, previa and frappe.db.get_value(DT, previa, "dte_reemplazo"))
 	if previa:
 		invalidacion.cambiar_solicitud(previa, s, dte_reemplazo=nueva, motivo_espera=None)

@@ -3,6 +3,7 @@
 from erpnext_dte_sv.reglas import estados, factura
 
 NRE_10 = "DTE-NRE-10"
+DEVOLUCION_REPUESTA = "La nota vigente ya dice estas cantidades: solo se hizo la devolución por la diferencia y no sale otra nota."
 SOLO_ENTREGAS = "«Corregir NRE» es solo para la nota de remisión con sello de una nota de entrega."
 SIN_CAMBIOS = (
 	f"{NRE_10}: La nota corregida quedaría igual a la que tiene sello. Cambia una cantidad, el transporte, el título o la dirección, o "
@@ -109,5 +110,6 @@ def que_hacer_si_se_descarta(entrega, anterior, nueva, *, dos_notas):
 def msg_devolucion_cancelada(entrega):
 	return (
 		f"La nota de remisión de la entrega {entrega} se corrigió con las cantidades que descuenta esta devolución. Sin ella, la entrega "
-		"y su nota ya no dicen lo mismo."
+		"y su nota ya no dicen lo mismo. Usa «Corregir NRE» en la entrega: con las cantidades de la nota se repone la devolución, y con "
+		"otras sale una nota nueva."
 	)

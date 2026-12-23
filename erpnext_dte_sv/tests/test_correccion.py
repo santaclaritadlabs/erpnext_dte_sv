@@ -102,6 +102,28 @@ class TestCorregirNRE(PruebaRemision):
 		self.assertEqual(self.estado(self.enviar()), "Procesado")
 		self.assertEqual(self.json_de(self.dn)["cuerpoDocumento"][0]["cantidad"], 37)
 
+	def test_cancelan_la_devolucion_de_la_correccion(self):
+		"""La entrega vuelve a 40 y la nota sigue en 38: «Corregir NRE» las iguala, con 38 o con lo que de verdad salió."""
+		self.corregir(38)
+		self.a = c = self.enviar()
+		self._cancelar_devolucion()
+		self.corregir(38)
+		self.assertEqual(self.facturable(), 38)
+		self.assertFalse(frappe.db.exists("DTE", {"dte_invalidado": c}))
+		self._cancelar_devolucion()
+		self.corregir()
+		nueva = self.enviar()
+		self.assertEqual((self.dn.dte, self.estado(c)), (nueva, "Invalidado"))
+		self.assertEqual(self.json_de(self.dn)["cuerpoDocumento"][0]["cantidad"], 40)
+
+	def facturable(self):
+		return make_sales_invoice(self.dn.name).items[0].qty
+
+	def _cancelar_devolucion(self):
+		frappe.get_doc(DN, {"return_against": self.dn.name, "docstatus": 1}).cancel()
+		frappe.db.commit()
+		self.assertEqual(self.facturable(), 40)
+
 	def test_solo_la_placa_y_la_direccion(self):
 		casa = direccion(
 			address_title="Obra",

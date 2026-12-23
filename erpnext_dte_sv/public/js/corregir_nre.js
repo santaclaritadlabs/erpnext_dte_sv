@@ -37,10 +37,10 @@ erpnext_dte_sv.cuadro_corregir_nre = async function (frm, nombre) {
 		primary_action(valores) {
 			const solicitud = { ...valores, lineas: valores.lineas.map((l) => ({ fila: l.fila, ahora: flt(l.ahora) })) };
 			for (const campo of ["transporter", "vehicle_no", "driver_name"]) solicitud[campo] = valores[campo] || ""; // el que se borró
-			frappe.xcall("erpnext_dte_sv.correccion.corregir", { nombre, solicitud }).then(({ avisos }) => {
+			frappe.xcall("erpnext_dte_sv.correccion.corregir", { nombre, solicitud }).then(({ avisos, sin_nota }) => {
 				cuadro.hide();
 				frm.reload_doc();
-				if (!avisos.length) return frappe.show_alert({ message: __("Nota corregida en cola"), indicator: "green" });
+				if (!avisos.length) return frappe.show_alert({ message: sin_nota || __("Nota corregida en cola"), indicator: "green" });
 				frappe.msgprint({ title: __("Revisa la factura"), indicator: "orange", message: avisos.map((a) =>
 					`<p>${inv_esc(a.texto)} <a href="${frappe.utils.get_form_link("Sales Invoice", a.factura)}">${inv_esc(a.factura)}</a></p>`).join("") });
 			});

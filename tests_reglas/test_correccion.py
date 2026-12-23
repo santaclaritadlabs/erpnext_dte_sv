@@ -47,7 +47,11 @@ def test_textos():
 	)
 	assert rcn.msg_devolucion_cancelada("MAT-DN-1") == (
 		"La nota de remisión de la entrega MAT-DN-1 se corrigió con las cantidades que descuenta esta devolución. Sin ella, la entrega "
-		"y su nota ya no dicen lo mismo."
+		"y su nota ya no dicen lo mismo. Usa «Corregir NRE» en la entrega: con las cantidades de la nota se repone la devolución, y con "
+		"otras sale una nota nueva."
+	)
+	assert rcn.DEVOLUCION_REPUESTA == (
+		"La nota vigente ya dice estas cantidades: solo se hizo la devolución por la diferencia y no sale otra nota."
 	)
 	assert rcn.msg_fuera_de_tolerancia(datetime.datetime(2026, 12, 24, 9, 30), "MAT-DN-1") == (
 		"DTE-FECHA-02: La nota de remisión corregida de la entrega MAT-DN-1 es del 24/12/2026 09:30 y ya no se puede transmitir con "
