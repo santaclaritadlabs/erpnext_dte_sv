@@ -91,6 +91,41 @@ def test_sujeta_y_aplica():
 	assert fa.aplica(False, ["01"]) is False
 
 
+def test_saldo_inicial():
+	assert fa.es_saldo_inicial("Yes", en_caja=False, ajusta_otra=0) is True
+	for apertura in ("No", None):
+		assert not fa.es_saldo_inicial(apertura, en_caja=False, ajusta_otra=0)
+	assert not fa.es_saldo_inicial("Yes", en_caja=True, ajusta_otra=0)
+	assert not fa.es_saldo_inicial("Yes", en_caja=False, ajusta_otra=1)
+	assert fa.SALDO_INICIAL == "Sin DTE: saldo inicial"
+
+
+def test_un_saldo_inicial_solo_usa_la_cuenta_temporal():
+	assert fa.error_saldo_inicial(["Temporary", "Temporary"], mueve_inventario=0, con_impuestos=False) is None
+	for tipos, linea in ((["Temporary", "Income Account"], 2), ([None], 1)):
+		assert fa.error_saldo_inicial(tipos, mueve_inventario=0, con_impuestos=False) == (
+			"DTE-SALDO-01: Una factura de saldo inicial no emite DTE: solo carga lo que quedó por cobrar o por pagar de un documento "
+			f"que ya se entregó. La línea {linea} no usa la cuenta temporal de apertura. Elige una cuenta de tipo «Temporal», por "
+			"ejemplo «Apertura temporal». Si es una operación nueva, regístrala en una factura que no sea de apertura."
+		)
+	assert fa.error_saldo_inicial(["Temporary"], mueve_inventario=1, con_impuestos=False) == (
+		"DTE-SALDO-01: Una factura de saldo inicial no emite DTE y no puede mover inventario. Quita «Actualizar el Inventario»; las "
+		"existencias iniciales se cargan con una reconciliación de inventarios."
+	)
+	assert fa.error_saldo_inicial(["Temporary"], mueve_inventario=0, con_impuestos=True) == (
+		"DTE-SALDO-01: Una factura de saldo inicial no lleva impuestos ni cargos: el saldo ya los incluye, y el IVA se declaró con el "
+		"documento original. Borra las filas de la tabla de impuestos y pon en la línea el total que quedó por cobrar o por pagar."
+	)
+	assert fa.SALDO_SIN_ROL == (
+		"DTE-SALDO-01: Una factura de saldo inicial no emite DTE, y por eso solo la valida quien lleva la contabilidad o la "
+		"facturación electrónica. Pide que la valide un usuario con el rol Accounts Manager, Administrador DTE o System Manager."
+	)
+	assert fa.SALDO_YA_VALIDADO == (
+		"DTE-SALDO-01: «Es una entrada de apertura» decide si la factura emite DTE y no se cambia después de validarla. Si está mal, "
+		"cancela la factura y crea otra."
+	)
+
+
 def test_inactivo():
 	assert (
 		fa.error_inactivo("El punto de venta", "P001", 0)

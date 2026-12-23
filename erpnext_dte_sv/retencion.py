@@ -79,6 +79,14 @@ def poner_filas(inv):
 		_volver_a_llenar_el_pago(inv)
 
 
+def quitar_filas(inv):
+	"""Las que quedaron en un borrador que pasó a ser un saldo inicial: ese saldo ya las tiene restadas."""
+	if filas := [t for t in inv.taxes if _es_del_conector(t)]:
+		for t in filas:
+			inv.remove(t)
+		inv.calculate_taxes_and_totals()
+
+
 def descontar_renta_del_pago(inv):
 	"""ERPNext llena la cantidad pagada con el total de la compra y después le resta la renta: la compra queda pagada de más
 	y no se puede validar. Una cantidad distinta de ese total la escribió una persona y no se toca."""
@@ -109,7 +117,7 @@ def lleva_retencion(compra):
 	"""Si el conector decide la fila de retención de la compra o de la devolución."""
 	if compra.get("is_return"):
 		return datos.emisor_activo(compra.company) and bool(datos.retencion_original(compra))
-	return datos.empresa_retiene(compra.company)
+	return datos.empresa_retiene(compra.company) and not datos.es_saldo_inicial(compra)
 
 
 def _montos_de_la_compra(inv):

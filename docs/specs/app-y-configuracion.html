@@ -336,6 +336,16 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><strong>Antes de asignar el número de control</strong>, en el trabajo en segundo plano: el vínculo con el registro de consolidación de ERPNext (POS Invoice Merge Log), que ERPNext escribe después de validar la consolidada. Si existe, el registro DTE se descarta sin número. Esta segunda revisión la construye la parte que asigna el número.</li>
 </ul>
 
+<h4 id="saldo-inicial">Factura de saldo inicial</h4>
+<p>Al empezar a usar ERPNext, la empresa carga lo que le deben sus clientes y lo que debe a sus proveedores con facturas marcadas «Es una entrada de apertura» (<code>is_opening</code>). Las crea con la herramienta de facturas de apertura de ERPNext o por importación. La factura de compra también se crea a mano; en la de venta, ERPNext no muestra ese campo en el formulario. Su documento ya se entregó antes, así que no emiten DTE. Ejemplo: el 23/12/2026 se carga una factura del 15/10/2026 con $113.00 por cobrar; queda en ERPNext con su fecha y su saldo, y no se envía nada al MH.</p>
+<ul>
+<li><strong>Qué documentos.</strong> La factura de venta y la factura de compra. No cuentan como saldo inicial, aunque lleven la marca, una venta de caja, una devolución ni una nota de débito: siguen sus propias reglas.</li>
+<li><strong>Qué deja de hacer el conector.</strong> No pide los cuatro campos, no revisa la fecha (DTE-FECHA-01) ni los datos del DTE, y no agrega las filas de retención o percepción de IVA, que cambiarían el saldo.</li>
+<li><strong>Qué muestra y guarda.</strong> El campo «Situación» (<code>dte_situacion</code>) y el título de la sección del MH dicen «Sin DTE: saldo inicial».</li>
+<li><strong>Para que una operación nueva no quede sin DTE</strong> (DTE-SALDO-01), al validar: todas las líneas usan una cuenta de tipo «Temporal» (la de apertura), la factura no mueve inventario y no tiene filas de impuestos, porque el saldo ya los incluye y el IVA se declaró con el documento original. Solo la valida un usuario con el rol Accounts Manager, Administrador DTE o System Manager: cargar saldos es una tarea de contabilidad que se hace una vez. La herramienta de facturas de apertura la usa un System Manager. ERPNext por su cuenta solo rechaza las cuentas de ingresos y gastos. Después de validar, la marca no se cambia y la cuenta de una línea sigue siendo temporal. Las mismas reglas valen por la API y la importación.</li>
+</ul>
+<p><strong>Límite.</strong> El conector no puede saber si el documento anterior existió. Si uno de esos usuarios registra una venta nueva con la cuenta temporal, evita el DTE, pero esa venta no aparece en los ingresos y deja un saldo en la cuenta temporal, que debe quedar en cero al terminar la carga. El contador revisa esa cuenta y las facturas con «Sin DTE: saldo inicial».</p>
+
 <h2 id="cambios-modelo">Cambios respecto al modelo de datos</h2>
 <p>Al detallar los campos aparecieron estos ajustes al <a href="../03-arquitectura/modelo-de-datos.html">modelo de datos</a>. La página del modelo ya se corrigió junto con esta especificación.</p>
 <table>

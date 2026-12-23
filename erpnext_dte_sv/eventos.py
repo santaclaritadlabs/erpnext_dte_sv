@@ -189,6 +189,7 @@ def valores_propuestos(
 	punto_de_venta=None,
 	is_pos=0,
 	documento=None,
+	is_opening=None,
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE. documento: el de una compra o una entrega, entero, porque lo que lleva dice si da un
@@ -205,6 +206,7 @@ def valores_propuestos(
 		is_consolidated=cint(is_consolidated),
 		return_against=return_against,
 		is_pos=cint(is_pos),
+		is_opening=is_opening,
 	)
 	retiene = datos.es_compra(doc) and bool(retencion.lleva_retencion(doc))
 	pide_documento = retiene and retencion.pide_documento(doc)
@@ -214,7 +216,7 @@ def valores_propuestos(
 		"en_consignacion": consignacion.almacenes(doc),
 	}
 	if not datos.aplica(doc):
-		return {"aplica": False, **siempre}
+		return {"aplica": False, "saldo_inicial": _es_saldo_sin_dte(doc) and factura.SALDO_INICIAL, **siempre}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
 	return {
@@ -449,6 +451,39 @@ def _preparar(doc):
 	elif datos.es_venta(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
 		consignacion.preparar(doc)
+	_preparar_saldo_inicial(doc)
+
+
+def _es_saldo_sin_dte(doc):
+	"""El saldo inicial de una empresa que emite DTE: en las demás, el conector no toca la factura."""
+	return datos.es_saldo_inicial(doc) and datos.emisor_activo(doc.company)
+
+
+def _preparar_saldo_inicial(doc):
+	"""El motivo por el que no emite queda en «Situación»; los datos del DTE y las filas de retención se quitan."""
+	if _es_saldo_sin_dte(doc):
+		doc.update(dict.fromkeys(campo for campo, _ in factura.CAMPOS))
+		doc.update({"dte_nota": None, "dte_situacion": factura.SALDO_INICIAL})
+		retencion.quitar_filas(doc)
+	elif doc.get("dte_situacion") == factura.SALDO_INICIAL:
+		doc.dte_situacion = None
+
+
+def _revisar_saldo_inicial(doc):
+	if not _es_saldo_sin_dte(doc):
+		return
+	cuenta = "expense_account" if datos.es_compra(doc) else "income_account"
+	tipos = [frappe.get_cached_value("Account", it.get(cuenta), "account_type") for it in doc.items]
+	datos.error(
+		factura.error_saldo_inicial(tipos, mueve_inventario=doc.update_stock, con_impuestos=bool(doc.taxes))
+	)
+
+
+def antes_de_cambiar_documento_validado(doc, method=None):
+	"""ERPNext deja cambiar en una compra validada la marca de apertura y la cuenta de cada línea."""
+	if not datos.es_entrega(doc) and doc.has_value_changed("is_opening") and datos.emisor_activo(doc.company):
+		datos.error(factura.SALDO_YA_VALIDADO)
+	_revisar_saldo_inicial(doc)
 
 
 def _poner_saldo(doc):
@@ -540,6 +575,9 @@ def antes_de_validar_documento(doc, method=None):
 	if datos.emite(doc.company, conf.REMISION) and (sin_lugar := traslados.error(doc)):
 		_detener_transferencia(doc, sin_lugar)
 	consignacion.revisar(doc)
+	if _es_saldo_sin_dte(doc) and not datos.VALIDAN_SALDOS & set(frappe.get_roles()):
+		datos.error(factura.SALDO_SIN_ROL)
+	_revisar_saldo_inicial(doc)
 	if not datos.sujeta(doc):
 		return
 	condicion = datos.condicion(doc)

@@ -11,6 +11,7 @@ from erpnext_dte_sv.reglas.formatos import solo_digitos
 ROL = "Administrador DTE"
 TECNICO = "System Manager"
 ROLES_DE_GESTION = (TECNICO, ROL)
+VALIDAN_SALDOS = {*ROLES_DE_GESTION, "Accounts Manager"}
 # Del DTE que ajusta una nota o un retorno.
 CAMPOS_DEL_ORIGINAL = [
 	"name",
@@ -372,6 +373,7 @@ def condicion(doc):
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
+		or es_saldo_inicial(doc)
 		or _venta_liquidada(doc)
 		or _entrega_interna(doc)
 		or (doc.doctype == configuracion.TRANSFERENCIA and not traslados.envio(doc))
@@ -395,6 +397,15 @@ def _entrega_interna(doc):
 		and bool(doc.get("customer"))
 		and frappe.db.get_value("Customer", doc.customer, ["is_internal_customer", "represents_company"])
 		== (1, doc.company)
+	)
+
+
+def es_saldo_inicial(doc):
+	"""Una entrega o una transferencia no carga saldos de clientes ni de proveedores, aunque lleve la marca."""
+	return not es_entrega(doc) and factura.es_saldo_inicial(
+		doc.get("is_opening"),
+		en_caja=en_caja(doc),
+		ajusta_otra=doc.get("is_return") or doc.get("is_debit_note"),
 	)
 
 

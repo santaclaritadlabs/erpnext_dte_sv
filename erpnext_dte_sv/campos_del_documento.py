@@ -16,6 +16,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	sale_de,
 )
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA, OPERACIONES, VENTA_NORMAL
+from erpnext_dte_sv.reglas.factura import SALDO_INICIAL
 from erpnext_dte_sv.reglas.nre import DE_LA_ENTREGA, PROPIEDAD
 
 ES_LIQUIDADA = f"doc.dte_operacion == '{LIQUIDADA}'"
@@ -266,6 +267,25 @@ def _campos_de_la_operacion():
 	]
 
 
+ES_SALDO_INICIAL = f"doc.dte_situacion=='{SALDO_INICIAL}'"
+
+
+def _sin_dte_si_es_saldo_inicial(campos):
+	"""Un saldo inicial no los pide: la sección solo dice por qué no emite."""
+	return [
+		{**c, "depends_on": f"eval:({_condicion(c)}) && !({ES_SALDO_INICIAL})"}
+		if c["fieldtype"] == "Link"
+		else c
+		for c in campos
+	]
+
+
+def _condicion(campo):
+	"""El depends_on de un campo como expresión: Frappe acepta «eval:…» o solo el nombre de otro campo."""
+	depende = campo.get("depends_on") or "eval:true"
+	return depende[len("eval:") :] if depende.startswith("eval:") else f"doc.{depende}"
+
+
 def _sin_dte_si_es_liquidada(campos):
 	"""Los datos del DTE no se piden en una venta liquidada."""
 	return [{**c, "depends_on": f"eval:!({ES_LIQUIDADA})"} if c["fieldtype"] == "Link" else c for c in campos]
@@ -296,11 +316,12 @@ def campos_de_documento(dt):
 	completos = (
 		f"doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta && doc.{campos[-1]['fieldname']}"
 	)
-	se_muestra = "doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada"
+	se_muestra = f"doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || {ES_SALDO_INICIAL}"
 	if dt == "Sales Invoice":
 		campos = _campos_de_la_operacion() + _sin_dte_si_es_liquidada(campos)
 		completos = f"{ES_LIQUIDADA} ? doc.dte_cle_recibido : ({completos})"
 		se_muestra += f" || {ES_LIQUIDADA}"
+	campos = _sin_dte_si_es_saldo_inicial(campos)
 	campos += [
 		{
 			"fieldname": "dte_lista",

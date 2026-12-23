@@ -266,6 +266,12 @@ def sale_de(tipo, doctype, condicion, *, en_caja=False):
 # muestra, para que un técnico, un contador o un auditor lo vea sin leer el código.
 NO_SE_HACE = (
 	(
+		(FACTURA, CREDITO_FISCAL, EXPORTACION, SUJETO_EXCLUIDO, RETENCION),
+		"Enviar las facturas de saldo inicial («Es una entrada de apertura»).",
+		"Cargan lo que se debía al empezar a usar ERPNext, de documentos ya entregados. La factura dice «Sin DTE: saldo inicial» en "
+		"«Situación», y todas sus líneas usan la cuenta temporal de apertura.",
+	),
+	(
 		VENTAS_LOCALES,
 		"Ítems de tipo 4 («otros tributos») y tributos distintos del IVA.",
 		"La factura no se valida, con un mensaje que dice por qué.",

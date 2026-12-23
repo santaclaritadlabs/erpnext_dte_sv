@@ -4,6 +4,7 @@ import frappe
 from frappe.utils.file_manager import save_file
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	EMPRESA_2,
@@ -127,9 +128,19 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		for dt, ademas in ((SI, liquidada), (PI, "")):
 			self.assertEqual(
 				frappe.get_meta(dt).get_field("dte_seccion").depends_on,
-				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada" + ademas,
+				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || doc.dte_situacion=='Sin DTE: saldo inicial'"
+				+ ademas,
 				dt,
 			)
+
+	def test_las_condiciones_de_los_campos_son_una_expresion_o_un_campo(self):
+		"""Frappe oculta el campo si la condición sin «eval:» no es el nombre de un campo."""
+		for dt in DOCTYPES_DE_ERPNEXT:
+			meta = frappe.get_meta(dt)
+			for campo in meta.get("fields", {"fieldname": ["like", "dte%"]}):
+				for condicion in filter(None, (campo.depends_on, campo.mandatory_depends_on)):
+					with self.subTest(dt=dt, campo=campo.fieldname, condicion=condicion):
+						self.assertTrue(condicion.startswith("eval:") or meta.has_field(condicion))
 
 	def test_el_emisor_no_se_borra(self):
 		em = emisor()
