@@ -6,7 +6,7 @@ import json
 import frappe
 from erpnext.stock.doctype.warehouse.test_warehouse import create_warehouse
 
-from erpnext_dte_sv import emision, entrega, impresion, invalidacion, invalidacion_envio
+from erpnext_dte_sv import emision, entrega, impresion, invalidacion, invalidacion_envio, traslados
 from erpnext_dte_sv.eventos import empresa_remite, valores_propuestos
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
@@ -120,6 +120,19 @@ class TestTraslados(PruebaRemision):
 		frappe.db.set_value("Customer", CLIENTE, "dte_actividad_economica", None)
 		self.assertIn("DTE-NRE-01", self.error_al_validar(self.transferencia(self.libreria)))
 		self.validar(self.transferencia(self.sala))  # un traslado no depende de él
+
+	def test_marcada_como_devolucion(self):
+		"""La marca no calla la nota de un traslado. Lo que regresa del taller de un subcontratista no lleva una."""
+		se = self.sellar(self.sala, is_return=1)
+		self.assertEqual((se.dte_tipo_dte, se.dte_titulo_bienes), ("04", "04"))
+		taller = create_warehouse("Taller de un tercero", company=EMPRESA)
+		del_taller = self.transferencia(BODEGA, origen=taller, is_return=1)
+		self.assertIn("DTE-NRE-05", traslados.error(del_taller))
+		del_taller.subcontracting_order = "SC-ORD-1"
+		self.assertIsNone(traslados.error(del_taller))
+		self.assertIsNone(traslados.envio(del_taller))
+		de_bodega = self.transferencia(self.sala, is_return=1, subcontracting_order="SC-ORD-1")
+		self.assertTrue(traslados.envio(de_bodega))
 
 	def test_las_que_no_dan_una_nota(self):
 		tienda = create_warehouse("Tienda Apaneca", company=EMPRESA)

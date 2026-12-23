@@ -11,11 +11,12 @@ EN_ESTABLECIMIENTO = "Almacen de Establecimiento DTE"
 
 
 def es_transferencia(doc):
-	return (
-		doc.doctype == TRANSFERENCIA
-		and doc.get("purpose") == "Material Transfer"
-		and not doc.get("is_return")
-	)
+	return doc.doctype == TRANSFERENCIA and doc.get("purpose") == "Material Transfer"
+
+
+def _regresa_de_un_taller(doc):
+	"""La devolución de materiales que ERPNext crea desde una orden de subcontratación."""
+	return bool(doc.get("is_return") and (doc.get("subcontracting_order") or doc.get("purchase_order")))
 
 
 def _lugares(empresa, almacenes):
@@ -46,7 +47,10 @@ def _lineas(doc):
 	pares = [p for p in pares if all(p)]
 	lugares = _lugares(doc.company, list({a for p in pares for a in p})) if pares else {}
 	vacio = reglas.Lugar()
-	return [(o, lugares.get(o, vacio), d, lugares.get(d, vacio)) for o, d in pares]
+	lineas = [(o, lugares.get(o, vacio), d, lugares.get(d, vacio)) for o, d in pares]
+	if _regresa_de_un_taller(doc):  # el almacén del taller no es de la empresa ni de un cliente
+		return [l for l in lineas if l[1] != vacio]
+	return lineas
 
 
 def envio(doc):
