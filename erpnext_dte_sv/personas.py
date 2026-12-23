@@ -3,12 +3,13 @@
 import frappe
 from frappe.utils import cint, escape_html, get_link_to_form
 
-from erpnext_dte_sv import compras, datos
+from erpnext_dte_sv import compras, datos, renta_configuracion
 from erpnext_dte_sv.reglas import clientes, fex, formatos, proveedores, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.renta_configuracion import DOMICILIADO, PARAISO, alguna_empresa_calcula
 
 TIPO_DE_DOCUMENTO = "dte_tipo_documento_identificacion"
-DOMICILIADO, EXCLUIDO = "dte_domiciliado", "dte_sujeto_excluido"
+EXCLUIDO = "dte_sujeto_excluido"
 
 
 def validar_cliente(doc, method=None):
@@ -36,6 +37,7 @@ def validar_proveedor(doc, method=None):
 	if not cint(doc.get(DOMICILIADO)):
 		doc.set(EXCLUIDO, 0)  # el formulario no lo ofrece sin domicilio
 	_validar_persona(doc)
+	renta_configuracion.validar_proveedor(doc)
 
 
 def al_guardar_proveedor(doc, method=None):
@@ -43,6 +45,21 @@ def al_guardar_proveedor(doc, method=None):
 	proveedor nuevo no queda domiciliado."""
 	if doc.flags.in_insert and not _domicilio_propuesto(doc):
 		doc.db_set({DOMICILIADO: 0, EXCLUIDO: 0}, update_modified=False)
+	renta_configuracion.proveedor_guardado(doc)
+
+
+def al_guardar_direccion(doc, method=None):
+	"""La dirección principal de un proveedor se guarda aparte de su ficha: su domicilio y su renta la siguen."""
+	antes = doc.get_doc_before_save()
+	aqui_antes = cint(clientes.esta_en_el_salvador(antes and antes.country))
+	aqui = cint(clientes.esta_en_el_salvador(doc.country))
+	for proveedor in renta_configuracion.proveedores_de_la_direccion(doc):
+		if proveedor.get(DOMICILIADO) == aqui_antes != aqui:
+			proveedor.db_set({DOMICILIADO: aqui, EXCLUIDO: 0}, update_modified=False)
+			if not aqui and tipos_configurados("Supplier"):
+				pais = renta_configuracion.nombre_del_pais(doc.country)
+				datos.aviso(proveedores.aviso_sin_domicilio(escape_html(proveedor.supplier_name), pais))
+		renta_configuracion.direccion_guardada(proveedor)
 
 
 def _validar_persona(doc):
@@ -112,7 +129,14 @@ def propuestas(doc):
 			persona["en_el_salvador"] or doc.get("dte_es_mandante")
 		)
 	else:
-		salida["propuestos"] |= {DOMICILIADO: _domicilio_propuesto(doc), EXCLUIDO: _excluido_propuesto(doc)}
+		s = renta_configuracion.situacion(doc)
+		salida["propuestos"] |= {
+			DOMICILIADO: _domicilio_propuesto(doc),
+			EXCLUIDO: _excluido_propuesto(doc),
+			PARAISO: s.propuesto,
+		}
+		if alguna_empresa_calcula():
+			salida["renta"] = s
 		salida["pregunta"] = proveedores.pregunta_domicilio(escape_html(doc.supplier_name or "El proveedor"))
 	return salida
 
@@ -150,8 +174,15 @@ def se_retiene_a_no_inscritos():
 
 
 @frappe.whitelist()
+def se_calcula_la_renta():
+	"""Si el artículo muestra su tipo de renta: alguna empresa del sitio la calcula. Sin permiso propio, como tipos_configurados."""
+	return alguna_empresa_calcula()
+
+
+@frappe.whitelist()
 def campos_por_tipo():
 	"""{campo: si se muestra} de los campos del proveedor que sirven a un solo tipo de DTE. Sin permiso propio, como
 	tipos_configurados."""
 	tipos = tipos_configurados("Supplier")
-	return {campo: tipo in tipos for tipo, campos in conf.CAMPOS_DE_UN_TIPO.items() for campo in campos}
+	visibles = {campo: tipo in tipos for tipo, campos in conf.CAMPOS_DE_UN_TIPO.items() for campo in campos}
+	return visibles | {DOMICILIADO: visibles[DOMICILIADO] or alguna_empresa_calcula()}

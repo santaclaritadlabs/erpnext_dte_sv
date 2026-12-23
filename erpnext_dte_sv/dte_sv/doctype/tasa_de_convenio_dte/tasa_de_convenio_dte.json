@@ -1,0 +1,48 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tipo_de_renta",
+  "tasa",
+  "articulo"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo_de_renta",
+   "fieldtype": "Select",
+   "label": "Tipo de renta",
+   "options": "Servicios\nAlquiler de inmuebles\nIntereses\nLicencias, marcas y otros intangibles\nAlquiler de equipo industrial, comercial o científico\nDerechos de películas, música y televisión\nTransporte internacional\nSeguros y fianzas del exterior autorizados por la Superintendencia del Sistema Financiero\nFinanciamiento de una institución calificada por el Banco Central de Reserva\nServicios prestados desde el exterior",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "tasa",
+   "fieldtype": "Percent",
+   "label": "Tasa (%)",
+   "in_list_view": 1,
+   "description": "Lo más que El Salvador puede retener según el convenio."
+  },
+  {
+   "fieldname": "articulo",
+   "fieldtype": "Data",
+   "label": "Artículo del convenio",
+   "in_list_view": 1,
+   "reqd": 1,
+   "description": "Sale en la constancia, por ejemplo art. 12."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Tasa de Convenio DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

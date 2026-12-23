@@ -18,6 +18,14 @@ def tipos_de_la_compra(*, domiciliado, sujeto_excluido, con_retencion):
 	return (RETENCION,) if con_retencion else ()
 
 
+def aviso_sin_domicilio(nombre, pais):
+	"""Se guardó una dirección principal de otro país y la casilla del domicilio se quitó sola."""
+	return (
+		f"{nombre} quedó sin «Domiciliado en El Salvador para impuestos», porque su dirección principal es de {pais}. Si está "
+		"domiciliado aquí, márquela de nuevo en su ficha."
+	)
+
+
 def pregunta_domicilio(nombre):
 	"""Lo que se pregunta al guardar un proveedor que se identifica con pasaporte."""
 	return (
