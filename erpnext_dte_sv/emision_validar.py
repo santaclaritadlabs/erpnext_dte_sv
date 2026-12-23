@@ -63,7 +63,8 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		inv.dte_tipo_dte != RETENCION
 	):  # su total es lo retenido: _revisar_retencion lo compara con la compra
 		de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
-		datos.error(rd.error_cuadre(rd.total(resumen), de_la_factura))
+		descuento = rd.descuento_sobre_el_total(d, resumen)
+		datos.error(rd.error_cuadre(rd.total(resumen), de_la_factura, descuento))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido

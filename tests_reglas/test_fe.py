@@ -451,6 +451,34 @@ def test_error_cuadre():
 	assert msg.startswith("DTE-JSON-01") and "100.00" in msg and "100.02" in msg
 
 
+def test_error_cuadre_por_un_descuento_sobre_el_neto():
+	"""ERPNext suma al total el IVA del descuento: 0.05 y, con el redondeo del DTE, hasta 0.06."""
+	soporte = rd.error_cuadre(D("4.64"), D("4.70"))
+	assert "Informa a soporte." in soporte
+	for total in ("4.66", "4.70"):
+		assert rd.error_cuadre(D("4.64"), D(total), D("-0.36")) == (
+			f"DTE-JSON-01: El total a pagar del DTE (USD 4.64) no coincide con el total del documento (USD {total}). ERPNext "
+			"suma centavos de más cuando el precio incluye el IVA y el descuento va sobre el total neto. En «Descuento "
+			"adicional», elige «Total» en «Aplicar descuento adicional en» y pon -0.36 en «Cantidad de descuento adicional»."
+		)
+	for total in ("4.71", "4.62"):
+		assert "Informa a soporte." in rd.error_cuadre(D("4.64"), D(total), D("0.36"))
+	assert rd.error_cuadre(D("4.64"), D("4.65"), D("0.36")) is None
+
+
+def test_el_descuento_sobre_el_total_que_da_el_mismo_dte():
+	"""El 7 % de 5.00 con IVA: sobre el neto son 0.31 y el DTE suma 4.64; sobre el total, 0.36 dan lo mismo."""
+	venta = {"iva_incluido": True, "descuento": D("0.31"), "descuento_con_iva": False}
+	venta["lineas"] = [l("3.00", precio="3.00"), l("2.00", precio="2.00")]
+	resumen = {"montoTotalOperacion": D("4.64")}
+	assert rd.descuento_sobre_el_total(venta, resumen) == D("0.36")
+	devolucion = {"lineas": [l("-5.00", precio="5.00")], "descuento": D("-0.31")}
+	assert rd.descuento_sobre_el_total(venta | devolucion, resumen) == D("-0.36")
+	for otra in ({"iva_incluido": False}, {"descuento_con_iva": True}, {"descuento": D(0)}):
+		assert rd.descuento_sobre_el_total(venta | otra, resumen) is None
+	assert rd.descuento_sobre_el_total({}, resumen) is None
+
+
 def test_dentro_de_tolerancia():
 	e = datetime.datetime(2026, 12, 18, 10, 0)
 	assert rd.dentro_de_tolerancia(e, e + datetime.timedelta(days=1))
