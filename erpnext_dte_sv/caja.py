@@ -1,6 +1,8 @@
 """La caja (ESP-007 y ESP-009): la revisión de los DTE al cerrar, la protección del turno mientras se cierra y «Corregir
 venta de caja cerrada». Las decisiones están en reglas/caja.py; los turnos de ERPNext, en turnos.py."""
 
+from contextlib import contextmanager
+
 import frappe
 from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import (
 	get_invoices,
@@ -19,6 +21,9 @@ from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, RECHAZADO, hora
 from erpnext_dte_sv.reglas import asociados, factura, fex
 from erpnext_dte_sv.reglas import caja as rcj
+
+# Marca de frappe.flags: puesta solo mientras se registra «Corregir venta de caja cerrada».
+CORRIGE_VENTA = "dte_corrige_venta_de_caja"
 
 # --- Cierre de caja ---
 
@@ -269,7 +274,24 @@ def corregir(doctype, name, turno, cambios):
 	dte = venta.dte and _leer_dte(venta.dte, bloquear=True)
 	if caja.company != venta.company or not _se_puede_corregir(venta, dte, [caja]):
 		frappe.throw(rcj.NO_SE_PUEDE_CORREGIR, title=rcj.BOTON)
-	devolucion = make_return_doc(doctype, name)
+	with _lotes_y_series_sin_permiso():
+		return _devolver_y_registrar(venta, dte, caja, cambios)
+
+
+@contextmanager
+def _lotes_y_series_sin_permiso():
+	"""ERPNext pide un rol de inventario para guardar los lotes y las series de una venta, y el encargado no lo tiene. Quien
+	puede corregir la venta puede repetir los que ella llevaba: solo dentro de la corrección, PaqueteDeLotesYSeries no pide
+	ese permiso."""
+	frappe.flags[CORRIGE_VENTA] = True
+	try:
+		yield
+	finally:
+		frappe.flags[CORRIGE_VENTA] = False
+
+
+def _devolver_y_registrar(venta, dte, caja, cambios):
+	devolucion = make_return_doc(venta.doctype, venta.name)
 	devolucion.dte_correccion_no_aceptada = 1
 	conserva = _conserva_dte(dte, ahora_sv())
 	devolucion.flags.dte_correccion = _dict(dte=dte.name, conserva=conserva)

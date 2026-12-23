@@ -208,9 +208,8 @@ class CasosDeCorreccion:
 		self.assertEqual((nueva.dte, nueva.dte_punto_venta), (venta.dte, self.pdv.name))
 
 	def vende_con_lote_o_serie(self):
-		# ERPNext pide «Stock User» para vender o devolver artículos con lote o serie.
+		# ERPNext pide «Stock User» para vender artículos con lote o serie. El encargado corrige sin ese rol.
 		usuario(CAJERO, ["Accounts User", "Stock User"])
-		usuario(ENCARGADO, ["Sales Manager", "Accounts Manager", "Sales User", "Stock User"])
 
 	def corregir_y_comparar_el_lote(self, articulo, quedan):
 		venta = self.rechazada_y_cerrada(articulo=articulo)
@@ -225,6 +224,9 @@ class CasosDeCorreccion:
 		)
 		self.assertTrue(antes)
 		self.assertEqual(antes, despues)
+		with como(ENCARGADO):  # fuera de la corrección, el permiso sigue haciendo falta
+			paquete = frappe.get_doc("Serial and Batch Bundle", nueva.items[0].serial_and_batch_bundle)
+			self.assertRaises(frappe.PermissionError, paquete.check_permission, "write")
 		self.cerrar(self.turno)
 		self.assertEqual(get_stock_balance(articulo, ALMACEN), quedan)
 

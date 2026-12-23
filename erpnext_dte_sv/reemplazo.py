@@ -15,6 +15,7 @@ from frappe.utils import add_days, flt, getdate
 from erpnext_dte_sv import datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.caja import (
+	CORRIGE_VENTA,
 	consolidar,
 	copiar_datos_del_dte,
 	copiar_lotes_y_series,
@@ -194,7 +195,13 @@ class FacturaDePuntoDeVenta(Document):
 
 
 class PaqueteDeLotesYSeries(Document):
-	"""Extensión de Serial and Batch Bundle (hook extend_doctype_class): lo mismo que arriba, para los lotes y las series."""
+	"""Extensión de Serial and Batch Bundle (hook extend_doctype_class): lo mismo que arriba, para los lotes y las series, y
+	«Corregir venta de caja cerrada» los guarda sin pedir un rol de inventario."""
+
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
+		if frappe.flags.get(CORRIGE_VENTA):
+			self.flags.ignore_permissions = True
 
 	def validate_serial_nos_inventory(self):
 		return None if self._los_reserva_la_reemplazada() else super().validate_serial_nos_inventory()
