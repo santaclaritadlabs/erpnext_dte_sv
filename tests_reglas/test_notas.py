@@ -335,6 +335,35 @@ def test_el_centavo_del_total_se_reparte_entre_ventas_e_iva(precio, cantidades, 
 	assert partes == [(D(ventas), D(iva)) for ventas, iva in esperado]
 
 
+def test_devolver_una_parte_con_iva_incluido_y_descuento():
+	"""De 11 unidades a 3.22 con 3.21 % de descuento vuelven 7: son 21.81. Con 19.31 de ventas el IVA sería 2.50, a más de un
+	centavo del 13 %: el centavo pasa al IVA."""
+	venta = {"iva_incluido": True, "descuento_con_iva": False, "porcentaje": D("3.21")}
+	o = original(lineas=[l("35.42", cantidad=11, precio="3.22")], descuento=D("1.01"), **venta)
+	assert notas.montos(o["resumen"]) == (D("30.34"), D("3.94"))
+	siete = nota(
+		[l("-22.54", cantidad=-7, precio="3.22")], original=o, previas=[], descuento=D("-0.64"), **venta
+	)
+	assert notas.montos(siete["resumen"]) == (D("19.30"), D("2.51")) and problemas(siete) == []
+	assert siete["resumen"]["montoTotalOperacion"] == D("21.81")
+	resto = nota(
+		[l("-12.88", cantidad=-4, precio="3.22")], original=o, previas=[siete], descuento=D("-0.37"), **venta
+	)
+	assert notas.montos(resto["resumen"]) == (D("11.04"), D("1.43")) and problemas(resto) == []
+
+
+@pytest.mark.parametrize(
+	"precio,descuento,su_descuento,esperado",
+	[("5.14", "0.77", "0.51", ("9.76", "1.27")), ("6.68", "1.00", "0.67", ("12.70", "1.65"))],
+)
+def test_el_centavo_pasa_de_las_ventas_al_iva_o_al_reves(precio, descuento, su_descuento, esperado):
+	"""Dos de tres unidades con 5 % de descuento, sin IVA en el precio."""
+	p, venta = D(precio), {"descuento_con_iva": False, "porcentaje": D(5)}
+	o = original(lineas=[l(3 * p, cantidad=3, precio=p)], descuento=D(descuento), **venta)
+	d = nota([l(-2 * p, cantidad=-2, precio=p)], original=o, previas=[], descuento=-D(su_descuento), **venta)
+	assert notas.montos(d["resumen"]) == tuple(map(D, esperado)) and problemas(d) == []
+
+
 def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
 	o = original(lineas=[l(50, precio=50, tasa=0), l(50, precio=50)])
 	o["resumen"]["totalExenta"] = o["resumen"]["totalGravada"] = D("49.99")
