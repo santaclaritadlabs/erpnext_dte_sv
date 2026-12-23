@@ -147,6 +147,7 @@ flowchart TB
 <ul>
 <li>Cada <strong>Establecimiento DTE</strong> gana la tabla «Almacenes de este establecimiento» (Link a Warehouse). El conector sabe así de qué establecimiento sale y a cuál llega cada traslado.</li>
 <li>Si los dos almacenes son del mismo establecimiento, la Stock Entry no da NRE. Si alguno no está en ninguna tabla, no se valida (DTE-NRE-05), para que ningún traslado salga sin su nota. Una empresa con un solo establecimiento activo no llena la tabla: todos sus almacenes están en él, salvo los que tienen un cliente marcado.</li>
+<li>«Is Return» no quita la nota: una transferencia marcada así entre dos establecimientos da su NRE. Los materiales que regresan del almacén de un subcontratista, con su orden de subcontratación, no llevan una.</li>
 <li>Una transferencia lleva un solo origen y un solo destino. La que junta en sus líneas dos establecimientos o clientes de destino, o bienes que no salen del local, no se valida (DTE-NRE-09): una NRE tiene un solo receptor.</li>
 <li>El receptor es la propia empresa, con su NIT, NRC y nombre. El MH lo acepta en la NRE (PMH-69), aunque lo rechaza en el CCFE (003, ESP-010).</li>
 </ul>
