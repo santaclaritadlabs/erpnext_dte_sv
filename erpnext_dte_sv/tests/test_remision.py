@@ -1,12 +1,14 @@
 """ESP-013: la nota de remisión desde la entrega, su invalidación y su contingencia. El MH se simula: ninguna prueba sale
 a la red."""
 
+import io
 import json
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_delivery_note
 from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice, make_sales_return
 from frappe.utils import add_to_date, getdate
+from pypdf import PdfReader
 
 from erpnext_dte_sv import (
 	conexion,
@@ -46,7 +48,8 @@ class TestRemision(PruebaRemision):
 		self.assertEqual((d["receptor"]["bienTitulo"], d["receptor"]["direccion"]["distrito"]), ("02", "02"))
 		self.assertEqual([f["etiqueta"] for f in d["apendice"]], ["Transportista", "Placa"])
 		self.assertEqual(d["resumen"]["montoTotalOperacion"], dn.grand_total)
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		hojas = PdfReader(io.BytesIO(conservacion.leer(dte.name, f"{dte.name}.pdf"))).pages
+		self.assertEqual(len(hojas), 1)  # el reparto en hojas mide con las letras ya cargadas
 		self.assertTrue(dte.correo_cola)
 		self.assertEqual(dte.fecha_evento_hasta, getdate(dte.fecha_emision))  # en días hábiles
 		self.assertError("DTE-ORIGEN-02: Esta entrega tiene un DTE con sello", dn.cancel)
