@@ -49,6 +49,9 @@ def test_cuarenta_bolsas_de_cemento():
 	)
 	assert r["totalLetras"] == "CUATROCIENTOS SEIS 80/100 USD"
 	assert rd.total(r) == D("406.80")
+	assert (
+		rd.total({"montoTotalOperacion": 113, "total": 111}) == 111
+	)  # el de una liquidación no es el de la operación
 	assert (d["documentoRelacionado"], d["ventaTercero"]) == (None, None)
 	assert (d["receptor"]["bienTitulo"], d["receptor"]["nombreComercial"]) == ("02", None)
 	assert d["apendice"] == [
