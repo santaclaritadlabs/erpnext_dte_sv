@@ -62,6 +62,9 @@
 <div hidden id="t-hoja"><article class="paper">{{ leyenda() }}<div class="corta"></div><div class="pbody"></div><div class="sigue"></div><div class="foot"><span>{{ E.comercial or E.nombre }} · {{ c.numero_control or c.codigo }}</span><span class="pn"></span></div></article></div>
 <main id="carta"></main>
 <script>
+// Nada visible usa las letras hasta repartir: se piden aquí para que «load» las espere. Sin ellas, el reparto mediría con otra
+// letra y mandaría a otra hoja lo que cabía.
+document.fonts.forEach(f=>f.load());
 // Reparte el detalle en hojas carta: agrega ítems mientras quepan; un ítem que no cabe pasa entero a la hoja siguiente;
 // solo un ítem que no cabe ni en una hoja vacía se parte por palabras. Pagos, resumen y QR van juntos en la última.
 window.addEventListener("load",function(){
