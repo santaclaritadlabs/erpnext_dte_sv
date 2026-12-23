@@ -713,8 +713,9 @@ INCOMPLETA = (
 
 
 def carta_completa(ultima_hoja, hojas):
-	"""ultima_hoja: su texto. El formato escribe «Página N de M» al final, cuando todo el documento cupo en sus hojas."""
-	return f"Página{hojas}de{hojas}" in "".join(ultima_hoja.split())
+	"""ultima_hoja: su texto. El formato escribe «Página N de M» al final, cuando todo el documento cupo en sus hojas, y es lo
+	último de la hoja: una descripción que diga lo mismo no cuenta."""
+	return "".join(ultima_hoja.split()).endswith(f"Página{hojas}de{hojas}")
 
 
 def msg_rg_01(nombre, motivo):

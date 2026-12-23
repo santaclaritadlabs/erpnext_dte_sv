@@ -23,8 +23,8 @@ class TestHojasDeLaCarta(PruebaFactura):
 		self.dte = si.dte
 		self.archivo = json.loads(conservacion.leer(si.dte, f"{si.dte}.json"))
 
-	def paginas(self, descripciones, relacionados=0):
-		"""Las hojas de la factura con esas descripciones y esa cantidad de notas de remisión relacionadas."""
+	def paginas(self, descripciones, relacionados=0, pagos=0, asociados=0):
+		"""Las hojas de la factura con esas descripciones y esas cantidades de lo demás."""
 		archivo = copy.deepcopy(self.archivo)
 		item = archivo["cuerpoDocumento"][0]
 		archivo["cuerpoDocumento"] = [
@@ -39,6 +39,27 @@ class TestHojasDeLaCarta(PruebaFactura):
 			}
 			for n in range(relacionados)
 		] or None
+		if pagos:
+			pago = {"codigo": "01", "montoPago": 1, "plazo": None, "periodo": None}
+			archivo["resumen"]["pagos"] = [{**pago, "referencia": f"REF-{n:04d}"} for n in range(pagos)]
+		if asociados:
+			medico = {
+				"nombre": "Doctora " * 12,
+				"nit": "06140101901011",
+				"docIdentificacion": None,
+				"tipoServicio": 1,
+			}
+			archivo["otrosDocumentos"] = [
+				{"codDocAsociado": 3, "descDocumento": None, "detalleDocumento": None, "medico": medico}
+				if n % 2
+				else {
+					"codDocAsociado": 1,
+					"descDocumento": f"ORDEN-{n:04d} " + "x" * 80,
+					"detalleDocumento": "pormenor " * 32,
+					"medico": None,
+				}
+				for n in range(asociados)
+			]
 		with patch.object(conservacion, "entregar", return_value=json.dumps(archivo).encode()):
 			return PdfReader(io.BytesIO(representacion.generar(self.dte))).pages
 
@@ -72,6 +93,21 @@ class TestHojasDeLaCarta(PruebaFactura):
 	def test_cincuenta_documentos_relacionados(self):
 		texto = " ".join(self.hojas(["Cemento"], relacionados=50))
 		self.assertEqual([n for n in range(50) if f"85C0-{n:012d}" not in texto], [])
+		self.assertIn("Total a pagar", texto)
+
+	def test_sesenta_formas_de_pago(self):
+		hojas = self.hojas(["Cemento"], pagos=60)
+		texto = " ".join(hojas)
+		self.assertEqual([n for n in range(60) if f"REF-{n:04d}" not in texto], [])
+		self.assertEqual(texto.count("Valor en letras"), 1)
+		self.assertIn("Total a pagar", hojas[-1])
+
+	def test_diez_documentos_asociados(self):
+		"""El máximo del esquema, en dos tablas de una misma sección, después de 50 documentos relacionados."""
+		texto = " ".join(self.hojas(["Cemento"], relacionados=50, asociados=10))
+		self.assertEqual(
+			(texto.count("ORDEN-"), texto.count("pormenor"), texto.count("Doctora")), (5, 160, 60)
+		)
 		self.assertIn("Total a pagar", texto)
 
 	def test_palabra_mas_ancha_que_su_columna(self):
