@@ -671,21 +671,31 @@ def descuento_sobre_el_total(d, resumen):
 	return total - monto_total(resumen).copy_sign(total)
 
 
-def error_cuadre(total_dte, total_factura, descuento=None):
-	"""descuento: el de descuento_sobre_el_total."""
-	if abs(total_dte - total_factura) <= DOS:
-		return None
-	no_coincide = (
+def _no_coincide(total_dte, total_factura):
+	return (
 		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total del documento (USD "
 		f"{miles(total_factura)})."
 	)
-	if descuento and 0 < total_factura - total_dte <= DE_MAS_EN_ERPNEXT + DOS:
-		return (
-			f"{no_coincide} ERPNext suma centavos de más cuando el precio incluye el IVA y el descuento va sobre el total neto. En "
-			"«Descuento adicional», elige «Total» en «Aplicar descuento adicional en» y pon "
-			f"{miles(descuento)} en «Cantidad de descuento adicional»."
-		)
-	return f"{no_coincide} No se emite, para que el DTE no difiera de la contabilidad. Informa a soporte."
+
+
+def error_descuento_sobre_el_neto(total_dte, total_factura, descuento):
+	"""descuento: el de descuento_sobre_el_total."""
+	if not DOS < total_factura - total_dte <= DE_MAS_EN_ERPNEXT + DOS:
+		return None
+	return (
+		f"{_no_coincide(total_dte, total_factura)} ERPNext suma centavos de más cuando el precio incluye el IVA y el descuento "
+		"va sobre el total neto. En «Descuento adicional», elige «Total» en «Aplicar descuento adicional en» y pon "
+		f"{miles(descuento)} en «Cantidad de descuento adicional»."
+	)
+
+
+def error_cuadre(total_dte, total_factura):
+	if abs(total_dte - total_factura) <= DOS:
+		return None
+	return (
+		f"{_no_coincide(total_dte, total_factura)} No se emite, para que el DTE no difiera de la contabilidad. Informa a "
+		"soporte."
+	)
 
 
 # --- Fecha y hora de emisión ---

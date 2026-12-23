@@ -51,23 +51,29 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	de_retencion = datos.es_nota_de_retencion(inv)
 	reglas = tipos.DE_AJUSTE[RETENCION] if de_retencion else tipos.REGLAS[inv.dte_tipo_dte]
 	documento = reglas.armar({**d, "quedan": quedan, "previas": previas})
+	resumen = documento["resumen"]
+	if descuento := rd.descuento_sobre_el_total(d, resumen):
+		# Antes que el formato: en una venta de caja tampoco cuadran los pagos, y ese error no dice qué corregir.
+		total = _total_de_la_factura(inv, resumen)
+		datos.error(rd.error_descuento_sobre_el_neto(rd.total(resumen), total, descuento))
 	contenido = rd.compacto(documento)
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
-	# El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida.
-	resumen = documento["resumen"]
 	if de_retencion:
 		datos.error(cre.error_fila(abs(compras.retenido(inv)), resumen["totalPagar"]))
 	elif (
 		inv.dte_tipo_dte != RETENCION
 	):  # su total es lo retenido: _revisar_retencion lo compara con la compra
-		de_la_factura = abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
-		descuento = rd.descuento_sobre_el_total(d, resumen)
-		datos.error(rd.error_cuadre(rd.total(resumen), de_la_factura, descuento))
+		datos.error(rd.error_cuadre(rd.total(resumen), _total_de_la_factura(inv, resumen)))
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
+
+
+def _total_de_la_factura(inv, resumen):
+	"""El total de una devolución es negativo en ERPNext, que según su configuración devuelve o no la renta retenida."""
+	return abs(lectura.total_sin_renta(inv)) - resumen.get("reteRenta", 0)
 
 
 def desde_copia(copia, ident):
