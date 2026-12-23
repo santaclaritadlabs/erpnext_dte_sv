@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.formatos import solo_digitos
 ROL = "Administrador DTE"
 TECNICO = "System Manager"
 ROLES_DE_GESTION = (TECNICO, ROL)
+VALIDAN_SALDOS = {*ROLES_DE_GESTION, "Accounts Manager"}
 # Del DTE que ajusta una nota o un retorno.
 CAMPOS_DEL_ORIGINAL = [
 	"name",

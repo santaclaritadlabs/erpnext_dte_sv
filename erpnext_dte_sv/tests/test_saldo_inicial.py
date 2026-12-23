@@ -13,8 +13,13 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaFactura,
 	PruebaRetencion,
 	PruebaSujetoExcluido,
+	como,
+	datos_mh,
 	factura,
 )
+from erpnext_dte_sv.tests.utils_caja import usuario
+
+VENDEDOR = "vendedor.saldos.dte@example.com"
 
 
 def _temporal():
@@ -66,8 +71,34 @@ class CasosDeSaldoInicial:
 		for cambio, texto in (
 			({"cuenta": self.cuenta_normal}, "La línea 1 no usa la cuenta temporal"),
 			({"update_stock": 1}, "no puede mover inventario"),
+			({"taxes": [self.fila_de_iva()]}, "no lleva impuestos"),
 		):
 			self.assertIn(texto, self.error_al_validar(self.saldo(**cambio)))
+
+	def fila_de_iva(self):
+		return {
+			"charge_type": "On Net Total",
+			"account_head": datos_mh(),
+			"rate": 13,
+			"description": "IVA 13 %",
+		}
+
+	def test_solo_la_valida_contabilidad_o_administracion(self):
+		frappe.db.commit()
+		operativos = ["Accounts User", "Sales User", "Purchase User", "Stock User"]
+		usuario(VENDEDOR, operativos)
+		doc = self.saldo().insert()
+		with (
+			como(VENDEDOR),
+			self.assertRaisesRegex(frappe.ValidationError, "Pide que la valide un usuario con"),
+		):
+			frappe.get_doc(self.tipo, doc.name).submit()
+		for rol in ("Accounts Manager", "Administrador DTE", "System Manager"):
+			usuario(VENDEDOR, [*operativos, rol])
+			doc = self.saldo().insert()
+			with como(VENDEDOR):
+				frappe.get_doc(self.tipo, doc.name).submit()
+			self.sin_dte(doc)
 
 	def test_un_borrador_que_deja_de_ser_saldo_inicial_vuelve_a_pedir_los_datos(self):
 		doc = self.saldo().insert()

@@ -45,6 +45,14 @@ SALDO_CON_INVENTARIO = (
 	f"{SALDO_01}: Una factura de saldo inicial no emite DTE y no puede mover inventario. Quita «Actualizar el Inventario»; las "
 	"existencias iniciales se cargan con una reconciliación de inventarios."
 )
+SALDO_CON_IMPUESTOS = (
+	f"{SALDO_01}: Una factura de saldo inicial no lleva impuestos ni cargos: el saldo ya los incluye, y el IVA se declaró con el "
+	"documento original. Borra las filas de la tabla de impuestos y pon en la línea el total que quedó por cobrar o por pagar."
+)
+SALDO_SIN_ROL = (
+	f"{SALDO_01}: Una factura de saldo inicial no emite DTE, y por eso solo la valida quien lleva la contabilidad o la facturación "
+	"electrónica. Pide que la valide un usuario con el rol Accounts Manager, Administrador DTE o System Manager."
+)
 SALDO_YA_VALIDADO = (
 	f"{SALDO_01}: «Es una entrada de apertura» decide si la factura emite DTE y no se cambia después de validarla. Si está mal, "
 	"cancela la factura y crea otra."
@@ -86,11 +94,13 @@ def es_saldo_inicial(apertura, *, en_caja, ajusta_otra):
 	return apertura == "Yes" and not en_caja and not ajusta_otra
 
 
-def error_saldo_inicial(tipos_de_cuenta, *, mueve_inventario):
+def error_saldo_inicial(tipos_de_cuenta, *, mueve_inventario, con_impuestos):
 	"""La barrera para que una operación nueva no se registre como saldo inicial y quede sin DTE. tipos_de_cuenta: el de la
 	cuenta de cada línea."""
 	if mueve_inventario:
 		return SALDO_CON_INVENTARIO
+	if con_impuestos:
+		return SALDO_CON_IMPUESTOS
 	linea = next((i for i, tipo in enumerate(tipos_de_cuenta, 1) if tipo != "Temporary"), None)
 	if linea is None:
 		return None

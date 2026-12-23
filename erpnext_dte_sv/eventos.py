@@ -448,7 +448,9 @@ def _revisar_saldo_inicial(doc):
 		return
 	cuenta = "expense_account" if datos.es_compra(doc) else "income_account"
 	tipos = [frappe.get_cached_value("Account", it.get(cuenta), "account_type") for it in doc.items]
-	datos.error(factura.error_saldo_inicial(tipos, mueve_inventario=doc.update_stock))
+	datos.error(
+		factura.error_saldo_inicial(tipos, mueve_inventario=doc.update_stock, con_impuestos=bool(doc.taxes))
+	)
 
 
 def antes_de_cambiar_documento_validado(doc, method=None):
@@ -537,6 +539,8 @@ def tope_de_items(pos_profile):
 def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución o de una nota de
 	débito, y los cuatro campos obligatorios."""
+	if _es_saldo_sin_dte(doc) and not datos.VALIDAN_SALDOS & set(frappe.get_roles()):
+		datos.error(factura.SALDO_SIN_ROL)
 	_revisar_saldo_inicial(doc)
 	if not datos.sujeta(doc):
 		return

@@ -126,7 +126,7 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		for dt in (SI, PI):
 			self.assertEqual(
 				frappe.get_meta(dt).get_field("dte_seccion").depends_on,
-				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
+				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || doc.dte_situacion=='Sin DTE: saldo inicial'",
 				dt,
 			)
 
