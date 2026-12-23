@@ -16,7 +16,9 @@
   "seccion_responsable",
   "responsable_nombre",
   "responsable_tipo_documento",
-  "responsable_documento"
+  "responsable_documento",
+  "seccion_encargados",
+  "encargados"
  ],
  "fields": [
   {
@@ -121,6 +123,18 @@
    "reqd": 1,
    "permlevel": 1,
    "description": "DUI de 9 números sin guion, o NIT de 14 números sin guiones."
+  },
+  {
+   "fieldname": "seccion_encargados",
+   "fieldtype": "Section Break",
+   "label": "Encargados de tienda"
+  },
+  {
+   "fieldname": "encargados",
+   "fieldtype": "Table MultiSelect",
+   "label": "Encargados de tienda",
+   "options": "Usuario Punto de Venta DTE",
+   "description": "Reciben el aviso si el MH no acepta una venta de una caja ya cerrada de esta tienda, aunque no haya cajas abiertas. Para corregirla necesitan los roles Sales Manager, Accounts Manager y Sales User."
   }
  ],
  "links": [
@@ -130,7 +144,7 @@
    "link_fieldname": "establecimiento"
   }
  ],
- "modified": "2026-12-19 18:00:00.000000",
+ "modified": "2026-12-22 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Establecimiento DTE",

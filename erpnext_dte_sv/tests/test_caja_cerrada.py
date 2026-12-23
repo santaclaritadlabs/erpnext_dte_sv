@@ -22,6 +22,7 @@ from erpnext_dte_sv.tests.utils import (
 	mensaje,
 	punto_de_venta,
 )
+from erpnext_dte_sv.tests.utils import establecimiento as crear_establecimiento
 from erpnext_dte_sv.tests.utils_caja import (
 	ALMACEN,
 	CAJERO,
@@ -32,6 +33,8 @@ from erpnext_dte_sv.tests.utils_caja import (
 	PruebaCaja,
 	usuario,
 )
+
+OTRO_ENCARGADO = "otro.encargado.dte@example.com"
 
 
 class CasosDeCorreccion:
@@ -244,6 +247,23 @@ class CasosDeCorreccion:
 		abierta = self.vender(self.con_existencias("TETERA-DTE-2", 1))
 		self.rechazar(abierta)
 		self.assertFalse(avisos(f"Venta {abierta.name} sin corregir"))
+
+	def test_aviso_al_encargado_del_establecimiento_sin_cajas_abiertas(self):
+		establecimiento = frappe.get_doc("Establecimiento DTE", self.pdv.establecimiento)
+		establecimiento.append("encargados", {"usuario": ENCARGADO})
+		establecimiento.save()
+		usuario(OTRO_ENCARGADO, ["Sales Manager"])
+		otro = crear_establecimiento(codigo="S002", nombre="Otra tienda")
+		otro.append("encargados", {"usuario": OTRO_ENCARGADO})
+		otro.save()
+		venta = self.vender()
+		self.cerrar(self.turno)
+		self.rechazar(venta)
+		asunto = f"Venta {venta.name} sin corregir"
+		self.assertEqual(avisos(asunto), [ENCARGADO])
+		frappe.db.set_value("User", ENCARGADO, "enabled", 0)
+		self.addCleanup(frappe.db.set_value, "User", ENCARGADO, "enabled", 1)
+		self.assertFalse(datos.encargados(establecimiento.name))
 
 	def test_a_mano_no_se_pueden_poner_las_marcas(self):
 		venta = self.vender()

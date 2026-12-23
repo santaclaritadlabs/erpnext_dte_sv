@@ -205,6 +205,17 @@ def punto_de_venta_del_usuario(empresa, usuario, excluir=None):
 	)
 
 
+def encargados(establecimiento):
+	"""Los encargados de tienda del establecimiento que siguen habilitados."""
+	elegidos = frappe.get_all(
+		"Usuario Punto de Venta DTE",
+		filters={"parenttype": "Establecimiento DTE", "parent": establecimiento},
+		pluck="usuario",
+		order_by="idx",
+	)
+	return frappe.get_all("User", filters={"name": ["in", elegidos], "enabled": 1}, pluck="name")
+
+
 def empresas_de_la_direccion(direccion):
 	return frappe.get_all(
 		"Dynamic Link",

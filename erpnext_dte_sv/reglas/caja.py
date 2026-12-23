@@ -88,12 +88,23 @@ def error_total(antes, despues):
 
 def msg_no_aceptada(venta, *, rechazada):
 	"""El aviso en la pantalla de caja. rechazada: por el MH; si no, el DTE salió de la tolerancia de fecha."""
-	que_paso = (
+	return f"{_que_paso(venta, rechazada=rechazada)} Avisa a tu encargado para que la corrija."
+
+
+def msg_al_encargado(venta, *, rechazada):
+	"""El mismo aviso, para los encargados del establecimiento."""
+	return (
+		f"{_que_paso(venta, rechazada=rechazada)} Es de una caja ya cerrada: con un turno abierto, abre la venta y pulsa "
+		f"«{BOTON}»."
+	)
+
+
+def _que_paso(venta, *, rechazada):
+	return (
 		f"El MH rechazó la venta {venta}."
 		if rechazada
 		else f"La venta {venta} ya no se puede enviar al MH con su fecha."
 	)
-	return f"{que_paso} Avisa a tu encargado para que la corrija."
 
 
 def msg_esperan(cantidad, total, enlaces):
