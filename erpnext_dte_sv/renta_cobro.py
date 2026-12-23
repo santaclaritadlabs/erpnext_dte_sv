@@ -194,12 +194,12 @@ def revisar_venta(doc):
 
 
 def recordar():
-	"""DTE-RENTA-11, una vez al mes: a los contadores o, si no hay, a los administradores DTE."""
+	"""DTE-RENTA-11, una vez al mes: a los administradores DTE y a los contadores."""
 	for e in frappe.get_all("Emisor DTE", {"activo": 1, "calcular_renta": 1}, pluck="name"):
 		cuantas = len(retenidas({"company": e, "sin_constancia": 1}))
 		aviso = reglas.recordatorio(e, getdate(bitacora.ahora_sv()), asuetos.del_emisor(e), cuantas)
 		if aviso and not frappe.db.exists("Notification Log", {"subject": aviso[0], "document_name": e}):
-			datos.avisar(datos.contadores() or datos.administradores(), *aviso, nombre=e)
+			datos.avisar({*datos.administradores(), *datos.contadores()}, *aviso, nombre=e)
 
 
 def retenidas(filtros):
