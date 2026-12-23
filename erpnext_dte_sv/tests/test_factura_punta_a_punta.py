@@ -367,6 +367,43 @@ class TestAlValidar(PruebaFactura):
 			si.submit()
 		self.assertIn("DTE-FECHA-01", mensaje(cm))
 
+	def test_condicion_con_anticipos_automaticos(self):
+		"""ERPNext asigna los anticipos después de calcular el saldo: USD 50.00 y luego USD 200.00 a una venta de USD 100.00."""
+		filtros = {"company": EMPRESA, "account_currency": "INR"}
+		frappe.db.set_value("Account", filtros, "account_currency", "USD")
+		frappe.clear_cache(doctype="Account")
+		vistas = []
+		for monto in (50, 200):
+			self.anticipo(monto)
+			si = factura()
+			si.allocate_advances_automatically = 1
+			si.insert()
+			vistas.append((si.dte_condicion_operacion, si.outstanding_amount))
+			si.submit()
+			si.cancel()
+		frappe.db.rollback()
+		frappe.clear_cache(doctype="Account")
+		self.assertEqual(vistas, [("3", 50), ("1", 0)])
+
+	def anticipo(self, monto):
+		frappe.get_doc(
+			{
+				"doctype": "Payment Entry",
+				"payment_type": "Receive",
+				"company": EMPRESA,
+				"party_type": "Customer",
+				"party": "_Test Customer",
+				"posting_date": bitacora.ahora_sv().date(),
+				"mode_of_payment": "Cash",
+				"paid_from": "Debtors - _TC",
+				"paid_to": "Cash - _TC",
+				"paid_amount": monto,
+				"received_amount": monto,
+				"source_exchange_rate": 1,
+				"target_exchange_rate": 1,
+			}
+		).insert().submit()
+
 	def test_vence_hoy_con_saldo(self):
 		si = factura()
 		si.due_date = si.posting_date

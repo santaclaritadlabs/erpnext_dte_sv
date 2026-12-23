@@ -55,6 +55,13 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 			frappe.db.get_value("Email Queue", dte.correo_cola, "message").replace("=\n", ""),
 		)
 
+	def test_una_compra_pagada_sin_monto_sale_al_contado(self):
+		"""«Está pagado» sin «Monto pagado»: ERPNext lo llena con el total al guardar."""
+		pi = self.compra(paid_amount=0, base_paid_amount=0).insert()
+		self.assertEqual((pi.dte_condicion_operacion, pi.paid_amount, pi.outstanding_amount), ("1", 300, 0))
+		pi.submit()
+		self.assertEqual(pi.outstanding_amount, 0)
+
 	def test_solo_se_ofrece_a_un_sujeto_excluido_domiciliado(self):
 		v = self.propuesta()
 		self.assertEqual((v["aplica"], v["tipo_fijo"], v["habilitados"]), (True, False, ["14"]))

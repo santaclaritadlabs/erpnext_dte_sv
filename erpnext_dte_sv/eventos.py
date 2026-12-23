@@ -416,6 +416,14 @@ def _preparar(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
 
 
+def _condicion_por_lo_cobrado(doc):
+	"""ESP-007: sin saldo, contado; nada cobrado o pagado, crédito; en parte, otro."""
+	if doc.get("is_paid") or doc.get("allocate_advances_automatically"):
+		# ERPNext pone el pago de la compra y los anticipos después de calcular el saldo.
+		doc.calculate_taxes_and_totals()
+	return rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	quitar_dte_copiado(doc)
@@ -443,8 +451,7 @@ def validar_documento(doc, method=None):
 	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
 		datos.aviso(lectura.aviso_de_renta(doc))
 	if sin_condicion:
-		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
-		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
+		doc.dte_condicion_operacion = _condicion_por_lo_cobrado(doc)
 
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
