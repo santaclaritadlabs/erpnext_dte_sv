@@ -168,11 +168,13 @@ const dte_eventos = {
 	dte_documento_proveedor: (frm) => dte_proponer(frm),
 	before_save: (frm) => dte_retencion_ya(frm),
 	async before_submit(frm) {
-		if (!dte_es_compra(frm)) return;
-		const aviso = await frappe.xcall("erpnext_dte_sv.retencion.aviso_al_validar", { doc: frm.doc });
+		const con_entregas = !dte_es_entrega(frm) && (frm.doc.items || []).some((it) => it.delivery_note || it.dte_entrega_original);
+		if (!dte_es_compra(frm) && !con_entregas) return;
+		const modulo = dte_es_compra(frm) ? "retencion" : "relacionados";
+		const aviso = await frappe.xcall(`erpnext_dte_sv.${modulo}.aviso_al_validar`, { doc: frm.doc });
 		if (!aviso) return;
 		await new Promise((seguir) =>
-			frappe.confirm(`${frappe.utils.escape_html(aviso)}<br><br>${__("¿Validar la compra?")}`, seguir, () => {
+			frappe.confirm(`${frappe.utils.escape_html(aviso)}<br><br>${dte_es_compra(frm) ? __("¿Validar la compra?") : __("¿Desea continuar?")}`, seguir, () => {
 				frappe.validated = false;
 				seguir();
 			})

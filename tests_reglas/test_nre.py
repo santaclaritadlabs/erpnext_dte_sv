@@ -25,6 +25,7 @@ def documento_nre(lineas=None, **kw):
 			"receptor": rd.receptor(CLIENTE)[0],
 			"titulo": nre.PROPIEDAD,
 			"transporte": {},
+			"relacionados": [],
 			"lineas": lineas or [l(**CEMENTO)],
 			"iva_incluido": False,
 			**kw,
@@ -70,6 +71,25 @@ def test_en_cero_sin_tributos():
 		assert problemas(d) == []
 		assert (d["cuerpoDocumento"][0]["tributos"], d["resumen"]["tributos"]) == (None, None)
 		assert d["resumen"]["montoTotalOperacion"] == 0 and d["resumen"]["totalLetras"] == "CERO 00/100 USD"
+
+
+def test_cuando_no_pide_la_fila_de_iva():
+	casos = [
+		([], False, True),
+		([], True, False),
+		([0], True, False),
+		([], True, True),
+		([13], False, True),
+		([13], True, False),
+	]
+	assert [nre.sin_iva(t, con_precio=p, en_el_salvador=e) for t, p, e in casos] == [
+		True,
+		True,
+		True,
+		False,
+		False,
+		False,
+	]
 
 
 def test_exenta_y_descuento_de_la_entrega():

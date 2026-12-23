@@ -7,7 +7,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
-from erpnext_dte_sv import compras, conservacion
+from erpnext_dte_sv import compras, conservacion, relacionados
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import (
@@ -35,6 +35,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	SIN_RETENCION,
 )
 from erpnext_dte_sv.reglas.formatos import solo_digitos
+from erpnext_dte_sv.reglas.relacionados import Relacionado
 
 
 class FaltaDato(frappe.ValidationError):
@@ -227,7 +228,7 @@ def venta_por_cuenta_de(inv):
 
 
 def liquidacion_que_se_cobra(inv):
-	"""(tipo, código, fecha) del comprobante de liquidación cuya comisión cobra la factura, o None."""
+	"""El Relacionado del comprobante de liquidación cuya comisión cobra la factura, o None."""
 	nombre = inv.get("dte_liquidacion")
 	if not nombre:
 		return None
@@ -238,7 +239,7 @@ def liquidacion_que_se_cobra(inv):
 	corresponde = (liquidacion.company, liquidacion.customer) == (inv.company, inv.customer)
 	if error := cle.error_liquidacion_que_se_cobra(nombre, corresponde=corresponde, estado=dte.get("estado")):
 		frappe.throw(error, FaltaDato)
-	return LIQUIDACION, dte["name"], dte["fecha_emision"]
+	return Relacionado(LIQUIDACION, dte["name"], dte["fecha_emision"])
 
 
 def cliente_retiene(inv):
@@ -738,7 +739,7 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
 	return {
 		**comunes,
-		"relacionado": liquidacion_que_se_cobra(inv),
+		"relacionados": relacionados.de_la_factura(inv, liquidacion_que_se_cobra(inv)),
 		"tercero": venta_por_cuenta_de(inv),
 		**_operacion(inv),
 	}

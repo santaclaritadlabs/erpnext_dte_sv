@@ -9,7 +9,18 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, compras, datos, lectura, notas, registro, remision, retencion, turnos
+from erpnext_dte_sv import (
+	bitacora,
+	compras,
+	datos,
+	lectura,
+	notas,
+	registro,
+	relacionados,
+	remision,
+	retencion,
+	turnos,
+)
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
@@ -342,6 +353,9 @@ def al_validar(inv):
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
 	registro.guardar_valor_ajustado(_original(inv) or nombre)
+	if datos.es_venta(inv):
+		for texto in relacionados.avisos(inv):  # queda en la factura también si se validó por la API
+			inv.add_comment("Comment", texto)
 	if otro := inv.flags.dte_segundo:
 		crear(otro, ahora, espera_a=nombre)  # se emite cuando el primero tenga su sello
 	if texto := lectura.aviso_de_otro_mes(inv):

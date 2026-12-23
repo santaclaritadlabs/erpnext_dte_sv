@@ -19,6 +19,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETORNO,
 	SUJETO_EXCLUIDO,
 )
+from erpnext_dte_sv.reglas.relacionados import GENERACION_ELECTRONICA
 from erpnext_dte_sv.reglas.resumenes import (
 	MONTO_TOTAL,
 	con_dato,
@@ -96,7 +97,7 @@ AGENTE, RETENIDO = "Emisor (agente de retención)", "Receptor (sujeto de retenci
 # La que lleva además, aunque sea cero, si se retorna una factura de sujeto excluido.
 RENTA = "Retención renta"
 # Los nombres del Anexo II para el comprobante de liquidación; las observaciones, solo si algún documento las trae.
-GENERACIONES = {1: "Físico", rd.GENERACION_ELECTRONICA: "Electrónico"}  # CAT-007
+GENERACIONES = {1: "Físico", GENERACION_ELECTRONICA: "Electrónico"}  # CAT-007
 COLUMNAS_DE_LIQUIDACION = (
 	"N.º de ítem",
 	"Tipo de documento relacionado",

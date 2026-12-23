@@ -2,7 +2,7 @@
 (ESP-013). Sus líneas y su IVA son los del crédito fiscal; no lleva condición, pagos, retención ni percepción. Lo que comparte
 con los demás tipos está en reglas/documento.py."""
 
-from erpnext_dte_sv.reglas import documento
+from erpnext_dte_sv.reglas import documento, relacionados
 from erpnext_dte_sv.reglas.configuracion import REMISION, VERSIONES
 from erpnext_dte_sv.reglas.documento import TRIBUTO_IVA, texto
 
@@ -17,14 +17,14 @@ FIJOS = {
 		campo: documento.FIJOS[campo]
 		for campo in ("tipoModelo", "tipoOperacion", "tipoContingencia", "motivoContin", "tipoMoneda")
 	},
-	"documentoRelacionado": (None, "Sin documentos relacionados."),
+	"documentoRelacionado": (None, "Antes de facturar; una entrega ya facturada lleva sus facturas."),
 	"ventaTercero": (None, "Una nota de remisión no ampara ventas por cuenta de terceros."),
 	"codTributo": (None, "Por ítem: solo lo lleva un ítem de tipo 4."),
 	"tributos": (
 		TRIBUTO_IVA,
 		"Por ítem gravado y en el resumen: el IVA va aparte del precio. Un ítem en 0.00 no lo lleva.",
 	),
-	"numeroDocumento": (None, "Por ítem: sin documento relacionado."),
+	"numeroDocumento": (None, "Por ítem: sin documento relacionado; con él, su código."),
 	"nombreComercial": (None, "Receptor: ERPNext no guarda el nombre comercial del cliente."),
 	"observaciones": documento.FIJOS["observaciones"],
 }
@@ -65,14 +65,21 @@ def calcular(d):
 	return cuerpo, {campo: resumen[campo] for campo in RESUMEN}
 
 
+def sin_iva(tasas, *, con_precio, en_el_salvador):
+	"""Si la entrega no necesita la fila de IVA del 13 %: la que va sin precios y la de una exportación. tasas: las de sus filas de
+	IVA."""
+	return (not any(tasas) and not en_el_salvador) or (not tasas and not con_precio)
+
+
 def armar(d):
 	"""El JSON de la NRE v4. d: identificacion, emisor, receptor (el de documento.receptor), titulo (CAT-025), transporte (los
-	campos de TRANSPORTE de la entrega) y lo que pide calcular."""
+	campos de TRANSPORTE de la entrega), relacionados (la factura de cada línea, o None) y lo que pide calcular."""
 	fijo = {campo: valor for campo, (valor, _) in FIJOS.items()}
 	cuerpo, resumen = calcular(d)
+	relacionados.citar(cuerpo, d["relacionados"])
 	return {
 		"identificacion": documento.identificacion(d["identificacion"], fijo),
-		"documentoRelacionado": fijo["documentoRelacionado"],
+		"documentoRelacionado": relacionados.seccion(d["relacionados"]),
 		"emisor": d["emisor"],
 		"receptor": {
 			**d["receptor"],

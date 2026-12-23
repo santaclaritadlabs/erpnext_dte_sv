@@ -30,6 +30,7 @@ from erpnext_dte_sv.reglas import (
 	notas,
 	nre,
 	plazos,
+	relacionados,
 	respuesta,
 	retorno,
 	tercero,
@@ -546,6 +547,16 @@ def _remision():
 			"Transporte, en el apéndice",
 			", ".join(etiqueta for _, etiqueta in nre.TRANSPORTE.values())
 			+ f"; hasta {nre.MAX_VALOR} caracteres cada uno",
+		),
+		(
+			"Documentos relacionados",
+			f"la factura lleva las notas de sus entregas, y la nota de una entrega ya facturada, sus facturas; hasta "
+			f"{relacionados.MAXIMO}, todos del mismo tipo",
+		),
+		(
+			"Plazo para facturar una entrega con nota",
+			f"el mes de la nota más {relacionados.DIAS_PARA_FACTURAR} días hábiles (Código Tributario, arts. 109 y 10); aviso "
+			f"{relacionados.AVISO_ANTES} días hábiles antes. Después, la factura se emite con una advertencia",
 		),
 	]
 

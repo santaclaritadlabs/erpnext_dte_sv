@@ -257,8 +257,8 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS,
-		"Documentos relacionados, como la nota de remisión, salvo el comprobante de liquidación.",
-		"documentoRelacionado va vacío (null); una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+		"Documentos relacionados distintos de la nota de remisión y del comprobante de liquidación.",
+		"documentoRelacionado lleva las notas de remisión de las entregas que factura, o el comprobante de «Liquidación que se cobra»; nunca los dos.",
 	),
 	(
 		VENTAS + AJUSTES,
