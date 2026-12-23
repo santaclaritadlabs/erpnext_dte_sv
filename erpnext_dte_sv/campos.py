@@ -4,10 +4,11 @@ import json
 
 import frappe
 
-from erpnext_dte_sv.reglas.configuracion import campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, campo_antes_de_la_seccion
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.renta import TIPOS_DEL_ARTICULO
+from erpnext_dte_sv.reglas.renta_compra import AQUI, LUGARES
 from erpnext_dte_sv.reglas.tercero import CASILLA
 from erpnext_dte_sv.reglas.traslados import DEL_ALMACEN
 
@@ -209,6 +210,15 @@ RENTA_DEL_PROVEEDOR = [
 		"no_copy": 1,
 		"depends_on": "eval:doc.__dte_calcula_renta",
 		"description": "Lo calcula el conector al guardar. De él y del tipo de renta del artículo sale la tasa.",
+	},
+	{
+		"fieldname": "dte_asume_renta",
+		"fieldtype": "Check",
+		"label": "La empresa asume la renta",
+		"default": "0",
+		"depends_on": "eval:doc.__dte_calcula_renta",
+		"description": "Márquela si el proveedor cobra el monto completo y no acepta el descuento, como muchos servicios del exterior que se "
+		"pagan con tarjeta. La renta se registra como un gasto de la empresa. Se puede cambiar en cada compra.",
 	},
 ]
 
@@ -485,4 +495,90 @@ def campos_de_la_compra():
 				"número, si es de papel).",
 			}
 		]
+	}
+
+
+def _lugar_del_servicio(**kw):
+	return {
+		"fieldname": "dte_lugar_servicio",
+		"fieldtype": "Select",
+		"label": "¿Dónde se prestó el servicio?",
+		"options": "\n".join(("", *LUGARES)),
+		"description": f"Con convenio, un servicio prestado desde el exterior no lleva renta. Déjelo en «{AQUI}» si alguien vino al país a "
+		"prestarlo.",
+		**kw,
+	}
+
+
+def _motivo_de_la_renta(**kw):
+	return {
+		"fieldname": "dte_motivo_renta",
+		"fieldtype": "Data",
+		"label": "Motivo de la renta",
+		"length": 255,
+		"read_only": 1,
+		"depends_on": "dte_motivo_renta",
+		**kw,
+	}
+
+
+def campos_de_la_renta():
+	"""Los de la retención de renta en la compra y en el anticipo. La marca __dte_calcula_renta la pone el formulario con lo que dice el
+	servidor (eventos.valores_propuestos y renta_compra.del_pago); __dte_pregunta_lugar, solo el pago."""
+	oculto = {"hidden": 1, "read_only": 1}
+	return {
+		"Purchase Invoice": [
+			{
+				"fieldname": "dte_asume_renta",
+				"fieldtype": "Check",
+				"label": "La empresa asume la renta",
+				"default": "0",
+				"insert_after": "apply_tds",
+				"depends_on": f"eval:doc.__dte_calcula_renta && doc.dte_tipo_dte != '{SUJETO_EXCLUIDO}'",
+				"description": "El proveedor cobra completo y la renta es un gasto de la empresa.",
+			},
+			{
+				"fieldname": "dte_asume_de",
+				"fieldtype": "Data",
+				"label": "Proveedor del que se tomó",
+				"insert_after": "dte_asume_renta",
+				**oculto,
+			},
+		],
+		"Purchase Invoice Item": [
+			_lugar_del_servicio(insert_after="tax_withholding_category", depends_on="dte_pregunta_lugar"),
+			_motivo_de_la_renta(insert_after="dte_lugar_servicio"),
+			{
+				"fieldname": "dte_pregunta_lugar",
+				"fieldtype": "Check",
+				"label": "Pregunta dónde se prestó",
+				"default": "0",
+				"insert_after": "dte_motivo_renta",
+				**oculto,
+			},
+			{
+				"fieldname": "dte_renta_propuesta",
+				"fieldtype": "Data",
+				"label": "Retención propuesta",
+				"insert_after": "dte_pregunta_lugar",
+				**oculto,
+			},
+		],
+		"Payment Entry": [
+			{
+				"fieldname": "dte_tipo_renta",
+				"fieldtype": "Select",
+				"label": "Tipo de renta",
+				"options": "\n".join(("", *TIPOS_DEL_ARTICULO)),
+				"insert_after": "party_name",
+				"depends_on": "eval:doc.__dte_calcula_renta || doc.dte_tipo_renta",
+				"description": "Qué se paga por adelantado: la renta se retiene al pagar el anticipo. No hace falta si el pago es de una factura "
+				"ya registrada.",
+			},
+			_lugar_del_servicio(
+				insert_after="dte_tipo_renta",
+				depends_on="eval:doc.__dte_pregunta_lugar || doc.dte_lugar_servicio",
+			),
+			_motivo_de_la_renta(insert_after="dte_lugar_servicio"),
+		],
 	}

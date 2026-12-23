@@ -556,7 +556,7 @@ def compra(inv):
 	"""Lo que calcular de la factura de sujeto excluido, o de su retorno, necesita. Un sujeto excluido no cobra IVA."""
 	_revisar_cuantas_lineas(inv)
 	return {
-		"lineas": [{**_linea(it), "tasa": D(0), "con_renta": _llevo_renta(it)} for it in inv.items],
+		"lineas": [{**_linea(it), "tasa": D(0), "tasa_renta": _tasa_de_renta(it)} for it in inv.items],
 		"iva_incluido": False,
 		"descuento": D(inv.base_discount_amount),
 		"renta": renta(inv)["operacion"],
@@ -597,12 +597,23 @@ def aviso_de_otro_mes(inv):
 	return cre.aviso_otro_mes(documento_del_proveedor(inv))
 
 
-def _llevo_renta(it):
-	"""Si a la línea de la compra que esta devuelve le aplicaba una retención de renta. Falso fuera de una devolución."""
-	marcas = it.get("purchase_invoice_item") and frappe.db.get_value(
-		it.doctype, it.purchase_invoice_item, ["apply_tds", "tax_withholding_category"]
+def _tasa_de_renta(it):
+	"""La tasa de renta que llevó la línea de la compra que esta devuelve; cero si no se le retuvo o si no es una devolución."""
+	linea = it.get("purchase_invoice_item") and frappe.db.get_value(
+		it.doctype,
+		it.purchase_invoice_item,
+		["apply_tds", "tax_withholding_category", "parent"],
+		as_dict=True,
 	)
-	return bool(marcas and all(marcas))
+	if not (linea and linea.apply_tds and linea.tax_withholding_category):
+		return D(0)
+	de_la_compra = {
+		"taxable_name": linea.parent,
+		"tax_withholding_category": linea.tax_withholding_category,
+		"docstatus": 1,
+		"withholding_name": ["is", "set"],
+	}
+	return D(frappe.db.get_value("Tax Withholding Entry", de_la_compra, "tax_rate")) / 100
 
 
 def _operacion(inv):

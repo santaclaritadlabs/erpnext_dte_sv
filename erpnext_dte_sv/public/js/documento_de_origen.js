@@ -34,6 +34,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_marcar(frm, "__dte_retiene", v.retiene);
 			dte_marcar(frm, "__dte_pide_documento", v.pide_documento);
 			frm.refresh_field("dte_documento_proveedor");
+			if (v.renta) dte_renta(frm, v.renta);
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
 			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
 			if (frm.fields_dict.dte_operacion && dte_consignacion(frm, v.en_consignacion)) return;
@@ -80,6 +81,16 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_mostrar(frm);
 			if (dte_es_compra(frm)) dte_retencion_ya(frm);
 		});
+}
+
+// «La empresa asume la renta» se toma del proveedor al elegirlo; después manda la persona. La renta se calcula al guardar.
+function dte_renta(frm, { calcula, asume }) {
+	dte_marcar(frm, "__dte_calcula_renta", calcula);
+	if (calcula && frm.doc.supplier && frm.doc.dte_asume_de !== frm.doc.supplier && !frm.doc.is_return) {
+		frm.doc.dte_asume_de = frm.doc.supplier;
+		frm.doc.dte_asume_renta = asume;
+	}
+	frm.refresh_field("dte_asume_renta");
 }
 
 // La venta liquidada solo se ofrece si el cliente tiene un almacén en consignación. Devuelve true si cambió la operación, que

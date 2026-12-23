@@ -48,7 +48,7 @@ erpnext_dte_sv.mostrar_renta_del_proveedor = function (frm, r) {
 		frm.fields_dict.dte_paraiso_fiscal.df.description].filter(Boolean).map((t) => frappe.utils.escape_html(t)).join(". "));
 	frm.set_df_property("dte_aplica_convenio", "label", __("Aplicar el convenio con {0}", [renta.convenio]));
 	["dte_paraiso_fiscal", "dte_motivo_paraiso", "dte_aplica_convenio", "dte_certificado_residencia",
-		"dte_certificado_emision", "dte_certificado_hasta", "dte_grupo_renta"].forEach((c) => frm.refresh_field(c));
+		"dte_certificado_emision", "dte_certificado_hasta", "dte_grupo_renta", "dte_asume_renta"].forEach((c) => frm.refresh_field(c));
 };
 
 erpnext_dte_sv.eventos_de_la_persona = {

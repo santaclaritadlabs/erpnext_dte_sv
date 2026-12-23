@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
-from frappe.utils import add_days
+from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import bitacora, conservacion, contingencia, emision
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
@@ -311,20 +311,119 @@ class PruebaDTE(ERPNextTestSuite):
 		self.assertIn(texto, mensaje(cm))
 
 
+def cuenta_de_pasivo(empresa):
+	return frappe.db.get_value(
+		"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": "Tax"}
+	) or frappe.db.get_value(
+		"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": ""}
+	)
+
+
 class PruebaRenta(PruebaDTE):
 	"""Una empresa que calcula la retención de renta."""
 
 	def setUp(self):
 		super().setUp()
-		self.cuenta = self.cuenta_de_pasivo(EMPRESA)
+		self.cuenta = cuenta_de_pasivo(EMPRESA)
 		self.emisor = emisor(calcular_renta=1, cuenta_renta_retenida=self.cuenta)
 
-	def cuenta_de_pasivo(self, empresa):
-		return frappe.db.get_value(
-			"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": "Tax"}
-		) or frappe.db.get_value(
-			"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": ""}
+
+class PruebaCompraConRenta(PruebaRenta):
+	"""Compras a crédito de una empresa que calcula la renta. Los artículos nacen con su tipo de renta."""
+
+	ARTICULOS = (
+		("Licencia", "Licencias, marcas y otros intangibles"),
+		("Reparación", "Servicios"),
+		("Préstamo", "Intereses"),
+		("Asesoría sin tipo", None),
+	)
+
+	def setUp(self):
+		super().setUp()
+		for cuenta in ("Creditors - _TC", "Cash - _TC", self.cuenta):
+			frappe.db.set_value("Account", cuenta, "account_currency", "USD")
+		for codigo, tipo in self.ARTICULOS:
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": codigo,
+					"item_group": "_Test Item Group",
+					"stock_uom": "_Test UOM",
+					"is_stock_item": 0,
+					"dte_tipo_renta": tipo,
+				}
+			).insert()
+		frappe.clear_cache()
+
+	def proveedor(self, nombre="Juan Pérez", pais="El Salvador", *, empresa=False, **kw):
+		"""Con su dirección principal en ese país. kw: los demás campos del proveedor; estado: el de su dirección."""
+		estado = kw.pop("estado", None)
+		datos = (
+			{"supplier_type": "Company", "dte_nrc": "1234567", "tax_id": "0614-010190-101-2"}
+			if empresa
+			else {}
 		)
+		s = proveedor(supplier_name=nombre, dte_domiciliado=1, **{"tax_id": "01234567-8", **datos}).insert()
+		direccion = direccion_del_proveedor(s, pais, state=estado)
+		s.reload()
+		s.update({"supplier_primary_address": direccion.name, **kw}).save()
+		return s
+
+	def compra(self, proveedor, *lineas, **kw):
+		"""lineas: (artículo, cantidad, precio) o el dict de la línea."""
+		hoy = getdate(kw.pop("fecha", None) or bitacora.ahora_sv().date())
+		filas = [
+			linea if isinstance(linea, dict) else dict(zip(("item_code", "qty", "rate"), linea, strict=True))
+			for linea in lineas
+		]
+		fijos = {
+			"expense_account": "_Test Account Cost for Goods Sold - _TC",
+			"cost_center": "_Test Cost Center - _TC",
+			"conversion_factor": 1,
+		}
+		return frappe.get_doc(
+			{
+				"doctype": COMPRA,
+				"company": EMPRESA,
+				"supplier": proveedor.name,
+				"currency": "USD",
+				"conversion_rate": 1,
+				"credit_to": "Creditors - _TC",
+				"posting_date": hoy,
+				"set_posting_time": 1,
+				"due_date": add_days(hoy, 30),
+				"disable_rounded_total": 1,
+				"items": [{**fijos, **fila} for fila in filas],
+				**kw,
+			}
+		)
+
+	def pago(self, proveedor, monto, **kw):
+		hoy = bitacora.ahora_sv().date()
+		return frappe.get_doc(
+			{
+				"doctype": "Payment Entry",
+				"payment_type": "Pay",
+				"company": EMPRESA,
+				"party_type": "Supplier",
+				"party": proveedor.name,
+				"posting_date": hoy,
+				"mode_of_payment": "Cash",
+				"paid_from": "Cash - _TC",
+				"paid_to": "Creditors - _TC",
+				"paid_amount": monto,
+				"received_amount": monto,
+				"source_exchange_rate": 1,
+				"target_exchange_rate": 1,
+				**kw,
+			}
+		)
+
+	def avisos_de(self, funcion):
+		"""Los avisos del conector al guardar o validar, en un solo texto."""
+		frappe.clear_messages()
+		funcion()
+		return "\n".join(m["message"] for m in frappe.get_message_log() if "DTE-" in m["message"])
 
 
 def administrador_dte(correo="admin.dte@example.com"):

@@ -4,7 +4,7 @@ compra, con las mismas reglas del JSON."""
 import frappe
 from frappe.utils import escape_html
 
-from erpnext_dte_sv import compras, datos, lectura, notas
+from erpnext_dte_sv import compras, datos, lectura, notas, renta_compra
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, SIN_RETENCION
@@ -196,10 +196,11 @@ CAMPOS_DE_LA_FILA = ("description", "account_head", "tax_amount", "category", "a
 
 @frappe.whitelist()
 def aviso_al_validar(doc):
-	"""Lo que quien valida la compra confirma antes (DTE-CRE-04), o None."""
+	"""Lo que quien valida la compra confirma antes (DTE-CRE-04 y DTE-RENTA-04), o None."""
 	compra = frappe.get_doc(frappe.parse_json(doc))
 	compra.check_permission("submit")
-	return lectura.aviso_de_otro_mes(compra) if datos.aplica(compra) else None
+	de_otro_mes = lectura.aviso_de_otro_mes(compra) if datos.aplica(compra) else None
+	return " ".join(filter(None, (de_otro_mes, renta_compra.aviso_al_validar(compra)))) or None
 
 
 @frappe.whitelist()
@@ -220,7 +221,9 @@ def filas_propuestas(doc):
 	del_uno = [t for t in inv.taxes if t.description == cre.ROTULOS[cre.UNO]]
 	retenido = es_compra and not inv.is_return and del_uno
 	return {
-		"total_al_proveedor": cre.aviso_del_total(inv.dte_documento_proveedor, lectura.total_factura(inv))
+		"total_al_proveedor": cre.aviso_del_total(
+			inv.dte_documento_proveedor, renta_compra.total_del_proveedor(inv)
+		)
 		if retenido
 		else "",
 		"rotulos": list(CUENTAS),
