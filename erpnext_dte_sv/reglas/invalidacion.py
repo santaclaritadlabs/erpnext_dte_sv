@@ -169,7 +169,7 @@ def por_que_no(c):
 	"""Mensaje de la primera condición que falta (DTE-INV-01 o DTE-INV-03), o None. c: es_admin, puede_cancelar, tipo,
 	estado, en_curso, otro_vencido (lo que pide error_otro_vencido, o None), primero_invalidado (si es el segundo DTE del documento y el primero ya se
 	invalidó), invalidar_hasta (None si el DTE aún no tiene sello), ajuste ((los tipos de nota con que todavía
-	se ajusta, hasta cuándo) o None), ahora, devolucion, otra_liquidacion (la vigente que ya informa invalidado un documento de
+	se ajusta, hasta cuándo) o None), ahora, devolucion, de_correccion (la devolución la creó «Corregir NRE»), otra_liquidacion (la vigente que ya informa invalidado un documento de
 	esta), sitio_ok. El ensayo de cancelación va aparte, porque necesita la base de
 	datos."""
 	if not c["es_admin"]:
@@ -250,6 +250,11 @@ def _va_primero(c):
 		)
 	if not c["devolucion"]:
 		return None
+	if c["tipo"] == REMISION and c.get("de_correccion"):
+		return (
+			f"Esta entrega ya se corrigió con «Corregir NRE», que creó la devolución {c['devolucion']}. Cancela esa devolución solo "
+			"si vas a invalidar la nota de remisión."
+		)
 	if c["tipo"] == REMISION:
 		return f"Esta entrega tiene la devolución {c['devolucion']}: primero cancélala."
 	if c["tipo"] in (CREDITO_FISCAL, RETENCION):

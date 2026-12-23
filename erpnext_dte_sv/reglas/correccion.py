@@ -3,6 +3,7 @@
 from erpnext_dte_sv.reglas import estados, factura
 
 NRE_10 = "DTE-NRE-10"
+MARCA = "dte_devolucion_de_correccion"  # el campo de la devolución que crea «Corregir NRE»
 DEVOLUCION_REPUESTA = "La nota vigente ya dice estas cantidades: solo se hizo la devolución por la diferencia y no sale otra nota."
 SOLO_ENTREGAS = "«Corregir NRE» es solo para la nota de remisión con sello de una nota de entrega."
 SIN_CAMBIOS = (

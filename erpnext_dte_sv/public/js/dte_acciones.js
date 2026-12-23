@@ -87,12 +87,12 @@ function dte_botones_de(frm, d, varios) {
 		titulo: varios ? d.tipo : "" });
 }
 
-// Los DTE de un documento que da más de uno, el principal primero.
+// Los DTE de un documento que da más de uno, el principal primero. Una sola columna: la tabla va en un tercio del formulario.
 function dte_tabla(todos) {
 	const esc = (t) => frappe.utils.escape_html(t || "");
-	const filas = todos.map((d) => `<tr><td>${esc(d.tipo)}</td><td>${esc(d.numero_control || d.name)}</td>
-		<td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td></tr>`);
-	return dte_tabla_html([__("Tipo"), __("Número de control"), __("Estado"), __("Situación")], filas);
+	const filas = todos.map((d) => `<tr><td>${esc(d.tipo)}<br>${esc(d.numero_control || d.name)}<br>
+		<strong>${esc(d.estado)}</strong><br>${esc(d.situacion)}</td></tr>`);
+	return dte_tabla_html([__("DTE de este documento")], filas);
 }
 
 function dte_tabla_html(columnas, filas) {
