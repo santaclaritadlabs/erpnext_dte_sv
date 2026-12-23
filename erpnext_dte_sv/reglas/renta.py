@@ -108,23 +108,29 @@ def ofrece_paraiso(codigo, *, domiciliado, con_convenio):
 	)
 
 
-def paraiso_propuesto(lista, codigo, pais, estado):
-	"""(si la dirección está en la lista, la razón). codigo: el ISO del país; pais: su nombre; estado: como lo escribió una
-	persona en la dirección."""
-	partes = lista["partes"].get(codigo, {})
+def lugar_en_la_lista(lista, codigo, estado):
+	"""El país o la parte del país que nombra la lista, o None. codigo: el ISO del país; estado: como lo escribió una persona en la
+	dirección."""
+	if completo := lista["completos"].get(codigo):
+		return completo
 	escrito = _comparable(estado)
-	parte = next(
+	partes = lista["partes"].get(codigo, {})
+	return next(
 		(p for p, formas in partes.items() if escrito and escrito in map(_comparable, (p, *formas))), None
 	)
-	esta = lista["completos"].get(codigo) or parte
-	if esta:
-		return True, f"{esta} está en la lista del MH para {lista['ano']}"
-	if partes and not escrito:
+
+
+def paraiso_propuesto(lista, codigo, pais, estado):
+	"""(si la dirección está en la lista, la razón). pais: su nombre; codigo y estado: los de lugar_en_la_lista."""
+	if lugar := lugar_en_la_lista(lista, codigo, estado):
+		return True, f"{lugar} está en la lista del MH para {lista['ano']}"
+	en_parte = codigo in lista["partes"]
+	if en_parte and not _comparable(estado):
 		return (
 			False,
 			f"La dirección no dice el estado, y la lista del MH para {lista['ano']} nombra una parte de {pais}",
 		)
-	return False, f"{estado.strip() if partes else pais} no está en la lista del MH para {lista['ano']}"
+	return False, f"{estado.strip() if en_parte else pais} no está en la lista del MH para {lista['ano']}"
 
 
 def error_sin_motivo(razon):
@@ -251,3 +257,34 @@ def error_convenio(codigo, tasas):
 def error_sin_cuenta(empresa, campo, para):
 	"""DTE-RENTA-05."""
 	return f"{RENTA_05}: Falta «{campo}» en el Emisor DTE de {empresa}: hace falta para {para}. La elige el contador."
+
+
+# (lo que no se hace, qué pasa en su lugar), para «Formato del MH»
+NO_SE_HACE = (
+	(
+		"Sueldos, premios, utilidades y dividendos, préstamos que la empresa otorga y pagos a la casa matriz.",
+		"Se registran fuera de esta función.",
+	),
+	(
+		"Saber si un servicio de un proveedor con convenio se prestó desde el exterior.",
+		"Con certificado vigente se retiene la tasa del convenio, como si se hubiera prestado aquí. La persona de compras lo cambia y queda "
+		"en 0 %.",
+	),
+	(
+		"Comprobar que el certificado de residencia sea auténtico.",
+		"Lo revisa quien lo adjunta.",
+	),
+	(
+		"Exención de las empresas en zona franca o de servicios internacionales (art. 158 inciso 2).",
+		"La persona quita la retención de la línea.",
+	),
+	(
+		"Reconocer a la persona natural contratada para recolectar productos agrícolas de temporada, que no lleva retención (art. 156).",
+		"La persona quita la retención de la línea.",
+	),
+	(
+		"Porcentaje mayor autorizado por el MH a pedido del proveedor (art. 156 inciso 3).",
+		"La persona cambia la tasa en la compra.",
+	),
+	("IVA de servicios del exterior (art. 161).", "El contador lo declara aparte."),
+)

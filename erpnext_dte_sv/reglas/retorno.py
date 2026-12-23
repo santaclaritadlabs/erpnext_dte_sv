@@ -15,7 +15,6 @@ from erpnext_dte_sv.reglas.documento import (
 	monto_total,
 	r,
 )
-from erpnext_dte_sv.reglas.fse import TASA_RENTA
 from erpnext_dte_sv.reglas.plazos import FIN_DEL_DIA, MEDICAMENTOS, mas_meses
 
 MESES = 3  # MF X: desde la emisión de la factura; NCT 13.3, cuadro 8: desde su sello
@@ -90,8 +89,8 @@ EN_CERO = ("totalNoOnerosas",)
 def calcular(d):
 	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
 	ERPNext; original: el JSON del DTE que se retorna: una exportación va a tasa cero, con su seguro y su flete;
-	agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); con_renta, en cada línea de
-	una compra: si se le retuvo renta; previas: ver notas.ajustar_totales; y quedan: por_acreditar sin contar este retorno, None si no se
+	agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); tasa_renta, en cada línea de
+	una compra: la que se le retuvo; previas: ver notas.ajustar_totales; y quedan: por_acreditar sin contar este retorno, None si no se
 	revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
 	tipo = documento.tipo(d["original"])
@@ -129,10 +128,10 @@ def _pasar_a_compra(cuerpo, resumen, d):
 	for c in cuerpo:
 		c["compra"], c["ventaExenta"] = c["ventaExenta"], CERO
 	resumen["totalCompraExcluidos"], resumen["totalExenta"] = resumen["totalExenta"], CERO
-	con_renta = [c["compra"] if l["con_renta"] else CERO for c, l in zip(cuerpo, d["lineas"], strict=True)]
+	rentas = [c["compra"] * l["tasa_renta"] for c, l in zip(cuerpo, d["lineas"], strict=True)]
 	queda = d["quedan"][1] if d.get("quedan") else d["original"]["resumen"]["reteRenta"]
-	resumen["reteRenta"] = min(r(sum(con_renta) * TASA_RENTA), queda)
-	_repartir(cuerpo, "reteRenta", resumen["reteRenta"], con_renta)
+	resumen["reteRenta"] = min(r(sum(rentas)), queda)
+	_repartir(cuerpo, "reteRenta", resumen["reteRenta"], rentas)
 
 
 def _repartir(cuerpo, campo, total, bases):

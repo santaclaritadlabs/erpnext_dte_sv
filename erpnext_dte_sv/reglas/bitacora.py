@@ -27,6 +27,7 @@ TIPOS = frozenset(
 		"Envío repetido",
 		"Corrección",
 		"Documento de origen cambiado",
+		"Renta cambiada",
 		"Descarte",
 		"Representación gráfica",
 		"Entrega",
