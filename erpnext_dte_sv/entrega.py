@@ -161,33 +161,59 @@ def enviar(nombre, correo):
 				"sello": not sufijo,
 			}
 		)
-	cuenta = frappe.db.get_value("Email Account", {"company": dte.empresa, "enable_outgoing": 1}, "email_id")
-	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
-		# Sin cuenta de correo saliente el correo nunca saldría: el DTE sigue Procesado y el aviso dice qué falta.
-		escribir(nombre, correo_receptor=correo)
-		_fallo(
-			frappe._dict(name=nombre, empresa=dte.empresa, correo_receptor=correo),
-			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión",
+	try:
+		cola = encolar_correo(
+			dte.empresa, correo, (DT, nombre), subject=asunto, message=cuerpo, attachments=adjuntos
 		)
+	except SinCuentaDeCorreo as e:  # el DTE sigue Procesado y el aviso dice qué falta
+		escribir(nombre, correo_receptor=correo)
+		_fallo(frappe._dict(name=nombre, empresa=dte.empresa, correo_receptor=correo), str(e))
 		return
-	cola = frappe.sendmail(
-		recipients=[correo],
-		sender=cuenta or None,
-		subject=asunto,
-		message=cuerpo,
-		attachments=adjuntos,
-		reference_doctype=DT,
-		reference_name=nombre,
-		add_unsubscribe_link=0,
-		now=False,
-	)
 	escribir(
 		nombre,
 		correo_receptor=correo,
 		estado_entrega=PENDIENTE_ENVIO,
-		correo_cola=cola.name if cola else None,
+		correo_cola=cola,
 		fecha_entrega=None,
 	)
+
+
+class SinCuentaDeCorreo(Exception):
+	"""El correo nunca saldría."""
+
+
+def encolar_correo(empresa, correo, referencia, **mensaje):
+	"""Pone en la cola un correo de la empresa sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola."""
+	cuenta = frappe.db.get_value("Email Account", {"company": empresa, "enable_outgoing": 1}, "email_id")
+	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
+		raise SinCuentaDeCorreo(
+			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión"
+		)
+	cola = frappe.sendmail(
+		recipients=[correo],
+		sender=cuenta or None,
+		reference_doctype=referencia[0],
+		reference_name=referencia[1],
+		add_unsubscribe_link=0,
+		now=False,
+		**mensaje,
+	)
+	return cola.name if cola else None
+
+
+def resultado_del_correo(cola):
+	"""{fecha, message_id} si el correo de la cola salió, {error} si falló, o None si sigue en la cola."""
+	fila = frappe.db.get_value(
+		"Email Queue", cola, ["status", "message_id", "error", "modified"], as_dict=True
+	)
+	if not fila:
+		return frappe._dict(error="La cola de correo ya no tiene el mensaje.")
+	if fila.status == "Sent":
+		return frappe._dict(fecha=fila.modified, message_id=fila.message_id)
+	if fila.status == "Error":
+		texto = (fila.error or "").strip()
+		return frappe._dict(error=texto.splitlines()[-1] if texto else "Error del servidor de correo")
+	return None
 
 
 def _correo_de_invalidacion(dte, archivo, empresa):
@@ -230,13 +256,11 @@ def revisar_constancias():
 		filters={"estado_entrega": PENDIENTE_ENVIO, "correo_cola": ["is", "set"]},
 		fields=["name", "empresa", "correo_cola", "correo_receptor"],
 	):
-		cola = frappe.db.get_value(
-			"Email Queue", d.correo_cola, ["status", "message_id", "error", "modified"], as_dict=True
-		)
-		if not cola:
-			_fallo(d, "La cola de correo ya no tiene el mensaje.")
-		elif cola.status == "Sent":
-			escribir(d.name, estado_entrega=ENVIADO, fecha_entrega=cola.modified)
+		correo = resultado_del_correo(d.correo_cola)
+		if correo and correo.error:
+			_fallo(d, correo.error)
+		elif correo:
+			escribir(d.name, estado_entrega=ENVIADO, fecha_entrega=correo.fecha)
 			bitacora.anotar(
 				_linea_de_entrega(d.name),
 				empresa=d.empresa,
@@ -245,17 +269,10 @@ def revisar_constancias():
 				detalle={
 					"medio": "correo",
 					"destinatario": d.correo_receptor,
-					"fecha": str(cola.modified),
-					"message_id": cola.message_id,
+					"fecha": str(correo.fecha),
+					"message_id": correo.message_id,
 					"archivos": [f"{d.name}.json", _pdf(d.name)],
 				},
-			)
-		elif cola.status == "Error":
-			_fallo(
-				d,
-				cola.error.strip().splitlines()[-1]
-				if (cola.error or "").strip()
-				else "Error del servidor de correo",
 			)
 		frappe.db.commit()
 
@@ -334,7 +351,7 @@ def _procesado(nombre, contingencia=False):
 		)
 
 
-def _respuesta_archivo(nombre, contenido, archivo):
+def respuesta_archivo(nombre, contenido, archivo):
 	frappe.local.response.filename = archivo
 	frappe.local.response.filecontent = contenido
 	frappe.local.response.type = "pdf"
@@ -357,7 +374,7 @@ def imprimir(nombre):
 		detalle={"medio": "impresión", "archivo": _pdf(nombre, sufijo)},
 	)
 	frappe.db.commit()
-	_respuesta_archivo(nombre, contenido, _pdf(nombre))
+	respuesta_archivo(nombre, contenido, _pdf(nombre))
 
 
 def puede_leer_factura(nombre):
@@ -520,10 +537,10 @@ def copia_con_ajustes_actuales(nombre):
 		detalle={"ajustes": ajustes, "hash_copia": conservacion.sha256(contenido)},
 	)
 	frappe.db.commit()
-	_respuesta_archivo(nombre, contenido, f"{nombre}-copia.pdf")
+	respuesta_archivo(nombre, contenido, f"{nombre}-copia.pdf")
 
 
 @frappe.whitelist()
 def pagina_de_prueba(punto_de_venta):
 	frappe.only_for(datos.ROLES_DE_GESTION)
-	_respuesta_archivo(None, representacion.pagina_de_prueba(punto_de_venta), "pagina-de-prueba.pdf")
+	respuesta_archivo(None, representacion.pagina_de_prueba(punto_de_venta), "pagina-de-prueba.pdf")
