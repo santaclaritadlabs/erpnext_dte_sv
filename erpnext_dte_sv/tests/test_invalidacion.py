@@ -341,6 +341,15 @@ class TestInvalidacion(PruebaFactura):
 		aviso = frappe.get_last_doc("Notification Log", {"subject": ["like", "%DTE-INV-10%"]})
 		self.assertIn(ri.msg_borrador_borrado(r["borrador"]), aviso.email_content)
 
+	def test_invalidado_por_otro_camino_el_borrador_se_conserva(self):
+		with mh(sin_esperas=True) as simulador:
+			si = self.sellada(simulador)
+			r = self.pedir(si, motivo="1", reemplazo_modo="crear")
+			frappe.db.set_value("DTE", si.dte, "estado", "Invalidado")
+			invalidacion_envio.transmitir(r["evento"])
+		self.assertEqual(frappe.db.get_value("DTE", r["evento"], "estado"), "Descartado")
+		self.assertTrue(frappe.db.exists("Sales Invoice", r["borrador"]))
+
 	def test_un_reemplazo_validado_no_se_borra(self):
 		with mh(sin_esperas=True) as simulador:
 			si = self.sellada(simulador)

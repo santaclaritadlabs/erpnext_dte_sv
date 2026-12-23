@@ -616,7 +616,9 @@ stateDiagram-v2
 <p>Una invalidación Pendiente o Rechazada se puede descartar con «Descartar la invalidación». Una Transmitiendo no, porque el MH puede haberla recibido.</p>
 <p id="borrador-de-reemplazo"><strong>El borrador de reemplazo se borra con la invalidación.</strong> Al descartarla, el conector borra la factura de reemplazo si sigue en borrador: validarla después daría un segundo DTE por la misma operación. También borra la corrección en borrador de un reemplazo que el MH rechazó. «Descartar la invalidación» dice antes de confirmar qué borrador se va a borrar. Para seguir otro día no se descarta: la invalidación espera y el borrador sigue enlazado.</p>
 <ul>
+<li>Vale igual para la copia que se crea al invalidar una liquidación a un mandante (<a href="terceros-y-liquidaciones.html">ESP-014</a>). La copia dice en «Reemplaza a» de qué liquidación salió.</li>
 <li>Una factura de reemplazo ya validada no se borra: solo pierde «Reemplaza a».</li>
+<li>El borrador también se conserva si el DTE ya quedó invalidado por otro camino: es el único documento que queda de la operación.</li>
 <li>El borrador se conserva si lo usa la invalidación del otro DTE del mismo documento. Se borra al descartar la última.</li>
 <li>Vale también cuando la descarta el conector, por ejemplo al vencer «Invalidar hasta». El aviso DTE-INV-10 dice qué borrador se borró.</li>
 <li>Si ERPNext no deja borrar el borrador, por ejemplo porque otro documento lo enlaza, la invalidación se descarta igual y el aviso pide borrarlo a mano.</li>

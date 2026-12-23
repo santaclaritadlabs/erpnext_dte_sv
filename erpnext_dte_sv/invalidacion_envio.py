@@ -76,13 +76,16 @@ def soltar_reemplazo(ev):
 
 
 def borradores_de_reemplazo(ev, bloquear=False):
-	"""Los borradores que se borran si ev se descarta: el de la factura de reemplazo o el de su corrección. Ninguno si los
-	usa la invalidación del otro DTE del documento."""
-	if not ev.factura_reemplazo or _reemplazo_en_uso(ev):
+	"""Los borradores que se borran si ev se descarta: el de la factura de reemplazo, el de su corrección o la copia de la
+	liquidación. Ninguno si los usa la invalidación del otro DTE del documento, o si el DTE ya quedó invalidado por otro
+	camino: entonces el borrador es el único documento de la operación."""
+	a = leer_dte(ev.dte_invalidado)
+	lleva_borrador = ev.factura_reemplazo or ri.lleva_copia(a.tipo_dte, cint(ev.motivo_invalidacion))
+	if not lleva_borrador or a.estado == INVALIDADO or _reemplazo_en_uso(ev):
 		return []
 	return frappe.db.get_values(
-		ev.reemplazo_tipo,
-		{"dte_reemplaza_a": frappe.db.get_value(DT, ev.dte_invalidado, "documento"), "docstatus": 0},
+		a.documento_tipo,
+		{"dte_reemplaza_a": a.documento, "docstatus": 0},
 		"name",
 		for_update=bloquear,
 		pluck=True,
@@ -92,16 +95,16 @@ def borradores_de_reemplazo(ev, bloquear=False):
 def _borrar_borradores(ev):
 	"""Borra los borradores de reemplazo sin pedir permiso de borrar, porque los creó el conector. Devuelve los textos para
 	el aviso. El que ERPNext no deja borrar queda como una factura normal."""
-	textos = []
+	textos, doctype = [], frappe.db.get_value(DT, ev.dte_invalidado, "documento_tipo")
 	for borrador in borradores_de_reemplazo(ev, bloquear=True):
 		frappe.db.savepoint("borrador_de_reemplazo")
 		try:
-			frappe.delete_doc(ev.reemplazo_tipo, borrador, ignore_permissions=True)
+			frappe.delete_doc(doctype, borrador, ignore_permissions=True)
 			textos.append(ri.msg_borrador_borrado(borrador))
 		except frappe.ValidationError as e:
 			frappe.db.rollback(save_point="borrador_de_reemplazo")
 			frappe.clear_last_message()  # va en el aviso
-			frappe.db.set_value(ev.reemplazo_tipo, borrador, "dte_reemplaza_a", None, update_modified=False)
+			frappe.db.set_value(doctype, borrador, "dte_reemplaza_a", None, update_modified=False)
 			textos.append(ri.msg_borrador_sin_borrar(borrador, frappe.utils.strip_html(str(e))))
 	return textos
 

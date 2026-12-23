@@ -249,6 +249,7 @@ def copia_para_corregir(nombre):
 		return None
 	copia = frappe.copy_doc(original, ignore_no_copy=False)
 	copia.mes_anterior = int(cle.periodo(fecha) != cle.periodo(hoy))
+	copia.dte_reemplaza_a = nombre
 	copia.docstatus = 0  # copy_doc lo conserva cuando corren pruebas
 	copia.insert()
 	return copia.name
