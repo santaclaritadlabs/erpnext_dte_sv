@@ -216,6 +216,20 @@ def test_explicar():
 	)
 
 
+def test_el_020_de_una_invalidacion_no_habla_de_precios():
+	rechazo = {"estado": "RECHAZADO", "codigoMsg": "020", "descripcionMsg": "DATO INCORRECTO"}
+	assert respuesta.observaciones(rechazo, etiqueta, respuesta.EXPLICACIONES_DE_INVALIDACION) == [
+		(
+			"DATO INCORRECTO",
+			None,
+			"El MH no aceptó un dato de la invalidación. Revisa el que indica el mensaje.",
+		)
+	]
+	assert respuesta.observaciones(rechazo, etiqueta)[0][2] == (
+		"El MH calculó un valor distinto. Revisa precios, descuentos e impuestos de la factura."
+	)
+
+
 def test_observaciones():
 	rechazo = {
 		"estado": "RECHAZADO",

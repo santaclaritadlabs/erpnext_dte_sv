@@ -16,6 +16,11 @@ SIN_RESPUESTA, TOKEN = "Sin respuesta", "Token"
 EXPLICACIONES = json.loads(
 	(Path(__file__).parent.parent / "esquemas" / "explicaciones-mh.json").read_text(encoding="utf-8")
 )
+# En una invalidación no se corrige la factura, sino la solicitud.
+EXPLICACIONES_DE_INVALIDACION = {
+	**EXPLICACIONES,
+	"020": "El MH no aceptó un dato de la invalidación. Revisa el que indica el mensaje.",
+}
 SIN_EXPLICACION = "El MH no explicó el motivo con un campo. Lee el texto original o consulta a soporte."
 PLAZO_CORRECCION = datetime.timedelta(hours=24)
 DESFASE_RELOJ = datetime.timedelta(minutes=20)
@@ -103,11 +108,11 @@ def conserva_codigo(rechazado, correccion, ahora):
 	return mismos and vigente and se_puede_reutilizar(rechazado["codigo_msg"], rechazado["descripcion_msg"])
 
 
-def explicar(texto, codigo, etiqueta):
+def explicar(texto, codigo, etiqueta, explicaciones=EXPLICACIONES):
 	"""(campo en palabras de quien factura, explicación). etiqueta(ruta) traduce la ruta."""
 	rutas = _rutas(texto)
 	campo = next((e for e in map(etiqueta, rutas) if e), None)
-	explicacion = EXPLICACIONES.get(codigo)
+	explicacion = explicaciones.get(codigo)
 	if not campo and not explicacion:
 		return None, SIN_EXPLICACION
 	return campo, explicacion or "Revisa ese dato en la factura o en el registro de donde sale."
@@ -118,7 +123,7 @@ def lista(valor):
 	return valor if isinstance(valor, list) else []
 
 
-def observaciones(cuerpo, etiqueta):
+def observaciones(cuerpo, etiqueta, explicaciones=EXPLICACIONES):
 	"""Filas de la tabla de observaciones: [(texto original, campo, explicación)]."""
 	filas = []
 	codigo = str(cuerpo.get("codigoMsg"))
@@ -128,7 +133,7 @@ def observaciones(cuerpo, etiqueta):
 		if descripcion and codigo not in ("001",):
 			textos = [descripcion, *textos]
 	for t in textos:
-		campo, explicacion = explicar(t, codigo, etiqueta)
+		campo, explicacion = explicar(t, codigo, etiqueta, explicaciones)
 		filas.append((t, campo, explicacion))
 	return filas
 

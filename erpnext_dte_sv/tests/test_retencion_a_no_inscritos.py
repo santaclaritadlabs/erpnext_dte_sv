@@ -357,6 +357,7 @@ class TestDosDTE(PruebaNoInscritos):
 			evento = self.invalidar(comprobante, "2")
 			invalidacion_envio.transmitir(evento)
 			self.assertEqual(frappe.db.get_value("DTE", evento, "estado"), "Rechazado")
+			self.assertIn("un dato de la invalidación", frappe.db.get_value("DTE", evento, "situacion"))
 			self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "docstatus"), 1)
 			simulador.rechazar_invalidacion = None
 			invalidacion.descartar(evento)
