@@ -62,6 +62,15 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 		pi.submit()
 		self.assertEqual(pi.outstanding_amount, 0)
 
+	def test_una_compra_pagada_validada_en_un_solo_paso(self):
+		"""Como la crea una integración: la condición ya viene puesta y no pasa por un borrador."""
+		pi = self.compra(paid_amount=0, base_paid_amount=0, dte_condicion_operacion="1")
+		pi.submit()
+		self.assertEqual((pi.paid_amount, pi.outstanding_amount), (300, 0))
+		with self.assertRaises(frappe.ValidationError) as cm:
+			self.compra(paid_amount=0, base_paid_amount=0, dte_condicion_operacion="2").submit()
+		self.assertIn("DTE-FE-05", mensaje(cm))
+
 	def test_solo_se_ofrece_a_un_sujeto_excluido_domiciliado(self):
 		v = self.propuesta()
 		self.assertEqual((v["aplica"], v["tipo_fijo"], v["habilitados"]), (True, False, ["14"]))
