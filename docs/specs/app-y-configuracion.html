@@ -337,7 +337,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 </ul>
 
 <h4 id="saldo-inicial">Factura de saldo inicial</h4>
-<p>Al empezar a usar ERPNext, la empresa carga lo que le deben sus clientes y lo que debe a sus proveedores con facturas marcadas «Es una entrada de apertura» (<code>is_opening</code>), a mano o con la herramienta de facturas de apertura de ERPNext. Su documento ya se entregó antes, así que no emiten DTE. Ejemplo: el 23/12/2026 se carga una factura del 15/10/2026 con $113.00 por cobrar; queda en ERPNext con su fecha y su saldo, y no se envía nada al MH.</p>
+<p>Al empezar a usar ERPNext, la empresa carga lo que le deben sus clientes y lo que debe a sus proveedores con facturas marcadas «Es una entrada de apertura» (<code>is_opening</code>). Las crea con la herramienta de facturas de apertura de ERPNext o por importación. La factura de compra también se crea a mano; en la de venta, ERPNext no muestra ese campo en el formulario. Su documento ya se entregó antes, así que no emiten DTE. Ejemplo: el 23/12/2026 se carga una factura del 15/10/2026 con $113.00 por cobrar; queda en ERPNext con su fecha y su saldo, y no se envía nada al MH.</p>
 <ul>
 <li><strong>Qué documentos.</strong> La factura de venta y la factura de compra. No cuentan como saldo inicial, aunque lleven la marca, una venta de caja, una devolución ni una nota de débito: siguen sus propias reglas.</li>
 <li><strong>Qué deja de hacer el conector.</strong> No pide los cuatro campos, no revisa la fecha (DTE-FECHA-01) ni los datos del DTE, y no agrega las filas de retención o percepción de IVA, que cambiarían el saldo.</li>
