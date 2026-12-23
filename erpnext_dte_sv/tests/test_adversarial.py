@@ -13,15 +13,18 @@ from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
 	EMPRESA,
 	EN_EFECTIVO,
+	PI,
+	SI,
 	SOLICITUD,
 	PruebaDonacion,
 	PruebaFactura,
 	como,
 	factura,
 )
-from erpnext_dte_sv.tests.utils_caja import usuario
+from erpnext_dte_sv.tests.utils_caja import ALMACEN, CAJERO, ENCARGADO, LOTE, PruebaCaja, usuario
 
 VENDEDOR = "vendedor.dte@example.com"
+PAQUETE = "Serial and Batch Bundle"
 
 
 class OtroCodigo(SimuladorMH):
@@ -148,3 +151,83 @@ class TestDineroDeLaDonacion(PruebaDonacion):
 		doc.submit()
 		with self.assertRaises(frappe.ValidationError):
 			pago.reload().cancel()
+
+
+class CasosDeLoteEnCajaCerrada:
+	"""«Corregir venta de caja cerrada» guarda lotes sin pedir un rol de inventario: ese permiso no sale de la corrección."""
+
+	def setUp(self):
+		super().setUp()
+		usuario(CAJERO, ["Accounts User", "Stock User"])
+		usuario(VENDEDOR, ["Sales User", "Accounts User"])
+
+	def lote_rechazado(self):
+		return self.rechazada_y_cerrada(articulo=self.con_existencias("TETERA-LOTE", 3, **LOTE))
+
+	def sin_permiso_de_paquetes(self, quien):
+		with como(quien):
+			self.assertFalse(frappe.has_permission(PAQUETE, "create"))
+			self.assertFalse(frappe.new_doc(PAQUETE).flags.ignore_permissions)
+
+	def lotes(self, venta):
+		return frappe.get_all(
+			"Serial and Batch Entry", {"parent": venta.items[0].serial_and_batch_bundle}, ["batch_no", "qty"]
+		)
+
+	def test_quien_no_es_encargado_no_corrige_ni_gana_el_permiso(self):
+		venta = self.lote_rechazado()
+		with como(VENDEDOR), self.assertRaises(frappe.ValidationError):
+			caja.corregir(venta.doctype, venta.name, self.turno.name, "{}")
+		frappe.db.rollback()
+		self.assertFalse(frappe.db.exists(venta.doctype, {"return_against": venta.name}))
+		self.sin_permiso_de_paquetes(VENDEDOR)
+
+	def test_una_correccion_que_falla_no_deja_el_permiso(self):
+		venta = self.lote_rechazado()
+		with self.assertRaises(frappe.ValidationError):
+			self.corregir(venta, cliente="No existe")
+		frappe.db.rollback()
+		self.sin_permiso_de_paquetes(ENCARGADO)
+
+	def test_el_encargado_no_cambia_lote_cantidad_ni_precio(self):
+		venta = self.lote_rechazado()
+		self.con_existencias("TETERA-LOTE", 3)  # otro lote del mismo artículo
+		frappe.db.commit()
+		suyo = self.lotes(venta)[0].batch_no
+		otro = frappe.db.get_value("Batch", {"item": "TETERA-LOTE", "name": ["!=", suyo]})
+		self.assertTrue(otro)
+		cambio = {"batch_no": otro, "qty": 3, "rate": 1, "serial_and_batch_bundle": None}
+		nueva = self.corregir(
+			venta,
+			lineas=[{"fila": venta.items[0].name, "descripcion": "x", **cambio}],
+			items=[{"item_code": "TETERA-LOTE", **cambio}],
+		)
+		self.assertEqual(self.lotes(venta), self.lotes(nueva))
+		self.assertEqual((nueva.items[0].qty, nueva.items[0].rate), (venta.items[0].qty, venta.items[0].rate))
+
+	def test_despues_de_corregir_el_encargado_no_guarda_lotes_por_su_cuenta(self):
+		venta = self.lote_rechazado()
+		self.corregir(venta)
+		self.sin_permiso_de_paquetes(ENCARGADO)
+		entrada = {"batch_no": self.lotes(venta)[0].batch_no, "qty": -1, "warehouse": ALMACEN}
+		with como(ENCARGADO):
+			paquete = frappe.get_doc(
+				{
+					"doctype": PAQUETE,
+					"item_code": "TETERA-LOTE",
+					"warehouse": ALMACEN,
+					"company": venta.company,
+					"type_of_transaction": "Outward",
+					"voucher_type": "Stock Entry",
+					"entries": [entrada],
+				}
+			)
+			self.assertRaises(frappe.PermissionError, paquete.insert)
+
+
+class TestLoteEnCajaCerradaFacturaDeVenta(CasosDeLoteEnCajaCerrada, PruebaCaja):
+	modo = SI
+
+
+class TestLoteEnCajaCerradaFacturaDePuntoDeVenta(CasosDeLoteEnCajaCerrada, PruebaCaja):
+	modo = PI

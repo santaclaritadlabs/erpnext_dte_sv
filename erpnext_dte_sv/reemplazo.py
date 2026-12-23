@@ -15,6 +15,7 @@ from frappe.utils import add_days, flt, getdate
 from erpnext_dte_sv import datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.caja import (
+	CORRIGE_VENTA,
 	consolidar,
 	copiar_datos_del_dte,
 	copiar_lotes_y_series,
@@ -199,7 +200,7 @@ class PaqueteDeLotesYSeries(Document):
 
 	def __init__(self, *args, **kwargs):
 		super().__init__(*args, **kwargs)
-		if frappe.flags.dte_corrige_venta_de_caja:
+		if frappe.flags.get(CORRIGE_VENTA):
 			self.flags.ignore_permissions = True
 
 	def validate_serial_nos_inventory(self):

@@ -22,6 +22,9 @@ from erpnext_dte_sv.registro import DT, RECHAZADO, hora
 from erpnext_dte_sv.reglas import asociados, factura, fex
 from erpnext_dte_sv.reglas import caja as rcj
 
+# Marca de frappe.flags: puesta solo mientras se registra «Corregir venta de caja cerrada».
+CORRIGE_VENTA = "dte_corrige_venta_de_caja"
+
 # --- Cierre de caja ---
 
 
@@ -280,11 +283,11 @@ def _lotes_y_series_sin_permiso():
 	"""ERPNext pide un rol de inventario para guardar los lotes y las series de una venta, y el encargado no lo tiene. Quien
 	puede corregir la venta puede repetir los que ella llevaba: solo dentro de la corrección, PaqueteDeLotesYSeries no pide
 	ese permiso."""
-	frappe.flags.dte_corrige_venta_de_caja = True
+	frappe.flags[CORRIGE_VENTA] = True
 	try:
 		yield
 	finally:
-		frappe.flags.dte_corrige_venta_de_caja = False
+		frappe.flags[CORRIGE_VENTA] = False
 
 
 def _devolver_y_registrar(venta, dte, caja, cambios):
