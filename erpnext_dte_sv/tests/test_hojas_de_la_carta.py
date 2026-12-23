@@ -46,6 +46,7 @@ class TestHojasDeLaCarta(PruebaFactura):
 		return [h.extract_text() for h in self.paginas(*args, **kw)]
 
 	def test_descripcion_que_no_cabe_en_una_hoja(self):
+		self.assertEqual(" ".join(self.hojas(["Ñ" * 1500])).count("Ñ"), 1500)  # sin un solo espacio
 		for descripciones in (["palabra " * 187], ["corta", "palabra " * 187, "la que sigue"]):
 			hojas = self.hojas(descripciones)
 			texto = " ".join(hojas)

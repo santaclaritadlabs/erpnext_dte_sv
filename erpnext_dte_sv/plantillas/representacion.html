@@ -63,7 +63,7 @@
 <main id="carta"></main>
 <script>
 // Reparte el detalle en hojas carta: agrega ítems mientras quepan; un ítem que no cabe pasa entero a la hoja siguiente;
-// solo un ítem que no cabe ni en una hoja vacía se parte por palabras. Lo que no cabe del encabezado, como 50 documentos
+// solo un ítem que no cabe ni en una hoja vacía se parte por palabras (y una de más de 40 letras, por trozos). Lo que no cabe del encabezado, como 50 documentos
 // relacionados, sigue en la hoja siguiente. Pagos, resumen y QR van juntos en la última. «Página N de M» se escribe al
 // final y solo si nada quedó cortado: sin él, el servidor rechaza el PDF.
 window.addEventListener("load",function(){
@@ -75,16 +75,16 @@ window.addEventListener("load",function(){
  const tabla=x=>{x.body.append(t("t-tabla"));x.tb=x.body.querySelector(".it tbody");
   if(hojas.some(y=>y.tb&&y!==x))x.body.querySelector(".cont").textContent=", continuación de la página "+(x.n-1)};
  const llena=x=>x.body.scrollHeight>x.body.clientHeight;
- const conTexto=(fila,palabras,cont)=>{const f=fila.cloneNode(true),ds=f.querySelector(".ds"),celda=ds.closest("td");ds.textContent=palabras.join(" ");
+ const conTexto=(fila,palabras,cont)=>{const f=fila.cloneNode(true),ds=f.querySelector(".ds"),celda=ds.closest("td");ds.textContent=palabras.join("");
   if(cont){for(const c of f.cells)if(c!==celda)c.textContent="";if(ds!==celda)celda.replaceChildren(ds);
    const i=document.createElement("i");i.textContent="(continuación del ítem "+fila.dataset.n+") ";ds.prepend(i)}return f};
  const pon=(fila,cont)=>{h.tb.append(fila);if(!llena(h))return;fila.remove();
   if(h.tb.rows.length){h=nueva();return pon(fila,cont)}
   if(h.body.children.length>1&&!cont){const a=document.createElement("p");a.className="aviso";a.textContent="El detalle empieza en la página "+(h.n+1)+".";
    h.body.querySelector(".det").replaceWith(a);if(llena(h))a.remove();h=nueva();return pon(fila,cont)}
-  const w=(fila.dataset.texto||fila.querySelector(".ds").textContent).split(" ");let lo=1,hi=w.length-1;
+  const w=(fila.dataset.texto||fila.querySelector(".ds").textContent).match(/[^ ]{1,40} ?| /g);let lo=1,hi=w.length-1;
   while(lo<hi){const k=Math.ceil((lo+hi)/2),f=conTexto(fila,w.slice(0,k),cont);h.tb.append(f);const ok=!llena(h);f.remove();ok?lo=k:hi=k-1}
-  h.tb.append(conTexto(fila,w.slice(0,lo),cont));const resto=fila.cloneNode(true);resto.dataset.texto=w.slice(lo).join(" ");
+  h.tb.append(conTexto(fila,w.slice(0,lo),cont));const resto=fila.cloneNode(true);resto.dataset.texto=w.slice(lo).join("");
   h=nueva();pon(conTexto(resto,w.slice(lo),true),true)};
  const cabeza=s=>{h.body.append(s);if(!llena(h))return;
   const cuerpos=s.querySelectorAll("tbody"),filas=cuerpos.length===1?cuerpos[0]:null,sola=h.body.children.length===1;
