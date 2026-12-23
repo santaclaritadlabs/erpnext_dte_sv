@@ -98,8 +98,7 @@ def pasa_por_centavos(reglas, nota, quedan, de_erpnext):
 	excesos = [abs(nota["montoTotalOperacion"] - de_erpnext)]
 	if reglas is notas:
 		venta, iva = notas.montos(nota)
-		trece = nota["totalGravada"] * rd.TASA_IVA / 100
-		excesos += [venta - quedan[0], iva - quedan[1], abs(iva - trece)]
+		excesos += [venta - quedan[0], iva - quedan[1]]
 	else:
 		excesos.append(nota["montoTotalOperacion"] - quedan[0])
 	return max(excesos) <= D("0.02")
@@ -130,7 +129,7 @@ def test_devolver_por_partes_llega_hasta_la_ultima_unidad(armar, nota, reglas, d
 		]
 		if previas and any(errores):
 			assert pasa_por_centavos(reglas, resumen, quedan, de_erpnext), errores
-			assert {p[0] for p in problemas(documento)} <= {"resumen.tributos"}
+			assert problemas(documento) == []
 			return
 		assert not any(errores), errores
 		previas.append(guardado(documento))
