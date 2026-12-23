@@ -345,7 +345,17 @@ def condicion(doc):
 		es_devolucion=doc.get("is_return"),
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
-		sin_dte=_devolucion_sin_dte(doc) or any(doc.get(campo) for campo in factura.SIN_DTE),
+		sin_dte=_devolucion_sin_dte(doc)
+		or es_saldo_inicial(doc)
+		or any(doc.get(campo) for campo in factura.SIN_DTE),
+	)
+
+
+def es_saldo_inicial(doc):
+	return factura.es_saldo_inicial(
+		doc.get("is_opening"),
+		en_caja=en_caja(doc),
+		ajusta_otra=doc.get("is_return") or doc.get("is_debit_note"),
 	)
 
 

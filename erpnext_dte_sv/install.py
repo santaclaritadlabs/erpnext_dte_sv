@@ -21,6 +21,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	sale_de,
 )
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
+from erpnext_dte_sv.reglas.factura import SALDO_INICIAL
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 from erpnext_dte_sv.reglas.tercero import CASILLA
@@ -456,6 +457,13 @@ def campos_de_documento(dt):
 			depends_on=f"eval:doc.dte_tipo_dte!='{RETENCION}'",  # un comprobante de retención no la lleva
 		),
 	]
+	# Un saldo inicial no los pide: la sección solo dice por qué no emite.
+	campos = [
+		{**c, "depends_on": f"{c.get('depends_on') or 'eval:true'} && doc.dte_situacion!='{SALDO_INICIAL}'"}
+		if c["fieldtype"] == "Link"
+		else c
+		for c in campos
+	]
 	campos += [
 		{
 			"fieldname": "dte_lista",
@@ -542,7 +550,7 @@ def campos_de_documento(dt):
 					*([] if es_compra else _campos_de_correccion(dt)),
 				]
 			],
-			depends_on="eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
+			depends_on=f"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || doc.dte_situacion=='{SALDO_INICIAL}'",
 			# Abierta mientras falte un valor o haya un aviso; plegada cuando están los cuatro.
 			collapsible_depends_on="eval:doc.dte_nota || !(doc.dte_tipo_dte && doc.dte_establecimiento && doc.dte_punto_venta "
 			"&& doc.dte_condicion_operacion)",

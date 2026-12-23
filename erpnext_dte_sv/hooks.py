@@ -44,6 +44,7 @@ DOCUMENTO_DE_ORIGEN = {
 	"validate": "erpnext_dte_sv.eventos.validar_documento",
 	"before_submit": "erpnext_dte_sv.eventos.antes_de_validar_documento",
 	"on_submit": "erpnext_dte_sv.eventos.al_validar_documento",
+	"before_update_after_submit": "erpnext_dte_sv.eventos.antes_de_cambiar_documento_validado",
 	"before_cancel": "erpnext_dte_sv.eventos.antes_de_cancelar_documento",
 	"on_cancel": "erpnext_dte_sv.eventos.al_cancelar_documento",
 }

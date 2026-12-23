@@ -38,6 +38,17 @@ CAMPOS = (
 CONSOLIDADA = "is_consolidated"
 CORRECCION_NO_ACEPTADA = "dte_correccion_no_aceptada"
 SIN_DTE = (CONSOLIDADA, CORRECCION_NO_ACEPTADA)
+# La factura con «Es una entrada de apertura» carga lo que se debía al empezar a usar ERPNext: su documento ya se entregó.
+SALDO_INICIAL = "Sin DTE: saldo inicial"
+SALDO_01 = "DTE-SALDO-01"
+SALDO_CON_INVENTARIO = (
+	f"{SALDO_01}: Una factura de saldo inicial no emite DTE y no puede mover inventario. Quita «Actualizar el Inventario»; las "
+	"existencias iniciales se cargan con una reconciliación de inventarios."
+)
+SALDO_YA_VALIDADO = (
+	f"{SALDO_01}: «Es una entrada de apertura» decide si la factura emite DTE y no se cambia después de validarla. Si está mal, "
+	"cancela la factura y crea otra."
+)
 # El DTE que ajusta otro, según el tipo del original y la condición del documento nuevo.
 AJUSTE = {
 	(CREDITO_FISCAL, DEVOLUCION): NOTA_CREDITO,
@@ -68,6 +79,26 @@ def condicion(*, es_devolucion, es_nota_de_debito, es_compra, sin_dte):
 	if es_compra:
 		return COMPRA
 	return DEBITO if es_nota_de_debito else VENTA
+
+
+def es_saldo_inicial(apertura, *, en_caja, ajusta_otra):
+	"""apertura: «Es una entrada de apertura» de ERPNext. Una venta de caja y una nota no cargan saldos: emiten como siempre."""
+	return apertura == "Yes" and not en_caja and not ajusta_otra
+
+
+def error_saldo_inicial(tipos_de_cuenta, *, mueve_inventario):
+	"""La barrera para que una operación nueva no se registre como saldo inicial y quede sin DTE. tipos_de_cuenta: el de la
+	cuenta de cada línea."""
+	if mueve_inventario:
+		return SALDO_CON_INVENTARIO
+	linea = next((i for i, tipo in enumerate(tipos_de_cuenta, 1) if tipo != "Temporary"), None)
+	if linea is None:
+		return None
+	return (
+		f"{SALDO_01}: Una factura de saldo inicial no emite DTE: solo carga lo que quedó por cobrar o por pagar de un documento que ya "
+		f"se entregó. La línea {linea} no usa la cuenta temporal de apertura. Elige una cuenta de tipo «Temporal», por ejemplo "
+		"«Apertura temporal». Si es una operación nueva, regístrala en una factura que no sea de apertura."
+	)
 
 
 def corresponde(tipo, condicion_, tipo_del_original, del_proveedor=()):

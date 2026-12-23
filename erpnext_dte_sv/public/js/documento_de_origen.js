@@ -22,6 +22,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_consolidated: frm.doc.is_consolidated,
 			return_against: frm.doc.return_against,
 			is_pos: frm.doc.is_pos,
+			is_opening: frm.doc.is_opening,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor.
@@ -34,6 +35,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
 			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
 			dte_marcar(frm, "__dte_aplica", v.aplica);
+			if (v.saldo_inicial) dte_situacion(frm, v.saldo_inicial);
 			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
@@ -105,10 +107,20 @@ function dte_titulo(frm, campo, texto) {
 	seccion.head.contents()[0].textContent = texto;
 }
 
+// El servidor la guarda; aquí se adelanta en el borrador.
+function dte_situacion(frm, texto) {
+	frm.doc.dte_situacion = texto;
+	for (const campo of ["dte_situacion", ...DTE_CAMPOS]) frm.refresh_field(campo);
+}
+
 async function dte_mostrar(frm) {
 	frm.refresh_field("dte_seccion");
 	const seccion = frm.fields_dict.dte_seccion;
-	if (!seccion || !frm.doc.__dte_aplica) return;
+	if (!seccion) return;
+	if (!frm.doc.dte && (frm.doc.dte_situacion || "").startsWith("Sin DTE")) {
+		return dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${frm.doc.dte_situacion}`);
+	}
+	if (!frm.doc.__dte_aplica) return;
 	const completos = DTE_CAMPOS.every((c) => frm.doc[c]);
 	if (!completos) {
 		// Frappe la mantiene abierta mientras falte un valor (collapsible_depends_on).
@@ -154,6 +166,10 @@ const dte_eventos = {
 	company: (frm) => dte_proponer(frm, DTE_CAMPOS),
 	return_against: (frm) => dte_proponer(frm),
 	is_debit_note: (frm) => dte_proponer(frm),
+	is_opening(frm) {
+		if (!frm.doc.dte) dte_situacion(frm, "");
+		dte_proponer(frm);
+	},
 	customer(frm) {
 		dte_proponer(frm, ["dte_tipo_dte"]);
 		dte_retencion(frm);
