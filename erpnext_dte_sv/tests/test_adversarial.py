@@ -6,6 +6,7 @@ import json
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+from frappe.core.doctype.deleted_document.deleted_document import restore
 
 from erpnext_dte_sv import caja, emision, invalidacion
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
@@ -61,6 +62,44 @@ class TestCamposDelConector(PruebaFactura):
 		devolucion.dte_correccion_no_aceptada = 1
 		devolucion.save()
 		self.assertFalse(devolucion.dte_correccion_no_aceptada)
+
+	def descartar_una_invalidacion(self, dte):
+		"""Pide el reemplazo y se arrepiente. Devuelve el borrador que creó el conector."""
+		solicitud = {**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"}
+		r = invalidacion.invalidar(dte, json.dumps(solicitud))
+		invalidacion.descartar(r["evento"])
+		return r["borrador"]
+
+	def test_descartar_no_borra_un_borrador_con_reemplaza_a_puesto_por_la_api(self):
+		usuario(VENDEDOR, ["Sales User", "Accounts User"])
+		sellada = self.validada()
+		with mh():
+			emision.emitir(sellada.dte)
+			with como(VENDEDOR):
+				ajeno = factura()
+				ajeno.dte_reemplaza_a = sellada.name
+				ajeno.insert()
+				self.assertFalse(ajeno.dte_reemplaza_a)
+				ajeno.dte_reemplaza_a = sellada.name
+				ajeno.save()
+				self.assertFalse(ajeno.dte_reemplaza_a)
+			creado = self.descartar_una_invalidacion(sellada.dte)
+		self.assertTrue(creado)
+		self.assertNotEqual(creado, ajeno.name)
+		self.assertFalse(frappe.db.exists(SI, creado))
+		self.assertTrue(frappe.db.exists(SI, ajeno.name))
+
+	def test_un_borrador_de_reemplazo_restaurado_ya_no_reemplaza(self):
+		sellada = self.validada()
+		with mh():
+			emision.emitir(sellada.dte)
+			creado = self.descartar_una_invalidacion(sellada.dte)
+			borrado = frappe.db.get_value("Deleted Document", {"deleted_name": creado}, "name")
+			restore(borrado)
+			restaurado = frappe.db.get_value("Deleted Document", borrado, "new_name")
+			self.assertFalse(frappe.db.get_value(SI, restaurado, "dte_reemplaza_a"))
+			self.descartar_una_invalidacion(sellada.dte)
+		self.assertTrue(frappe.db.exists(SI, restaurado))
 
 
 class TestRespuestasDelMH(PruebaFactura):

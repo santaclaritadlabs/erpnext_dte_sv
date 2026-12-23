@@ -350,6 +350,18 @@ class TestInvalidarUnaDonacion(PruebaDonacion):
 		self.assertEqual(frappe.db.get_value(DONACION_RECIBIDA, doc.name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value("Journal Entry", doc.asiento, "docstatus"), 2)
 
+	def test_al_descartar_se_borra_la_donacion_de_reemplazo(self):
+		with mh(sin_esperas=True):
+			doc = self.emitida()
+			solicitud = {**SOLICITUD, "motivo": "1", "reemplazo_modo": "crear"}
+			r = invalidacion.invalidar(doc.dte, json.dumps(solicitud))
+			invalidacion.descartar(r["evento"])
+			ajena = self.donacion()
+			ajena.dte_reemplaza_a = doc.name
+			ajena.insert()
+		self.assertFalse(frappe.db.exists(DONACION_RECIBIDA, r["borrador"]))
+		self.assertFalse(ajena.dte_reemplaza_a)
+
 	def test_motivo_1_con_la_donacion_corregida(self):
 		with mh(sin_esperas=True) as simulador:
 			doc = self.emitida()

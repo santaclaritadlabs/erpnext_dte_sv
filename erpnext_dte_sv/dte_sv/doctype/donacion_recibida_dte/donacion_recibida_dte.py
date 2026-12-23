@@ -6,7 +6,7 @@ from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from erpnext_dte_sv import datos, emision, emision_validar, eventos, lectura
+from erpnext_dte_sv import datos, emision, emision_validar, eventos, lectura, reemplazo
 from erpnext_dte_sv.reglas import cde, formatos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import DONACION, DONACION_RECIBIDA, error_empresa_no_emite
@@ -29,6 +29,7 @@ CALCULADOS_DE_LINEA = ("descripcion", "cantidad", "unidad", "depreciacion", "val
 class DonacionrecibidaDTE(Document):
 	def validate(self):
 		eventos.quitar_dte_copiado(self)
+		reemplazo.conservar_reemplaza_a(self)
 		if self.is_new():
 			self.asiento = None
 		self.dte_tipo_dte = DONACION

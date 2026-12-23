@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
-from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion
+from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion, reemplazo
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import cle, plazos, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
@@ -12,6 +12,7 @@ class LiquidacionaMandanteDTE(Document):
 
 	def validate(self):
 		eventos.quitar_dte_copiado(self)
+		reemplazo.conservar_reemplaza_a(self)
 		self._preparar()
 		self.flags.renglones = liquidacion.completar(self)
 

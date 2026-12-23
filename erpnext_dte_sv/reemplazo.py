@@ -106,9 +106,19 @@ def _revisar_turno(original):
 		frappe.throw(rcj.msg_turno_del_reemplazo(original.name), title="Factura de reemplazo")
 
 
+def conservar_reemplaza_a(doc):
+	"""«Reemplaza a» solo lo pone el conector, porque el borrador que la lleva se borra al descartar la invalidación. Lo que
+	llegue por la API, por una importación o al restaurar un documento borrado se quita. Al enmendar sale del original."""
+	if doc.flags.dte_reemplazo:
+		return
+	de = doc.get("amended_from") if doc.is_new() else doc.name
+	doc.dte_reemplaza_a = de and frappe.db.get_value(doc.doctype, de, "dte_reemplaza_a")
+
+
 def antes_de_guardar(doc):
 	"""Los campos del reemplazo solo los pone el conector; al enmendar se conservan. ERPNext vuelve a marcar «Update Stock»
 	desde el perfil de caja cada vez que completa la factura."""
+	conservar_reemplaza_a(doc)
 	original = _reemplazada(doc)
 	if original and turnos.es_de_caja(original) and not doc.get("dte_corrige_a"):
 		_revisar_turno(original)

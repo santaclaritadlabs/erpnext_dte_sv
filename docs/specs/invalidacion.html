@@ -622,7 +622,8 @@ stateDiagram-v2
 <li>El borrador se conserva si lo usa la invalidación del otro DTE del mismo documento. Se borra al descartar la última.</li>
 <li>Vale también cuando la descarta el conector, por ejemplo al vencer «Invalidar hasta». El aviso DTE-INV-10 dice qué borrador se borró.</li>
 <li>Si ERPNext no deja borrar el borrador, por ejemplo porque otro documento lo enlaza, la invalidación se descarta igual y el aviso pide borrarlo a mano.</li>
-<li>Los System Manager pueden restaurar un borrador borrado desde la lista «Deleted Document» de ERPNext. Vuelve como una factura normal, sin seguir la invalidación.</li>
+<li>Los System Manager pueden restaurar un borrador borrado desde la lista «Deleted Document» de ERPNext. Vuelve como una factura normal, sin «Reemplaza a» ni invalidación: validarla da un DTE nuevo por la misma operación.</li>
+<li>«Reemplaza a» solo lo pone el conector. Si alguien lo escribe por la API o en una importación, se quita al guardar: así no se borra un borrador que el conector no creó.</li>
 </ul>
 
 <h2 id="vista">Lo que se ve</h2>
