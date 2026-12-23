@@ -194,7 +194,7 @@ def _revisar_operacion(inv):
 	if inv.dte_tipo_dte == RETENCION:
 		return _revisar_retencion(inv)
 	if datos.es_entrega(inv):  # no se cobra
-		return _revisar_cliente(inv)
+		return remision.revisar(inv)
 	_revisar_pagos(inv)
 	return _revisar_compra(inv) if datos.es_compra(inv) else _revisar_cliente(inv)
 
@@ -334,7 +334,7 @@ def _reutilizar(nombre, inv, anterior, **fecha):
 		motivo_espera=None,
 		documento_validado=_copia(inv),
 		documento_original=_original(inv),
-		correo_receptor=inv.get("contact_email"),
+		correo_receptor=datos.correo_del_receptor(inv),
 		mandante=inv.get("dte_mandante"),
 		receptor=datos.nombre_de_contraparte(inv),
 		**fecha,
@@ -480,7 +480,7 @@ def crear(inv, ahora, copia=None, espera_a=None):
 				"establecimiento": inv.dte_establecimiento,
 				"punto_de_venta": inv.dte_punto_venta,
 				"validado_por": frappe.session.user,
-				"correo_receptor": inv.get("contact_email"),
+				"correo_receptor": datos.correo_del_receptor(inv),
 				"envios": 0,
 				"copia_externa": None,
 				"situacion": "Pendiente de transmitir.",

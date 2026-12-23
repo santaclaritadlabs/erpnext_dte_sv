@@ -3,7 +3,7 @@
 import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
-from erpnext_dte_sv import compras
+from erpnext_dte_sv import compras, traslados
 from erpnext_dte_sv.reglas import clientes, configuracion, cre, estados, factura, nota_retencion, proveedores
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
@@ -292,8 +292,8 @@ def codigo_de_contraparte(dte):
 
 def contraparte(doc):
 	"""El cliente o el proveedor de un documento de origen, o None si todavía no lo tiene."""
-	campo = configuracion.CONTRAPARTE[doc.doctype]
-	return frappe.get_cached_doc(campo.title(), doc.get(campo)) if doc.get(campo) else None
+	nombre = doc.get(configuracion.CONTRAPARTE[doc.doctype])
+	return frappe.get_cached_doc("Supplier" if es_compra(doc) else "Customer", nombre) if nombre else None
 
 
 def direccion_principal(persona):
@@ -332,8 +332,23 @@ def persona(doc):
 
 
 def nombre_de_contraparte(doc):
-	"""El nombre del cliente o del proveedor del documento de origen."""
+	"""El nombre del cliente o del proveedor del documento de origen, o el de la empresa si los bienes van a otro local suyo."""
+	if doc.doctype == configuracion.TRANSFERENCIA:
+		cliente = contraparte(doc)
+		return (
+			cliente.customer_name
+			if cliente
+			else frappe.get_cached_value("Company", doc.company, "company_name")
+		)
 	return doc.get(f"{configuracion.CONTRAPARTE[doc.doctype]}_name")
+
+
+def correo_del_receptor(doc):
+	"""Adonde se envía el DTE. Una transferencia no tiene contacto: es el de la ficha del cliente, y ninguno entre locales propios."""
+	if doc.doctype != configuracion.TRANSFERENCIA:
+		return doc.get("contact_email")
+	cliente = contraparte(doc)
+	return cliente and cliente.email_id
 
 
 def es_compra(doc):
@@ -351,11 +366,13 @@ def es_venta(doc):
 
 def condicion(doc):
 	return factura.condicion(
-		es_devolucion=doc.get("is_return"),
+		es_devolucion=doc.get("is_return")
+		and doc.doctype != configuracion.TRANSFERENCIA,  # la suya no quita la nota
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
 		or _entrega_interna(doc)
+		or (doc.doctype == configuracion.TRANSFERENCIA and not traslados.envio(doc))
 		or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 

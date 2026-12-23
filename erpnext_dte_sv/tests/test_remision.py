@@ -147,7 +147,7 @@ class TestRemision(PruebaRemision):
 		for valor in (
 			"fe-nr-v4.json",
 			"Bienes remitidos a título de",
-			"Una nota por entrega.",
+			"Una nota por entrega y por transferencia.",
 			"nota de entrega",
 		):
 			self.assertIn(valor, texto)

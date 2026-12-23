@@ -147,13 +147,15 @@ def test_validacion_local():
 
 
 def test_de_donde_sale_y_plazos():
-	assert conf.documentos_por_tipo()["04"] == ["nota de entrega"]
+	assert conf.documentos_por_tipo()["04"] == ["nota de entrega", "transferencia de material"]
 	assert not conf.sale_de("04", "Delivery Note", conf.DEVOLUCION)
 	assert "04" in plazos.EN_DIAS_HABILES and "04" in conf.SIN_RETENCION
-	assert ri.confirmacion("04", "N", "DN-1").count("la entrega DN-1 se cancela") == 1
+	assert ri.confirmacion("04", "N", "DN-1", "Delivery Note").count("la entrega DN-1 se cancela") == 1
 	for mensaje in ("Sales Invoice X has already been submitted", "La factura X ya ha sido validada"):
-		assert ri.pasos(mensaje).startswith("cancela el documento que usa esta entrega; si es")
-		assert ri.pasos(mensaje, despues_del_sello=True).endswith("y después la entrega")
+		assert ri.pasos(mensaje, "Delivery Note").startswith(
+			"cancela el documento que usa esta entrega; si es"
+		)
+		assert ri.pasos(mensaje, "Delivery Note", despues_del_sello=True).endswith("y después la entrega")
 
 
 def test_representacion_grafica():

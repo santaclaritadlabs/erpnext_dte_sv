@@ -69,15 +69,25 @@ DEL_CONECTOR = {
 	DONACION_RECIBIDA: DONACION,
 }  # y el tipo de DTE que da cada uno
 ENTREGA = "Delivery Note"
+TRANSFERENCIA = "Stock Entry"
 # Los que sacan bienes de una bodega y no los cobran: su DTE no lleva condición de la operación ni pagos.
-ENTREGAS = (ENTREGA,)
+ENTREGAS = (ENTREGA, TRANSFERENCIA)
 DOCUMENTOS = {
 	"Sales Invoice": "factura de venta",
 	"POS Invoice": "factura de punto de venta",
 	"Purchase Invoice": "factura de compra",
 	ENTREGA: "nota de entrega",
+	TRANSFERENCIA: "transferencia de material",
 	LIQUIDACION_A_MANDANTE: "liquidación a mandante",
 	DONACION_RECIBIDA: "Donación recibida DTE",
+}
+# Como los llama la pantalla de ERPNext en español.
+EN_ERPNEXT = {
+	"Sales Invoice": "Factura de Venta",
+	"POS Invoice": "Factura PdV",
+	"Purchase Invoice": "Factura de Compra",
+	ENTREGA: "Nota de entrega",
+	TRANSFERENCIA: "Entradas de inventario",
 }
 VENTA, COMPRA, DEVOLUCION, DEBITO = "venta", "compra", "devolución", "nota de débito"
 PRIMERAS = (VENTA, COMPRA)  # las condiciones de un documento que no ajusta a otro
@@ -111,6 +121,7 @@ ORIGENES = (
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
 	(ENTREGA, VENTA, REMISION),
+	(TRANSFERENCIA, VENTA, REMISION),
 	("Purchase Invoice", COMPRA, RETENCION),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 	("Purchase Invoice", DEVOLUCION, RETORNO),
@@ -127,10 +138,11 @@ CONTRAPARTE = {
 	"POS Invoice": "customer",
 	"Purchase Invoice": "supplier",
 	ENTREGA: "customer",
+	TRANSFERENCIA: "dte_cliente",  # vacío si los bienes van a otro establecimiento de la empresa
 	LIQUIDACION_A_MANDANTE: "customer",
 	DONACION_RECIBIDA: "customer",
 }
-NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor"}
+NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor", "dte_cliente": "destinatario"}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -154,10 +166,13 @@ def documento(doctype):
 
 
 def en_corto(doctype):
-	"""Como lo llaman los mensajes: «esta factura», «esta entrega», «esta liquidación» o «esta donación»."""
-	return {ENTREGA: "entrega", LIQUIDACION_A_MANDANTE: "liquidación", DONACION_RECIBIDA: "donación"}.get(
-		doctype, "factura"
-	)
+	"""Como lo llaman los mensajes: «esta factura», «esta entrega», «esta transferencia», «esta liquidación» o «esta donación»."""
+	return {
+		ENTREGA: "entrega",
+		TRANSFERENCIA: "transferencia",
+		LIQUIDACION_A_MANDANTE: "liquidación",
+		DONACION_RECIBIDA: "donación",
+	}.get(doctype, "factura")
 
 
 def codigo_ambiente(ambiente):
@@ -287,12 +302,13 @@ NO_SE_HACE = (
 	(
 		(REMISION,),
 		"Emitir desde una devolución de entrega o desde la orden de venta.",
-		"Sale solo de la entrega (Delivery Note).",
+		"Sale solo de la entrega (Delivery Note) y de la transferencia de material (Stock Entry) a otro establecimiento o al almacén "
+		"de un cliente.",
 	),
 	(
 		(REMISION,),
-		"Juntar varias entregas en una nota o partir una entrega en varias.",
-		"Una nota por entrega.",
+		"Juntar varias entregas en una nota o partir una entrega en varias. Tampoco una transferencia con varios destinos.",
+		"Una nota por entrega y por transferencia. La que junta destinos no se valida (DTE-NRE-09).",
 	),
 	(
 		(REMISION,),
@@ -300,6 +316,18 @@ NO_SE_HACE = (
 		"Una entrega por vehículo. Transportista, placa y conductor van en el apéndice.",
 	),
 	((REMISION,), "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
+	((REMISION,), "Traslados dentro de un mismo establecimiento.", "La transferencia no da una nota."),
+	(
+		(REMISION,),
+		"El regreso de bienes en consignación o en depósito.",
+		"La transferencia de regreso no da una nota, como las devoluciones.",
+	),
+	(
+		(REMISION,),
+		"Relacionar la nota de consignación en la factura de la venta posterior.",
+		"La factura no la relaciona ni le corre el plazo de tres días (Código Tributario, art. 109: la referencia es para la entrega "
+		"de una venta).",
+	),
 	(
 		(SUJETO_EXCLUIDO,),
 		"Compras a proveedores que venden desde el exterior (CT art. 161).",

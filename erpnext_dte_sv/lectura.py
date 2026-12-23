@@ -33,6 +33,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETENCION,
 	RETORNO,
 	SIN_RETENCION,
+	TRANSFERENCIA,
 )
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 from erpnext_dte_sv.reglas.relacionados import Relacionado
@@ -181,8 +182,8 @@ def receptor(inv):
 	return rd.receptor(persona)
 
 
-def receptor_mandante(cliente):
-	"""(receptor, avisos) de un mandante, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
+def receptor_de_la_ficha(cliente):
+	"""(receptor, avisos) de un cliente, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
 	ficha = frappe.get_cached_doc("Customer", cliente)
 	return rd.receptor(
 		_de_la_ficha(ficha)
@@ -221,7 +222,7 @@ def venta_por_cuenta_de(inv):
 		frappe.throw(error, FaltaDato)
 	if not inv.dte_mandante:
 		return None
-	datos_del_mandante, _ = receptor_mandante(inv.dte_mandante)
+	datos_del_mandante, _ = receptor_de_la_ficha(inv.dte_mandante)
 	if error := tercero.error_datos(datos_del_mandante["nombre"] or inv.dte_mandante, datos_del_mandante):
 		frappe.throw(error, FaltaDato)
 	return tercero.armar(datos_del_mandante)
@@ -446,6 +447,8 @@ def vencimiento(inv):
 
 
 def total_factura(inv):
+	if inv.doctype == TRANSFERENCIA:
+		return D(inv.total_incoming_value)
 	redondeado = not inv.get("disable_rounded_total") and D(inv.get("base_rounded_total"))
 	return D(inv.base_rounded_total) if redondeado else D(inv.base_grand_total)
 

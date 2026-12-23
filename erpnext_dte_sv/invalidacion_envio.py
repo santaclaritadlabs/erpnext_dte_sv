@@ -48,7 +48,7 @@ from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO, en_corto
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 
@@ -377,7 +377,7 @@ def _no_deja_cancelar(ev, a, mensaje):
 	datos.avisar(
 		quien_pidio_y(ev, datos.administradores() + datos.contadores()),
 		f"[DTE-INV-07] Invalidación de {a.documento} detenida",
-		ri.msg_inv_07(a.documento, frappe.utils.escape_html(mensaje)),
+		ri.msg_inv_07(a.documento, frappe.utils.escape_html(mensaje), a.documento_tipo),
 		DT,
 		ev.name,
 	)
@@ -641,9 +641,12 @@ def cancelar_factura(codigo):
 		escribir(a.name, factura_sin_cancelar=1)
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores() + datos.contadores()),
-			f"[DTE-INV-07] Factura {a.documento} sin cancelar",
+			f"[DTE-INV-07] {en_corto(a.documento_tipo).capitalize()} {a.documento} sin cancelar",
 			ri.msg_inv_07(
-				a.documento, frappe.utils.escape_html(frappe.utils.strip_html(str(e))), despues_del_sello=True
+				a.documento,
+				frappe.utils.escape_html(frappe.utils.strip_html(str(e))),
+				a.documento_tipo,
+				despues_del_sello=True,
 			),
 			DT,
 			a.name,

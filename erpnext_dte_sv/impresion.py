@@ -42,6 +42,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
+from erpnext_dte_sv.reglas.traslados import DEL_ALMACEN
 from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
 
@@ -542,6 +543,12 @@ def _remision():
 		(
 			"Títulos que ofrece una entrega",
 			f"{' y '.join(nre.DE_LA_ENTREGA)}; propone {nre.PROPIEDAD}",
+		),
+		(
+			"Títulos de una transferencia de material",
+			f"{nre.TRASLADO} si va a otro establecimiento de la empresa, sin correo; si va al almacén de un cliente, el del almacén: "
+			+ " o ".join(f"{codigo} ({titulo})" for titulo, codigo in DEL_ALMACEN.items())
+			+ ". Las líneas van al costo de valoración, no sujetas",
 		),
 		(
 			"Transporte, en el apéndice",

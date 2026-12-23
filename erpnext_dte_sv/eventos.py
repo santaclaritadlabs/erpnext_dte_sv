@@ -15,12 +15,14 @@ from erpnext_dte_sv import (
 	notas,
 	reemplazo,
 	retencion,
+	traslados,
 )
 from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, nre, tercero
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import traslados as rt
 
 # --- Registros maestros ---
 
@@ -134,6 +136,14 @@ def empresa_exporta(empresa):
 	return datos.emite(empresa, conf.EXPORTACION)
 
 
+@frappe.whitelist()
+def empresa_remite(doctype, empresa):
+	"""Si la empresa emite notas de remisión: sus almacenes y sus establecimientos muestran dónde está cada almacén. doctype: el del
+	formulario que pregunta."""
+	frappe.has_permission(doctype, "read", throw=True)
+	return datos.emite(empresa, conf.REMISION)
+
+
 def menu(bootinfo):
 	"""Quita del menú y del buscador la liquidación a mandantes y la donación, si ninguna empresa del sitio emite su
 	comprobante."""
@@ -233,12 +243,20 @@ def _propuestos(doc, habilitados, pos_profile, fechas, punto_de_venta=None):
 		"dte_condicion_operacion": factura.condicion_propuesta(
 			getdate(posting_date), due_date and getdate(due_date)
 		),
-		"dte_titulo_bienes": nre.PROPIEDAD,
+		**_titulo_de_los_bienes(doc),
 		"punto_de_venta_fijo": bool(del_perfil),
 		"documentos_asociados": asociados.opciones(
 			frappe.db.get_value("Company", company, "dte_actividad_economica")
 		),
 	}
+
+
+def _titulo_de_los_bienes(doc):
+	"""El que se propone en una entrega; en una transferencia, el título y el cliente que dicen los almacenes."""
+	if doc.doctype != conf.TRANSFERENCIA:
+		return {"dte_titulo_bienes": nre.PROPIEDAD}
+	e = traslados.envio(doc)
+	return {"dte_titulo_bienes": e.titulo, "dte_cliente": e.llega_a.cliente}
 
 
 def _del_original(doc):
@@ -416,7 +434,9 @@ def _preparar_compra(doc):
 def _preparar(doc):
 	"""Lo que se limpia o se completa aunque la empresa no emita DTE."""
 	_marcas_de_correccion(doc)
-	if datos.es_compra(doc):
+	if doc.doctype == conf.TRANSFERENCIA:
+		traslados.preparar(doc)
+	elif datos.es_compra(doc):
 		_preparar_compra(doc)
 	elif datos.es_venta(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
@@ -463,9 +483,9 @@ def validar_documento(doc, method=None):
 	sin_condicion = not doc.get("dte_condicion_operacion")
 	for campo, _ in factura.campos(doc.doctype):
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	if datos.es_entrega(doc):
+	if doc.doctype == conf.ENTREGA:
 		retencion.poner_filas(doc)  # quita las que ERPNext copia de la factura de la que sale la entrega
-	else:
+	elif not datos.es_entrega(doc):
 		_completar_operacion(doc, sin_condicion=sin_condicion)
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
@@ -508,6 +528,8 @@ def tope_de_items(pos_profile):
 def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución o de una nota de
 	débito, y los cuatro campos obligatorios."""
+	if datos.emite(doc.company, conf.REMISION) and (sin_lugar := traslados.error(doc)):
+		_detener_transferencia(doc, sin_lugar)
 	if not datos.sujeta(doc):
 		return
 	condicion = datos.condicion(doc)
@@ -519,6 +541,14 @@ def antes_de_validar_documento(doc, method=None):
 		return
 	datos.error(factura.error_falta_campo(doc.as_dict()))
 	emision_validar.antes_de_validar(doc)
+
+
+def _detener_transferencia(doc, texto):
+	"""DTE-NRE-05 y 09. Solo la primera se avisa a los administradores DTE: son quienes ponen cada almacén en su establecimiento."""
+	if not texto.startswith(rt.SIN_ESTABLECIMIENTO):
+		datos.error(texto)
+	asunto = f"Transferencia de material sin validar en {doc.company}"
+	datos.fallar_con_copia(doc.company, rt.SIN_ESTABLECIMIENTO, asunto, texto, datos.administradores())
 
 
 def _revisar_caja(doc):

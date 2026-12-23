@@ -378,10 +378,12 @@ def salidas():
 				("DTE-01-M001P001-000000000000130", "2026-12-19"),
 			),
 		],
-		"confirmacion": ri.confirmacion("01", "DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001"),
+		"confirmacion": ri.confirmacion(
+			"01", "DTE-01-M001P001-000000000000123", "ACC-SINV-2026-00001", "Sales Invoice"
+		),
 		"periodo": plazos.periodo(ahora),
 		"por_que_no_cancela": [
-			ri.por_que_no_cancela(m) for m in ("Cannot cancel: POS Closing Entry X", "raro")
+			ri.por_que_no_cancela(m, "Sales Invoice") for m in ("Cannot cancel: POS Closing Entry X", "raro")
 		],
 		"pago_sin_asignar": ri.pago_sin_asignar("SINV-1", "SINV-2", 1234.5),
 		"situacion_reemplazo": ri.situacion(estados.PENDIENTE, ri.ESPERA_REEMPLAZO, reemplazo="SINV-2"),
@@ -398,10 +400,10 @@ def salidas():
 			ri.msg_inv_05("NUM", ahora),
 			ri.msg_inv_06("NUM", ahora),
 			ri.msg_inv_06("NUM", ahora, vencido=True),
-			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked"),
-			ri.msg_inv_07("SINV-1", "raro", despues_del_sello=True),
-			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked", despues_del_sello=True),
-			ri.msg_inv_07_por_vencer("SINV-1", ahora),
+			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked", "Sales Invoice"),
+			ri.msg_inv_07("SINV-1", "raro", "Sales Invoice", despues_del_sello=True),
+			ri.msg_inv_07("SINV-1", "Payment Entry PE-1 is linked", "Sales Invoice", despues_del_sello=True),
+			ri.msg_inv_07_por_vencer("SINV-1", ahora, "Sales Invoice"),
 			ri.msg_inv_08("NUM"),
 			ri.msg_inv_09("NUM"),
 			*(

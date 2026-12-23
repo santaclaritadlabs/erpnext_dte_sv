@@ -196,6 +196,7 @@ def limpiar():
 	for dt in (
 		"Responsable de Invalidacion DTE",
 		"Usuario Punto de Venta DTE",
+		"Almacen de Establecimiento DTE",
 		"Punto de Venta DTE",
 		"Establecimiento DTE",
 		"Correlativo DTE",
@@ -219,7 +220,7 @@ def limpiar():
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
-	for dt in (SI, PI, COMPRA, DN):
+	for dt in (SI, PI, COMPRA, DN, "Stock Entry"):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
 	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
 		frappe.db.delete(dt)
@@ -237,6 +238,7 @@ def borrar_facturas(dt, filtros):
 		"Sales Invoice Payment",
 		"POS Invoice Item",
 		"Delivery Note Item",
+		"Stock Entry Detail",
 		"Purchase Invoice Item",
 		"Purchase Taxes and Charges",
 		"Purchase Invoice Advance",

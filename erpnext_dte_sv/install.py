@@ -15,6 +15,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	EXPORTACION,
 	LIQUIDACION_A_MANDANTE,
 	RETENCION,
+	TRANSFERENCIA,
 	VENTA,
 	VENTAS,
 	VENTAS_LOCALES,
@@ -26,6 +27,7 @@ from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 from erpnext_dte_sv.reglas.nre import DE_LA_ENTREGA, PROPIEDAD
 from erpnext_dte_sv.reglas.tercero import CASILLA
+from erpnext_dte_sv.reglas.traslados import DEL_ALMACEN
 
 ROL = "Administrador DTE"
 SECCION = "Facturación electrónica (MH)"
@@ -333,6 +335,31 @@ def campos_de_erpnext():
 				},
 			],
 		),
+		# La marca __dte_remision la pone el formulario con lo que dice el servidor.
+		"Warehouse": cadena(
+			"Warehouse",
+			[
+				{
+					"fieldname": "dte_cliente",
+					"fieldtype": "Link",
+					"label": "Cliente en consignación o depósito",
+					"options": "Customer",
+					"description": "El cliente que tiene estos bienes en consignación o en depósito. Un envío a este almacén da una nota "
+					"de remisión a su nombre.",
+				},
+				{
+					"fieldname": "dte_titulo",
+					"fieldtype": "Select",
+					"label": "Título",
+					"options": "\n".join(("", *DEL_ALMACEN)),
+					"depends_on": "dte_cliente",
+					"mandatory_depends_on": "dte_cliente",
+					"description": "A qué título tiene el cliente los bienes: en consignación, para venderlos; en depósito, para guardarlos.",
+				},
+			],
+			depends_on="eval:doc.__dte_remision",
+			collapsible_depends_on="dte_cliente",
+		),
 	}
 
 
@@ -443,6 +470,46 @@ def _campo_del_titulo():
 	)
 
 
+def _campos_de_la_transferencia():
+	"""El título y el cliente los pone el conector: los dicen los almacenes de las líneas."""
+	return [
+		_link(
+			"dte_titulo_bienes",
+			"Bienes remitidos a título de",
+			"Titulo de remision MH",
+			read_only=1,
+			description="Traslado si los bienes van a otro establecimiento de la empresa. Si van al almacén de un cliente, el título de ese "
+			"almacén.",
+		),
+		{
+			"fieldname": "dte_cliente",
+			"fieldtype": "Link",
+			"label": "Cliente que recibe los bienes",
+			"options": "Customer",
+			"read_only": 1,
+			"depends_on": "dte_cliente",
+			"description": "El del almacén de destino.",
+		},
+	]
+
+
+def _ultimo_campo(dt):
+	"""Con lo que termina la primera parte de la sección: el título de los bienes o la condición de la operación."""
+	if dt == TRANSFERENCIA:
+		return _campos_de_la_transferencia()
+	if dt in ENTREGAS:
+		return [_campo_del_titulo()]
+	return [
+		_link(
+			"dte_condicion_operacion",
+			"Condición de la operación",
+			"Condicion de la operacion MH",
+			description="Contado si se paga al emitir; a crédito si se paga después.",
+			depends_on=f"eval:doc.dte_tipo_dte!='{RETENCION}'",  # un comprobante de retención no la lleva
+		)
+	]
+
+
 def _campos_de_la_factura(dt):
 	"""Los de una venta o una compra, que una entrega no lleva: su reemplazo, el mandante, los asociados y sus notas."""
 	es_compra = CONTRAPARTE[dt] == "supplier"
@@ -517,15 +584,7 @@ def campos_de_documento(dt):
 			link_filters=json.dumps([["Punto de Venta DTE", "activo", "=", 1]]),
 			description="La caja o canal que emite.",
 		),
-		_campo_del_titulo()
-		if es_entrega
-		else _link(
-			"dte_condicion_operacion",
-			"Condición de la operación",
-			"Condicion de la operacion MH",
-			description="Contado si se paga al emitir; a crédito si se paga después.",
-			depends_on=f"eval:doc.dte_tipo_dte!='{RETENCION}'",  # un comprobante de retención no la lleva
-		),
+		*_ultimo_campo(dt),
 	]
 	campos += [
 		{

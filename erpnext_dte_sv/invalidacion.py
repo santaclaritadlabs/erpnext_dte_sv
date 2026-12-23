@@ -40,7 +40,6 @@ from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.cle import CLE_06
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
-	DOCTYPES_DE_ERPNEXT,
 	LIQUIDACION,
 	NOMBRE_DE_CONTRAPARTE,
 )
@@ -84,7 +83,7 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 			"invalidar_hasta": dte.invalidar_hasta and get_datetime(dte.invalidar_hasta),
 			"ajuste": notas.todavia_se_ajusta(dte),
 			"ahora": ahora_sv(),
-			"devolucion": dte.documento_tipo in DOCTYPES_DE_ERPNEXT
+			"devolucion": _marca_de_devolucion(dte)
 			and frappe.db.get_value(
 				dte.documento_tipo, {"return_against": dte.documento, "docstatus": 1}, "name"
 			),
@@ -95,7 +94,7 @@ def por_que_no(nombre, usuario, *, ensayar=True):
 	if error or not ensayar:
 		return error
 	mensaje = base.ensayar_cancelacion(nombre, usuario)
-	return ri.por_que_no_cancela(mensaje) if mensaje else None
+	return ri.por_que_no_cancela(mensaje, dte.documento_tipo) if mensaje else None
 
 
 @frappe.whitelist(methods=["POST"])
@@ -195,7 +194,9 @@ def datos_del_cuadro(nombre):
 		"con_reemplazo": [str(m) for m in ri.REGLAS[dte.tipo_dte]["con_reemplazo"]],
 		"tipo_dui": TIPO_DUI,
 		"advertencia": liquidacion.aviso_al_invalidar(dte),
-		"confirmacion": ri.confirmacion(dte.tipo_dte, dte.referencia, dte.documento, con_otro=bool(otros)),
+		"confirmacion": ri.confirmacion(
+			dte.tipo_dte, dte.referencia, dte.documento, dte.documento_tipo, con_otro=bool(otros)
+		),
 		"aviso": ri.aviso_otro_vigente(
 			dte.tipo_dte,
 			otros[0].tipo_dte,
@@ -210,8 +211,9 @@ def datos_del_cuadro(nombre):
 
 
 def _marca_de_devolucion(a):
-	"""El campo que marca una devolución en el documento del DTE; ninguno en una donación."""
-	return ("is_return",) if a.documento_tipo in DOCTYPES_DE_ERPNEXT else ()
+	"""El campo que marca una devolución en el documento del DTE; ninguno en el que no se devuelve con otro igual, como una donación o
+	una transferencia de material."""
+	return ("is_return",) if frappe.get_meta(a.documento_tipo).has_field("return_against") else ()
 
 
 def _datos_reemplazo(a, factura):
