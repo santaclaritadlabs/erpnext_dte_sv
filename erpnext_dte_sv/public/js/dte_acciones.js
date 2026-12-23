@@ -13,7 +13,7 @@ erpnext_dte_sv.botones_del_dte = function (frm, { nombre, acciones, correo, grup
 		if (!w) frappe.msgprint(__("Permite las ventanas emergentes para imprimir el DTE."));
 	};
 	const botones = {
-		imprimir: [frm.doctype === "Delivery Note" ? __("Imprimir NRE") : __("Imprimir DTE"), () => abrir("entrega.imprimir")],
+		imprimir: [["Delivery Note", "Stock Entry"].includes(frm.doctype) ? __("Imprimir NRE") : __("Imprimir DTE"), () => abrir("entrega.imprimir")],
 		reenviar: [__("Reenviar DTE por correo"), () =>
 			frappe.prompt(
 				{ fieldname: "correo", fieldtype: "Data", options: "Email", label: __("Correo"), default: correo || "", reqd: 1 },

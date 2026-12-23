@@ -10,7 +10,11 @@ def test_ambiente_y_textos():
 	assert c.plural("99") == "documentos de tipo 99"
 	assert c.documento(PI) == "factura de punto de venta"
 	assert c.documento("Delivery Note") == "nota de entrega" and c.en_corto("Delivery Note") == "entrega"
-	assert c.documento("Stock Entry") == "Stock Entry"
+	assert (
+		c.documento("Stock Entry") == "transferencia de material"
+		and c.en_corto("Stock Entry") == "transferencia"
+	)
+	assert c.documento("Quotation") == "Quotation"
 	assert (
 		c.error_empresa_con_emisor("X", True)
 		== "La empresa X ya tiene configuración DTE. Ábrela en lugar de crear otra."
@@ -81,7 +85,7 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 	assert c.documentos_por_tipo() == {
 		"01": ventas,
 		"03": ventas,
-		"04": ["nota de entrega"],
+		"04": ["nota de entrega", "transferencia de material"],
 		"05": [f"devolución de una {documento}" for documento in (*ventas, "factura de compra")],
 		"06": ["nota de débito de una factura de venta"],
 		"07": ["factura de compra"],

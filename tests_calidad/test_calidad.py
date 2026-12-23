@@ -263,7 +263,7 @@ def test_cada_documento_de_origen_esta_conectado():
 	for doctype in DOCTYPES_DE_ORIGEN:
 		assert doctype in CONTRAPARTE and doctype in DOCUMENTOS, doctype
 	for doctype in DOCTYPES_DE_ERPNEXT:  # los del conector tienen su propio formulario
-		assert f'frappe.ui.form.on("{doctype}", dte_eventos)' in formulario, doctype
+		assert re.search(rf'form\.on\("{doctype}", (dte_eventos|{{ \.\.\.dte_eventos)', formulario), doctype
 
 
 def test_la_lista_de_asuetos_se_muestra_con_los_tipos_que_la_piden():

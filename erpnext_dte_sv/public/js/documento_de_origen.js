@@ -1,4 +1,4 @@
-// Sección «Facturación electrónica (MH)» de la factura de venta, la de punto de venta, la de compra y la entrega.
+// Sección «Facturación electrónica (MH)» de la factura de venta, la de punto de venta, la de compra, la entrega y la transferencia de material.
 // Los valores los propone el servidor (erpnext_dte_sv.eventos); aquí solo se muestran.
 const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion", "dte_titulo_bienes"];
 // Una entrega lleva el título de los bienes en vez de la condición de la operación.
@@ -26,7 +26,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_pos: frm.doc.is_pos,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
-			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega puede no dar uno.
+			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega o una transferencia puede no dar uno.
 			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : null,
 		})
 		.then(async (v) => {
@@ -39,6 +39,12 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
+			if (dte_es_transferencia(frm)) {
+				// El título y el cliente los dicen los almacenes, no la persona.
+				frm.doc.dte_titulo_bienes = v.dte_titulo_bienes;
+				frm.doc.dte_cliente = v.dte_cliente;
+				frm.refresh_fields(["dte_titulo_bienes", "dte_cliente"]);
+			}
 			if (v.aplica) {
 				// Al reabrir un borrador: una condición guardada distinta de la propuesta la eligió la persona.
 				const guardada = frm.doc.dte_condicion_operacion;
@@ -101,7 +107,11 @@ function dte_es_compra(frm) {
 }
 
 function dte_es_entrega(frm) {
-	return frm.doctype === "Delivery Note";
+	return frm.doctype === "Delivery Note" || dte_es_transferencia(frm);
+}
+
+function dte_es_transferencia(frm) {
+	return frm.doctype === "Stock Entry";
 }
 
 // Frappe no vuelve a dibujar el título de una sección cuando cambia su «label».
@@ -210,6 +220,12 @@ frappe.ui.form.on("Sales Invoice", dte_eventos);
 frappe.ui.form.on("POS Invoice", dte_eventos);
 frappe.ui.form.on("Purchase Invoice", dte_eventos);
 frappe.ui.form.on("Delivery Note", dte_eventos);
+const dte_transferir = (frm) => {
+	clearTimeout(frm.__dte_transferencia);
+	frm.__dte_transferencia = setTimeout(() => dte_proponer(frm), 600);
+};
+frappe.ui.form.on("Stock Entry", { ...dte_eventos, purpose: dte_transferir, from_warehouse: dte_transferir, to_warehouse: dte_transferir });
+frappe.ui.form.on("Stock Entry Detail", { s_warehouse: dte_transferir, t_warehouse: dte_transferir, items_remove: dte_transferir });
 for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	const cambio = (frm) => {
 		dte_borrador(frm);

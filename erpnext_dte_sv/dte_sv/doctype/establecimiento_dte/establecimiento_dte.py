@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
-from erpnext_dte_sv import datos
+from erpnext_dte_sv import datos, traslados
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas.formatos import error_codigo_establecimiento
@@ -47,6 +47,7 @@ class EstablecimientoDTE(Document):
 		# Responsable del evento de contingencia (ESP-008): va en cada evento que informa ventas de este establecimiento.
 		datos.error(rc.error_responsable(self.responsable_tipo_documento, self.responsable_documento))
 		self.titulo = f"{self.codigo_mh} · {self.nombre}"
+		traslados.validar_establecimiento(self)
 
 	def on_trash(self):
 		datos.error(

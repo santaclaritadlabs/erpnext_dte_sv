@@ -200,7 +200,7 @@ def armar(doc, renglones):
 	datos.error(
 		rd.error_moneda(doc.company, frappe.get_cached_value("Company", doc.company, "default_currency"))
 	)
-	receptor, avisos = lectura.receptor_mandante(doc.customer)
+	receptor, avisos = lectura.receptor_de_la_ficha(doc.customer)
 	datos.error(tercero.error_datos(doc.customer_name, receptor, "liquidación"))
 	if error := cle.error_negativo(doc.customer_name, cle.saldo(renglones)):
 		asunto = f"Liquidación de {doc.customer_name}"

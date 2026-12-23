@@ -427,7 +427,9 @@ def test_invalidacion():
 	)
 	assert evento["emisor"]["nit"] == EMISOR["nit"]
 	assert evento["documento"]["numDocumento"] == "06140303031033"
-	assert "la donación DON-1 se cancela en ERPNext" in ri.confirmacion("15", "DTE-15-1", "DON-1")
+	assert "la donación DON-1 se cancela en ERPNext" in ri.confirmacion(
+		"15", "DTE-15-1", "DON-1", conf.DONACION_RECIBIDA
+	)
 
 
 # --- Representación gráfica ---

@@ -64,6 +64,10 @@ class TestRemision(PruebaRemision):
 		self.assertEqual((d["receptor"]["bienTitulo"], d["receptor"]["direccion"]), ("05", None))
 
 	def test_con_precios_y_sin_iva_no_se_valida(self):
+		frappe.db.set_value(
+			"Customer", CLIENTE, "customer_primary_address", self.direccion.name
+		)  # en El Salvador
+		self.addCleanup(frappe.db.set_value, "Customer", CLIENTE, "customer_primary_address", None)
 		dn = self.entrega()
 		dn.taxes = []
 		self.assertIn("El documento no tiene la fila de IVA 13 %", self.error_al_validar(dn))
@@ -143,7 +147,7 @@ class TestRemision(PruebaRemision):
 		for valor in (
 			"fe-nr-v4.json",
 			"Bienes remitidos a título de",
-			"Una nota por entrega.",
+			"Una nota por entrega y por transferencia.",
 			"nota de entrega",
 		):
 			self.assertIn(valor, texto)

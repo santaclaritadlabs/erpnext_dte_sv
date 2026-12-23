@@ -287,12 +287,13 @@ def empresa_guardada(doc, method=None):
 
 
 def maestro_guardado(doc, method=None):
-	"""Códigos del MH de una unidad, un modo de pago o una cuenta de impuesto, y el tipo de factura de caja."""
+	"""Códigos del MH de una unidad, un modo de pago o una cuenta de impuesto, el tipo de factura de caja y el cliente de un almacén."""
 	campos = {
 		"UOM": ("dte_unidad_medida",),
 		"Mode of Payment": ("dte_forma_pago",),
 		"Account": ("dte_tributo", "dte_concepto_exportacion"),
 		"POS Settings": ("invoice_type",),
+		"Warehouse": ("dte_cliente", "dte_titulo"),
 	}[doc.doctype]
 	antes = doc.get_doc_before_save()
 	cambios = {
