@@ -38,10 +38,11 @@ from erpnext_dte_sv.registro import (
 	destinatarios_con_quien_valido,
 	dia_de_validacion,
 	encolar_emision,
+	entrega_que_corrige,
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import cle, factura, notas, tipos
+from erpnext_dte_sv.reglas import cle, correccion, factura, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
@@ -351,8 +352,11 @@ def _revisar(nombre, dte, usuario):
 	# 4. Fecha.
 	emision = datetime.datetime.combine(dia_de_validacion(dte), hora(dte.hora_emision))
 	if not _a_tiempo(dte, emision, ahora_sv()):
+		corrige = entrega_que_corrige(nombre)
 		raise _Espera(
-			rd.msg_fecha_02(emision, en_corto(dte.documento_tipo)),
+			correccion.msg_fuera_de_tolerancia(emision, corrige)
+			if corrige
+			else rd.msg_fecha_02(emision, en_corto(dte.documento_tipo)),
 			factura.FUERA_DE_TOLERANCIA,
 			destinatarios_con_quien_valido(nombre),
 		)
@@ -461,12 +465,19 @@ def _corregida_vencida(nombre, inv, dte):
 		situacion="Rechazado por el MH. El plazo para corregirlo con el mismo código venció.",
 		corregir_hasta=None,
 	)
-	nuevo = crear(inv, ahora_sv(), copia=dte.documento_validado)
+	corrige = entrega_que_corrige(nombre)
+	nuevo = crear(inv, ahora_sv(), copia=dte.documento_validado, principal=not corrige)
 	escribir(nombre, dte_nuevo=nuevo)
 	avisar_cambio_de_mes(inv, nuevo)
-	frappe.db.set_value(
-		inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False
-	)
+	if corrige:  # la entrega sigue con la nota anterior hasta que se invalide
+		for evento in frappe.get_all(
+			DT, filters={"dte_reemplazo": nombre, "estado": PENDIENTE}, pluck="name"
+		):
+			escribir(evento, dte_reemplazo=nuevo)
+	else:
+		frappe.db.set_value(
+			inv.doctype, inv.name, {"dte": nuevo, "dte_codigo_generacion": nuevo}, update_modified=False
+		)
 	for segundo in frappe.get_all(DT, filters={"espera_a": nombre, "estado": PENDIENTE}, pluck="name"):
 		escribir(segundo, espera_a=nuevo)
 	frappe.db.after_commit.add(lambda: encolar_emision(nuevo))

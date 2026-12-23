@@ -21,6 +21,7 @@ doctype_js = {
 		doctype: [
 			"public/js/dte_acciones.js",
 			"public/js/invalidacion.js",
+			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
 		]

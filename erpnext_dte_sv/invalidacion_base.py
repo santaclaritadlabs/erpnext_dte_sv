@@ -19,6 +19,7 @@ from erpnext_dte_sv.registro import (
 	de_documento,
 	escribir,
 )
+from erpnext_dte_sv.reglas import correccion
 
 ENSAYO = "dte_ensayo_cancelacion"
 EN_CURSO = (PENDIENTE, TRANSMITIENDO, RECHAZADO)
@@ -88,6 +89,22 @@ def leer_dte(nombre):
 	if dte:
 		dte.referencia = dte.numero_control or dte.name
 	return dte
+
+
+def es_correccion(ev, a):
+	"""Si la invalidación es la de «Corregir NRE»: el reemplazo sale del mismo documento, que no se cancela. a: el DTE que se
+	invalida."""
+	return (ev.reemplazo_tipo, ev.factura_reemplazo) == (a.documento_tipo, a.documento)
+
+
+def se_descarta(ev, a):
+	"""Si una persona puede descartar esa invalidación: la de «Corregir NRE», solo sin una nota nueva en camino o con sello."""
+	return not es_correccion(ev, a) or correccion.se_descarta(*de_la_nueva(ev.dte_reemplazo))
+
+
+def de_la_nueva(nombre):
+	"""(estado, motivo_espera) de la nota de remisión nueva, para las reglas de «Corregir NRE»."""
+	return frappe.db.get_value(DT, nombre, ["estado", "motivo_espera"]) or (None, None)
 
 
 def en_curso(nombre, *, bloquear=False):

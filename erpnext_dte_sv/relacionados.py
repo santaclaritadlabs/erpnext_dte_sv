@@ -6,7 +6,7 @@ from frappe.utils import getdate
 
 from erpnext_dte_sv import asuetos, datos
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.registro import DT, PROCESADO
+from erpnext_dte_sv.registro import DT, PROCESADO, nota_que_corrige
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import notas, nre
 from erpnext_dte_sv.reglas import relacionados as reglas
@@ -21,6 +21,8 @@ def entrega_de(it):
 def _del_documento(doctype, nombre, tipos):
 	"""El Relacionado del DTE vigente de un documento, o None. Lanza con DTE-NRE-08 si el MH lo rechazó."""
 	codigo = nombre and frappe.db.get_value(doctype, nombre, "dte")
+	if codigo and doctype == ENTREGA:
+		codigo = nota_que_corrige(codigo) or codigo
 	dte = codigo and frappe.db.get_value(DT, codigo, ["tipo_dte", "estado", "fecha_emision"], as_dict=True)
 	if not dte or dte.tipo_dte not in tipos or not reglas.vigente(dte.estado):
 		return None

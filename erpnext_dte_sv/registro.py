@@ -11,7 +11,13 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import cre, factura, notas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ORIGEN, RETENCION, SUJETO_EXCLUIDO, VENTAS
+from erpnext_dte_sv.reglas.configuracion import (
+	DOCTYPES_DE_ORIGEN,
+	ENTREGA,
+	RETENCION,
+	SUJETO_EXCLUIDO,
+	VENTAS,
+)
 from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
 	CONTINGENCIA,
@@ -96,6 +102,34 @@ def de_documento(doctype, name):
 	)
 	vigentes = [d for d in filas if d.name == principal or not d.dte_nuevo]
 	return sorted(vigentes, key=lambda d: d.name != principal)
+
+
+def poner_principal(doctype, name, nuevo):
+	"""El documento pasa a mostrar y a relacionar ese DTE, que reemplazó al suyo."""
+	campos = ["estado", "situacion", "numero_control"]
+	dte = frappe.db.get_value(DT, nuevo, campos, as_dict=True)
+	espejo = {CAMPOS_FACTURA[campo]: dte[campo] for campo in campos}
+	espejo |= {"dte": nuevo, "dte_codigo_generacion": nuevo}
+	frappe.db.set_value(doctype, name, espejo, update_modified=False)
+
+
+def nota_que_corrige(nombre):
+	"""El DTE nuevo de la nota de remisión que «Corregir NRE» está reemplazando, o None."""
+	en_curso = {
+		"clase": INVALIDACION,
+		"dte_invalidado": nombre,
+		"estado": ["in", (PENDIENTE, TRANSMITIENDO, RECHAZADO)],
+	}
+	return frappe.db.get_value(DT, en_curso, "dte_reemplazo")
+
+
+def entrega_que_corrige(nombre):
+	"""La entrega de la que ese DTE es la nota nueva de «Corregir NRE», mientras la anterior siga vigente; None si no lo es."""
+	entrega, tipo = frappe.db.get_value(DT, nombre, ["documento", "documento_tipo"])
+	if tipo != ENTREGA:
+		return None
+	principal = frappe.db.get_value(tipo, entrega, "dte")
+	return entrega if principal and principal != nombre else None
 
 
 def del_tipo(doctype, name, tipo):

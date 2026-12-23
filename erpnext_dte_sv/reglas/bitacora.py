@@ -17,6 +17,7 @@ TIPOS = frozenset(
 		"Resumen diario",
 		"Copia externa",
 		"Generación",
+		"Nota de remisión corregida",
 		"Firma",
 		"Transmisión",
 		"Respuesta del MH",

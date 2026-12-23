@@ -67,11 +67,13 @@ erpnext_dte_sv.botones_del_documento = async function (frm) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}
+	// Una entrega corregida tiene dos notas: los botones de cada una van en su grupo.
+	todos.forEach((d, i) => (d.otra_del_tipo = todos.findIndex((o) => o.sigla === d.sigla) !== i));
 	todos.forEach((d) => dte_botones_de(frm, d, varios));
 };
 
 function dte_botones_de(frm, d, varios) {
-	const grupo = varios ? d.sigla : DTE_GRUPO;
+	const grupo = !varios ? DTE_GRUPO : d.otra_del_tipo ? `${d.sigla} (${d.estado.toLowerCase()})` : d.sigla;
 	const roles = frappe.user_roles;
 	const admin = roles.includes("System Manager") || roles.includes("Administrador DTE");
 	if (admin) frm.add_custom_button(__("Ver DTE"), () => frappe.set_route("Form", "DTE", d.name), grupo);

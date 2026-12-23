@@ -12,6 +12,7 @@ IMPRIMIR, REENVIAR, EMITIR_AHORA, CONSULTAR, ENVIAR_EVENTO, REGENERAR = (
 	"enviar_evento",
 	"regenerar",
 )
+CORREGIR_NRE = "corregir_nre"
 INVALIDAR, CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION, IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION = (
 	"invalidar",
 	"corregir_invalidacion",
@@ -46,7 +47,8 @@ def de_la_invalidacion(estado, c):
 	transmisión) y descartar si se rechazó, descartar si espera, imprimir y reenviar si se selló. Corregir y descartar,
 	solo con permiso de cancelar la factura (D5). En la factura, solo «Imprimir invalidación» y solo sin correo.
 	Imprimir y reenviar esperan al PDF del evento, que se genera en segundo plano después del sello.
-	c: es_administrador, puede_cancelar, en_plazo, en_la_factura, con_correo, con_pdf."""
+	c: es_administrador, puede_cancelar, en_plazo, en_la_factura, con_correo, con_pdf y se_descarta (no, si dejaría dos notas de
+	remisión en una entrega)."""
 	if not c.get("es_administrador"):
 		return []
 	if estado == PROCESADO:
@@ -57,6 +59,7 @@ def de_la_invalidacion(estado, c):
 		return [IMPRIMIR_INVALIDACION, REENVIAR_INVALIDACION]
 	if c.get("en_la_factura") or not c.get("puede_cancelar"):
 		return []
+	descartar = [DESCARTAR_INVALIDACION] if c.get("se_descarta", True) else []
 	if estado == RECHAZADO:
-		return ([CORREGIR_INVALIDACION] if c.get("en_plazo", True) else []) + [DESCARTAR_INVALIDACION]
-	return [DESCARTAR_INVALIDACION] if estado == PENDIENTE else []
+		return ([CORREGIR_INVALIDACION] if c.get("en_plazo", True) else []) + descartar
+	return descartar if estado == PENDIENTE else []
