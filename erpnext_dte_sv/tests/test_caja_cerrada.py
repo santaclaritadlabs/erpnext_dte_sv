@@ -22,6 +22,7 @@ from erpnext_dte_sv.tests.utils import (
 	mensaje,
 	punto_de_venta,
 )
+from erpnext_dte_sv.tests.utils import establecimiento as crear_establecimiento
 from erpnext_dte_sv.tests.utils_caja import (
 	ALMACEN,
 	CAJERO,
@@ -32,6 +33,8 @@ from erpnext_dte_sv.tests.utils_caja import (
 	PruebaCaja,
 	usuario,
 )
+
+OTRO_ENCARGADO = "otro.encargado.dte@example.com"
 
 
 class CasosDeCorreccion:
@@ -247,6 +250,10 @@ class CasosDeCorreccion:
 		establecimiento = frappe.get_doc("Establecimiento DTE", self.pdv.establecimiento)
 		establecimiento.append("encargados", {"usuario": ENCARGADO})
 		establecimiento.save()
+		usuario(OTRO_ENCARGADO, ["Sales Manager"])
+		otro = crear_establecimiento(codigo="S002", nombre="Otra tienda")
+		otro.append("encargados", {"usuario": OTRO_ENCARGADO})
+		otro.save()
 		venta = self.vender()
 		self.cerrar(self.turno)
 		self.rechazar(venta)
