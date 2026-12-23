@@ -445,7 +445,7 @@ def test_nunca_en_la_caja():
 	assert fex.error_en_caja("11", en_caja=False) is None and fex.error_en_caja("01", en_caja=True) is None
 	assert fex.error_en_caja("11", en_caja=True) == (
 		"DTE-FEX-08: Una venta de caja no puede ser una factura de exportación. Haz la exportación desde una factura de venta, "
-		"sin «Include Payment (POS)»."
+		"sin «Incluir Pago (PdV)»."
 	)
 
 

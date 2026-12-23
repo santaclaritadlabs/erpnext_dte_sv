@@ -610,7 +610,7 @@ def cancelar_factura(codigo):
 
 def _rechazado(ev, r):
 	"""El DTE sigue Procesado y válido (MF VII): se corrige con el mismo código o se descarta. Hace commit."""
-	filas = resp.observaciones(r, validacion.etiqueta)
+	filas = resp.observaciones(r, validacion.etiqueta, resp.EXPLICACIONES_DE_INVALIDACION)
 	observaciones(ev.name, filas)
 	motivo = "; ".join(f"{t} {e or ''}".strip() for t, _, e in filas) or "sin motivo"
 	escribir(

@@ -333,7 +333,7 @@ def error_en_caja(tipo, *, en_caja):
 		return None
 	return (
 		"DTE-FEX-08: Una venta de caja no puede ser una factura de exportación. Haz la exportación desde una factura de "
-		"venta, sin «Include Payment (POS)»."
+		"venta, sin «Incluir Pago (PdV)»."
 	)
 
 
