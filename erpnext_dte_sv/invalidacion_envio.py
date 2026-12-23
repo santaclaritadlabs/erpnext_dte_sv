@@ -21,7 +21,9 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.invalidacion_base import (
 	como,
+	de_la_nueva,
 	ensayar_cancelacion,
+	es_correccion,
 	leer_dte,
 	leer_evento,
 	otros_vigentes,
@@ -41,14 +43,15 @@ from erpnext_dte_sv.registro import (
 	encolar_entrega,
 	escribir,
 	observaciones,
+	poner_principal,
 )
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import correccion, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas import validacion
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO, en_corto
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 
@@ -66,8 +69,9 @@ def _reemplazo_en_uso(ev):
 
 
 def soltar_reemplazo(ev):
-	"""Quita «Reemplaza a» de la factura de reemplazo, salvo que la use la invalidación del otro DTE del documento."""
-	if _reemplazo_en_uso(ev):
+	"""Quita «Reemplaza a» de la factura de reemplazo, salvo que la use la invalidación del otro DTE del documento o que el reemplazo
+	salga del mismo documento, que no la lleva."""
+	if es_correccion(ev, leer_dte(ev.dte_invalidado)) or _reemplazo_en_uso(ev):
 		return
 	if ev.factura_reemplazo and frappe.db.exists(ev.reemplazo_tipo, ev.factura_reemplazo):
 		frappe.db.set_value(
@@ -81,7 +85,7 @@ def borradores_de_reemplazo(ev, bloquear=False):
 	camino: entonces el borrador es el único documento de la operación."""
 	a = leer_dte(ev.dte_invalidado)
 	lleva_borrador = ev.factura_reemplazo or ri.lleva_copia(a.tipo_dte, cint(ev.motivo_invalidacion))
-	if not lleva_borrador or a.estado == INVALIDADO or _reemplazo_en_uso(ev):
+	if not lleva_borrador or es_correccion(ev, a) or a.estado == INVALIDADO or _reemplazo_en_uso(ev):
 		return []
 	return frappe.db.get_values(
 		a.documento_tipo,
@@ -150,6 +154,17 @@ def descartar_evento(ev, causa):
 
 
 def _que_hacer(ev, a):
+	if es_correccion(ev, a):
+		nueva = de_la_nueva(ev.dte_reemplazo)
+		numero = frappe.db.get_value(DT, ev.dte_reemplazo, "numero_control")
+		if correccion.no_saldra(*nueva):
+			escribir(ev.dte_reemplazo, estado=DESCARTADO, situacion=correccion.NUEVA_DESCARTADA)
+		return correccion.que_hacer_si_se_descarta(
+			a.documento,
+			a.referencia,
+			numero or ev.dte_reemplazo,
+			dos_notas=not correccion.se_descarta(*nueva),
+		)
 	b = (
 		frappe.db.get_value(
 			ev.reemplazo_tipo, ev.factura_reemplazo, ["name", "docstatus", "dte"], as_dict=True
@@ -324,7 +339,7 @@ def transmitir(codigo):
 		_enviar(codigo, cint(frappe.db.get_value(DT, codigo, "envios")) + 1, reenvio=True)
 	if que_hacer != ri.ENVIAR:
 		return
-	mensaje = _ensayo_al_enviar(ev)
+	mensaje = None if es_correccion(ev, a) else _ensayo_al_enviar(ev)
 	if mensaje:
 		_no_deja_cancelar(ev, a, mensaje)
 		frappe.db.commit()
@@ -377,7 +392,7 @@ def _no_deja_cancelar(ev, a, mensaje):
 	datos.avisar(
 		quien_pidio_y(ev, datos.administradores() + datos.contadores()),
 		f"[DTE-INV-07] Invalidación de {a.documento} detenida",
-		ri.msg_inv_07(a.documento, frappe.utils.escape_html(mensaje)),
+		ri.msg_inv_07(a.documento, frappe.utils.escape_html(mensaje), a.documento_tipo),
 		DT,
 		ev.name,
 	)
@@ -607,9 +622,19 @@ def _sellado(ev, r, *, con_sello=True):
 		detalle={"evento": ev.name, "archivos": {f"{ev.name}.json": h}},
 		usuario="Conector",
 	)
+	_pasar_al_reemplazo(ev)
 	frappe.db.commit()
 	cancelar_factura(ev.name)
 	encolar_entrega(ev.name)
+
+
+def _pasar_al_reemplazo(ev):
+	"""La entrega corregida queda con la nota nueva como la suya. Devuelve si era una corrección."""
+	a = leer_dte(ev.dte_invalidado)
+	if not es_correccion(ev, a):
+		return False
+	poner_principal(a.documento_tipo, a.documento, ev.dte_reemplazo)
+	return True
 
 
 def cancelar_factura(codigo):
@@ -641,9 +666,12 @@ def cancelar_factura(codigo):
 		escribir(a.name, factura_sin_cancelar=1)
 		datos.avisar(
 			quien_pidio_y(ev, datos.administradores() + datos.contadores()),
-			f"[DTE-INV-07] Factura {a.documento} sin cancelar",
+			f"[DTE-INV-07] {en_corto(a.documento_tipo).capitalize()} {a.documento} sin cancelar",
 			ri.msg_inv_07(
-				a.documento, frappe.utils.escape_html(frappe.utils.strip_html(str(e))), despues_del_sello=True
+				a.documento,
+				frappe.utils.escape_html(frappe.utils.strip_html(str(e))),
+				a.documento_tipo,
+				despues_del_sello=True,
 			),
 			DT,
 			a.name,
@@ -700,7 +728,7 @@ def _invalidado_fuera(ev, r):
 		ev.dte_invalidado,
 		estado=INVALIDADO,
 		invalidado_fuera=1,
-		factura_sin_cancelar=1,
+		factura_sin_cancelar=0 if _pasar_al_reemplazo(ev) else 1,
 		situacion="DTE invalidado fuera del conector.",
 	)
 	bitacora.anotar(

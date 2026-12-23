@@ -8,6 +8,8 @@ from frappe.utils import cint, escape_html, getdate
 from erpnext_dte_sv import (
 	caja,
 	compras,
+	consignacion,
+	correccion,
 	datos,
 	emision,
 	emision_validar,
@@ -15,12 +17,14 @@ from erpnext_dte_sv import (
 	notas,
 	reemplazo,
 	retencion,
+	traslados,
 )
-from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, tercero
+from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, nre, tercero
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import traslados as rt
 
 # --- Registros maestros ---
 
@@ -134,6 +138,14 @@ def empresa_exporta(empresa):
 	return datos.emite(empresa, conf.EXPORTACION)
 
 
+@frappe.whitelist()
+def empresa_remite(doctype, empresa):
+	"""Si la empresa emite notas de remisión: sus almacenes y sus establecimientos muestran dónde está cada almacén. doctype: el del
+	formulario que pregunta."""
+	frappe.has_permission(doctype, "read", throw=True)
+	return datos.emite(empresa, conf.REMISION)
+
+
 def menu(bootinfo):
 	"""Quita del menú y del buscador la liquidación a mandantes y la donación, si ninguna empresa del sitio emite su
 	comprobante."""
@@ -176,14 +188,15 @@ def valores_propuestos(
 	return_against=None,
 	punto_de_venta=None,
 	is_pos=0,
-	compra=None,
+	documento=None,
 	is_opening=None,
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
-	eligió la persona, que limita los tipos de DTE. compra: el documento entero, porque sus líneas dicen si se retiene."""
+	eligió la persona, que limita los tipos de DTE. documento: el de una compra o una entrega, entero, porque lo que lleva dice si da un
+	DTE o se retiene; de una venta, su operación y la factura que reemplaza."""
 	frappe.has_permission(doctype, "create", throw=True)
 	doc = _dict(
-		frappe.parse_json(compra or None) or {},  # El navegador envía null como texto vacío.
+		frappe.parse_json(documento or None) or {},  # El navegador envía null como texto vacío.
 		doctype=doctype,
 		company=company,
 		customer=customer,
@@ -197,21 +210,20 @@ def valores_propuestos(
 	)
 	retiene = datos.es_compra(doc) and bool(retencion.lleva_retencion(doc))
 	pide_documento = retiene and retencion.pide_documento(doc)
+	siempre = {
+		"retiene": retiene,
+		"pide_documento": pide_documento,
+		"en_consignacion": consignacion.almacenes(doc),
+	}
 	if not datos.aplica(doc):
-		return {
-			"aplica": False,
-			"retiene": retiene,
-			"pide_documento": pide_documento,
-			"saldo_inicial": _es_saldo_sin_dte(doc) and factura.SALDO_INICIAL,
-		}
+		return {"aplica": False, "saldo_inicial": _es_saldo_sin_dte(doc) and factura.SALDO_INICIAL, **siempre}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
 	return {
 		"aplica": True,
-		"retiene": retiene,
-		"pide_documento": pide_documento,
-		"tipo_fijo": condicion not in conf.PRIMERAS,
-		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and not datos.es_compra(doc),
+		**siempre,
+		"tipo_fijo": condicion not in conf.PRIMERAS or datos.es_entrega(doc),
+		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and datos.es_venta(doc),
 		**propuestos,
 		**_del_original(doc),
 	}
@@ -232,18 +244,27 @@ def _propuestos(doc, habilitados, pos_profile, fechas, punto_de_venta=None):
 	return {
 		"habilitados": habilitados,
 		"dte_tipo_dte": factura.tipo_propuesto(
-			habitual, habilitados, en_caja=datos.en_caja(doc), es_compra=datos.es_compra(doc)
+			habitual, habilitados, en_caja=datos.en_caja(doc), es_venta=datos.es_venta(doc)
 		),
 		"dte_punto_venta": pdv,
 		"dte_establecimiento": pdv and frappe.db.get_value("Punto de Venta DTE", pdv, "establecimiento"),
 		"dte_condicion_operacion": factura.condicion_propuesta(
 			getdate(posting_date), due_date and getdate(due_date)
 		),
+		**_titulo_de_los_bienes(doc),
 		"punto_de_venta_fijo": bool(del_perfil),
 		"documentos_asociados": asociados.opciones(
 			frappe.db.get_value("Company", company, "dte_actividad_economica")
 		),
 	}
+
+
+def _titulo_de_los_bienes(doc):
+	"""El que se propone en una entrega; en una transferencia, el título y el cliente que dicen los almacenes."""
+	if doc.doctype != conf.TRANSFERENCIA:
+		return {"dte_titulo_bienes": nre.PROPIEDAD}
+	e = traslados.envio(doc)
+	return {"dte_titulo_bienes": e.titulo, "dte_cliente": e.llega_a.cliente}
 
 
 def _del_original(doc):
@@ -264,7 +285,7 @@ def _marcas_de_correccion(doc):
 	"""«Corrige a» solo la pone «Corregir venta de caja cerrada»; la marca de la devolución, el botón o el conector, si el
 	botón no puede corregir esa venta. Quien guarda el documento a mano o por la API no las cambia. Al enmendar una venta
 	corregida se conservan las de la anterior."""
-	if doc.flags.dte_correccion or datos.es_compra(doc):
+	if doc.flags.dte_correccion or not datos.es_venta(doc):
 		return
 	campos = ("dte_corrige_a", "dte_correccion_no_aceptada")
 	anterior = (
@@ -421,10 +442,15 @@ def _preparar_compra(doc):
 def _preparar(doc):
 	"""Lo que se limpia o se completa aunque la empresa no emita DTE."""
 	_marcas_de_correccion(doc)
-	if datos.es_compra(doc):
+	if doc.doctype == conf.TRANSFERENCIA:
+		traslados.preparar(doc)
+	elif doc.doctype == conf.ENTREGA:
+		correccion.al_guardar(doc)
+	elif datos.es_compra(doc):
 		_preparar_compra(doc)
-	else:
+	elif datos.es_venta(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
+		consignacion.preparar(doc)
 	_preparar_saldo_inicial(doc)
 
 
@@ -455,7 +481,7 @@ def _revisar_saldo_inicial(doc):
 
 def antes_de_cambiar_documento_validado(doc, method=None):
 	"""ERPNext deja cambiar en una compra validada la marca de apertura y la cuenta de cada línea."""
-	if doc.has_value_changed("is_opening") and datos.emisor_activo(doc.company):
+	if not datos.es_entrega(doc) and doc.has_value_changed("is_opening") and datos.emisor_activo(doc.company):
 		datos.error(factura.SALDO_YA_VALIDADO)
 	_revisar_saldo_inicial(doc)
 
@@ -465,6 +491,19 @@ def _poner_saldo(doc):
 	if doc.get("is_paid") or doc.get("allocate_advances_automatically"):
 		# ERPNext pone el pago de la compra y los anticipos después de calcular el saldo.
 		doc.calculate_taxes_and_totals()
+
+
+def _completar_operacion(doc, *, sin_condicion):
+	"""Las retenciones, el saldo y, si nadie la eligió, la condición de la operación de una venta o una compra."""
+	if not datos.es_compra(doc):
+		retencion.poner_filas(doc)
+		retencion.avisar_ambos(doc)
+	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
+		datos.aviso(lectura.aviso_de_renta(doc))
+	_poner_saldo(doc)
+	if sin_condicion:
+		# ESP-007: sin saldo, contado; nada cobrado o pagado, crédito; en parte, otro.
+		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
 
 
 def validar_documento(doc, method=None):
@@ -486,21 +525,15 @@ def validar_documento(doc, method=None):
 		doc.dte_punto_venta,
 	)
 	sin_condicion = not doc.get("dte_condicion_operacion")
-	for campo, _ in factura.CAMPOS:
+	for campo, _ in factura.campos(doc.doctype):
 		doc.set(campo, doc.get(campo) or propuestos[campo])
-	if not datos.es_compra(doc):
-		retencion.poner_filas(doc)
-		retencion.avisar_ambos(doc)
-	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
-		datos.aviso(lectura.aviso_de_renta(doc))
-	_poner_saldo(doc)
-	if sin_condicion:
-		# ESP-007: sin saldo, contado; nada cobrado o pagado, crédito; en parte, otro.
-		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
-
+	if doc.doctype == conf.ENTREGA:
+		retencion.poner_filas(doc)  # quita las que ERPNext copia de la factura de la que sale la entrega
+	elif not datos.es_entrega(doc):
+		_completar_operacion(doc, sin_condicion=sin_condicion)
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))
 	datos.error(conf.error_empresa_no_emite(doc.company, doc.dte_tipo_dte, habilitados))
-	if not datos.es_compra(doc):
+	if datos.es_venta(doc):
 		if doc.dte_tipo_dte not in conf.VENTAS_LOCALES:
 			doc.set("dte_liquidacion", None)  # solo una factura o un crédito fiscal la relaciona
 		_completar_borrador(doc, habilitados)
@@ -539,6 +572,9 @@ def tope_de_items(pos_profile):
 def antes_de_validar_documento(doc, method=None):
 	"""Al validar (submit): la última barrera de las ventas de caja, la factura original de una devolución o de una nota de
 	débito, y los cuatro campos obligatorios."""
+	if datos.emite(doc.company, conf.REMISION) and (sin_lugar := traslados.error(doc)):
+		_detener_transferencia(doc, sin_lugar)
+	consignacion.revisar(doc)
 	if _es_saldo_sin_dte(doc) and not datos.VALIDAN_SALDOS & set(frappe.get_roles()):
 		datos.error(factura.SALDO_SIN_ROL)
 	_revisar_saldo_inicial(doc)
@@ -551,8 +587,16 @@ def antes_de_validar_documento(doc, method=None):
 		notas.revisar_original(doc)
 	if not datos.aplica(doc):
 		return
-	datos.error(factura.error_falta_campo({campo: doc.get(campo) for campo, _ in factura.CAMPOS}))
+	datos.error(factura.error_falta_campo(doc.as_dict()))
 	emision_validar.antes_de_validar(doc)
+
+
+def _detener_transferencia(doc, texto):
+	"""DTE-NRE-05 y 09. Solo la primera se avisa a los administradores DTE: son quienes ponen cada almacén en su establecimiento."""
+	if not texto.startswith(rt.SIN_ESTABLECIMIENTO):
+		datos.error(texto)
+	asunto = f"Transferencia de material sin validar en {doc.company}"
+	datos.fallar_con_copia(doc.company, rt.SIN_ESTABLECIMIENTO, asunto, texto, datos.administradores())
 
 
 def _revisar_caja(doc):
@@ -592,6 +636,7 @@ def antes_de_cancelar_documento(doc, method=None):
 def al_cancelar_documento(doc, method=None):
 	emision.al_cancelar(doc)
 	reemplazo.al_cancelar(doc)
+	correccion.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):

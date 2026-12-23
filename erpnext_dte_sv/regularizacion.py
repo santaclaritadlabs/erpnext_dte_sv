@@ -16,6 +16,7 @@ from erpnext_dte_sv import (
 	datos,
 	lectura,
 	registro,
+	relacionados,
 	transmision,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -349,7 +350,11 @@ def transmitir_evento(codigo):
 
 def _espera_a_otro(dte):
 	"""Una nota va en un lote posterior al de su original (NCT 9.2), y el segundo DTE de un documento, al del primero. Si ese otro
-	ya no va a tener sello, no lo espera: el MH rechaza la nota y así se puede cancelar."""
+	ya no va a tener sello, no lo espera: el MH rechaza la nota y así se puede cancelar. Igual con los que relaciona una factura o
+	una nota de remisión."""
+	falta = relacionados.sin_sello(frappe.db.get_value(DT, dte.name, "documento_validado"))
+	if falta and falta["espera"] == notas.ESPERA_ORIGINAL:
+		return True
 	return any(
 		notas.espera(frappe.db.get_value(DT, otro, "estado")) == notas.ESPERA_ORIGINAL
 		for otro in (dte.documento_original, dte.espera_a)

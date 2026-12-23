@@ -6,6 +6,7 @@ import datetime
 import pytest
 
 from erpnext_dte_sv.reglas import acciones, estados
+from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
@@ -14,6 +15,7 @@ from tests_reglas.test_fe import doc, l
 
 dt, d = datetime.datetime, datetime.date
 CODIGO = "0B3D2C1A-0000-4000-8000-0000000000AB"
+FV = "Sales Invoice"
 REEMPLAZO = "1B3D2C1A-0000-4000-8000-0000000000AB"
 AHORA = dt(2026, 12, 20, 10, 0)
 
@@ -95,9 +97,19 @@ def test_motivos_y_ayuda_de_cada_tipo():
 	assert (
 		set(ri.AYUDA_DE_MOTIVOS)
 		== set(ri.TIPOS)
-		== {"01", "03", "05", "06", "07", "08", "11", "14", "15", "18"}
+		== {"01", "03", "04", "05", "06", "07", "08", "11", "14", "15", "18"}
 	)
 	assert ri.REGLAS["15"] == {"motivos": (ri.ERROR, ri.RESCINDIR), "con_reemplazo": (ri.ERROR,)}
+	assert ri.REGLAS["04"] == {
+		"motivos": (ri.ERROR, ri.RESCINDIR),
+		"con_reemplazo": (ri.ERROR,),
+		"en_el_cuadro": (ri.RESCINDIR,),
+	}
+	assert (ri.motivos_del_cuadro("04"), ri.con_reemplazo_en_el_cuadro("04")) == ((ri.RESCINDIR,), [])
+	assert (ri.motivos_del_cuadro("03"), ri.con_reemplazo_en_el_cuadro("03")) == (
+		(ri.ERROR, ri.RESCINDIR),
+		[ri.ERROR],
+	)
 	assert ri.REGLAS["11"] == ri.REGLAS["01"] and ri.AYUDA_DE_MOTIVOS["11"] == ri.AYUDA_DE_MOTIVOS["01"]
 	assert ri.REGLAS["05"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
 	assert ri.REGLAS["06"]["motivos"] == (ri.ERROR, ri.RESCINDIR)
@@ -151,7 +163,12 @@ def condiciones(**kw):
 		({"estado": estados.CONTINGENCIA, "invalidar_hasta": None}, None),
 		({"es_admin": False}, "Administrador DTE"),
 		({"puede_cancelar": False}, "Accounts Manager"),
-		({"tipo": "04"}, "todavía no invalida"),
+		({"tipo": "09"}, "todavía no invalida"),
+		(
+			{"tipo": "04", "puede_cancelar": False},
+			"notas de entrega y transferencias de material (rol Stock Manager)",
+		),
+		({"tipo": "04", "devolucion": "DN-2"}, "Esta entrega tiene la devolución DN-2: primero cancélala."),
 		({"estado": estados.RECHAZADO}, "no tiene sello"),
 		({"estado": estados.INVALIDADO}, "ya está invalidado"),
 		({"en_curso": "X"}, "en curso"),
@@ -297,7 +314,7 @@ def test_documento_con_dos_dte():
 		"DTE-INV-03: El plazo para invalidar este DTE venció el 12/02/2027 y el Evento de Retorno de esta devolución ya está "
 		"invalidado: la devolución no se puede cancelar. Consulta con tu contador."
 	)
-	assert ri.confirmacion("14", "NUM", "PINV-1", con_otro=True) == (
+	assert ri.confirmacion("14", "NUM", "PINV-1", "Purchase Invoice", con_otro=True) == (
 		"Se enviará al MH la invalidación del DTE NUM. Con el sello del MH, este DTE pierde su validez y la factura PINV-1 se "
 		"cancela en ERPNext cuando se invalide también su otro DTE. Una invalidación sellada no se puede deshacer."
 	)
@@ -305,9 +322,9 @@ def test_documento_con_dos_dte():
 
 
 def test_la_confirmacion_nombra_la_nota():
-	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2")
-	assert "la devolución SINV-2 se cancela en ERPNext" in ri.confirmacion("18", "COD", "SINV-2")
-	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1")
+	assert "la nota SINV-2 se cancela en ERPNext" in ri.confirmacion("05", "NUM", "SINV-2", FV)
+	assert "la devolución SINV-2 se cancela en ERPNext" in ri.confirmacion("18", "COD", "SINV-2", FV)
+	assert "la factura SINV-1 se cancela en ERPNext" in ri.confirmacion("03", "NUM", "SINV-1", FV)
 
 
 def test_una_liquidacion_se_invalida_antes_de_emitir_la_correcta():
@@ -317,7 +334,9 @@ def test_una_liquidacion_se_invalida_antes_de_emitir_la_correcta():
 		"en la copia que abre el conector. 2: la liquidación no correspondía; no hay comprobante que la reemplace. En los dos casos "
 		"sus documentos quedan libres para otra liquidación."
 	)
-	assert "la liquidación LIQ-1 se cancela en ERPNext" in ri.confirmacion("08", "DTE-08-1", "LIQ-1")
+	assert "la liquidación LIQ-1 se cancela en ERPNext" in ri.confirmacion(
+		"08", "DTE-08-1", "LIQ-1", conf.LIQUIDACION_A_MANDANTE
+	)
 	assert ri.lleva_copia("08", ri.ERROR)
 	assert not ri.lleva_copia("08", ri.RESCINDIR)
 	assert not ri.lleva_copia("01", ri.ERROR)
@@ -481,19 +500,19 @@ def test_clasificar(http, r, token, sin_respuesta, salida):
 
 def test_pasos_segun_el_mensaje_de_erpnext():
 	assert "cierre de caja" in ri.pasos(
-		"To cancel this Sales Invoice you need to cancel the POS Closing Entry X"
+		"To cancel this Sales Invoice you need to cancel the POS Closing Entry X", FV
 	)
-	assert "pago" in ri.pasos("Cannot cancel because submitted Payment Entry PE-1 exists")
-	assert ri.pasos("algo raro") is None
-	assert "cancela la factura" not in ri.pasos("Payment Entry PE-1")
-	assert "cancela la factura" in ri.pasos("Payment Entry PE-1", despues_del_sello=True)
+	assert "pago" in ri.pasos("Cannot cancel because submitted Payment Entry PE-1 exists", FV)
+	assert ri.pasos("algo raro", FV) is None
+	assert "cancela la factura" not in ri.pasos("Payment Entry PE-1", FV)
+	assert "cancela la factura" in ri.pasos("Payment Entry PE-1", FV, despues_del_sello=True)
 	# El mismo caso con el mensaje traducido por ERPNext al español.
 	assert "cierre de caja" in ri.pasos(
-		"Para cancelar esta factura de venta debe cancelar el cierre de TPV X."
+		"Para cancelar esta factura de venta debe cancelar el cierre de TPV X.", FV
 	)
-	assert "pedido" in ri.pasos("Orden de venta (OV) SO-1 el estado es Cerrado.")
-	assert "pedido" in ri.pasos("Sales Order SO-1 status is On Hold.")
-	assert ri.por_que_no_cancela("algo raro").startswith(
+	assert "pedido" in ri.pasos("Orden de venta (OV) SO-1 el estado es Cerrado.", FV)
+	assert "pedido" in ri.pasos("Sales Order SO-1 status is On Hold.", FV)
+	assert ri.por_que_no_cancela("algo raro", FV).startswith(
 		"Para invalidar este DTE, primero resuelve lo que dice ERPNext"
 	)
 
@@ -672,10 +691,10 @@ def test_descartada_sin_dos_dte_por_la_venta(cambio):
 	"mensaje", ["POS Profile - P is currently open.", "El perfil de PdV P está abierto."]
 )
 def test_pasos_con_otro_turno_abierto(mensaje):
-	assert ri.pasos(mensaje) == (
+	assert ri.pasos(mensaje, FV) == (
 		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura"
 	)
-	assert ri.pasos(mensaje, despues_del_sello=True) == (
+	assert ri.pasos(mensaje, FV, despues_del_sello=True) == (
 		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de nuevo el "
 		"cierre con la fecha del anterior"
 	)
@@ -695,3 +714,31 @@ def test_textos_al_borrar_el_borrador_de_reemplazo():
 		"ERPNext no dejó borrar el borrador de reemplazo B: «está en uso». Bórralo a mano: si lo validas, sale otro DTE por "
 		"la misma operación."
 	)
+
+
+@pytest.mark.parametrize(
+	("doctype", "corto", "en_erpnext"),
+	[
+		("Sales Invoice", "factura", "Factura de Venta"),
+		("POS Invoice", "factura", "Factura PdV"),
+		("Purchase Invoice", "factura", "Factura de Compra"),
+		("Delivery Note", "entrega", "Nota de entrega"),
+		("Stock Entry", "transferencia", "Entradas de inventario"),
+		(conf.LIQUIDACION_A_MANDANTE, "liquidación", conf.LIQUIDACION_A_MANDANTE),
+	],
+)
+def test_los_pasos_nombran_el_documento(doctype, corto, en_erpnext):
+	assert ri.pasos("closed Accounting Period", doctype) == (
+		f"el contador reabre el período contable o quita «{en_erpnext}» de sus «Documentos Cerrados»"
+	)
+	assert ri.pasos("Payment Entry PE-1", doctype, despues_del_sello=True).endswith(f"cancela la {corto}")
+	assert f"no dejó cancelar la {corto}: «raro»" in ri.msg_inv_07(
+		"X-1", "raro", doctype, despues_del_sello=True
+	)
+	assert f"ya no deja cancelar la {corto}: «raro»" in ri.msg_inv_07("X-1", "raro", doctype)
+	for texto in (
+		ri.por_que_no_cancela("closed Accounting Period", doctype),
+		ri.msg_inv_07("X-1", "closed Accounting Period", doctype),
+	):
+		assert f"quita «{en_erpnext}»" in texto
+	assert f"cancelar la {corto} X-1." in ri.msg_inv_07_por_vencer("X-1", AHORA, doctype)

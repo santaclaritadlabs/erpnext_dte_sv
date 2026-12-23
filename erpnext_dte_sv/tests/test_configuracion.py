@@ -42,9 +42,9 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA})
 		frappe.db.delete("Emisor DTE", EMPRESA)
 		self.assertError(
-			"Esta versión del conector todavía no emite notas de remisión.",
+			"Esta versión del conector todavía no emite documentos contables de liquidación.",
 			emisor,
-			tipos=("04",),
+			tipos=("09",),
 		)
 		self.assertError("El tipo de DTE 01 está repetido en Tipos de DTE.", emisor, tipos=("01", "01"))
 
@@ -123,10 +123,12 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
-		for dt in (SI, PI):
+		liquidada = " || doc.dte_operacion == 'Venta en consignación liquidada (no se envía al MH)'"
+		for dt, ademas in ((SI, liquidada), (PI, "")):
 			self.assertEqual(
 				frappe.get_meta(dt).get_field("dte_seccion").depends_on,
-				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || doc.dte_situacion=='Sin DTE: saldo inicial'",
+				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada || doc.dte_situacion=='Sin DTE: saldo inicial'"
+				+ ademas,
 				dt,
 			)
 

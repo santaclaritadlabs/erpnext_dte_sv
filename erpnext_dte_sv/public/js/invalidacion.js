@@ -24,6 +24,9 @@ erpnext_dte_sv.seccion_invalidacion = async function (frm, { doctype, name, dte,
 	if (s.acciones.includes("invalidar")) {
 		frm.add_custom_button(__("Invalidar DTE"), () => erpnext_dte_sv.cuadro_invalidar(frm, s.dte), grupo);
 	}
+	if (s.acciones.includes("corregir_nre")) {
+		frm.add_custom_button(__("Corregir NRE"), () => erpnext_dte_sv.cuadro_corregir_nre(frm, s.dte), grupo);
+	}
 	if (s.acciones.includes("imprimir_invalidacion")) {
 		frm.add_custom_button(__("Imprimir invalidación"), () => {
 			const w = window.open(`/api/method/erpnext_dte_sv.entrega.imprimir?nombre=${encodeURIComponent(s.evento)}`);
@@ -144,7 +147,7 @@ erpnext_dte_sv.cuadro_corregir_invalidacion = function (frm) {
 		fields: [
 			{ fieldname: "descripcion", fieldtype: "Small Text", label: __("Descripción"), reqd: 1, length: 200,
 				default: e.descripcion_invalidacion },
-			...(e.factura_reemplazo ? [{ fieldname: "reemplazo", fieldtype: "Link", options: e.reemplazo_tipo,
+			...(e.factura_reemplazo && e.reemplazo_tipo !== "Delivery Note" ? [{ fieldname: "reemplazo", fieldtype: "Link", options: e.reemplazo_tipo,
 				label: __("Factura de reemplazo"), reqd: 1, default: e.factura_reemplazo }] : []),
 			...inv_personas({
 				solicita: { nombre: e.solicita_nombre, tipo: e.solicita_tipo, numero: e.solicita_numero },

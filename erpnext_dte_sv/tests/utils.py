@@ -1,12 +1,14 @@
 """Datos de prueba sobre los registros de prueba de ERPNext (_Test Company, _Test Customer...)."""
 
+import json
 from contextlib import contextmanager
 
 import frappe
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days
 
-from erpnext_dte_sv import bitacora, contingencia, emision
+from erpnext_dte_sv import bitacora, conservacion, contingencia, emision
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -14,6 +16,7 @@ EMPRESA_2 = "_Test Company 1"
 NIT = "0614-010190-101-1"
 SI, PI = "Sales Invoice", "POS Invoice"
 COMPRA = "Purchase Invoice"
+DN = "Delivery Note"
 
 
 IVA = "_Test Account VAT"
@@ -193,6 +196,7 @@ def limpiar():
 	for dt in (
 		"Responsable de Invalidacion DTE",
 		"Usuario Punto de Venta DTE",
+		"Almacen de Establecimiento DTE",
 		"Punto de Venta DTE",
 		"Establecimiento DTE",
 		"Correlativo DTE",
@@ -216,8 +220,9 @@ def limpiar():
 		frappe.db.delete(dt)
 	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
-	for dt in (SI, PI, COMPRA):
+	for dt in (SI, PI, COMPRA, DN, "Stock Entry"):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
+	borrar_facturas(SI, {"dte_cle_recibido": ["is", "set"]})  # la venta liquidada no da un DTE
 	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
 		frappe.db.delete(dt)
 	limpiar_donaciones()
@@ -233,6 +238,8 @@ def borrar_facturas(dt, filtros):
 		"Sales Taxes and Charges",
 		"Sales Invoice Payment",
 		"POS Invoice Item",
+		"Delivery Note Item",
+		"Stock Entry Detail",
 		"Purchase Invoice Item",
 		"Purchase Taxes and Charges",
 		"Purchase Invoice Advance",
@@ -516,6 +523,57 @@ class PruebaCreditoFiscal(PruebaContingencia):
 		return si
 
 
+class PruebaRemision(PruebaCreditoFiscal):
+	"""Una ferretería que emite además notas de remisión."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("04")
+		cuentas = frappe.get_all("Account", {"company": EMPRESA, "account_currency": "INR"}, pluck="name")
+		self._moneda_de_las_cuentas(cuentas, "USD")
+		self.addCleanup(self._moneda_de_las_cuentas, cuentas, "INR")
+		make_stock_entry(item_code="_Test Item", target="_Test Warehouse - _TC", qty=100, basic_rate=5)
+
+	def _moneda_de_las_cuentas(self, cuentas, moneda):
+		"""ERPNext no guarda una entrega si las cuentas llevan otra moneda, y las de prueba llevan INR."""
+		frappe.db.set_value("Account", {"name": ["in", cuentas]}, "account_currency", moneda)
+		frappe.clear_cache(doctype="Account")
+		frappe.db.commit()
+
+	def sellada(self, **kw):
+		dn = self.validar(self.entrega(**kw))
+		emision.emitir(dn.dte)
+		dn.reload()
+		self.assertEqual(dn.dte_estado, "Procesado")
+		return dn
+
+	def json_de(self, doc):
+		firmado = conservacion.leer(doc.dte, f"{doc.dte}.jws")
+		return json.loads(conservacion.contenido_firmado(firmado.decode()))
+
+	def entrega(self, **kw):
+		"""Cuarenta bolsas de cemento de USD 9.00 más IVA, sin guardar."""
+		from erpnext.stock.doctype.delivery_note.test_delivery_note import create_delivery_note
+
+		dn = create_delivery_note(
+			**{"qty": 40, "rate": 9, "currency": "USD", "posting_date": bitacora.ahora_sv().date(), **kw},
+			do_not_save=1,
+		)
+		dn.shipping_address_name = self.direccion.name
+		dn.contact_email = "compras@example.com"
+		dn.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": datos_mh(),
+				"rate": 13,
+				"description": "IVA 13 %",
+				"cost_center": dn.items[0].cost_center,
+			},
+		)
+		return dn
+
+
 MANDANTE, LIBRO = "Editorial Cuscatlán", "Libro DTE"
 
 
@@ -634,10 +692,10 @@ class PruebaExportacion(PruebaContingencia):
 					"is_stock_item": 0,
 				}
 			).insert()
-		self.addCleanup(self._limpiar, antes)
+		self.addCleanup(self._limpiar_exportacion, antes)
 		frappe.db.commit()
 
-	def _limpiar(self, cliente):
+	def _limpiar_exportacion(self, cliente):
 		frappe.db.set_value("Customer", CLIENTE, cliente)
 		for cuenta in self.cargos.values():
 			frappe.db.set_value("Account", cuenta, "dte_concepto_exportacion", None)

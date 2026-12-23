@@ -20,12 +20,13 @@ from erpnext_dte_sv.registro import (
 	destinatarios_con_quien_valido,
 	encolar_entrega,
 	encolar_notas,
+	entrega_que_corrige,
 	escribir,
 	jws_vigente,
 	observaciones,
 	revisar_invalidaciones,
 )
-from erpnext_dte_sv.reglas import cle, factura, retorno, validacion
+from erpnext_dte_sv.reglas import cle, correccion, factura, retorno, validacion
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
@@ -247,13 +248,14 @@ def _rechazar(nombre, filas, comunes):
 	)
 	motivo = "<br>".join(f"{t} — {c or ''} {e}" for t, c, e in filas)
 	_avisar_atrasada_rechazada(nombre)
-	texto = (
-		resp.msg_tx_02_del_segundo(
+	if primero:
+		texto = resp.msg_tx_02_del_segundo(
 			nombre, motivo, frappe.db.get_value(DT, primero, "numero_control") or primero
 		)
-		if primero
-		else resp.msg_tx_02(nombre, motivo, hasta)
-	)
+	elif entrega := entrega_que_corrige(nombre):
+		texto = correccion.msg_rechazada(nombre, entrega, motivo, hasta)
+	else:
+		texto = resp.msg_tx_02(nombre, motivo, hasta)
 	datos.avisar(
 		destinatarios_con_quien_valido(nombre), f"[DTE-TX-02] DTE {nombre} rechazado", texto, DT, nombre
 	)

@@ -64,7 +64,7 @@ class TestValoresPropuestos(PruebaDTE):
 
 	def test_los_datos_sin_valor_llegan_del_navegador_como_texto_vacio(self):
 		configurado()
-		vacios = ("supplier", "pos_profile", "return_against", "punto_de_venta", "compra")
+		vacios = ("supplier", "pos_profile", "return_against", "punto_de_venta", "documento")
 		for doctype in ("Sales Invoice", "POS Invoice"):
 			v = _propuestos(doctype=doctype, **dict.fromkeys(vacios, ""))
 			self.assertEqual((v["aplica"], v["dte_tipo_dte"]), (True, "01"))

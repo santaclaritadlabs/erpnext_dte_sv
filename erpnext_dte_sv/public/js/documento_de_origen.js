@@ -1,6 +1,8 @@
-// Sección «Facturación electrónica (MH)» de la factura de venta, la de punto de venta y la de compra.
+// Sección «Facturación electrónica (MH)» de la factura de venta, la de punto de venta, la de compra, la entrega y la transferencia de material.
 // Los valores los propone el servidor (erpnext_dte_sv.eventos); aquí solo se muestran.
-const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion"];
+const DTE_CAMPOS = ["dte_tipo_dte", "dte_establecimiento", "dte_punto_venta", "dte_condicion_operacion", "dte_titulo_bienes"];
+// Una entrega lleva el título de los bienes en vez de la condición de la operación.
+const dte_campos = (frm) => DTE_CAMPOS.filter((c) => frm.fields_dict[c]);
 const DTE_SECCION = "Facturación electrónica (MH)";
 
 function dte_proponer(frm, sobrescribir = []) {
@@ -25,8 +27,8 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_opening: frm.doc.is_opening,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
-			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor.
-			compra: dte_es_compra(frm) ? frm.doc : null,
+			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega, una transferencia o una venta liquidada puede no dar uno.
+			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : { dte_operacion: frm.doc.dte_operacion, dte_reemplaza_a: frm.doc.dte_reemplaza_a },
 		})
 		.then(async (v) => {
 			dte_marcar(frm, "__dte_retiene", v.retiene);
@@ -34,11 +36,18 @@ function dte_proponer(frm, sobrescribir = []) {
 			frm.refresh_field("dte_documento_proveedor");
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
 			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
+			if (frm.fields_dict.dte_operacion && dte_consignacion(frm, v.en_consignacion)) return;
 			dte_marcar(frm, "__dte_aplica", v.aplica);
 			if (v.saldo_inicial) dte_situacion(frm, v.saldo_inicial);
 			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
+			if (dte_es_transferencia(frm)) {
+				// El título y el cliente los dicen los almacenes, no la persona.
+				frm.doc.dte_titulo_bienes = v.dte_titulo_bienes;
+				frm.doc.dte_cliente = v.dte_cliente;
+				frm.refresh_fields(["dte_titulo_bienes", "dte_cliente"]);
+			}
 			if (v.aplica) {
 				// Al reabrir un borrador: una condición guardada distinta de la propuesta la eligió la persona.
 				const guardada = frm.doc.dte_condicion_operacion;
@@ -46,7 +55,7 @@ function dte_proponer(frm, sobrescribir = []) {
 					frm.__dte_condicion_manual = true;
 				}
 				frm.__dte_poniendo = true;
-				for (const campo of DTE_CAMPOS) {
+				for (const campo of dte_campos(frm)) {
 					// En una nota, el tipo y la condición los fija la factura original.
 					const del_original = v.tipo_fijo && ["dte_tipo_dte", "dte_condicion_operacion"].includes(campo);
 					// En una venta, la condición la propone el servidor al guardar, por lo cobrado (contado, crédito u otro).
@@ -71,6 +80,21 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_mostrar(frm);
 			if (dte_es_compra(frm)) dte_retencion_ya(frm);
 		});
+}
+
+// La venta liquidada solo se ofrece si el cliente tiene un almacén en consignación. Devuelve true si cambió la operación, que
+// vuelve a proponer los demás valores.
+function dte_consignacion(frm, almacenes) {
+	frm.__dte_en_consignacion = almacenes;
+	dte_marcar(frm, "__dte_en_consignacion", !!almacenes.length);
+	frm.refresh_field("dte_operacion");
+	if (almacenes.length || !dte_liquidada(frm)) return false;
+	frm.set_value("dte_operacion", "Venta");
+	return true;
+}
+
+function dte_liquidada(frm) {
+	return !!frm.doc.dte_operacion && frm.doc.dte_operacion !== "Venta";
 }
 
 // El mandante, el aviso y, de una exportación, los datos aduaneros y el tipo de régimen, como los pondrá el servidor al guardar.
@@ -100,6 +124,14 @@ function dte_es_compra(frm) {
 	return frm.doctype === "Purchase Invoice";
 }
 
+function dte_es_entrega(frm) {
+	return frm.doctype === "Delivery Note" || dte_es_transferencia(frm);
+}
+
+function dte_es_transferencia(frm) {
+	return frm.doctype === "Stock Entry";
+}
+
 // Frappe no vuelve a dibujar el título de una sección cuando cambia su «label».
 function dte_titulo(frm, campo, texto) {
 	const seccion = frm.fields_dict[campo];
@@ -117,27 +149,28 @@ async function dte_mostrar(frm) {
 	frm.refresh_field("dte_seccion");
 	const seccion = frm.fields_dict.dte_seccion;
 	if (!seccion) return;
+	if (dte_liquidada(frm) && !frm.doc.dte_situacion) return dte_titulo(frm, "dte_seccion", DTE_SECCION);
 	if (!frm.doc.dte && (frm.doc.dte_situacion || "").startsWith("Sin DTE")) {
 		return dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${frm.doc.dte_situacion}`);
 	}
 	if (!frm.doc.__dte_aplica) return;
-	const completos = DTE_CAMPOS.every((c) => frm.doc[c]);
+	const completos = dte_campos(frm).every((c) => frm.doc[c]);
 	if (!completos) {
 		// Frappe la mantiene abierta mientras falte un valor (collapsible_depends_on).
 		return dte_titulo(frm, "dte_seccion", DTE_SECCION);
 	}
 	// Plegada, en una línea: «Factura · M001 Casa matriz · P001 Caja 1 · Contado»
 	const titulos = await Promise.all(
-		DTE_CAMPOS.map((c) => {
+		dte_campos(frm).map((c) => {
 			const dt = frm.fields_dict[c].df.options;
 			return frappe.utils.get_link_title(dt, frm.doc[c]) || frappe.utils.fetch_link_title(dt, frm.doc[c]);
 		})
 	);
-	const [tipo, est, pdv, cond] = titulos.map((t, i) => t || frm.doc[DTE_CAMPOS[i]]);
+	const [tipo, est, pdv, ultimo] = titulos.map((t, i) => t || frm.doc[dte_campos(frm)[i]]);
 	const sin_codigo = (t) => t.split(" · ").pop();
 	const linea = [sin_codigo(tipo), est.replace(" · ", " "), pdv.replace(" · ", " ")];
 	// Un comprobante de retención no lleva la condición de la operación.
-	if (frm.fields_dict.dte_condicion_operacion.disp_status !== "None") linea.push(sin_codigo(cond));
+	if (frm.fields_dict.dte_condicion_operacion?.disp_status !== "None") linea.push(sin_codigo(ultimo));
 	dte_titulo(frm, "dte_seccion", `${DTE_SECCION}: ${linea.join(" · ")}`);
 }
 
@@ -150,7 +183,7 @@ const dte_eventos = {
 		frm.set_query("dte_punto_venta", () => ({
 			filters: { establecimiento: frm.doc.dte_establecimiento, activo: 1 },
 		}));
-		if (!frm.fields_dict.dte_documentos_asociados) return; // una factura de compra no los lleva
+		if (!frm.fields_dict.dte_documentos_asociados) return; // una factura de compra y una entrega no los llevan
 		frm.set_query("dte_liquidacion", () => ({
 			filters: { company: frm.doc.company, customer: frm.doc.customer, docstatus: 1, dte_estado: "Procesado" },
 		}));
@@ -178,11 +211,13 @@ const dte_eventos = {
 	dte_documento_proveedor: (frm) => dte_proponer(frm),
 	before_save: (frm) => dte_retencion_ya(frm),
 	async before_submit(frm) {
-		if (!dte_es_compra(frm)) return;
-		const aviso = await frappe.xcall("erpnext_dte_sv.retencion.aviso_al_validar", { doc: frm.doc });
+		const con_entregas = !dte_es_entrega(frm) && (frm.doc.items || []).some((it) => it.delivery_note || it.dte_entrega_original);
+		if (!dte_es_compra(frm) && !con_entregas) return;
+		const modulo = dte_es_compra(frm) ? "retencion" : "relacionados";
+		const aviso = await frappe.xcall(`erpnext_dte_sv.${modulo}.aviso_al_validar`, { doc: frm.doc });
 		if (!aviso) return;
 		await new Promise((seguir) =>
-			frappe.confirm(`${frappe.utils.escape_html(aviso)}<br><br>${__("¿Validar la compra?")}`, seguir, () => {
+			frappe.confirm(`${frappe.utils.escape_html(aviso)}<br><br>${dte_es_compra(frm) ? __("¿Validar la compra?") : __("¿Desea continuar?")}`, seguir, () => {
 				frappe.validated = false;
 				seguir();
 			})
@@ -209,6 +244,18 @@ const dte_eventos = {
 		dte_retencion(frm); // la percepción es solo del crédito fiscal
 		return dte_mostrar(frm);
 	},
+	dte_titulo_bienes: (frm) => dte_mostrar(frm),
+	async dte_operacion(frm) {
+		if (dte_liquidada(frm)) {
+			frm.fields_dict.dte_seccion.collapse(false); // pide el código
+			await frm.set_value("update_stock", 1);
+			// ERPNext lo pone en todas las líneas, también en las que se agreguen después.
+			if (!(frm.__dte_en_consignacion || []).includes(frm.doc.set_warehouse)) {
+				await frm.set_value("set_warehouse", (frm.__dte_en_consignacion || [])[0]);
+			}
+		}
+		dte_proponer(frm);
+	},
 	dte_regimen: (frm) => dte_borrador(frm),
 	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
@@ -216,6 +263,13 @@ const dte_eventos = {
 frappe.ui.form.on("Sales Invoice", dte_eventos);
 frappe.ui.form.on("POS Invoice", dte_eventos);
 frappe.ui.form.on("Purchase Invoice", dte_eventos);
+frappe.ui.form.on("Delivery Note", dte_eventos);
+const dte_transferir = (frm) => {
+	clearTimeout(frm.__dte_transferencia);
+	frm.__dte_transferencia = setTimeout(() => dte_proponer(frm), 600);
+};
+frappe.ui.form.on("Stock Entry", { ...dte_eventos, purpose: dte_transferir, from_warehouse: dte_transferir, to_warehouse: dte_transferir });
+frappe.ui.form.on("Stock Entry Detail", { s_warehouse: dte_transferir, t_warehouse: dte_transferir, items_remove: dte_transferir });
 for (const hija of ["Sales Invoice Item", "POS Invoice Item"]) {
 	const cambio = (frm) => {
 		dte_borrador(frm);
@@ -241,6 +295,7 @@ function dte_retencion(frm) {
 
 // Si el documento puede llevar filas del conector.
 function dte_con_filas(frm) {
+	if (dte_es_entrega(frm)) return false;
 	return dte_es_compra(frm) ? frm.doc.__dte_retiene && frm.doc.supplier : frm.doc.__dte_aplica && frm.doc.customer;
 }
 
@@ -265,6 +320,7 @@ function dte_retencion_ya(frm) {
 
 // --- Notas sobre un crédito fiscal o retornos sobre una factura: la tabla, «Valor ajustado (MH)» y los botones que reemplazan al de devolución de ERPNext ---
 async function dte_notas(frm) {
+	if (!frm.fields_dict.dte_notas) return;
 	dte_marcar(frm, "__dte_notas", false);
 	dte_marcar(frm, "__dte_valor_ajustado", false);
 	if (frm.doc.docstatus === 1 && frm.doc.dte) {

@@ -18,7 +18,9 @@
   "responsable_tipo_documento",
   "responsable_documento",
   "seccion_encargados",
-  "encargados"
+  "encargados",
+  "seccion_almacenes",
+  "almacenes"
  ],
  "fields": [
   {
@@ -135,6 +137,19 @@
    "label": "Encargados de tienda",
    "options": "Usuario Punto de Venta DTE",
    "description": "Reciben el aviso si el MH no acepta una venta de una caja ya cerrada de esta tienda, aunque no haya cajas abiertas. Para corregirla necesitan los roles Sales Manager, Accounts Manager y Sales User."
+  },
+  {
+   "depends_on": "eval:doc.__dte_remision",
+   "fieldname": "seccion_almacenes",
+   "fieldtype": "Section Break",
+   "label": "Almacenes"
+  },
+  {
+   "description": "Los almacenes que están en este local. Una transferencia de material de un almacén de un local a otro da una nota de remisión. Un almacén de tránsito va en el establecimiento de destino. Si la empresa tiene un solo establecimiento, no hace falta llenarlo.",
+   "fieldname": "almacenes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Almacenes de este establecimiento",
+   "options": "Almacen de Establecimiento DTE"
   }
  ],
  "links": [
@@ -144,7 +159,7 @@
    "link_fieldname": "establecimiento"
   }
  ],
- "modified": "2026-12-22 18:00:00.000000",
+ "modified": "2026-12-23 04:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Establecimiento DTE",

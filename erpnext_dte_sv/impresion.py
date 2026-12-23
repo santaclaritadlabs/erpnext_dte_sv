@@ -28,7 +28,9 @@ from erpnext_dte_sv.reglas import (
 	fse,
 	nota_retencion,
 	notas,
+	nre,
 	plazos,
+	relacionados,
 	respuesta,
 	retorno,
 	tercero,
@@ -40,6 +42,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
+from erpnext_dte_sv.reglas.traslados import DEL_ALMACEN
 from erpnext_dte_sv.regularizacion import RUTA_CONSULTA_LOTE, RUTA_EVENTO, RUTA_LOTE
 from erpnext_dte_sv.transmision import RUTA_CONSULTA, RUTA_RECEPCION
 
@@ -89,6 +92,12 @@ ARCHIVOS_APP = (
 		"fe-ccf-v4.json",
 		conf.VERSIONES[conf.CREDITO_FISCAL],
 		"esquemas/fe-ccf-v4.json",
+	),
+	(
+		"Esquema de la Nota de Remisión",
+		"fe-nr-v4.json",
+		conf.VERSIONES[conf.REMISION],
+		"esquemas/fe-nr-v4.json",
 	),
 	(
 		"Esquema de la Nota de Crédito",
@@ -303,6 +312,7 @@ def valores(empresa=None):
 		("Ventas por cuenta de terceros", _terceros()),
 		("Liquidación a mandantes", _liquidacion()),
 		("Donación", _donacion()),
+		("Remisión", _remision()),
 		(
 			"Catálogos que la app no sincroniza",
 			[
@@ -521,6 +531,39 @@ def _exportacion():
 		(
 			"Otros documentos asociados",
 			f"hasta {fex.MAX_ASOCIADOS} entre documentos y transportes; el transporte va con el código {fex.TRANSPORTE} de CAT-021",
+		),
+	]
+
+
+def _remision():
+	"""ESP-013, valores del MH a la vista: las mismas constantes de reglas/nre."""
+	titulos = frappe.get_all("Titulo de remision MH", fields=["codigo", "nombre"], order_by="codigo")
+	return [
+		("Bienes remitidos a título de (CAT-025)", "; ".join(f"{t.codigo} · {t.nombre}" for t in titulos)),
+		(
+			"Títulos que ofrece una entrega",
+			f"{' y '.join(nre.DE_LA_ENTREGA)}; propone {nre.PROPIEDAD}",
+		),
+		(
+			"Títulos de una transferencia de material",
+			f"{nre.TRASLADO} si va a otro establecimiento de la empresa, sin correo; si va al almacén de un cliente, el del almacén: "
+			+ " o ".join(f"{codigo} ({titulo})" for titulo, codigo in DEL_ALMACEN.items())
+			+ ". Las líneas van al costo de valoración, no sujetas",
+		),
+		(
+			"Transporte, en el apéndice",
+			", ".join(etiqueta for _, etiqueta in nre.TRANSPORTE.values())
+			+ f"; hasta {nre.MAX_VALOR} caracteres cada uno",
+		),
+		(
+			"Documentos relacionados",
+			f"la factura lleva las notas de sus entregas, y la nota de una entrega ya facturada, sus facturas; hasta "
+			f"{relacionados.MAXIMO}, todos del mismo tipo",
+		),
+		(
+			"Plazo para facturar una entrega con nota",
+			f"el mes de la nota más {relacionados.DIAS_PARA_FACTURAR} días hábiles (Código Tributario, arts. 109 y 10); aviso "
+			f"{relacionados.AVISO_ANTES} días hábiles antes. Después, la factura se emite con una advertencia",
 		),
 	]
 

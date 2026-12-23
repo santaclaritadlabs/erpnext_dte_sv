@@ -174,7 +174,9 @@ class TestInvalidacion(PruebaFactura):
 			try:
 				error = invalidacion_base.ensayar_cancelacion(si.dte, contable) or ""
 				self.assertIn("not authorized to add or update entries before", error)
-				self.assertIn("Cuentas congeladas hasta la fecha", ri.por_que_no_cancela(error))
+				self.assertIn(
+					"Cuentas congeladas hasta la fecha", ri.por_que_no_cancela(error, "Sales Invoice")
+				)
 				invalidacion_envio.transmitir(codigo)
 				ev = frappe.db.get_value("DTE", codigo, ["estado", "motivo_espera"], as_dict=True)
 				self.assertEqual((ev.estado, ev.motivo_espera), ("Pendiente", ri.ESPERA_CANCELAR))
@@ -411,7 +413,7 @@ class TestInvalidacion(PruebaFactura):
 		grupos = dict(impresion.valores(EMPRESA))
 		filas = dict(grupos["Invalidación"])
 		self.assertEqual(
-			filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 05, 06, 07, 14, 08, 18, 15"
+			filas["Tipos de DTE que el conector invalida"], "01, 11, 03, 04, 05, 06, 07, 14, 08, 18, 15"
 		)
 		self.assertIn("47721", filas["Plazos del tipo 01"])
 		self.assertIn("día hábil número 10", filas["Plazos del tipo 03"])

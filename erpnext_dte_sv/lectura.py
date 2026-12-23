@@ -7,7 +7,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
-from erpnext_dte_sv import compras, conservacion
+from erpnext_dte_sv import compras, conservacion, relacionados
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import (
@@ -33,8 +33,10 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETENCION,
 	RETORNO,
 	SIN_RETENCION,
+	TRANSFERENCIA,
 )
 from erpnext_dte_sv.reglas.formatos import solo_digitos
+from erpnext_dte_sv.reglas.relacionados import Relacionado
 
 
 class FaltaDato(frappe.ValidationError):
@@ -156,16 +158,22 @@ def _de_la_ficha(persona):
 	}
 
 
+def _direccion_de(inv, persona):
+	if base.es_compra(inv):
+		return base.direccion_principal(persona)
+	return inv.shipping_address_name if base.es_entrega(inv) else inv.customer_address
+
+
 def receptor(inv):
 	"""(receptor, avisos) del cliente o del proveedor de la factura: ver documento.receptor y fex.receptor. La dirección del
-	cliente es la de la factura; la del proveedor, su dirección principal."""
+	cliente es la de la factura o, en una entrega, adonde van los bienes; la del proveedor, su dirección principal."""
 	c = base.contraparte(inv)
 	telefono = inv.get("contact_mobile") or (
 		inv.get("contact_person") and frappe.db.get_value("Contact", inv.contact_person, "phone")
 	)
 	persona = _de_la_ficha(c) | {
 		"nombre": base.nombre_de_contraparte(inv),
-		"direccion": direccion(base.direccion_principal(c) if base.es_compra(inv) else inv.customer_address),
+		"direccion": direccion(_direccion_de(inv, c)),
 		"telefono": telefono,
 		"correo": inv.get("contact_email"),
 	}
@@ -174,8 +182,8 @@ def receptor(inv):
 	return rd.receptor(persona)
 
 
-def receptor_mandante(cliente):
-	"""(receptor, avisos) de un mandante, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
+def receptor_de_la_ficha(cliente):
+	"""(receptor, avisos) de un cliente, con el contacto y la dirección principales de su ficha: ver documento.receptor."""
 	ficha = frappe.get_cached_doc("Customer", cliente)
 	return rd.receptor(
 		_de_la_ficha(ficha)
@@ -214,14 +222,14 @@ def venta_por_cuenta_de(inv):
 		frappe.throw(error, FaltaDato)
 	if not inv.dte_mandante:
 		return None
-	datos_del_mandante, _ = receptor_mandante(inv.dte_mandante)
+	datos_del_mandante, _ = receptor_de_la_ficha(inv.dte_mandante)
 	if error := tercero.error_datos(datos_del_mandante["nombre"] or inv.dte_mandante, datos_del_mandante):
 		frappe.throw(error, FaltaDato)
 	return tercero.armar(datos_del_mandante)
 
 
 def liquidacion_que_se_cobra(inv):
-	"""(tipo, código, fecha) del comprobante de liquidación cuya comisión cobra la factura, o None."""
+	"""El Relacionado del comprobante de liquidación cuya comisión cobra la factura, o None."""
 	nombre = inv.get("dte_liquidacion")
 	if not nombre:
 		return None
@@ -232,7 +240,7 @@ def liquidacion_que_se_cobra(inv):
 	corresponde = (liquidacion.company, liquidacion.customer) == (inv.company, inv.customer)
 	if error := cle.error_liquidacion_que_se_cobra(nombre, corresponde=corresponde, estado=dte.get("estado")):
 		frappe.throw(error, FaltaDato)
-	return LIQUIDACION, dte["name"], dte["fecha_emision"]
+	return Relacionado(LIQUIDACION, dte["name"], dte["fecha_emision"])
 
 
 def cliente_retiene(inv):
@@ -303,7 +311,7 @@ def _linea(it):
 
 def _revisar_cuantas_lineas(inv):
 	if len(inv.items) > rd.MAX_ITEMS:
-		falta(f"La factura tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
+		falta(f"El documento tiene {len(inv.items)} líneas. El MH acepta como máximo {rd.MAX_ITEMS}.")
 
 
 def lineas(inv, iva):
@@ -439,6 +447,8 @@ def vencimiento(inv):
 
 
 def total_factura(inv):
+	if inv.doctype == TRANSFERENCIA:
+		return D(inv.total_incoming_value)
 	redondeado = not inv.get("disable_rounded_total") and D(inv.get("base_rounded_total"))
 	return D(inv.base_rounded_total) if redondeado else D(inv.base_grand_total)
 
@@ -606,7 +616,7 @@ def _operacion(inv):
 	}
 
 
-def _fila_de_iva(inv):
+def fila_de_iva(inv):
 	"""La única fila de IVA que lleva una factura local, con su 13 % sobre el neto."""
 	filas = filas_de_iva(inv)
 	if len(filas) != 1:
@@ -724,15 +734,15 @@ def datos(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		return {**comunes, **compra(inv), **({} if inv.dte_tipo_dte in AJUSTES else _operacion(inv))}
 	if inv.dte_tipo_dte in AJUSTES:
 		exporto = rd.tipo(comunes["original"]) == EXPORTACION
-		return {**comunes, **(_a_tasa_cero(inv) if exporto else ventas(inv, _fila_de_iva(inv)))}
+		return {**comunes, **(_a_tasa_cero(inv) if exporto else ventas(inv, fila_de_iva(inv)))}
 	if inv.dte_tipo_dte == EXPORTACION:
 		comunes |= _exportacion(inv)
 	else:
-		comunes |= ventas(inv, _fila_de_iva(inv))
+		comunes |= ventas(inv, fila_de_iva(inv))
 		comunes["asociados"] = documentos_asociados(inv, datos_del_emisor["codActividad"])
 	return {
 		**comunes,
-		"relacionado": liquidacion_que_se_cobra(inv),
+		"relacionados": relacionados.de_la_factura(inv, liquidacion_que_se_cobra(inv)),
 		"tercero": venta_por_cuenta_de(inv),
 		**_operacion(inv),
 	}

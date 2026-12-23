@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	COMPRAS,
 	CREDITO_FISCAL,
 	DONACION,
+	EN_ERPNEXT,
 	EXPORTACION,
 	FACTURA,
 	LIQUIDACION,
@@ -17,10 +18,12 @@ from erpnext_dte_sv.reglas.configuracion import (
 	NOTA_CREDITO,
 	NOTA_DEBITO,
 	NOTAS,
+	REMISION,
 	RETENCION,
 	RETORNO,
 	SIGLAS,
 	SUJETO_EXCLUIDO,
+	en_corto,
 	plural,
 )
 from erpnext_dte_sv.reglas.contingencia import error_responsable
@@ -46,6 +49,12 @@ REGLAS = {
 	EXPORTACION: DE_LA_FACTURA,
 	# En días hábiles (reglas/plazos.py). El motivo 3 no se ofrece: un cambio en lo económico se ajusta con una nota.
 	CREDITO_FISCAL: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
+	# En días hábiles. «Invalidar DTE» cancela la entrega: solo sirve si no se hizo. El motivo 1 es el de «Corregir NRE».
+	REMISION: {
+		"motivos": (ERROR, RESCINDIR),
+		"con_reemplazo": (ERROR,),
+		"en_el_cuadro": (RESCINDIR,),
+	},
 	# Sin reemplazo: primero se invalida la nota equivocada y después se emite la nueva (MF VII; NCT 13.1.1).
 	NOTA_CREDITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": ()},
 	NOTA_DEBITO: {"motivos": (ERROR, RESCINDIR), "con_reemplazo": (ERROR,)},
@@ -86,6 +95,9 @@ AYUDA_DE_MOTIVOS = {
 	"fiscal correcto. 2: el negocio se deshizo por completo, por ejemplo se canceló la venta antes de entregar; no hay "
 	"factura que la reemplace. Si cambió la cantidad, el precio o los bienes de la venta, no se invalida: usa Nota de "
 	"crédito o Nota de débito.",
+	REMISION: "2: la entrega o el traslado no se hizo, por ejemplo se deshizo la venta antes de que los bienes salieran de la bodega; no hay "
+	"nota que la reemplace. Si un dato de la nota de una entrega está mal, usa «Corregir NRE». Si el cliente devolvió lo que se le "
+	"entregó, no se invalida: registra la devolución de la entrega.",
 	NOTA_CREDITO: "1: un dato de la nota está mal, por ejemplo una cantidad o una descripción; invalídala primero y después "
 	"emite la nota correcta desde el documento original. 2: la devolución o la rebaja no se hizo; no hay nota que la reemplace.",
 	NOTA_DEBITO: "1: un dato de la nota está mal, por ejemplo el monto del cargo o una descripción; antes debes emitir la nota "
@@ -163,7 +175,9 @@ def por_que_no(c):
 	if not c["es_admin"]:
 		return msg_inv_01("Para invalidar necesitas el rol Administrador DTE o System Manager.")
 	if not c["puede_cancelar"]:
-		return msg_inv_01(SIN_PERMISO_DE_CANCELAR)
+		return msg_inv_01(
+			SIN_PERMISO_DE_CANCELAR_ENTREGAS if c["tipo"] == REMISION else SIN_PERMISO_DE_CANCELAR
+		)
 	if c["tipo"] not in TIPOS:
 		return msg_inv_01(f"Esta versión del conector todavía no invalida {plural(c['tipo'])}.")
 	if c["estado"] == estados.INVALIDADO:
@@ -236,6 +250,8 @@ def _va_primero(c):
 		)
 	if not c["devolucion"]:
 		return None
+	if c["tipo"] == REMISION:
+		return f"Esta entrega tiene la devolución {c['devolucion']}: primero cancélala."
 	if c["tipo"] in (CREDITO_FISCAL, RETENCION):
 		return (
 			f"Este {'crédito fiscal' if c['tipo'] == CREDITO_FISCAL else 'comprobante de retención'} tiene la nota "
@@ -260,13 +276,27 @@ def no_se_puede_cambiar(estado):
 
 
 SIN_PERMISO_DE_CANCELAR = "Para invalidar necesitas permiso de cancelar facturas (rol Accounts Manager). Pídeselo al System Manager."
+SIN_PERMISO_DE_CANCELAR_ENTREGAS = "Para invalidar necesitas permiso de cancelar notas de entrega y transferencias de material (rol Stock Manager). Pídeselo al System Manager."
+
+
+SIN_MOTIVO = "Elige el motivo de la invalidación."
+
+
+def motivos_del_cuadro(tipo):
+	"""Los que ofrece «Invalidar DTE»."""
+	return REGLAS[tipo].get("en_el_cuadro", REGLAS[tipo]["motivos"])
+
+
+def con_reemplazo_en_el_cuadro(tipo):
+	"""Los motivos de «Invalidar DTE» en que una persona crea o elige el reemplazo."""
+	return [m for m in motivos_del_cuadro(tipo) if lleva_reemplazo(tipo, m)]
 
 
 def error_solicitud(tipo, motivo, descripcion, personas):
 	"""Mensaje del primer dato que falta o está mal en el cuadro, o None. tipo: tipo de DTE (sus motivos salen de
 	REGLAS). personas: [(rótulo, nombre, tipo, número)]."""
 	if motivo not in REGLAS[tipo]["motivos"]:
-		return "Elige el motivo de la invalidación."
+		return SIN_MOTIVO
 	if not (descripcion or "").strip():
 		return "Escribe la descripción: qué dato está mal o qué pasó. El MH la lee en el evento."
 	if len(descripcion.strip()) > MAX_DESCRIPCION:
@@ -365,79 +395,86 @@ def espera_del_reemplazo(r):
 
 # (partes del mensaje de ERPNext, qué hacer antes de pedir la invalidación, qué hacer después del sello), en el orden de
 # la tabla de ESP-009. Cada mensaje va en inglés y en la traducción al español de ERPNext 16 (es.po), porque ERPNext lo
-# escribe en el idioma del usuario y no da otro dato del caso. En otro idioma sale el texto general.
+# escribe en el idioma del usuario y no da otro dato del caso. En otro idioma sale el texto general. {doc} es «factura», «entrega» o
+# el nombre corto de otro documento, y {en_erpnext}, su nombre en la pantalla.
 PASOS = (
 	(
 		("is currently open", "está abierto"),
-		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta factura",
-		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta factura, cancela la factura y crea de "
+		"cierra el turno abierto de esa caja; el conector rehace el cierre que tomó esta {doc}",
+		"cierra el turno abierto de esa caja, cancela el cierre que tomó esta {doc}, cancela la {doc} y crea de "
 		"nuevo el cierre con la fecha del anterior",
 	),
 	(
 		("POS Closing Entry", "cierre de TPV", "cierre de POS"),
 		"cancela el cierre de caja; créalo y valídalo de nuevo después de invalidar. El conector no toca el cierre: "
 		"cambia los arqueos de la caja",
-		"cancela el cierre de caja, cancela la factura y crea y valida de nuevo el cierre. El conector no toca el "
+		"cancela el cierre de caja, cancela la {doc} y crea y valida de nuevo el cierre. El conector no toca el "
 		"cierre: cambia los arqueos de la caja",
 	),
 	(
 		("Delivery Note", "Nota de entrega"),
 		"cancela la nota de entrega (devuelve el inventario)",
-		"cancela la nota de entrega (devuelve el inventario) y después la factura",
+		"cancela la nota de entrega (devuelve el inventario) y después la {doc}",
+	),
+	(
+		("has already been submitted", "ya ha sido validada", "ya se ha validado"),
+		"cancela el documento que usa esta {doc}; si es una factura con sello del MH, invalídala",
+		"cancela el documento que usa esta {doc} y después la {doc}",
 	),
 	(
 		("status is Closed", "status is On Hold", "el estado es"),
 		"reabre o reanuda el pedido de venta; después de invalidar, vuelve a cerrarlo o ponerlo en espera si "
 		"corresponde",
-		"reabre o reanuda el pedido de venta, cancela la factura y vuelve a cerrar o poner en espera el pedido si "
+		"reabre o reanuda el pedido de venta, cancela la {doc} y vuelve a cerrar o poner en espera el pedido si "
 		"corresponde",
 	),
 	(
 		("Payment Entry", "Entrada de pago"),
 		"desenlaza o cancela el pago",
-		"desenlaza o cancela el pago y después cancela la factura",
+		"desenlaza o cancela el pago y después cancela la {doc}",
 	),
 	(
 		("not authorized to add or update entries before", "No tiene permisos para agregar o actualizar"),
 		"pide la invalidación una persona con el rol permitido para asientos congelados, o el contador mueve la "
 		"fecha de congelamiento de la empresa («Cuentas congeladas hasta la fecha»)",
-		"el contador cancela la factura con el rol permitido para asientos congelados, o mueve la fecha de "
+		"el contador cancela la {doc} con el rol permitido para asientos congelados, o mueve la fecha de "
 		"congelamiento de la empresa («Cuentas congeladas hasta la fecha»)",
 	),
 	(
 		("closed Accounting Period", "período contable cerrado"),
-		"el contador reabre el período contable o quita «Factura de Venta» de sus «Documentos Cerrados»",
-		"el contador reabre el período contable o quita «Factura de Venta» de sus «Documentos Cerrados»",
+		"el contador reabre el período contable o quita «{en_erpnext}» de sus «Documentos Cerrados»",
+		"el contador reabre el período contable o quita «{en_erpnext}» de sus «Documentos Cerrados»",
 	),
 	(
 		("Books have been closed", "libros estarán cerrados"),
 		"el contador resuelve el cierre del ejercicio («Cierre de período»); con «Habilitar Libro Mayor inmutable» "
-		"activado en «Configuración de cuentas», ERPNext sí cancela la factura",
+		"activado en «Configuración de cuentas», ERPNext sí cancela la {doc}",
 		"el contador resuelve el cierre del ejercicio («Cierre de período»); con «Habilitar Libro Mayor inmutable» "
-		"activado en «Configuración de cuentas», ERPNext sí cancela la factura",
+		"activado en «Configuración de cuentas», ERPNext sí cancela la {doc}",
 	),
 	(
 		("Stock transactions before", "operaciones de inventario antes de"),
 		"pide la invalidación una persona con el rol autorizado de «Configuración de inventarios», o el contador o el encargado de "
 		"inventario mueve la fecha «Stock congelado hasta»",
-		"el contador o el encargado de inventario cancela la factura con el rol autorizado de «Configuración de inventarios», o "
+		"el contador o el encargado de inventario cancela la {doc} con el rol autorizado de «Configuración de inventarios», o "
 		"mueve la fecha «Stock congelado hasta»",
 	),
 )
 
 
-def pasos(mensaje, *, despues_del_sello=False):
-	"""Qué hacer para que ERPNext deje cancelar la factura, según su mensaje; None si el caso no está en la tabla.
-	Antes del sello la factura la cancela el conector; después, una persona."""
+def pasos(mensaje, doctype, *, despues_del_sello=False):
+	"""Qué hacer para que ERPNext deje cancelar el documento, según su mensaje; None si el caso no está en la tabla.
+	Antes del sello lo cancela el conector; después, una persona."""
 	for claves, antes, despues in PASOS:
 		if any(c in mensaje for c in claves):
-			return despues if despues_del_sello else antes
+			texto = despues if despues_del_sello else antes
+			return texto.format(doc=en_corto(doctype), en_erpnext=EN_ERPNEXT.get(doctype, doctype))
 	return None
 
 
-def por_que_no_cancela(mensaje):
+def por_que_no_cancela(mensaje, doctype):
 	"""El texto que la sección de la factura muestra en lugar del botón cuando el ensayo de cancelación falla."""
-	que = pasos(mensaje)
+	que = pasos(mensaje, doctype)
 	hacer = f"primero {que}" if que else "primero resuelve lo que dice ERPNext"
 	return f"Para invalidar este DTE, {hacer}. ERPNext dice: «{mensaje}». Después vuelve aquí."
 
@@ -543,14 +580,9 @@ def msg_borrador(tipo, nombre):
 	return f"Se creó el borrador {nombre}. Corrígelo y valídalo: la invalidación sale cuando el MH lo selle."
 
 
-def confirmacion(tipo, numero, factura, *, con_otro=False):
+def confirmacion(tipo, numero, factura, doctype, *, con_otro=False):
 	"""con_otro: si el documento tiene otro DTE vigente, que también hay que invalidar."""
-	que = {
-		RETORNO: "devolución",
-		LIQUIDACION: "liquidación",
-		DONACION: "donación",
-		**dict.fromkeys(NOTAS, "nota"),
-	}.get(tipo, "factura")
+	que = {RETORNO: "devolución", **dict.fromkeys(NOTAS, "nota")}.get(tipo) or en_corto(doctype)
 	cuando = " cuando se invalide también su otro DTE" if con_otro else ""
 	return (
 		f"Se enviará al MH la invalidación del DTE {numero}. Con el sello del MH, este DTE pierde su validez y la "
@@ -607,24 +639,24 @@ def msg_inv_06(numero, limite, *, vencido=False):
 	)
 
 
-def msg_inv_07(factura, mensaje, *, despues_del_sello=False):
-	que = pasos(mensaje, despues_del_sello=despues_del_sello)
+def msg_inv_07(factura, mensaje, doctype, *, despues_del_sello=False):
+	que, doc = pasos(mensaje, doctype, despues_del_sello=despues_del_sello), en_corto(doctype)
 	hacer = f" Para resolverlo, {que}." if que else ""
 	if despues_del_sello:
 		return (
-			f"DTE-INV-07: El MH invalidó el DTE de {factura}, pero ERPNext no dejó cancelar la factura: «{mensaje}»."
-			f"{hacer or ' Resuelve lo que dice ERPNext y después cancela la factura a mano.'}"
+			f"DTE-INV-07: El MH invalidó el DTE de {factura}, pero ERPNext no dejó cancelar la {doc}: «{mensaje}»."
+			f"{hacer or f' Resuelve lo que dice ERPNext y después cancela la {doc} a mano.'}"
 		)
 	return (
-		f"DTE-INV-07: La invalidación de {factura} no se envió: ERPNext ya no deja cancelar la factura: «{mensaje}»."
+		f"DTE-INV-07: La invalidación de {factura} no se envió: ERPNext ya no deja cancelar la {doc}: «{mensaje}»."
 		f"{hacer} La invalidación saldrá sola."
 	)
 
 
-def msg_inv_07_por_vencer(factura, hasta):
+def msg_inv_07_por_vencer(factura, hasta, doctype):
 	return (
 		f"DTE-INV-07: Faltan menos de 6 horas para «Invalidar hasta» ({hasta:%d/%m/%Y %H:%M}) y ERPNext todavía no "
-		f"deja cancelar la factura {factura}. Resuelve lo que la detiene o la invalidación se descartará."
+		f"deja cancelar la {en_corto(doctype)} {factura}. Resuelve lo que la detiene o la invalidación se descartará."
 	)
 
 

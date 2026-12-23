@@ -119,21 +119,9 @@ class TestSaldoInicialDeVenta(CasosDeSaldoInicial, PruebaFactura):
 	tipo = SI
 	cuenta_normal = "Cash - _TC"  # ERPNext rechaza una cuenta de ingresos, pero no una de balance
 
-	def setUp(self):
-		super().setUp()
-		# La herramienta usa la cuenta por cobrar de la empresa, que ERPNext trae en INR; las demás pruebas cuentan con eso.
-		self.addCleanup(
-			self.moneda_por_cobrar, frappe.db.get_value("Account", "Debtors - _TC", "account_currency")
-		)
-		self.moneda_por_cobrar("USD")
-
-	def moneda_por_cobrar(self, moneda):
-		frappe.db.set_value("Account", "Debtors - _TC", "account_currency", moneda)
-		frappe.db.commit()
-		frappe.clear_cache(doctype="Account")
-
 	def saldo(self, cuenta=None, **valores):
-		si = factura()
+		# Un cliente que ya lleva su cuenta en dólares, como las facturas que crea la herramienta.
+		si = factura(customer="_Test Customer USD", debit_to="_Test Receivable USD - _TC", currency="USD")
 		si.update({"is_opening": "Yes", "taxes": [], **valores})
 		si.items[0].income_account = cuenta or _temporal()
 		return si

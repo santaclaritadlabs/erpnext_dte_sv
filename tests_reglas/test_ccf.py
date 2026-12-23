@@ -16,6 +16,7 @@ from erpnext_dte_sv.reglas import (
 	nde,
 	nota_retencion,
 	notas,
+	nre,
 	retorno,
 	tipos,
 	validacion,
@@ -232,6 +233,7 @@ def test_fijos_coinciden_con_el_armado():
 	assert tipos.REGLAS == {
 		"01": fe,
 		"03": ccf,
+		"04": nre,
 		"05": notas,
 		"06": nde,
 		"07": cre,

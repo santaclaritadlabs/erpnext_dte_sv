@@ -29,6 +29,7 @@ CONTEOS = {
 	"Tipo de regimen MH": 4,
 	"Medio de transporte MH": 6,
 	"Tipo de donacion MH": 3,
+	"Titulo de remision MH": 5,
 }
 
 
@@ -72,6 +73,9 @@ class TestInstalacion(PruebaDTE):
 			"Sales Invoice",
 			"POS Invoice",
 			"Purchase Invoice",
+			"Delivery Note",
+			"Stock Entry",
+			"Warehouse",
 		):
 			pestanas = [[]]
 			for d in frappe.get_meta(dt).fields:

@@ -117,7 +117,7 @@ def _avisos_de_plazo(ev, a, ahora):
 			(
 				"DTE-INV-07",
 				"plazo por vencer",
-				ri.msg_inv_07_por_vencer(a.documento, invalidar),
+				ri.msg_inv_07_por_vencer(a.documento, invalidar, a.documento_tipo),
 				quien_pidio_y(ev, datos.administradores() + datos.contadores()),
 			)
 		)

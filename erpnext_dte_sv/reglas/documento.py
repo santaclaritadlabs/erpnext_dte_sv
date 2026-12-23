@@ -10,6 +10,7 @@ import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
+from erpnext_dte_sv.reglas import relacionados
 from erpnext_dte_sv.reglas.configuracion import RETENCION
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT, solo_digitos
 
@@ -19,7 +20,6 @@ TASA_IVA = Decimal(13)
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
-GENERACION_ELECTRONICA = 2  # CAT-007
 # Valores fijos de todos los DTE. Cada tipo les suma los suyos en su módulo; «Formato del MH» muestra esos mismos
 # diccionarios (RNF-097).
 FIJOS = {
@@ -30,7 +30,7 @@ FIJOS = {
 	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
 	"documentoRelacionado": (
 		None,
-		"Sin documentos relacionados. Una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+		"Sin documentos relacionados. Una venta lleva las notas de remisión de sus entregas; una factura o un crédito fiscal con «Liquidación que se cobra», ese comprobante.",
 	),
 	"codDomiciliado": (
 		1,
@@ -453,9 +453,9 @@ def cerrar_resumen(d, resumen):
 
 
 def total(resumen):
-	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención, el total de uno de liquidación o lo
-	donado."""
-	campos = ("totalPagar", "totalIvaRetenido", "total", "valorTotal")
+	"""El total de un DTE: lo que se paga, lo que se retiene en un comprobante de retención, el total de uno de liquidación, lo
+	donado o, en una nota de remisión, el monto de la operación."""
+	campos = ("totalPagar", "totalIvaRetenido", "total", "valorTotal", "montoTotalOperacion")
 	return next(resumen[campo] for campo in campos if campo in resumen)
 
 
@@ -483,8 +483,8 @@ def identificacion(ident, fijo):
 
 
 def armar(d, fijos, cuerpo, resumen):
-	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionado (tipo, código y fecha de un DTE, o
-	None), asociados, tercero y lo que pide cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
+	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados (el relacionados.Relacionado
+	de cada línea, o None; vacío sin ninguno), asociados, tercero y lo que pide cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
 	tipo no lo saca de ellas."""
 	resumen["totalPagar"] = d.get(
 		"total_a_pagar",
@@ -495,22 +495,11 @@ def armar(d, fijos, cuerpo, resumen):
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
-	relacionados = None
-	if d.get("relacionado"):
-		tipo_, codigo, fecha = d["relacionado"]
-		relacionados = [
-			{
-				"tipoDocumento": tipo_,
-				"tipoGeneracion": GENERACION_ELECTRONICA,
-				"numeroDocumento": codigo,
-				"fechaEmision": str(fecha),
-			}
-		]
-		for c in cuerpo:  # cada relacionado se cita en el detalle (Anexo IV, campo 80, regla 2)
-			c["numeroDocumento"] = codigo
+	por_linea = d.get("relacionados") or []
+	relacionados.citar(cuerpo, por_linea)
 	return {
 		"identificacion": identificacion(d["identificacion"], fijo),
-		"documentoRelacionado": relacionados,
+		"documentoRelacionado": relacionados.seccion(por_linea),
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
@@ -638,10 +627,10 @@ def error_impuestos(filas_iva, tasa, no_aplica):
 		)
 	if filas_iva != 1:
 		return (
-			"DTE-JSON-01: La factura no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
+			"DTE-JSON-01: El documento no tiene la fila de IVA 13 %. Elige la plantilla de impuestos de venta de la "
 			"empresa."
 			if not filas_iva
-			else "DTE-JSON-01: La factura tiene más de una fila de IVA. Deja solo una."
+			else "DTE-JSON-01: El documento tiene más de una fila de IVA. Deja solo una."
 		)
 	if tasa != TASA_IVA:
 		return f"DTE-JSON-01: La fila de IVA de la factura tiene una tasa de {tasa} %. El IVA es del 13 %."

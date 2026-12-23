@@ -7,6 +7,7 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from erpnext_dte_sv import bitacora, conservacion, datos, representacion
+from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -394,6 +395,7 @@ def _acciones(dte):
 				"en_plazo": not hasta or ahora_sv() <= get_datetime(hasta),
 				"con_correo": bool(dte.get("correo_receptor")),
 				"con_pdf": con_pdf,
+				"se_descarta": base.se_descarta(base.leer_evento(dte.name), a),
 			},
 		)
 	return acciones.del_dte(

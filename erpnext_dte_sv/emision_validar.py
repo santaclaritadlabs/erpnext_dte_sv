@@ -9,7 +9,18 @@ import frappe
 from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate
 
-from erpnext_dte_sv import bitacora, compras, datos, lectura, notas, registro, retencion, turnos
+from erpnext_dte_sv import (
+	bitacora,
+	compras,
+	datos,
+	lectura,
+	notas,
+	registro,
+	relacionados,
+	remision,
+	retencion,
+	turnos,
+)
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
@@ -45,7 +56,8 @@ def identificacion_de_muestra(tipo, ambiente, fecha, hora):
 def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	"""Los bytes del DTE. Lanza con DTE-JSON-01 si falta un dato o no pasa la validación local, y con DTE-NOTA-04 o
 	DTE-RET-03 si la nota de crédito o el retorno pasa de lo que queda por acreditar."""
-	d = lectura.datos(inv, identificacion, empresa, establecimiento, punto_de_venta)
+	leer = remision.datos if datos.es_entrega(inv) else lectura.datos
+	d = leer(inv, identificacion, empresa, establecimiento, punto_de_venta)
 	con_tope = inv.dte_tipo_dte in AJUSTES and inv.dte_tipo_dte != NOTA_DEBITO
 	quedan, previas = notas.por_acreditar(inv) if con_tope else (None, None)
 	de_retencion = datos.es_nota_de_retencion(inv)
@@ -174,13 +186,15 @@ def _palabras(inv):
 
 
 def _revisar_operacion(inv):
-	"""Lo que se revisa en una venta o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original, y
+	"""Lo que se revisa en una venta, una entrega o una compra: los pagos y el receptor. Una nota o un retorno los toma de su original, y
 	una donación revisa los suyos en su formulario.
 	Devuelve los avisos sobre el receptor."""
 	if inv.dte_tipo_dte in (*AJUSTES, DONACION):
 		return []
 	if inv.dte_tipo_dte == RETENCION:
 		return _revisar_retencion(inv)
+	if datos.es_entrega(inv):  # no se cobra
+		return remision.revisar(inv)
 	_revisar_pagos(inv)
 	return _revisar_compra(inv) if datos.es_compra(inv) else _revisar_cliente(inv)
 
@@ -275,9 +289,14 @@ def _rechazado_reutilizable(inv, ahora):
 	if not inv.amended_from:
 		return None, None
 	anterior = frappe.db.get_value(inv.doctype, inv.amended_from, "dte")
-	previo = anterior and frappe.db.get_value(
+	previo = anterior and _leer_previo(anterior)
+	return (previo if previo and conserva_codigo(anterior, inv, ahora) else None), previo
+
+
+def _leer_previo(nombre):
+	return frappe.db.get_value(
 		DT,
-		anterior,
+		nombre,
 		[
 			"name",
 			"estado",
@@ -291,8 +310,13 @@ def _rechazado_reutilizable(inv, ahora):
 		],
 		as_dict=True,
 	)
-	if not previo or previo.estado != RECHAZADO:
-		return None, previo
+
+
+def conserva_codigo(nombre, inv, ahora):
+	"""Si el documento corregido puede usar el código y el número de ese DTE rechazado."""
+	previo = _leer_previo(nombre)
+	if previo.estado != RECHAZADO:
+		return False
 	rechazado = {
 		**previo,
 		"ano": getdate(previo.fecha_emision).year,
@@ -304,23 +328,24 @@ def _rechazado_reutilizable(inv, ahora):
 		"punto_de_venta": inv.dte_punto_venta,
 		"ano": _fecha_del_dte(inv).year,
 	}
-	return (previo if resp.conserva_codigo(rechazado, correccion, ahora) else None), previo
+	return resp.conserva_codigo(rechazado, correccion, ahora)
 
 
-def _reutilizar(nombre, inv, anterior, **fecha):
-	"""El DTE rechazado pasa a la factura corregida, con su mismo código y número, y queda Pendiente."""
+def reutilizar(nombre, inv, anterior, **fecha):
+	"""El DTE rechazado pasa a la factura corregida, con su mismo código y número, y queda Pendiente. anterior: la factura que lo
+	tenía; None si es el mismo documento."""
 	anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
 	escribir(
 		nombre,
 		estado=PENDIENTE,
 		documento=inv.name,
-		facturas_anteriores=(anteriores + "\n" + anterior).strip(),
+		facturas_anteriores=(anteriores + "\n" + (anterior or "")).strip(),
 		validado_por=frappe.session.user,
 		situacion="Corrección pendiente de transmitir.",
 		motivo_espera=None,
 		documento_validado=_copia(inv),
 		documento_original=_original(inv),
-		correo_receptor=inv.get("contact_email"),
+		correo_receptor=datos.correo_del_receptor(inv),
 		mandante=inv.get("dte_mandante"),
 		receptor=datos.nombre_de_contraparte(inv),
 		**fecha,
@@ -339,6 +364,9 @@ def al_validar(inv):
 		inv.doctype, inv.name, {"dte": nombre, "dte_codigo_generacion": nombre}, update_modified=False
 	)
 	registro.guardar_valor_ajustado(_original(inv) or nombre)
+	if datos.es_venta(inv):
+		for texto in relacionados.avisos(inv):  # queda en la factura también si se validó por la API
+			inv.add_comment("Comment", texto)
 	if otro := inv.flags.dte_segundo:
 		crear(otro, ahora, espera_a=nombre)  # se emite cuando el primero tenga su sello
 	if texto := lectura.aviso_de_otro_mes(inv):
@@ -356,7 +384,7 @@ def _nuevo_o_enmendado(inv, ahora):
 	reutilizable, previo = _rechazado_reutilizable(inv, ahora)
 	if reutilizable:
 		nombre = reutilizable.name
-		_reutilizar(
+		reutilizar(
 			nombre,
 			inv,
 			inv.amended_from,
@@ -384,7 +412,7 @@ def _corregir_venta_de_caja(inv, correccion, ahora):
 	fecha; si ya no se puede, queda Descartado y la corregida lleva uno nuevo. correccion: dte y conserva."""
 	original, corregida_por = inv.dte_corrige_a, rcj.corregida_por(inv.name)
 	if correccion.conserva:
-		_reutilizar(correccion.dte, inv, original)
+		reutilizar(correccion.dte, inv, original)
 		espejo = ("dte", "dte_estado", "dte_numero_control", "dte_codigo_generacion")
 		frappe.db.set_value(
 			inv.doctype,
@@ -433,9 +461,9 @@ def _copia(inv):
 	return copia
 
 
-def crear(inv, ahora, copia=None, espera_a=None):
+def crear(inv, ahora, copia=None, espera_a=None, *, principal=True):
 	"""Registro DTE nuevo, Pendiente, con un código de generación nuevo (RF-002). espera_a: el primer DTE del documento, si este
-	es el segundo."""
+	es el segundo. principal: False si el documento sigue mostrando otro DTE, como la entrega que se corrige."""
 	codigo = str(uuid.uuid4()).upper()
 	copia = copia or _copia(inv)
 	receptor = datos.nombre_de_contraparte(inv)
@@ -463,7 +491,7 @@ def crear(inv, ahora, copia=None, espera_a=None):
 				"establecimiento": inv.dte_establecimiento,
 				"punto_de_venta": inv.dte_punto_venta,
 				"validado_por": frappe.session.user,
-				"correo_receptor": inv.get("contact_email"),
+				"correo_receptor": datos.correo_del_receptor(inv),
 				"envios": 0,
 				"copia_externa": None,
 				"situacion": "Pendiente de transmitir.",
@@ -474,7 +502,7 @@ def crear(inv, ahora, copia=None, espera_a=None):
 		).insert(ignore_permissions=True)
 	finally:
 		frappe.flags.dte_conector = False
-	if not espera_a:
+	if principal and not espera_a:
 		frappe.db.set_value(
 			inv.doctype,
 			inv.name,

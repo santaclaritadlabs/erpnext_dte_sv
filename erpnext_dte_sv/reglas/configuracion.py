@@ -2,12 +2,13 @@
 
 from erpnext_dte_sv.reglas import plazos
 
-FACTURA, CREDITO_FISCAL, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "05", "06", "18"
+FACTURA, CREDITO_FISCAL, REMISION, NOTA_CREDITO, NOTA_DEBITO, RETORNO = "01", "03", "04", "05", "06", "18"
 EXPORTACION, RETENCION, LIQUIDACION, SUJETO_EXCLUIDO, DONACION = "11", "07", "08", "14", "15"
 # Tipos que esta versión del conector sabe emitir, con la versión de su esquema del MH.
 VERSIONES = {
 	FACTURA: 2,
 	CREDITO_FISCAL: 4,
+	REMISION: 4,
 	NOTA_CREDITO: 4,
 	NOTA_DEBITO: 4,
 	RETENCION: 2,
@@ -22,6 +23,7 @@ TIPOS_SOPORTADOS = frozenset(VERSIONES)
 NOMBRES = {
 	FACTURA: "Factura electrónica",
 	CREDITO_FISCAL: "Comprobante de crédito fiscal electrónico",
+	REMISION: "Nota de remisión electrónica",
 	NOTA_CREDITO: "Nota de crédito electrónica",
 	NOTA_DEBITO: "Nota de débito electrónica",
 	RETENCION: "Comprobante de retención electrónico",
@@ -35,7 +37,7 @@ NOMBRES = {
 SIGLAS = {
 	FACTURA: "FE",
 	CREDITO_FISCAL: "CCFE",
-	"04": "NRE",
+	REMISION: "NRE",
 	NOTA_CREDITO: "NCE",
 	NOTA_DEBITO: "NDE",
 	RETENCION: "CRE",
@@ -49,7 +51,7 @@ SIGLAS = {
 PLURALES = {
 	"01": "facturas",
 	"03": "comprobantes de crédito fiscal",
-	"04": "notas de remisión",
+	REMISION: "notas de remisión",
 	NOTA_CREDITO: "notas de crédito",
 	NOTA_DEBITO: "notas de débito",
 	RETENCION: "comprobantes de retención",
@@ -66,12 +68,26 @@ DEL_CONECTOR = {
 	LIQUIDACION_A_MANDANTE: LIQUIDACION,
 	DONACION_RECIBIDA: DONACION,
 }  # y el tipo de DTE que da cada uno
+ENTREGA = "Delivery Note"
+TRANSFERENCIA = "Stock Entry"
+# Los que sacan bienes de una bodega y no los cobran: su DTE no lleva condición de la operación ni pagos.
+ENTREGAS = (ENTREGA, TRANSFERENCIA)
 DOCUMENTOS = {
 	"Sales Invoice": "factura de venta",
 	"POS Invoice": "factura de punto de venta",
 	"Purchase Invoice": "factura de compra",
+	ENTREGA: "nota de entrega",
+	TRANSFERENCIA: "transferencia de material",
 	LIQUIDACION_A_MANDANTE: "liquidación a mandante",
 	DONACION_RECIBIDA: "Donación recibida DTE",
+}
+# Como los llama la pantalla de ERPNext en español.
+EN_ERPNEXT = {
+	"Sales Invoice": "Factura de Venta",
+	"POS Invoice": "Factura PdV",
+	"Purchase Invoice": "Factura de Compra",
+	ENTREGA: "Nota de entrega",
+	TRANSFERENCIA: "Entradas de inventario",
 }
 VENTA, COMPRA, DEVOLUCION, DEBITO = "venta", "compra", "devolución", "nota de débito"
 PRIMERAS = (VENTA, COMPRA)  # las condiciones de un documento que no ajusta a otro
@@ -79,10 +95,10 @@ VENTAS_LOCALES = (FACTURA, CREDITO_FISCAL)
 VENTAS = (*VENTAS_LOCALES, EXPORTACION)  # los tipos que documentan una venta y admiten documentos asociados
 # Una venta de caja también puede ser una Sales Invoice: estos tipos solo salen de la hecha fuera de la caja (ESP-011).
 NUNCA_EN_CAJA = (EXPORTACION,)
-SIN_RETENCION = (EXPORTACION,)  # sin IVA no hay retención ni percepción
+SIN_RETENCION = (EXPORTACION, REMISION)  # una exportación no lleva IVA y una entrega no se cobra
 COMPRAS = (SUJETO_EXCLUIDO, RETENCION)  # los que documentan una compra; los emite quien compra
 # Los tipos por los que un cliente o un proveedor lleva los datos del MH: sin una empresa que los emita, no se muestran.
-TIPOS_POR_PERSONA = {"Customer": VENTAS, "Supplier": COMPRAS}
+TIPOS_POR_PERSONA = {"Customer": (*VENTAS, REMISION), "Supplier": COMPRAS}
 # Los campos del proveedor que solo sirven a un tipo de DTE: sin una empresa que lo emita, tampoco se muestran.
 CAMPOS_DE_UN_TIPO = {
 	SUJETO_EXCLUIDO: ("dte_domiciliado", "dte_sujeto_excluido"),
@@ -104,6 +120,8 @@ ORIGENES = (
 	("Sales Invoice", DEBITO, NOTA_DEBITO),
 	("Sales Invoice", DEVOLUCION, RETORNO),
 	("POS Invoice", DEVOLUCION, RETORNO),
+	(ENTREGA, VENTA, REMISION),
+	(TRANSFERENCIA, VENTA, REMISION),
 	("Purchase Invoice", COMPRA, RETENCION),
 	("Purchase Invoice", COMPRA, SUJETO_EXCLUIDO),
 	("Purchase Invoice", DEVOLUCION, RETORNO),
@@ -119,10 +137,12 @@ CONTRAPARTE = {
 	"Sales Invoice": "customer",
 	"POS Invoice": "customer",
 	"Purchase Invoice": "supplier",
+	ENTREGA: "customer",
+	TRANSFERENCIA: "dte_cliente",  # vacío si los bienes van a otro establecimiento de la empresa
 	LIQUIDACION_A_MANDANTE: "customer",
 	DONACION_RECIBIDA: "customer",
 }
-NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor"}
+NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor", "dte_cliente": "destinatario"}
 
 AMBIENTES = {"Pruebas": "00", "Producción": "01"}
 CENTRALIZADO = "Uno para toda la empresa"
@@ -146,8 +166,13 @@ def documento(doctype):
 
 
 def en_corto(doctype):
-	"""Como lo llaman los mensajes: «esta factura», «esta liquidación» o «esta donación»."""
-	return {LIQUIDACION_A_MANDANTE: "liquidación", DONACION_RECIBIDA: "donación"}.get(doctype, "factura")
+	"""Como lo llaman los mensajes: «esta factura», «esta entrega», «esta transferencia», «esta liquidación» o «esta donación»."""
+	return {
+		ENTREGA: "entrega",
+		TRANSFERENCIA: "transferencia",
+		LIQUIDACION_A_MANDANTE: "liquidación",
+		DONACION_RECIBIDA: "donación",
+	}.get(doctype, "factura")
 
 
 def codigo_ambiente(ambiente):
@@ -253,8 +278,8 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS,
-		"Documentos relacionados, como la nota de remisión, salvo el comprobante de liquidación.",
-		"documentoRelacionado va vacío (null); una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+		"Documentos relacionados distintos de la nota de remisión y del comprobante de liquidación.",
+		"documentoRelacionado lleva las notas de remisión de las entregas que factura, o el comprobante de «Liquidación que se cobra»; nunca los dos.",
 	),
 	(
 		VENTAS + AJUSTES,
@@ -280,6 +305,47 @@ NO_SE_HACE = (
 	),
 	((*VENTAS, *AJUSTES, *COMPRAS), "Apéndice.", "apendice va vacío (null)."),
 	((*AJUSTES, RETENCION), "Fusiones.", "fusion va vacío (null)."),
+	(
+		(REMISION,),
+		"Emitir desde una devolución de entrega o desde la orden de venta.",
+		"Sale solo de la entrega (Delivery Note) y de la transferencia de material (Stock Entry) a otro establecimiento o al almacén "
+		"de un cliente.",
+	),
+	(
+		(REMISION,),
+		"Juntar varias entregas en una nota o partir una entrega en varias. Tampoco una transferencia con varios destinos.",
+		"Una nota por entrega y por transferencia. La que junta destinos no se valida (DTE-NRE-09).",
+	),
+	(
+		(REMISION,),
+		"Subir una cantidad con «Corregir NRE», bajar parte de una línea con lotes o números de serie, o corregir así la nota de una "
+		"transferencia.",
+		"Lo que salió de más va en otra entrega con su nota. Una transferencia se invalida con el motivo 2 y se hace de nuevo.",
+	),
+	(
+		(REMISION,),
+		"Declarar varios vehículos en una nota: el esquema no tiene sección de transporte.",
+		"Una entrega por vehículo. Transportista, placa y conductor van en el apéndice.",
+	),
+	((REMISION,), "Venta por cuenta de terceros.", "ventaTercero va vacío (null)."),
+	((REMISION,), "Traslados dentro de un mismo establecimiento.", "La transferencia no da una nota."),
+	(
+		(REMISION,),
+		"El regreso de bienes en consignación o en depósito.",
+		"La transferencia de regreso no da una nota, como las devoluciones.",
+	),
+	(
+		(REMISION,),
+		"Relacionar la nota de consignación en la factura de la venta posterior.",
+		"La factura no la relaciona ni le corre el plazo de tres días (Código Tributario, art. 109: la referencia es para la entrega "
+		"de una venta).",
+	),
+	(
+		(REMISION,),
+		"Enviar la venta de los bienes en consignación que el consignatario ya liquidó.",
+		"El documento de esa venta es el comprobante de liquidación que entrega el consignatario. La factura de ERPNext la registra "
+		"con «Operación» = «Venta en consignación liquidada» y el código de ese comprobante, y no da un DTE.",
+	),
 	(
 		(SUJETO_EXCLUIDO,),
 		"Compras a proveedores que venden desde el exterior (CT art. 161).",

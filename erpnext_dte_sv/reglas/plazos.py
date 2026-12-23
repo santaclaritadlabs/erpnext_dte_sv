@@ -8,9 +8,9 @@ from typing import NamedTuple
 
 FIN_DEL_DIA = datetime.time(23, 59, 59)
 SABADO = 5
-# NCT 13.1, cuadro 6: crédito fiscal, notas de crédito y débito, comprobantes de retención, de liquidación y de donación y
+# NCT 13.1, cuadro 6: crédito fiscal, nota de remisión, notas de crédito y débito, comprobantes de retención, de liquidación y de donación y
 # retorno se invalidan hasta el décimo día hábil del mes siguiente al del sello.
-EN_DIAS_HABILES = ("03", "05", "06", "07", "08", "15", "18")
+EN_DIAS_HABILES = ("03", "04", "05", "06", "07", "08", "15", "18")
 DIAS_HABILES = 10
 # Actividades del emisor con dos años para invalidar o retornar una factura (Anexo V, campo 9, regla 7; MF X).
 MEDICAMENTOS = ("21001", "21008", "46482", "46484", "46491", "47721")
@@ -64,20 +64,16 @@ def habiles_antes_de_fin_de_mes(fecha, cuantos, asuetos):
 	return _habil(fin_de_mes(fecha), cuantos, asuetos.dias if asuetos else (), paso=-1)
 
 
-def _decimo_habil(primero, inhabiles):
-	return _habil(primero, DIAS_HABILES, inhabiles)
-
-
-def limite(sello, asuetos):
-	"""(último día, si la lista cubre el conteo): el décimo día hábil del mes siguiente al del sello. Si algún día del
+def limite(sello, asuetos, cuantos=DIAS_HABILES):
+	"""(último día, si la lista cubre el conteo): el décimo día hábil, o el número `cuantos`, del mes siguiente al del sello. Si algún día del
 	conteo queda fuera del período de la lista, o no hay lista (None), solo son inhábiles los sábados y domingos: la
 	fecha sale igual o anterior a la real, nunca posterior."""
 	primero = mes_siguiente(sello)
 	if asuetos:
-		ultimo = _decimo_habil(primero, asuetos.dias)
+		ultimo = _habil(primero, cuantos, asuetos.dias)
 		if asuetos.desde <= primero and ultimo <= asuetos.hasta:
 			return ultimo, True
-	return _decimo_habil(primero, ()), False
+	return _habil(primero, cuantos, ()), False
 
 
 def en_dias_habiles(tipos):

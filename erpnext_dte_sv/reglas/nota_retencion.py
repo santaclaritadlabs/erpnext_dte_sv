@@ -4,13 +4,14 @@ retenido que se revierte cuando la empresa devuelve una compra. El JSON es el de
 from erpnext_dte_sv.reglas import cre, documento, estados, notas
 from erpnext_dte_sv.reglas.ccf import BIEN
 from erpnext_dte_sv.reglas.documento import CERO, CONTADO, fecha_sv, miles, r
+from erpnext_dte_sv.reglas.relacionados import GENERACION_ELECTRONICA
 
 UNIDAD = 59  # CAT-014: unidad
 # Valores fijos de esta nota. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
 FIJOS = {
 	**notas.FIJOS,
 	"tipoGeneracion": (
-		notas.GENERACION_ELECTRONICA,
+		GENERACION_ELECTRONICA,
 		"Documento relacionado: un comprobante de retención electrónico.",
 	),
 	"cantidad": (1, "La nota tiene una sola línea, por la venta gravada que se devuelve."),

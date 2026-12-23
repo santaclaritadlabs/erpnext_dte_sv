@@ -21,6 +21,7 @@ doctype_js = {
 		doctype: [
 			"public/js/dte_acciones.js",
 			"public/js/invalidacion.js",
+			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
 		]
@@ -36,6 +37,7 @@ doctype_js = {
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 	"Account": "public/js/cuenta.js",
 	"Item": "public/js/articulo.js",
+	"Warehouse": "public/js/almacen.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
 
@@ -80,6 +82,10 @@ doc_events = {
 	"Mode of Payment": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Account": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"POS Settings": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
+	"Warehouse": {
+		"validate": "erpnext_dte_sv.traslados.validar_almacen",
+		"on_update": "erpnext_dte_sv.bitacora.maestro_guardado",
+	},
 	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
 	"File": {
 		"validate": "erpnext_dte_sv.conservacion.proteger_archivo",
@@ -130,6 +136,7 @@ scheduler_events = {
 		"erpnext_dte_sv.verificacion.verificacion_diaria",
 		"erpnext_dte_sv.conservacion.verificacion_diaria",
 		"erpnext_dte_sv.liquidacion.avisar_lo_que_falta",
+		"erpnext_dte_sv.relacionados.avisar_sin_factura",
 	],
 }
 

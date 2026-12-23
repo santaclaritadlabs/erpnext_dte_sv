@@ -3,8 +3,9 @@
 import frappe
 from frappe.contacts.doctype.address.address import get_default_address
 
-from erpnext_dte_sv import compras
+from erpnext_dte_sv import compras, traslados
 from erpnext_dte_sv.reglas import clientes, configuracion, cre, estados, factura, nota_retencion, proveedores
+from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -293,8 +294,8 @@ def codigo_de_contraparte(dte):
 
 def contraparte(doc):
 	"""El cliente o el proveedor de un documento de origen, o None si todavía no lo tiene."""
-	campo = configuracion.CONTRAPARTE[doc.doctype]
-	return frappe.get_cached_doc(campo.title(), doc.get(campo)) if doc.get(campo) else None
+	nombre = doc.get(configuracion.CONTRAPARTE[doc.doctype])
+	return frappe.get_cached_doc("Supplier" if es_compra(doc) else "Customer", nombre) if nombre else None
 
 
 def direccion_principal(persona):
@@ -333,27 +334,75 @@ def persona(doc):
 
 
 def nombre_de_contraparte(doc):
-	"""El nombre del cliente o del proveedor del documento de origen."""
+	"""El nombre del cliente o del proveedor del documento de origen, o el de la empresa si los bienes van a otro local suyo."""
+	if doc.doctype == configuracion.TRANSFERENCIA:
+		cliente = contraparte(doc)
+		return (
+			cliente.customer_name
+			if cliente
+			else frappe.get_cached_value("Company", doc.company, "company_name")
+		)
 	return doc.get(f"{configuracion.CONTRAPARTE[doc.doctype]}_name")
+
+
+def correo_del_receptor(doc):
+	"""Adonde se envía el DTE. Una transferencia no tiene contacto: es el de la ficha del cliente, y ninguno entre locales propios."""
+	if doc.doctype != configuracion.TRANSFERENCIA:
+		return doc.get("contact_email")
+	cliente = contraparte(doc)
+	return cliente and cliente.email_id
 
 
 def es_compra(doc):
 	return configuracion.CONTRAPARTE.get(doc.doctype) == "supplier"
 
 
+def es_entrega(doc):
+	return doc.doctype in configuracion.ENTREGAS
+
+
+def es_venta(doc):
+	"""Una factura de venta o de punto de venta, o una nota sobre ella."""
+	return not es_compra(doc) and not es_entrega(doc)
+
+
 def condicion(doc):
 	return factura.condicion(
-		es_devolucion=doc.get("is_return"),
+		es_devolucion=doc.get("is_return")
+		and doc.doctype != configuracion.TRANSFERENCIA,  # la suya no quita la nota
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
 		or es_saldo_inicial(doc)
+		or _venta_liquidada(doc)
+		or _entrega_interna(doc)
+		or (doc.doctype == configuracion.TRANSFERENCIA and not traslados.envio(doc))
 		or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
 
+def _venta_liquidada(doc):
+	"""La que el consignatario ya documentó con su comprobante de liquidación, o su devolución."""
+	if doc.doctype != "Sales Invoice":
+		return False
+	if doc.get("is_return"):
+		return LIQUIDADA == frappe.db.get_value(doc.doctype, doc.get("return_against"), "dte_operacion")
+	return doc.get("dte_operacion") == LIQUIDADA
+
+
+def _entrega_interna(doc):
+	"""La entrega a un cliente interno que es la misma empresa: mueve sus bienes, no se los entrega a otro."""
+	return (
+		es_entrega(doc)
+		and bool(doc.get("customer"))
+		and frappe.db.get_value("Customer", doc.customer, ["is_internal_customer", "represents_company"])
+		== (1, doc.company)
+	)
+
+
 def es_saldo_inicial(doc):
-	return factura.es_saldo_inicial(
+	"""Una entrega o una transferencia no carga saldos de clientes ni de proveedores, aunque lleve la marca."""
+	return not es_entrega(doc) and factura.es_saldo_inicial(
 		doc.get("is_opening"),
 		en_caja=en_caja(doc),
 		ajusta_otra=doc.get("is_return") or doc.get("is_debit_note"),
