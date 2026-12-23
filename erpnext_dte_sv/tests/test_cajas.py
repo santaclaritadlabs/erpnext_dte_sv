@@ -16,6 +16,7 @@ from erpnext_dte_sv.tests.utils import (
 	mensaje,
 	punto_de_venta,
 )
+from erpnext_dte_sv.tests.utils_caja import ALMACEN, PruebaCaja
 
 
 def _sitio_guarda_ventas_de_caja_como(doctype):
@@ -234,3 +235,22 @@ class TestCMP01CierreDeCaja(PruebaDTE):
 
 	def test_caja_limitada_a_la_factura(self):
 		self._cerrar_caja(("01", "18"))
+
+
+class TestDescuentoEnCaja(PruebaCaja):
+	modo = PI
+
+	def test_un_descuento_pequeno_sobre_el_neto(self):
+		"""El aviso sale aunque los pagos tampoco sumen el total del DTE, y con lo que dice la venta se valida."""
+		venta = {
+			"items": [{"item_code": self.articulo, "qty": 1, "rate": 5, "warehouse": ALMACEN}],
+			"payments": [{"mode_of_payment": "Cash", "amount": 5}],
+		}
+		pide = (
+			"(USD 4.65) no coincide con el total del documento (USD 4.69).*pon 0.35 en «Cantidad de descuento"
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, pide.replace("(", "\\(").replace(")", "\\)")):
+			self.vender(**venta, apply_discount_on="Net Total", additional_discount_percentage=7)
+		frappe.db.rollback()
+		hecha = self.vender(**venta, apply_discount_on="Grand Total", discount_amount=0.35)
+		self.assertEqual((hecha.grand_total, hecha.change_amount), (4.65, 0.35))

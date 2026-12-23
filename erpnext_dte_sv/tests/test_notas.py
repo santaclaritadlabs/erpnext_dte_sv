@@ -60,6 +60,26 @@ class PruebaNota(PruebaCreditoFiscal):
 
 
 class TestNotaDeCredito(PruebaNota):
+	def test_devolver_con_un_descuento_pequeno_sobre_el_neto(self):
+		"""Al devolver 4 de 11 unidades, ERPNext suma al total 0.05 del IVA del descuento. Con lo que dice el aviso, el total de
+		la devolución es el del DTE."""
+		si = self.borrador()
+		si.items[0].update({"rate": 3.22, "price_list_rate": 3.22, "qty": 11})
+		si.taxes[0].included_in_print_rate = 1
+		si.update({"apply_discount_on": "Net Total", "additional_discount_percentage": 3.21})
+		with mh():
+			si = self.validar(si)
+			emision.emitir(si.dte)
+			nota = self.devolucion(si, 4).insert()
+			self.assertEqual(nota.grand_total, -12.51)
+			with self.assertRaisesRegex(frappe.ValidationError, "pon -0.41 en «Cantidad de descuento"):
+				nota.submit()
+			nota = self.devolucion(si, 4)
+			nota.update({"apply_discount_on": "Grand Total", "additional_discount_percentage": 0})
+			nota.discount_amount = -0.41
+			nota = self.validar(nota)
+		self.assertEqual((nota.grand_total, ajustado(si)), (-12.47, 21.81))
+
 	def test_dos_sillas_devueltas_de_un_credito_fiscal_con_retencion(self):
 		cuenta = self.cuenta("cuenta_iva_retenido", "Asset")
 		frappe.db.set_value("Customer", CLIENTE, "dte_gran_contribuyente", 1)
