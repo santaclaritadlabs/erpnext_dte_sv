@@ -15,6 +15,7 @@ from erpnext_dte_sv import (
 	conservacion,
 	contingencia,
 	datos,
+	relacionados,
 	transmision,
 	turnos,
 )
@@ -43,6 +44,7 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import cle, factura, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import relacionados as rr
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
 	AMBIENTES,
@@ -121,6 +123,7 @@ SITUACIONES = {
 	"DTE-LLAVE-02": "En espera: falta aceptar el riesgo de guardar las credenciales sin protección adicional.",
 	"DTE-LLAVE-03": "En espera: la llave externa que protege las credenciales no está disponible.",
 	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. Saldrá solo.",
+	**{espera: f"{espera}. Saldrá sola." for espera in rr.ESPERAS.values()},
 	rc.SIN_CONTINGENCIA: f"{rc.SIN_CONTINGENCIA}. Saldrá solo cuando el MH vuelva.",
 }
 
@@ -139,7 +142,7 @@ def _situacion_de_espera(codigo):
 def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 	"""Queda Pendiente con el código de la causa en «Motivo de espera»; avisa una vez por causa."""
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, *ORIGINAL_RECHAZADO):
+	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, rr.SIN_SELLO, *ORIGINAL_RECHAZADO):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -275,6 +278,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	cont = admite_contingencia(dte) and contingencia.activa(dte.empresa, dte.ambiente, bloquear=True)
 	_revisar(nombre, dte, usuario)
 	_revisar_original(nombre, dte, cont)
+	_revisar_relacionados(nombre, dte, cont)
 	numero, documento, contenido = _armar(nombre, dte, cont)
 	# 7. Firma.
 	try:
@@ -382,6 +386,23 @@ def _revisar_original(nombre, dte, cont):
 		)
 	if espera and not cont:
 		raise _Espera(espera, espera)
+
+
+def _revisar_relacionados(nombre, dte, cont):
+	"""Una factura espera el sello de las notas de remisión de sus entregas, y una nota, el de las facturas de su entrega. En
+	contingencia, como en _revisar_original."""
+	falta = relacionados.sin_sello(dte.documento_validado)
+	if not falta:
+		return
+	if falta["espera"] == notas.NO_HABRA_SELLO:
+		raise _Espera(
+			rr.msg_sin_sello(falta["documento_tipo"], falta["documento"], falta["estado"]),
+			rr.SIN_SELLO,
+			destinatarios_con_quien_valido(nombre),
+		)
+	if not cont:
+		motivo = rr.ESPERAS[falta["tipo_dte"]]
+		raise _Espera(motivo, motivo)
 
 
 def _armar(nombre, dte, cont):

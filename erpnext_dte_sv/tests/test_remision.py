@@ -28,19 +28,7 @@ def estado(dte):
 	return frappe.db.get_value("DTE", dte, "estado")
 
 
-class PruebaRemisionSellada(PruebaRemision):
-	def sellada(self, **kw):
-		dn = self.validar(self.entrega(**kw))
-		emision.emitir(dn.dte)
-		dn.reload()
-		self.assertEqual(dn.dte_estado, "Procesado")
-		return dn
-
-	def json_de(self, dn):
-		return json.loads(conservacion.contenido_firmado(conservacion.leer(dn.dte, f"{dn.dte}.jws").decode()))
-
-
-class TestRemision(PruebaRemisionSellada):
+class TestRemision(PruebaRemision):
 	def test_de_la_entrega_al_sello(self):
 		with mh() as simulador:
 			dn = self.entrega()
@@ -161,7 +149,7 @@ class TestRemision(PruebaRemisionSellada):
 			self.assertIn(valor, texto)
 
 
-class TestInvalidarRemision(PruebaRemisionSellada):
+class TestInvalidarRemision(PruebaRemision):
 	def test_motivo_2_cancela_la_entrega(self):
 		with mh(sin_esperas=True) as simulador:
 			dn = self.sellada()

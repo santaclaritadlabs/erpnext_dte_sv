@@ -129,6 +129,7 @@ scheduler_events = {
 		"erpnext_dte_sv.verificacion.verificacion_diaria",
 		"erpnext_dte_sv.conservacion.verificacion_diaria",
 		"erpnext_dte_sv.liquidacion.avisar_lo_que_falta",
+		"erpnext_dte_sv.relacionados.avisar_sin_factura",
 	],
 }
 

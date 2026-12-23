@@ -16,7 +16,6 @@ from erpnext_dte_sv.reglas.configuracion import (
 )
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
-	GENERACION_ELECTRONICA,
 	NOMBRE_IVA,
 	TRIBUTO_IVA,
 	enumerar,
@@ -27,6 +26,7 @@ from erpnext_dte_sv.reglas.documento import (
 from erpnext_dte_sv.reglas.estados import INVALIDADO, PROCESADO
 from erpnext_dte_sv.reglas.fex import NOMBRE_TRIBUTO, TRIBUTO_EXPORTACION
 from erpnext_dte_sv.reglas.formatos import TIPO_NIT
+from erpnext_dte_sv.reglas.relacionados import GENERACION_ELECTRONICA
 from erpnext_dte_sv.reglas.tercero import DOMICILIADO
 
 MAXIMO = 500  # renglones por comprobante, del esquema

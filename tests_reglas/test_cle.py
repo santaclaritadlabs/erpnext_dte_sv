@@ -10,6 +10,7 @@ from erpnext_dte_sv.reglas import cle, estados, fex, respuesta, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.reglas.plazos import Asuetos
+from erpnext_dte_sv.reglas.relacionados import Relacionado
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_ccf import documento_ccf, receptor
 from tests_reglas.test_fe import EMISOR, IDENT, doc, l
@@ -518,7 +519,7 @@ def test_solo_se_relaciona_una_liquidacion_propia_y_con_sello():
 @pytest.mark.parametrize("armar", [lambda **kw: doc([l(113)], **kw), documento_ccf])
 def test_la_factura_de_la_comision_relaciona_la_liquidacion(armar):
 	"""El MH pide citar el documento relacionado en cada línea (Anexo IV, campo 80, regla 2)."""
-	d = armar(relacionado=("08", CODIGO, FECHA))
+	d = armar(relacionados=[Relacionado("08", CODIGO, FECHA)])
 	assert d["documentoRelacionado"] == [
 		{
 			"tipoDocumento": "08",

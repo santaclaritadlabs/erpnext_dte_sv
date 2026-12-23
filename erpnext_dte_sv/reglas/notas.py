@@ -19,7 +19,6 @@ from erpnext_dte_sv.reglas.configuracion import (
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
 	DOS,
-	GENERACION_ELECTRONICA,
 	OCHO,
 	TASA_RETENCION,
 	TRIBUTO_IVA,
@@ -28,6 +27,7 @@ from erpnext_dte_sv.reglas.documento import (
 	r,
 )
 from erpnext_dte_sv.reglas.plazos import mas_meses
+from erpnext_dte_sv.reglas.relacionados import GENERACION_ELECTRONICA, Relacionado
 
 MESES = 3  # RF-050 y RF-060: desde la fecha de emisión del crédito fiscal
 # Valores fijos de la nota de crédito v4. La sección «Formato del MH» del Emisor DTE muestra este mismo diccionario (RNF-097).
@@ -264,13 +264,14 @@ def armar(d, fijos=FIJOS):
 def armar_con(d, fijos, cuerpo, resumen):
 	"""El JSON de una nota con su cuerpo y su resumen ya calculados. d: lo que pide armar, y condicion."""
 	original = d["original"]["identificacion"]
+	ajustado = Relacionado(original["tipoDte"], original["codigoGeneracion"], original["fecEmi"])
 	receptor = documento.receptor_con_documento(d["original"]["receptor"])
 	nota = documento.armar(
 		{
 			**d,
 			"emisor": {campo: d["emisor"][campo] for campo in EMISOR},
 			"receptor": {campo: receptor[campo] for campo in RECEPTOR},
-			"relacionado": (original["tipoDte"], original["codigoGeneracion"], original["fecEmi"]),
+			"relacionados": [ajustado] * len(cuerpo),
 			"tercero": d["original"].get("ventaTercero"),
 		},
 		fijos,

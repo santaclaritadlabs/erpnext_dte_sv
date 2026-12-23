@@ -64,20 +64,16 @@ def habiles_antes_de_fin_de_mes(fecha, cuantos, asuetos):
 	return _habil(fin_de_mes(fecha), cuantos, asuetos.dias if asuetos else (), paso=-1)
 
 
-def _decimo_habil(primero, inhabiles):
-	return _habil(primero, DIAS_HABILES, inhabiles)
-
-
-def limite(sello, asuetos):
-	"""(último día, si la lista cubre el conteo): el décimo día hábil del mes siguiente al del sello. Si algún día del
+def limite(sello, asuetos, cuantos=DIAS_HABILES):
+	"""(último día, si la lista cubre el conteo): el décimo día hábil, o el número `cuantos`, del mes siguiente al del sello. Si algún día del
 	conteo queda fuera del período de la lista, o no hay lista (None), solo son inhábiles los sábados y domingos: la
 	fecha sale igual o anterior a la real, nunca posterior."""
 	primero = mes_siguiente(sello)
 	if asuetos:
-		ultimo = _decimo_habil(primero, asuetos.dias)
+		ultimo = _habil(primero, cuantos, asuetos.dias)
 		if asuetos.desde <= primero and ultimo <= asuetos.hasta:
 			return ultimo, True
-	return _decimo_habil(primero, ()), False
+	return _habil(primero, cuantos, ()), False
 
 
 def en_dias_habiles(tipos):

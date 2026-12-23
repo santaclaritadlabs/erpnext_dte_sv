@@ -227,11 +227,16 @@ def encolar_entrega(nombre):
 
 
 def encolar_notas(original):
-	"""Después del sello o del rechazo de un DTE: sus notas Pendientes, y el segundo DTE de su documento, lo estaban esperando."""
+	"""Después del sello o del rechazo de un DTE: sus notas Pendientes, el segundo DTE de su documento y los que lo relacionan lo
+	estaban esperando."""
 	for nota in frappe.get_all(
 		DT,
 		filters={"estado": PENDIENTE},
-		or_filters={"documento_original": original, "espera_a": original},
+		or_filters={
+			"documento_original": original,
+			"espera_a": original,
+			"documento_validado": ["like", f"%{original}%"],
+		},
 		pluck="name",
 		order_by="creation",
 	):

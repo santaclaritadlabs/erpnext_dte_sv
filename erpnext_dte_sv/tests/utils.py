@@ -1,5 +1,6 @@
 """Datos de prueba sobre los registros de prueba de ERPNext (_Test Company, _Test Customer...)."""
 
+import json
 from contextlib import contextmanager
 
 import frappe
@@ -7,7 +8,7 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days
 
-from erpnext_dte_sv import bitacora, contingencia, emision
+from erpnext_dte_sv import bitacora, conservacion, contingencia, emision
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -536,6 +537,17 @@ class PruebaRemision(PruebaCreditoFiscal):
 		frappe.clear_cache(doctype="Account")
 		frappe.db.commit()
 
+	def sellada(self, **kw):
+		dn = self.validar(self.entrega(**kw))
+		emision.emitir(dn.dte)
+		dn.reload()
+		self.assertEqual(dn.dte_estado, "Procesado")
+		return dn
+
+	def json_de(self, doc):
+		firmado = conservacion.leer(doc.dte, f"{doc.dte}.jws")
+		return json.loads(conservacion.contenido_firmado(firmado.decode()))
+
 	def entrega(self, **kw):
 		"""Cuarenta bolsas de cemento de USD 9.00 más IVA, sin guardar."""
 		from erpnext.stock.doctype.delivery_note.test_delivery_note import create_delivery_note
@@ -677,10 +689,10 @@ class PruebaExportacion(PruebaContingencia):
 					"is_stock_item": 0,
 				}
 			).insert()
-		self.addCleanup(self._limpiar, antes)
+		self.addCleanup(self._limpiar_exportacion, antes)
 		frappe.db.commit()
 
-	def _limpiar(self, cliente):
+	def _limpiar_exportacion(self, cliente):
 		frappe.db.set_value("Customer", CLIENTE, cliente)
 		for cuenta in self.cargos.values():
 			frappe.db.set_value("Account", cuenta, "dte_concepto_exportacion", None)

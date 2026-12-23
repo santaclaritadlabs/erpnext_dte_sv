@@ -10,6 +10,7 @@ import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
+from erpnext_dte_sv.reglas import relacionados
 from erpnext_dte_sv.reglas.configuracion import RETENCION
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT, solo_digitos
 
@@ -19,7 +20,6 @@ TASA_IVA = Decimal(13)
 UMBRAL_RETENCION = Decimal(100)  # Código Tributario art. 162, inciso 2
 TASA_RETENCION = Decimal("0.01")
 MAX_ITEMS = 2000
-GENERACION_ELECTRONICA = 2  # CAT-007
 # Valores fijos de todos los DTE. Cada tipo les suma los suyos en su módulo; «Formato del MH» muestra esos mismos
 # diccionarios (RNF-097).
 FIJOS = {
@@ -30,7 +30,7 @@ FIJOS = {
 	"tipoMoneda": ("USD", "El esquema solo acepta USD."),
 	"documentoRelacionado": (
 		None,
-		"Sin documentos relacionados. Una factura o un crédito fiscal con «Liquidación que se cobra» lleva ese comprobante.",
+		"Sin documentos relacionados. Una venta lleva las notas de remisión de sus entregas; una factura o un crédito fiscal con «Liquidación que se cobra», ese comprobante.",
 	),
 	"codDomiciliado": (
 		1,
@@ -483,8 +483,8 @@ def identificacion(ident, fijo):
 
 
 def armar(d, fijos, cuerpo, resumen):
-	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionado (tipo, código y fecha de un DTE, o
-	None), asociados, tercero y lo que pide cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
+	"""El JSON de un DTE de venta: d trae identificacion, emisor, receptor, relacionados (el relacionados.Relacionado
+	de cada línea, o None; vacío sin ninguno), asociados, tercero y lo que pide cerrar_resumen. fijos: los valores fijos del tipo. resumen llega con sus retenciones y su percepción. total_a_pagar, si el
 	tipo no lo saca de ellas."""
 	resumen["totalPagar"] = d.get(
 		"total_a_pagar",
@@ -495,22 +495,11 @@ def armar(d, fijos, cuerpo, resumen):
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
-	relacionados = None
-	if d.get("relacionado"):
-		tipo_, codigo, fecha = d["relacionado"]
-		relacionados = [
-			{
-				"tipoDocumento": tipo_,
-				"tipoGeneracion": GENERACION_ELECTRONICA,
-				"numeroDocumento": codigo,
-				"fechaEmision": str(fecha),
-			}
-		]
-		for c in cuerpo:  # cada relacionado se cita en el detalle (Anexo IV, campo 80, regla 2)
-			c["numeroDocumento"] = codigo
+	por_linea = d.get("relacionados") or []
+	relacionados.citar(cuerpo, por_linea)
 	return {
 		"identificacion": identificacion(d["identificacion"], fijo),
-		"documentoRelacionado": relacionados,
+		"documentoRelacionado": relacionados.seccion(por_linea),
 		"emisor": d["emisor"],
 		"receptor": d["receptor"],
 		"otrosDocumentos": d.get("asociados") or None,
