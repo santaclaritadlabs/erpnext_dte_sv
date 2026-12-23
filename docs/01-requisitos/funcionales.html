@@ -30,7 +30,7 @@
 
 <dl class="meta">
 <dt>Fuentes</dt><dd>Normativa de Cumplimiento de los DTE v2.0 (25 may 2026), Manual Funcional del Sistema de Transmisión v2.0, Manual Tecnológico para la Integración del Sistema de Transmisión v2.0, esquemas JSON y catálogos oficiales del MH.</dd>
-<dt>Abreviaturas</dt><dd>NCT = Normativa de Cumplimiento; MF = Manual Funcional; MT = Manual Tecnológico. Ejemplo: «NCT 13.1» es la regla 13.1 de la Normativa.</dd>
+<dt>Abreviaturas</dt><dd>NCT = Normativa de Cumplimiento; MF = Manual Funcional; MT = Manual Tecnológico; CT = Código Tributario. Ejemplo: «NCT 13.1» es la regla 13.1 de la Normativa.</dd>
 <dt>Aplica a</dt><dd><span class="badge ok">Todo emisor</span> cualquier contribuyente que emita DTE · <span class="badge info">Según DTE que emita</span> solo si el emisor usa ese tipo de documento o evento · <span class="badge">Según actividad</span> solo si el emisor tiene esa calidad o autorización del MH (agente de retención o de percepción, comisionista o consignatario, donatario calificado, operaciones especiales).</dd>
 </dl>
 
@@ -351,6 +351,21 @@ flowchart LR
 </tbody>
 </table>
 
+<h2 id="renta">Retención del Impuesto sobre la Renta</h2>
+<p><strong>Significado tributario.</strong> Al pagar ciertos servicios, alquileres, intereses o licencias, la empresa descuenta una parte y la entrega al MH a cuenta del Impuesto sobre la Renta del proveedor. No es un DTE. De los DTE, solo la FSEE informa esa renta (RF-110).</p>
+<p><strong>Cuándo.</strong> Al pagar o acreditar la renta, también en un anticipo (CT 154 y 156). Se declara cada mes en el formulario F14.</p>
+<table>
+<thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
+<tbody>
+<tr><td>RF-180</td><td>Calcular en cada línea de la compra, y en los anticipos, la renta que la ley manda retener, según qué se compra y a quién. La base no incluye el IVA y no hay monto mínimo. La persona puede cambiarla y queda registrado (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 156, 156-A, 158, 158-A</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-181</td><td>Clasificar al proveedor: persona natural o empresa del país, no domiciliado, o de un régimen fiscal preferente según la lista anual del MH. Aplicar la tasa de un convenio para evitar la doble tributación solo con un certificado de residencia vigente (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 53, 62-A, 158, 158-A</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-182</td><td>Generar al retener una constancia con los datos del art. 145, firmada, enviarla al proveedor y conservarla (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 145, 147</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-183</td><td>Revertir la renta en proporción al devolver o cancelar una compra, reemplazar o anular la constancia, y avisar si la retención es de un mes anterior (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 104, 164, 212</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-184</td><td>Registrar en el cobro la renta que un cliente le retuvo a la empresa, sin cambiar el DTE de la venta, y guardar la constancia que entrega el cliente (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 145, 147, 156-A</td><td><span class="badge ok">Todo emisor</span></td></tr>
+<tr><td>RF-185</td><td>Dar al contador un informe de lo retenido, por mes o por año, con la fila del F14 en que se declara cada retención, y la lista de lo que retuvieron los clientes. El conector no presenta la declaración (ver <a href="../specs/retencion-renta.html">ESP-016</a>).</td><td>CT 123; F14 v17</td><td><span class="badge ok">Todo emisor</span></td></tr>
+</tbody>
+</table>
+
 <h2>Lo que necesitan los usuarios</h2>
 <p>Cada requisito del MH se convierte en algo que una persona hace o ve en ERPNext. Este es el punto donde se juntan.</p>
 <table>
@@ -361,6 +376,7 @@ flowchart LR
 <tr><td>Vendedor</td><td>Corregir o devolver sin conocer la normativa: en cada factura el conector muestra solo las acciones que aplican, cada una con su propio botón y su nombre («Invalidar DTE», «Nota de crédito», «Retorno»), nunca un botón único que haga cosas distintas según el caso (RNF-098).</td><td>Cada tipo tiene su forma de corrección y su orden.</td><td>RF-024, RF-053, RF-121</td></tr>
 <tr><td>Contador</td><td>Libros de IVA y declaración que cuadren con el MH, por fecha de generación o del evento.</td><td>Registro y declaración por fecha de generación o del evento.</td><td>RF-008, RF-173</td></tr>
 <tr><td>Contador</td><td>Enterarse antes de que venza un plazo de invalidación, de retorno o de contingencia.</td><td>Plazos de NCT 9 y 13.</td><td>RF-016, RF-122, RF-138</td></tr>
+<tr><td>Contador</td><td>Declarar la renta retenida sin rehacer cálculos, y que cada proveedor tenga su constancia.</td><td>Declaración mensual F14; constancia al momento de retener.</td><td>RF-180, RF-182, RF-185</td></tr>
 <tr><td>Contador</td><td>Encontrar cualquier documento y su respaldo años después.</td><td>Conservación por el plazo legal.</td><td>RF-014</td></tr>
 <tr><td>Técnico (System Manager)</td><td>Configurar una sola vez, con los datos que entrega la empresa, las credenciales y el certificado de cada ambiente, los establecimientos, el ambiente y la protección de las credenciales, y probar la conexión antes de producción. Después, el administrador DTE carga en el conector el certificado renovado y la contraseña nueva de la API, que el contador tramita en el portal del MH.</td><td>Autorización, firma y pruebas mínimas.</td><td>RF-005, RF-006, RF-017, RF-018, RF-172</td></tr>
 <tr><td>Administrador</td><td>Ver qué está pendiente, rechazado o en contingencia y por qué.</td><td>Estados y respuestas del MH.</td><td>RF-008, RF-009, RF-132</td></tr>

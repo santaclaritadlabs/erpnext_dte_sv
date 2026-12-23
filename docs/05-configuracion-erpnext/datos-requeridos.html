@@ -64,7 +64,7 @@
 </table>
 
 <h2>Impuestos</h2>
-<p>Cada cuenta de impuesto usada en ventas (IVA 13&nbsp;%, retención o percepción de IVA y retención de renta cuando apliquen) lleva su tributo del catálogo del MH, en un campo que agrega la app a la cuenta. Se configura una vez por cuenta, no en cada plantilla. El conector usa esa relación para calcular los totales por tributo que exige el DTE. Qué cuentas usa cada empresa depende de su catálogo contable: el conector no lo crea ni lo cambia.</p>
+<p>Cada cuenta de impuesto usada en ventas (IVA 13&nbsp;% y, cuando apliquen, retención o percepción de IVA) lleva su tributo del catálogo del MH, en un campo que agrega la app a la cuenta. Se configura una vez por cuenta, no en cada plantilla. El conector usa esa relación para calcular los totales por tributo que exige el DTE. La renta que retiene un cliente no va en la factura ni en su DTE: se registra al cobrar (ver <a href="../specs/retencion-renta.html#ventas">ESP-016</a>). Qué cuentas usa cada empresa depende de su catálogo contable: el conector no lo crea ni lo cambia.</p>
 
 <h2>Factura de venta (Sales Invoice) o de punto de venta (POS Invoice)</h2>
 <p>La app agrega a la factura una sección «Facturación electrónica (MH)» con cuatro datos. Casi siempre se llenan solos: el tipo de DTE con el habitual del cliente, el establecimiento y el punto de venta con el perfil de punto de venta o los valores por defecto del usuario, y la condición con la fecha de vencimiento. Si todo se propuso, la sección aparece cerrada con un resumen de una línea. Son obligatorios al validar la factura.</p>

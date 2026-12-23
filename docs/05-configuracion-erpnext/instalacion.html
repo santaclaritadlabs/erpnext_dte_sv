@@ -226,6 +226,14 @@
 <li><strong>Persona natural inscrita en IVA:</strong> por esos mismos artículos, una empresa mediana contribuyente le retiene el 1 %. La ley lo pide solo si la persona se dedica exclusivamente a esas operaciones; el formulario lo avisa, y «Otro» en «Documento del proveedor» quita la retención.</li>
 </ul>
 
+<h3 id="retencion-de-renta">Retención de renta</h3>
+<p>Está especificada en <a href="../specs/retencion-renta.html">ESP-016</a> y <strong>el conector todavía no la incluye</strong>. Hasta entonces, la renta se calcula con la «Tax Withholding Category» de ERPNext, como en <a href="#sujeto-excluido">Compras a sujetos excluidos</a>. La empresa puede ir preparando con su contador:</p>
+<ul>
+<li><strong>Tres cuentas:</strong> renta retenida por pagar (pasivo), renta retenida por clientes (activo) y renta asumida por la empresa (gasto, usada solo para eso).</li>
+<li><strong>La firma de la constancia:</strong> nombre, cargo e imagen de la firma de quien firma, con su autorización.</li>
+<li><strong>Los datos de cada proveedor:</strong> identificación, domicilio y, si es del exterior, dónde se constituyó la empresa.</li>
+</ul>
+
 <h3 id="notas">Notas de crédito y de débito</h3>
 <p>Para emitir notas de crédito, el técnico agrega «05 · Nota de crédito electrónica» en «Tipos de DTE» del Emisor DTE. Desde un crédito fiscal con sello, «Crear» › «Nota de crédito» abre la devolución de ERPNext con el tipo de DTE y la condición ya puestos; quien factura deja las cantidades que se devuelven, o rebaja el precio, y la valida. El cliente, la retención y la percepción de la nota salen del crédito fiscal, no de los datos de hoy del cliente.</p>
 <p>Las notas de débito se habilitan igual, con «06 · Nota de débito electrónica», y documentan un cargo que se suma a la misma venta, por ejemplo un recargo pactado por pago atrasado. «Crear» › «Nota de débito» abre una factura de venta con la casilla «Is Rate Adjustment Entry (Debit Note)» marcada y las líneas del crédito fiscal; para un recargo, quien factura borra esas líneas y agrega una sola, con un artículo de servicio y su precio. En ERPNext la nota de débito es una cuenta por cobrar propia: el saldo de la factura original no cambia. Una factura no admite notas de débito (DTE-NOTA-01), y las ventas guardadas como factura de punto de venta (POS Invoice) tampoco, porque ERPNext no las tiene.</p>
