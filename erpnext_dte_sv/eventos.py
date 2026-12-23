@@ -8,6 +8,7 @@ from frappe.utils import cint, escape_html, getdate
 from erpnext_dte_sv import (
 	caja,
 	compras,
+	consignacion,
 	datos,
 	emision,
 	emision_validar,
@@ -190,7 +191,7 @@ def valores_propuestos(
 ):
 	"""Para el formulario: si la sección aplica al documento y sus valores propuestos. punto_de_venta: el que ya
 	eligió la persona, que limita los tipos de DTE. documento: el de una compra o una entrega, entero, porque lo que lleva dice si da un
-	DTE o se retiene."""
+	DTE o se retiene; de una venta, su operación y la factura que reemplaza."""
 	frappe.has_permission(doctype, "create", throw=True)
 	doc = _dict(
 		frappe.parse_json(documento or None) or {},  # El navegador envía null como texto vacío.
@@ -206,14 +207,18 @@ def valores_propuestos(
 	)
 	retiene = datos.es_compra(doc) and bool(retencion.lleva_retencion(doc))
 	pide_documento = retiene and retencion.pide_documento(doc)
+	siempre = {
+		"retiene": retiene,
+		"pide_documento": pide_documento,
+		"en_consignacion": consignacion.almacenes(doc),
+	}
 	if not datos.aplica(doc):
-		return {"aplica": False, "retiene": retiene, "pide_documento": pide_documento}
+		return {"aplica": False, **siempre}
 	habilitados, condicion = datos.habilitados(doc), datos.condicion(doc)
 	propuestos = _propuestos(doc, habilitados, pos_profile, (posting_date, due_date), punto_de_venta)
 	return {
 		"aplica": True,
-		"retiene": retiene,
-		"pide_documento": pide_documento,
+		**siempre,
 		"tipo_fijo": condicion not in conf.PRIMERAS or datos.es_entrega(doc),
 		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and datos.es_venta(doc),
 		**propuestos,
@@ -440,6 +445,7 @@ def _preparar(doc):
 		_preparar_compra(doc)
 	elif datos.es_venta(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
+		consignacion.preparar(doc)
 
 
 def _poner_saldo(doc):
@@ -530,6 +536,7 @@ def antes_de_validar_documento(doc, method=None):
 	débito, y los cuatro campos obligatorios."""
 	if datos.emite(doc.company, conf.REMISION) and (sin_lugar := traslados.error(doc)):
 		_detener_transferencia(doc, sin_lugar)
+	consignacion.revisar(doc)
 	if not datos.sujeta(doc):
 		return
 	condicion = datos.condicion(doc)

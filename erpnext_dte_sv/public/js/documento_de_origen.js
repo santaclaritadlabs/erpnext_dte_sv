@@ -26,8 +26,8 @@ function dte_proponer(frm, sobrescribir = []) {
 			is_pos: frm.doc.is_pos,
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
-			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega o una transferencia puede no dar uno.
-			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : null,
+			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega, una transferencia o una venta liquidada puede no dar uno.
+			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : { dte_operacion: frm.doc.dte_operacion, dte_reemplaza_a: frm.doc.dte_reemplaza_a },
 		})
 		.then(async (v) => {
 			dte_marcar(frm, "__dte_retiene", v.retiene);
@@ -35,6 +35,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			frm.refresh_field("dte_documento_proveedor");
 			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
 			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
+			if (frm.fields_dict.dte_operacion && dte_consignacion(frm, v.en_consignacion)) return;
 			dte_marcar(frm, "__dte_aplica", v.aplica);
 			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
 			frm.__dte_habilitados = v.habilitados || [];
@@ -77,6 +78,21 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_mostrar(frm);
 			if (dte_es_compra(frm)) dte_retencion_ya(frm);
 		});
+}
+
+// La venta liquidada solo se ofrece si el cliente tiene un almacén en consignación. Devuelve true si cambió la operación, que
+// vuelve a proponer los demás valores.
+function dte_consignacion(frm, almacenes) {
+	frm.__dte_en_consignacion = almacenes;
+	dte_marcar(frm, "__dte_en_consignacion", !!almacenes.length);
+	frm.refresh_field("dte_operacion");
+	if (almacenes.length || !dte_liquidada(frm)) return false;
+	frm.set_value("dte_operacion", "Venta");
+	return true;
+}
+
+function dte_liquidada(frm) {
+	return !!frm.doc.dte_operacion && frm.doc.dte_operacion !== "Venta";
 }
 
 // El mandante, el aviso y, de una exportación, los datos aduaneros y el tipo de régimen, como los pondrá el servidor al guardar.
@@ -124,6 +140,9 @@ function dte_titulo(frm, campo, texto) {
 async function dte_mostrar(frm) {
 	frm.refresh_field("dte_seccion");
 	const seccion = frm.fields_dict.dte_seccion;
+	if (seccion && dte_liquidada(frm)) {
+		return dte_titulo(frm, "dte_seccion", frm.doc.dte_situacion ? `${DTE_SECCION}: ${frm.doc.dte_situacion}` : DTE_SECCION);
+	}
 	if (!seccion || !frm.doc.__dte_aplica) return;
 	const completos = dte_campos(frm).every((c) => frm.doc[c]);
 	if (!completos) {
@@ -212,6 +231,17 @@ const dte_eventos = {
 		return dte_mostrar(frm);
 	},
 	dte_titulo_bienes: (frm) => dte_mostrar(frm),
+	async dte_operacion(frm) {
+		if (dte_liquidada(frm)) {
+			frm.fields_dict.dte_seccion.collapse(false); // pide el código
+			await frm.set_value("update_stock", 1);
+			// ERPNext lo pone en todas las líneas, también en las que se agreguen después.
+			if (!(frm.__dte_en_consignacion || []).includes(frm.doc.set_warehouse)) {
+				await frm.set_value("set_warehouse", (frm.__dte_en_consignacion || [])[0]);
+			}
+		}
+		dte_proponer(frm);
+	},
 	dte_regimen: (frm) => dte_borrador(frm),
 	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
 };
