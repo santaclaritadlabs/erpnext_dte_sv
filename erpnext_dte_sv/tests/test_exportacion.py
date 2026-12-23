@@ -93,8 +93,9 @@ class TestFacturaDeExportacion(PruebaExportacion):
 
 	def test_factura_en_euros_sale_en_dolares(self):
 		# Las cuentas de la empresa de prueba llevan INR: aquí, la moneda de la empresa.
-		self.cuentas_en("USD", "INR", 1)
-		self.addCleanup(self.cuentas_en, "INR", "USD", 0)
+		cuentas = frappe.get_all("Account", {"company": EMPRESA, "account_currency": "INR"}, pluck="name")
+		self.cuentas_en("USD", cuentas, 1)
+		self.addCleanup(self.cuentas_en, "INR", cuentas, 0)
 		si = self.de_bienes(currency="EUR", conversion_rate=1.1, seguro=100, flete=0)
 		si = self.validar(si)
 		self.assertEqual((si.currency, si.base_grand_total), ("EUR", 55110))
@@ -105,10 +106,8 @@ class TestFacturaDeExportacion(PruebaExportacion):
 		self.assertEqual(j["cuerpoDocumento"][0]["precioUni"], 275)
 		self.assertEqual((j["resumen"]["seguro"], j["resumen"]["montoTotalOperacion"]), (110, 55110))
 
-	def cuentas_en(self, moneda, antes, varias_monedas):
-		filtros = {"company": EMPRESA, "account_currency": antes}
-		cuentas = frappe.get_all("Account", filters=filtros, pluck="name")
-		frappe.db.set_value("Account", filtros, "account_currency", moneda)
+	def cuentas_en(self, moneda, cuentas, varias_monedas):
+		frappe.db.set_value("Account", {"name": ["in", cuentas]}, "account_currency", moneda)
 		for cuenta in cuentas:
 			frappe.clear_document_cache("Account", cuenta)
 		# ERPNext recuerda por proceso la moneda de cada empresa, y la de prueba empieza en INR.
