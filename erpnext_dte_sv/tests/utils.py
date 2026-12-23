@@ -222,6 +222,7 @@ def limpiar():
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in (SI, PI, COMPRA, DN, "Stock Entry"):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
+	borrar_facturas(SI, {"dte_cle_recibido": ["is", "set"]})  # la venta liquidada no da un DTE
 	for dt in ("Documento Liquidado DTE", "Liquidacion a Mandante DTE"):
 		frappe.db.delete(dt)
 	limpiar_donaciones()

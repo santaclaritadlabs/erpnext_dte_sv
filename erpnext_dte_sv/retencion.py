@@ -8,6 +8,7 @@ from erpnext_dte_sv import compras, datos, lectura, notas
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, SIN_RETENCION
+from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 
 RETENCION = "Retención IVA 1 % (art. 162 CT)"
 PERCEPCION = "Percepción IVA 1 % (art. 163 CT)"
@@ -164,7 +165,7 @@ def _calcular(inv):
 
 def _montos(inv):
 	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta y la percepción suma."""
-	if inv.dte_tipo_dte in SIN_RETENCION:
+	if inv.dte_tipo_dte in SIN_RETENCION or inv.get("dte_operacion") == LIQUIDADA:
 		return {}
 	_, resumen, _ = _calcular(inv)
 	signo = -1 if inv.get("is_return") else 1  # ERPNext lleva una devolución en negativo

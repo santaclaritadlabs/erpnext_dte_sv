@@ -5,6 +5,7 @@ from frappe.contacts.doctype.address.address import get_default_address
 
 from erpnext_dte_sv import compras, traslados
 from erpnext_dte_sv.reglas import clientes, configuracion, cre, estados, factura, nota_retencion, proveedores
+from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 ROL = "Administrador DTE"
@@ -371,10 +372,20 @@ def condicion(doc):
 		es_nota_de_debito=doc.get("is_debit_note"),
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
+		or _venta_liquidada(doc)
 		or _entrega_interna(doc)
 		or (doc.doctype == configuracion.TRANSFERENCIA and not traslados.envio(doc))
 		or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
+
+
+def _venta_liquidada(doc):
+	"""La que el consignatario ya documentó con su comprobante de liquidación, o su devolución."""
+	if doc.doctype != "Sales Invoice":
+		return False
+	if doc.get("is_return"):
+		return LIQUIDADA == frappe.db.get_value(doc.doctype, doc.get("return_against"), "dte_operacion")
+	return doc.get("dte_operacion") == LIQUIDADA
 
 
 def _entrega_interna(doc):

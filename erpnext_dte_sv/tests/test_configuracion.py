@@ -123,10 +123,11 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 
 	def test_los_documentos_de_origen_traen_la_seccion_desde_la_instalacion(self):
 		# sin ningún emisor: la instalación ya la agregó, oculta mientras no aplique
-		for dt in (SI, PI):
+		liquidada = " || doc.dte_operacion == 'Venta en consignación liquidada (no se envía al MH)'"
+		for dt, ademas in ((SI, liquidada), (PI, "")):
 			self.assertEqual(
 				frappe.get_meta(dt).get_field("dte_seccion").depends_on,
-				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada",
+				"eval:doc.__dte_aplica || doc.dte || doc.dte_correccion_no_aceptada" + ademas,
 				dt,
 			)
 

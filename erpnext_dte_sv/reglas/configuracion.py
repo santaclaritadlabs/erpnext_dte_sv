@@ -329,6 +329,12 @@ NO_SE_HACE = (
 		"de una venta).",
 	),
 	(
+		(REMISION,),
+		"Enviar la venta de los bienes en consignación que el consignatario ya liquidó.",
+		"El documento de esa venta es el comprobante de liquidación que entrega el consignatario. La factura de ERPNext la registra "
+		"con «Operación» = «Venta en consignación liquidada» y el código de ese comprobante, y no da un DTE.",
+	),
+	(
 		(SUJETO_EXCLUIDO,),
 		"Compras a proveedores que venden desde el exterior (CT art. 161).",
 		"Solo se emite a sujetos excluidos domiciliados en El Salvador (CT art. 53), de cualquier nacionalidad.",
