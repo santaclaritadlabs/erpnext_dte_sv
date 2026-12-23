@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta: constancia de retención de renta</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-regular.woff2) format("woff2");font-weight:400}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-medium.woff2) format("woff2");font-weight:500}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-semibold.woff2) format("woff2");font-weight:600}@font-face{font-family:"IBM Plex Sans";src:url(../assets/fuentes/ibm-plex-sans-bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Mono";src:url(../assets/fuentes/ibm-plex-mono-500.woff2) format("woff2");font-weight:500 700}
+:root{color-scheme:light dark;--bg:light-dark(#e9e7e3,#1b1c1e);--ink:light-dark(#1d1f22,#e8e6e1);--mut:light-dark(#5d6168,#a3a7ad);--acc:#2f3338}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600}
+h2.vista{font-size:22px;font-weight:600;margin:32px 0 4px}
+.intro{max-width:72ch;color:var(--mut);margin:0 0 20px}
+.ctl{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl legend{float:left;margin-right:8px;font-weight:500;min-width:9em}
+.ctl label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:22px;cursor:pointer;background:light-dark(#fff,#26282b)}
+.ctl input{accent-color:var(--acc);width:18px;height:18px}
+.sw{width:14px;height:14px;border-radius:50%;display:inline-block}
+:focus-visible{outline:2px solid #0b62d6;outline-offset:2px}
+.scroll{overflow-x:auto;padding-bottom:12px}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0;max-width:72ch}
+.bw .paper,.bw .ticket{filter:grayscale(1) contrast(1.15)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+.tn{font-variant-numeric:tabular-nums}.nw{white-space:nowrap}.br{overflow-wrap:anywhere}.rc .full{grid-column:1/-1}.tot span:nth-child(even),.ticket .r>span:last-child{white-space:nowrap}
+.prueba{border:3px solid #16181b;text-align:center;font-weight:700;letter-spacing:.5px}
+
+/* Hoja carta: 8.5 × 11 in a 96 ppp (816 × 1056 px). 1 mm = 3.78 px. 9.5 pt = 12.7 px */
+#carta{display:flex;flex-direction:column;gap:24px;--m:38px;--fs:1}
+.paper{width:816px;height:1056px;margin:0 auto;background:#fff;color:#16181b;padding:var(--m);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(12.7px*var(--fs));line-height:1.3;display:flex;flex-direction:column;gap:8px}
+.paper .prueba{font-size:calc(17px*var(--fs));padding:5px}
+.pbody{flex:1;min-height:0;overflow:visible;display:flex;flex-direction:column;gap:8px}
+.top{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.eh{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.logo{width:44px;height:44px;flex:none;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 18px "IBM Plex Sans";letter-spacing:.5px}
+.eh b.n{font-size:calc(18px*var(--fs));line-height:1.15;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:0}
+.par{white-space:nowrap;margin-left:14px}.lbl2{color:#4d5259}
+.kv dt{color:#4d5259}.kv dd{margin:0}
+.dte{border:2px solid var(--acc);border-radius:9px;overflow:hidden}
+.dte h2{margin:0;background:var(--acc);color:#fff;font-size:calc(12.7px*var(--fs));font-weight:600;padding:5px 10px;line-height:1.25}
+.dte h2 span{display:block;font-size:calc(16px*var(--fs));font-weight:700}
+.dte .in{padding:6px 10px;display:grid;gap:3px}
+.lbl{color:#4d5259;font-weight:500}
+.sec{border-top:1px solid #cfd2d6;padding-top:5px}
+.sec h3{margin:0 0 3px;font-size:calc(13.3px*var(--fs));font-weight:700;color:var(--acc)}
+.rc{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;margin:0}.rc .full{grid-column:1/-1}
+.rel{grid-template-columns:repeat(3,auto)}
+table.it{width:100%;border-collapse:collapse}
+.aviso{font-weight:600;color:#4d5259;margin:4px 0}
+table.it th{font-weight:600;text-align:right;border-bottom:1.5px solid #16181b;padding:2px;vertical-align:bottom;line-height:1.15}
+table.it th:nth-child(-n+4){text-align:left}
+table.it td{padding:3px 2px;border-bottom:1px solid #e3e5e8;text-align:right;vertical-align:top}
+table.it td:nth-child(-n+4){text-align:left}
+table.it td:nth-child(n+5),table.it td:nth-child(2){white-space:nowrap}
+.cod{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#4d5259}
+.bot{display:grid;grid-template-columns:1fr 44%;gap:18px;align-items:start}
+.tot{display:grid;grid-template-columns:1fr auto;gap:1px 12px}
+.tot span:nth-child(even){text-align:right;white-space:nowrap}
+.tot .tp{font-size:calc(17px*var(--fs));font-weight:700;border-top:1.5px solid #16181b;padding-top:4px;margin-top:3px}
+.letras{margin:5px 0 0;font-weight:500}
+table.pg{width:100%;border-collapse:collapse;margin-top:3px}
+table.pg th{font-weight:600;vertical-align:bottom;text-align:left;border-bottom:1px solid #16181b;padding:2px 3px}
+table.pg td{padding:2px 3px;border-bottom:1px solid #e3e5e8}
+table.pg td:nth-child(2),table.pg th:nth-child(2){text-align:right}
+.qrrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px;color:#4d5259}
+.paper .qr{width:96px;height:96px}
+.sh{display:grid;grid-template-columns:1fr auto;gap:2px 16px;border:2px solid var(--acc);border-radius:9px;padding:6px 10px}
+.sh .n{font-weight:700;font-size:calc(14px*var(--fs))}
+.sigue{text-align:right;font-weight:600;color:#4d5259;min-height:1.3em}
+.foot{border-top:1px solid #cfd2d6;padding-top:5px;display:flex;justify-content:space-between;gap:16px;color:#4d5259}
+
+/* Ticket: papel de 80 mm (302 px); el ancho imprimible (72 mm por omisión) va centrado. 8 pt ≈ 10.7 px */
+.ticket{--w:272px;--fs:1;--qr:132px;--fin:38px;width:302px;margin:0 auto;background:#fff;color:#000;padding:14px calc((302px - var(--w))/2) var(--fin);box-shadow:0 2px 18px rgba(0,0,0,.18);font-size:calc(11.5px*var(--fs));line-height:1.35}
+.ticket .prueba{font-size:calc(17px*var(--fs));padding:5px;margin:0 0 8px;line-height:1.2}
+.ticket .prueba.fin{margin:10px 0 0}
+.ticket .c{text-align:center}
+.ticket .logo{width:40px;height:40px;font-size:15px;margin:0 auto 4px;border-radius:8px}
+.ticket b.n{font-size:calc(15px*var(--fs));line-height:1.2;display:block}
+.ticket hr{border:0;border-top:1px dashed #000;margin:7px 0}
+.ticket .r{display:flex;justify-content:space-between;gap:8px}.ticket .r>span:last-child{text-align:right;white-space:nowrap}
+.ticket .h{border:1.5px solid #000;text-align:center;font-weight:600;padding:4px 6px;margin:0 0 6px;border-radius:4px;line-height:1.2}
+.ticket .h b{display:block;font-size:calc(14px*var(--fs))}
+.ticket .st{font-weight:700;color:var(--acc);margin:0 0 2px}
+.ticket .l{color:#3d4147}
+.ticket .mono{font-size:calc(11px*var(--fs))}
+.ticket .t{font-weight:700;font-size:calc(15px*var(--fs));border-top:1.5px solid #000;padding-top:4px;margin-top:3px}
+.ticket .qr{width:var(--qr);height:var(--qr);margin:8px auto 2px;display:block}
+.ticket .n5{display:grid;grid-template-columns:repeat(5,1fr);gap:0 4px;text-align:right}.ticket .n5 span{white-space:nowrap}.ticket .th{font-weight:600;font-size:calc(10.7px*var(--fs));line-height:1.2;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:2px}.ticket .th .n5 span{white-space:normal;align-self:end}.ticket .ti{border-bottom:1px dotted #888;padding:3px 0}
+.ticket .it{margin-top:5px}.ticket .it:first-of-type{margin-top:0}
+.ticket .ih{font-weight:600}
+.ajustes select{min-height:44px;font:inherit;padding:0 10px;border:1px solid light-dark(#c9c6c0,#3a3c40);border-radius:8px;background:light-dark(#fff,#26282b);color:inherit}
+.ajustes .campo{display:inline-flex;flex-direction:column;gap:2px;margin:0 14px 8px 0;font-size:14px}
+.crit{max-width:900px}
+.crit li{margin-bottom:6px}
+@media(max-width:600px){.ctl legend{float:none;width:100%}}
+.paper .pbody{gap:16px}.paper .sec{padding-top:8px}.paper .sec h3{margin-bottom:6px}.cells .w2{grid-column:span 2}
+.cells{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 16px;margin:0}.cells>div{min-width:0}.cells dt{color:#4d5259;font-size:.92em}.cells dd{margin:0;overflow-wrap:anywhere}.cells .w2{grid-column:span 2}.cells .w3{grid-column:1/-1}
+.c3 .cells{grid-template-columns:repeat(3,1fr)}
+.dte .cells{grid-template-columns:1fr 1fr}
+.ticket .cells{display:block}
+.dte h2 span{font-size:calc(13.3px*var(--fs));font-weight:500}
+
+.paper{height:auto;min-height:1056px}.paper .pbody{gap:13px}
+.paper .top{grid-template-columns:1fr 350px}
+.paper .cells{gap:8px 18px}.paper .c4 .cells{grid-template-columns:repeat(4,1fr)}
+.paper table.it td,.paper table.it th{padding:6px 5px;white-space:normal;text-align:left}
+.paper table.it td.num,.paper table.it th.num{text-align:right;white-space:nowrap}
+.paper table.it tfoot td{font-weight:700;border-bottom:0;border-top:1.5px solid #16181b}
+.decl{margin:0;line-height:1.5}
+.firma{margin-top:auto;padding-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:end}
+.firma .raya{border-top:1.5px solid #16181b;padding-top:6px;line-height:1.4}
+.firma svg{height:58px;display:block;margin:0 0 -8px 30px}
+.paper .sust{border:1.5px solid #16181b;border-radius:6px;padding:7px 10px;margin:0}
+</style></head><body><div class="band">
+<p class="intro"><a href="retencion-renta.html#constancia">← ESP-016: retención de renta</a></p>
+<h1>Maqueta: constancia de retención de renta</h1>
+<p class="intro">Es el PDF que la empresa entrega al proveedor cuando le retiene renta. No es un documento tributario electrónico y no se envía al Ministerio de Hacienda. Las empresas, las personas, los montos y la firma son inventados.</p>
+<div class="ctl"><fieldset id="casos"><legend>Ejemplo</legend></fieldset>
+<fieldset><legend>Ver</legend><label for="fi"><input type="checkbox" id="fi" checked> Con imagen de la firma</label><label for="pr"><input type="checkbox" id="pr" checked> Con leyenda de prueba</label><label for="bn"><input type="checkbox" id="bn"> En blanco y negro</label></fieldset></div>
+<p class="note" id="explica"></p>
+<div id="vista"><div class="scroll"><div id="carta"></div></div></div></div>
+<div class="band crit"><h2>De dónde sale cada dato</h2><ul>
+<li><strong>Lo que exige el artículo 145:</strong> concepto del pago, monto y cantidad retenida; nombre, número de identificación tributaria y domicilio del sujeto de retención; y nombre, número de identificación tributaria y firma del agente de retención, de su representante legal o de su apoderado.</li>
+<li><strong>Lo que se agrega para poder comprobarla:</strong> número propio, tasa, base legal (CT es el Código Tributario), documento que respalda el pago y carácter de la retención (anticipo o pago definitivo).</li>
+<li><strong>El IVA no aparece.</strong> La renta se calcula sobre el valor sin IVA, y mostrar los dos impuestos confunde.</li>
+<li><strong>Sin la imagen de la firma</strong> queda la línea para firmar a mano. El conector no la envía por correo hasta que tenga firma.</li>
+<li><strong>Solo en carta.</strong> No hay versión en ticket: es un comprobante para la contabilidad del proveedor, no para el mostrador.</li>
+</ul></div>
+<script>
+{
+const C=[{"nom": "Servicio de persona natural", "exp": "Pintura de una bodega. La compra también da una factura de sujeto excluido (FSEE), que dice los mismos $30.00 de renta.", "num": "RENTA-2027-00001", "fecha": "05/01/2027", "suj": [["Nombre", "Juan Antonio Pérez Rivas"], ["Tipo de persona", "Persona natural domiciliada"], ["NIT", "01234567-8"], ["Correo", "juan.perez@correo.example"], ["Domicilio", "Barrio El Centro, casa 8, distrito de Ilopango, San Salvador Este, San Salvador", "w3"]], "rows": [["Pintura de bodega", "Servicios", "$300.00", "10 %", "$30.00", "CT, art. 156"]], "base": "$300.00", "ret": "$30.00", "letras": "Treinta 00/100 dólares", "car": "Anticipo del Impuesto sobre la Renta del sujeto de retención.", "resp": [["Documento", "Factura de sujeto excluido"], ["Fecha", "05/01/2027"], ["Código de generación", "7B1C2F0A-4D55-4E0B-9C61-3A8E5D2F9B10", "w2"]], "sust": null, "asum": null}, {"nom": "Licencia de empresa del país", "exp": "La compra trae una licencia de $1,000.00 y un teclado de $500.00. La constancia solo lleva la licencia: el teclado es un bien y no tiene renta. El IVA no entra en la base.", "num": "RENTA-2027-00002", "fecha": "08/01/2027", "suj": [["Nombre", "Códice Digital, S.A. de C.V."], ["Tipo de persona", "Persona jurídica domiciliada"], ["NIT", "0614-220305-104-8"], ["Correo", "cobros@codice.example"], ["Domicilio", "Alameda Roosevelt 210, distrito de San Salvador, San Salvador Centro, San Salvador", "w3"]], "rows": [["Licencia anual de software contable", "Licencias, marcas y otros intangibles", "$1,000.00", "5 %", "$50.00", "CT, art. 156-A, literal b"]], "base": "$1,000.00", "ret": "$50.00", "letras": "Cincuenta 00/100 dólares", "car": "Anticipo del Impuesto sobre la Renta del sujeto de retención.", "resp": [["Documento", "Comprobante de crédito fiscal"], ["Fecha", "08/01/2027"], ["Código de generación", "C04E9A77-18D2-4F3A-8B95-61D0A7E4F2C8", "w2"]], "sust": null, "asum": null}, {"nom": "Varios conceptos", "exp": "Una persona natural vende un servicio y una licencia en la misma compra: una sola constancia, con una línea por concepto.", "num": "RENTA-2027-00003", "fecha": "12/01/2027", "suj": [["Nombre", "María Elena López Cruz"], ["Tipo de persona", "Persona natural domiciliada"], ["NIT", "02345678-9"], ["Correo", "maria.lopez@correo.example"], ["Domicilio", "Avenida Las Flores 22, distrito de Santa Ana, Santa Ana Centro, Santa Ana", "w3"]], "rows": [["Diseño de catálogo de productos", "Servicios", "$300.00", "10 %", "$30.00", "CT, art. 156"], ["Licencia de uso de 40 fotografías", "Licencias, marcas y otros intangibles", "$200.00", "10 %", "$20.00", "CT, art. 156-A, literal a"]], "base": "$500.00", "ret": "$50.00", "letras": "Cincuenta 00/100 dólares", "car": "Anticipo del Impuesto sobre la Renta del sujeto de retención.", "resp": [["Documento", "Comprobante de crédito fiscal"], ["Fecha", "12/01/2027"], ["Código de generación", "5D9E31B4-7C20-4A68-A1F7-0E92C6B8D453", "w2"]], "sust": null, "asum": null}, {"nom": "Anticipo", "exp": "La empresa adelanta $100.00 de un trabajo de $300.00. Se retiene al pagar el anticipo, y la constancia sale en ese momento. Cuando llegue la compra, solo se retiene sobre los $200.00 restantes.", "num": "RENTA-2027-00004", "fecha": "14/01/2027", "suj": [["Nombre", "Juan Antonio Pérez Rivas"], ["Tipo de persona", "Persona natural domiciliada"], ["NIT", "01234567-8"], ["Correo", "juan.perez@correo.example"], ["Domicilio", "Barrio El Centro, casa 8, distrito de Ilopango, San Salvador Este, San Salvador", "w3"]], "rows": [["Anticipo por reparación de techo", "Servicios", "$100.00", "10 %", "$10.00", "CT, art. 156, inciso 2"]], "base": "$100.00", "ret": "$10.00", "letras": "Diez 00/100 dólares", "car": "Anticipo del Impuesto sobre la Renta del sujeto de retención.", "resp": [["Documento", "Pago de anticipo"], ["Fecha", "14/01/2027"], ["Número del pago", "ACC-PAY-2027-00014", "w2"]], "sust": null, "asum": null}, {"nom": "Paraíso fiscal", "exp": "Proveedor con dirección en Delaware, que está en la lista del MH para 2027.", "num": "RENTA-2027-00005", "fecha": "18/01/2027", "suj": [["Nombre", "Northwind Hosting LLC"], ["Tipo de persona", "Persona jurídica no domiciliada"], ["Identificación tributaria", "98-7654321 (del país de residencia)"], ["Correo", "billing@northwind.example"], ["Domicilio", "100 Main Street, Dover, Delaware, Estados Unidos", "w2"], ["Régimen fiscal preferente", "Sí: Delaware está en la lista del MH para 2027", "w2"]], "rows": [["Alojamiento de servidores, enero de 2027", "Servicios", "$400.00", "25 %", "$100.00", "CT, art. 158-A"]], "base": "$400.00", "ret": "$100.00", "letras": "Cien 00/100 dólares", "car": "Pago definitivo del Impuesto sobre la Renta.", "resp": [["Documento", "Factura del exterior"], ["Fecha", "18/01/2027"], ["Número", "INV-88213", "w2"]], "sust": null, "asum": null}, {"nom": "Convenio con España", "exp": "Licencia de un proveedor de España con certificado de residencia vigente. Lleva 10 % por el convenio, en vez de 20 %.", "num": "RENTA-2027-00006", "fecha": "19/01/2027", "suj": [["Nombre", "Estudio Azahar, S.L."], ["Tipo de persona", "Persona jurídica no domiciliada"], ["Identificación tributaria", "B00000000 (del país de residencia)"], ["Correo", "cobros@azahar.example"], ["Domicilio", "Calle de los Olmos 5, Madrid, España", "w2"], ["Convenio con España", "Certificado de residencia válido hasta el 14/03/2028", "w2"]], "rows": [["Licencia de uso de un programa de diseño", "Licencias, marcas y otros intangibles", "$1,000.00", "10 %", "$100.00", "CT, art. 158; convenio con España, art. 12"]], "base": "$1,000.00", "ret": "$100.00", "letras": "Cien 00/100 dólares", "car": "Pago definitivo del Impuesto sobre la Renta.", "resp": [["Documento", "Factura del exterior"], ["Fecha", "19/01/2027"], ["Número", "AZ-2027-031", "w2"]], "sust": null, "asum": null}, {"nom": "Renta asumida por la empresa", "exp": "El proveedor cobró los $100.00 completos a la tarjeta y no aceptó el descuento. La empresa paga la renta de su bolsillo.", "num": "RENTA-2027-00007", "fecha": "20/01/2027", "suj": [["Nombre", "Maple Metrics Inc."], ["Tipo de persona", "Persona jurídica no domiciliada"], ["Identificación tributaria", "123456789 (del país de residencia)"], ["Correo", "accounts@maple.example"], ["Domicilio", "20 King Street West, Toronto, Ontario, Canadá", "w2"], ["Régimen fiscal preferente", "No: Canadá no está en la lista del MH para 2027", "w2"]], "rows": [["Servicio de analítica web, enero de 2027", "Servicios", "$100.00", "20 %", "$20.00", "CT, art. 158"]], "base": "$100.00", "ret": "$20.00", "letras": "Veinte 00/100 dólares", "car": "Pago definitivo del Impuesto sobre la Renta.", "resp": [["Documento", "Factura del exterior"], ["Fecha", "20/01/2027"], ["Número", "MM-4471", "w2"]], "sust": null, "asum": "La renta no se descontó del pago: la asumió el agente de retención."}, {"nom": "Corregida por devolución", "exp": "Se devolvió la mitad de la licencia dentro del mismo mes. La constancia nueva dice lo que quedó retenido y nombra a la que reemplaza.", "num": "RENTA-2027-00008", "fecha": "25/01/2027", "suj": [["Nombre", "Códice Digital, S.A. de C.V."], ["Tipo de persona", "Persona jurídica domiciliada"], ["NIT", "0614-220305-104-8"], ["Correo", "cobros@codice.example"], ["Domicilio", "Alameda Roosevelt 210, distrito de San Salvador, San Salvador Centro, San Salvador", "w3"]], "rows": [["Licencia anual de software contable", "Licencias, marcas y otros intangibles", "$500.00", "5 %", "$25.00", "CT, art. 156-A, literal b"]], "base": "$500.00", "ret": "$25.00", "letras": "Veinticinco 00/100 dólares", "car": "Anticipo del Impuesto sobre la Renta del sujeto de retención.", "resp": [["Documento", "Comprobante de crédito fiscal"], ["Fecha", "08/01/2027"], ["Código de generación", "C04E9A77-18D2-4F3A-8B95-61D0A7E4F2C8", "w2"]], "sust": "Reemplaza a la constancia RENTA-2027-00002, del 08/01/2027, por devolución parcial de la compra.", "asum": null}],E={"ini": "CA", "n": "Comercial Aurora, S.A. de C.V.", "nit": "0614-150190-101-3", "nrc": "123456-7", "dir": "Calle Las Magnolias 14, distrito de San Salvador, San Salvador Centro, San Salvador", "correo": "compras@aurora.example", "firma": "Ana Beatriz Morales", "cargo": "Representante legal"};
+const cells=f=>`<dl class="cells">${f.map(([a,b,w])=>`<div class="${w||""}"><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
+const F='<svg viewBox="0 0 220 70" role="img" aria-label="Firma de ejemplo"><path d="M8 52C26 8 40 4 38 30S20 66 34 50s22-34 28-20-10 26 4 18 16-26 24-14-6 24 8 14 14-20 22-10 0 18 14 8 22-24 32-14 10 14 40-6" fill="none" stroke="#1d3f8a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const pinta=()=>{const c=C[+document.querySelector("[name=caso]:checked").value],p=document.getElementById("pr").checked,f=document.getElementById("fi").checked;
+document.getElementById("explica").textContent=c.exp;
+document.getElementById("carta").innerHTML=`<article class="paper" aria-label="Constancia de retención">${p?'<div class="prueba">DOCUMENTO DE PRUEBA, SIN VALOR LEGAL</div>':""}<div class="pbody">
+<div class="top"><div class="eh"><div class="logo">${E.ini}</div><b class="n">${E.n}</b></div>
+<section class="dte"><h2>Impuesto sobre la Renta<span>Constancia de retención</span></h2><div class="in">${cells([["Número",`<b>${c.num}</b>`],["Fecha de la retención",`<b>${c.fecha}</b>`]])}</div></section></div>
+${c.sust?`<p class="sust">${c.sust}</p>`:""}
+<section class="sec c4"><h3>Agente de retención</h3>${cells([["Nombre",E.n,"w2"],["NIT",E.nit],["NRC",E.nrc],["Domicilio",E.dir,"w3"]])}</section>
+<section class="sec c4"><h3>Sujeto de retención</h3>${cells(c.suj)}</section>
+<section class="sec"><h3>Cantidades retenidas</h3><div class="scroll"><table class="it"><thead><tr><th>Concepto del pago</th><th>Tipo de renta</th><th class="num">Monto sujeto</th><th class="num">Tasa</th><th class="num">Renta retenida</th><th>Base legal</th></tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${i>1&&i<5?"num":""}">${v}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">${c.base}</td><td></td><td class="num">${c.ret}</td><td></td></tr></tfoot></table></div>
+<p class="letras">Renta retenida en letras: ${c.letras} de los Estados Unidos de América.</p>${c.asum?`<p class="letras">${c.asum}</p>`:""}</section>
+<section class="sec c4"><h3>Documento que respalda el pago</h3>${cells(c.resp)}</section>
+<section class="sec"><h3>Carácter de la retención</h3><p class="decl">${c.car}</p></section>
+<p class="decl">El agente de retención hace constar que retuvo la cantidad indicada, y entrega esta constancia al sujeto de retención en cumplimiento del artículo 145 del Código Tributario.</p>
+<div class="firma"><div>${f?F:""}<div class="raya"><b>${E.firma}</b><br>${E.cargo}<br>${E.n}</div></div><div></div></div>
+</div><div class="foot"><span>${E.n} · ${c.num}</span><span>Página 1 de 1</span></div></article>`};
+document.getElementById("casos").insertAdjacentHTML("beforeend",C.map((c,i)=>`<label for="c${i}"><input type="radio" name="caso" id="c${i}" value="${i}" ${i?"":"checked"}>${c.nom}</label>`).join(""));
+document.querySelector(".ctl").addEventListener("change",pinta);
+document.getElementById("bn").addEventListener("change",e=>document.getElementById("vista").classList.toggle("bw",e.target.checked));
+pinta();
+}
+</script></body></html>

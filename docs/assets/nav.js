@@ -51,6 +51,8 @@ const NAV = [
     { titulo: "Maqueta del comprobante de liquidación", href: "specs/maqueta-liquidaciones.html" },
     { titulo: "Comprobante de donación", href: "specs/comprobante-donacion.html" },
     { titulo: "Maqueta del comprobante de donación", href: "specs/maqueta-comprobante-donacion.html" },
+    { titulo: "Retención de renta", href: "specs/retencion-renta.html" },
+    { titulo: "Maqueta de la constancia de retención de renta", href: "specs/maqueta-constancia-retencion-renta.html" },
   ]},
 ];
 

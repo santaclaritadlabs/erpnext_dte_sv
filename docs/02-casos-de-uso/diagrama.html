@@ -34,14 +34,15 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 
 <h2>Diagrama</h2>
 <figure class="diagrama">
-<svg class="uml" viewBox="0 0 1270 680" role="img" aria-labelledby="uml-titulo">
+<svg class="uml" viewBox="0 -80 1270 760" role="img" aria-labelledby="uml-titulo">
 <title id="uml-titulo">Diagrama de casos de uso del conector DTE</title>
 <defs><marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" class="punta"/></marker></defs>
-<rect class="limite" x="250" y="10" width="840" height="660" rx="10"/>
-<text class="limite-t" x="266" y="34">Conector DTE · app de Frappe en ERPNext</text>
+<rect class="limite" x="250" y="-70" width="840" height="740" rx="10"/>
+<text class="limite-t" x="266" y="-46">Conector DTE · app de Frappe en ERPNext</text>
 <line class="asoc" x1="138" y1="150" x2="546" y2="198"/>
 <line class="asoc" x1="138" y1="150" x2="539" y2="138"/>
 <line class="asoc" x1="138" y1="150" x2="555" y2="77"/>
+<line class="asoc" x1="138" y1="150" x2="560" y2="3"/>
 <line class="asoc" x1="138" y1="150" x2="330" y2="261"/>
 <line class="asoc" x1="138" y1="470" x2="340" y2="320"/>
 <line class="asoc" x1="138" y1="470" x2="334" y2="596"/>
@@ -59,6 +60,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <line class="asoc" x1="1132" y1="360" x2="753" y2="313"/>
 <line class="asoc" x1="1132" y1="360" x2="761" y2="372"/>
 <line class="asoc" x1="1132" y1="360" x2="744" y2="432"/>
+<line class="asoc" x1="1132" y1="125" x2="753" y2="-4"/>
 <line class="asoc" x1="1132" y1="135" x2="1072" y2="135"/>
 <line class="dep" x1="735" y1="189" x2="875" y2="156" marker-end="url(#flecha)"/>
 <text class="dep-t" x="805" y="176">«include»</text>
@@ -68,6 +70,11 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <text class="dep-t" x="805" y="102">«include»</text>
 <line class="dep" x1="650" y1="268" x2="650" y2="242" marker-end="url(#flecha)"/>
 <text class="dep-t" x="660" y="259" style="text-anchor:start">«extend»</text>
+<g class="cu" id="d-cu-12"><ellipse cx="650" cy="-17" rx="112" ry="32"/>
+<text x="650" y="-28" class="cu-id">CU-12</text>
+<text x="650" y="-13">Retener y registrar</text>
+<text x="650" y="2">la renta</text>
+</g>
 <g class="cu" id="d-cu-03"><ellipse cx="650" cy="60" rx="112" ry="32"/>
 <text x="650" y="49" class="cu-id">CU-03</text>
 <text x="650" y="64">Registrar Evento</text>
@@ -161,7 +168,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <tr><td>Técnico</td><td>De apoyo</td><td>Quien instala y opera el sitio de ERPNext, por ejemplo el implementador o el área de TI. En el sistema tiene el rol «System Manager», que en el conector puede todo lo que puede el usuario administrador y además configurar el emisor. Configura el emisor con los datos que le entrega el usuario administrador (CU-08), instala la app, asigna roles, prepara la protección adicional de las credenciales, autoriza el sitio después de una migración y recibe los avisos de fallas que se resuelven en el servidor. El diagrama muestra quién inicia cada caso; en CU-08 lo inicia el usuario administrador, que entrega los datos, y el técnico los registra. Por eso el técnico no se dibuja aparte.</td></tr>
 <tr><td>Planificador</td><td>Principal</td><td>Las tareas programadas del sitio de ERPNext. Inician los casos que dependen del tiempo y no de una persona: reintentos, consultas de estado, regularización de contingencias y avisos de plazos.</td></tr>
 <tr><td>Sistema de Transmisión del MH</td><td>Secundario</td><td>Servicios del Ministerio de Hacienda que autentican, reciben, sellan, invalidan y responden consultas.</td></tr>
-<tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE. No usa ERPNext: el conector le envía por correo el JSON firmado y la representación gráfica, o se le entrega impresa si no tiene correo.</td></tr>
+<tr><td>Receptor</td><td>Secundario</td><td>Cliente, proveedor sujeto excluido, donante o afiliado que recibe el DTE, y el proveedor que recibe una constancia de retención de renta. No usa ERPNext: el conector le envía por correo el JSON firmado y la representación gráfica, o se le entrega impresa si no tiene correo.</td></tr>
 </tbody>
 </table>
 
@@ -416,6 +423,32 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <li>1b. Falla que solo se resuelve en el servidor (por ejemplo, la llave de cifrado de las credenciales no está disponible, el sitio no es el autorizado o la zona horaria del sitio no es la de El Salvador): el aviso va a los usuarios activos con el rol «System Manager», con copia a los administradores DTE para que sepan por qué no se transmite.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-011, RF-016, RF-134, RF-138, RF-172.</p>
+
+<h3 id="cu-12">CU-12 Retener y registrar la renta</h3>
+<p>Especificado en <a href="../specs/retencion-renta.html">ESP-016</a>; todavía sin construir.</p>
+<dl class="meta">
+<dt>Actores</dt><dd>Usuario de facturación, que aquí registra compras y cobros (principal); receptor, el proveedor que recibe la constancia.</dd>
+<dt>Objetivo</dt><dd>Retener la renta que manda la ley al comprar, entregar la constancia al proveedor y registrar la renta que los clientes le retienen a la empresa.</dd>
+<dt>Precondiciones</dt><dd>El técnico marcó «Calcular la retención de renta» y eligió las cuentas en el Emisor DTE. El artículo tiene su tipo de renta y el proveedor, su domicilio e identificación.</dd>
+<dt>Disparador</dt><dd>El usuario registra una factura de compra (Purchase Invoice) o el pago de un anticipo.</dd>
+</dl>
+<p><strong>Flujo principal</strong></p>
+<ol>
+<li>El usuario agrega las líneas. El conector pone en cada una la renta que corresponde, con su motivo.</li>
+<li>El usuario revisa y valida la compra. ERPNext descuenta la renta del pago y la registra como deuda con el MH.</li>
+<li>El conector crea la constancia, la firma con la imagen configurada y la envía al correo del proveedor.</li>
+<li>Al cerrar el mes, el contador saca el informe con la fila del F14 de cada retención.</li>
+</ol>
+<p><strong>Alternativas</strong></p>
+<ul>
+<li>1a. El usuario cambia o quita la renta de una línea: el conector avisa qué esperaba y no bloquea.</li>
+<li>2a. Al proveedor le falta un dato que exige la constancia: la compra no se valida.</li>
+<li>2b. La compra da una FSEE (CU-01): la constancia espera el sello, para citar su código de generación.</li>
+<li>3a. Falta la imagen de la firma o el correo: la constancia queda pendiente de firmar o de entregar impresa.</li>
+<li>3b. La compra se devuelve o se cancela: la constancia se reemplaza o se anula, y se avisa al proveedor.</li>
+<li>Venta. El cliente paga menos porque retuvo renta: el usuario lo registra en el pago recibido y adjunta la constancia del cliente. El DTE de la venta no cambia.</li>
+</ul>
+<p><strong>Requisitos:</strong> RF-180, RF-181, RF-182, RF-183, RF-184, RF-185.</p>
 
 </main>
 </body>

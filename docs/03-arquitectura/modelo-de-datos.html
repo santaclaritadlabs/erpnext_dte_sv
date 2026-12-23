@@ -185,6 +185,17 @@ erDiagram
 </tbody>
 </table>
 
+<h3 id="renta">Retención de renta</h3>
+<p>La renta que se retiene en una compra la guarda ERPNext en su tabla de retenciones (Tax Withholding Entry). La app agrega estos registros, especificados en <a href="../specs/retencion-renta.html#campos">ESP-016</a> y todavía sin construir:</p>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
+<tbody>
+<tr><td>Constancia de retención de renta</td><td>Una por compra o por anticipo con renta: número propio, copia de los datos del proveedor y de la empresa, una línea por concepto con su tasa y su artículo de la ley, el PDF con su huella SHA-256 y el estado. Si una devolución la cambia, enlaza la que la reemplaza.</td><td>El conector, al validar la compra o el pago del anticipo. Nadie la edita.</td></tr>
+<tr><td>Convenio de doble tributación</td><td>Uno por país: vigencia y una fila por tipo de renta, con su tasa y su artículo.</td><td>El conector trae el de España. El técnico agrega otros, con los datos del contador.</td></tr>
+<tr><td>Renta retenida por el cliente</td><td>Tabla dentro del pago recibido (Payment Entry): factura, base, tasa, monto, y número, fecha y archivo de la constancia que entrega el cliente.</td><td>Quien registra el cobro.</td></tr>
+</tbody>
+</table>
+
 <h3>El DTE y su historia</h3>
 <table>
 <thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
@@ -297,9 +308,10 @@ flowchart TB
 <tr><td>Customer, Item y factura de venta (terceros)</td><td>«Mandante (vendemos por su cuenta)» en el cliente, «Se vende por cuenta de» en el artículo, y «Venta por cuenta de» (de solo lectura) y «Liquidación que se cobra» en la factura (ver <a href="../specs/terceros-y-liquidaciones.html#campos">ESP-014</a>). En la FEXE, el cliente del extranjero, los datos aduaneros y las cuentas de seguro y flete (ver <a href="../specs/factura-exportacion.html#campos">ESP-011</a>).</td></tr>
 <tr><td>Customer, Item, Sales Invoice y POS Invoice, desde <a href="../specs/terceros-y-liquidaciones.html">ESP-014</a></td><td>Customer: «Mandante». Item: «Se vende por cuenta de». Facturas: «Venta por cuenta de», de solo lectura. Sales Invoice: «Liquidación que se cobra».</td></tr>
 <tr><td>Liquidación a mandante DTE (de la app), desde ESP-014</td><td>Documento de origen del comprobante de liquidación: empresa, mandante, mes, condición de la operación, observaciones, la tabla con un enlace a cada DTE liquidado y los totales, que calcula el conector.</td></tr>
+<tr><td>Emisor DTE, Item, Supplier, Purchase Invoice y Payment Entry, desde <a href="../specs/retencion-renta.html#campos">ESP-016</a></td><td>Emisor DTE: activar el cálculo de la renta, sus cuentas y la firma de la constancia. Item: «Tipo de renta». Supplier: paraíso fiscal, convenio con su certificado de residencia, «La empresa asume la renta» y, de solo lectura, el grupo de renta. Purchase Invoice: «La empresa asume la renta» y, en cada línea, dónde se prestó el servicio y el motivo de la renta. Payment Entry: dónde se prestó el servicio y la tabla «Renta retenida por el cliente».</td></tr>
 </tbody>
 </table>
-<p>Los campos agregados van en una sección «Facturación electrónica (MH)» de cada formulario. Todos se crean al instalar o actualizar la app, y cada uno se muestra solo si la empresa tiene habilitado en su Emisor DTE el tipo de DTE que lo usa. Los campos propios de otros tipos de DTE (exportación, sujeto excluido, retención y otros) se agregan cuando se construye ese tipo, con la misma regla.</p>
+<p>Los campos agregados van en una sección «Facturación electrónica (MH)» de cada formulario. Todos se crean al instalar o actualizar la app, y cada uno se muestra solo si la empresa tiene habilitado en su Emisor DTE el tipo de DTE que lo usa. Los de la retención de renta se muestran si la empresa tiene marcada «Calcular la retención de renta». Los campos propios de otros tipos de DTE (exportación, sujeto excluido, retención y otros) se agregan cuando se construye ese tipo, con la misma regla.</p>
 
 <h2 id="como-se-decide">Cómo se decide cada campo</h2>
 <p>Antes de definir un campo, quien lo diseña responde cinco preguntas. Las respuestas, no la estructura del JSON del MH, deciden cómo se configura el campo en Frappe (RNF-090). Quedan anotadas en la especificación de cada parte de la app.</p>
