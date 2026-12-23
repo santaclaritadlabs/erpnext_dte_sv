@@ -49,12 +49,12 @@
  {% if c.numero_control %}<span><span class="lbl">Número de control:</span> <span class="mono">{{ c.numero_control }}</span></span>{% endif %}</div></div>
 <div hidden id="t-tabla"><section class="sec det"><h3>Cuerpo del documento (detalle)<span class="cont"></span></h3><table class="it tn{{ ' ' ~ c.clase if c.columnas else ' densa' if densa }}{{ ' don' if c.donacion }}">{% if c.columnas %}<thead><tr>{% for x in c.columnas %}<th>{{ x }}</th>{% endfor %}</tr></thead>{% elif c.donacion %}<colgroup><col style="width:44px"><col style="width:64px"><col style="width:52px"><col style="width:72px"><col>{% for _ in COLUMNAS_DONADAS %}<col style="min-width:76px">{% endfor %}</colgroup><thead><tr><th>N.º de ítem</th><th>Tipo de donación</th><th>Cantidad</th><th>Unidad de medida</th><th>Descripción</th>{% for x in COLUMNAS_DONADAS %}<th>{{ x }}</th>{% endfor %}</tr></thead>{% else %}{% if densa %}<colgroup><col span="3"><col class="ds"></colgroup>{% else %}<colgroup><col style="width:{{ 44 if c.montos|length == 2 else 30 }}px"><col style="width:48px"><col style="width:72px"><col><col style="min-width:80px"><col style="min-width:70px">{% for _ in c.montos %}<col style="min-width:{{ 80 if loop.last else 63 }}px">{% endfor %}{% for _ in c.extras %}<col style="min-width:66px">{% endfor %}</colgroup>{% endif %}<thead><tr><th>N.º de ítem</th><th>Cantidad</th><th>Unidad de medida</th><th>Código y descripción</th><th>Precio unitario</th><th>Descuento por ítem</th>{% for x in c.montos %}<th>{{ x }}</th>{% endfor %}{% for x in c.extras %}<th>{{ x }}</th>{% endfor %}</tr></thead>{% endif %}<tbody></tbody></table></section></div>
 <table hidden id="t-filas"><tbody>{% for i in c['items'] %}<tr data-n="{{ i.n }}">{% if i.celdas %}{% for x in i.celdas %}{% set k = c.celda.get(loop.index) %}<td{% if k %} class="{{ k }}"{% endif %}>{{ x }}</td>{% endfor %}{% elif c.donacion %}<td>{{ i.n }}</td><td>{{ i.tipo }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td class="d">{% if i.codigo %}<span class="cod">{{ i.codigo }}</span> {% endif %}<span class="ds">{{ i.descripcion }}</span></td>{% for x in i.montos %}<td>{{ x }}</td>{% endfor %}{% else %}<td>{{ i.n }}</td><td>{{ i.cantidad }}</td><td>{{ i.unidad }}</td><td><span class="cod">{{ i.codigo }}</span> <span class="ds">{{ i.descripcion }}</span>{% if i.codigo_dte %}<div class="dte-linea"><span class="lbl">Código de generación del DTE:</span> <span class="mono">{{ i.codigo_dte }}</span></div>{% endif %}</td><td>{{ i.precio }}</td><td>{{ i.descuento }}</td>{% for x in i.montos %}<td>{{ x }}</td>{% endfor %}{% for x in i.extras %}<td>{{ x }}</td>{% endfor %}{% endif %}</tr>{% endfor %}</tbody></table>
-<div hidden id="t-pie"><div class="bot"><section class="sec">{% if c.condicion %}<h3>Condición de la operación: {{ c.condicion }}</h3>{% endif %}
+<div hidden id="t-pie"><div class="bot"><section class="sec"><div class="pagos">{% if c.condicion %}<h3>Condición de la operación: {{ c.condicion }}</h3>{% endif %}
   {% if c.incoterm %}<p class="letras">Descripción INCOTERMS: {{ c.incoterm }}</p>{% endif %}
   {% if c.pagos %}<table class="pg tn"><thead><tr><th>Forma de pago</th><th>Monto</th><th>Referencia</th><th>Plazo y período</th></tr></thead>
   <tbody>{% for p in c.pagos %}<tr><td>{{ p.forma }}</td><td>{{ p.monto }}</td><td class="br">{{ p.referencia }}</td><td>{{ p.plazo }}</td></tr>{% endfor %}</tbody></table>{% endif %}
   {% if c.observaciones %}<p class="letras br">Observaciones: {{ c.observaciones }}</p>{% endif %}
-  {% if c.donacion %}<dl class="kv"><dt>Formas de pago</dt><dd>{% for x in c.formas_de_pago %}<div>{{ x }}</div>{% endfor %}</dd></dl>{% endif %}
+  {% if c.donacion %}<dl class="kv"><dt>Formas de pago</dt><dd>{% for x in c.formas_de_pago %}<div>{{ x }}</div>{% endfor %}</dd></dl>{% endif %}</div>
   {% if c.credito %}<p class="letras">{{ c.credito }}</p>{% endif %}<p class="letras">Valor en letras: {{ c.letras }}</p>
   <div class="qrrow">{{ qr }}<span>Consulte {{ este }} en admin.factura.gob.sv con el código QR o con el código de generación y la fecha de generación.</span></div>
   {% if regla %}<div class="regla">{% for n in range(regla) %}<span>{{ n * 10 }}</span>{% endfor %}</div>{% endif %}</section>
@@ -66,35 +66,50 @@
 // letra y mandaría a otra hoja lo que cabía.
 document.fonts.forEach(f=>f.load());
 // Reparte el detalle en hojas carta: agrega ítems mientras quepan; un ítem que no cabe pasa entero a la hoja siguiente;
-// solo un ítem que no cabe ni en una hoja vacía se parte por palabras. Pagos, resumen y QR van juntos en la última.
+// solo un ítem que no cabe ni en una hoja vacía se parte por palabras (y una de más de 40 letras, por trozos). Lo que no cabe del encabezado, como 50 documentos
+// relacionados, sigue en la hoja siguiente. Pagos, resumen y QR van juntos en la última; si no caben ni en una hoja vacía, los
+// pagos y las observaciones van antes, a todo el ancho. «Página N de M» se escribe al
+// final y solo si nada quedó cortado: sin él, el servidor rechaza el PDF.
 window.addEventListener("load",function(){
  const host=document.getElementById("carta"),t=id=>{const f=document.createDocumentFragment();for(const n of document.getElementById(id).children)f.append(n.cloneNode(true));return f};
  const hojas=[];let h;
  const nueva=(conTabla=true)=>{const p=t("t-hoja").firstElementChild,n=hojas.length+1;host.append(p);
   if(n>1)p.querySelector(".corta").append(t("t-corta"));else p.querySelector(".corta").remove();
-  const body=p.querySelector(".pbody");if(n===1)body.append(t("t-cabeza"));
-  let tb=null;if(conTabla){body.append(t("t-tabla"));tb=body.querySelector(".it tbody");
-   if(n>1)body.querySelector(".cont").textContent=", continuación de la página "+(n-1)}
-  const x={p,n,body,tb};hojas.push(x);return x};
+  const x={p,n,body:p.querySelector(".pbody"),tb:null};if(conTabla)tabla(x);hojas.push(x);return x};
+ const tabla=x=>{x.body.append(t("t-tabla"));x.tb=x.body.querySelector(".it tbody");
+  if(hojas.some(y=>y.tb&&y!==x))x.body.querySelector(".cont").textContent=", continuación de la página "+(x.n-1)};
  const llena=x=>x.body.scrollHeight>x.body.clientHeight;
- const conTexto=(fila,palabras,cont)=>{const f=fila.cloneNode(true);f.querySelector(".ds").textContent=palabras.join(" ");
-  if(cont){[...f.cells].forEach((c,k)=>{if(!c.matches(".d"))c.textContent=""});const d=f.querySelector(".d");d.innerHTML="";const i=document.createElement("i");
-   i.textContent="(continuación del ítem "+fila.dataset.n+") ";d.append(i,palabras.join(" "))}return f};
+ const conTexto=(fila,palabras,cont)=>{const f=fila.cloneNode(true),ds=f.querySelector(".ds"),celda=ds.closest("td");ds.textContent=palabras.join("");
+  if(cont){for(const c of f.cells)if(c!==celda)c.textContent="";if(ds!==celda)celda.replaceChildren(ds);
+   const i=document.createElement("i");i.textContent="(continuación del ítem "+fila.dataset.n+") ";ds.prepend(i)}return f};
  const pon=(fila,cont)=>{h.tb.append(fila);if(!llena(h))return;fila.remove();
   if(h.tb.rows.length){h=nueva();return pon(fila,cont)}
-  if(h.n===1&&!cont){const a=document.createElement("p");a.className="aviso";a.textContent="El detalle empieza en la página 2.";
-   h.body.querySelector(".det").replaceWith(a);h=nueva();return pon(fila,cont)}
-  const w=(fila.dataset.texto||fila.querySelector(".ds").textContent).split(" ");let lo=1,hi=w.length-1;
+  if(h.body.children.length>1&&!cont){const a=document.createElement("p");a.className="aviso";a.textContent="El detalle empieza en la página "+(h.n+1)+".";
+   h.body.querySelector(".det").replaceWith(a);if(llena(h))a.remove();h=nueva();return pon(fila,cont)}
+  const w=(fila.dataset.texto||fila.querySelector(".ds").textContent).match(/[^ ]{1,40} ?| /g);let lo=1,hi=w.length-1;
   while(lo<hi){const k=Math.ceil((lo+hi)/2),f=conTexto(fila,w.slice(0,k),cont);h.tb.append(f);const ok=!llena(h);f.remove();ok?lo=k:hi=k-1}
-  h.tb.append(conTexto(fila,w.slice(0,lo),cont));const resto=fila.cloneNode(true);resto.dataset.texto=w.slice(lo).join(" ");
+  h.tb.append(conTexto(fila,w.slice(0,lo),cont));const resto=fila.cloneNode(true);resto.dataset.texto=w.slice(lo).join("");
   h=nueva();pon(conTexto(resto,w.slice(lo),true),true)};
- h=nueva();
+ const RENGLON="tbody tr,div.kv,p,dd>div",sinVacios=s=>{
+  for(const x of s.querySelectorAll("table"))if(!x.querySelector("tbody tr")){const a=x.previousElementSibling;if(a&&a.matches("h4"))a.remove();x.remove()}
+  for(const x of s.querySelectorAll("dl"))if(![...x.querySelectorAll("dd")].some(d=>d.textContent.trim()))x.remove()};
+ const fluye=s=>{h.body.append(s);if(!llena(h))return;
+  const resto=s.cloneNode(true),u=[...s.querySelectorAll(RENGLON)],v=[...resto.querySelectorAll(RENGLON)],sola=h.body.children.length===1;
+  let k=u.length;while(k&&llena(h))u[--k].remove();
+  if(!k){s.remove();if(sola){h.body.append(resto);return}}
+  sinVacios(s);v.slice(0,k).forEach(x=>x.remove());sinVacios(resto);h=nueva(false);fluye(resto)};
+ h=nueva(false);for(const s of [...t("t-cabeza").children])fluye(s);
+ tabla(h);
  for(const f of [...document.querySelectorAll("#t-filas tr")].map(f=>f.cloneNode(true)))pon(f,false);
  const pie=()=>{h.body.append(t("t-pie"))};pie();
- if(llena(h)){h.body.lastElementChild.remove();
-  if(h.tb&&h.tb.rows.length>1){const f=h.tb.lastElementChild;f.remove();h=nueva();h.tb.append(f)}else h=nueva(false);pie()}
+ const quitaPie=()=>{h.body.lastElementChild.remove()};
+ if(llena(h)&&h.tb&&h.tb.rows.length>1){quitaPie();const f=h.tb.lastElementChild;f.remove();h=nueva();h.tb.append(f);pie()}
+ if(llena(h)){quitaPie();h=nueva(false);pie()}
+ if(llena(h)){const pagos=h.body.querySelector(".pagos");h.body.replaceChildren();pagos.classList.add("sec");fluye(pagos);
+  pie();h.body.querySelector(".bot .pagos").remove();
+  if(llena(h)){const p=h.body.lastElementChild;p.remove();h=nueva(false);h.body.append(p)}}
  const m=hojas.length;
- hojas.forEach((x,i)=>{x.p.querySelector(".pn").textContent="Página "+(i+1)+" de "+m;
+ if(!hojas.some(llena))hojas.forEach((x,i)=>{x.p.querySelector(".pn").textContent="Página "+(i+1)+" de "+m;
   x.p.querySelector(".sigue").textContent=i<m-1?"Continúa en la página "+(i+2):""});
 for(const id of ["t-cabeza","t-corta","t-tabla","t-filas","t-pie","t-hoja"])document.getElementById(id).remove();
 });
