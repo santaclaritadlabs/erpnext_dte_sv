@@ -415,3 +415,9 @@ def test_un_codigo_que_el_catalogo_no_tiene_se_muestra_como_codigo():
 		]["plazo"]
 		== "3 77"
 	)
+
+
+def test_la_ultima_hoja_dice_que_la_carta_esta_completa():
+	assert rg.carta_completa("Total a pagar\nPágina 3 de\n3", 3)
+	assert not rg.carta_completa("Página 2 de 3", 3)
+	assert not rg.carta_completa("Total a pagar", 1)

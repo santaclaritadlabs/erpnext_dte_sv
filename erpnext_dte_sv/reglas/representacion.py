@@ -707,6 +707,16 @@ def modelo_evento(archivo, nombres):
 	}
 
 
+INCOMPLETA = (
+	"El PDF salió incompleto: falta parte del detalle, el resumen o el código QR. No se guardó ni se envió"
+)
+
+
+def carta_completa(ultima_hoja, hojas):
+	"""ultima_hoja: su texto. El formato escribe «Página N de M» al final, cuando todo el documento cupo en sus hojas."""
+	return f"Página{hojas}de{hojas}" in "".join(ultima_hoja.split())
+
+
 def msg_rg_01(nombre, motivo):
 	return (
 		f"DTE-RG-01: No se pudo generar la representación gráfica del DTE {nombre}: {motivo[:300]}. El DTE sigue "

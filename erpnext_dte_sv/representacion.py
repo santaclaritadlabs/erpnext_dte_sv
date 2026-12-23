@@ -9,6 +9,7 @@ import os
 import frappe
 import jinja2
 from markupsafe import Markup
+from pypdf import PdfReader
 
 from erpnext_dte_sv import conservacion
 from erpnext_dte_sv.registro import INVALIDACION
@@ -175,7 +176,14 @@ def generar(nombre, ajustes=None, archivo=None):
 	c["leyenda"] = reglas.LEYENDA_PRUEBAS if c["prueba"] else None
 	ajustes = ajustes or ajustes_de(dte.as_dict())
 	color = frappe.db.get_value("Emisor DTE", dte.empresa, "color_rg")
-	return pdf(html(c, ajustes, dte.empresa, color), ajustes["tamano_rg"])
+	contenido = pdf(html(c, ajustes, dte.empresa, color), ajustes["tamano_rg"])
+	if (
+		ajustes["tamano_rg"] == "Carta" and "plantilla" not in c
+	):  # el ticket y el evento no se reparten en hojas
+		hojas = PdfReader(io.BytesIO(contenido)).pages
+		if not reglas.carta_completa(hojas[-1].extract_text(), len(hojas)):
+			frappe.throw(reglas.INCOMPLETA)
+	return contenido
 
 
 def pagina_de_prueba(pdv):
