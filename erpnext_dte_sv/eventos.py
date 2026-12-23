@@ -416,6 +416,13 @@ def _preparar(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
 
 
+def _poner_saldo(doc):
+	"""El saldo con lo pagado y los anticipos: la condición que se propone y la revisión de los pagos salen de él."""
+	if doc.get("is_paid") or doc.get("allocate_advances_automatically"):
+		# ERPNext pone el pago de la compra y los anticipos después de calcular el saldo.
+		doc.calculate_taxes_and_totals()
+
+
 def validar_documento(doc, method=None):
 	"""Al guardar: completa lo que falte con los valores propuestos y comprueba la coherencia."""
 	quitar_dte_copiado(doc)
@@ -442,8 +449,9 @@ def validar_documento(doc, method=None):
 		retencion.avisar_ambos(doc)
 	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
 		datos.aviso(lectura.aviso_de_renta(doc))
+	_poner_saldo(doc)
 	if sin_condicion:
-		# Por lo cobrado (ESP-007): sin saldo, contado; nada cobrado, crédito; en parte, otro.
+		# ESP-007: sin saldo, contado; nada cobrado o pagado, crédito; en parte, otro.
 		doc.dte_condicion_operacion = rd.condicion_propuesta(lectura.por_liquidar(doc), lectura.saldo(doc))
 
 	datos.error(fex.error_en_caja(doc.dte_tipo_dte, en_caja=datos.en_caja(doc)))

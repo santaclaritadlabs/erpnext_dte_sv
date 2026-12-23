@@ -57,6 +57,7 @@ def poner_filas(inv):
 		return
 	if repetidas:
 		datos.aviso(cre.FILA_REPETIDA)
+	pagada = _pagada_completa(inv)
 	for t in (*actuales, *repetidas):
 		inv.remove(t)
 	for rotulo, monto in montos.items():
@@ -72,7 +73,23 @@ def poner_filas(inv):
 				**({"category": "Total", "add_deduct_tax": "Deduct"} if es_compra else {}),
 			},
 		)
+	if pagada:  # ERPNext llenó «Monto pagado» con el total sin la retención: lo vuelve a llenar
+		inv.paid_amount = 0
 	inv.calculate_taxes_and_totals()
+	if pagada:
+		inv.calculate_paid_amount()
+		inv.calculate_taxes_and_totals()
+
+
+def _pagada_completa(inv):
+	return bool(
+		inv.get("is_paid")
+		and inv.cash_bank_account
+		and not inv.is_return
+		and lectura.D(inv.paid_amount)
+		and lectura.D(inv.paid_amount)
+		== lectura.D(inv.rounded_total or inv.grand_total) - lectura.D(inv.total_advance)
+	)
 
 
 def lleva_retencion(compra):

@@ -88,6 +88,16 @@ class PruebaNoInscritos(PruebaSujetoExcluido):
 
 
 class TestRetencionANoInscritos(PruebaNoInscritos):
+	def test_una_compra_pagada_sin_monto_paga_el_total_menos_la_retencion(self):
+		"""ERPNext llena «Monto pagado» con USD 500.00 antes de que el conector ponga la fila de USD 65.00."""
+		pi = self.validar(
+			self.compra(is_paid=1, mode_of_payment="Cash", cash_bank_account="Cash - _TC", paid_amount=0)
+		)
+		self.assertEqual(
+			(pi.dte_condicion_operacion, pi.paid_amount, pi.base_paid_amount, pi.outstanding_amount),
+			("1", 435, 435, 0),
+		)
+
 	def test_compra_con_los_dos_dte(self):
 		with mh() as simulador:
 			pi = self.validar(self.compra())
