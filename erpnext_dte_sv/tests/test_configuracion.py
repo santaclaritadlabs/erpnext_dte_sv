@@ -357,6 +357,9 @@ class TestAPI(PruebaDTE):
 		self.assertEqual(
 			(d.dte_distrito, d.dte_municipio, d.dte_departamento, d.state), (None, None, None, "Jutiapa")
 		)
+		otra = direccion()
+		otra.update({"country": "Guatemala"}).save()
+		self.assertFalse(otra.state)
 
 	def test_distrito_en_la_creacion_rapida(self):
 		"""ERPNext crea la dirección con el cliente o el proveedor; el distrito viaja en el mismo cuadro."""
