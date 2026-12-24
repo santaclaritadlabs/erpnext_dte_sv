@@ -133,7 +133,7 @@ RENTA_DEL_PROVEEDOR = [
 		"label": "Es de un paraíso fiscal",
 		"default": "0",
 		"depends_on": "eval:doc.__dte_ofrece_paraiso",
-		"description": "Se le retiene 25 % (Código Tributario, art. 158-A). Márquela también si se constituyó en un paraíso fiscal "
+		"description": "Al marcarla se le retiene 25 % (Código Tributario, art. 158-A). Márquela también si se constituyó en un paraíso fiscal "
 		"aunque su oficina esté en otro lugar, si tiene un régimen especial (un holding, un trust o una IBC) o si cobra a través de "
 		"alguien de un paraíso fiscal. Suele estar en el contrato o en los términos de servicio",
 	},
