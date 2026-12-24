@@ -274,6 +274,25 @@ class TestInvalidacion(PruebaFactura):
 			entrega.reenviar(codigo)
 		self.assertNotIn(numero_b, self.correo(codigo))
 
+	def test_el_json_alterado_de_una_invalidacion_no_se_entrega(self):
+		simulador = SimuladorMH()
+		with mh(simulador, sin_esperas=True):
+			si = self.sellada(simulador)
+			codigo = self.pedir(si)["evento"]
+			invalidacion_envio.transmitir(codigo)
+		archivo = f"{codigo}.json"
+		fila = frappe.db.get_value(
+			"DTE Archivo", {"parent": codigo, "nombre": archivo}, ["name", "archivo", "sha256"], as_dict=True
+		)
+		self.assertEqual(conservacion.hash_en_bitacora(codigo, archivo), fila.sha256)
+		self.assertTrue(conservacion.entregar(codigo, archivo))
+		# Aunque alguien cambie también el hash guardado junto al archivo.
+		with open(frappe.get_doc("File", {"file_url": fila.archivo}).get_full_path(), "wb") as f:
+			f.write(b"{}")
+		frappe.db.set_value("DTE Archivo", fila.name, "sha256", conservacion.sha256(b"{}"))
+		with self.assertRaisesRegex(frappe.ValidationError, "DTE-ARCH-03"):
+			conservacion.entregar(codigo, archivo)
+
 	def correo(self, codigo):
 		cola = frappe.get_doc("Email Queue", frappe.db.get_value("DTE", codigo, "correo_cola"))
 		return quopri.decodestring(cola.message.encode()).decode("utf-8", "replace")
