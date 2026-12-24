@@ -339,7 +339,8 @@ class TestReemplazo(PruebaConstancia):
 class TestEsperaDelSello(PruebaConstancia):
 	def setUp(self):
 		super().setUp()
-		self.pi = self.compra(self.proveedor(), ("Reparación", 2, 100)).insert().submit()
+		excluido = self.proveedor(dte_sujeto_excluido=1)
+		self.pi = self.compra(excluido, ("Reparación", 2, 100), bill_no=None).insert().submit()
 		self.c = self.constancia(self.pi)
 		self.c.db_set("estado", t.ESPERA_SELLO)
 

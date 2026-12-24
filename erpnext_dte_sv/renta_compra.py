@@ -3,11 +3,11 @@ conector pone antes de guardar; aquí también se revisa el resultado."""
 
 import frappe
 from frappe import _dict
-from frappe.utils import cint, escape_html, getdate
+from frappe.utils import cint, escape_html, get_link_to_form, getdate
 
 from erpnext_dte_sv import bitacora, datos, lectura, renta_configuracion
 from erpnext_dte_sv.lectura import D
-from erpnext_dte_sv.reglas import formatos, renta
+from erpnext_dte_sv.reglas import clientes, formatos, renta
 from erpnext_dte_sv.reglas import renta_compra as rc
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO
 
@@ -425,12 +425,23 @@ def revisar_datos(doc):
 		return
 	proveedor = frappe.get_cached_doc("Supplier", doc.get("supplier") or doc.party)
 	direccion = datos.direccion_principal(proveedor)
-	pais, domicilio = (
-		direccion and frappe.db.get_value("Address", direccion, ["country", "address_line1"])
-	) or ("", "")
-	tiene = zip(rc.DATOS_DE_LA_CONSTANCIA, (pais, proveedor.tax_id, domicilio), strict=True)
-	faltan = [dato for dato, valor in tiene if not valor]
-	datos.error(rc.error_datos_del_proveedor(escape_html(proveedor.supplier_name), faltan))
+	pais, domicilio, distrito = (
+		direccion and frappe.db.get_value("Address", direccion, ["country", "address_line1", "dte_distrito"])
+	) or (None, None, None)
+	tiene = {
+		"pais": pais,
+		"numero": proveedor.tax_id,
+		"domicilio": domicilio,
+		"distrito": distrito or not clientes.esta_en_el_salvador(pais),
+	}
+	ficha = get_link_to_form("Supplier", proveedor.name, rc.EN_EL_PROVEEDOR)
+	enlaces = {
+		rc.EN_EL_PROVEEDOR: ficha,
+		rc.EN_LA_DIRECCION: get_link_to_form("Address", direccion, rc.EN_LA_DIRECCION)
+		if direccion
+		else ficha,
+	}
+	datos.error(rc.error_datos_del_proveedor(escape_html(proveedor.supplier_name), tiene, enlaces))
 
 
 def aviso_al_validar(compra):

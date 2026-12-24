@@ -67,6 +67,28 @@ class TestProveedor(PruebaDTE):
 		self.assertTrue(s.supplier_primary_address)
 		self.assertEqual(self.casillas(s)[:2], (0, 0))
 
+	def test_el_numero_de_otro_pais_no_se_revisa_como_nit(self):
+		s = proveedor(supplier_type="Company", address_line1="Calle 10", city="Medellín", country="Colombia")
+		s.insert()
+		otro = proveedor(supplier_name="Otro", supplier_type="Company").insert()
+		self.assertEqual(otro.get(DOCUMENTO), "36")
+		direccion_del_proveedor(otro, "Colombia")
+		c = frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": "Otro",
+				"customer_type": "Company",
+				"address_line1": "Calle 10",
+				"city": "Medellín",
+				"country": "Colombia",
+			}
+		).insert()
+		for doc in (s, otro, c):
+			doc.reload()
+			self.assertFalse(doc.get(DOCUMENTO), doc.doctype)
+			doc.tax_id = "900.123.456-7"
+			doc.save()
+
 	def test_sin_domicilio_no_hay_sujeto_excluido(self):
 		s = proveedor(**{DOMICILIADO: 0, EXCLUIDO: 1, DOCUMENTO: "03"}).insert()
 		self.assertEqual(self.casillas(s), (0, 0, "03"))

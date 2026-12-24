@@ -18,7 +18,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-005</p>
 <h1>App y configuración del emisor</h1>
-<p class="nota"><strong>Versión 1.1, aprobada.</strong> Es la primera parte del conector que se construye. Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio. <em>La versión 1.1 quita la columna «Se emite desde» de los tipos de DTE del emisor: el documento de ERPNext de cada tipo lo fija el conector, y cada punto de venta puede limitar qué tipos emite.</em></p>
+<p class="nota"><strong>Versión 1.2, del 24 de diciembre de 2026.</strong> Es la primera parte del conector que se construye. Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio. <em>La versión 1.1 quita la columna «Se emite desde» de los tipos de DTE del emisor: el documento de ERPNext de cada tipo lo fija el conector, y cada punto de venta puede limitar qué tipos emite. La versión 1.2 pone el distrito junto a la ciudad en las direcciones de El Salvador, y el municipio y el departamento salen de él.</em></p>
 
 <p class="lead">Esta parte deja la app instalada en ERPNext y lista para configurar: los catálogos del MH cargados, la configuración de cada emisor (ambiente, credenciales, tipos de DTE, establecimientos y puntos de venta), el correlativo del número de control y los campos que la app agrega a ERPNext. Todavía no firma ni transmite nada. Al terminarla, el técnico configura un emisor completo desde los formularios. Los valores de los catálogos del MH los elige de listas; los únicos códigos que escribe son los que el MH le asignó a sus establecimientos y puntos de venta.</p>
 
@@ -280,15 +280,16 @@ td small,th small{color:var(--sc-muted,inherit)}
 </table>
 
 <h3>Dirección (Address)</h3>
-<p>Los tres campos se muestran solo cuando el país de la dirección es El Salvador. El complemento son las líneas de dirección y la ciudad que ERPNext ya trae.</p>
+<p>Los tres campos se muestran solo cuando el país de la dirección es El Salvador, entre los de ERPNext y en este orden: distrito, ciudad, municipio y departamento. Reemplazan a «County» y «State», que en las demás direcciones se ven como siempre. El complemento son las líneas de dirección y la ciudad.</p>
 <table>
 <thead><tr><th>Campo</th><th>Configuración</th><th>Quién y cuándo</th><th>Término y ayuda</th><th>Confusión y validación</th></tr></thead>
 <tbody>
-<tr><td class="c">Departamento</td><td>Lista del catálogo, solo el nombre.</td><td>Quien crea la dirección, una vez.</td><td>Conocido.</td><td>Al cambiarlo se vacían municipio y distrito si ya no corresponden.</td></tr>
-<tr><td class="c">Municipio</td><td>Lista filtrada por el departamento elegido.</td><td>Quien crea la dirección.</td><td>Ayuda: «Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro.» El catálogo tiene 45 valores porque incluye «00 · Otro (para extranjeros)», igual que el de departamentos (15 valores para 14 departamentos); ese valor no se ofrece en direcciones de El Salvador.</td><td>Es el término que más confunde desde la reforma de 2024: muchas personas llaman municipio a lo que hoy es distrito. Por eso el distrito completa el municipio.</td></tr>
-<tr><td class="c">Distrito</td><td>Lista filtrada por el municipio, si está elegido; si no, busca en todos y muestra «Apaneca, Ahuachapán Centro». Al elegirlo se completan el municipio y el departamento.</td><td>Quien crea la dirección.</td><td>Ayuda: «El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca.»</td><td>La combinación se valida al guardar: «El distrito Apaneca pertenece al municipio Ahuachapán Centro. Cambia el municipio o el distrito.»</td></tr>
+<tr><td class="c">Distrito</td><td>Lista que busca por nombre en todo el país y muestra a qué municipio pertenece cada uno. Está justo antes de la ciudad.</td><td>Quien crea la dirección, también en la creación rápida de una dirección, un cliente o un proveedor.</td><td>Un ejemplo dentro del campo vacío: «Ej.: Apaneca».</td><td>Es el único que se elige. Obligatorio en el formulario de una dirección nueva de El Salvador. Una dirección que ya existía sin distrito se puede guardar; el distrito se pide al usarla en un documento que lo necesita (DTE-FSE-01, DTE-CRE-02, DTE-CCF-01, DTE-RENTA-01).</td></tr>
+<tr><td class="c">Municipio</td><td>Solo lectura: sale del distrito.</td><td>Nadie lo llena.</td><td>Uno de los 44 vigentes desde 2024.</td><td>Muchas personas llaman municipio a lo que hoy es distrito; por eso no se pregunta.</td></tr>
+<tr><td class="c">Departamento</td><td>Solo lectura: sale del distrito. Su nombre se copia en «State» de ERPNext para que salga en los demás documentos.</td><td>Nadie lo llena.</td><td>Conocido.</td><td>Sin confusión posible.</td></tr>
 </tbody>
 </table>
+<p>Al elegir el distrito, la ciudad se llena con su nombre si está vacía. Si el país cambia a otro, el conector borra los tres datos.</p>
 
 <h3>Artículo (Item)</h3>
 <table>

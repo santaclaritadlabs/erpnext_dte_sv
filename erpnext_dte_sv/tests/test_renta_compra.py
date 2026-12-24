@@ -4,7 +4,7 @@ import json
 
 import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
-from frappe.utils import add_days, add_months, getdate, today
+from frappe.utils import add_days, add_months, get_url_to_form, getdate, today
 
 from erpnext_dte_sv import bitacora, constancia_renta, emision, renta_compra, retencion
 from erpnext_dte_sv.eventos import valores_propuestos
@@ -184,6 +184,61 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		pi = self.compra(s, ("Reparación", 1, 100)).insert()
 		self.assertError("DTE-RENTA-01", pi.submit)
 		self.compra(s, ("_Test Item", 1, 100)).insert().submit()
+
+	def test_la_constancia_pide_el_distrito_solo_en_el_salvador(self):
+		s = self.proveedor()
+		direccion = s.supplier_primary_address
+		frappe.db.set_value("Address", direccion, "dte_distrito", None)
+		pi = self.compra(s, ("Reparación", 1, 100)).insert()
+		with self.assertRaises(frappe.ValidationError) as cm:
+			pi.submit()
+		self.assertIn("falta el distrito de su dirección. Llénalo en la dirección", mensaje(cm))
+		self.assertIn(f'href="{get_url_to_form("Address", direccion)}"', str(cm.exception))
+		# La misma dirección se puede guardar sin él, por otro motivo.
+		frappe.get_doc("Address", direccion).update({"phone": "2222-0000"}).save()
+		frappe.get_doc("Address", direccion).update({"dte_distrito": "01-14-02"}).save()
+		pi.reload()
+		pi.submit()
+		self.compra(self.proveedor("Irlandesa", "Ireland"), ("Reparación", 1, 100)).insert().submit()
+
+	def test_numero_del_documento_del_proveedor(self):
+		"""Se pide al validar, con renta o sin ella y también a un proveedor del exterior; nunca al guardar el borrador."""
+		articulo = ("_Test Item", 1, 100)
+		juan, irlandesa = self.proveedor(), self.proveedor("Irlandesa", "Ireland", empresa=True)
+		for s in (juan, irlandesa):
+			pi = self.compra(s, articulo, bill_no=" ").insert()
+			self.assertError("DTE-COMPRA-01", pi.submit)
+			self.assertTrue(self.pide_numero(pi))
+		hecha = self.compra(juan, articulo).insert().submit()
+		devolucion = make_debit_note(hecha.name)
+		devolucion.bill_no = None
+		excluido = self.proveedor("Vendedor de café", dte_sujeto_excluido=1)
+		sucursal = self.proveedor("Sucursal")
+		frappe.db.set_value(
+			"Supplier", sucursal.name, {"is_internal_supplier": 1, "represents_company": EMPRESA}
+		)
+		frappe.clear_document_cache("Supplier", sucursal.name)
+		saldo = self.compra(
+			juan,
+			{"item_name": "Saldo", "qty": 1, "rate": 5, "uom": "Nos"},
+			bill_no=None,
+			is_opening="Yes",
+		)
+		for pi in (saldo, self.compra(sucursal, articulo, bill_no=None)):
+			self.assertFalse(self.pide_numero(pi))
+		for pi in (devolucion, self.compra(excluido, articulo, bill_no=None)):
+			self.assertFalse(self.pide_numero(pi))
+			pi.insert().submit()
+		frappe.db.set_value("Emisor DTE", EMPRESA, "activo", 0)
+		pi = self.compra(juan, articulo, bill_no=None)
+		self.assertFalse(self.pide_numero(pi))
+		pi.insert().submit()
+
+	def pide_numero(self, pi):
+		campos = ("company", "supplier", "is_return", "return_against", "is_opening")
+		return valores_propuestos(
+			COMPRA, documento=json.dumps(pi.as_dict(), default=str), **{c: pi.get(c) for c in campos}
+		)["pide_numero"]
 
 	def test_empresa_que_no_calcula(self):
 		"""El artículo y el proveedor son de todas las empresas: en la otra, la compra se guarda sin renta."""

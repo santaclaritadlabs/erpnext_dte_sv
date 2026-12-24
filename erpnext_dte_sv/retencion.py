@@ -146,6 +146,20 @@ def pide_documento(compra):
 	return bool(proveedor) and compras.codigo_de_retencion(compra, proveedor) == cre.UNO
 
 
+def pide_numero(compra):
+	"""Si la compra no se valida sin el número del documento del proveedor. No lo da un sujeto excluido, porque el documento lo emite la
+	empresa, ni una compra a otra sucursal de la misma empresa."""
+	proveedor = datos.contraparte(compra)
+	return (
+		bool(proveedor)
+		and datos.emisor_activo(compra.company)
+		and not compra.get("is_return")
+		and not datos.es_saldo_inicial(compra)
+		and not proveedor.dte_sujeto_excluido
+		and not (proveedor.is_internal_supplier and proveedor.represents_company == compra.company)
+	)
+
+
 def aviso_por_opcion(compra):
 	"""Lo que confirma quien registra una compra a una persona inscrita por opción, o None."""
 	if compra.get("is_return") or not compras.retenido(compra):
