@@ -184,7 +184,8 @@ NO_SE_RESTA = "No se resta: se pide por escrito con la declaración modificatori
 def fila_del_f14(grupo, tipo):
 	"""El número de la fila, o None si la tabla no prevé esa retención. El grupo de un convenio cuenta como no domiciliado: cambia la
 	tasa, no la fila."""
-	grupo = grupo if grupo in GRUPOS or not (grupo or "").startswith(nombre_del_grupo("")) else NO_DOMICILIADO
+	if grupo and grupo.startswith(nombre_del_grupo("")):
+		grupo = NO_DOMICILIADO
 	return next((f.numero for f in F14 if tipo in f.de.get(grupo, ())), None)
 
 
