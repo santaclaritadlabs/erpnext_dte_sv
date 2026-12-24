@@ -4,14 +4,20 @@ import datetime
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import renta
-from erpnext_dte_sv.reglas.documento import DOS, datos_que_faltan, miles, r
+from erpnext_dte_sv.reglas.documento import DOS, faltan_del_proveedor, miles, r
 
 AQUI, DESDE_EL_EXTERIOR = "En El Salvador", "Desde el exterior"
 LUGARES = (AQUI, DESDE_EL_EXTERIOR)
 ASUMIDA = "Renta asumida por la empresa"
 QUITADA = "Sin retención: se quitó en esta compra"
 RENTA_04 = "DTE-RENTA-04"
-DATOS_DE_LA_CONSTANCIA = ("país", "número de identificación", "domicilio")
+EN_EL_PROVEEDOR, EN_LA_DIRECCION = "el proveedor", "la dirección del proveedor"
+DATOS_DE_LA_CONSTANCIA = (
+	("pais", "su país", EN_LA_DIRECCION),
+	("numero", "su número de identificación", EN_EL_PROVEEDOR),
+	("domicilio", "su domicilio", EN_LA_DIRECCION),
+	("distrito", "el distrito de su dirección", EN_LA_DIRECCION),
+)
 
 CATEGORIAS = {renta.nombre_de_la_categoria(tipo): tipo for tipo in renta.TASAS}
 
@@ -146,14 +152,14 @@ def error_anticipo_usado(compras):
 	)
 
 
-def error_datos_del_proveedor(proveedor, faltan):
-	"""DTE-RENTA-01, o None. faltan: los de DATOS_DE_LA_CONSTANCIA."""
-	if not faltan:
-		return None
-	falta, llenar = datos_que_faltan([f"su {dato}" for dato in faltan])
-	return (
-		f"DTE-RENTA-01: Este documento lleva retención de renta, y a {proveedor} le {falta}. El Código Tributario (art. 145) lo pide en la "
-		f"constancia de retención. {llenar} en el proveedor o en su dirección."
+def error_datos_del_proveedor(proveedor, datos, enlaces):
+	"""DTE-RENTA-01, o None. datos: {campo de DATOS_DE_LA_CONSTANCIA: su valor}; enlaces: {dónde se llena: su enlace}."""
+	faltan = faltan_del_proveedor(
+		datos, [(campo, nombre, enlaces[donde]) for campo, nombre, donde in DATOS_DE_LA_CONSTANCIA]
+	)
+	return faltan and (
+		f"DTE-RENTA-01: Este documento lleva retención de renta, y la constancia (Código Tributario, art. 145) lleva los datos de "
+		f"{proveedor}: {faltan}"
 	)
 
 

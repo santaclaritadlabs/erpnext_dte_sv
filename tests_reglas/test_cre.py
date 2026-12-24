@@ -308,6 +308,16 @@ def test_avisos():
 	assert cre.aviso_del_total(FACTURA, D(1)).endswith("de su factura.")
 
 
+def test_falta_el_numero_del_documento_del_proveedor():
+	for escrito in ("15", "S/N", UUID.lower()):
+		assert cre.error_sin_numero(escrito, "Factura de proveedor No.") is None
+	for vacio in (None, "", "  "):
+		assert cre.error_sin_numero(vacio, "Factura de proveedor No.") == (
+			"DTE-COMPRA-01: Falta el número de la factura o del crédito fiscal que dio el proveedor. Escríbelo en «Factura de proveedor "
+			"No.». Si su documento no trae número, escribe S/N."
+		)
+
+
 def test_tipos_de_la_compra():
 	def tipos(domiciliado, sujeto_excluido, con_retencion):
 		return proveedores.tipos_de_la_compra(

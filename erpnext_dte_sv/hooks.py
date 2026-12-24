@@ -1,3 +1,6 @@
+from pathlib import Path
+from zlib import crc32
+
 from erpnext_dte_sv.reglas import configuracion
 from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 
@@ -15,6 +18,11 @@ required_apps = ["erpnext"]
 after_install = "erpnext_dte_sv.install.after_install"
 after_migrate = "erpnext_dte_sv.install.after_migrate"
 before_uninstall = "erpnext_dte_sv.install.before_uninstall"
+
+# La creación rápida de una dirección, un cliente o un proveedor se abre desde cualquier pantalla. El número cambia con el contenido, para
+# que el navegador no use una copia vieja.
+_DISTRITO = Path(__file__).parent / "public" / "js" / "distrito.js"
+app_include_js = f"/assets/erpnext_dte_sv/js/distrito.js?v={crc32(_DISTRITO.read_bytes())}"
 
 doctype_js = {
 	**{
@@ -66,7 +74,10 @@ doc_events = {
 		"before_rename": "erpnext_dte_sv.eventos.antes_de_renombrar_empresa",
 		"after_rename": "erpnext_dte_sv.eventos.al_renombrar_empresa",
 	},
-	"Customer": {"validate": "erpnext_dte_sv.personas.validar_cliente"},
+	"Customer": {
+		"validate": "erpnext_dte_sv.personas.validar_cliente",
+		"on_update": "erpnext_dte_sv.personas.al_guardar_cliente",
+	},
 	"Supplier": {
 		"validate": "erpnext_dte_sv.personas.validar_proveedor",
 		"on_update": "erpnext_dte_sv.personas.al_guardar_proveedor",
@@ -125,6 +136,7 @@ doc_events = {
 extend_doctype_class = {
 	"POS Closing Entry": ["erpnext_dte_sv.caja.CierreDeCaja"],
 	"POS Invoice": ["erpnext_dte_sv.reemplazo.FacturaDePuntoDeVenta"],
+	"Purchase Invoice": ["erpnext_dte_sv.retencion.Compra"],
 	"Serial and Batch Bundle": ["erpnext_dte_sv.reemplazo.PaqueteDeLotesYSeries"],
 }
 
