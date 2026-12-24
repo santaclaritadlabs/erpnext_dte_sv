@@ -47,12 +47,12 @@ class TestInformeDeRenta(PruebaCompraConRenta):
 		f = next(f for f in filas if f["proveedor"] == maple.name)
 		self.assertEqual(
 			(f["base"], f["tasa"], f["renta"], f["grupo"], f["pais"], f["donde"], f["articulo"]),
-			(1000, 20, 200, "No domiciliado", "Canadá", "70", "CT, art. 158"),
+			(1000, 20, 200, "No domiciliado", "Canadá", "71", "CT, art. 158"),
 		)
 		self.assertTrue(f["constancia"].startswith("RENTA-2027-"))
-		self.assertEqual(self.resumen(1), [("31", 2, 600, 60), ("70", 1, 1000, 200)])
+		self.assertEqual(self.resumen(1), [("31", 2, 600, 60), ("71", 1, 1000, 200)])
 		self.assertEqual(self.resumen(2), [])
-		self.assertEqual(self.resumen(0), [("31", 2, 600, 60), ("70", 1, 1000, 200)])
+		self.assertEqual(self.resumen(0), [("31", 2, 600, 60), ("71", 1, 1000, 200)])
 
 	def test_anticipo_y_factura_en_meses_distintos(self):
 		juan = self.proveedor()
@@ -150,4 +150,4 @@ class TestInformeDeRenta(PruebaCompraConRenta):
 
 	def test_formato_del_mh(self):
 		filas = dict(dict(impresion.valores(EMPRESA))["Retención de renta"])
-		self.assertIn("casillas 60, 106, 152", filas["Fila 31 del F14, versión 17"])
+		self.assertIn("casillas 60, 106, 152", filas["Fila 31 del F14, versión 18"])
