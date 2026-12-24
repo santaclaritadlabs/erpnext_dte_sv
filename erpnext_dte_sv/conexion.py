@@ -38,7 +38,7 @@ DT = "Emisor DTE"
 AGENTE = f"erpnext_dte_sv/{__version__}"
 ESPERA_MH = 30  # segundos
 DOCUMENTO_DE_PRUEBA = b'{"prueba":"erpnext_dte_sv"}'
-ESTADO_SIN_PROBAR = "Sin probar"
+ESTADO_SIN_PROBAR = auth.SIN_PROBAR
 
 
 class ErrorDTE(frappe.ValidationError):
@@ -269,7 +269,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 		vence = auth.vencimiento(token, int(time.time()))
 		local = datetime.datetime.fromtimestamp(vence, ZoneInfo(get_system_timezone())).replace(tzinfo=None)
 		guardar(doc.name, f"token_{a}", token, llave)
-		estado = f"Conectado: token vigente hasta {format_datetime(local, 'dd/MM/yyyy HH:mm')}"
+		estado = f"{auth.CONECTADO}: token vigente hasta {format_datetime(local, 'dd/MM/yyyy HH:mm')}"
 		frappe.db.set_value(
 			DT,
 			doc.name,

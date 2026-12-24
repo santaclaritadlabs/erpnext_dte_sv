@@ -33,7 +33,7 @@ erpnext_dte_sv.constancia_del_documento = async function (frm) {
 	const documento = frm.docname;
 	const c = await frappe.xcall("erpnext_dte_sv.constancia_renta.del_documento", { doctype: frm.doctype, name: documento });
 	if (!c || frm.docname !== documento) return;
-	const colores = { "Enviada": "green", "Impresa": "green", "Anulada": "red", "Error al enviar": "red" };
+	const colores = { "Enviada": "green", "Impresa": "green", "Anulada": "gray", "Error al enviar": "red" };
 	frm.set_intro(__("Constancia {0}: {1}", [c.nombre, c.estado.toLowerCase()]), colores[c.estado] || "orange");
 	erpnext_dte_sv.botones_de_la_constancia(frm, c, __("Constancia de renta"));
 };

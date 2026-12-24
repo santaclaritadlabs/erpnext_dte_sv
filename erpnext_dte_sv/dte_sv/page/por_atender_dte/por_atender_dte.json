@@ -1,0 +1,26 @@
+{
+ "content": null,
+ "creation": "2026-12-24 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "por-atender-dte",
+ "owner": "Administrator",
+ "page_name": "por-atender-dte",
+ "roles": [
+  {
+   "role": "Administrador DTE"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Por atender"
+}

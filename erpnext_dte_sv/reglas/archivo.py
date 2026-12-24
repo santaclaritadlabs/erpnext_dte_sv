@@ -29,6 +29,14 @@ ERRORES_S3 = {
 }
 
 
+def descargables(nombre, archivos):
+	"""Lo que la lista de DTE ofrece de un registro, «JSON, PDF»: el Archivo DTE o, si no tiene sello, el documento firmado
+	(JWS), y el PDF. archivos: los nombres de los que tiene guardados; los reemplazados llevan otro nombre."""
+	firmado = next((tipo for tipo in ("JSON", "JWS") if f"{nombre}.{tipo.lower()}" in archivos), None)
+	pdf = "PDF" if f"{nombre}.pdf" in archivos else None
+	return ", ".join(tipo for tipo in (firmado, pdf) if tipo)
+
+
 def ruta(nit, ambiente, fecha, nombre):
 	"""<NIT>/<ambiente>/<aaaa>/<mm>/<archivo>, por el período de la fecha de emisión (NCT 12.1)."""
 	return f"{nit}/{ambiente}/{fecha:%Y}/{fecha:%m}/{nombre}"

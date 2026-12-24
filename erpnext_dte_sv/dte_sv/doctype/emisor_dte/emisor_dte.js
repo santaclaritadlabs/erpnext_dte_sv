@@ -4,9 +4,9 @@ const ESTADO = { "Pruebas": "estado_pruebas", "Producción": "estado_produccion"
 
 // Junto a un estado rojo, qué hacer en una frase.
 const QUE_HACER = [
-	["Credenciales rechazadas", "Escribe la contraseña de la API correcta de este ambiente, guarda y pulsa Probar conexión."],
+	["Credenciales rechazadas", "Cambia la contraseña de la API: la conexión se prueba sola."],
 	["Sin respuesta", "Suele ser temporal. Si sigue, revisa la conexión a internet del servidor y pulsa Probar conexión."],
-	["Certificado vencido", "Genera un certificado nuevo en el portal del MH y cárgalo aquí."],
+	["Certificado vencido", "Genera un certificado nuevo en el portal del MH y pulsa Reemplazar certificado."],
 	["Petición rechazada", "Es un error del conector: avisa a quien lo mantiene."],
 	["Riesgo sin aceptar", "El técnico (System Manager) marca «Acepto este riesgo» o elige otra protección."],
 	["Llave externa", "El técnico revisa la llave en el servidor o en el servicio de llaves y pulsa Probar conexión."],
@@ -71,11 +71,6 @@ frappe.ui.form.on("Emisor DTE", {
 		frm.__antes = { ambiente: frm.doc.ambiente, activo: frm.doc.activo };
 		["Pruebas", "Producción"].forEach((ambiente) => {
 			const s = SUFIJO[ambiente];
-			frm.set_df_property(
-				"certificado_archivo" + s,
-				"label",
-				frm.doc["certificado_cargado" + s] ? "Reemplazar certificado" : "Certificado de firma"
-			);
 			const seccion = ambiente === "Pruebas" ? "seccion_pruebas" : "seccion_produccion";
 			const etiqueta = `Credenciales de ${ambiente.toLowerCase()}`;
 			frm.set_df_property(seccion, "label", frm.doc.ambiente === ambiente ? `${etiqueta} · En uso` : etiqueta);
@@ -94,26 +89,7 @@ frappe.ui.form.on("Emisor DTE", {
 		if (aviso) frm.dashboard.set_headline_alert(frappe.utils.escape_html(aviso), "orange");
 		if (frm.is_new()) return;
 
-		if (frappe.user.has_role(["System Manager", "Administrador DTE"])) {
-			frm.add_custom_button("Probar conexión", () => {
-				frappe.prompt(
-					{
-						fieldname: "ambiente",
-						fieldtype: "Select",
-						label: "Ambiente que se prueba",
-						options: "Pruebas\nProducción",
-						default: frm.doc.ambiente,
-						description: "Puedes probar las credenciales de producción antes de cambiar el Ambiente.",
-					},
-					(v) => {
-						frappe.xcall(`${CONEXION}.probar_conexion`, { empresa: frm.doc.name, ambiente: v.ambiente });
-						frappe.show_alert({ message: "Probando…", indicator: "blue" });
-					},
-					"Probar conexión con el MH",
-					"Probar"
-				);
-			});
-		}
+		botones_de_credenciales(frm);
 		const hay_credenciales = frm.doc.certificado_cargado || frm.doc.certificado_cargado_produccion ||
 			frm.doc.contrasena_api || frm.doc.contrasena_api_produccion;
 		if (!frm.is_new() && hay_credenciales && frappe.user.has_role("System Manager")) {
@@ -141,6 +117,9 @@ frappe.ui.form.on("Emisor DTE", {
 			});
 		}
 	},
+	// Los botones de «Estado del conector» llegan aquí.
+	cambiar_api: (frm) => cambiar_credencial(frm, "cambiar_api", frm.doc.ambiente),
+	reemplazar_certificado: (frm) => cambiar_credencial(frm, "reemplazar_certificado", frm.doc.ambiente),
 	verificar_dia(frm) {
 		if (!frm.doc.verificar_dia || frm.is_new()) return;
 		frappe.xcall("erpnext_dte_sv.bitacora.hash_del_dia", { empresa: frm.doc.name, dia: frm.doc.verificar_dia })
@@ -177,6 +156,84 @@ frappe.ui.form.on("Emisor DTE", {
 		});
 	},
 });
+
+const CAMPOS_QUE_CAMBIAN = {
+	cambiar_api: {
+		titulo: "Cambiar contraseña de la API",
+		junto_a: "contrasena_api",
+		pide: [["contrasena_api", "Password", "Contraseña nueva de la API"]],
+	},
+	cambiar_llave: {
+		titulo: "Cambiar contraseña de la llave",
+		junto_a: "contrasena_llave",
+		pide: [["contrasena_llave", "Password", "Contraseña nueva de la llave"]],
+	},
+	reemplazar_certificado: {
+		titulo: "Reemplazar certificado",
+		junto_a: "certificado_cargado",
+		pide: [["certificado_archivo", "Attach", "Certificado (.crt)"], ["contrasena_llave", "Password", "Contraseña de su llave"]],
+	},
+};
+
+// Una credencial guardada se cambia con su botón; la que falta se escribe en su campo.
+function botones_de_credenciales(frm) {
+	frm.$wrapper.find(".dte-credencial").remove();
+	const boton = (campo, texto, accion) =>
+		$(`<button type="button" class="btn btn-default btn-xs mb-3 dte-credencial">${texto}</button>`)
+			.on("click", accion)
+			.appendTo(frm.fields_dict[campo].$wrapper);
+	Object.entries(SUFIJO).forEach(([ambiente, s]) => {
+		const cargado = !!frm.doc["certificado_cargado" + s];
+		frm.set_df_property("contrasena_api" + s, "read_only", frm.doc["contrasena_api" + s] ? 1 : 0);
+		frm.set_df_property("contrasena_llave" + s, "read_only", cargado ? 1 : 0);
+		frm.toggle_display("certificado_archivo" + s, !cargado);
+		if (!frm.perm[0].write) return;
+		Object.entries(CAMPOS_QUE_CAMBIAN).forEach(([accion, { titulo, junto_a }]) => {
+			if (accion === "cambiar_api" ? frm.doc["contrasena_api" + s] : cargado) {
+				boton(junto_a + s, titulo, () => cambiar_credencial(frm, accion, ambiente));
+			}
+		});
+		if (cargado || frm.doc["contrasena_api" + s]) boton(ESTADO[ambiente], "Probar conexión", () => probar_conexion(frm, ambiente));
+	});
+}
+
+function probar_conexion(frm, ambiente) {
+	frappe.xcall(`${CONEXION}.probar_conexion`, { empresa: frm.doc.name, ambiente });
+	frappe.show_alert({ message: "Probando…", indicator: "blue" });
+}
+
+// Guarda por el mismo camino que el formulario: las mismas validaciones, cifrado y permisos.
+function cambiar_credencial(frm, accion, ambiente) {
+	if (frm.is_dirty()) {
+		frappe.show_alert({ message: "Guarda primero los otros cambios.", indicator: "orange" });
+		return;
+	}
+	const { titulo, pide } = CAMPOS_QUE_CAMBIAN[accion];
+	const d = new frappe.ui.Dialog({
+		title: `${titulo} · ${ambiente}`,
+		fields: pide.map(([fieldname, fieldtype, label]) => ({ fieldname, fieldtype, label, reqd: 1, no_strength_indicator: 1,
+			// La contraseña que el navegador recuerda es la de ERPNext, no la del MH.
+			autocomplete: "new-password" })),
+		primary_action_label: "Guardar",
+		primary_action(valores) {
+			d.disable_primary_action();
+			Object.entries(valores).forEach(([campo, valor]) => {
+				frm.doc[campo + SUFIJO[ambiente]] = valor;
+			});
+			frm.dirty();
+			frm.save()
+				.then(() => {
+					d.hide();
+					if (accion === "cambiar_api") probar_conexion(frm, ambiente);
+				})
+				.catch(() => {
+					d.enable_primary_action();
+					frm.reload_doc();
+				});
+		},
+	});
+	d.show();
+}
 
 // Parte (c): copia externa y bitácora.
 function dte_parte_c(frm) {

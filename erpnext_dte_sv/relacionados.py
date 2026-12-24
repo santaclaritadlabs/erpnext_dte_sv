@@ -116,9 +116,9 @@ def avisar_sin_factura():
 			_avisar_del_mes(empresa, mes, lista)
 
 
-def _avisar_del_mes(empresa, mes, lista):
-	por_persona = {}
-	for e in frappe.get_all(
+def sin_facturar(empresa, **filtros):
+	"""Las entregas con nota de remisión sellada que no están facturadas por completo."""
+	return frappe.get_all(
 		ENTREGA,
 		filters={
 			"company": empresa,
@@ -126,11 +126,16 @@ def _avisar_del_mes(empresa, mes, lista):
 			"status": ["in", ("To Bill", "Partially Billed")],
 			"dte_estado": PROCESADO,
 			"dte_titulo_bienes": nre.PROPIEDAD,  # lo que se entrega por otra razón no se factura
-			"posting_date": ["between", (mes.replace(day=1), mes)],
+			**filtros,
 		},
-		fields=["name", "dte.validado_por"],
+		fields=["name", "customer_name", "posting_date", "dte.validado_por", "dte.fecha_emision"],
 		order_by="name",
-	):
+	)
+
+
+def _avisar_del_mes(empresa, mes, lista):
+	por_persona = {}
+	for e in sin_facturar(empresa, posting_date=["between", (mes.replace(day=1), mes)]):
 		por_persona.setdefault(e.validado_por, []).append(e.name)
 	for persona, entregas in por_persona.items():
 		datos.avisar(

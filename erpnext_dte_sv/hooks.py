@@ -141,7 +141,10 @@ pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
 # La liquidación a mandantes y la donación están en el menú solo si alguna empresa emite su comprobante.
 extend_bootinfo = ["erpnext_dte_sv.eventos.menu"]
 
-page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
+page_js = {
+	"point-of-sale": "public/js/punto_de_venta.js",
+	**dict.fromkeys(("inicio-dte", "por-atender-dte"), "public/js/asuntos.js"),
+}
 
 before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
 

@@ -96,7 +96,7 @@ flowchart TB
 <li><strong>Ninguna pantalla necesita una explicación.</strong> Si una parte pide un párrafo para entenderse, se rediseña con un patrón que la persona ya conoce. Un problema se dice en una línea y el botón de al lado nombra la acción: «DTE rechazado: número de documento no válido» y «Corregir cliente» (D7).</li>
 <li><strong>Empresa.</strong> Cada pantalla es de una empresa. Si solo hay un Emisor DTE, ya viene elegido. Los permisos de usuario de ERPNext se respetan: quien solo tiene acceso a la empresa A no ve la B.</li>
 <li><strong>Período.</strong> Un mes (por omisión, el actual) o un rango de fechas de 12 meses como máximo (DTE-PANEL-02).</li>
-<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. El filtro solo se muestra si la empresa tiene DTE en los dos ambientes. Los montos y las cantidades de Pruebas y de Producción nunca se suman, y un reporte nunca mezcla sus filas. En las dos listas de Frappe la persona puede quitar el filtro; si lo quita y hay de los dos ambientes, la columna «Ambiente» aparece y dice cuál es cada uno. Con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
+<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. En los reportes, el filtro solo se muestra si la empresa tiene DTE en los dos ambientes. Los montos y las cantidades de Pruebas y de Producción nunca se suman, y un reporte nunca mezcla sus filas. En las dos listas de Frappe la persona puede quitar el filtro; si lo quita, aparece la columna «Ambiente», que dice el de cada fila. Con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
 <li><strong>Filtros que ofrecen solo lo que existe.</strong> «Tipo de DTE» muestra los tipos que la empresa emite o emitió; «Establecimiento» aparece solo si hay más de uno. Los códigos del MH se muestran con su nombre: «03 · Comprobante de crédito fiscal».</li>
 <li><strong>Hora de El Salvador</strong> en todas las fechas.</li>
 <li><strong>Colores de ERPNext.</strong> La sección no tiene colores propios (ver <a href="#colores">Colores</a>).</li>
@@ -127,15 +127,15 @@ flowchart TB
 <p>Dos cosas quedan fuera de la regla. Los PDF que recibe el cliente llevan el color que cada empresa elige en su Emisor DTE (ESP-007). Lo que se imprime en papel usa negro sobre blanco.</p>
 
 <h2 id="espacio">1. Barra lateral e Inicio</h2>
-<p>La sección «Administración DTE» aparece en ERPNext solo para el Administrador DTE y el System Manager.</p>
+<p>La sección «Administración DTE» aparece completa en ERPNext para el Administrador DTE y el System Manager. Las demás personas ven en ella solo los reportes que su rol puede abrir; quien no puede abrir ninguno no ve la sección. Ejemplo: quien solo lleva cuentas (Accounts User) ve los dos reportes de renta retenida y nada más.</p>
 <h3 id="barra">Barra lateral</h3>
-<p>Es la barra propia de Frappe v16, que se reduce a íconos y oculta lo que la persona no puede abrir. Agrupa las pantallas por tarea:</p>
+<p>Es la barra propia de Frappe v16, que se reduce a íconos y oculta lo que la persona no puede abrir. <strong>Reemplaza la barra «DTE SV»</strong>, que Frappe arma sola con todos los registros del conector, incluidos los catálogos del MH. Los catálogos no van en ninguna barra: casi nunca se abren, y se llega a ellos con el buscador de ERPNext. Agrupa las pantallas por tarea:</p>
 <table>
 <thead><tr><th>Grupo</th><th>Opciones</th></tr></thead>
 <tbody>
 <tr><td class="c">Hoy</td><td>Inicio; Por atender.</td></tr>
 <tr><td class="c">Consultar</td><td>DTE y eventos; Documentos recibidos.</td></tr>
-<tr><td class="c">Cierre del mes</td><td>Conciliación; Resumen del período; Archivos del mes.</td></tr>
+<tr><td class="c">Cierre del mes</td><td>Conciliación; Resumen del período; Archivos del mes; Renta retenida a proveedores; Renta retenida por clientes. Los dos últimos son los reportes de <a href="retencion-renta.html">ESP-016</a>.</td></tr>
 <tr><td class="c">Configuración</td><td>Emisor DTE; Establecimientos; Puntos de venta. Son las pantallas que ya existen (ESP-005 y ESP-006).</td></tr>
 <tr><td class="c">Sistema</td><td>Estado del conector.</td></tr>
 </tbody>
@@ -143,7 +143,7 @@ flowchart TB
 <h3 id="inicio">Inicio</h3>
 <p>Está ordenado por lo que la persona necesita primero:</p>
 <ol>
-<li><strong>Estado en una línea:</strong> «Conectado con el MH», cuántos DTE están en cola y, si faltan 30 días o menos, cuándo vence el certificado. Un problema de <a href="#estado">Estado del conector</a> se agrega a esta línea. Cada dato lleva a su pantalla.</li>
+<li><strong>Estado en una línea:</strong> «Conexión con el MH: Conectado», cuántos DTE están en cola y, si faltan 30 días o menos, cuándo vence el certificado. Un problema de <a href="#estado">Estado del conector</a> se agrega a esta línea. Cada dato abre Estado del conector.</li>
 <li><strong>Asuntos con fecha límite,</strong> del que vence primero al último, hasta cinco, con el botón de su acción. «Ver los 6 asuntos» abre <a href="#atender">Por atender</a>, que los tiene todos, también los vencidos y los que no tienen fecha. Si ninguno tiene una fecha por vencer, se ven aquí los primeros cinco de Por atender, con el título «2 asuntos por atender». «Nada pendiente», con la hora de la última revisión, aparece solo si Por atender está vacío.</li>
 <li><strong>Buscar un DTE</strong> por cliente, factura, número de control, código de generación o sello, en todos los períodos. Si hay un solo resultado abre ese DTE; si hay varios, abre DTE y eventos con ellos.</li>
 <li><strong>Cierre del mes anterior,</strong> en cuatro pasos: Conciliación, Documentos recibidos, Resumen y Archivos del mes. Cada paso dice lo que falta, por ejemplo «Faltan 2 DTE», y abre su pantalla con ese mes.</li>
@@ -157,17 +157,17 @@ flowchart TB
 <tbody>
 <tr><td class="c">Ambiente y conexión</td><td>Ambiente en uso y estado de la conexión del Emisor DTE; hora de la última línea «Respuesta del MH» de la bitácora.</td><td>La conexión tiene un error o hay una contingencia abierta (con el enlace a ella).</td><td>«Cambiar contraseña de la API»</td></tr>
 <tr><td class="c">Certificado</td><td>Fecha de vencimiento del certificado del ambiente en uso.</td><td>Faltan 30 días o menos.</td><td>«Reemplazar certificado»</td></tr>
-<tr><td class="c">Cola</td><td>Cantidad en Pendiente, Transmitiendo, Contingencia y Rechazado, y la fecha del más antiguo.</td><td>El más antiguo lleva más de una hora en Pendiente o Transmitiendo.</td><td>—</td></tr>
+<tr><td class="c">Cola</td><td>Cantidad en Pendiente, Transmitiendo y Contingencia, y la fecha del más antiguo. También dice cuántos rechazados faltan por corregir, que ya no cuentan en la cola.</td><td>El más antiguo lleva más de una hora en Pendiente o Transmitiendo.</td><td>—</td></tr>
 <tr><td class="c">Revisión periódica</td><td>Última vez que corrió la revisión de cada 5 minutos, que el conector ya guarda para todo el sitio (ESP-008).</td><td>Pasaron más de 15 minutos: el programador de Frappe está detenido (mismo límite que DTE-CONT-12).</td><td>—</td></tr>
 <tr><td class="c">Bitácora</td><td>Fecha y resultado de la última verificación diaria y de la última completa: las líneas «Verificación de la bitácora».</td><td>Alguna falló, o la completa tiene más de una semana.</td><td>—</td></tr>
 <tr><td class="c">Copia externa</td><td>Archivos pendientes, archivos con error y última copia.</td><td>Hay errores. Si la empresa eligió «Sin copia externa», dice eso mismo, sin color de alarma: ya aceptó el riesgo.</td><td>—</td></tr>
 <tr><td class="c">Prueba del respaldo</td><td>Mes, fecha y resultado de la última <a href="#respaldo">prueba del respaldo</a>.</td><td>Nunca se hizo, tiene más de 12 meses o encontró diferencias. Con «Sin copia externa», dice eso mismo, sin color de alarma ni botón.</td><td>«Probar respaldo»</td></tr>
-<tr><td class="c">Versiones</td><td>Conector, Frappe, ERPNext y el Chrome que genera los PDF.</td><td>Falta el Chrome. El resto de los valores fijos está en «Formato del MH», con su enlace.</td><td>—</td></tr>
+<tr><td class="c">Versiones</td><td>Conector, Frappe, ERPNext y el Chrome que genera los PDF.</td><td>Falta el Chrome. El resto de los valores fijos está en «Formato del MH», en el Emisor DTE.</td><td>—</td></tr>
 </tbody>
 </table>
 <p>Ningún dato de esta tabla necesita un campo nuevo en el Emisor DTE. La fecha de vencimiento del certificado es hoy un campo que ningún rol lee: el servidor la entrega a los dos roles de esta sección, solo en Inicio y en esta pantalla. La fila «Prueba del respaldo» llega con el tercer PR. La pantalla no manda correos nuevos: los avisos de cada falla ya existen en ESP-006 a ESP-008.</p>
 <h3 id="credenciales">Cambiar la contraseña y el certificado</h3>
-<p>Los dos primeros botones abren el Emisor DTE en ese dato. Allí, junto a cada uno, hay un botón con el mismo nombre: hoy el dato se cambia escribiendo sobre el campo, y no se nota que se puede.</p>
+<p>Los dos botones de la tabla abren el Emisor DTE con el cuadro para cambiar ese dato en el ambiente en uso. En el Emisor DTE, cada credencial guardada tiene su botón al lado, por ambiente, y su campo ya no se escribe directamente. Una credencial que falta se escribe en su campo.</p>
 <ul>
 <li><strong>«Cambiar contraseña de la API»</strong> pide la nueva, la guarda y prueba la conexión.</li>
 <li><strong>«Cambiar contraseña de la llave»</strong> pide la nueva y la guarda solo si abre la llave del certificado cargado.</li>
@@ -184,13 +184,13 @@ flowchart TB
 <table>
 <thead><tr><th>Columnas</th><th>Cuáles</th></tr></thead>
 <tbody>
-<tr><td class="c">Al abrirla</td><td>Fecha, número de control, tipo, receptor, total, estado y archivos. En el celular: número de control, receptor, total y estado.</td></tr>
+<tr><td class="c">Al abrirla</td><td>Fecha, número de control, tipo, receptor, total, estado y archivos. En el celular: receptor, total, estado y número de control. El número va al final porque es el más ancho y no dejaría ver los demás.</td></tr>
 <tr><td class="c">Se pueden agregar</td><td>Hora, documento de origen, código de generación, sello, fecha del sello, establecimiento, punto de venta, estado de la entrega, validado por, DTE que invalida, DTE de reemplazo, documento original, Evento de Contingencia y los demás campos del registro.</td></tr>
 </tbody>
 </table>
 <p>Los filtros son esos mismos campos. Los que más se usan están a la vista: período, estado, tipo y empresa; el período puede ser el de generación o del evento, o el del sello. El número de control se muestra completo, porque es lo que identifica al documento, y abre el DTE. Un evento no lleva número de control: la fila dice «Sin número» y también se abre.</p>
 <p>La columna de archivos ofrece <strong>JSON</strong> (el Archivo DTE con firma y sello, o el documento firmado si no tiene sello) y <strong>PDF</strong>. Son los guardados; no se generan de nuevo. Antes de entregarlos el conector compara su hash con la bitácora, como en ESP-007 (DTE-ARCH-03). Un enlace aparece solo si ese archivo existe: el Evento de Contingencia no tiene PDF. Cada descarga queda en la bitácora con el usuario y el archivo.</p>
-<p>En el registro DTE, el número de control, el código de generación y el sello tienen un botón para copiarlos. Un botón nuevo, <strong>«Ver bitácora»</strong>, lista las líneas de ese DTE en orden: generación, firma, transmisión, respuesta, entrega y descargas. Los DTE relacionados se ven ahí mismo: en un Evento de Invalidación, el DTE que invalida; en un DTE invalidado, su evento y el que lo reemplaza; en una nota o un retorno, el que ajusta; en uno emitido en contingencia, su Evento de Contingencia.</p>
+<p>En el registro DTE, el número de control, el código de generación y el sello tienen un botón para copiarlos. Un botón nuevo, <strong>«Ver bitácora»</strong>, lista las líneas de ese DTE, de la más reciente a la más antigua: generación, firma, transmisión, respuesta, entrega y descargas. Los DTE relacionados se ven ahí mismo: en un Evento de Invalidación, el DTE que invalida; en un DTE invalidado, su evento y el que lo reemplaza; en una nota o un retorno, el que ajusta; en uno emitido en contingencia, su Evento de Contingencia.</p>
 
 <h2 id="resumen">4. Resumen del período</h2>
 <p>Tiene dos tablas: cuántos documentos hay por tipo y estado (RNF-035) y cuánto suman los que tienen sello, para compararlos con los libros de IVA y la declaración (RF-173).</p>
@@ -271,18 +271,18 @@ flowchart TB
 <table>
 <thead><tr><th>Situación</th><th>Vence</th><th>Adónde lleva su botón</th></tr></thead>
 <tbody>
-<tr><td>DTE rechazado que se puede corregir</td><td>«Corregir hasta»</td><td>El documento de origen, con «Corregir».</td></tr>
-<tr><td>DTE rechazado con el plazo vencido</td><td>Vencido</td><td>El documento de origen.</td></tr>
-<tr><td>Evento de contingencia sin sello, o DTE en contingencia sin enviar en lote</td><td>24 horas para el evento, 72 horas para los lotes (ESP-008)</td><td>La Contingencia DTE.</td></tr>
+<tr><td>DTE rechazado que se puede corregir</td><td>«Corregir hasta»</td><td>El documento de origen, con «Corregir factura».</td></tr>
+<tr><td>DTE rechazado con el plazo vencido</td><td>Vencido</td><td>El documento de origen, con «Abrir factura».</td></tr>
+<tr><td>Contingencia que se está enviando al MH y a la que le quedan menos de 6 horas, o con su evento rechazado</td><td>24 horas para el evento, 72 horas para los lotes (ESP-008)</td><td>La Contingencia DTE.</td></tr>
 <tr><td>Contingencia detenida o a la que le falta el informe técnico</td><td>El plazo de esa contingencia</td><td>La Contingencia DTE.</td></tr>
 <tr><td>Invalidación rechazada, sin respuesta o en espera</td><td>«Transmitir invalidación hasta» o, si espera un reemplazo, «Invalidar hasta»</td><td>El documento de origen.</td></tr>
 <tr><td>Entrega con nota de remisión que no está facturada por completo</td><td>Tercer día hábil después del mes de la nota (ESP-013)</td><td>La entrega.</td></tr>
-<tr><td>Ventas de terceros sin liquidar</td><td>El plazo de ESP-014</td><td>La liquidación a mandante.</td></tr>
-<tr><td>DTE detenido por un dato o por la conexión</td><td>Sin fecha</td><td>El documento de origen o el Emisor DTE, según quién lo resuelve.</td></tr>
+<tr><td>Ventas de terceros sin liquidar: las del mes pasado y, desde cinco días hábiles antes de que termine, las de este mes</td><td>El plazo de ESP-014</td><td>Una liquidación a mandante nueva, con la empresa, el mandante y el mes ya puestos.</td></tr>
+<tr><td>DTE detenido por un dato o por la conexión</td><td>Sin fecha</td><td>El documento de origen o el Emisor DTE, según quién lo resuelve. Los detenidos por el emisor (contraseña, certificado) son un solo asunto: «12 DTE detenidos: …».</td></tr>
 <tr><td>DTE recibido sin sello</td><td>Sin fecha</td><td>El documento recibido, para subir el archivo con sello.</td></tr>
 </tbody>
 </table>
-<p>Cada asunto muestra cuándo vence, el problema en una línea, el cliente o proveedor, el documento y un botón con la acción: «Corregir cliente», «Facturar», «Subir archivo». El botón nombra lo que se hace al llegar, y si no se puede saber dice «Abrir factura». Los que ya vencieron o no tienen fecha van al final. Lo que solo espera un DTE en camino no se lista.</p>
+<p>Cada asunto muestra cuándo vence, el problema en una línea, el cliente o proveedor, el documento y un botón con la acción: «Corregir factura», «Facturar», «Subir archivo». El botón nombra el documento que abre: el dato malo puede estar en el cliente, en un artículo o en la factura, y la factura explica cuál es. Los que ya vencieron o no tienen fecha van al final. Lo que solo espera un DTE en camino no se lista.</p>
 
 <h2 id="recibidos">7. Documentos recibidos</h2>
 <p>La Normativa pide conservar en orden también lo que la empresa <em>recibe</em> (NCT 12.1). Hoy ERPNext guarda el PDF o el JSON del proveedor como un adjunto cualquiera, que se puede borrar o cambiar. Un DocType nuevo, <strong>«Documento Recibido»</strong>, lo guarda con el mismo cuidado que un DTE propio. Es de una de cuatro clases: DTE, evento, factura del exterior o documento en papel.</p>
@@ -406,7 +406,7 @@ flowchart TB
 <table>
 <thead><tr><th>Acción</th><th>Administrador DTE</th><th>System Manager</th><th>Usuario de cuentas (Accounts User, Accounts Manager)</th></tr></thead>
 <tbody>
-<tr><td>Ver la sección, sus listas y reportes, y exportar</td><td>Sí</td><td>Sí</td><td>No</td></tr>
+<tr><td>Ver la sección, sus listas y reportes, y exportar</td><td>Sí</td><td>Sí</td><td>Solo los reportes de renta retenida</td></tr>
 <tr><td>Descargar un período, ver su detalle, probar el respaldo</td><td>Sí</td><td>Sí</td><td>No</td></tr>
 <tr><td>Subir, ver y enlazar Documentos recibidos</td><td>Sí</td><td>Sí</td><td>Sí, los de sus empresas</td></tr>
 <tr><td>Borrar o editar un DTE, un documento recibido o una descarga</td><td>No</td><td>No</td><td>No</td></tr>
@@ -421,30 +421,30 @@ flowchart TB
 <li><strong>Base.</strong> <code>conservacion.py</code> tiene 750 líneas y solo trabaja con el DocType DTE. Se parte en <code>archivos.py</code> (guardar, comparar el hash y proteger, para DTE y Documento Recibido) y <code>conservacion.py</code> (copia externa).</li>
 <li><strong>Servicios.</strong> <code>descarga.py</code> prepara los ZIP y su índice, y prueba el respaldo; <code>recibidos.py</code> guarda y enlaza.</li>
 <li><strong>«Formato del MH».</strong> Gana el grupo «Administración DTE» con los límites (10,000 filas, rango de 12 meses, 1,000 documentos por ZIP, 24 horas para borrar los ZIP), leídos de las mismas constantes que usa el código, y lo que esta parte no hace se agrega a «Lo que el conector no hace».</li>
-<li><strong>Colores.</strong> <code>reglas/estados.py</code> gana la tabla estado y color. La lista de DTE, su registro y los reportes la reciben del servidor; ningún JavaScript la repite.</li>
+<li><strong>Colores.</strong> <code>reglas/estados.py</code> gana la tabla estado y color. El DocType DTE lleva los mismos colores en sus estados, de donde los toman la lista y el registro, y una prueba comprueba que coinciden.</li>
 <li><strong>Botones.</strong> El servidor decide si se muestran «Ver bitácora», «Adjuntar DTE del proveedor», «Adjuntar factura del exterior», «Adjuntar documento en papel», «Consultar en el MH», los de archivos y la acción de cada asunto; el JavaScript solo los dibuja.</li>
 <li><strong>Transacciones.</strong> El trabajo de la descarga confirma su avance por partes, y lo dice en la primera línea de su descripción. Enlazar un documento recibido al guardar una factura no confirma nada.</li>
-<li><strong>Barra lateral.</strong> La que Frappe v16 instala con la app, en un archivo del repositorio. No se construye otra.</li>
-<li><strong>Inicio y Por atender.</strong> Dos espacios de trabajo, cada uno con un «Custom HTML Block», porque ningún bloque de Frappe muestra las filas de un reporte. Los dos piden los asuntos a la misma función de <code>pendientes.py</code>.</li>
-<li><strong>Listas.</strong> DTE y eventos y Documentos recibidos son la vista «Reporte» de su DocType: no llevan reporte propio.</li>
-<li><strong>Reportes.</strong> Cuatro «Script Report» en <code>dte_sv/report/</code>: Estado del conector, Resumen del período, Conciliación y Por atender. El último da los mismos asuntos para exportarlos e imprimirlos. Cada uno lee, llama a su regla y devuelve filas; ninguno decide.</li>
+<li><strong>Barra lateral.</strong> La que Frappe v16 instala con la app: un registro «Sidebar» y uno «Dock», en archivos del repositorio. No se construye otra. El gancho <code>extend_bootinfo</code> deja solo los reportes a quien no administra los DTE.</li>
+<li><strong>Inicio y Por atender.</strong> Dos páginas («Page») de Frappe, que se instalan con la app. Un espacio de trabajo no sirve: ningún bloque suyo muestra las filas de un reporte, y un «Custom HTML Block» no se instala desde un archivo. Las dos piden los asuntos a la misma función de <code>pendientes.py</code> y se dibujan con <code>public/js/asuntos.js</code>. <code>panel.py</code> revisa el rol y la empresa.</li>
+<li><strong>Listas.</strong> DTE y eventos y Documentos recibidos son la vista «Reporte» de su DocType: no llevan reporte propio. Esa vista solo muestra campos guardados, así que el registro DTE gana «Archivos» (de solo lectura, por ejemplo «JSON, PDF»), que el conector escribe al guardar cada archivo. Una migración («patch») lo llena en los DTE que ya existen.</li>
+<li><strong>Reportes.</strong> Cuatro «Script Report» en <code>dte_sv/report/</code>: Estado del conector, Resumen del período, Conciliación y Asuntos por atender. El último da los mismos asuntos para exportarlos e imprimirlos. Cada uno lee, llama a su regla y devuelve filas; ninguno decide.</li>
 <li><strong>Columnas.</strong> Frappe recuerda las columnas de la vista «Reporte», pero no las de un Script Report. Un solo archivo, <code>public/js/columnas.js</code>, agrega «Columnas» a Conciliación y al detalle de la descarga, y guarda la elección en las preferencias del usuario de Frappe.</li>
 <li><strong>Detalle de la descarga.</strong> Lee el índice guardado por páginas de 100 filas; no crea un registro por documento.</li>
 <li><strong>Consulta rápida.</strong> Índice por empresa y fecha de generación en el registro DTE.</li>
-<li><strong>Permisos.</strong> El registro DTE hoy solo da «leer»; se agregan «reporte» y «exportar» para los dos roles. Las consultas pasan por los permisos de Frappe, no los saltan. La única excepción es la fecha de vencimiento del certificado, como dice <a href="#estado">Estado del conector</a>.</li>
+<li><strong>Permisos.</strong> El registro DTE hoy solo da «leer»; se agregan «reporte» y «exportar» para los dos roles. Cada consulta del servidor revisa primero el rol y el permiso sobre la empresa, y después lee. La única excepción es la fecha de vencimiento del certificado, como dice <a href="#estado">Estado del conector</a>.</li>
 </ul>
-<h3 id="comprobar">Qué se comprueba antes de escribir las pantallas</h3>
-<p>Esto sale de la documentación y del código de Frappe v16, no de un sitio instalado. Se comprueba al empezar el primer PR. Si algo no se cumple, se corrige primero esta especificación.</p>
+<h3 id="comprobar">Qué se comprobó antes de escribir las pantallas</h3>
+<p>Se comprobó en un sitio con Frappe 16.68 y ERPNext 16.64, salvo donde dice otra cosa.</p>
 <table>
-<thead><tr><th>Comportamiento de Frappe v16</th><th>Si no se cumple</th></tr></thead>
+<thead><tr><th>Comportamiento de Frappe v16</th><th>Resultado</th></tr></thead>
 <tbody>
-<tr><td>La vista «Reporte» recuerda las columnas de cada persona y puede mostrar los enlaces JSON y PDF.</td><td>DTE y eventos y Documentos recibidos pasan a Script Report con <code>columnas.js</code>.</td></tr>
-<tr><td>Una tabla puede empezar con menos columnas en el celular, sin cambiar las de la computadora.</td><td>En el celular se ven las mismas columnas, y la tabla se desliza.</td></tr>
-<tr><td>Una columna oculta de un Script Report sale al exportar.</td><td>El reporte agrega el filtro «Detalle del valor sin IVA», que las muestra.</td></tr>
-<tr><td>La barra lateral de la app se instala y se actualiza con «bench migrate».</td><td>Una migración («patch») la crea y la actualiza.</td></tr>
-<tr><td>La vista «Reporte» admite el botón «Columnas», que abre el selector de Frappe («Pick Columns») y agrega «Restablecer».</td><td>Las columnas se eligen con «Pick Columns», en el menú de la vista.</td></tr>
-<tr><td>El permiso de usuario por empresa filtra un Script Report y un Custom HTML Block.</td><td>Cada consulta del servidor aplica el permiso de forma explícita.</td></tr>
-<tr><td>La exportación queda en «Access Log».</td><td>El conector la anota en su bitácora.</td></tr>
+<tr><td>La vista «Reporte» recuerda las columnas de cada persona y puede mostrar los enlaces JSON y PDF.</td><td>Se cumple. Los enlaces necesitan un campo guardado (ver «Listas»).</td></tr>
+<tr><td>Una tabla puede empezar con menos columnas en el celular, sin cambiar las de la computadora.</td><td>Se cumple. Lo que se elige en el celular no se guarda, para no cambiar lo de la computadora.</td></tr>
+<tr><td>Una columna oculta de un Script Report sale al exportar.</td><td>El código de Frappe trae la opción «Include hidden columns» al exportar. Se prueba con el segundo PR, el primero que la usa. Si no sirve, el reporte agrega el filtro «Detalle del valor sin IVA», que las muestra.</td></tr>
+<tr><td>La barra lateral de la app se instala y se actualiza con «bench migrate».</td><td>Se cumple, y quita la que Frappe arma sola.</td></tr>
+<tr><td>La vista «Reporte» admite el botón «Columnas», que abre el selector de Frappe («Pick Columns») y agrega «Restablecer».</td><td>Se cumple.</td></tr>
+<tr><td>El permiso de usuario por empresa filtra un Script Report y una página.</td><td>No se cumple solo: cada consulta del servidor aplica el permiso de forma explícita.</td></tr>
+<tr><td>La exportación queda en «Access Log».</td><td>Se cumple, también al exportar un Script Report. Frappe escribe la línea unos minutos después, con una tarea programada.</td></tr>
 </tbody>
 </table>
 
@@ -478,7 +478,7 @@ flowchart TB
 <li>Descargar el mes: el resumen por tipo coincide con DTE y eventos y con Documentos recibidos. Después de 24 horas el ZIP ya no está y el CSV todavía se baja.</li>
 <li>Pulsar «Probar respaldo» con ese mes: termina sin diferencias y el Estado del conector muestra la fecha.</li>
 <li>Desde Inicio, cambiar la contraseña de la API del ambiente de pruebas: la conexión se prueba sola.</li>
-<li>Entrar como cajero: la sección no aparece y la dirección directa de un reporte no abre.</li>
+<li>Entrar como cajero (Sales User): la sección no aparece y la dirección directa de un reporte no abre. Entrar con un usuario que solo lleva cuentas: ve los dos reportes de renta y nada más.</li>
 </ol>
 
 <h2 id="documentacion">Documentación que se actualiza</h2>
@@ -488,7 +488,7 @@ flowchart TB
 <p><strong>D1. Listas y reportes de Frappe, no una aplicación propia</strong> (decidida, 22/12/2026). Ya traen filtros, orden, exportación a Excel, impresión y permisos, y la persona los conoce porque el resto de ERPNext es igual. Solo se construyen a la medida Inicio, Por atender y el detalle de una descarga, que un reporte no puede mostrar.</p>
 <p><strong>D2. En qué mes cuenta una invalidación</strong> (decidida por la documentación del MH). En el de la fecha del evento. Fuente: NCT 13.1.2.</p>
 <p><strong>D3. Conservar los DTE recibidos</strong> (decidida por la documentación del MH). NCT 12.1 pide conservar los expedidos y los recibidos, con sus eventos. Se guardan en un DocType propio y no en el registro DTE, porque ese registro sigue el ciclo de generar, firmar y transmitir, que un documento de otro emisor no tiene.</p>
-<p><strong>D4. Quién ve la sección</strong> (sigue lo decidido en ESP-005). Solo el Administrador DTE y el System Manager. Quien factura sigue viendo el DTE de sus propias facturas en cada factura, y quien registra compras ve los documentos recibidos. La sección junta los datos personales y los montos de toda la empresa; por eso no tiene un rol de solo consulta.</p>
+<p><strong>D4. Quién ve la sección</strong> (sigue lo decidido en ESP-005). Solo el Administrador DTE y el System Manager. Los dos reportes de renta conservan los roles de ESP-016, y quien los tiene los abre desde la misma barra. Quien factura sigue viendo el DTE de sus propias facturas en cada factura, y quien registra compras ve los documentos recibidos. La sección junta los datos personales y los montos de toda la empresa; por eso no tiene un rol de solo consulta.</p>
 <p><strong>D5. Colores de ERPNext en las pantallas del conector</strong> (decidida, 23/12/2026). Ver <a href="#colores">Colores</a>. Se descartó usar una paleta propia, porque obligaría a aprender otro código de colores y a mantener aparte el modo oscuro.</p>
 <p><strong>D6. DTE y eventos en la vista «Reporte»</strong> (decidida, 24/12/2026). La persona elige y ordena sus columnas, y Frappe ya lo hace en esa vista. Un Script Report obligaría a guardar una copia del reporte para conservarlas.</p>
 <p><strong>D7. Pantallas sin explicaciones</strong> (decidida, 24/12/2026). Las pantallas usan patrones conocidos y botones que nombran su acción. Lo que hace falta explicar se explica en esta documentación.</p>

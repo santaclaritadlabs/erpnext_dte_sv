@@ -81,6 +81,7 @@
   "correo_cola",
   "seccion_archivos",
   "archivos",
+  "descargables",
   "copia_externa",
   "columna_archivos",
   "tamano_rg",
@@ -147,8 +148,7 @@
    "label": "Clase de registro",
    "options": "Documento\nEvento de Contingencia\nEvento de Invalidación\nEvento de Retorno",
    "default": "Documento",
-   "read_only": 1,
-   "in_standard_filter": 1
+   "read_only": 1
   },
   {
    "fieldname": "empresa",
@@ -164,7 +164,8 @@
    "label": "Tipo de DTE",
    "options": "Tipo de documento MH",
    "read_only": 1,
-   "depends_on": "eval:['Documento', 'Evento de Retorno'].includes(doc.clase)"
+   "depends_on": "eval:['Documento', 'Evento de Retorno'].includes(doc.clase)",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "ambiente",
@@ -185,7 +186,6 @@
    "fieldtype": "Dynamic Link",
    "label": "Documento de origen",
    "options": "documento_tipo",
-   "in_standard_filter": 1,
    "read_only": 1
   },
   {
@@ -246,7 +246,6 @@
    "fieldname": "numero_control",
    "fieldtype": "Data",
    "label": "Número de control",
-   "in_standard_filter": 1,
    "read_only": 1
   },
   {
@@ -259,7 +258,8 @@
    "fieldname": "fecha_emision",
    "fieldtype": "Date",
    "label": "Fecha de emisión",
-   "read_only": 1
+   "read_only": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "hora_emision",
@@ -372,7 +372,6 @@
    "fieldtype": "Check",
    "label": "Invalidado con la factura sin cancelar",
    "read_only": 1,
-   "in_standard_filter": 1,
    "depends_on": "factura_sin_cancelar"
   },
   {
@@ -622,6 +621,13 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:false",
+   "fieldname": "descargables",
+   "fieldtype": "Data",
+   "label": "Archivos",
+   "read_only": 1
+  },
+  {
    "fieldname": "copia_externa",
    "fieldtype": "Select",
    "label": "Copia en el archivo externo",
@@ -711,7 +717,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",
@@ -719,21 +725,55 @@
  "permissions": [
   {
    "read": 1,
-   "role": "Administrador DTE"
+   "role": "Administrador DTE",
+   "report": 1,
+   "export": 1
   },
   {
    "read": 1,
-   "role": "System Manager"
+   "role": "System Manager",
+   "report": 1,
+   "export": 1
   }
  ],
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": [],
+ "states": [
+  {
+   "color": "Orange",
+   "title": "Pendiente"
+  },
+  {
+   "color": "Blue",
+   "title": "Transmitiendo"
+  },
+  {
+   "color": "Orange",
+   "title": "Contingencia"
+  },
+  {
+   "color": "Green",
+   "title": "Procesado"
+  },
+  {
+   "color": "Red",
+   "title": "Rechazado"
+  },
+  {
+   "color": "Gray",
+   "title": "Descartado"
+  },
+  {
+   "color": "Gray",
+   "title": "Invalidado"
+  }
+ ],
  "title_field": "titulo",
  "show_title_field_in_link": 1,
  "search_fields": "numero_control,receptor",
  "track_changes": 0,
  "allow_import": 0,
  "in_create": 1,
- "autoname": "field:codigo_generacion"
+ "autoname": "field:codigo_generacion",
+ "default_view": "Report"
 }

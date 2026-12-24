@@ -23,6 +23,8 @@ CODIGOS_MH = {
 	"104": MH_04,
 	"105": MH_04,
 }
+# Lo que dice «Estado de la conexión» del Emisor DTE cuando va bien o todavía no se sabe.
+CONECTADO, SIN_PROBAR = "Conectado", "Sin probar"
 GESTION = "el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password)"
 
 
