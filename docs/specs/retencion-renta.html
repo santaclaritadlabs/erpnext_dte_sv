@@ -29,7 +29,7 @@ code{overflow-wrap:anywhere}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-016</p>
 <h1>Retención de renta en compras y ventas</h1>
-<p class="nota"><strong>Versión 1.3, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+<p class="nota"><strong>Versión 1.4, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. La 1.4 pide también el distrito del proveedor del país (DTE-RENTA-01). Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
 
 <p class="lead">Cuando la empresa paga ciertos servicios, alquileres o licencias, la ley la obliga a descontar una parte del pago y entregarla al Ministerio de Hacienda (MH) a cuenta del Impuesto sobre la Renta del proveedor. Esta parte hace que ERPNext calcule ese descuento en cada línea de la compra, que el proveedor reciba su constancia firmada y que la empresa registre la renta que sus propios clientes le retienen. No emite ningún documento tributario electrónico (DTE).</p>
 
@@ -248,7 +248,7 @@ flowchart TB
 <ul>
 <li><strong>Con retención de IVA del 1 %.</strong> Las dos retenciones conviven: una licencia de $1,000.00 más IVA, con 1 % de IVA retenido y 5 % de renta, deja $1,070.00 a pagar. La base de la renta sigue en $1,000.00.</li>
 <li><strong>La persona puede cambiarla.</strong> Puede cambiar el tipo de renta de una línea o quitarle la retención. El conector avisa qué esperaba y no bloquea (DTE-RENTA-03). El cambio queda en la bitácora con su autor.</li>
-<li><strong>Datos que faltan.</strong> Si una línea lleva renta y al proveedor le falta país, número de identificación o domicilio, la compra no se valida (DTE-RENTA-01). El art. 145 exige la identificación y el domicilio en la constancia.</li>
+<li><strong>Datos que faltan.</strong> Si una línea lleva renta y al proveedor le falta país, número de identificación o domicilio, la compra no se valida (DTE-RENTA-01). El domicilio de un proveedor de El Salvador incluye el distrito; al de otro país no se le pide. El mensaje nombra los datos que faltan y enlaza el proveedor o su dirección. El art. 145 exige la identificación y el domicilio en la constancia.</li>
 <li><strong>Una persona registrada como empresa.</strong> ERPNext crea cada proveedor como «Persona jurídica». Si nadie lo cambia, los servicios de un pintor llevan 0 % en vez de 10 %. El conector avisa al guardar el proveedor y al registrar la compra si una persona jurídica domiciliada se identifica con DUI o no tiene NRC (DTE-RENTA-17): «Juan Pérez figura como empresa y se identifica con DUI. Si es una persona, sus servicios llevan 10 % de renta».</li>
 </ul>
 
@@ -434,7 +434,7 @@ flowchart TB
 <table>
 <thead><tr><th>Código</th><th>Cuándo</th><th>¿Bloquea?</th><th>Qué hacer</th></tr></thead>
 <tbody>
-<tr><td class="c">DTE-RENTA-01</td><td>La compra lleva renta y al proveedor le falta país, identificación o domicilio.</td><td>Sí</td><td>Completar el proveedor.</td></tr>
+<tr><td class="c">DTE-RENTA-01</td><td>La compra o el anticipo lleva renta y al proveedor le falta país, identificación o domicilio (con distrito, si es de El Salvador).</td><td>Sí</td><td>Completar el proveedor o su dirección, que el mensaje enlaza.</td></tr>
 <tr><td class="c">DTE-RENTA-02</td><td>Artículo sin inventario y sin tipo de renta.</td><td>No</td><td>Elegir el tipo, o seguir si no lleva renta.</td></tr>
 <tr><td class="c">DTE-RENTA-03</td><td>La retención de una línea no es la de la tabla.</td><td>No</td><td>Revisar el cambio.</td></tr>
 <tr><td class="c">DTE-RENTA-04</td><td>El proveedor tiene un anticipo con renta sin asignar, o el anticipo asignado es de un tipo de renta que las líneas no cubren.</td><td>No; pide confirmar</td><td>Asignar el anticipo a la compra, o corregir el tipo de renta de la línea o del anticipo.</td></tr>
