@@ -147,9 +147,13 @@ def _en_la_bitacora(nombre):
 
 def hash_en_bitacora(nombre, archivo):
 	"""El hash con que la bitácora encadenada registró el archivo: el de la última línea que lo trae."""
+	filtros = _en_la_bitacora(nombre)
+	# El JSON de una invalidación se anota en la línea «DTE invalidado», que es del DTE que invalida.
+	if "dte" in filtros and (invalidado := frappe.db.get_value(DT, nombre, "dte_invalidado")):
+		filtros["dte"] = ["in", (nombre, invalidado)]
 	lineas = frappe.get_all(
 		"Bitacora DTE",
-		filters={**_en_la_bitacora(nombre), "detalle": ["like", f"%{archivo}%"]},
+		filters={**filtros, "detalle": ["like", f"%{archivo}%"]},
 		fields=["detalle"],
 		order_by="numero desc",
 	)
