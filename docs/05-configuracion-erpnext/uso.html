@@ -75,17 +75,19 @@
 <p>Para quien registra las compras y los pagos, en una empresa con la <a href="instalacion.html#retencion-de-renta">retención de renta</a> activada. No hay que calcular nada: la renta sale del «Tipo de renta» del artículo y del «Grupo de renta» del proveedor, sobre el valor sin IVA. Cada línea muestra el motivo de su tasa.</p>
 <ul>
 <li><strong>Compra.</strong> Ejemplo: un pintor, persona natural, cobra $300.00. Al guardar, la compra resta $30.00 y el total a pagar queda en $270.00. Al validarla, el conector genera la constancia y se la envía al proveedor por correo.</li>
+<li><strong>Número del documento.</strong> Toda compra se valida con el número de la factura o del crédito fiscal del proveedor, en «Supplier Invoice No» (DTE-COMPRA-01). Si es un papel sin número, se escribe «S/N». Mientras no llega el documento, la compra se guarda en borrador.</li>
 <li><strong>Anticipo.</strong> En el pago al proveedor se elige «Tipo de renta»; si se paga por un bien, «Ninguno: es un bien». Ejemplo: de un anticipo de $100.00 se retienen $10.00 y el pintor recibe $90.00. Después, el anticipo <strong>se asigna a la compra</strong>: así se retienen solo los $20.00 que faltan. Si no se asigna, la renta se retiene dos veces; el conector lo avisa (DTE-RENTA-04).</li>
 <li><strong>El proveedor no acepta el descuento.</strong> Con «La empresa asume la renta», el proveedor cobra completo y la renta queda como un gasto de la empresa. No se ofrece en una factura de sujeto excluido ni en un anticipo.</li>
 <li><strong>Devolución.</strong> Revierte la renta en proporción. La constancia queda «Reemplazada» por otra con lo que quedó retenido, o «Anulada» si se devolvió todo. Si la renta se retuvo en un mes anterior, el aviso DTE-RENTA-10 dice qué tiene que hacer el contador y hasta cuándo.</li>
 </ul>
-<p>La compra y el anticipo muestran su constancia. Estos son los estados que piden hacer algo:</p>
+<p>La compra y el anticipo muestran en qué va su constancia, y las acciones están en el menú «Constancia de renta». Abrir o imprimir el PDF no la da por entregada. Estos son los estados que piden hacer algo:</p>
 <table>
 <thead><tr><th>Estado</th><th>Qué hacer</th></tr></thead>
 <tbody>
 <tr><td>Falta firma</td><td>Imprimirla, firmarla a mano y adjuntarla escaneada. Después se envía.</td></tr>
-<tr><td>Por entregar</td><td>El proveedor no tiene correo: imprimirla y entregarla.</td></tr>
-<tr><td>Error al enviar</td><td>Revisar el correo del proveedor y enviarla de nuevo.</td></tr>
+<tr><td>Por entregar</td><td>El proveedor no tiene correo: escribir uno con «Enviar por correo», o imprimirla, entregarla y elegir «Marcar como entregada».</td></tr>
+<tr><td>Error al enviar</td><td>La compra dice la causa. Si falta la cuenta de correo de salida, el técnico la agrega; si es el correo del proveedor, se corrige y se envía de nuevo.</td></tr>
+<tr><td>Impresa</td><td>La tienen las constancias que se abrieron antes de esta opción: si el proveedor ya la recibió, elegir «Marcar como entregada».</td></tr>
 <tr><td>Espera el sello</td><td>Nada: sale sola cuando el MH sella la factura de sujeto excluido, o al terminar el día.</td></tr>
 </tbody>
 </table>

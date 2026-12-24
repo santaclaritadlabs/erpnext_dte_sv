@@ -40,11 +40,34 @@ def validar_proveedor(doc, method=None):
 	renta_configuracion.validar_proveedor(doc)
 
 
+def al_guardar_cliente(doc, method=None):
+	if doc.flags.in_insert and not datos.direccion_en_el_salvador(doc):
+		doc.db_set(_documento_de_otro_pais(doc), update_modified=False)
+	_poner_distrito(doc)
+
+
+def _documento_de_otro_pais(doc):
+	"""{campo: valor} que quita el NIT o el DUI que se propuso antes de saber que su dirección está en otro país: con él, el formulario
+	rechazaría su número de identificación. El que ya tiene número conserva su tipo."""
+	propio = doc.tax_id or doc.get(TIPO_DE_DOCUMENTO) not in (formatos.TIPO_NIT, formatos.TIPO_DUI)
+	return {TIPO_DE_DOCUMENTO: doc.get(TIPO_DE_DOCUMENTO) if propio else None}
+
+
+def _poner_distrito(doc):
+	"""ERPNext crea la dirección que se escribe en la creación rápida sin el distrito, que no conoce."""
+	distrito = doc.flags.in_insert and doc.get("dte_distrito")
+	if distrito and doc.get("address_line1"):
+		direccion = frappe.get_doc("Address", datos.direccion_principal(doc))
+		direccion.dte_distrito = distrito
+		direccion.save(ignore_permissions=True)  # la acaba de crear la misma persona
+
+
 def al_guardar_proveedor(doc, method=None):
 	"""La dirección que se escribe en la creación rápida nace después de validar el proveedor: si es de otro país, el
 	proveedor nuevo no queda domiciliado."""
 	if doc.flags.in_insert and not _domicilio_propuesto(doc):
-		doc.db_set({DOMICILIADO: 0, EXCLUIDO: 0}, update_modified=False)
+		doc.db_set({DOMICILIADO: 0, EXCLUIDO: 0, **_documento_de_otro_pais(doc)}, update_modified=False)
+	_poner_distrito(doc)
 	renta_configuracion.proveedor_guardado(doc)
 
 
@@ -55,7 +78,8 @@ def al_guardar_direccion(doc, method=None):
 	aqui = cint(clientes.esta_en_el_salvador(doc.country))
 	for proveedor in renta_configuracion.proveedores_de_la_direccion(doc):
 		if proveedor.get(DOMICILIADO) == aqui_antes != aqui:
-			proveedor.db_set({DOMICILIADO: aqui, EXCLUIDO: 0}, update_modified=False)
+			documento = {} if aqui else _documento_de_otro_pais(proveedor)
+			proveedor.db_set({DOMICILIADO: aqui, EXCLUIDO: 0, **documento}, update_modified=False)
 			if not aqui and tipos_configurados("Supplier"):
 				pais = renta_configuracion.nombre_del_pais(doc.country)
 				datos.aviso(proveedores.aviso_sin_domicilio(escape_html(proveedor.supplier_name), pais))
