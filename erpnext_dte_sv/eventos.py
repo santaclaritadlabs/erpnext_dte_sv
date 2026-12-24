@@ -178,6 +178,12 @@ def _administracion(bootinfo):
 	if set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()):
 		emisores = frappe.get_list("Emisor DTE", fields=["name", "ambiente"], order_by="name")
 		bootinfo["dte_emisores"] = {e.name: e.ambiente for e in emisores}
+		# El filtro «Ambiente» de los reportes solo se ofrece a la empresa que tiene DTE en los dos.
+		bootinfo["dte_en_dos_ambientes"] = [
+			e.name
+			for e in emisores
+			if frappe.db.exists("DTE", {"empresa": e.name, "ambiente": ["!=", e.ambiente]})
+		]
 		return
 	barra = bootinfo["module_sidebars"].pop("Administración DTE", None)
 	if reportes := [i for i in (barra or {}).get("items", []) if i.get("link_type") == "Report"]:

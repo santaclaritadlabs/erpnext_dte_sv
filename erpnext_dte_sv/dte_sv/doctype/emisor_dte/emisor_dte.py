@@ -9,6 +9,7 @@ from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import (
 	asuetos,
+	bitacora,
 	conexion,
 	conservacion,
 	datos,
@@ -28,6 +29,7 @@ AMBIENTES = ("Pruebas", "Producción")
 CREDENCIALES = ("contrasena_api", "contrasena_llave")
 # Los escribe el conector, nunca el formulario ni la API: al guardar se conserva lo que hay en la base de datos.
 CAMPOS_DEL_CONECTOR = (
+	"activo_desde",
 	"sitio_autorizado",
 	"riesgo_aceptado",
 	"certificado_cargado",
@@ -108,6 +110,8 @@ class EmisorDTE(Document):
 		if self.is_new():
 			self.sitio_autorizado = conexion.identidad_actual()
 			self.estado_pruebas = self.estado_produccion = conexion.ESTADO_SIN_PROBAR
+		if self.activo and not self.activo_desde:
+			self.activo_desde = bitacora.ahora_sv()
 
 		datos.error(
 			reglas.error_confirmacion(
