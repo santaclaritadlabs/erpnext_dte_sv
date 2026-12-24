@@ -80,6 +80,13 @@ class TestPuntaAPunta(PruebaFactura):
 		si.reload()
 		self.assertEqual((si.dte_estado, si.dte_numero_control), ("Procesado", dte.numero_control))
 
+		# Ya enviado por correo, sus archivos se siguen imprimiendo, descargando y reenviando.
+		self.assertEqual(conservacion.entregar(dte.name, f"{dte.name}.pdf"), pdf)
+		conservacion.descargar(dte.name, f"{dte.name}.json")
+		self.assertEqual(json.loads(frappe.local.response.filecontent), archivo_dte)
+		entrega.reenviar(dte.name, "otro@example.com")
+		self.assertNotEqual(frappe.db.get_value("DTE", dte.name, "correo_cola"), cola.name)
+
 	def test_el_dte_se_firma_con_la_copia_tomada_al_validar(self):
 		si = self.validada()
 		copia = rd.leer(frappe.db.get_value("DTE", si.dte, "documento_validado"))
