@@ -8,7 +8,7 @@ from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice
 from frappe.utils import add_days, add_to_date
 
 from erpnext_dte_sv import (
-	conservacion,
+	archivos,
 	correccion,
 	emision,
 	entrega,
@@ -80,7 +80,7 @@ class TestCorregirNRE(PruebaRemision):
 		d = self.json_de(self.dn)
 		self.assertEqual(d["cuerpoDocumento"][0]["cantidad"], 38)
 		self.assertEqual(d["resumen"]["montoTotalOperacion"], round(38 * 9 * 1.13, 2))
-		evento = json.loads(conservacion.contenido_firmado(self.simulador.ultima_invalidacion["documento"]))
+		evento = json.loads(archivos.contenido_firmado(self.simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(
 			(evento["motivo"]["tipoAnulacion"], evento["documento"]["codigoGeneracionR"]), (1, c)
 		)

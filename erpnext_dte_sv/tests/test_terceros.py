@@ -6,7 +6,7 @@ import json
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
-from erpnext_dte_sv import conservacion, emision, entrega, eventos, impresion, personas
+from erpnext_dte_sv import archivos, emision, entrega, eventos, impresion, personas
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import CLIENTE, EMPRESA, LIBRO, MANDANTE, PI, SI, PruebaMandante
@@ -16,7 +16,7 @@ SECCION = {"nit": "06140101901015", "nombre": "Editorial Cuscatlán", "codDomici
 
 class TestVentaPorCuentaDeUnMandante(PruebaMandante):
 	def firmado(self, nombre):
-		return json.loads(conservacion.contenido_firmado(conservacion.leer(nombre, f"{nombre}.jws").decode()))
+		return json.loads(archivos.contenido_firmado(archivos.leer(nombre, f"{nombre}.jws").decode()))
 
 	def test_factura_credito_fiscal_nota_y_retorno(self):
 		"""Todos llevan al mandante del ítem, y la nota y el retorno siguen con él aunque el ítem cambie después."""
@@ -37,7 +37,7 @@ class TestVentaPorCuentaDeUnMandante(PruebaMandante):
 			self.assertEqual(
 				frappe.db.get_value("DTE", doc.dte, ["estado", "mandante"]), ("Procesado", MANDANTE)
 			)
-		self.assertTrue(conservacion.leer(fe.dte, f"{fe.dte}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(fe.dte, f"{fe.dte}.pdf").startswith(b"%PDF"))
 
 	def test_una_venta_propia_no_lleva_mandante(self):
 		with mh():

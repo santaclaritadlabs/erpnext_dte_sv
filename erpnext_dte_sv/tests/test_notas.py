@@ -8,8 +8,8 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from frappe.utils import add_days, add_months, add_to_date, getdate
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -101,14 +101,14 @@ class TestNotaDeCredito(PruebaNota):
 		)
 		self.assertEqual(nota.grand_total, -44.8)
 		self.assertEqual((enviado["tipoDte"], enviado["version"]), ("05", 4))
-		firmado = json.loads(conservacion.contenido_firmado(enviado["documento"]))
+		firmado = json.loads(archivos.contenido_firmado(enviado["documento"]))
 		self.assertEqual(firmado["documentoRelacionado"][0]["numeroDocumento"], si.dte)
 		self.assertEqual(firmado["documentoRelacionado"][0]["fechaEmision"], str(getdate(si.posting_date)))
 		self.assertEqual((firmado["resumen"]["ivaRete"], firmado["resumen"]["totalPagar"]), (0.4, 44.8))
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.estado, dte.total_pagar, dte.documento_original), ("Procesado", 44.8, si.dte))
 		self.assertTrue(dte.numero_control.startswith("DTE-05-M001P001-"))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertEqual(
 			ajustado(si), 180.8
 		)  # 226.00 menos 45.20: el monto total de la operación, sin la retención
@@ -253,7 +253,7 @@ class TestNotaDeDebito(PruebaNota):
 			saldo = frappe.db.get_value(SI, si.name, "outstanding_amount")
 			nota = self.validar(self.recargo(si, 4.48))
 			emision.emitir(nota.dte)
-			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[1]["documento"]))
+			firmado = json.loads(archivos.contenido_firmado(simulador.recibidos[1]["documento"]))
 			entrega.generar_y_entregar(nota.dte)
 		self.assertEqual((nota.dte_tipo_dte, nota.grand_total, nota.is_debit_note), ("06", 5.02, 1))
 		self.assertEqual((simulador.recibidos[1]["tipoDte"], simulador.recibidos[1]["version"]), ("06", 4))
@@ -262,7 +262,7 @@ class TestNotaDeDebito(PruebaNota):
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.estado, dte.documento_original), ("Procesado", si.dte))
 		self.assertTrue(dte.numero_control.startswith("DTE-06-M001P001-"))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertEqual(ajustado(si), 231.06)
 		# La nota es una cuenta por cobrar propia: el saldo de la factura original no cambia.
 		self.assertEqual(frappe.db.get_value(SI, si.name, "outstanding_amount"), saldo)
@@ -333,7 +333,7 @@ class TestNotaDeDebito(PruebaNota):
 			nueva.reload()
 			emision.emitir(nueva.dte)
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(evento["documento"]["codigoGeneracionR"], nueva.dte)
 		self.assertEqual((estado(nota.dte), estado(nueva.dte)), ("Invalidado", "Procesado"))
 		self.assertEqual(ajustado(si), 232.78)  # 226.00 más los 6.78 de la nota nueva
@@ -409,7 +409,7 @@ class TestInvalidarUnaNota(PruebaNota):
 			self.assertEqual(cuadro["con_reemplazo"], [])
 			r = invalidacion.invalidar(nota.dte, json.dumps({**SOLICITUD, "motivo": "1"}))
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 			self.assertEqual(
 				(evento["documento"]["tipoDte"], evento["documento"]["codigoGeneracionR"]), ("05", None)
 			)

@@ -8,8 +8,8 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.utils import add_days, add_months, get_first_day, getdate
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -56,14 +56,14 @@ class TestComprobanteDeRetencion(PruebaRetencion):
 		dte = frappe.get_doc("DTE", pi.dte)
 		self.assertEqual((dte.estado, dte.receptor, dte.total_pagar), ("Procesado", "La Pluma", 10))
 		self.assertTrue(dte.titulo.startswith(f"CRE · {dte.numero_control}"))
-		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		json_ = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(json_["receptor"]["nrc"], "1234567")
 		linea = json_["cuerpoDocumento"][0]
 		self.assertEqual(
 			(linea["tipoDte"], linea["tipoGeneracion"], linea["numeroDocumento"]), ("03", 2, UUID)
 		)
 		self.assertEqual((linea["montoSujetoGrav"], linea["ivaRetenido"]), (1000, 10))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		seccion = notas.de_la_factura(COMPRA, pi.name)
 		self.assertEqual((seccion["filas"], seccion["se_ofrecen"], seccion["con_seccion"]), ([], [], False))
 
@@ -235,10 +235,10 @@ class TestNotaSobreRetencion(PruebaRetencion):
 		self.assertEqual((nota.dte_tipo_dte, nota.grand_total, nota.taxes[1].tax_amount), ("05", -224, -2))
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.estado, dte.total_pagar, dte.documento_original), ("Procesado", 2, pi.dte))
-		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		json_ = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(json_["documentoRelacionado"][0]["numeroDocumento"], pi.dte)
 		self.assertEqual(json_["resumen"]["ivaRete"], 2)
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertEqual((resto.grand_total, resto.taxes[1].tax_amount), (-896, -8))
 		# Ya no queda retención por revertir: la compra vuelve a mostrar el botón de ERPNext.
 		ofrecen, de_erpnext, montos = self.seccion(pi)
@@ -316,7 +316,7 @@ class TestDocumentoDeOtroMes(PruebaRetencion):
 			pi = self.validar(self.compra(bill_date=self.fecha))
 			self.assertTrue(avisos("DTE-CRE-04"))
 			emision.emitir(pi.dte)
-			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[0]["documento"]))
+			firmado = json.loads(archivos.contenido_firmado(simulador.recibidos[0]["documento"]))
 		self.assertEqual(firmado["identificacion"]["fecEmi"], str(self.fecha))
 		self.assertEqual(
 			frappe.db.get_value("DTE", pi.dte, ["estado", "fecha_emision"]), ("Procesado", self.fecha)

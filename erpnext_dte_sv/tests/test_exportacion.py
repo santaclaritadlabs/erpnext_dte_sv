@@ -8,8 +8,8 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from frappe.utils import add_months, get_datetime, getdate
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	emision,
 	entrega,
 	impresion,
@@ -34,7 +34,7 @@ from erpnext_dte_sv.tests.utils import (
 
 
 def json_de(dte):
-	return json.loads(conservacion.leer(dte, f"{dte}.json"))
+	return json.loads(archivos.leer(dte, f"{dte}.json"))
 
 
 class TestFacturaDeExportacion(PruebaExportacion):
@@ -65,7 +65,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 			("US", "Estados Unidos", "84-1234567", 2),
 		)
 		self.assertEqual(receptor["complemento"], "500 Market St, Suite 12, Oakland, CA, 94607")
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 
 	def test_exportacion_de_servicios(self):
 		si = self.de_servicios()
@@ -186,7 +186,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 			self.caer(falso, si)
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Contingencia")
 		firmado = json.loads(
-			conservacion.contenido_firmado(conservacion.leer(si.dte, f"{si.dte}-contingencia.jws").decode())
+			archivos.contenido_firmado(archivos.leer(si.dte, f"{si.dte}-contingencia.jws").decode())
 		)
 		self.assertEqual(
 			(firmado["identificacion"]["tipoDte"], firmado["identificacion"]["tipoContingencia"]), ("11", 1)
@@ -212,7 +212,7 @@ class TestFacturaDeExportacion(PruebaExportacion):
 			b.reload()
 			emision.emitir(b.dte)
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(
 			(evento["documento"]["tipoDte"], evento["documento"]["codigoGeneracionR"]), ("11", b.dte)
 		)
@@ -263,7 +263,7 @@ class TestRetornoDeUnaExportacion(PruebaExportacion):
 		self.assertEqual((j["documento"]["codPais"], j["documento"]["numDocumento"]), ("US", "84-1234567"))
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.estado, dte.documento_original), ("Procesado", si.dte))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 49925.7)
 		self.assertEqual(
 			frappe.db.get_value("DTE", si.dte, "retornar_hasta"),
@@ -314,9 +314,9 @@ class TestRetornoDeUnaExportacion(PruebaExportacion):
 			)
 			r = invalidacion.invalidar(nota.dte, json.dumps({**SOLICITUD, "motivo": "1"}))
 			invalidacion_envio.transmitir(r["evento"])
-			documento = json.loads(
-				conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"])
-			)["documento"]
+			documento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))[
+				"documento"
+			]
 			self.assertIsNone(invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"])
 			r = invalidacion.invalidar(si.dte, json.dumps({**SOLICITUD, "motivo": "2"}))
 			invalidacion_envio.transmitir(r["evento"])

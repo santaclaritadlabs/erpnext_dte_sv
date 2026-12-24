@@ -8,7 +8,7 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.utils import add_to_date
 
 from erpnext_dte_sv import (
-	conservacion,
+	archivos,
 	contingencia,
 	emision,
 	entrega,
@@ -64,7 +64,7 @@ class TestRetencionANoInscritos(PruebaNoInscritos):
 			(linea["tipoDte"], linea["codigoRetencionMH"], linea["montoSujetoGrav"], linea["ivaRetenido"]),
 			(None, "C4", 500, 65),
 		)
-		self.assertTrue(conservacion.leer(comprobante, f"{comprobante}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(comprobante, f"{comprobante}.pdf").startswith(b"%PDF"))
 		self.assertEqual(frappe.db.get_value("DTE", comprobante, "espera_a"), fsee)
 		self.assertEqual([d["sigla"] for d in entrega.del_documento(COMPRA, pi.name)], ["FSEE", "CRE"])
 

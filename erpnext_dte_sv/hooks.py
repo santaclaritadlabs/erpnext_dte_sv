@@ -126,8 +126,8 @@ doc_events = {
 	},
 	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
 	"File": {
-		"validate": "erpnext_dte_sv.conservacion.proteger_archivo",
-		"on_trash": "erpnext_dte_sv.conservacion.proteger_archivo",
+		"validate": "erpnext_dte_sv.archivos.proteger_archivo",
+		"on_trash": "erpnext_dte_sv.archivos.proteger_archivo",
 	},
 }
 
@@ -158,7 +158,7 @@ page_js = {
 	**dict.fromkeys(("inicio-dte", "por-atender-dte"), "public/js/asuntos.js"),
 }
 
-before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
+before_request = ["erpnext_dte_sv.archivos.bloquear_descarga_directa"]
 
 scheduler_events = {
 	"cron": {
@@ -172,7 +172,11 @@ scheduler_events = {
 		],
 		"0 6 1 12 *": ["erpnext_dte_sv.asuetos.avisar_ano_siguiente"],
 	},
-	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
+	"hourly": [
+		"erpnext_dte_sv.conservacion.reintentar_copias",
+		"erpnext_dte_sv.descarga.limpiar",
+		"erpnext_dte_sv.resumen.enviar_resumenes",
+	],
 	"weekly": ["erpnext_dte_sv.verificacion.verificacion_semanal"],
 	"daily": [
 		"erpnext_dte_sv.conexion.revisar_certificados",

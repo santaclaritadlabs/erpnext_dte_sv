@@ -2,13 +2,14 @@
 
 import json
 from contextlib import contextmanager
+from unittest.mock import patch
 
 import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import bitacora, conservacion, contingencia, emision, registro
+from erpnext_dte_sv import archivos, bitacora, conservacion, contingencia, emision, registro
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -692,8 +693,8 @@ class PruebaRemision(PruebaCreditoFiscal):
 		return dn
 
 	def json_de(self, doc):
-		firmado = conservacion.leer(doc.dte, f"{doc.dte}.jws")
-		return json.loads(conservacion.contenido_firmado(firmado.decode()))
+		firmado = archivos.leer(doc.dte, f"{doc.dte}.jws")
+		return json.loads(archivos.contenido_firmado(firmado.decode()))
 
 	def entrega(self, **kw):
 		"""Cuarenta bolsas de cemento de USD 9.00 más IVA, sin guardar."""
@@ -1075,7 +1076,7 @@ class PruebaNoInscritos(PruebaSujetoExcluido):
 		return [(d.tipo_dte, d.estado) for d in self.dtes(pi)]
 
 	def json(self, codigo):
-		return json.loads(conservacion.leer(codigo, f"{codigo}.json"))
+		return json.loads(archivos.leer(codigo, f"{codigo}.json"))
 
 
 RESOLUCION = "Res. 12-2027 del 04/01/2027"
@@ -1157,3 +1158,25 @@ COMPUTADORA = {
 	"valor_unitario": 900,
 	"depreciacion": 300,
 }
+
+
+@contextmanager
+def s3():
+	"""La copia externa de la empresa, en un S3 simulado."""
+	import boto3
+	from moto import mock_aws
+
+	with mock_aws():
+		cliente = boto3.client("s3", region_name="us-east-1")
+		cliente.create_bucket(Bucket="dte-prueba")
+		frappe.db.set_value(
+			"Emisor DTE",
+			EMPRESA,
+			{
+				"copia_externa": "Almacenamiento compatible con S3",
+				"s3_bucket": "dte-prueba",
+				"bitacora_externa": None,
+			},
+		)
+		with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
+			yield cliente

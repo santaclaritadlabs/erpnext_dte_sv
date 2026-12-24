@@ -120,6 +120,36 @@ def test_copia_externa():
 	assert rec.copia_externa(archivo.S3, 2, 4, ANTES).situacion == "4 archivos con error"
 
 
+def test_prueba_del_respaldo():
+	hoy = AHORA.date()
+	fila = lambda *resto: Fila("Prueba del respaldo", *resto)  # noqa: E731
+
+	def ver(ultima=None, opcion=archivo.S3, *, hay_dte=True):
+		return rec.respaldo(opcion, ultima, hoy, hay_dte=hay_dte)
+
+	def prueba(estado, fecha=hoy, diferencias=0):
+		return {
+			"name": "P1",
+			"periodo": "Enero de 2027",
+			"estado": estado,
+			"diferencias": diferencias,
+			"fecha": fecha,
+		}
+
+	assert ver(opcion=archivo.SIN_COPIA) == fila("Sin copia externa", "gray")
+	assert ver(hay_dte=False) == fila("Todavía no hay DTE", "gray")
+	assert ver() == fila("Nunca se ha hecho", "orange", "", "Probar respaldo")
+	resto = ("Enero de 2027 · 02/02/2027", "Probar respaldo", ("Descarga DTE", "P1"))
+	assert ver(prueba("Completa")) == fila("Sin diferencias", "green", *resto)
+	assert ver(prueba("Con diferencias", diferencias=2)) == fila("2 diferencias", "red", *resto)
+	assert ver(prueba("Interrumpida")) == fila("Interrumpida", "orange", *resto)
+	assert ver(prueba("En proceso")) == fila("En proceso", "gray", resto[0], None, resto[2])
+	hace_un_ano = datetime.date(2026, 2, 2)
+	assert ver(prueba("Completa", hace_un_ano)).situacion == "Sin diferencias"
+	vieja = ver(prueba("Completa", hace_un_ano - D(days=1)))
+	assert (vieja.situacion, vieja.color) == ("Tiene más de 12 meses", "orange")
+
+
 def test_versiones():
 	assert rec.versiones("1", "16.68", "16.64", "133") == Fila(
 		"Versiones", "Completas", "green", "Conector 1 · Frappe 16.68 · ERPNext 16.64 · Chrome 133"

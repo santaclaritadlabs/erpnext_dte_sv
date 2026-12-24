@@ -9,7 +9,7 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.utils import add_days, now_datetime
 from pypdf import PdfReader, PdfWriter
 
-from erpnext_dte_sv import bitacora, conservacion, entrega, representacion
+from erpnext_dte_sv import archivos, bitacora, entrega, representacion
 from erpnext_dte_sv import constancia_renta as cr
 from erpnext_dte_sv.reglas import constancia_renta as t
 from erpnext_dte_sv.reglas.bitacora import CONSTANCIA_DE_RENTA
@@ -126,7 +126,7 @@ class TestConstancia(PruebaConstancia):
 		cola.db_set("status", "Sent")
 		cr.revisar()
 		self.assertEqual(c.reload().estado, t.ENVIADA)
-		self.assertTrue(conservacion.hash_en_bitacora(c.name, f"{c.name}.pdf"))
+		self.assertTrue(archivos.hash_en_bitacora(c.name, f"{c.name}.pdf"))
 		# Una sola vez, aunque el trabajo se repita
 		cr.emitir(c.name)
 		self.assertEqual(len(self.html), 1)

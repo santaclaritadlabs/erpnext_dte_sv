@@ -7,7 +7,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
-from erpnext_dte_sv import compras, conservacion, relacionados
+from erpnext_dte_sv import archivos, compras, relacionados
 from erpnext_dte_sv import datos as base
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import (
@@ -476,8 +476,8 @@ def codigo_de_condicion(inv):
 
 def firmado_vigente(nombre):
 	"""El JSON firmado vigente del DTE: lo que se emitió, no los datos actuales de ERPNext."""
-	jws = conservacion.leer(nombre, jws_vigente(nombre)).decode()
-	return rd.leer(conservacion.contenido_firmado(jws))
+	jws = archivos.leer(nombre, jws_vigente(nombre)).decode()
+	return rd.leer(archivos.contenido_firmado(jws))
 
 
 def original(inv):
@@ -505,7 +505,7 @@ def codigo_del_comprobante(inv):
 
 def _emitido(dte):
 	"""El JSON firmado de un DTE o, mientras no se firme, la copia tomada al validar su factura, con su código y su fecha."""
-	if conservacion.existe(dte.name, jws_vigente(dte.name)):
+	if archivos.existe(dte.name, jws_vigente(dte.name)):
 		return firmado_vigente(dte.name)
 	documento = rd.leer(frappe.db.get_value(DT, dte.name, "documento_validado"))
 	documento["identificacion"].update(codigoGeneracion=dte.name, fecEmi=str(dte.fecha_emision))

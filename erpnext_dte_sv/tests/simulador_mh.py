@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conexion, conservacion, regularizacion, transmision
+from erpnext_dte_sv import archivos, bitacora, conexion, regularizacion, transmision
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 
 
@@ -25,7 +25,7 @@ def rechazo(codigo, texto="ERROR CONTACTAR CON SOPORTE TÉCNICO"):
 
 
 def codigo_de(jws):
-	return json.loads(conservacion.contenido_firmado(jws))["identificacion"]["codigoGeneracion"]
+	return json.loads(archivos.contenido_firmado(jws))["identificacion"]["codigoGeneracion"]
 
 
 class SimuladorMH:
@@ -189,7 +189,7 @@ class SimuladorMH:
 	def _invalidar(self, cuerpo):
 		"""Como el MH en PMH-29, 11, 11b y 32: 004 si el evento ya está, 015 si el DTE ya lo invalidó otro evento."""
 		self.ultima_invalidacion = cuerpo
-		evento = json.loads(conservacion.contenido_firmado(cuerpo["documento"]))
+		evento = json.loads(archivos.contenido_firmado(cuerpo["documento"]))
 		codigo, dte = evento["identificacion"]["codigoGeneracion"], evento["documento"]["codigoGeneracion"]
 		base = {"version": 2, "ambiente": "00", "codigoGeneracion": codigo, "fhProcesamiento": self._hora()}
 		if codigo in self.invalidaciones:

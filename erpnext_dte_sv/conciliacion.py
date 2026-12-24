@@ -8,7 +8,7 @@ from frappe import _dict
 from frappe.query_builder.functions import Min
 from frappe.utils import get_datetime, get_first_day, get_last_day, now_datetime
 
-from erpnext_dte_sv import datos, emision_validar, panel
+from erpnext_dte_sv import datos, descarga, emision_validar, panel
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.registro import DE_ORIGEN, DT
@@ -320,4 +320,11 @@ def cierre(empresa):
 	if not activo_desde or activo_desde.date() > p.hasta:
 		return None
 	texto, color = reglas.como_va([f["situacion"] for f in conciliar(p)[0]])
-	return {"desde": p.desde, "hasta": p.hasta, "mes": periodo(p.desde), "texto": texto, "color": color}
+	return {
+		"desde": p.desde,
+		"hasta": p.hasta,
+		"mes": periodo(p.desde),
+		"texto": texto,
+		"color": color,
+		"descarga_pedida": descarga.pedida(p),
+	}

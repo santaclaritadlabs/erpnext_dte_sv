@@ -8,8 +8,8 @@ from frappe.boot import get_bootinfo
 from frappe.utils import add_days, add_to_date, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia_botones,
 	emision,
 	eventos,
@@ -272,21 +272,21 @@ class TestAdministracion(PruebaContingencia):
 			si = self.validada()
 			emision.emitir(si.dte)
 			frappe.db.commit()
-		archivos = frappe.get_all("DTE Archivo", {"parent": si.dte}, pluck="nombre")
+		guardados = frappe.get_all("DTE Archivo", {"parent": si.dte}, pluck="nombre")
 		ofrecidos = frappe.db.get_value("DTE", si.dte, "descargables")
-		self.assertTrue(ofrecidos.startswith("JSON"), archivos)
-		self.assertEqual("PDF" in ofrecidos, f"{si.dte}.pdf" in archivos)
+		self.assertTrue(ofrecidos.startswith("JSON"), guardados)
+		self.assertEqual("PDF" in ofrecidos, f"{si.dte}.pdf" in guardados)
 		frappe.db.set_value("DTE", si.dte, "descargables", None)
 		descargables.execute()
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "descargables"), ofrecidos)
 
 		with como(self.administrador):
-			conservacion.descargar(si.dte, f"{si.dte}.json")
+			archivos.descargar(si.dte, f"{si.dte}.json")
 		linea = frappe.get_last_doc("Bitacora DTE", {"dte": si.dte})
 		self.assertEqual((linea.tipo, linea.usuario), ("Descarga de archivo", self.administrador))
 		self.assertEqual(json.loads(linea.detalle)["archivo"], f"{si.dte}.json")
 		# La línea nueva no estorba a la revisión del hash de la descarga siguiente.
-		conservacion.descargar(si.dte, f"{si.dte}.json")
+		archivos.descargar(si.dte, f"{si.dte}.json")
 
 	def test_un_rechazo_deja_el_documento_firmado(self):
 		self.assertEqual(frappe.db.get_value("DTE", self.rechazada().dte, "descargables"), "JWS")

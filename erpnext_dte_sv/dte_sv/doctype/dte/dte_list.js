@@ -10,7 +10,7 @@
 		(frappe.get_meta("DTE").states.find((s) => s.title === estado)?.color || "Gray").toLowerCase();
 	const abre = (texto, nombre) => `<a href="${frappe.utils.get_form_link("DTE", nombre)}">${seguro(texto)}</a>`;
 	const archivo = (nombre, tipo) =>
-		`<a target="_blank" href="/api/method/erpnext_dte_sv.conservacion.descargar?nombre=${encodeURIComponent(nombre)}` +
+		`<a target="_blank" href="/api/method/erpnext_dte_sv.archivos.descargar?nombre=${encodeURIComponent(nombre)}` +
 		`&archivo=${encodeURIComponent(`${nombre}.${tipo.toLowerCase()}`)}">${tipo === "PDF" ? "PDF" : "JSON"}</a>`;
 	const CELDAS = {
 		numero_control: (valor, nombre) => abre(valor || "Sin número", nombre),

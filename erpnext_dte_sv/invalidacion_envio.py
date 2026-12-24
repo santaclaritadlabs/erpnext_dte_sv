@@ -9,9 +9,9 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	datos,
 	lectura,
@@ -403,7 +403,7 @@ def _no_deja_cancelar(ev, a, mensaje):
 def _version(codigo):
 	"""La siguiente versión firmada: 1 la primera, 2 la primera corrección…"""
 	n = 1
-	while conservacion.existe(codigo, rei.jws(codigo, n)):
+	while archivos.existe(codigo, rei.jws(codigo, n)):
 		n += 1
 	return n
 
@@ -464,7 +464,7 @@ def _firmar(codigo):
 		_sin_enviar(ev, e)
 		return False
 	archivo = rei.jws(codigo, _version(codigo))
-	h = conservacion.guardar(codigo, archivo, firmado.encode())
+	h = archivos.guardar(codigo, archivo, firmado.encode())
 	envios = cint(ev.envios) + 1
 	escribir(
 		codigo,
@@ -490,7 +490,7 @@ def _enviar(codigo, envios, *, reenvio=False):
 	nunca inicia una contingencia, nunca cambia el código ni la fecha. reenvio: el evento ya estaba Transmitiendo, así
 	que un envío anterior quedó sin respuesta registrada (aunque el trabajo muriera antes de anotarlo). Hace commit."""
 	ev = leer_evento(codigo)
-	firmado = conservacion.leer(codigo, _jws_actual(codigo)).decode()
+	firmado = archivos.leer(codigo, _jws_actual(codigo)).decode()
 	for intento in range(ri.REENVIOS + 1):
 		if intento or reenvio:
 			if intento:
@@ -547,7 +547,7 @@ def _guardar_respuesta(ev, salida, r, http):
 		frappe.db.commit()
 		return
 	archivo = f"{ev.name}-respuesta.json"
-	h = conservacion.guardar_conservando_el_anterior(
+	h = archivos.guardar_conservando_el_anterior(
 		ev.name, archivo, json.dumps(r, ensure_ascii=False).encode(), "respuesta"
 	)
 	bitacora.anotar(
@@ -590,13 +590,13 @@ def _sellado(ev, r, *, con_sello=True):
 	"""El evento queda Procesado (con sello, o confirmado sin él por un 004 después de un envío sin respuesta); el DTE pasa
 	a Invalidado y se cancela la factura (D2). La representación gráfica y la entrega van en otro trabajo. Hace commit."""
 	sello = r.get("selloRecibido") if con_sello else None
-	firmado = conservacion.leer(ev.name, _jws_actual(ev.name)).decode()
+	firmado = archivos.leer(ev.name, _jws_actual(ev.name)).decode()
 	contenido = json.dumps(
-		rei.archivo(json.loads(conservacion.contenido_firmado(firmado)), firmado, sello),
+		rei.archivo(json.loads(archivos.contenido_firmado(firmado)), firmado, sello),
 		ensure_ascii=False,
 		separators=(",", ":"),
 	).encode()
-	h = conservacion.guardar(ev.name, f"{ev.name}.json", contenido)
+	h = archivos.guardar(ev.name, f"{ev.name}.json", contenido)
 	ahora = ahora_sv()
 	escribir(
 		ev.name,

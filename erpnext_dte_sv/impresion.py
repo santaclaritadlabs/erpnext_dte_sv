@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas import (
 	cde,
 	cle,
 	cre,
+	descarga,
 	factura,
 	fe,
 	fex,
@@ -393,6 +394,8 @@ def valores(empresa=None):
 			[
 				("Rango de fechas de un reporte", f"{panel.MAX_MESES} meses como máximo"),
 				("Filas que muestra la Conciliación", f"{panel.MAX_FILAS:,} como máximo"),
+				("Documentos por ZIP en Archivos del mes", f"{descarga.DOCUMENTOS_POR_ZIP:,} como máximo"),
+				("El ZIP se borra", f"A las {descarga.HORAS_DEL_ZIP} horas; quedan su detalle y su índice"),
 			],
 		)
 	)
