@@ -57,20 +57,7 @@ def escribir(nombre, **valores):
 	if "estado" in valores and (original := frappe.db.get_value(DT, nombre, "documento_original")):
 		guardar_valor_ajustado(original)
 	if A_LA_VISTA & valores.keys():
-		_avisar_a_los_formularios(nombre)
-
-
-def _avisar_a_los_formularios(nombre):
-	"""El sello, el PDF y el correo llegan después de validar: quien tiene abierto el documento o el DTE los ve sin recargar."""
-	documento = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
-	for doctype, docname in (documento, (DT, nombre)):
-		frappe.publish_realtime(
-			"dte_actualizado",
-			{"doctype": doctype, "docname": docname},
-			doctype=doctype,
-			docname=docname,
-			after_commit=True,
-		)
+		datos.avisar_a_los_formularios("dte_actualizado", DT, nombre)
 
 
 def _reflejar(nombre, valores):
