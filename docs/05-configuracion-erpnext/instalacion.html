@@ -227,12 +227,25 @@
 </ul>
 
 <h3 id="retencion-de-renta">Retención de renta</h3>
-<p>Está especificada en <a href="../specs/retencion-renta.html">ESP-016</a> y <strong>el conector todavía no la incluye</strong>. Hasta entonces, la renta se calcula con la «Tax Withholding Category» de ERPNext, como en <a href="#sujeto-excluido">Compras a sujetos excluidos</a>. La empresa puede ir preparando con su contador:</p>
+<p>Al pagar ciertos servicios, alquileres, intereses y licencias, la ley obliga a la empresa a descontar una parte y entregarla al MH a cuenta del Impuesto sobre la Renta del proveedor. El conector la calcula en cada línea de la compra y en los anticipos, y le envía al proveedor su constancia. Las tasas y los casos están en <a href="../specs/retencion-renta.html#tasas">ESP-016</a>. Para activarla, el técnico abre el Emisor DTE, sección «Retención de renta»:</p>
+<ol>
+<li>Elige tres cuentas, que indica el contador: «Cuenta de renta retenida por pagar» (pasivo), «Cuenta de renta retenida por clientes» (activo) y «Cuenta de renta asumida» (gasto, usada solo para eso).</li>
+<li>Escribe el nombre y el cargo de quien firma las constancias y carga la imagen de su firma, con su autorización. Sin la imagen, cada constancia queda en «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. La imagen que se carga después no se agrega a las constancias que ya se generaron.</li>
+<li>Marca «Calcular la retención de renta». El conector crea las categorías y los grupos de retención de ERPNext con las tasas de la ley, y las repone si alguien las cambia.</li>
+</ol>
+<p>Después, quien administra los artículos y los proveedores completa:</p>
 <ul>
-<li><strong>Tres cuentas:</strong> renta retenida por pagar (pasivo), renta retenida por clientes (activo) y renta asumida por la empresa (gasto, usada solo para eso).</li>
-<li><strong>La firma de la constancia:</strong> nombre, cargo e imagen de la firma de quien firma, con su autorización.</li>
-<li><strong>Los datos de cada proveedor:</strong> identificación, domicilio y, si es del exterior, dónde se constituyó la empresa.</li>
+<li><strong>Artículo (Item):</strong> «Tipo de renta», por ejemplo «Servicios» o «Alquiler de inmuebles». Se deja vacío si es un bien o si no lleva renta.</li>
+<li><strong>Proveedor (Supplier):</strong> «Tipo de proveedor» (persona natural o empresa), identificación y dirección principal. ERPNext crea cada proveedor como empresa, y a una empresa del país no se le retiene por servicios: si es una persona, hay que cambiarlo. El conector calcula el «Grupo de renta» al guardar.</li>
+<li><strong>Proveedor del exterior:</strong> «Es de un paraíso fiscal» se marca sola según la dirección y la lista del MH. Se corrige, con su motivo, cuando la empresa se constituyó en otro lugar. Ejemplo: una empresa con oficina en California, constituida en Delaware. Si su país tiene un convenio registrado, «Aplicar el convenio» pide el certificado de residencia fiscal y sus fechas.</li>
 </ul>
+<ul>
+<li><strong>Otros convenios:</strong> el conector trae el de España. El técnico registra otro en «Convenio de doble tributación», con las tasas y los artículos que indique el contador.</li>
+<li><strong>Varias empresas en el sitio:</strong> cada una activa el cálculo en su Emisor DTE. La que no lo activa compra a los mismos proveedores sin renta.</li>
+<li><strong>Numeración:</strong> las constancias se numeran RENTA-2027-00001 en todo el sitio. Si hay varias empresas, la numeración de cada una tiene saltos.</li>
+<li><strong>Tasas a la vista:</strong> «Formato del MH» muestra las tasas, la lista de paraísos fiscales, los convenios y las filas del F14 que usa el conector.</li>
+</ul>
+<p>El uso diario está en <a href="uso.html#renta-compras">Compras con retención de renta</a>.</p>
 
 <h3 id="notas">Notas de crédito y de débito</h3>
 <p>Para emitir notas de crédito, el técnico agrega «05 · Nota de crédito electrónica» en «Tipos de DTE» del Emisor DTE. Desde un crédito fiscal con sello, «Crear» › «Nota de crédito» abre la devolución de ERPNext con el tipo de DTE y la condición ya puestos; quien factura deja las cantidades que se devuelven, o rebaja el precio, y la valida. El cliente, la retención y la percepción de la nota salen del crédito fiscal, no de los datos de hoy del cliente.</p>
@@ -449,6 +462,23 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-LLAVE-03</td><td>El servicio de llaves no responde, niega el permiso o la llave está deshabilitada.</td><td>El técnico revisa la llave y el permiso en el servicio y pulsa «Probar conexión».</td></tr>
 <tr><td>DTE-LLAVE-04</td><td>Al cambiar la protección adicional, la llave anterior no responde.</td><td>El técnico corrige la causa (servicio caído, credencial del servicio vencida o revocada, variable ausente en el proceso web) y vuelve a guardar. Si la llave anterior se perdió para siempre, pulsa «Descartar credenciales guardadas», guarda la protección nueva y vuelve a cargar las credenciales del MH de los dos ambientes.</td></tr>
 <tr><td>DTE-SITIO-01</td><td>Al firmar o pedir un token desde un sitio que no es el autorizado.</td><td>Ver <a href="#sitio-autorizado">Sitio autorizado</a>.</td></tr>
+<tr><td>DTE-RENTA-01</td><td>Al validar una compra o un anticipo con renta de un proveedor sin país, identificación o domicilio.</td><td>Completar el proveedor.</td></tr>
+<tr><td>DTE-RENTA-02</td><td>Aviso al guardar una compra con un artículo sin inventario y sin «Tipo de renta».</td><td>Elegir el tipo en el artículo, o seguir si no lleva renta.</td></tr>
+<tr><td>DTE-RENTA-03</td><td>Aviso al guardar: la renta no es la que pide la ley, o una devolución no revierte la que le toca.</td><td>Revisar la retención que se cambió a mano.</td></tr>
+<tr><td>DTE-RENTA-04</td><td>Aviso al guardar, y confirmación al validar desde el formulario: el proveedor tiene un anticipo con renta sin asignar, o el anticipo asignado es de un tipo de renta que las líneas no cubren.</td><td>Asignar el anticipo a la compra, o corregir el tipo de renta del artículo o del anticipo.</td></tr>
+<tr><td>DTE-RENTA-05</td><td>Falta en el Emisor DTE una cuenta de la retención de renta.</td><td>El técnico la elige, con lo que indique el contador.</td></tr>
+<tr><td>DTE-RENTA-06</td><td>Aviso: la compra tiene intereses de una empresa del país, que quedan en 0 %.</td><td>Consultar con el contador si aplica el art. 156-B del Código Tributario.</td></tr>
+<tr><td>DTE-RENTA-07</td><td>Aviso: un servicio con convenio quedó en 0 % porque se indicó «Desde el exterior».</td><td>Confirmar que nadie vino a El Salvador a prestarlo y guardar el contrato.</td></tr>
+<tr><td>DTE-RENTA-08</td><td>Aviso: el conector no tiene la lista de paraísos fiscales del año de la compra.</td><td>El técnico actualiza el conector.</td></tr>
+<tr><td>DTE-RENTA-09</td><td>Aviso a los administradores DTE: una constancia no se puede enviar porque falta la firma o el correo del proveedor.</td><td>Firmarla y adjuntarla, o imprimirla y entregarla.</td></tr>
+<tr><td>DTE-RENTA-10</td><td>Aviso al devolver o cancelar una compra cuya renta se retuvo en un mes anterior. El mensaje dice el monto y la fecha límite.</td><td>El contador presenta la declaración modificatoria y pide la devolución por escrito.</td></tr>
+<tr><td>DTE-RENTA-11</td><td>Correo del primer día hábil del mes a los contadores y a los administradores DTE: hay renta retenida por clientes sin constancia.</td><td>Pedir la constancia al cliente y adjuntarla en el pago.</td></tr>
+<tr><td>DTE-RENTA-12</td><td>Aviso a los administradores DTE: la lista nueva de paraísos fiscales cambia a un proveedor.</td><td>Revisar su casilla «Es de un paraíso fiscal».</td></tr>
+<tr><td>DTE-RENTA-13</td><td>Al validar una factura de venta con la retención estándar de ERPNext, que sube el total.</td><td>Quitarla y registrar la renta en el pago del cliente.</td></tr>
+<tr><td>DTE-RENTA-14</td><td>Aviso: se compra un bien a un no domiciliado con dirección en El Salvador.</td><td>Si el bien ya estaba en el país, agregar la retención del 20 %.</td></tr>
+<tr><td>DTE-RENTA-15</td><td>Aviso a los administradores DTE: el certificado de residencia de un proveedor vence en 30 días o ya venció.</td><td>Pedir uno nuevo. Sin él, las compras llevan la tasa normal.</td></tr>
+<tr><td>DTE-RENTA-16</td><td>Aviso al guardar un proveedor de un país que el MH lista solo en parte.</td><td>Averiguar dónde se constituyó y corregir la casilla si hace falta.</td></tr>
+<tr><td>DTE-RENTA-17</td><td>Aviso al guardar un proveedor del país que figura como empresa y tiene DUI o no tiene NRC.</td><td>Si es una persona, cambiar «Tipo de proveedor».</td></tr>
 </tbody>
 </table>
 
