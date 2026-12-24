@@ -42,7 +42,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import cle, correccion, factura, notas, tipos
+from erpnext_dte_sv.reglas import cle, correccion, factura, montos, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
@@ -297,6 +297,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	comunes = dict(
 		numero_control=numero,
 		total_pagar=rd.total(documento["resumen"]),
+		**montos.del_documento(documento),
 		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,
