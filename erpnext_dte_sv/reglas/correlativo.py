@@ -4,6 +4,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
+from erpnext_dte_sv.reglas.estados import PENDIENTE
 
 ZONA_SV = ZoneInfo("America/El_Salvador")
 LIMITE = 999_999_999_999_999
@@ -63,3 +64,63 @@ def error_correccion(en_uso):
 	if not en_uso:
 		return None
 	return "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+
+
+# --- Numeración atrasada, como la que deja un respaldo restaurado ---
+
+NUM_01, NUM_02 = "DTE-NUM-01", "DTE-NUM-02"
+SITUACION_DETENIDA = "En espera: la numeración está detenida. Saldrá solo cuando un técnico la reanude."
+
+
+def msg_detenida(serie):
+	return (
+		f"DTE-NUM-01: La numeración {serie} está detenida: ERPNext no tiene los últimos DTE que emitió, como pasa al "
+		"restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
+		"correlativo y pulsa «Reanudar numeración»."
+	)
+
+
+def msg_sin_comparar(empresa, motivo):
+	return (
+		f"DTE-NUM-02: No se pudo comparar la numeración de {empresa} con su copia externa. {motivo} Los DTE siguen "
+		"saliendo, pero el conector no detecta si repite un número."
+	)
+
+
+def toca_detener(numero, reanudada_desde):
+	"""El MH rechazó ese número por repetido. Los asignados antes de reanudar ya se sabía que podían repetirse."""
+	return numero > reanudada_desde
+
+
+def consecutivo(numero_control):
+	"""«DTE-01-M001P001-000000000000012» → 12"""
+	return int(numero_control.rpartition("-")[2])
+
+
+def sin_emitir(estado, numero_control):
+	"""Un DTE que ERPNext tiene pendiente y sin número: si su número está en la copia externa, salió después del respaldo."""
+	return estado == PENDIENTE and not numero_control
+
+
+def se_escribe_a_mano(en_erpnext, en_la_copia):
+	"""El último número usado solo se escribe si la copia externa no conoce uno mayor que el de ERPNext."""
+	return en_la_copia <= en_erpnext
+
+
+def error_al_reanudar(ultimo, en_erpnext, en_la_copia):
+	if not se_escribe_a_mano(en_erpnext, en_la_copia):
+		return (
+			None
+			if ultimo == en_la_copia
+			else f"El último número usado es el {en_la_copia}, según la copia externa."
+		)
+	if en_erpnext <= ultimo < LIMITE:
+		return None
+	return f"El último número usado debe estar entre {en_erpnext} y 999 999 999 999 998."
+
+
+def msg_sin_firmado(numero, codigo, documento):
+	return (
+		f"No se puede reanudar: la copia externa no tiene el documento firmado del DTE {codigo} ({documento}), que ya usó "
+		f"el número {numero}. Recupera ese archivo en la copia externa y vuelve a intentarlo."
+	)
