@@ -18,6 +18,9 @@ from erpnext_dte_sv.reglas import pendientes as rp
 EMISOR = "Emisor DTE"
 BITACORA = "Bitacora DTE"
 EN_INICIO = 5
+VERIFICACIONES = (
+	60  # hay una diaria y una completa por semana: alcanza para encontrar la última de cada clase
+)
 # En qué se busca un DTE, en orden: gana el primer campo que lo encuentra. El segundo valor, si basta con una parte.
 BUSCAR_EN = (
 	("name", False),
@@ -89,19 +92,16 @@ def _cola(em, ahora):
 
 def _bitacora(empresa, ahora):
 	ultimas = {}
-	for completa in (False, True):
-		linea = frappe.db.get_value(
-			BITACORA,
-			{
-				"cadena": empresa,
-				"tipo": "Verificación de la bitácora",
-				"detalle": ["like", f'%"completa": {json.dumps(completa)}%'],
-			},
-			["fecha", "resultado"],
-			order_by="numero desc",
-		)
-		ultimas[completa] = linea and (get_datetime(linea[0]), linea[1] == "Correcto")
-	return reglas.bitacora(ultimas[False], ultimas[True], ahora)
+	for linea in frappe.get_all(
+		BITACORA,
+		filters={"cadena": empresa, "tipo": "Verificación de la bitácora"},
+		fields=["fecha", "resultado", "detalle"],
+		order_by="numero desc",
+		limit=VERIFICACIONES,
+	):
+		completa = json.loads(linea.detalle)["completa"]
+		ultimas.setdefault(completa, (get_datetime(linea.fecha), linea.resultado == "Correcto"))
+	return reglas.bitacora(ultimas.get(False), ultimas.get(True), ahora)
 
 
 # --- Inicio y Por atender ---
@@ -133,7 +133,13 @@ def _de_la_empresa(empresa):
 		"empresa": empresa,
 		"revision": revision and f"{revision:%d/%m/%Y %H:%M}",
 	}
-	return encabezado, pendientes.asuntos(empresa) if empresa else []
+	if not empresa:
+		return encabezado, []
+	asuntos, filas = pendientes.asuntos(empresa), estado(empresa)
+	encabezado["estado"] = [f._asdict() for f in reglas.en_una_linea(filas)]
+	# «Nada pendiente» solo se dice si es verdad: sin asuntos y con el conector sin problemas.
+	encabezado["al_dia"] = not asuntos and not any(reglas.hay_problema(f) for f in filas)
+	return encabezado, asuntos
 
 
 @frappe.whitelist()
@@ -157,7 +163,6 @@ def inicio(empresa=None):
 		"asuntos": [_en_pantalla(a, ahora) for a in visibles[:EN_INICIO]],
 		"total": len(asuntos),
 		"con_fecha": any(a.vence and a.vence >= ahora for a in asuntos),
-		"estado": [f._asdict() for f in reglas.en_una_linea(estado(encabezado["empresa"]))],
 	}
 
 

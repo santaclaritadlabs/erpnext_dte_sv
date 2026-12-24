@@ -11,7 +11,8 @@ COLUMNAS = (
 
 
 def execute(filters=None):
+	empresa = (filters or {}).get("empresa")
 	return (
 		[{"fieldname": c, "label": e, "fieldtype": "Data", "width": a} for c, e, a in COLUMNAS],
-		[f._asdict() for f in panel.estado((filters or {}).get("empresa"))],
+		[f._asdict() for f in panel.estado(empresa)] if empresa else [],
 	)

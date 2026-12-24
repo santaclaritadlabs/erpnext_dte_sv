@@ -31,3 +31,7 @@ class DTE(Document):
 def on_doctype_update():
 	# «DTE y eventos» se abre siempre por empresa y mes.
 	frappe.db.add_index("DTE", ["empresa", "fecha_emision"])
+	# Inicio, Por atender y Estado del conector cuentan y leen por estado.
+	frappe.db.add_index("DTE", ["empresa", "ambiente", "estado"])
+	# «Buscar un DTE» encuentra una parte de estos campos leyendo solo el índice.
+	frappe.db.add_index("DTE", ["empresa", "sello", "numero_control", "documento", "receptor"])

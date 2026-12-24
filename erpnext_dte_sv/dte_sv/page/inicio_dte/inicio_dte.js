@@ -2,20 +2,13 @@
 	const pagina = frappe.pages["inicio-dte"];
 	pagina.on_page_show = (wrapper) => wrapper.leer();
 	pagina.on_page_load = (wrapper) => erpnext_dte_sv.pantalla(wrapper, "Inicio", "inicio", ($cuerpo, r) => {
-		const e = frappe.utils.escape_html;
-		const { asuntos, aviso, tarjeta } = erpnext_dte_sv.asuntos;
+		const { asuntos, aviso, estado, tarjeta } = erpnext_dte_sv.asuntos;
 
-		$(`<div class="d-flex flex-wrap mb-4" style="gap: var(--margin-sm)"></div>`)
-			.append(r.estado.map((f) =>
-				$(`<a href="#" class="indicator-pill ${f.color}">${e(f.dato)}: ${e(f.situacion)}</a>`).on("click", (ev) => {
-					ev.preventDefault();
-					frappe.set_route("query-report", "Estado del conector", { empresa: r.empresa });
-				})))
-			.appendTo($cuerpo);
+		estado(r).appendTo($cuerpo);
 
-		if (!r.total) {
+		if (r.al_dia) {
 			aviso("Nada pendiente", r.revision).appendTo($cuerpo);
-		} else {
+		} else if (r.total) {
 			const cuantos = r.total === 1 ? "1 asunto por atender" : `${r.total} asuntos por atender`;
 			const $tarjeta = tarjeta(r.con_fecha ? "Con fecha límite" : cuantos).appendTo($cuerpo);
 			asuntos(r.asuntos).appendTo($tarjeta);

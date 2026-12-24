@@ -113,7 +113,7 @@
 </ol>
 
 <h2 id="cambios">5. Cuando una credencial cambia</h2>
-<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, abre la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y usa el botón del dato: «Cambiar contraseña de la API», que además prueba la conexión, «Cambiar contraseña de la llave» o «Reemplazar certificado». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
+<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, abre la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y usa el botón del dato: «Cambiar contraseña de la API», que la comprueba con el MH antes de guardarla y conserva la anterior si el MH la rechaza, «Cambiar contraseña de la llave» o «Reemplazar certificado». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
 <table>
 <thead><tr><th>Situación</th><th>Qué hacer en el portal del MH</th><th>Qué actualizar en el conector</th></tr></thead>
 <tbody>

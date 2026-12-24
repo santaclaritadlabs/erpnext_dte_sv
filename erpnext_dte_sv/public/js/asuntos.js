@@ -25,6 +25,12 @@ frappe.provide("erpnext_dte_sv.asuntos");
 		asuntos: (lista) => $("<div></div>").append(lista.map(fila)),
 		tarjeta: (titulo) =>
 			$(`<div class="frappe-card mb-4 p-4">${titulo ? `<h4 class="mt-0">${e(titulo)}</h4>` : ""}</div>`),
+		estado: ({ estado, empresa }) =>
+			$(`<div class="d-flex flex-wrap mb-4" style="gap: var(--margin-sm)"></div>`).append(estado.map((f) =>
+				$(`<a href="#" class="indicator-pill ${f.color}">${e(f.dato)}: ${e(f.situacion)}</a>`).on("click", (ev) => {
+					ev.preventDefault();
+					frappe.set_route("query-report", "Estado del conector", { empresa });
+				}))),
 		aviso: (titulo, revision) =>
 			erpnext_dte_sv.asuntos.tarjeta(titulo).append(
 				revision ? `<div class="text-muted">Última revisión: ${e(revision)}</div>` : ""),

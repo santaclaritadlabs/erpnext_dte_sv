@@ -4,7 +4,7 @@ const ESTADO = { "Pruebas": "estado_pruebas", "Producción": "estado_produccion"
 
 // Junto a un estado rojo, qué hacer en una frase.
 const QUE_HACER = [
-	["Credenciales rechazadas", "Cambia la contraseña de la API: la conexión se prueba sola."],
+	["Credenciales rechazadas", "Cambia la contraseña de la API."],
 	["Sin respuesta", "Suele ser temporal. Si sigue, revisa la conexión a internet del servidor y pulsa Probar conexión."],
 	["Certificado vencido", "Genera un certificado nuevo en el portal del MH y pulsa Reemplazar certificado."],
 	["Petición rechazada", "Es un error del conector: avisa a quien lo mantiene."],
@@ -203,6 +203,41 @@ function probar_conexion(frm, ambiente) {
 }
 
 // Guarda por el mismo camino que el formulario: las mismas validaciones, cifrado y permisos.
+function guardar_credencial(frm, ambiente, valores) {
+	Object.entries(valores).forEach(([campo, valor]) => {
+		frm.doc[campo + SUFIJO[ambiente]] = valor;
+	});
+	frm.dirty();
+	return frm.save().catch((error) => {
+		frm.reload_doc();
+		throw error;
+	});
+}
+
+// El servidor pregunta al MH y guarda la contraseña si la acepta. Sin respuesta del MH, decide la persona.
+function comprobar_contrasena(frm, d, ambiente, password, guardar) {
+	const $boton = d.get_primary_btn().text("Comprobando…");
+	const de_nuevo = () => {
+		$boton.text("Guardar");
+		d.enable_primary_action();
+	};
+	frappe.realtime.off("dte_contrasena_api");
+	frappe.realtime.on("dte_contrasena_api", ({ empresa, ambiente: probado, resultado, texto }) => {
+		if (empresa !== frm.doc.name || probado !== ambiente) return;
+		frappe.realtime.off("dte_contrasena_api");
+		if (resultado === "guardada") {
+			d.hide();
+			frm.reload_doc();
+			frappe.show_alert({ message: "El MH aceptó la contraseña nueva", indicator: "green" });
+			return;
+		}
+		de_nuevo();
+		if (resultado === "sin comprobar") frappe.confirm(texto, guardar);
+		else frappe.msgprint({ title: "Contraseña de la API", message: frappe.utils.escape_html(texto), indicator: "red" });
+	});
+	frappe.xcall(`${CONEXION}.cambiar_contrasena_api`, { empresa: frm.doc.name, ambiente, password }).catch(de_nuevo);
+}
+
 function cambiar_credencial(frm, accion, ambiente) {
 	if (frm.is_dirty()) {
 		frappe.show_alert({ message: "Guarda primero los otros cambios.", indicator: "orange" });
@@ -218,20 +253,14 @@ function cambiar_credencial(frm, accion, ambiente) {
 		primary_action_label: "Guardar",
 		primary_action(valores) {
 			d.disable_primary_action();
-			Object.entries(valores).forEach(([campo, valor]) => {
-				frm.doc[campo + SUFIJO[ambiente]] = valor;
-			});
-			frm.dirty();
-			frm.save()
+			const guardar = () => guardar_credencial(frm, ambiente, valores)
 				.then(() => {
 					guardado = true;
 					d.hide();
-					if (accion === "cambiar_api") probar_conexion(frm, ambiente);
 				})
-				.catch(() => {
-					d.enable_primary_action();
-					frm.reload_doc();
-				});
+				.catch(() => d.enable_primary_action());
+			if (accion === "cambiar_api") comprobar_contrasena(frm, d, ambiente, valores.contrasena_api, guardar);
+			else guardar();
 		},
 		// Al guardar, el servidor borra el archivo. Si se cierra sin guardar, la llave privada tampoco queda en el sitio.
 		on_hide() {

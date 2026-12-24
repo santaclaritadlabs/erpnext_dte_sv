@@ -117,8 +117,9 @@ def avisar_sin_factura():
 
 
 def sin_facturar(empresa, **filtros):
-	"""Las entregas con nota de remisión sellada que no están facturadas por completo."""
-	return frappe.get_all(
+	"""Las entregas con nota de remisión sellada que no están facturadas por completo, en el ambiente en uso."""
+	ambiente = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
+	entregas = frappe.get_all(
 		ENTREGA,
 		filters={
 			"company": empresa,
@@ -128,9 +129,17 @@ def sin_facturar(empresa, **filtros):
 			"dte_titulo_bienes": nre.PROPIEDAD,  # lo que se entrega por otra razón no se factura
 			**filtros,
 		},
-		fields=["name", "customer_name", "posting_date", "dte.validado_por", "dte.fecha_emision"],
+		fields=[
+			"name",
+			"customer_name",
+			"posting_date",
+			"dte.validado_por",
+			"dte.fecha_emision",
+			"dte.ambiente",
+		],
 		order_by="name",
 	)
+	return [e for e in entregas if e.ambiente == ambiente]
 
 
 def _avisar_del_mes(empresa, mes, lista):

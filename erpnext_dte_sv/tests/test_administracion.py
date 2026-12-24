@@ -193,6 +193,26 @@ class TestAdministracion(PruebaContingencia):
 		frappe.db.set_value("DTE", si.dte, "creation", add_to_date(now_datetime(), hours=-2))
 		self.assertEqual(self._fila("Cola").situacion, "1 DTE, con más de una hora")
 
+	def test_nada_pendiente_solo_se_dice_si_es_verdad(self):
+		with patch.object(panel, "version_chrome", return_value="133"):
+			verificacion.verificar_todo(EMPRESA, completa=True)
+			frappe.db.commit()
+			with patch.object(panel.contingencia, "ultima_revision", return_value=ahora_sv()):
+				self.assertEqual([f for f in panel.inicio()["estado"] if f["color"] in ("red", "orange")], [])
+				self.assertTrue(panel.inicio()["al_dia"])
+				si = self.validada()
+				frappe.db.set_value(
+					"DTE",
+					si.dte,
+					{"estado": "Transmitiendo", "creation": add_days(now_datetime(), -20)},
+				)
+				inicio = panel.inicio()
+				self.assertEqual((inicio["total"], inicio["al_dia"]), (0, False))
+				self.assertFalse(panel.por_atender()["al_dia"])
+
+	def test_el_estado_sin_empresa_sale_vacio(self):
+		self.assertEqual(estado_del_conector.execute()[1], [])
+
 	def _fila(self, dato):
 		return next(f for f in panel.estado(EMPRESA) if f.dato == dato)
 
@@ -274,6 +294,8 @@ class TestEntregaPorFacturar(PruebaRemision):
 		(asunto,) = pendientes.asuntos(EMPRESA)
 		self.assertEqual((asunto.nombre, asunto.accion), (dn.name, "Facturar"))
 		self.assertGreater(asunto.vence, ahora_sv())
+		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
+		self.assertEqual(pendientes.asuntos(EMPRESA), [])  # la de Pruebas no se factura en Producción
 
 
 class TestVentasPorLiquidar(PruebaMandante):

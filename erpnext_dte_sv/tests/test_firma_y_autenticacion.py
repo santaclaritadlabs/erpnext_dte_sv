@@ -283,6 +283,60 @@ class TestRespuestasYBloqueo(Prueba):
 			conexion.probar(EMPRESA, "Pruebas")
 			self.assertEqual(frappe.db.get_value(DT, EMPRESA, "estado_pruebas"), estado)
 
+	def test_la_contrasena_nueva_se_comprueba_antes_de_guardarla(self):
+		listo()
+		administrador = administrador_dte()
+		llave = conexion.llave_de_datos(frappe.get_doc(DT, EMPRESA))
+
+		def guardada():
+			return conexion.leer(EMPRESA, "contrasena_api", llave, EMPRESA)
+
+		def cambiar(simulador, nueva):
+			with mh(simulador), como(administrador):
+				with patch.object(frappe, "enqueue") as cola:
+					conexion.cambiar_contrasena_api(EMPRESA, "Pruebas", nueva)
+				self.assertNotIn(nueva, str(cola.call_args))
+				resultado = conexion.comprobar_contrasena_nueva(EMPRESA, "Pruebas")
+			self.assertIsNone(conexion.leer(EMPRESA, conexion.CONTRASENA_NUEVA, llave, EMPRESA))
+			self.assertEqual([c[2] for c in simulador.llamadas], [nueva] if simulador.http else [])
+			return resultado
+
+		with mh():
+			conexion.obtener_token(EMPRESA)
+		anterior, estado = guardada(), frappe.db.get_value(DT, EMPRESA, "estado_pruebas")
+		for simulador, esperado in (
+			(SimuladorMH(401, rechazo("100", "CLAVE INVALIDA")), "no guardada"),
+			(SimuladorMH(500, {}), "sin comprobar"),
+			(SimuladorMH(400, rechazo("111")), "sin comprobar"),
+		):
+			self.assertEqual(cambiar(simulador, "equivocada")[0], esperado)
+			# La anterior, su token y su estado siguen como estaban.
+			self.assertEqual(guardada(), anterior)
+			self.assertEqual(frappe.db.get_value(DT, EMPRESA, "estado_pruebas"), estado)
+			with mh() as sin_uso:
+				conexion.obtener_token(EMPRESA)
+			self.assertEqual(sin_uso.llamadas, [])
+
+		self.assertEqual(cambiar(SimuladorMH(), "la-buena"), ("guardada", None))
+		self.assertEqual(guardada(), "la-buena")
+		with mh() as sin_uso:
+			conexion.obtener_token(EMPRESA)  # el token de la comprobación ya sirve
+		self.assertEqual(sin_uso.llamadas, [])
+
+	def test_cambiar_la_contrasena_pide_el_rol_y_el_sitio_autorizado(self):
+		listo()
+		with como("Guest"), self.assertRaises(frappe.PermissionError):
+			conexion.cambiar_contrasena_api(EMPRESA, "Pruebas", "x")
+		frappe.db.set_value(DT, EMPRESA, "sitio_autorizado", "otro")
+		conexion.guardar(
+			EMPRESA, conexion.CONTRASENA_NUEVA, "x", conexion.llave_de_datos(frappe.get_doc(DT, EMPRESA))
+		)
+		frappe.db.commit()
+		with mh() as simulador:
+			resultado, texto = conexion.comprobar_contrasena_nueva(EMPRESA, "Pruebas")
+		self.assertEqual((resultado, simulador.llamadas), ("no guardada", []))
+		self.assertIn("DTE-SITIO-01", texto)
+
 	def test_contrasena_expirada(self):
 		listo()
 		with mh(SimuladorMH(cuerpo=rechazo("103", "CONTRASEÑA EXPIRADA"))):
