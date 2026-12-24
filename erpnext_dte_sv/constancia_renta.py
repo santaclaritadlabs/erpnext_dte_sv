@@ -221,15 +221,7 @@ def _escribir(nombre, **valores):
 	"""Un cambio de estado llega solo a los formularios abiertos: el PDF y el correo terminan después de la acción."""
 	frappe.db.set_value(DT, nombre, valores)
 	if "estado" in valores:
-		documento = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
-		for doctype, docname in (documento, (DT, nombre)):
-			frappe.publish_realtime(
-				"dte_constancia",
-				{"doctype": doctype, "docname": docname},
-				doctype=doctype,
-				docname=docname,
-				after_commit=True,
-			)
+		datos.avisar_a_los_formularios("dte_constancia", DT, nombre)
 
 
 def _anotar(constancia, accion, detalle=None, resultado="Correcto"):
@@ -344,10 +336,14 @@ def _anular(c):
 	# Si la vigente todavía no salió, el proveedor puede tener la que reemplazó.
 	while c.reemplaza and not _llego(c):
 		c = frappe.get_doc(DT, c.reemplaza)
-	if _llego(c) and c.correo:
+	if not _llego(c):
+		return
+	if c.correo:
 		frappe.enqueue(
 			"erpnext_dte_sv.constancia_renta.avisar_anulacion", enqueue_after_commit=True, nombre=c.name
 		)
+	else:
+		datos.aviso(reglas.msg_recuperar(escape_html(c.nombre_del_proveedor), c.name))
 
 
 def _llego(c):

@@ -244,6 +244,13 @@ def correo(empresa, nombre, monto):
 	)
 
 
+def msg_recuperar(proveedor, nombre):
+	return (
+		f"DTE-RENTA-20: La constancia {nombre} quedó anulada. {proveedor} puede tenerla en papel y no tiene correo registrado: "
+		"avísale que ya no vale."
+	)
+
+
 def correo_de_anulacion(empresa, nombre, documento):
 	return (
 		f"Constancia de retención de renta {nombre} anulada",

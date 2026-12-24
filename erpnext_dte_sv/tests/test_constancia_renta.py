@@ -342,6 +342,16 @@ class TestReemplazo(PruebaConstancia):
 		cr.emitir(c.name)
 		self.assertEqual((c.reload().estado, len(c.archivos)), (t.ANULADA, 0))
 
+	def test_al_anular_la_entregada_en_papel_se_pide_avisar(self):
+		self.firmar()
+		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit()
+		c = self.emitida(pi)
+		self.assertFalse(c.correo)
+		cr.marcar_entregada(c.name)
+		self.assertIn("DTE-RENTA-20", self.avisos_de(pi.reload().cancel))
+		otra = self.compra(self.proveedor("Ana"), ("Reparación", 1, 100)).insert().submit()
+		self.assertNotIn("DTE-RENTA-20", self.avisos_de(otra.reload().cancel))  # no la había recibido
+
 	def test_anticipo(self):
 		juan = self.proveedor()
 		pago = self.pago(juan, 100, dte_tipo_renta="Servicios").insert().submit()

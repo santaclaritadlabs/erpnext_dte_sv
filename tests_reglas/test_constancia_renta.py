@@ -236,6 +236,13 @@ def test_correos():
 	)
 
 
+def test_aviso_de_recuperar_la_anulada():
+	assert t.msg_recuperar("Juan Pérez", "RENTA-2027-00001") == (
+		"DTE-RENTA-20: La constancia RENTA-2027-00001 quedó anulada. Juan Pérez puede tenerla en papel y no tiene correo registrado: "
+		"avísale que ya no vale."
+	)
+
+
 def test_la_imagen_de_la_firma_es_privada():
 	assert t.error_firma_publica(None) is None
 	assert t.error_firma_publica("/private/files/firma.png") is None
