@@ -300,7 +300,7 @@ flowchart TB
 
 <h3 id="exterior">Facturas del exterior y documentos en papel</h3>
 <p>La factura de un proveedor de otro país, por ejemplo la de un servicio de alojamiento web, no es un DTE: no trae JSON, ni sello, ni un tipo del MH. Se guarda su PDF con el tipo propio <strong>«Factura del exterior»</strong>, sin código del MH (D8).</p>
-<p>Un proveedor del país puede entregar un comprobante en papel, por ejemplo una imprenta que da un recibo. La Normativa reconoce que hay documentos emitidos en físico: admite relacionarlos con un DTE. Se guarda su PDF escaneado con el tipo propio <strong>«Documento en papel»</strong>, y la compra deja de aparecer como pendiente (D11). El conector no decide si ese proveedor debía emitir un DTE. Si después lo entrega, se sube y queda como documento de la compra; el PDF se conserva.</p>
+<p>Un proveedor del país puede entregar un comprobante en papel, por ejemplo una imprenta que da un recibo. La Normativa reconoce que hay documentos emitidos en físico: admite relacionarlos con un DTE. Se guarda su PDF escaneado con el tipo propio <strong>«Documento en papel»</strong>, y la compra deja de aparecer como pendiente (D11). El conector no decide si ese proveedor debía emitir un DTE. Si después lo entrega, se sube y el campo «Documento recibido» de la compra pasa a apuntar al DTE; el PDF se conserva.</p>
 <p>Los dos tipos siguen las mismas reglas:</p>
 <ul>
 <li><strong>Cómo se reconoce.</strong> La factura del exterior es de un proveedor que tiene sin marcar la casilla «Domiciliado en El Salvador para impuestos», la misma que usa la <a href="retencion-renta.html#domiciliado">retención de renta</a>. El documento en papel lo indica la persona, con el botón que pulsa.</li>
