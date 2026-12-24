@@ -271,6 +271,16 @@ def test_textos():
 	assert rr.msg_ya_esta(datetime.date(2027, 1, 12)) == (
 		"DTE-REC-03: Este DTE ya está guardado desde el 12/01/2027."
 	)
+	assert rr.EN_OTRA_EMPRESA == "DTE-REC-03: Este DTE ya está guardado en otra empresa."
+
+
+@pytest.mark.parametrize(("total", "dice"), [(1100.5, "$1,100.50"), (None, "$0.00")])
+def test_dte_rec_03_con_otros_datos(total, dice):
+	guardado = {"emisor_nombre": "Otro", "fecha_emision": datetime.date(2027, 1, 13), "total": total}
+	assert rr.msg_otros_datos(leer(dte()), guardado) == (
+		f"DTE-REC-03: Este DTE ya está guardado con otros datos. Guardado: Otro, 13/01/2027, {dice}. "
+		"Este archivo: Ferretería El Clavo, 12/01/2027, $113.00. ¿Reemplaza al guardado?"
+	)
 	assert rr.SIN_SU_SELLO == (
 		"DTE-REC-04: El archivo no trae el sello de recepción del MH. Se guardó como «Sin sello»; el gasto no es deducible "
 		"hasta que lo tenga. Pide al proveedor el archivo con sello y súbelo aquí."

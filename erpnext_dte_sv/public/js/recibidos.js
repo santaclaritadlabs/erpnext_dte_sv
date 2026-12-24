@@ -30,6 +30,14 @@ erpnext_dte_sv.recibidos = (() => {
 
 	const confirmar = (texto) => new Promise((si) => frappe.confirm(e(texto), () => si(true), () => si(false)));
 
+	// El JSON de un DTE o de un evento. Si ese código ya está guardado con otros datos, la persona decide si lo reemplaza.
+	async function subir(archivo, valores) {
+		const r = await enviar("subir", archivo, valores);
+		if (r.situacion !== "otros_datos") return r;
+		if (await confirmar(r.texto)) return enviar("subir", archivo, { ...valores, reemplazar: 1 });
+		return { situacion: "ya_estaba", documento: r.documento };
+	}
+
 	// Un cuadro con su selector de archivos. al_enviar recibe los archivos, los demás valores y cómo decir su avance en el botón.
 	function cuadro({ titulo, acepta, multiple, campos = [], al_enviar }) {
 		const dialogo = new frappe.ui.Dialog({
@@ -127,7 +135,7 @@ erpnext_dte_sv.recibidos = (() => {
 				const resultados = [];
 				for (const archivo of en_orden) {
 					decir_avance(`Subiendo ${resultados.length + 1} de ${en_orden.length}`);
-					resultados.push({ archivo, ...(await enviar("subir", archivo, { empresa })) });
+					resultados.push({ archivo, ...(await subir(archivo, { empresa })) });
 				}
 				mostrar(resultados, empresa, al_terminar);
 			},
@@ -144,15 +152,18 @@ erpnext_dte_sv.recibidos = (() => {
 
 	const recargar = (frm) => (r) => decir(r) && frm.reload_doc();
 
-	const uno = (frm, titulo, acepta, metodo, valores) =>
-		cuadro({ titulo, acepta, al_enviar: ([archivo]) => enviar(metodo, archivo, valores).then(recargar(frm)) });
+	const con_sello = (frm) => cuadro({ titulo: "Subir con sello", acepta: ".json",
+		al_enviar: ([archivo]) => subir(archivo, { empresa: frm.doc.empresa }).then(recargar(frm)) });
+
+	const agregar_pdf = (frm) => cuadro({ titulo: "Agregar PDF", acepta: ".pdf",
+		al_enviar: ([archivo]) => enviar("agregar_pdf", archivo, { documento: frm.docname }).then(recargar(frm)) });
 
 	function adjuntar_dte(frm) {
 		cuadro({
 			titulo: "Adjuntar DTE del proveedor", acepta: ".json",
 			async al_enviar([archivo]) {
 				const compra = frm.docname;
-				const r = await enviar("subir", archivo, { empresa: frm.doc.company, compra });
+				const r = await subir(archivo, { empresa: frm.doc.company, compra });
 				if (r.situacion === "falta_compra") return decir({ situacion: "rechazado", texto: "Sube el archivo JSON del DTE." });
 				if (r.situacion !== "preguntar") return recargar(frm)(r);
 				if (await confirmar(r.texto)) await frappe.xcall(`${METODO}enlazar`, { documento: r.documento, compra });
@@ -192,7 +203,7 @@ erpnext_dte_sv.recibidos = (() => {
 		});
 	}
 
-	return { subir_varios, uno, botones_de_la_compra };
+	return { subir_varios, con_sello, agregar_pdf, botones_de_la_compra };
 })();
 
 // El archivo se carga con dos registros: el evento se registra una sola vez.

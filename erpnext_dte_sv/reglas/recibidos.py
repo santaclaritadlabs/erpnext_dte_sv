@@ -280,6 +280,18 @@ def msg_ya_esta(fecha):
 	return f"DTE-REC-03: Este DTE ya está guardado desde el {documento.fecha_sv(fecha)}."
 
 
+def msg_otros_datos(leido, guardado):
+	"""guardado: emisor_nombre, fecha_emision y total del registro que tiene ese código."""
+	antes, ahora = (
+		f"{nombre}, {documento.fecha_sv(fecha)}, ${total:,.2f}"
+		for nombre, fecha, total in (
+			(guardado["emisor_nombre"], guardado["fecha_emision"], guardado["total"] or 0),
+			(leido.emisor_nombre, leido.fecha, leido.total),
+		)
+	)
+	return f"DTE-REC-03: Este DTE ya está guardado con otros datos. Guardado: {antes}. Este archivo: {ahora}. ¿Reemplaza al guardado?"
+
+
 SIN_SU_SELLO = (
 	"DTE-REC-04: El archivo no trae el sello de recepción del MH. Se guardó como «Sin sello»; el gasto no es deducible hasta que lo "
 	"tenga. Pide al proveedor el archivo con sello y súbelo aquí."
@@ -287,6 +299,7 @@ SIN_SU_SELLO = (
 EVENTO_DE_OTRO = "DTE-REC-07: Este evento no lo emitió el proveedor del DTE que dice invalidar. No se guardó."
 
 
+EN_OTRA_EMPRESA = "DTE-REC-03: Este DTE ya está guardado en otra empresa."
 PDF_YA_ESTA = "Ese PDF ya está guardado en su documento."
 
 

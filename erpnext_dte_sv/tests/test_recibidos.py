@@ -133,14 +133,32 @@ class TestSubir(CasoDeRecibidos):
 		self.assertEqual(r["texto"], reglas.SIN_SU_SELLO)
 		self.assertEqual(frappe.db.get_value(DT, r["documento"], "estado"), "Sin sello")
 		self.assertEqual(self.subir(sin_sello)["situacion"], "ya_estaba")
-		# Con el mismo código y otro total no es el mismo documento.
-		self.assertEqual(self.subir(dte(resumen={"totalPagar": 5}))["situacion"], "ya_estaba")
 		d = self.guardado(dte())
 		self.assertEqual((d.name, d.estado, d.sello), (r["documento"], "Con sello", SELLO))
 		self.assertEqual({a.nombre for a in d.archivos}, {f"{CODIGO}.json", f"{CODIGO}-sin-sello-1.json"})
 		repetido = self.subir(dte())
 		self.assertEqual((repetido["situacion"], repetido["documento"]), ("ya_estaba", d.name))
 		self.assertTrue(repetido["texto"].startswith("DTE-REC-03"))
+
+	def test_uno_con_otros_datos_solo_reemplaza_si_la_persona_lo_confirma(self):
+		d = self.guardado(dte(resumen={"totalPagar": 5}))
+		r = self.subir(dte())
+		self.assertEqual((r["situacion"], r["documento"]), ("otros_datos", d.name))
+		self.assertEqual(frappe.db.get_value(DT, d.name, "total"), 5)
+		contenido = json.dumps(dte()).encode()
+		self.assertEqual(
+			recibidos.recibir(EMPRESA, "x.json", contenido, reemplazar=True)["situacion"], "guardado"
+		)
+		d.reload()
+		self.assertEqual((d.total, d.estado), (100, "Con sello"))
+		self.assertEqual({a.nombre for a in d.archivos}, {f"{CODIGO}.json", f"{CODIGO}-anterior-1.json"})
+
+	def test_no_dice_nada_del_que_guardo_otra_empresa(self):
+		self.guardado(dte(receptor={}))
+		emisor(EMPRESA_2)
+		frappe.db.set_value("Company", EMPRESA_2, "tax_id", NIT_2)
+		r = recibidos.recibir(EMPRESA_2, "x.json", json.dumps(dte(receptor={})).encode())
+		self.assertEqual(r, {"situacion": "rechazado", "texto": reglas.EN_OTRA_EMPRESA, "documento": None})
 
 	def test_dos_personas_suben_el_mismo_a_la_vez(self):
 		d, leer, vistas = self.guardado(dte()), frappe.db.get_value, []
@@ -234,6 +252,22 @@ class TestDesdeLaCompra(CasoDeRecibidos):
 		self.assertIsNone(self.en_la_compra(inv.name))
 		recibidos.enlazar(r["documento"], inv.name)
 		self.assertEqual(self.en_la_compra(inv.name), r["documento"])
+
+	def test_no_se_enlaza_a_la_compra_de_otra_empresa_ni_un_evento(self):
+		inv = self.compra_de()
+		evento, ajeno = self.guardado(invalidacion()), self.guardado(dte())
+		ajeno.db_set("empresa", EMPRESA_2)
+		for d in (evento, ajeno):
+			with self.assertRaisesRegex(frappe.ValidationError, "no se puede enlazar"):
+				recibidos.enlazar(d.name, inv.name)
+		self.assertIsNone(self.en_la_compra(inv.name))
+
+	def test_insertar_y_validar_en_un_paso_tambien_enlaza(self):
+		d = self.guardado(dte())
+		inv = self.compra(self.clavo, ("Asesoría sin tipo", 1, 100), bill_no=CODIGO)
+		inv.docstatus = 1
+		inv.insert()
+		self.assertEqual(self.en_la_compra(inv.name), d.name)
 
 	def test_uno_que_ya_estaba_tambien_se_enlaza(self):
 		d, inv = self.guardado(dte()), self.compra_de()

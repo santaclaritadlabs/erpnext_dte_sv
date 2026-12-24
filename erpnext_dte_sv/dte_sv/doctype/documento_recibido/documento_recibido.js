@@ -15,9 +15,9 @@ frappe.ui.form.on("Documento Recibido", {
 		erpnext_dte_sv.copiar_y_descargar(frm, ["numero", "codigo", "sello"]);
 		if (consulta) frm.add_custom_button("Consultar en el MH", () => window.open(consulta, "_blank", "noopener"));
 		if (d.estado === "Sin sello") frm.add_custom_button("Subir con sello", () =>
-			erpnext_dte_sv.recibidos.uno(frm, "Subir con sello", ".json", "subir", { empresa: d.empresa }));
+			erpnext_dte_sv.recibidos.con_sello(frm));
 		if (agregar_pdf) frm.add_custom_button("Agregar PDF", () =>
-			erpnext_dte_sv.recibidos.uno(frm, "Agregar PDF", ".pdf", "agregar_pdf", { documento: d.name }));
+			erpnext_dte_sv.recibidos.agregar_pdf(frm));
 		if (frappe.model.can_read("Bitacora DTE")) frm.add_custom_button("Ver bitácora", () =>
 			frappe.set_route("List", "Bitacora DTE", "List", { detalle: ["like", `%"${d.name}"%`] }));
 		if (invalidado) frm.set_intro(`${erpnext_dte_sv.enlace_al_registro("Documento Recibido", "Evento de Invalidación", evento)}. ${

@@ -21,9 +21,10 @@ EMISOR = "Emisor DTE"
 COMPRA, VENTA = reglas.COMPRA, reglas.VENTA
 EDITABLES = ("contraparte", "enlaces")
 EN_LA_COMPRA = "dte_documento_recibido"
-GUARDADO, YA_ESTABA, RECHAZADO, PREGUNTAR, FALTA_COMPRA = (
+GUARDADO, YA_ESTABA, OTROS_DATOS, RECHAZADO, PREGUNTAR, FALTA_COMPRA = (
 	"guardado",
 	"ya_estaba",
+	"otros_datos",
 	"rechazado",
 	"preguntar",
 	"falta_compra",
@@ -67,13 +68,13 @@ def _del_pedido():
 
 
 @frappe.whitelist(methods=["POST"])
-def subir(empresa, compra=None):
+def subir(empresa, compra=None, reemplazar=False):
 	"""Un archivo de un proveedor: el JSON de un DTE o de un evento, o el PDF con su código de generación en el nombre. Con compra, lo
-	enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}."""
-	return recibir(empresa, *_del_pedido(), compra=compra)
+	enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}. reemplazar: la persona ya vio que está guardado con otros datos."""
+	return recibir(empresa, *_del_pedido(), compra=compra, reemplazar=bool(cint(reemplazar)))
 
 
-def recibir(empresa, archivo, contenido, compra=None):
+def recibir(empresa, archivo, contenido, compra=None, *, reemplazar=False):
 	"""Lo que hace subir() con el contenido. Deshace la transacción si otra persona subió el mismo DTE a la vez."""
 	_revisar_acceso(empresa)
 	if compra:
@@ -94,11 +95,11 @@ def recibir(empresa, archivo, contenido, compra=None):
 	if error:
 		return _respuesta(RECHAZADO, error)
 	try:
-		respuesta = _guardar(leido, de_quien, contenido)
+		respuesta = _guardar(leido, de_quien, contenido, reemplazar=reemplazar)
 	except frappe.UniqueValidationError, frappe.DuplicateEntryError:
 		frappe.db.rollback()
-		respuesta = _guardar(leido, de_quien, contenido)
-	if not compra or leido.clase != reglas.DTE:
+		respuesta = _guardar(leido, de_quien, contenido, reemplazar=reemplazar)
+	if not compra or leido.clase != reglas.DTE or respuesta["situacion"] in (OTROS_DATOS, RECHAZADO):
 		return respuesta
 	if de_quien != empresa:
 		return respuesta | {"texto": reglas.msg_en_otra_empresa(de_quien)}
@@ -122,43 +123,36 @@ def _error_del_evento(leido, empresa):
 	return reglas.EVENTO_DE_OTRO if emisor and emisor != leido.emisor else None
 
 
-def _guardar(leido, empresa, contenido):
-	"""El registro del DTE o del evento con su JSON, o el que ya estaba."""
+def _guardar(leido, empresa, contenido, *, reemplazar):
+	"""El registro del DTE o del evento con su JSON, o el que ya estaba. Si ese tiene otros datos, solo cambia con reemplazar."""
 	archivo = f"{leido.codigo}.json"
 	guardado = frappe.db.get_value(
 		DT,
 		{"codigo": leido.codigo},
-		["name", "creation", "sello", "emisor_nit", "fecha_emision", "total"],
+		["name", "empresa", "creation", "sello", "emisor_nit", "emisor_nombre", "fecha_emision", "total"],
 		as_dict=True,
 		for_update=True,
 	)
+	if guardado and guardado.empresa != empresa:
+		return _respuesta(RECHAZADO, reglas.EN_OTRA_EMPRESA)
+	igual = guardado and reglas.es_el_mismo(leido, guardado)
+	if guardado and not igual and not reemplazar:
+		return _respuesta(OTROS_DATOS, reglas.msg_otros_datos(leido, guardado), guardado.name)
 	if not guardado:
-		tipo = reglas.lo_entrega(leido.tipo_dte)
 		d = _crear(
 			{
 				"empresa": empresa,
-				"clase": leido.clase,
-				"tipo": leido.tipo,
-				"tipo_dte": leido.tipo_dte,
-				"numero": leido.numero,
-				"codigo": leido.codigo,
-				"fecha_emision": leido.fecha,
-				"hora": leido.hora,
-				"ambiente": leido.ambiente,
-				"sello": leido.sello,
-				"estado": reglas.estado_de(leido.sello),
-				"emisor_nit": leido.emisor,
-				"emisor_nombre": leido.emisor_nombre,
-				"contraparte_tipo": tipo,
-				"contraparte": _persona_con(tipo, leido.emisor),
-				"total": leido.total,
-				"moneda": "USD",
-				"codigo_relacionado": leido.relacionado,
+				**_datos(leido),
 				"enlaces": _que_lo_nombran(leido, empresa),
 			}
 		)
 		_anotar(d, "guardado", {archivo: archivos.guardar(d.name, archivo, contenido)})
-	elif leido.sello and not guardado.sello and reglas.es_el_mismo(leido, guardado):
+	elif not igual:
+		d = frappe.get_doc(DT, guardado.name)
+		h = archivos.guardar_conservando_el_anterior(d.name, archivo, contenido, "anterior")
+		_cambiar(d.name, **_datos(leido))
+		_anotar(d, "reemplazado con otros datos", {archivo: h})
+	elif leido.sello and not guardado.sello:
 		d = frappe.get_doc(DT, guardado.name)
 		h = archivos.guardar_conservando_el_anterior(d.name, archivo, contenido, "sin-sello")
 		_cambiar(d.name, sello=leido.sello, estado=reglas.estado_de(leido.sello))
@@ -167,6 +161,30 @@ def _guardar(leido, empresa, contenido):
 		return _respuesta(YA_ESTABA, reglas.msg_ya_esta(getdate(guardado.creation)), guardado.name)
 	_unir(leido, empresa)
 	return _respuesta(GUARDADO, None if leido.sello else reglas.SIN_SU_SELLO, d.name)
+
+
+def _datos(leido):
+	"""Los campos del registro que salen del JSON."""
+	tipo = reglas.lo_entrega(leido.tipo_dte)
+	return {
+		"clase": leido.clase,
+		"tipo": leido.tipo,
+		"tipo_dte": leido.tipo_dte,
+		"numero": leido.numero,
+		"codigo": leido.codigo,
+		"fecha_emision": leido.fecha,
+		"hora": leido.hora,
+		"ambiente": leido.ambiente,
+		"sello": leido.sello,
+		"estado": reglas.estado_de(leido.sello),
+		"emisor_nit": leido.emisor,
+		"emisor_nombre": leido.emisor_nombre,
+		"contraparte_tipo": tipo,
+		"contraparte": _persona_con(tipo, leido.emisor),
+		"total": leido.total,
+		"moneda": "USD",
+		"codigo_relacionado": leido.relacionado,
+	}
 
 
 def _crear(valores):
@@ -382,6 +400,8 @@ def enlazar(documento, compra):
 	inv = _revisar_compra(compra)
 	d = frappe.get_doc(DT, documento)
 	d.check_permission("write")
+	if d.empresa != inv.company or COMPRA not in reglas.se_enlaza_a(d.clase, d.tipo_dte):
+		frappe.throw(f"{escape_html(d.tipo)} no se puede enlazar a {escape_html(compra)}.")
 	_enlazar(d, inv)
 	if inv.docstatus == 0 and d.codigo:
 		propuestos = {
