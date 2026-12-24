@@ -92,6 +92,16 @@ def test_error_fila(cambio, texto):
 	assert rc.error_fila(FILA | cambio) == (texto and f"Renta retenida por el cliente, fila 2: {texto}")
 
 
+def test_monto_distinto_de_base_por_tasa():
+	assert rc.aviso_monto(1, D(1000), 5, D(50)) is None
+	assert rc.aviso_monto(1, D(1000), 5, D("50.01")) is None
+	assert rc.aviso_monto(1, D(1000), 5, D("49.98")) is not None
+	assert rc.aviso_monto(2, D(1000), 5.0, D(999)) == (
+		"Renta retenida por el cliente, fila 2: el monto es de $999.00, y $1,000.00 al 5 % son $50.00. Compárelo con la constancia del "
+		"cliente. Puede validar igual."
+	)
+
+
 def test_la_constancia_es_privada():
 	assert rc.error_constancia_publica(None) is None
 	assert rc.error_constancia_publica("/private/files/c.pdf") is None

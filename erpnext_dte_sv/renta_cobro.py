@@ -101,6 +101,8 @@ def validar_pago(pago, method=None):
 			)
 		)
 		por_factura[f.factura] += D(f.base)
+		if pago.docstatus == 0:
+			datos.aviso(reglas.aviso_monto(f.idx, D(f.base), f.tasa or 0, D(f.monto)))
 
 
 def _ya_registrada(factura, pago):
