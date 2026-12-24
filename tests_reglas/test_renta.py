@@ -363,13 +363,13 @@ def test_casillas_del_f14():
 
 
 def test_resumen_del_f14():
-	def x(fila, proveedor, base, monto, *, de_otro_mes=False):
+	def x(fila, proveedor, base, monto, aparte=None):
 		return {
 			"fila": fila,
 			"proveedor": proveedor,
 			"base": base,
 			"renta": monto,
-			"de_otro_mes": de_otro_mes,
+			"aparte": aparte,
 		}
 
 	lineas = t.resumen_del_f14(
@@ -381,7 +381,8 @@ def test_resumen_del_f14():
 			x(31, "Luis", 100, 10),
 			x(31, "Eva", 50, 5),
 			x(31, "Eva", -50, -5),
-			x(31, "Ana", -80, -8, de_otro_mes=True),
+			x(31, "Ana", -80, -8, t.DE_OTRO_MES),
+			x(31, "Ana", 40, 4, t.CANCELADAS),
 			x(35, "Eva", 10, 1),
 			x(35, "Eva", -10, -1),
 		]
@@ -391,11 +392,15 @@ def test_resumen_del_f14():
 		("43", 1, 1000, 50, "82, 128, 176"),
 		("Sin fila asignada", 1, 100, 10, ""),
 		("Devoluciones de un mes anterior", 1, -80, -8, ""),
+		("Canceladas en un mes posterior", 1, 40, 4, ""),
 	]
 	assert lineas[0]["concepto"] == "Servicios sin dependencia laboral"
 	assert lineas[2]["concepto"] == "El contador decide dónde va"
 	assert lineas[3]["concepto"] == (
 		"No se resta: se pide por escrito con la declaración modificatoria (art. 212)"
+	)
+	assert lineas[4]["concepto"] == (
+		"No está en las filas de arriba: si este mes ya se declaró, lo declarado ya no coincide"
 	)
 
 

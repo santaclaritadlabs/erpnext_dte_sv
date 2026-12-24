@@ -29,6 +29,10 @@ class TestInformeDeRenta(PruebaCompraConRenta):
 		nota.items[0].qty = -cantidad
 		return nota.update({"posting_date": fecha, "set_posting_time": 1}).insert().submit()
 
+	def cancelar(self, doc, fecha):
+		doc.reload().cancel()
+		frappe.db.set_value("GL Entry", {"voucher_no": doc.name}, "creation", f"{fecha} 10:00:00")
+
 	def test_detalle_y_resumen_del_mes(self):
 		ana, luis = self.proveedor("Ana"), self.proveedor("Luis")
 		maple = self.proveedor("Maple", "Canada", empresa=True)
@@ -73,6 +77,45 @@ class TestInformeDeRenta(PruebaCompraConRenta):
 		self.assertEqual(self.resumen(3), [("31", 1, 180, 18)])
 		self.assertEqual(self.resumen(4), [("Devoluciones de un mes anterior", 1, -90, -9)])
 		self.assertEqual([f["renta"] for f in self.informe(0)], [30, -12, -9])
+
+	def test_compra_cancelada_en_un_mes_posterior(self):
+		"""De 300.00 se devolvieron 100.00 en el mismo mes: se declararon 20.00. Al cancelar todo en agosto, julio lo sigue diciendo."""
+		pi = self.compra(self.proveedor(), ("Reparación", 3, 100), fecha="2027-07-05").insert().submit()
+		nota = self.devolver(pi, 1, "2027-07-20")
+		del_mismo_mes = self.compra(
+			frappe.get_doc("Supplier", pi.supplier), ("Reparación", 1, 50), fecha="2027-07-06"
+		)
+		del_mismo_mes.insert().submit()
+		self.cancelar(del_mismo_mes, "2027-07-31")
+		self.assertEqual(self.resumen(7), [("31", 1, 200, 20)])
+		self.cancelar(nota, "2027-08-02")
+		self.cancelar(pi, "2027-08-02")
+		self.assertEqual(self.resumen(7), [("Canceladas en un mes posterior", 1, 200, 20)])
+		self.assertEqual(self.total, 0)
+		self.assertEqual(
+			[(f["documento"], f["renta"], str(f["cancelada"]), f["donde"]) for f in self.informe(7)],
+			[
+				(pi.name, 30, "2027-08-02", "Canceladas en un mes posterior"),
+				(nota.name, -10, "2027-08-02", "Canceladas en un mes posterior"),
+			],
+		)
+		self.assertEqual(self.resumen(8), [])
+
+	def test_cancelar_una_devolucion_de_un_mes_anterior(self):
+		"""Nunca se restó de lo declarado: al cancelarla no hay nada que comparar."""
+		pi = self.compra(self.proveedor(), ("Reparación", 3, 100), fecha="2027-09-05").insert().submit()
+		nota = self.devolver(pi, 1, "2027-10-10")
+		self.cancelar(nota, "2027-11-02")
+		self.assertEqual((self.resumen(9), self.resumen(10)), ([("31", 1, 300, 30)], []))
+
+	def test_anticipo_cancelado_con_el_libro_inmutable(self):
+		"""La cuenta conserva el asiento y su reversión en meses distintos, y el informe cuadra igual."""
+		frappe.db.set_single_value("Accounts Settings", "enable_immutable_ledger", 1)
+		pago = self.pago(self.proveedor(), 100, dte_tipo_renta="Servicios", posting_date="2027-01-20")
+		pago.insert().submit()
+		self.cancelar(pago, "2027-02-01")
+		self.assertEqual(self.resumen(1), [("Canceladas en un mes posterior", 1, 100, 10)])
+		self.assertEqual(self.resumen(2), [])
 
 	def test_retencion_agregada_a_mano(self):
 		"""Una empresa del país con 10 % en servicios: la tabla no lo prevé."""
