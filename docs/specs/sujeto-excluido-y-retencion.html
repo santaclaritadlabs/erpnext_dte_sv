@@ -101,7 +101,7 @@ flowchart TB
 <p id="numero-del-proveedor"><strong>Número del documento del proveedor.</strong> Una compra no se valida sin el número de la factura o del crédito fiscal que dio el proveedor, en «Supplier Invoice No» (DTE-COMPRA-01). Sin él no se puede respaldar la compra ni reconocer un documento repetido. El borrador se guarda sin el número. Rige en las empresas con un Emisor DTE activo, también para un proveedor del exterior. Si el documento no trae número, se escribe «S/N».</p>
 <ul>
 <li><strong>No se pide</strong> en una compra a un sujeto excluido (el documento lo emite la empresa), una devolución, un saldo inicial ni una compra entre locales de la misma empresa.</li>
-<li><strong>Las compras que ERPNext crea solas</strong> (Subscription, Auto Repeat) se dejan en borrador: su número se conoce cuando llega la factura.</li>
+<li><strong>Las compras que ERPNext crea solas</strong> (Subscription, Auto Repeat) se configuran para que queden en borrador, porque su número se conoce cuando llega la factura. Si están configuradas para validarse solas, el conector las detiene: Subscription no crea la compra y Auto Repeat se desactiva. ERPNext lo anota en «Error Log».</li>
 </ul>
 <p><strong>Botones.</strong> En una factura de compra con DTE sellado, el menú «Crear» muestra «Retorno» si el DTE es una FSEE, y «Invalidar DTE» en los dos tipos, cada uno solo cuando aplica. Una devolución de una compra con CRE se registra con el «Return / Debit Note» de ERPNext, y al validarla el conector emite la NCE sobre el CRE (ver <a href="#nota-cre">Devolución</a>). En una compra con FSEE el conector quita «Return / Debit Note» de ERPNext en esas facturas, como ESP-010 hace en ventas (RNF-098).</p>
 
