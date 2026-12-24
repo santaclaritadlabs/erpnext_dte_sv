@@ -80,8 +80,33 @@ def test_lee_un_dte():
 		emisor_nombre="Ferretería El Clavo",
 		receptores=("06140101901011", "1234567"),
 		total=Decimal("113.00"),
+		liquidado=(0, 0),
 		relacionado=None,
 	)
+
+
+@pytest.mark.parametrize(
+	("cuerpo", "iva"),
+	[
+		([{"ivaItem": 13.0}, {"ivaItem": 6.505}, {"ivaItem": "x"}, {}, 5], "19.51"),
+		([], "0"),
+		({"ivaItem": 13}, "0"),
+		(None, "0"),
+	],
+)
+def test_de_un_comprobante_de_liquidacion_lee_lo_que_liquida(cuerpo, iva):
+	resumen = {"subTotalVentas": 150.0, "total": 169.5}
+	cle = dte(ident={"tipoDte": "08"}, resumen=resumen, cuerpoDocumento=cuerpo)
+	assert leer(cle).liquidado == (Decimal("150.00"), Decimal(iva))
+	assert leer(dte(resumen=resumen, cuerpoDocumento=cuerpo)).liquidado == (0, 0)
+
+
+@pytest.mark.parametrize(
+	("excluido", "domiciliado", "tipo", "es"),
+	[(1, 1, "", True), (1, 0, "", False), (0, 1, "14", True), (0, 1, "07", False), (None, 0, None, False)],
+)
+def test_la_emite_la_empresa(excluido, domiciliado, tipo, es):
+	assert rr.la_emite_la_empresa(excluido, domiciliado, tipo) is es
 
 
 def test_lee_una_invalidacion_con_su_propio_sello():

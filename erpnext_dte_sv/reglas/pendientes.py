@@ -4,7 +4,7 @@ datos llegan ya leídos. Lo que el conector resuelve solo, o espera de otro DTE 
 import datetime
 from typing import NamedTuple
 
-from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazos, proteccion
+from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazos, proteccion, recibidos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
@@ -163,6 +163,11 @@ def de_la_invalidacion(ev):
 def de_la_entrega(nombre, cliente, ultimo):
 	"""Una entrega con nota de remisión sin facturar. ultimo: el último día para facturarla."""
 	return Asunto(_fin(ultimo), "Entrega sin facturar", cliente, ENTREGA, nombre, "Facturar")
+
+
+def del_recibido(nombre, emisor):
+	"""Un DTE de un proveedor que llegó sin el sello: no es deducible hasta que lo tenga."""
+	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
 
 
 def por_liquidar(empresa, mandante, nombre, mes):

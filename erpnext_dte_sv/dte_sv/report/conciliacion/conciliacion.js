@@ -1,5 +1,6 @@
 {% include "erpnext_dte_sv/public/js/periodo.js" %}
 {% include "erpnext_dte_sv/public/js/columnas.js" %}
+{% include "erpnext_dte_sv/public/js/recibidos.js" %}
 
 (() => {
 	const REPORTE = "Conciliacion";
@@ -22,7 +23,9 @@
 		formatter(valor, fila, columna, datos, original) {
 			if (!datos) return original(valor, fila, columna, datos);
 			if (columna.fieldname === ACCION) {
-				return valor ? `<button type="button" class="btn btn-default btn-xs" data-abre="${frappe.utils.escape_html(JSON.stringify(datos.abre))}">${valor}</button>` : "";
+				if (!valor) return "";
+				const [que, con] = valor.startsWith("Subir") ? ["sube", { doctype: datos.doctype, documento: datos.documento, accion: valor }] : ["abre", datos.abre];
+				return `<button type="button" class="btn btn-default btn-xs" data-${que}="${frappe.utils.escape_html(JSON.stringify(con))}">${valor}</button>`;
 			}
 			if (columna.fieldname === "situacion") return `<span class="indicator-pill ${datos.color}">${valor}</span>`;
 			return original(valor, fila, columna, datos);
@@ -41,7 +44,9 @@
 						reporte.refresh();
 					}));
 			}
-			reporte.$report.off("click.dte").on("click.dte", "[data-abre]", (ev) => frappe.set_route("Form", ...JSON.parse(ev.currentTarget.dataset.abre)));
+			reporte.$report.off("click.dte").on("click.dte", "[data-abre]", (ev) => frappe.set_route("Form", ...JSON.parse(ev.currentTarget.dataset.abre)))
+				.on("click.dte", "[data-sube]", (ev) => erpnext_dte_sv.recibidos.subir_el_que_falta(
+					{ ...JSON.parse(ev.currentTarget.dataset.sube), empresa: reporte.get_filter_value("empresa") }, () => reporte.refresh()));
 			reporte.$summary.off("click.dte").on("click.dte", "[data-saldos]", (ev) => {
 				ev.preventDefault();
 				reporte.set_filter_value("sin_dte", 1);

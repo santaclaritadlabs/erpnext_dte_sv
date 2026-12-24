@@ -13,7 +13,7 @@ from erpnext_dte_sv.dte_sv.doctype.dte.dte import MSG, del_conector
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
 from erpnext_dte_sv.reglas import cre, representacion
 from erpnext_dte_sv.reglas import recibidos as reglas
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SUJETO_EXCLUIDO
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, LIQUIDACION
 
 DT = reglas.DOCTYPE
 ENLACE = "Enlace de Documento Recibido"
@@ -182,6 +182,8 @@ def _datos(leido):
 		"contraparte_tipo": tipo,
 		"contraparte": _persona_con(tipo, leido.emisor),
 		"total": leido.total,
+		"valor_liquidado": leido.liquidado[0],
+		"iva_liquidado": leido.liquidado[1],
 		"moneda": "USD",
 		"codigo_relacionado": leido.relacionado,
 	}
@@ -535,6 +537,18 @@ def para_el_registro(d):
 # --- La factura de compra y la de venta ---
 
 
+def cle_de_las_ventas():
+	"""La consulta de los comprobantes de liquidación vigentes y sus facturas de venta: (r, enlace, consulta sin columnas)."""
+	r, enlace = frappe.qb.DocType(DT), frappe.qb.DocType(ENLACE)
+	consulta = (
+		frappe.qb.from_(r)
+		.join(enlace)
+		.on((enlace.parent == r.name) & (enlace.parenttype == DT) & (enlace.documento_tipo == VENTA))
+		.where((r.tipo_dte == LIQUIDACION) & (r.estado != reglas.INVALIDADO))
+	)
+	return r, enlace, consulta
+
+
 @frappe.whitelist()
 def de_la_compra(compra):
 	"""Lo que la compra ofrece para adjuntar el documento de su proveedor, y los PDF que ya tiene adjuntos."""
@@ -555,7 +569,7 @@ def _botones(inv):
 	actual = reglas.el_de_la_compra(_enlazados_a(COMPRA, inv.name))
 	return reglas.botones(
 		{
-			"es_nuestro": bool(excluido and domiciliado) or inv.dte_tipo_dte == SUJETO_EXCLUIDO,
+			"es_nuestro": reglas.la_emite_la_empresa(excluido, domiciliado, inv.dte_tipo_dte),
 			"domiciliado": bool(domiciliado),
 			"clase": actual and frappe.db.get_value(DT, actual, "clase"),
 		}

@@ -42,9 +42,13 @@
 				 `<li class="d-flex align-items-center py-2" style="gap: var(--margin-sm)">
 					<span class="flex-grow-1">${nombre}</span>${falta}
 					<a class="btn btn-default btn-sm" href="${destino}" aria-label="Abrir ${nombre}">Abrir</a></li>`;
+			const recibidos = `/app/documento-recibido/view/report?${$.param({ empresa: r.empresa,
+				fecha_emision: JSON.stringify(["Between", [c.desde, c.hasta]]) })}`;
+			const como_va = (texto, color) => `<span class="indicator-pill ${color}">${texto}</span>`;
 			const pedida = c.descarga_pedida ? `<span class="text-muted">Pedida el ${frappe.datetime.str_to_user(c.descarga_pedida)}</span>` : "";
 			tarjeta(`Cierre de ${c.mes}`).append(`<ol class="list-unstyled mb-0">
-				${paso("Conciliación", reporte("Conciliacion"), `<span class="indicator-pill ${c.color}">${c.texto}</span>`)}
+				${paso("Conciliación", reporte("Conciliacion"), como_va(c.texto, c.color))}
+				${paso("Documentos recibidos", recibidos, como_va(...c.recibidos))}
 				${paso("Resumen del período", reporte("Resumen del periodo"))}
 				${paso("Archivos del mes", "/app/descarga-dte", pedida)}</ol>`).appendTo($cierre);
 		});

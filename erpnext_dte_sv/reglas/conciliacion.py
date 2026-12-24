@@ -24,8 +24,11 @@ class Situacion(NamedTuple):
 CON_SELLO, EN_CAMINO, RECHAZADOS = "Con sello", "En camino", "Rechazados"
 NO_EXISTEN, NO_COINCIDEN = "No existen", "No coinciden"
 ESPERADOS = (CON_SELLO, EN_CAMINO, RECHAZADOS, NO_EXISTEN)  # suman los DTE esperados
+FALTAN_RECIBIDOS = "Falta el documento recibido"
+APARTE = (NO_COINCIDEN, FALTAN_RECIBIDOS)  # cada una con su número, fuera de esa suma
 SALDOS_INICIALES = "Saldos iniciales, sin DTE"
 DOCUMENTO, DTE = "documento", "dte"
+SUBIR, SUBIR_PDF = "Subir documento", "Subir PDF"
 
 SELLADO = Situacion("Con sello", estados.VERDE, CON_SELLO)
 CAMINO = Situacion("En camino", estados.AZUL, EN_CAMINO)
@@ -33,9 +36,17 @@ RECHAZO = Situacion("Rechazado", estados.ROJO, RECHAZADOS, DOCUMENTO)
 FALTA = Situacion("Falta el DTE", estados.ROJO, NO_EXISTEN, DOCUMENTO)
 DTE_VIGENTE = Situacion("No coinciden", estados.NARANJA, NO_COINCIDEN, DTE)
 DTE_INVALIDADO = Situacion("No coinciden", estados.NARANJA, NO_COINCIDEN, DOCUMENTO)
+SIN_DOCUMENTO = Situacion("Sin documento", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR)
+SIN_CLE = Situacion("Falta el CLE", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR)
+SIN_PDF = Situacion("Falta el PDF", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR_PDF)
+MOTIVO_DEL_RECIBIDO = {
+	SIN_DOCUMENTO: "El proveedor no lo ha entregado",
+	SIN_CLE: "Venta en consignación sin su comprobante de liquidación",
+	SIN_PDF: "Factura del exterior sin su archivo",
+}
 NO_LLEVA = Situacion("No lleva DTE", estados.GRIS)
 # Lo que hay que resolver primero va arriba.
-ORDEN = (FALTA, RECHAZO, DTE_VIGENTE, DTE_INVALIDADO, CAMINO, NO_LLEVA, SELLADO)
+ORDEN = (FALTA, RECHAZO, DTE_VIGENTE, DTE_INVALIDADO, *MOTIVO_DEL_RECIBIDO, CAMINO, NO_LLEVA, SELLADO)
 
 SIN_INTENTO = "Nunca se intentó emitir"
 DESACTIVADO = "Emisor desactivado al validar"
@@ -161,8 +172,8 @@ def reemplazada_por(documento):
 
 def accion(situacion, doctype):
 	"""El texto del botón, o None si no hay nada que hacer."""
-	if not situacion.abre:
-		return None
+	if situacion.abre in (None, SUBIR, SUBIR_PDF):
+		return situacion.abre
 	return "Abrir DTE" if situacion.abre == DTE else f"Abrir {en_corto(doctype)}"
 
 
@@ -174,20 +185,20 @@ COLORES = {
 	CON_SELLO: estados.VERDE,
 	EN_CAMINO: estados.AZUL,
 	NO_COINCIDEN: estados.NARANJA,
+	FALTAN_RECIBIDOS: estados.NARANJA,
 	SALDOS_INICIALES: None,
 }
 
 
 def _cuantos(situaciones):
-	return {cifra: sum(s.cifra == cifra for s in situaciones) for cifra in (*ESPERADOS, NO_COINCIDEN)}
+	return {cifra: sum(s.cifra == cifra for s in situaciones) for cifra in (*ESPERADOS, *APARTE)}
 
 
 def cifras(situaciones, saldos):
-	"""[(etiqueta, cuántos, color)] de arriba. Las cuatro de ESPERADOS siempre suman la primera; las dos últimas solo aparecen si
-	hay."""
+	"""[(etiqueta, cuántos, color)] de arriba. Las cuatro de ESPERADOS siempre suman la primera; las demás solo aparecen si hay."""
 	cuantos = _cuantos(situaciones)
 	lista = [(cifra, cuantos[cifra]) for cifra in ESPERADOS]
-	lista += [par for par in ((NO_COINCIDEN, cuantos[NO_COINCIDEN]), (SALDOS_INICIALES, saldos)) if par[1]]
+	lista += [par for par in (*((c, cuantos[c]) for c in APARTE), (SALDOS_INICIALES, saldos)) if par[1]]
 	return [
 		("DTE esperados", sum(cuantos[cifra] for cifra in ESPERADOS), None),
 		*((cifra, n, COLORES.get(cifra, estados.ROJO) if n else None) for cifra, n in lista),
@@ -207,3 +218,18 @@ def como_va(situaciones):
 	if cuantos[EN_CAMINO]:
 		return f"{cuantos[EN_CAMINO]} en camino", estados.AZUL
 	return "Completa", estados.VERDE
+
+
+def que_recibido_falta(*, domiciliado):
+	"""La situación de una compra sin el documento de su proveedor."""
+	return SIN_DOCUMENTO if domiciliado else SIN_PDF
+
+
+def como_van_los_recibidos(situaciones):
+	"""(texto, color) del paso «Documentos recibidos» en Inicio."""
+	faltan = _cuantos(situaciones)[FALTAN_RECIBIDOS]
+	return (
+		(f"Falta{'n' if faltan > 1 else ''} {faltan}", estados.NARANJA)
+		if faltan
+		else ("Completos", estados.VERDE)
+	)

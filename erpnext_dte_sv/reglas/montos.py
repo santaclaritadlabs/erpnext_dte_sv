@@ -54,7 +54,7 @@ SEGUN_SU_MONTO = {
 	RETORNO: (("monto_exportacion", EXPORTACIONES), ("monto_otro", EXCLUIDOS)),
 }
 RESTAN = (NOTA_CREDITO, RETORNO)
-FACTURA_LIQUIDADA = "Facturas que liquidó el consignatario"
+CLE_RECIBIDO, SIN_CLE = "Comprobantes de liquidación recibidos", "Facturas liquidadas, falta su CLE"
 INVALIDADOS = "Invalidados"
 DESPUES_DEL_CIERRE, SIN_SELLO = "Sellados después del cierre", "Sin sello todavía"
 
@@ -171,13 +171,14 @@ def _valor(montos):
 def resumen(movimientos, sin_sello):
 	"""(filas, cifras) de «Montos con sello». movimientos: [{tipo, con_mandante, cuantos, tarde (si se selló después de terminar el
 	período) y los montos}]; los de una invalidación llevan además nombre, el de su evento, y de, la fecha de su DTE si es de
-	otro período. Los de la venta que liquidó un consignatario van sin tipo. sin_sello: cuántos DTE no lo tienen."""
+	otro período. Los de la venta que liquidó un consignatario van sin tipo, con
+	linea: CLE_RECIBIDO o SIN_CLE. sin_sello: cuántos DTE no lo tienen."""
 	lineas, tarde, totales = {}, {}, {}
 	for m in movimientos:
 		tipo, invalidado = m["tipo"], "nombre" in m
 		g = grupo(tipo, m, con_mandante=m["con_mandante"]) if tipo else CONSIGNACION
 		veces = signo(tipo, invalidado=invalidado)
-		clave = (invalidado, bool(m.get("de"))) if invalidado else (False, tipo)
+		clave = (invalidado, bool(m.get("de"))) if invalidado else (False, tipo or m["linea"])
 		linea = lineas.setdefault(g, {}).setdefault(clave, _vacia())
 		for suma in (
 			linea,
@@ -210,10 +211,10 @@ def _del_grupo(g, lineas, total):
 	for (invalidado, tipo), linea in sorted(lineas.items()):
 		if invalidado:
 			texto, cuales = _invalidados(linea), {"name": ["in", linea["nombres"]]}
-		elif tipo:
-			texto, cuales = plural(tipo).capitalize(), filtros(tipo, g)
+		elif g == CONSIGNACION:
+			texto, cuales = tipo, None
 		else:
-			texto, cuales = FACTURA_LIQUIDADA, None
+			texto, cuales = plural(tipo).capitalize(), filtros(tipo, g)
 		filas.append(_fila(texto, linea["cuantos"], linea, g, nivel=1, filtros=cuales))
 	if len(lineas) > 1 and g not in SIN_SUMA:
 		# Un monto que sus líneas anulan entre sí se ve como 0.00, no vacío.

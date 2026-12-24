@@ -149,6 +149,9 @@ def test_reemplazada():
 		(rc.DTE_VIGENTE, "Sales Invoice", "Abrir DTE"),
 		(rc.CAMINO, "Sales Invoice", None),
 		(rc.NO_LLEVA, "Sales Invoice", None),
+		(rc.SIN_DOCUMENTO, "Purchase Invoice", "Subir documento"),
+		(rc.SIN_CLE, "Sales Invoice", "Subir documento"),
+		(rc.SIN_PDF, "Purchase Invoice", "Subir PDF"),
 	],
 )
 def test_el_boton_de_cada_situacion(situacion, doctype, boton):
@@ -157,7 +160,8 @@ def test_el_boton_de_cada_situacion(situacion, doctype, boton):
 
 def test_que_se_muestra():
 	por_omision = [s for s in rc.ORDEN if rc.se_muestra(s, tambien_sin_dte=False)]
-	assert por_omision == [rc.FALTA, rc.RECHAZO, rc.DTE_VIGENTE, rc.DTE_INVALIDADO, rc.CAMINO]
+	recibidos = [rc.SIN_DOCUMENTO, rc.SIN_CLE, rc.SIN_PDF]
+	assert por_omision == [rc.FALTA, rc.RECHAZO, rc.DTE_VIGENTE, rc.DTE_INVALIDADO, *recibidos, rc.CAMINO]
 	assert [s for s in rc.ORDEN if rc.se_muestra(s, tambien_sin_dte=True)] == [*por_omision, rc.NO_LLEVA]
 
 
@@ -171,10 +175,12 @@ def test_las_cuatro_cifras_suman_los_esperados():
 		("No existen", 1, "red"),
 	]
 	assert rc.cifras(situaciones, 0) == esperado
-	# Lo que no coincide y los saldos iniciales van fuera de la suma.
-	assert rc.cifras([*situaciones, rc.DTE_VIGENTE, rc.DTE_INVALIDADO], 2) == [
+	# Lo que no coincide, lo que falta recibir y los saldos iniciales van fuera de la suma.
+	aparte = [rc.DTE_VIGENTE, rc.DTE_INVALIDADO, rc.SIN_DOCUMENTO, rc.SIN_CLE, rc.SIN_PDF]
+	assert rc.cifras([*situaciones, *aparte], 2) == [
 		*esperado,
 		("No coinciden", 2, "orange"),
+		("Falta el documento recibido", 3, "orange"),
 		("Saldos iniciales, sin DTE", 2, None),
 	]
 	assert {color for _, _, color in rc.cifras([], 0)} == {None}
@@ -193,6 +199,28 @@ def test_las_cuatro_cifras_suman_los_esperados():
 )
 def test_como_va_en_inicio(situaciones, texto, color):
 	assert rc.como_va(situaciones) == (texto, color)
+	assert rc.como_va([*situaciones, rc.SIN_PDF]) == (texto, color)  # tienen su propio paso
+
+
+@pytest.mark.parametrize(
+	"situaciones, texto, color",
+	[
+		([rc.SIN_DOCUMENTO, rc.SIN_PDF, rc.FALTA], "Faltan 2", "orange"),
+		([rc.SIN_CLE], "Falta 1", "orange"),
+		([rc.FALTA], "Completos", "green"),
+	],
+)
+def test_como_van_los_recibidos(situaciones, texto, color):
+	assert rc.como_van_los_recibidos(situaciones) == (texto, color)
+
+
+def test_que_recibido_falta():
+	situaciones = [rc.que_recibido_falta(domiciliado=1), rc.que_recibido_falta(domiciliado=0)]
+	assert situaciones == [rc.SIN_DOCUMENTO, rc.SIN_PDF]
+	assert [(s.texto, rc.MOTIVO_DEL_RECIBIDO[s]) for s in situaciones] == [
+		("Sin documento", "El proveedor no lo ha entregado"),
+		("Falta el PDF", "Factura del exterior sin su archivo"),
+	]
 
 
 # --- Los límites y las columnas de un reporte ---
