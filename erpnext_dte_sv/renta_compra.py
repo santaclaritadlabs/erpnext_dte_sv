@@ -24,6 +24,8 @@ def proponer(compra):
 		return _como_la_original(compra)
 	if not renta_configuracion.calcula(compra.company):
 		return _sin_categorias_del_conector(compra)
+	if compra.is_return:
+		return _sin_retener(compra)
 	if datos.es_saldo_inicial(compra) or not compra.supplier:
 		return None
 	proveedor = datos.contraparte(compra)
@@ -85,6 +87,13 @@ def _como_la_original(devolucion):
 		it.update(lineas.get(it.purchase_invoice_item, {}))
 
 
+def _sin_retener(devolucion):
+	"""Una devolución que no dice de qué compra es: no se sabe qué se retuvo, y ERPNext revertiría renta sin haberla retenido."""
+	devolucion.update({"apply_tds": 0, "dte_asume_renta": 0})
+	for it in devolucion.items:
+		it.update({"apply_tds": 0, "dte_motivo_renta": None})
+
+
 def _sin_categorias_del_conector(doc):
 	"""Una empresa que no calcula la renta: lo que alguien configuró en ERPNext, con categorías propias, no se toca."""
 	for fila in doc.get("items") or [doc]:
@@ -100,12 +109,14 @@ def _sin_categorias_del_conector(doc):
 
 
 def completar(compra):
-	"""Lo que ERPNext no hace: el gasto de la renta que asume la empresa y lo pagado en una devolución."""
+	"""Lo que ERPNext no hace: el gasto de la renta que asume la empresa, y lo pagado y el límite de una devolución."""
 	if compra.get("dte_asume_renta") and SUJETO_EXCLUIDO in datos.habilitados(compra):
 		compra.dte_asume_renta = 0
 		datos.aviso(rc.AVISO_ASUMIDA_CON_FSEE)
 	_poner_asumida(compra)
 	_igualar_lo_devuelto(compra)
+	if compra.is_return and compra.return_against:
+		_revisar_lo_revertido(compra)
 
 
 def _descontada(compra):
@@ -120,7 +131,12 @@ def total_del_proveedor(compra):
 def _poner_asumida(compra):
 	"""El proveedor cobra completo: la renta es un gasto más de la empresa."""
 	asumida = _descontada(compra) if compra.get("dte_asume_renta") else D(0)
-	filas = [t for t in compra.taxes if t.charge_type == "Actual" and t.description == rc.ASUMIDA]
+	gasto = frappe.db.get_value("Emisor DTE", compra.company, "cuenta_renta_asumida")
+	filas = [  # la descripción se puede editar, y la cuenta puede cambiar después de guardar el borrador
+		t
+		for t in compra.taxes
+		if t.charge_type == "Actual" and (t.description == rc.ASUMIDA or (gasto and t.account_head == gasto))
+	]
 	if [D(t.tax_amount) for t in filas] == ([asumida] if asumida else []):
 		return
 	for t in filas:
@@ -178,8 +194,9 @@ def avisar(compra):
 	"""Al guardar el borrador. Ninguno detiene."""
 	if compra.docstatus != 0:
 		return
-	if compra.is_return and compra.return_against:
-		_avisar_devolucion(compra)
+	if compra.is_return:
+		if compra.return_against:
+			_avisar_devolucion(compra)
 		return
 	if (
 		not renta_configuracion.calcula(compra.company)
@@ -330,14 +347,45 @@ def _retenida(compra):
 		},
 		fields=["tax_withholding_category", "taxable_amount", "withholding_amount", "withholding_date"],
 	)
-	por_categoria = {}
-	for f in filas:
-		base, retenido = por_categoria.get(f.tax_withholding_category, (D(0), D(0)))
-		por_categoria[f.tax_withholding_category] = (
-			base + D(f.taxable_amount),
-			retenido + D(f.withholding_amount),
+	return por_categoria(filas), min((f.withholding_date for f in filas), default=None)
+
+
+def _revisar_lo_revertido(devolucion):
+	"""DTE-RENTA-19: entre todas sus devoluciones no se revierte más renta de la que retuvo la compra."""
+	if not renta_configuracion.es_grupo_del_conector(devolucion.tax_withholding_group):
+		return
+	anteriores = frappe.get_all(
+		devolucion.doctype,
+		{
+			"return_against": devolucion.return_against,
+			"docstatus": 1,
+			"name": ["!=", devolucion.name],
+		},
+		pluck="name",
+	)
+	antes = por_categoria(
+		frappe.get_all(
+			ENTRADA,
+			{"taxable_name": ["in", anteriores], "docstatus": 1, "withholding_name": ["is", "set"]},
+			["tax_withholding_category", "taxable_amount", "withholding_amount"],
 		)
-	return por_categoria, min((f.withholding_date for f in filas), default=None)
+	)
+	ahora = por_categoria(
+		e
+		for e in devolucion.get("tax_withholding_entries") or []
+		if e.taxable_name == devolucion.name and e.withholding_name
+	)
+	retenida, _fecha = _retenida(devolucion.return_against)
+	nada = (D(0), D(0))
+	for categoria, (_base, revierte) in ahora.items():
+		datos.error(
+			rc.error_devuelve_de_mas(
+				rc.CATEGORIAS.get(categoria, categoria),
+				revierte,
+				retenida.get(categoria, nada)[1] - antes.get(categoria, nada)[1],
+				devoluciones=len(anteriores) + 1,
+			)
+		)
 
 
 def _avisar_devolucion(devolucion):
@@ -486,6 +534,25 @@ def validar_pago(pago, method=None):
 
 def antes_de_validar_pago(pago, method=None):
 	revisar_datos(pago)
+
+
+def antes_de_cancelar_pago(pago, method=None):
+	"""DTE-RENTA-18: la compra que ya descontó este anticipo quedaría con una parte sin retener."""
+	if not renta_configuracion.es_grupo_del_conector(pago.tax_withholding_group):
+		return
+	compras = frappe.get_all(
+		ENTRADA,
+		filters={
+			"parenttype": "Purchase Invoice",
+			"withholding_doctype": pago.doctype,
+			"withholding_name": pago.name,
+			"docstatus": 1,
+		},
+		pluck="parent",
+		distinct=True,
+		order_by="parent",
+	)
+	datos.error(rc.error_anticipo_usado(compras))
 
 
 def al_cancelar_pago(pago, method=None):

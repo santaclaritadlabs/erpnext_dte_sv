@@ -179,6 +179,13 @@ class TestRentaDeClientes(PruebaCompraConRenta):
 			self.cobro(si, 1080, (1000, 50)).insert,
 		)
 
+	def test_aviso_de_un_monto_que_no_sale_de_la_tasa(self):
+		si = self.licencia()
+		self.cobro(si, 1080, (1000, 50)).insert()
+		self.assertNotIn("Compárelo con la constancia", str(frappe.get_message_log()))
+		self.cobro(si, 131, (1000, 999)).insert()
+		self.assertIn("fila 1: el monto es de $999.00", str(frappe.get_message_log()))
+
 	def test_sin_el_calculo_no_hay_tabla(self):
 		si = self.licencia()
 		self.emisor.reload()

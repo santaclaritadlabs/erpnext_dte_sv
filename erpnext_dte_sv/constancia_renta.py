@@ -403,7 +403,10 @@ def _pdf(c, firma):
 
 
 def _guardar(c, archivo, contenido):
+	"""El último que se guarda es el que se entrega: la firmada a mano toma el lugar del que generó el conector."""
 	h = conservacion.guardar(c.name, archivo, contenido)
+	c.archivo_vigente = archivo
+	_escribir(c.name, archivo_vigente=archivo)
 	_anotar(c, "PDF guardado", {"archivos": {archivo: h}, "bytes": len(contenido)})
 
 
@@ -430,12 +433,6 @@ def _detener(c, estado, motivo=None):
 	datos.avisar(sorted(usuarios), f"[DTE-RENTA-09] Constancia {c.name}", texto, DT, c.name)
 
 
-def _archivo_vigente(nombre):
-	"""La firmada a mano, si se adjuntó; si no, la que generó el conector."""
-	archivos = frappe.get_all("DTE Archivo", {"parent": nombre, "parenttype": DT}, pluck="nombre")
-	return next((a for a in archivos if "-firmada." in a), f"{nombre}.pdf")
-
-
 def _nombre_de(empresa):
 	return frappe.db.get_value("Company", empresa, "company_name")
 
@@ -445,7 +442,7 @@ def _cuerpo(texto, *, adjunta):
 
 
 def _enviar(c, correo):
-	archivo = _archivo_vigente(c.name)
+	archivo = c.archivo_vigente
 	asunto, texto = reglas.correo(_nombre_de(c.empresa), c.name, c.renta)
 	adjunto = {"fname": archivo, "fcontent": conservacion.entregar(c.name, archivo, "correo")}
 	try:
@@ -557,7 +554,7 @@ def _resumen(c):
 def imprimir(nombre):
 	"""El PDF guardado. La que no tenía correo queda «Impresa». Hace commit."""
 	c = _para(nombre, reglas.IMPRIMIR)
-	archivo = _archivo_vigente(c.name)
+	archivo = c.archivo_vigente
 	contenido = conservacion.entregar(c.name, archivo, "imprimir")
 	if c.estado == reglas.POR_ENTREGAR:
 		_escribir(c.name, estado=reglas.IMPRESA, fecha_entrega=now_datetime())

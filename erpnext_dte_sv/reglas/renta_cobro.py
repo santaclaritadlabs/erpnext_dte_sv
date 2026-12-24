@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import plazos, renta
-from erpnext_dte_sv.reglas.documento import miles, r
+from erpnext_dte_sv.reglas.documento import DOS, miles, r
 
 RENTA_11 = "DTE-RENTA-11"
 RENTA_13 = "DTE-RENTA-13"
@@ -59,6 +59,17 @@ def error_fila(fila):
 			+ (f", y ya se registraron ${miles(fila['otras'])}." if fila["otras"] else ".")
 		)
 	return None
+
+
+def aviso_monto(numero, base, tasa, retenido):
+	"""None si es base por tasa. El cliente pudo retener otro monto, y vale lo que dice su constancia: no detiene."""
+	pide = monto(base, tasa)
+	if abs(retenido - pide) <= DOS:
+		return None
+	return (
+		f"Renta retenida por el cliente, fila {numero}: el monto es de ${miles(retenido)}, y ${miles(base)} al {tasa:g} % son "
+		f"${miles(pide)}. Compárelo con la constancia del cliente. Puede validar igual."
+	)
 
 
 FILAS_FIJAS = (
