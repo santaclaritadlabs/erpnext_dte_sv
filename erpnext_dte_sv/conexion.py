@@ -459,6 +459,8 @@ def comprobar_contrasena_nueva(empresa, ambiente):
 def _comprobar(empresa, ambiente):
 	llave = _preparar(frappe.get_doc(DT, empresa), ambiente)
 	nueva = leer(empresa, CONTRASENA_NUEVA + sufijo(ambiente), llave, empresa)
+	if not nueva:  # otro cambio la usó: sin contraseña no se gasta un intento ante el MH
+		return auth.NO_GUARDADA, auth.MSG_CAMBIO_SIMULTANEO
 	http, cuerpo = _pedir(ambiente, datos.nit(empresa), nueva)
 	salida, token, codigo, mensaje = auth.clasificar(http, cuerpo)
 	if salida == auth.RECHAZADAS:

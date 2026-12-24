@@ -177,6 +177,6 @@ def buscar(empresa, texto):
 	for campo, por_partes in BUSCAR_EN:
 		valor = ["like", f"%{texto}%"] if por_partes else texto
 		filtros = {"empresa": empresa, campo: valor}
-		if encontrados := frappe.get_list(DT, filters=filtros, pluck="name", limit=2):
+		if encontrados := frappe.get_list(DT, filters=filtros, pluck="name", limit=2, order_by=None):
 			return {"dte": encontrados[0]} if len(encontrados) == 1 else {"filtros": filtros}
 	return {}

@@ -27,6 +27,10 @@ CODIGOS_MH = {
 CONECTADO, SIN_PROBAR = "Conectado", "Sin probar"
 # Cómo termina el cambio de la contraseña de la API, que se comprueba con el MH antes de guardarla.
 GUARDADA, NO_GUARDADA, SIN_COMPROBAR = "guardada", "no guardada", "sin comprobar"
+MSG_CAMBIO_SIMULTANEO = (
+	"La contraseña se estaba cambiando al mismo tiempo desde otra pantalla. Revisa el estado de la conexión antes de "
+	"volver a cambiarla."
+)
 MSG_SIN_COMPROBAR = "El MH no respondió y no se sabe si la contraseña es correcta. ¿Guardarla de todos modos?"
 GESTION = "el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password)"
 

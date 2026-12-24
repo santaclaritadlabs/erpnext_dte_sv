@@ -319,6 +319,9 @@ class TestRespuestasYBloqueo(Prueba):
 
 		self.assertEqual(cambiar(SimuladorMH(), "la-buena"), ("guardada", None))
 		self.assertEqual(guardada(), "la-buena")
+		with mh() as simulador:  # el segundo de dos cambios seguidos: la contraseña en espera ya se usó
+			resultado = conexion.comprobar_contrasena_nueva(EMPRESA, "Pruebas")
+		self.assertEqual((resultado[0], simulador.llamadas, guardada()), ("no guardada", [], "la-buena"))
 		with mh() as sin_uso:
 			conexion.obtener_token(EMPRESA)  # el token de la comprobación ya sirve
 		self.assertEqual(sin_uso.llamadas, [])

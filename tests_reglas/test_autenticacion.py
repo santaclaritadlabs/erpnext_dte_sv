@@ -161,6 +161,10 @@ def test_otros_mensajes():
 		"Se conserva la anterior. El MH bloquea al usuario con más de 3 errores: confírmala en el Sitio de Emisores DTE "
 		"del MH (Gestión de Usuario API › Cambiar Password) antes de volver a escribirla."
 	)
+	assert a.MSG_CAMBIO_SIMULTANEO == (
+		"La contraseña se estaba cambiando al mismo tiempo desde otra pantalla. Revisa el estado de la conexión antes de "
+		"volver a cambiarla."
+	)
 	assert a.MSG_SIN_COMPROBAR == (
 		"El MH no respondió y no se sabe si la contraseña es correcta. ¿Guardarla de todos modos?"
 	)
