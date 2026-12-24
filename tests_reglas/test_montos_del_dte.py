@@ -58,10 +58,10 @@ def test_credito_fiscal_y_su_nota():
 	assert copiados(documento_ccf(agente_retencion=True))["iva_retenido"] > 0
 
 
-def test_exportacion_con_su_flete_y_su_retorno_sin_el():
-	venta, retorno = documento_fex(), er_de_exportacion()
+def test_una_exportacion_y_su_retorno_llevan_su_seguro_y_su_flete():
+	venta, retorno = documento_fex(), er_de_exportacion(seguro=D("-0.80"), flete=D("-3.50"))
 	assert copiados(venta) == {"exportacion": venta["resumen"]["montoTotalOperacion"]}
-	assert copiados(retorno) == {"exportacion": retorno["resumen"]["subTotalVentas"]}
+	assert copiados(retorno) == {"exportacion": D("504.30")}
 
 
 def test_retorno_de_una_compra_a_un_sujeto_excluido():
@@ -169,6 +169,18 @@ def test_ventas_a_consumidor_final_de_enero():
 		("IVA de las dos", D("1232.40")),
 		("Exportaciones", 0),
 	)
+
+
+def test_el_total_de_lo_que_se_anula_entre_si_es_cero_y_no_vacio():
+	total = montos.resumen(
+		[
+			movimiento("03", valores=con(gravado=100, iva=13)),
+			movimiento("03", evento=("A", None), valores=con(gravado=100, iva=13)),
+		],
+		0,
+	)[0][-1]
+	assert (total["documento"], total["valor"], total["monto_iva"], total["total"]) == ("Total", 0, 0, 0)
+	assert total["monto_iva_percibido"] is None
 
 
 def test_invalidados_del_periodo_y_de_otro():
