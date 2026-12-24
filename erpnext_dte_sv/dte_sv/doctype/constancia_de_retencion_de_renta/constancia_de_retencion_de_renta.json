@@ -120,7 +120,8 @@
    "fieldname": "base",
    "fieldtype": "Currency",
    "label": "Total del monto sujeto",
-   "read_only": 1
+   "read_only": 1,
+   "options": "Company:empresa:default_currency"
   },
   {
    "fieldname": "columna_total",
@@ -131,7 +132,8 @@
    "fieldtype": "Currency",
    "label": "Total de la renta retenida",
    "read_only": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "options": "Company:empresa:default_currency"
   },
   {
    "fieldname": "seccion_reemplazo",
@@ -235,7 +237,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-24 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Constancia de retencion de renta",

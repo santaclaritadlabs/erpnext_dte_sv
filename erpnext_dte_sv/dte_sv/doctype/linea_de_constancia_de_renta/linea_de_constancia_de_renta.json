@@ -36,7 +36,8 @@
    "label": "Monto sujeto",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 1
+   "columns": 1,
+   "options": "Company:empresa:default_currency"
   },
   {
    "fieldname": "tasa",
@@ -52,7 +53,8 @@
    "label": "Renta retenida",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 1
+   "columns": 1,
+   "options": "Company:empresa:default_currency"
   },
   {
    "fieldname": "base_legal",
@@ -71,7 +73,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-24 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Linea de constancia de renta",
