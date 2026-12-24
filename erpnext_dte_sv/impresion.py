@@ -29,6 +29,7 @@ from erpnext_dte_sv.reglas import (
 	nota_retencion,
 	notas,
 	nre,
+	panel,
 	plazos,
 	relacionados,
 	renta,
@@ -386,6 +387,9 @@ def valores(empresa=None):
 	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
 	grupos.append(("Invalidación", _invalidacion(empresa)))
 	grupos.append(("Retención de renta", renta_configuracion.formato_del_mh()))
+	grupos.append(
+		("Administración DTE", [("Rango de fechas de un reporte", f"{panel.MAX_MESES} meses como máximo")])
+	)
 	grupos.append(
 		(
 			"Lo que el conector no hace",

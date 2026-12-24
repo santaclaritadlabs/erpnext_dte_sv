@@ -144,7 +144,8 @@ CONTRAPARTE = {
 }
 NOMBRE_DE_CONTRAPARTE = {"customer": "cliente", "supplier": "proveedor", "dte_cliente": "destinatario"}
 
-AMBIENTES = {"Pruebas": "00", "Producción": "01"}
+PRUEBAS, PRODUCCION = "Pruebas", "Producción"
+AMBIENTES = {PRUEBAS: "00", PRODUCCION: "01"}
 CENTRALIZADO = "Uno para toda la empresa"
 POR_ESTABLECIMIENTO = "Uno por establecimiento"
 ZONA_SV = "America/El_Salvador"
@@ -199,7 +200,7 @@ def aviso_datos_de_empresa(empresa, nit, nrc, nombre, actividad):
 def error_confirmacion(empresa, ambiente_antes, ambiente, activo_antes, activo, confirmado):
 	if confirmado:
 		return None
-	if ambiente == "Producción" and ambiente_antes != "Producción":
+	if ambiente == PRODUCCION and ambiente_antes != PRODUCCION:
 		return (
 			"[DTE-EMISOR-01] Pasar a Producción hace que los DTE tengan validez tributaria. "
 			"Confirma el cambio para guardarlo."
