@@ -155,15 +155,19 @@ def test_cancelar_un_anticipo_que_ya_uso_una_compra():
 
 
 def test_datos_que_faltan_en_el_proveedor():
-	assert t.error_datos_del_proveedor("Juan Pérez", []) is None
-	texto = t.error_datos_del_proveedor("Juan Pérez", ["país"])
-	assert texto == (
-		"DTE-RENTA-01: Este documento lleva retención de renta, y a Juan Pérez le falta su país. El Código Tributario (art. 145) lo pide "
-		"en la constancia de retención. Llénalo en el proveedor o en su dirección."
+	tiene = dict.fromkeys(("pais", "numero", "domicilio", "distrito"), "x")
+	enlaces = {t.EN_EL_PROVEEDOR: "FICHA", t.EN_LA_DIRECCION: "DIRECCIÓN"}
+	assert t.error_datos_del_proveedor("Juan Pérez", tiene, enlaces) is None
+	assert t.error_datos_del_proveedor("Juan Pérez", {**tiene, "distrito": None}, enlaces) == (
+		"DTE-RENTA-01: Este documento lleva retención de renta, y la constancia (Código Tributario, art. 145) lleva los datos de Juan "
+		"Pérez: falta el distrito de su dirección. Llénalo en DIRECCIÓN."
 	)
-	texto = t.error_datos_del_proveedor("Juan Pérez", t.DATOS_DE_LA_CONSTANCIA)
-	assert "le faltan su país, su número de identificación y su domicilio." in texto
-	assert "Llénalos en el proveedor" in texto
+	texto = t.error_datos_del_proveedor("Juan Pérez", dict.fromkeys(tiene), enlaces)
+	assert (
+		"faltan su país, su número de identificación, su domicilio y el distrito de su dirección. Llénalos en"
+		in texto
+	)
+	assert texto.endswith("en DIRECCIÓN y en FICHA.")
 
 
 def test_articulo_sin_tipo():

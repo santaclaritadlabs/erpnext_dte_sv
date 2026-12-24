@@ -247,6 +247,16 @@ DATOS_DEL_PROVEEDOR = (
 )
 
 
+def error_sin_numero(numero_, campo):
+	"""DTE-COMPRA-01. campo: la etiqueta de «Supplier Invoice No» en el idioma de quien valida."""
+	if numero(numero_):
+		return None
+	return (
+		f"DTE-COMPRA-01: Falta el número de la factura o del crédito fiscal que dio el proveedor. Escríbelo en «{campo}». Si su "
+		"documento no trae número, escribe S/N."
+	)
+
+
 def error_documento(d):
 	"""DTE-CRE-01. d: documento, numero y fecha del documento del proveedor."""
 	faltan = [nombre for campo, nombre in DATOS_DEL_DOCUMENTO if not d[campo]]

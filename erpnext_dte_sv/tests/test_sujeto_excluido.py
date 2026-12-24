@@ -81,7 +81,7 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 			self.proveedor.db_set(casilla, 0)
 			frappe.clear_document_cache("Supplier", self.proveedor.name)
 			self.assertFalse(self.propuesta()["aplica"])
-			self.assertIsNone(self.validar(self.compra()).dte)
+			self.assertIsNone(self.validar(self.compra(bill_no="15")).dte)
 			self.proveedor.db_set(casilla, 1)
 			frappe.clear_document_cache("Supplier", self.proveedor.name)
 
@@ -194,7 +194,7 @@ class TestRetornoDeUnaCompra(PruebaRetornoDeCompra):
 	def test_la_devolucion_de_una_compra_sin_dte_no_es_del_conector(self):
 		self.proveedor.db_set("dte_sujeto_excluido", 0)
 		frappe.clear_document_cache("Supplier", self.proveedor.name)
-		pi = self.validar(self.compra())
+		pi = self.validar(self.compra(bill_no="15"))
 		self.assertIsNone(pi.dte)
 		self.assertFalse(self.propuesta_de_devolucion(pi)["aplica"])
 		self.assertIsNone(self.validar(self.devolucion(pi, 40)).dte)
@@ -307,7 +307,7 @@ class TestRentaRetenida(PruebaRetornoDeCompra):
 		"""El DTE lo emite el proveedor: la renta se resta igual del pago."""
 		self.proveedor.db_set("dte_sujeto_excluido", 0)
 		frappe.clear_document_cache("Supplier", self.proveedor.name)
-		pi = self.validar(self.servicio(**PAGADA))
+		pi = self.validar(self.servicio(**PAGADA, bill_no="15"))
 		self.assertEqual((pi.dte, pi.paid_amount, pi.outstanding_amount), (None, 270, 0))
 
 	def test_alquiler_pagado_con_renta_e_iva_retenido(self):

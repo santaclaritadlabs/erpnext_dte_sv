@@ -11,3 +11,4 @@ erpnext_dte_sv.patches.un_tipo_por_fila
 erpnext_dte_sv.patches.gran_contribuyente
 erpnext_dte_sv.patches.valor_ajustado
 erpnext_dte_sv.patches.retornar_hasta
+erpnext_dte_sv.patches.distrito_junto_a_la_ciudad
