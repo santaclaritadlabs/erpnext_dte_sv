@@ -1,6 +1,7 @@
 """Retención de renta (ESP-016): cuánto se retiene según qué se compra y a quién, los paraísos fiscales de la lista del MH y los
 convenios para evitar la doble tributación."""
 
+import dataclasses
 import datetime
 import json
 import unicodedata
@@ -80,6 +81,154 @@ def nombre_de_la_categoria(tipo):
 
 def nombre_del_grupo(convenio):
 	return f"Convenio con {convenio}"
+
+
+# --- F14 ---
+
+F14_VERSION = 17
+
+
+@dataclasses.dataclass(frozen=True)
+class Fila:
+	"""Una fila del F14. casillas: proveedores, monto sujeto e impuesto retenido. de: {grupo: tipos de renta} que van en ella.
+	interpretacion: el nombre de la fila no dice el caso con exactitud, y el contador la confirma."""
+
+	numero: int
+	concepto: str
+	casillas: tuple
+	de: dict
+	interpretacion: bool = False
+
+
+_DERECHOS = (INTANGIBLES, EQUIPO, PELICULAS)
+
+
+def _no_domiciliados(*tipos):
+	return {NO_DOMICILIADO: tipos, PARAISO: tipos}
+
+
+# En qué fila va cada retención. Para cambiar una basta con esta tabla y su prueba.
+F14 = (
+	Fila(
+		31,
+		"Servicios sin dependencia laboral",
+		(60, 106, 152),
+		{NATURAL: (SERVICIOS, TRANSPORTE)},
+		interpretacion=True,
+	),
+	Fila(35, "Servicios de arrendamiento a personas naturales", (68, 114, 160), {NATURAL: (INMUEBLES,)}),
+	Fila(
+		42,
+		"Uso o concesión de uso de derechos de bienes tangibles e intangibles (persona natural)",
+		(80, 126, 174),
+		{NATURAL: _DERECHOS},
+		interpretacion=True,
+	),
+	Fila(
+		43,
+		"Uso o concesión de uso de derechos de bienes tangibles e intangibles (empresa)",
+		(82, 128, 176),
+		{EMPRESA: _DERECHOS},
+		interpretacion=True,
+	),
+	Fila(
+		44,
+		"Operaciones de renta y asimiladas (rendimiento de capitales, títulos valores, otros)",
+		(84, 130, 178),
+		{NATURAL: (INTERESES,), EMPRESA: (INTERESES,)},
+		interpretacion=True,
+	),
+	Fila(
+		66,
+		"Rendimiento de capitales invertidos, títulos valores, otros",
+		(232, 268, 302),
+		{NO_DOMICILIADO: (INTERESES,)},
+		interpretacion=True,
+	),
+	Fila(
+		67,
+		"Uso o concesión de uso de derechos de bienes tangibles e intangibles a no domiciliados",
+		(234, 270, 304),
+		{NO_DOMICILIADO: (INTANGIBLES, EQUIPO)},
+	),
+	Fila(
+		69,
+		"Rentas obtenidas en el país por personas no domiciliadas",
+		(238, 274, 308),
+		{NO_DOMICILIADO: (INMUEBLES, BIEN_EN_EL_PAIS), PARAISO: (BIEN_EN_EL_PAIS,)},
+	),
+	Fila(
+		70,
+		"Servicios utilizados en el país por actividades originadas en el exterior",
+		(240, 276, 310),
+		{NO_DOMICILIADO: (SERVICIOS, DESDE_EL_EXTERIOR)},
+	),
+	Fila(72, "Transporte internacional", (244, 280, 314), _no_domiciliados(TRANSPORTE)),
+	Fila(73, "Aseguradoras, reaseguradoras y afianzadoras", (246, 282, 316), _no_domiciliados(SEGUROS)),
+	Fila(
+		74, "Financiamiento por instituciones financieras", (248, 284, 318), _no_domiciliados(FINANCIAMIENTO)
+	),
+	Fila(75, "Películas, videos, telenovelas y similares", (250, 286, 320), _no_domiciliados(PELICULAS)),
+	Fila(
+		76,
+		"Personas constituidas, domiciliadas o residentes en países con regímenes fiscales preferentes o paraísos fiscales",
+		(252, 288, 322),
+		{PARAISO: (SERVICIOS, DESDE_EL_EXTERIOR, INMUEBLES, INTERESES, INTANGIBLES, EQUIPO)},
+	),
+)
+SIN_FILA = "Sin fila asignada"
+DE_OTRO_MES = "Devoluciones de un mes anterior"
+NO_SE_RESTA = "No se resta: se pide por escrito con la declaración modificatoria (art. 212)"
+
+
+def fila_del_f14(grupo, tipo):
+	"""El número de la fila, o None si la tabla no prevé esa retención. El grupo de un convenio cuenta como no domiciliado: cambia la
+	tasa, no la fila."""
+	if grupo and grupo.startswith(nombre_del_grupo("")):
+		grupo = NO_DOMICILIADO
+	return next((f.numero for f in F14 if tipo in f.de.get(grupo, ())), None)
+
+
+def resumen_del_f14(retenciones):
+	"""Una línea por fila con cuántos proveedores, el monto y el impuesto, para copiarlos. retenciones: fila, proveedor, base, renta y
+	de_otro_mes, si es una devolución de un mes posterior al de la retención."""
+	sumas = {}
+	for x in retenciones:
+		donde = DE_OTRO_MES if x["de_otro_mes"] else x["fila"] or SIN_FILA
+		de_la_fila = sumas.setdefault(donde, {})
+		base, monto = de_la_fila.get(x["proveedor"], (0, 0))
+		de_la_fila[x["proveedor"]] = (base + x["base"], monto + x["renta"])
+	conceptos = [(f.numero, f.concepto, f.casillas) for f in F14]
+	conceptos += [(SIN_FILA, "El contador decide dónde va", None), (DE_OTRO_MES, NO_SE_RESTA, None)]
+	lineas = []
+	for donde, concepto, casillas in conceptos:
+		# Lo que se devolvió completo en el mismo mes no se declara.
+		quedan = [suma for suma in sumas.get(donde, {}).values() if any(suma)]
+		if quedan:
+			lineas.append(
+				{
+					"fila": str(donde),
+					"concepto": concepto,
+					"proveedores": len(quedan),
+					"base": sum(base for base, _ in quedan),
+					"renta": sum(monto for _, monto in quedan),
+					"casillas": ", ".join(map(str, casillas)) if casillas else "",
+				}
+			)
+	return lineas
+
+
+def filas_a_la_vista():
+	"""Las filas del F14, para «Formato del MH»."""
+	return [
+		(
+			f"Fila {f.numero} del F14, versión {F14_VERSION}",
+			f"{f.concepto}; casillas {', '.join(map(str, f.casillas))}; "
+			+ "; ".join(f"{grupo}: {', '.join(tipos)}" for grupo, tipos in f.de.items())
+			+ ("; interpretación, la confirma el contador" if f.interpretacion else ""),
+		)
+		for f in F14
+	]
 
 
 # --- Paraísos fiscales ---

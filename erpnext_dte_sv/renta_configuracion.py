@@ -404,4 +404,4 @@ def formato_del_mh():
 				"; ".join(f"{f.tipo_de_renta} {flt(f.tasa):g} % ({f.articulo})" for f in convenio.tasas),
 			)
 		)
-	return filas
+	return filas + renta.filas_a_la_vista()

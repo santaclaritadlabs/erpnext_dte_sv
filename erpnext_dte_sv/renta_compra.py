@@ -316,6 +316,25 @@ def por_categoria(entradas):
 	return montos
 
 
+def anticipos(compra):
+	"""{pago: {categoría: (base, renta)}} de lo que ya se había retenido en los anticipos de la compra."""
+	filas = frappe.get_all(
+		ENTRADA,
+		{
+			"parenttype": "Purchase Invoice",
+			"parent": compra,
+			"withholding_doctype": "Payment Entry",
+			"docstatus": 1,
+		},
+		["withholding_name", "tax_withholding_category", "taxable_amount", "withholding_amount"],
+		order_by="withholding_name",
+	)
+	pagos = {}
+	for f in filas:
+		pagos.setdefault(f.withholding_name, []).append(f)
+	return {pago: por_categoria(suyas) for pago, suyas in pagos.items()}
+
+
 def _retenida(compra):
 	"""{categoría: (base, renta)} de la compra y la fecha más antigua en que se retuvo."""
 	filas = frappe.get_all(

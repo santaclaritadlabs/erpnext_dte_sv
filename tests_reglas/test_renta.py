@@ -284,3 +284,130 @@ def test_falta_la_cuenta():
 		"DTE-RENTA-05: Falta «Cuenta de renta retenida por pagar» en el Emisor DTE de Empresa X: hace falta para calcular la "
 		"retención de renta. La elige el contador."
 	)
+
+
+# --- F14 ---
+
+F14 = [
+	(31, t.NATURAL, t.SERVICIOS),
+	(31, t.NATURAL, t.TRANSPORTE),
+	(35, t.NATURAL, t.INMUEBLES),
+	(44, t.NATURAL, t.INTERESES),
+	(42, t.NATURAL, t.INTANGIBLES),
+	(42, t.NATURAL, t.EQUIPO),
+	(42, t.NATURAL, t.PELICULAS),
+	(43, t.EMPRESA, t.INTANGIBLES),
+	(43, t.EMPRESA, t.EQUIPO),
+	(43, t.EMPRESA, t.PELICULAS),
+	(44, t.EMPRESA, t.INTERESES),
+	(None, t.EMPRESA, t.SERVICIOS),
+	(None, t.NATURAL, t.SEGUROS),
+	(70, t.NO_DOMICILIADO, t.SERVICIOS),
+	(70, t.NO_DOMICILIADO, t.DESDE_EL_EXTERIOR),
+	(69, t.NO_DOMICILIADO, t.INMUEBLES),
+	(69, t.NO_DOMICILIADO, t.BIEN_EN_EL_PAIS),
+	(69, t.PARAISO, t.BIEN_EN_EL_PAIS),
+	(66, t.NO_DOMICILIADO, t.INTERESES),
+	(67, t.NO_DOMICILIADO, t.INTANGIBLES),
+	(67, t.NO_DOMICILIADO, t.EQUIPO),
+	(72, t.NO_DOMICILIADO, t.TRANSPORTE),
+	(72, t.PARAISO, t.TRANSPORTE),
+	(73, t.NO_DOMICILIADO, t.SEGUROS),
+	(73, t.PARAISO, t.SEGUROS),
+	(74, t.NO_DOMICILIADO, t.FINANCIAMIENTO),
+	(74, t.PARAISO, t.FINANCIAMIENTO),
+	(75, t.NO_DOMICILIADO, t.PELICULAS),
+	(75, t.PARAISO, t.PELICULAS),
+	(76, t.PARAISO, t.SERVICIOS),
+	(76, t.PARAISO, t.DESDE_EL_EXTERIOR),
+	(76, t.PARAISO, t.INMUEBLES),
+	(76, t.PARAISO, t.INTERESES),
+	(76, t.PARAISO, t.INTANGIBLES),
+	(76, t.PARAISO, t.EQUIPO),
+	(67, "Convenio con España", t.INTANGIBLES),
+	(None, None, t.SERVICIOS),
+	(None, "Grupo de la empresa", t.SERVICIOS),
+]
+
+
+@pytest.mark.parametrize(("fila", "grupo", "tipo"), F14)
+def test_fila_del_f14(fila, grupo, tipo):
+	assert t.fila_del_f14(grupo, tipo) == fila
+
+
+def test_toda_retencion_de_la_tabla_tiene_una_sola_fila():
+	for tipo, por_grupo in t.TASAS.items():
+		for grupo, (porcentaje, _) in por_grupo.items():
+			filas = [f.numero for f in t.F14 if tipo in f.de.get(grupo, ())]
+			assert len(filas) == 1 if porcentaje else len(filas) <= 1, (grupo, tipo)
+
+
+def test_casillas_del_f14():
+	assert {f.numero: f.casillas for f in t.F14} == {
+		31: (60, 106, 152),
+		35: (68, 114, 160),
+		42: (80, 126, 174),
+		43: (82, 128, 176),
+		44: (84, 130, 178),
+		66: (232, 268, 302),
+		67: (234, 270, 304),
+		69: (238, 274, 308),
+		70: (240, 276, 310),
+		72: (244, 280, 314),
+		73: (246, 282, 316),
+		74: (248, 284, 318),
+		75: (250, 286, 320),
+		76: (252, 288, 322),
+	}
+	assert [f.numero for f in t.F14 if f.interpretacion] == [31, 42, 43, 44, 66]
+
+
+def test_resumen_del_f14():
+	def x(fila, proveedor, base, monto, *, de_otro_mes=False):
+		return {
+			"fila": fila,
+			"proveedor": proveedor,
+			"base": base,
+			"renta": monto,
+			"de_otro_mes": de_otro_mes,
+		}
+
+	lineas = t.resumen_del_f14(
+		[
+			x(None, "Z", 100, 10),
+			x(43, "C", 1000, 50),
+			x(31, "Ana", 300, 30),
+			x(31, "Luis", 200, 20),
+			x(31, "Luis", 100, 10),
+			x(31, "Eva", 50, 5),
+			x(31, "Eva", -50, -5),
+			x(31, "Ana", -80, -8, de_otro_mes=True),
+			x(35, "Eva", 10, 1),
+			x(35, "Eva", -10, -1),
+		]
+	)
+	assert [(f["fila"], f["proveedores"], f["base"], f["renta"], f["casillas"]) for f in lineas] == [
+		("31", 2, 600, 60, "60, 106, 152"),
+		("43", 1, 1000, 50, "82, 128, 176"),
+		("Sin fila asignada", 1, 100, 10, ""),
+		("Devoluciones de un mes anterior", 1, -80, -8, ""),
+	]
+	assert lineas[0]["concepto"] == "Servicios sin dependencia laboral"
+	assert lineas[2]["concepto"] == "El contador decide dónde va"
+	assert lineas[3]["concepto"] == (
+		"No se resta: se pide por escrito con la declaración modificatoria (art. 212)"
+	)
+
+
+def test_filas_a_la_vista():
+	filas = dict(t.filas_a_la_vista())
+	assert len(filas) == 14
+	assert filas["Fila 31 del F14, versión 17"] == (
+		"Servicios sin dependencia laboral; casillas 60, 106, 152; Persona natural del país: Servicios, Transporte internacional; "
+		"interpretación, la confirma el contador"
+	)
+	assert filas["Fila 74 del F14, versión 17"] == (
+		"Financiamiento por instituciones financieras; casillas 248, 284, 318; No domiciliado: Financiamiento de una institución "
+		"calificada por el Banco Central de Reserva; Paraíso fiscal: Financiamiento de una institución calificada por el Banco Central de "
+		"Reserva"
+	)

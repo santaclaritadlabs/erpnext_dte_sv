@@ -71,6 +71,40 @@
 <li><strong>Revisión periódica detenida</strong> (DTE-CONT-12). Nadie está probando la conexión ni vigilando los plazos: se avisa al técnico para que revise el programador de tareas de Frappe.</li>
 </ul>
 
+<h2 id="renta-compras">Compras con retención de renta</h2>
+<p>Para quien registra las compras y los pagos, en una empresa con la <a href="instalacion.html#retencion-de-renta">retención de renta</a> activada. No hay que calcular nada: la renta sale del «Tipo de renta» del artículo y del «Grupo de renta» del proveedor, sobre el valor sin IVA. Cada línea muestra el motivo de su tasa.</p>
+<ul>
+<li><strong>Compra.</strong> Ejemplo: un pintor, persona natural, cobra $300.00. Al guardar, la compra resta $30.00 y el total a pagar queda en $270.00. Al validarla, el conector genera la constancia y se la envía al proveedor por correo.</li>
+<li><strong>Anticipo.</strong> En el pago al proveedor se elige «Tipo de renta»; si se paga por un bien, «Ninguno: es un bien». Ejemplo: de un anticipo de $100.00 se retienen $10.00 y el pintor recibe $90.00. Después, el anticipo <strong>se asigna a la compra</strong>: así se retienen solo los $20.00 que faltan. Si no se asigna, la renta se retiene dos veces; el conector lo avisa (DTE-RENTA-04).</li>
+<li><strong>El proveedor no acepta el descuento.</strong> Con «La empresa asume la renta», el proveedor cobra completo y la renta queda como un gasto de la empresa. No se ofrece en una factura de sujeto excluido ni en un anticipo.</li>
+<li><strong>Devolución.</strong> Revierte la renta en proporción. La constancia queda «Reemplazada» por otra con lo que quedó retenido, o «Anulada» si se devolvió todo. Si la renta se retuvo en un mes anterior, el aviso DTE-RENTA-10 dice qué tiene que hacer el contador y hasta cuándo.</li>
+</ul>
+<p>La compra y el anticipo muestran su constancia. Estos son los estados que piden hacer algo:</p>
+<table>
+<thead><tr><th>Estado</th><th>Qué hacer</th></tr></thead>
+<tbody>
+<tr><td>Falta firma</td><td>Imprimirla, firmarla a mano y adjuntarla escaneada. Después se envía.</td></tr>
+<tr><td>Por entregar</td><td>El proveedor no tiene correo: imprimirla y entregarla.</td></tr>
+<tr><td>Error al enviar</td><td>Revisar el correo del proveedor y enviarla de nuevo.</td></tr>
+<tr><td>Espera el sello</td><td>Nada: sale sola cuando el MH sella la factura de sujeto excluido, o al terminar el día.</td></tr>
+</tbody>
+</table>
+
+<h2 id="renta-clientes">Cuando un cliente retiene renta</h2>
+<p>La factura de venta no cambia: la renta se registra al cobrar. Ejemplo: una licencia de $1,000.00 más IVA se factura por $1,130.00 y el cliente paga $1,080.00, porque retuvo $50.00.</p>
+<ol>
+<li>En el pago recibido se asigna la factura. Si el cliente es una empresa del país y un artículo tiene «Tipo de renta», el conector pregunta al guardar: «Este cliente pudo retenerte $50.00 de renta». Con «Sí, la retuvo», llena la tabla «Renta retenida por el cliente», baja lo recibido a $1,080.00 y la factura queda pagada.</li>
+<li>Si el monto es otro, se corrige en la tabla.</li>
+<li>Cuando el cliente entrega su constancia, se escriben su número y su fecha y se adjunta en la misma fila, también con el pago ya validado. Si la entrega en papel, el papel se guarda 10 años.</li>
+</ol>
+<p>El primer día hábil del mes, los contadores y los administradores DTE reciben la lista de las que faltan (DTE-RENTA-11).</p>
+
+<h2 id="renta-informes">Informes de renta para el contador</h2>
+<ul>
+<li><strong>«Renta retenida a proveedores».</strong> «Resumen del F14» suma lo retenido en el mes por fila y casilla del formulario; «Detalle» muestra cada retención con su constancia. Arriba compara el total con la cuenta de renta retenida por pagar. Lo devuelto en el mismo mes se resta; lo devuelto en un mes posterior sale en una fila aparte y no se resta, porque va en la declaración modificatoria. El contador confirma la fila del F14 antes de declarar.</li>
+<li><strong>«Renta retenida por clientes».</strong> Cliente, factura, código de generación, monto y constancia. Con «Sin constancia» se ven las que hay que pedir.</li>
+</ul>
+
 <h2>Reenviar al receptor</h2>
 <p>Desde la factura, «Reenviar DTE por correo» vuelve a enviar al cliente los mismos archivos guardados, el JSON y el PDF, por ejemplo a otro correo.</p>
 
