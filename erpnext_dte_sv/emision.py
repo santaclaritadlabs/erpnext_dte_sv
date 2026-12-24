@@ -9,10 +9,10 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
 	__version__,
+	archivos,
 	asuetos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	datos,
 	relacionados,
@@ -42,7 +42,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import cle, correccion, factura, notas, tipos
+from erpnext_dte_sv.reglas import cle, correccion, factura, montos, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
@@ -290,13 +290,14 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	jws = f"{nombre}.jws"
 	envios = cint(dte.envios)
 	if envios:  # corrección: el firmado rechazado se conserva con otro nombre
-		conservacion.renombrar_anterior(nombre, jws, "rechazado")
-	h = conservacion.guardar(nombre, jws, firmado.encode())
+		archivos.renombrar_anterior(nombre, jws, "rechazado")
+	h = archivos.guardar(nombre, jws, firmado.encode())
 	# El retorno lleva el receptor de la factura, que puede no tener nombre: queda el del cliente.
 	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
 	comunes = dict(
 		numero_control=numero,
 		total_pagar=rd.total(documento["resumen"]),
+		**montos.del_documento(documento),
 		receptor=receptor,
 		version_conector=__version__,
 		motivo_espera=None,

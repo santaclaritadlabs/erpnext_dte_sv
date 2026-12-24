@@ -1,0 +1,303 @@
+{
+ "actions": [],
+ "creation": "2026-12-24 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tipo",
+  "numero",
+  "fecha_emision",
+  "hora",
+  "estado",
+  "columna",
+  "emisor_nombre",
+  "emisor_nit",
+  "total",
+  "moneda",
+  "empresa",
+  "ambiente",
+  "seccion_mh",
+  "codigo",
+  "sello",
+  "relacionado",
+  "codigo_relacionado",
+  "seccion_enlaces",
+  "contraparte_tipo",
+  "contraparte",
+  "enlaces",
+  "seccion_archivos",
+  "archivos",
+  "enlazados",
+  "descargables",
+  "copia_externa",
+  "clase",
+  "tipo_dte"
+ ],
+ "fields": [
+  {
+   "fieldname": "tipo",
+   "fieldtype": "Data",
+   "label": "Tipo",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "numero",
+   "fieldtype": "Data",
+   "label": "Número",
+   "read_only": 1,
+   "in_list_view": 1,
+   "depends_on": "numero"
+  },
+  {
+   "fieldname": "fecha_emision",
+   "fieldtype": "Date",
+   "label": "Fecha",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "hora",
+   "fieldtype": "Time",
+   "label": "Hora",
+   "read_only": 1,
+   "depends_on": "hora"
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "read_only": 1,
+   "options": "Con sello\nSin sello\nInvalidado\nCon PDF\nCompra cancelada",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "columna",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "emisor_nombre",
+   "fieldtype": "Data",
+   "label": "Emisor",
+   "read_only": 1,
+   "length": 250,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "emisor_nit",
+   "fieldtype": "Data",
+   "label": "NIT del emisor",
+   "read_only": 1,
+   "depends_on": "emisor_nit"
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "read_only": 1,
+   "options": "moneda",
+   "in_list_view": 1,
+   "depends_on": "eval:doc.clase !== \"Evento\""
+  },
+  {
+   "fieldname": "moneda",
+   "fieldtype": "Link",
+   "label": "Moneda",
+   "read_only": 1,
+   "options": "Currency"
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "read_only": 1,
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "label": "Ambiente",
+   "read_only": 1,
+   "options": "\nPruebas\nProducción",
+   "depends_on": "ambiente"
+  },
+  {
+   "fieldname": "seccion_mh",
+   "fieldtype": "Section Break",
+   "label": "Datos del MH",
+   "depends_on": "eval:![\"Factura del exterior\", \"Documento en papel\"].includes(doc.clase)"
+  },
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "label": "Código de generación",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "sello",
+   "fieldtype": "Data",
+   "label": "Sello de recepción (leído del archivo, sin comprobar)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "relacionado",
+   "fieldtype": "Link",
+   "label": "Documento al que se refiere",
+   "read_only": 1,
+   "options": "Documento Recibido",
+   "depends_on": "codigo_relacionado"
+  },
+  {
+   "fieldname": "codigo_relacionado",
+   "fieldtype": "Data",
+   "label": "Código del documento al que se refiere",
+   "read_only": 1,
+   "search_index": 1,
+   "depends_on": "eval:doc.codigo_relacionado && !doc.relacionado"
+  },
+  {
+   "fieldname": "seccion_enlaces",
+   "fieldtype": "Section Break",
+   "label": "Enlaces"
+  },
+  {
+   "fieldname": "contraparte_tipo",
+   "fieldtype": "Select",
+   "label": "Tipo de contraparte",
+   "read_only": 1,
+   "options": "Supplier\nCustomer",
+   "hidden": 1
+  },
+  {
+   "fieldname": "contraparte",
+   "fieldtype": "Dynamic Link",
+   "label": "Proveedor o cliente",
+   "options": "contraparte_tipo"
+  },
+  {
+   "fieldname": "enlaces",
+   "fieldtype": "Table",
+   "label": "Documentos enlazados",
+   "options": "Enlace de Documento Recibido"
+  },
+  {
+   "fieldname": "seccion_archivos",
+   "fieldtype": "Section Break",
+   "label": "Archivos"
+  },
+  {
+   "fieldname": "archivos",
+   "fieldtype": "Table",
+   "label": "Archivos guardados",
+   "read_only": 1,
+   "options": "DTE Archivo"
+  },
+  {
+   "fieldname": "enlazados",
+   "fieldtype": "Small Text",
+   "label": "Documento enlazado",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "descargables",
+   "fieldtype": "Data",
+   "label": "Archivos",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "copia_externa",
+   "fieldtype": "Data",
+   "label": "Copia externa",
+   "read_only": 1,
+   "depends_on": "copia_externa"
+  },
+  {
+   "fieldname": "clase",
+   "fieldtype": "Select",
+   "label": "Clase",
+   "read_only": 1,
+   "options": "DTE\nEvento\nFactura del exterior\nDocumento en papel",
+   "hidden": 1
+  },
+  {
+   "fieldname": "tipo_dte",
+   "fieldtype": "Data",
+   "label": "Código del tipo",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Documento Recibido",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Accounts User"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "sort_field": "fecha_emision",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Green",
+   "title": "Con sello"
+  },
+  {
+   "color": "Orange",
+   "title": "Sin sello"
+  },
+  {
+   "color": "Gray",
+   "title": "Invalidado"
+  },
+  {
+   "color": "Green",
+   "title": "Con PDF"
+  },
+  {
+   "color": "Gray",
+   "title": "Compra cancelada"
+  }
+ ],
+ "autoname": "format:REC-{YYYY}-{#####}",
+ "in_create": 1,
+ "default_view": "Report",
+ "track_changes": 0,
+ "allow_import": 0,
+ "search_fields": "numero,emisor_nombre,codigo",
+ "title_field": "tipo"
+}

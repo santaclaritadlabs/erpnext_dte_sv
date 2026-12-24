@@ -4,9 +4,9 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	datos,
 	registro,
@@ -25,6 +25,7 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.pendientes import cuanto_falta
 
 # --- Botones ---
 
@@ -170,8 +171,8 @@ def enviar_evento_de_nuevo(evento):
 		return
 	c, _, documento = regularizacion.armar_evento(ev.documento, ev.punto_de_venta, codigos, evento)
 	firmado = conexion.firmar(c.empresa, rd.compacto(documento), c.ambiente)
-	conservacion.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
-	h = conservacion.guardar(evento, f"{evento}.jws", firmado.encode())
+	archivos.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
+	h = archivos.guardar(evento, f"{evento}.jws", firmado.encode())
 	escribir(
 		evento,
 		estado=TRANSMITIENDO,
@@ -277,6 +278,20 @@ def resumen_emisor(empresa):
 	}
 
 
+def plazo_del_evento(ev, *, abierta):
+	"""El plazo que corre para un evento: para corregirlo si fue rechazado, o para enviar sus lotes. Cuánto falta se dice solo
+	mientras la contingencia está abierta."""
+	campo, nombre = (
+		("corregir_hasta", "Corregir evento hasta")
+		if ev.estado == RECHAZADO
+		else ("lotes_hasta", "Lotes hasta")
+	)
+	if not ev[campo]:
+		return None
+	falta, color = cuanto_falta(get_datetime(ev[campo]), ahora_sv()) if abierta else (None, None)
+	return {"nombre": nombre, "hasta": ev[campo], "falta": falta, "color": color}
+
+
 @frappe.whitelist()
 def resumen_contingencia(nombre):
 	"""DTE afectados por estado y eventos con su estado y plazos, para el formulario Contingencia DTE."""
@@ -292,6 +307,9 @@ def resumen_contingencia(nombre):
 		fields=["name", "estado", "punto_de_venta", "sello", "corregir_hasta", "lotes_hasta", "situacion"],
 		order_by="creation asc",
 	)
+	abierta = frappe.db.get_value(contingencia.CT, nombre, "estado") in contingencia.ABIERTAS
+	for ev in eventos:
+		ev.plazo = plazo_del_evento(ev, abierta=abierta)
 	return {
 		"por_estado": por_estado,
 		"eventos": eventos,

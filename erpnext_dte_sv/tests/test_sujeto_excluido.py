@@ -7,7 +7,7 @@ import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
 from frappe.utils import add_months, get_datetime, getdate
 
-from erpnext_dte_sv import conexion, conservacion, emision, entrega, invalidacion, invalidacion_envio, notas
+from erpnext_dte_sv import archivos, conexion, emision, entrega, invalidacion, invalidacion_envio, notas
 from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.reglas import fse
 from erpnext_dte_sv.tests.simulador_mh import mh
@@ -45,12 +45,12 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 		dte = frappe.get_doc("DTE", pi.dte)
 		self.assertEqual((dte.estado, dte.receptor, dte.total_pagar), ("Procesado", "Juan Pérez", 300))
 		self.assertTrue(dte.titulo.startswith(f"FSEE · {dte.numero_control}"))
-		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		json_ = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(json_["receptor"]["numDocumento"], "012345678")
 		self.assertEqual(json_["receptor"]["direccion"]["distrito"], "02")
 		self.assertEqual(json_["cuerpoDocumento"][0]["compra"], 300)
 		self.assertEqual([p["montoPago"] for p in json_["resumen"]["pagos"]], [300])
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertIn(
 			dte.numero_control,
 			frappe.db.get_value("Email Queue", dte.correo_cola, "message").replace("=\n", ""),
@@ -135,7 +135,7 @@ class TestSujetoExcluido(PruebaSujetoExcluido):
 			nueva.reload()
 			emision.emitir(nueva.dte)
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(evento["documento"]["tipoDte"], "14")
 		self.assertEqual(evento["documento"]["codigoGeneracionR"], nueva.dte)
 		self.assertEqual(frappe.db.get_value("DTE", pi.dte, "estado"), "Invalidado")
@@ -169,7 +169,7 @@ class TestRetornoDeUnaCompra(PruebaRetornoDeCompra):
 			nota = self.validar(self.devolucion(pi, 40))
 			emision.emitir(nota.dte)
 			entrega.generar_y_entregar(nota.dte)
-			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[1]["documento"]))
+			firmado = json.loads(archivos.contenido_firmado(simulador.recibidos[1]["documento"]))
 		self.assertEqual((nota.dte_tipo_dte, nota.grand_total), ("18", -120))
 		self.assertEqual(firmado["documentoRelacionado"][0]["tipoDocumento"], "14")
 		self.assertEqual(firmado["documento"]["numDocumento"], "012345678")
@@ -178,7 +178,7 @@ class TestRetornoDeUnaCompra(PruebaRetornoDeCompra):
 		self.assertEqual((resumen["totalCompraExcluidos"], resumen["totalPagar"]), (120, 120))
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.clase, dte.estado, dte.total_pagar), ("Evento de Retorno", "Procesado", 120))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		v = notas.de_la_factura(COMPRA, pi.name)
 		self.assertEqual((v["filas"][0]["monto"], v["se_ofrecen"]), (120, ["18"]))
 		self.assertEqual(frappe.db.get_value(COMPRA, pi.name, "dte_valor_ajustado"), 180)

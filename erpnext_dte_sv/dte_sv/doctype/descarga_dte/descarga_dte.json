@@ -1,0 +1,221 @@
+{
+ "actions": [],
+ "creation": "2026-12-24 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "periodo",
+  "clase",
+  "empresa",
+  "ambiente",
+  "columna",
+  "estado",
+  "cantidad",
+  "diferencias",
+  "motivo",
+  "desde",
+  "hasta",
+  "pedida_el",
+  "terminada_el",
+  "seccion_detalle",
+  "detalle",
+  "seccion_diferencias",
+  "lista_de_diferencias",
+  "resumen",
+  "zips",
+  "con_zip",
+  "indice"
+ ],
+ "fields": [
+  {
+   "fieldname": "periodo",
+   "fieldtype": "Data",
+   "label": "Período",
+   "read_only": 1,
+   "in_list_view": 1,
+   "depends_on": "eval:false",
+   "width": "200"
+  },
+  {
+   "fieldname": "clase",
+   "fieldtype": "Select",
+   "label": "Clase",
+   "read_only": 1,
+   "options": "Archivos del mes\nPrueba del respaldo",
+   "in_standard_filter": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "read_only": 1,
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "label": "Ambiente",
+   "read_only": 1,
+   "options": "Pruebas\nProducción"
+  },
+  {
+   "fieldname": "columna",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Resultado",
+   "read_only": 1,
+   "options": "En proceso\nCompleta\nCon diferencias\nInterrumpida"
+  },
+  {
+   "fieldname": "cantidad",
+   "fieldtype": "Int",
+   "label": "Documentos",
+   "read_only": 1,
+   "in_list_view": 1,
+   "depends_on": "eval:doc.estado !== 'Interrumpida'"
+  },
+  {
+   "fieldname": "diferencias",
+   "fieldtype": "Int",
+   "label": "Diferencias",
+   "read_only": 1,
+   "depends_on": "diferencias"
+  },
+  {
+   "fieldname": "motivo",
+   "fieldtype": "Small Text",
+   "label": "Motivo",
+   "read_only": 1,
+   "depends_on": "motivo"
+  },
+  {
+   "fieldname": "desde",
+   "fieldtype": "Date",
+   "label": "Desde",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "hasta",
+   "fieldtype": "Date",
+   "label": "Hasta",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "pedida_el",
+   "fieldtype": "Datetime",
+   "label": "Pedida el",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "terminada_el",
+   "fieldtype": "Datetime",
+   "label": "Terminada el",
+   "read_only": 1,
+   "depends_on": "terminada_el"
+  },
+  {
+   "fieldname": "seccion_detalle",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "detalle",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "seccion_diferencias",
+   "fieldtype": "Section Break",
+   "label": "Diferencias",
+   "depends_on": "diferencias"
+  },
+  {
+   "fieldname": "lista_de_diferencias",
+   "fieldtype": "Table",
+   "read_only": 1,
+   "options": "Diferencia de Descarga DTE"
+  },
+  {
+   "fieldname": "resumen",
+   "fieldtype": "Table",
+   "label": "Resumen por tipo",
+   "read_only": 1,
+   "options": "Tipo de Descarga DTE",
+   "hidden": 1
+  },
+  {
+   "fieldname": "zips",
+   "fieldtype": "Table",
+   "label": "Archivos ZIP",
+   "read_only": 1,
+   "options": "ZIP de Descarga DTE",
+   "hidden": 1
+  },
+  {
+   "fieldname": "con_zip",
+   "fieldtype": "Check",
+   "label": "Con ZIP disponible",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "indice",
+   "fieldtype": "Data",
+   "label": "Índice",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Descarga DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "Administrador DTE",
+   "report": 1,
+   "export": 1
+  },
+  {
+   "read": 1,
+   "role": "System Manager",
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Blue",
+   "title": "En proceso"
+  },
+  {
+   "color": "Green",
+   "title": "Completa"
+  },
+  {
+   "color": "Red",
+   "title": "Con diferencias"
+  },
+  {
+   "color": "Orange",
+   "title": "Interrumpida"
+  }
+ ],
+ "title_field": "periodo",
+ "show_title_field_in_link": 1,
+ "autoname": "hash",
+ "in_create": 1,
+ "track_changes": 0,
+ "allow_import": 0
+}

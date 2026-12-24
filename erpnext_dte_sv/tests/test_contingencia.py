@@ -8,9 +8,9 @@ from unittest.mock import patch
 import frappe
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	contingencia_botones,
 	emision,
@@ -32,7 +32,7 @@ def _dte(nombre, *campos):
 
 
 def _firmado(nombre, archivo):
-	return json.loads(conservacion.contenido_firmado(conservacion.leer(nombre, archivo).decode()))
+	return json.loads(archivos.contenido_firmado(archivos.leer(nombre, archivo).decode()))
 
 
 class TestReintentos(PruebaContingencia):
@@ -176,11 +176,9 @@ class TestRegularizacion(PruebaContingencia):
 			enviados = {codigo_de(d): d for d in falso.ultimo_lote["documentos"]}
 			self.assertEqual(
 				enviados[primera.dte],
-				conservacion.leer(primera.dte, f"{primera.dte}-contingencia.jws").decode(),
+				archivos.leer(primera.dte, f"{primera.dte}-contingencia.jws").decode(),
 			)
-			self.assertEqual(
-				enviados[segunda.dte], conservacion.leer(segunda.dte, f"{segunda.dte}.jws").decode()
-			)
+			self.assertEqual(enviados[segunda.dte], archivos.leer(segunda.dte, f"{segunda.dte}.jws").decode())
 			self.assertEqual(_dte(primera.dte, "etapa_contingencia").etapa_contingencia, rc.EN_LOTE)
 
 			lote = frappe.get_all("Lote DTE", filters={"contingencia": nombre}, pluck="name")[0]
@@ -197,7 +195,7 @@ class TestRegularizacion(PruebaContingencia):
 			)
 		self.assertEqual(frappe.db.get_value(CT, nombre, "estado"), rc.CERRADA)
 		self.assertEqual(frappe.db.get_value("Lote DTE", lote, "estado"), "Consultado")
-		archivo = json.loads(conservacion.leer(primera.dte, f"{primera.dte}.json"))
+		archivo = json.loads(archivos.leer(primera.dte, f"{primera.dte}.json"))
 		self.assertEqual(archivo["identificacion"]["tipoModelo"], 2)  # el Archivo DTE es el que selló el lote
 		self.assertEqual(verificacion.verificar_todo(EMPRESA), {EMPRESA: None, bitacora.SITIO: None})
 
@@ -482,7 +480,7 @@ class TestLotesEventosYPlazos(PruebaContingencia):
 			(d.estado, d.documento_vigente, d.sello), ("Procesado", "Contingencia", falso.sellados[si.dte])
 		)
 		self.assertEqual(
-			json.loads(conservacion.leer(si.dte, f"{si.dte}.json"))["identificacion"]["tipoModelo"], 2
+			json.loads(archivos.leer(si.dte, f"{si.dte}.json"))["identificacion"]["tipoModelo"], 2
 		)
 		self.assertFalse(avisos("DTE-CONT-07"))
 
@@ -683,10 +681,10 @@ class TestEntregaSinSello(PruebaContingencia):
 			si = self.validada()
 			emision.emitir(si.dte)
 			entrega.generar_y_entregar(si.dte)
-			archivos = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
-			self.assertTrue({f"{si.dte}-sin-sello.json", f"{si.dte}-sin-sello.pdf"} <= archivos)
+			guardados = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
+			self.assertTrue({f"{si.dte}-sin-sello.json", f"{si.dte}-sin-sello.pdf"} <= guardados)
 			cola = frappe.get_doc("Email Queue", _dte(si.dte, "correo_cola").correo_cola)
 			self.assertIn(f'filename="{si.dte}.pdf"', cola.message)
 			self.assertIn("contingencia", cola.message.lower())
-			sin_sello = json.loads(conservacion.leer(si.dte, f"{si.dte}-sin-sello.json"))
+			sin_sello = json.loads(archivos.leer(si.dte, f"{si.dte}-sin-sello.json"))
 			self.assertIsNone(sin_sello["selloRecibido"])

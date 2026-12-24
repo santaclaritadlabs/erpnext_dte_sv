@@ -2,13 +2,14 @@
 
 import json
 from contextlib import contextmanager
+from unittest.mock import patch
 
 import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import bitacora, conservacion, contingencia, emision
+from erpnext_dte_sv import archivos, bitacora, conservacion, contingencia, emision, registro
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -244,9 +245,13 @@ def limpiar():
 		"Contingencia DTE",
 		"DTE de Lote DTE",
 		"Lote DTE",
+		"Enlace de Documento Recibido",
+		"Documento Recibido",
 	):
 		frappe.db.delete(dt)
-	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
+	frappe.db.delete(
+		"File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE", "Documento Recibido")]}
+	)
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in (SI, PI, COMPRA, DN, "Stock Entry"):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})
@@ -692,8 +697,8 @@ class PruebaRemision(PruebaCreditoFiscal):
 		return dn
 
 	def json_de(self, doc):
-		firmado = conservacion.leer(doc.dte, f"{doc.dte}.jws")
-		return json.loads(conservacion.contenido_firmado(firmado.decode()))
+		firmado = archivos.leer(doc.dte, f"{doc.dte}.jws")
+		return json.loads(archivos.contenido_firmado(firmado.decode()))
 
 	def entrega(self, **kw):
 		"""Cuarenta bolsas de cemento de USD 9.00 más IVA, sin guardar."""
@@ -1027,6 +1032,57 @@ class PruebaRetencion(PruebaSujetoExcluido):
 		return pi
 
 
+class PruebaNoInscritos(PruebaSujetoExcluido):
+	"""Una empresa mediana le paga a Juan Pérez USD 500.00 de alquiler y le retiene USD 65.00 de IVA."""
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("07")
+		self.proveedor.update({"dte_actividad_economica": "46900"}).save()
+		self.cuenta_del_trece = self.cuenta("cuenta_iva_retenido_no_inscritos", "Liability")
+		frappe.db.set_value("Account", self.cuenta_del_trece, "account_currency", "USD")
+		frappe.db.set_value("Emisor DTE", EMPRESA, "mediano_contribuyente", 1)
+		self.marcar(1)
+		self.addCleanup(self.marcar, 0)
+
+	def marcar(self, valor):
+		frappe.db.set_value("Item", "_Test Item", "dte_retencion_no_inscritos", valor)
+		frappe.clear_document_cache("Item", "_Test Item")
+
+	def compra(self, precio=5, pagado=None, **kw):
+		"""A crédito, salvo que se diga cuánto se paga al validar."""
+		pago = (
+			{"paid_amount": pagado, "base_paid_amount": pagado}
+			if pagado
+			else {
+				"is_paid": 0,
+				"paid_amount": 0,
+				"base_paid_amount": 0,
+				"mode_of_payment": None,
+				"cash_bank_account": None,
+			}
+		)
+		pi = super().compra(**{**pago, **kw})
+		pi.items[0].rate = precio
+		return pi
+
+	def dtes(self, pi):
+		return registro.de_documento(COMPRA, pi.name)
+
+	def emitir(self, pi):
+		"""Los dos DTE, en su orden. Devuelve sus códigos."""
+		principal, segundo = [d.name for d in self.dtes(pi)]
+		emision.emitir(principal)
+		emision.emitir(segundo)
+		return principal, segundo
+
+	def estados(self, pi):
+		return [(d.tipo_dte, d.estado) for d in self.dtes(pi)]
+
+	def json(self, codigo):
+		return json.loads(archivos.leer(codigo, f"{codigo}.json"))
+
+
 RESOLUCION = "Res. 12-2027 del 04/01/2027"
 
 
@@ -1106,3 +1162,25 @@ COMPUTADORA = {
 	"valor_unitario": 900,
 	"depreciacion": 300,
 }
+
+
+@contextmanager
+def s3():
+	"""La copia externa de la empresa, en un S3 simulado."""
+	import boto3
+	from moto import mock_aws
+
+	with mock_aws():
+		cliente = boto3.client("s3", region_name="us-east-1")
+		cliente.create_bucket(Bucket="dte-prueba")
+		frappe.db.set_value(
+			"Emisor DTE",
+			EMPRESA,
+			{
+				"copia_externa": "Almacenamiento compatible con S3",
+				"s3_bucket": "dte-prueba",
+				"bitacora_externa": None,
+			},
+		)
+		with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
+			yield cliente

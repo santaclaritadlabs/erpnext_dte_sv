@@ -504,7 +504,20 @@ def campos_de_la_compra():
 				"depends_on": "eval:(doc.__dte_pide_documento && !doc.is_return) || doc.dte_documento_proveedor",
 				"description": "El documento que le dio el proveedor. Pega en «Factura de proveedor No.» su código de generación (o su "
 				"número, si es de papel).",
-			}
+			},
+			{
+				"fieldname": "dte_documento_recibido",
+				"fieldtype": "Link",
+				"label": "Documento recibido",
+				"options": "Documento Recibido",
+				"insert_after": "dte_documento_proveedor",
+				"read_only": 1,
+				"no_copy": 1,
+				"allow_on_submit": 1,
+				"ignore_user_permissions": 1,
+				"in_standard_filter": 1,
+				"depends_on": "dte_documento_recibido",
+			},
 		]
 	}
 

@@ -16,14 +16,8 @@ frappe.ui.form.on("Contingencia DTE", {
 				`<tr><td><a href="${lista(estado)}">${e(estado)}</a></td><td>${n}</td></tr>`);
 			frm.fields_dict.dte_afectados.$wrapper.html(`<table class="table table-bordered"><tr><th>Estado</th><th>DTE</th></tr>` +
 				`${filas.join("") || "<tr><td colspan=2>Ninguno</td></tr>"}</table>`);
-			// Plazo del evento: «Corregir evento hasta» si fue rechazado, «Lotes hasta» si fue sellado; en rojo a menos de 6 h.
-			const plazo = (x) => {
-				const valor = x.estado === "Rechazado" ? x.corregir_hasta : x.lotes_hasta;
-				if (!valor) return "";
-				const rojo = moment(valor).diff(moment(), "hours", true) < 6;
-				const nombre = x.estado === "Rechazado" ? "Corregir evento hasta" : "Lotes hasta";
-				return `<span class="${rojo ? "text-danger" : ""}">${nombre}: ${e(frappe.datetime.str_to_user(valor))}</span>`;
-			};
+			const plazo = ({ plazo: p }) => p ? `${e(p.nombre)}: ${e(frappe.datetime.str_to_user(p.hasta))}` +
+				(p.falta ? ` <span class="indicator-pill ${p.color}">${e(p.falta)}</span>` : "") : "";
 			const ev = r.eventos.map((x) => `<tr><td><a href="/app/dte/${encodeURIComponent(x.name)}">${e(x.name)}</a></td>` +
 				`<td>${e(x.punto_de_venta || "")}</td><td>${e(x.estado)}</td><td>${e(x.situacion || "")}</td>` +
 				`<td>${plazo(x)}</td></tr>`);

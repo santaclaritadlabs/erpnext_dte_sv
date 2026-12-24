@@ -16,6 +16,7 @@
   "mediano_contribuyente",
   "agente_retencion",
   "activo",
+  "activo_desde",
   "seccion_ambiente",
   "ambiente",
   "codigo_ambiente",
@@ -215,6 +216,13 @@
    "in_standard_filter": 1,
    "label": "Activo",
    "permlevel": 1
+  },
+  {
+   "fieldname": "activo_desde",
+   "fieldtype": "Datetime",
+   "label": "Activo desde",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "seccion_ambiente",
@@ -1067,7 +1075,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-23 18:00:00.000000",
+ "modified": "2026-12-24 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

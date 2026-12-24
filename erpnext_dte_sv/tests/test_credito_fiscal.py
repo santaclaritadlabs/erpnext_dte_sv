@@ -8,7 +8,7 @@ from erpnext.accounts.doctype.pos_profile.test_pos_profile import make_pos_profi
 from frappe.utils import getdate
 
 from erpnext_dte_sv import (
-	conservacion,
+	archivos,
 	emision,
 	entrega,
 	impresion,
@@ -20,7 +20,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.eventos import borrador, valores_propuestos
 from erpnext_dte_sv.personas import propuestas
 from erpnext_dte_sv.reglas import configuracion as conf
-from erpnext_dte_sv.reglas import renta
+from erpnext_dte_sv.reglas import recibidos, renta
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
@@ -49,12 +49,12 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		self.assertEqual(dte.estado, "Procesado")
 		self.assertTrue(dte.numero_control.startswith("DTE-03-M001P001-"))
 		self.assertTrue(dte.titulo.startswith(f"CCFE · {dte.numero_control}"))
-		json_ = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		json_ = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(json_["receptor"]["nit"], "06140101901013")
 		self.assertEqual(json_["resumen"]["tributos"][0]["valor"], 26)
 		self.assertEqual((json_["resumen"]["montoTotalOperacion"], si.grand_total), (226, 226))
 		self.assertEqual(json_["otrosDocumentos"][0]["descDocumento"], "OC-2027-015")
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertIn(
 			dte.numero_control,
 			frappe.db.get_value("Email Queue", dte.correo_cola, "message").replace("=\n", ""),
@@ -130,7 +130,7 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 			frappe.db.commit()
 			si.reload()
 			emision.emitir(si.dte)
-			firmado = json.loads(conservacion.contenido_firmado(simulador.recibidos[0]["documento"]))
+			firmado = json.loads(archivos.contenido_firmado(simulador.recibidos[0]["documento"]))
 		self.assertEqual((firmado["resumen"]["ivaPerci"], firmado["resumen"]["totalPagar"]), (2, 228))
 
 	def test_aviso_de_un_articulo_de_bienes_y_servicios(self):
@@ -176,7 +176,10 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		self.assertIn(
 			"fe-ccf-v4.json", " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"])
 		)
-		self.assertEqual(len(grupos["Lo que el conector no hace"]), len(conf.NO_SE_HACE + renta.NO_SE_HACE))
+		self.assertEqual(
+			len(grupos["Lo que el conector no hace"]),
+			len(conf.NO_SE_HACE + renta.NO_SE_HACE + recibidos.NO_SE_HACE),
+		)
 		self.assertIn("Percepción de IVA 1 %", dict(grupos["Impuestos"]))
 
 
@@ -205,7 +208,7 @@ class TestInvalidarCreditoFiscal(PruebaCreditoFiscal):
 			nueva.reload()
 			emision.emitir(nueva.dte)
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		documento = evento["documento"]
 		self.assertEqual((documento["tipoDte"], documento["codigoGeneracionR"]), ("03", nueva.dte))
 		self.assertEqual((documento["tipoDocumento"], documento["numDocumento"]), ("36", "06140101901013"))

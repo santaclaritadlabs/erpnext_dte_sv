@@ -7,6 +7,10 @@ import json
 CEROS = "0" * 64
 CAMPOS = ("cadena", "numero", "fecha", "usuario", "empresa", "dte", "tipo", "resultado", "detalle")
 CONSTANCIA_DE_RENTA = "Constancia de renta"
+DESCARGA = "Descarga de archivo"
+DESCARGA_DE_UN_PERIODO = "Descarga de un período"
+PRUEBA_DEL_RESPALDO = "Prueba del respaldo"
+DOCUMENTO_RECIBIDO = "Documento recibido"
 # Tipos de línea de la bitácora: anotar() rechaza cualquier otro, para que un tipo mal escrito no divida la historia.
 TIPOS = frozenset(
 	(
@@ -30,6 +34,10 @@ TIPOS = frozenset(
 		"Documento de origen cambiado",
 		"Renta cambiada",
 		CONSTANCIA_DE_RENTA,
+		DESCARGA,
+		DESCARGA_DE_UN_PERIODO,
+		PRUEBA_DEL_RESPALDO,
+		DOCUMENTO_RECIBIDO,
 		"Descarte",
 		"Representación gráfica",
 		"Entrega",

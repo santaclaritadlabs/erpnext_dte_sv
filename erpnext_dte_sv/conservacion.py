@@ -1,265 +1,29 @@
-"""Archivos del DTE (NCT 12, RNF-040 a RNF-046) y de la constancia de retención de renta (Código Tributario, art. 147): guardarlos
-con su hash, entregarlos solo si no cambiaron y copiarlos a un almacenamiento externo compatible con S3, si la empresa lo eligió."""
+"""Copia externa de los archivos y de la bitácora a un almacenamiento compatible con S3, si la empresa la eligió, y la
+verificación diaria de los dos lados (RNF-042 a RNF-045)."""
 
 import base64
 import datetime
-import hashlib
 import json
 import random
 
 import frappe
 from frappe.utils import add_days, getdate, now_datetime
 
-from erpnext_dte_sv import bitacora, conexion, datos
+from erpnext_dte_sv import archivos, bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
-from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import constancia_renta
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
-DT = "DTE"
-CONSTANCIA = "Constancia de retencion de renta"
-CON_ARCHIVOS = (DT, CONSTANCIA)
 EMISOR = "Emisor DTE"
 ESPERA_S3 = 30
 METADATO = "sha256"
 
 
-def sha256(contenido):
-	return hashlib.sha256(contenido).hexdigest()
-
-
-def contenido_firmado(jws):
-	"""El JSON que va dentro del documento firmado (la parte central del JWS)."""
-	parte = jws.split(".")[1]
-	return base64.urlsafe_b64decode(parte + "=" * (-len(parte) % 4))
-
-
-def _doctype(nombre):
-	"""De qué es el archivo: una constancia lleva su serie en el nombre; un DTE, su código de generación."""
-	return CONSTANCIA if constancia_renta.es_constancia(nombre) else DT
-
-
-def _empresa(nombre):
-	return frappe.db.get_value(_doctype(nombre), nombre, "empresa")
-
-
 def _nombres(empresa):
-	"""Los DTE y las constancias de la empresa. Una lista vacía haría que «in» no filtre."""
-	return [n for dt in CON_ARCHIVOS for n in frappe.get_all(dt, {"empresa": empresa}, pluck="name")] or [""]
-
-
-def _copia_inicial(empresa):
-	opcion = frappe.db.get_value(EMISOR, empresa, "copia_externa")
-	return reglas.PENDIENTE if opcion == reglas.S3 else reglas.SIN_COPIA
-
-
-def guardar(nombre, archivo, contenido):
-	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. Devuelve el hash."""
-	h = sha256(contenido)
-	empresa = _empresa(nombre)
-	frappe.flags.dte_conector = True
-	try:
-		f = frappe.get_doc(
-			{
-				"doctype": "File",
-				"file_name": archivo,
-				"attached_to_doctype": _doctype(nombre),
-				"attached_to_name": nombre,
-				"is_private": 1,
-				"content": contenido,
-			}
-		)
-		f.save(ignore_permissions=True)
-		dte = frappe.get_doc(_doctype(nombre), nombre)
-		fila = dte.append(
-			"archivos",
-			{"nombre": archivo, "archivo": f.file_url, "sha256": h, "copia": _copia_inicial(empresa)},
-		)
-		fila.db_insert()
-		dte.db_set("copia_externa", _copia_dte(dte), update_modified=False)
-	finally:
-		frappe.flags.dte_conector = False
-	if _copia_inicial(empresa) == reglas.PENDIENTE:
-		frappe.db.after_commit.add(lambda: encolar_copia(nombre))
-	return h
-
-
-def _fila(nombre, archivo):
-	return frappe.db.get_value(
-		"DTE Archivo",
-		{"parent": nombre, "parenttype": _doctype(nombre), "nombre": archivo},
-		["name", "archivo", "sha256"],
-		as_dict=True,
-	)
-
-
-def existe(nombre, archivo):
-	"""Si el DTE tiene guardado un archivo con ese nombre."""
-	return bool(_fila(nombre, archivo))
-
-
-def _leer_disco(url):
-	f = frappe.get_doc("File", {"file_url": url})
-	contenido = f.get_content()
-	return contenido.encode() if isinstance(contenido, str) else contenido
-
-
-def leer(nombre, archivo):
-	"""Contenido guardado, para uso interno del conector (transmitir, armar el Archivo DTE)."""
-	fila = _fila(nombre, archivo)
-	return _leer_disco(fila.archivo)
-
-
-def renombrar_anterior(nombre, archivo, sufijo):
-	"""Conserva el archivo con otro nombre (<código>-rechazado-1.jws, -anterior-1.pdf…); nunca lo borra."""
-	fila = _fila(nombre, archivo)
-	if not fila:
-		return
-	base, _, ext = archivo.rpartition(".")
-	base = base.removesuffix("-respuesta") if sufijo == "respuesta" else base
-	n = 1
-	while _fila(nombre, f"{base}-{sufijo}-{n}.{ext}"):
-		n += 1
-	nuevo = f"{base}-{sufijo}-{n}.{ext}"
-	frappe.db.set_value("DTE Archivo", fila.name, "nombre", nuevo, update_modified=False)
-	frappe.db.set_value(
-		"File",
-		{"file_url": fila.archivo, "attached_to_name": nombre},
-		"file_name",
-		nuevo,
-		update_modified=False,
-	)
-
-
-def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
-	"""Guarda el archivo; si ya había uno con ese nombre, el anterior se conserva con el sufijo. Devuelve el hash."""
-	renombrar_anterior(nombre, archivo, sufijo)
-	return guardar(nombre, archivo, contenido)
-
-
-def _en_la_bitacora(nombre):
-	"""Con qué se encuentran sus líneas: el campo «DTE» solo enlaza un DTE."""
-	if _doctype(nombre) == DT:
-		return {"dte": nombre}
-	return {"empresa": _empresa(nombre), "tipo": bitacora_reglas.CONSTANCIA_DE_RENTA}
-
-
-def hash_en_bitacora(nombre, archivo):
-	"""El hash con que la bitácora encadenada registró el archivo: el de la última línea que lo trae."""
-	filtros = _en_la_bitacora(nombre)
-	# El JSON de una invalidación se anota en la línea «DTE invalidado», que es del DTE que invalida.
-	if "dte" in filtros and (invalidado := frappe.db.get_value(DT, nombre, "dte_invalidado")):
-		filtros["dte"] = ["in", (nombre, invalidado)]
-	lineas = frappe.get_all(
-		"Bitacora DTE",
-		filters={**filtros, "detalle": ["like", f"%{archivo}%"]},
-		fields=["detalle"],
-		order_by="numero desc",
-	)
-	for l in lineas:
-		archivos = json.loads(l.detalle or "{}").get("archivos") or {}
-		# La línea del correo enviado solo trae la lista de nombres: el hash está en una anterior.
-		if isinstance(archivos, dict) and archivo in archivos:
-			return archivos[archivo]
-	return None
-
-
-def entregar(nombre, archivo, como="imprimir"):
-	"""Contenido de un archivo para imprimirlo, descargarlo, adjuntarlo o copiarlo afuera, solo si su hash coincide
-	con el de la bitácora (DTE-ARCH-03). Si no coincide, no se entrega, se avisa y se anota. Hace commit."""
-	fila = _fila(nombre, archivo)
-	if not fila:
-		frappe.throw(f"{reglas.de_quien(nombre)} no tiene el archivo {archivo}.")
-	contenido = _leer_disco(fila.archivo)
-	registrado = hash_en_bitacora(nombre, archivo) or fila.sha256
-	if sha256(contenido) == registrado:
-		return contenido
-	empresa = _empresa(nombre)
-	texto = reglas.msg_arch_03(archivo, nombre)
-
-	def avisar():
-		datos.avisar(
-			datos.administradores_y_tecnicos(),
-			f"[DTE-ARCH-03] Archivo alterado: {nombre}",
-			texto,
-			_doctype(nombre),
-			nombre,
-		)
-
-	frappe.db.after_rollback.add(lambda: (avisar(), frappe.db.commit()))
-	bitacora.anotar_aparte(
-		**({"tipo": "Entrega"} | _en_la_bitacora(nombre) | {"empresa": empresa}),
-		resultado="Error",
-		detalle={"archivo": archivo, "accion": como, "motivo": "hash distinto del registrado"},
-	)
-	frappe.throw(texto, title="Archivo alterado")
-
-
-@frappe.whitelist()
-def descargar(nombre, archivo):
-	"""Descarga de un archivo para quien puede leer su DTE o su constancia, con la revisión del hash."""
-	frappe.has_permission(_doctype(nombre), "read", nombre, throw=True)
-	contenido = entregar(nombre, archivo, "descargar")
-	frappe.local.response.filename = archivo
-	frappe.local.response.filecontent = contenido
-	frappe.local.response.type = "download"
-
-
-# --- Archivos del DTE inalterables (RNF-041, RNF-053) ---
-
-
-def proteger_archivo(doc, method=None):
-	"""Nadie borra, hace público, renombra ni quita de su DTE un archivo adjunto a un DTE."""
-	if frappe.flags.dte_conector:
-		return
-	antes = doc.get_doc_before_save() if method != "on_trash" else doc
-	if antes and antes.attached_to_doctype in CON_ARCHIVOS:
-		if method == "on_trash" or any(
-			antes.get(c) != doc.get(c)
-			for c in (
-				"is_private",
-				"file_name",
-				"file_url",
-				"attached_to_doctype",
-				"attached_to_name",
-				"attached_to_field",
-			)
-		):
-			frappe.throw(
-				"Los archivos de un DTE o de una constancia no se borran ni se cambian: se conservan 10 años tal como se guardaron.",
-				frappe.PermissionError,
-			)
-
-
-def bloquear_descarga_directa():
-	"""Un archivo del DTE no se baja por su dirección directa (/private/files/…), que no revisa el hash: se entrega con
-	«Imprimir DTE», «Reenviar DTE por correo» o conservacion.descargar, que lo comparan con la bitácora (DTE-ARCH-03)."""
-	from urllib.parse import unquote
-
-	ruta = getattr(getattr(frappe.local, "request", None), "path", "") or ""
-	# La dirección directa y los métodos que entregan un archivo por su file_url (download_file).
-	pedidas = [ruta] if ruta.startswith("/private/files/") else []
-	pedidas += [u.split("?")[0] for u in [(frappe.form_dict or {}).get("file_url")] if isinstance(u, str)]
-	pedidas = [unquote(u) for u in pedidas if "/private/files/" in u]
-	if pedidas and frappe.db.exists(
-		"File", {"file_url": ["in", pedidas], "attached_to_doctype": ["in", CON_ARCHIVOS]}
-	):
-		frappe.throw(
-			"Los archivos de un DTE o de una constancia se descargan desde su registro o su documento, que revisan que no hayan cambiado.",
-			frappe.PermissionError,
-		)
-
-
-# --- Copia externa ---
-
-
-def _copia_dte(dte):
-	estados = {f.copia for f in dte.archivos}
-	for estado in (reglas.ERROR, reglas.PENDIENTE, reglas.SIN_COPIA):
-		if estado in estados:
-			return estado
-	return reglas.COPIADO if estados else None
+	"""Los DTE, las constancias y los documentos recibidos de la empresa. Una lista vacía haría que «in» no filtre."""
+	return [
+		n for dt in archivos.CON_ARCHIVOS for n in frappe.get_all(dt, {"empresa": empresa}, pluck="name")
+	] or [""]
 
 
 def cliente(empresa, typed=None):
@@ -281,7 +45,7 @@ def cliente(empresa, typed=None):
 	), (typed.get("s3_bucket", em.s3_bucket))
 
 
-def _codigo_error(e):
+def codigo_error(e):
 	from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 
 	if isinstance(e, ClientError):
@@ -303,6 +67,14 @@ def _hash_del_objeto(s3, bucket, clave):
 	return (cabeza.get("Metadata") or {}).get(METADATO, "")
 
 
+def leer_copia(s3, bucket, clave):
+	"""El archivo que guarda la copia externa, o None si no está."""
+	try:
+		return s3.get_object(Bucket=bucket, Key=clave)["Body"].read()
+	except s3.exceptions.NoSuchKey:
+		return None
+
+
 def subir(s3, bucket, clave, contenido, h):
 	"""Sube solo si el objeto no existe; si existe con el mismo hash, ya está copiado; si es distinto, no lo toca."""
 	accion = reglas.comparar_objeto(h, _hash_del_objeto(s3, bucket, clave))
@@ -318,27 +90,16 @@ def subir(s3, bucket, clave, contenido, h):
 	return accion
 
 
-def encolar_copia(nombre=None, empresa=None):
-	frappe.enqueue(
-		"erpnext_dte_sv.conservacion.copiar",
-		queue="long",
-		job_id=f"dte-copia-{nombre or empresa}",
-		deduplicate=True,
-		nombre=nombre,
-		empresa=empresa,
-	)
-
-
 def copiar(nombre=None, empresa=None):
 	"""Copia los archivos Pendientes o en Error de un DTE (o de todos los DTE de la empresa), del más antiguo al
 	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión. Hace commit."""
 	if nombre:
-		empresa = _empresa(nombre)
+		empresa = archivos.empresa_de(nombre)
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		return
 	nit = datos.nit(empresa)
 	filtros = {
-		"parenttype": ["in", CON_ARCHIVOS],
+		"parenttype": ["in", archivos.CON_ARCHIVOS],
 		"parent": ["in", [nombre] if nombre else _nombres(empresa)],
 		"copia": ["in", [reglas.PENDIENTE, reglas.ERROR]],
 	}
@@ -352,7 +113,7 @@ def copiar(nombre=None, empresa=None):
 	try:
 		s3, bucket = cliente(empresa)
 	except Exception as e:
-		_error_general(empresa, _codigo_error(e), str(e))
+		_error_general(empresa, codigo_error(e), str(e))
 		return
 	ultimo_error = None
 	for f in filas:
@@ -369,9 +130,13 @@ def copiar(nombre=None, empresa=None):
 			)
 			fallidos += 1
 		frappe.db.set_value("DTE Archivo", f.name, valores, update_modified=False)
-		dt = _doctype(f.parent)
+		dt = archivos.doctype_de(f.parent)
 		frappe.db.set_value(
-			dt, f.parent, "copia_externa", _copia_dte(frappe.get_doc(dt, f.parent)), update_modified=False
+			dt,
+			f.parent,
+			"copia_externa",
+			archivos.copia_del_dte(frappe.get_doc(dt, f.parent)),
+			update_modified=False,
 		)
 		frappe.db.commit()
 	copiar_bitacora(empresa, s3, bucket, nit)
@@ -379,7 +144,7 @@ def copiar(nombre=None, empresa=None):
 		bitacora.anotar(
 			"Copia externa",
 			empresa,
-			nombre if nombre and _doctype(nombre) == DT else None,
+			nombre if nombre and archivos.doctype_de(nombre) == archivos.DT else None,
 			"Correcto" if not fallidos else "Error",
 			{"copiados": copiados, "fallidos": fallidos, "almacenamiento": bucket},
 			CONECTOR,
@@ -392,18 +157,18 @@ def copiar(nombre=None, empresa=None):
 
 def _copiar_archivo(s3, bucket, nit, f, empresa):
 	"""Sube un archivo: (resultado, clave usada, (código, texto) del error o None). Deshace la transacción si falla."""
-	clave = f.clave or _clave(nit, f.parent, f.nombre)
+	clave = f.clave or clave_de(nit, f.parent, f.nombre)
 	try:
-		contenido = entregar(f.parent, f.nombre, "copiar")
+		contenido = archivos.entregar(f.parent, f.nombre, "copiar")
 		resultado = subir(s3, bucket, clave, contenido, f.sha256)
 		n = 2
 		while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
 			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
-			clave = _con_numero(_clave(nit, f.parent, f.nombre), n)
+			clave = _con_numero(clave_de(nit, f.parent, f.nombre), n)
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 	except Exception as e:
 		frappe.db.rollback()
-		return reglas.ERROR, clave, (_codigo_error(e), str(e)[:300])
+		return reglas.ERROR, clave, (codigo_error(e), str(e)[:300])
 	if resultado == "distinto":
 		_avisar_arch_02(empresa, f.parent, f.nombre)
 		return (
@@ -414,9 +179,11 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 	return resultado, clave, None
 
 
-def _clave(nit, nombre, archivo):
-	dte = frappe.db.get_value(_doctype(nombre), nombre, ["ambiente", "fecha_emision"], as_dict=True)
-	return reglas.ruta(nit, AMBIENTES[dte.ambiente], getdate(dte.fecha_emision), archivo)
+def clave_de(nit, nombre, archivo):
+	doctype = archivos.doctype_de(nombre)
+	dte = frappe.db.get_value(doctype, nombre, ["ambiente", "fecha_emision"], as_dict=True)
+	ruta = reglas.ruta_recibido if doctype == archivos.RECIBIDO else reglas.ruta
+	return ruta(nit, AMBIENTES.get(dte.ambiente), getdate(dte.fecha_emision), archivo)
 
 
 def _con_numero(clave, n):
@@ -440,7 +207,7 @@ def _error_general(empresa, codigo, detalle):
 
 def contadores(empresa, error=None):
 	"""Copias pendientes, en error, última copia y último error, a la vista en el Emisor DTE."""
-	base = {"parenttype": ["in", CON_ARCHIVOS], "parent": ["in", _nombres(empresa)]}
+	base = {"parenttype": ["in", archivos.CON_ARCHIVOS], "parent": ["in", _nombres(empresa)]}
 	valores = {
 		"copias_pendientes": frappe.db.count("DTE Archivo", {**base, "copia": reglas.PENDIENTE}),
 		"copias_error": frappe.db.count("DTE Archivo", {**base, "copia": reglas.ERROR}),
@@ -520,7 +287,7 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 			if contenido:
 				clave = reglas.ruta_bitacora(nit, dia, de_sitio)
 				try:
-					resultado = subir(s3, bucket, clave, contenido, sha256(contenido))
+					resultado = subir(s3, bucket, clave, contenido, archivos.sha256(contenido))
 				except Exception:
 					frappe.log_error(f"Bitácora de {empresa}: no se pudo copiar {clave}")
 					break  # se reintenta en la próxima copia
@@ -555,7 +322,7 @@ def comparar_bitacora(empresa, completa=False):
 			contenido = _contenido_bitacora(cadena, dia, de_sitio)
 			if contenido:
 				clave = reglas.ruta_bitacora(nit, dia, de_sitio)
-				if _hash_del_objeto(s3, bucket, clave) != sha256(contenido):
+				if _hash_del_objeto(s3, bucket, clave) != archivos.sha256(contenido):
 					distintas.append(clave)
 					_avisar_bitacora_distinta(empresa, clave)
 			e["comparada"] = str(dia)
@@ -567,7 +334,11 @@ def comparar_bitacora(empresa, completa=False):
 def _avisar_arch_02(empresa, nombre, archivo):
 	texto = reglas.msg_arch_02(archivo, nombre)
 	datos.avisar(
-		datos.administradores_y_tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, _doctype(nombre), nombre
+		datos.administradores_y_tecnicos(),
+		f"[DTE-ARCH-02] {archivo}",
+		texto,
+		archivos.doctype_de(nombre),
+		nombre,
 	)
 
 
@@ -580,7 +351,7 @@ def copiar_pendientes_ahora(empresa):
 
 	if is_job_enqueued(f"dte-copia-{empresa}"):
 		return "Ya se están copiando los pendientes."
-	encolar_copia(empresa=empresa)
+	archivos.encolar_copia(empresa=empresa)
 	return "Se encoló la copia de los pendientes."
 
 
@@ -619,12 +390,12 @@ def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 	frappe.db.sql(
 		"update `tabDTE Archivo` set copia = %s, copia_error = null, intentos_desde = null "
 		"where parenttype in %s and parent in %s",
-		(nuevo, CON_ARCHIVOS, nombres),
+		(nuevo, archivos.CON_ARCHIVOS, nombres),
 	)
-	for dt in CON_ARCHIVOS:
+	for dt in archivos.CON_ARCHIVOS:
 		frappe.db.sql(f"update `tab{dt}` set copia_externa = %s where name in %s", (nuevo, nombres))
 	if nuevo == reglas.PENDIENTE:
-		frappe.db.after_commit.add(lambda: encolar_copia(empresa=empresa))
+		frappe.db.after_commit.add(lambda: archivos.encolar_copia(empresa=empresa))
 	return len(nombres)
 
 
@@ -644,12 +415,14 @@ def probar_archivo(empresa, typed=None):
 	contenido = f"Prueba del archivo de conservación {now_datetime().isoformat()}".encode()
 	try:
 		s3, bucket = cliente(empresa, typed)
-		s3.put_object(Bucket=bucket, Key=clave, Body=contenido, Metadata={METADATO: sha256(contenido)})
+		s3.put_object(
+			Bucket=bucket, Key=clave, Body=contenido, Metadata={METADATO: archivos.sha256(contenido)}
+		)
 		leido = s3.get_object(Bucket=bucket, Key=clave)["Body"].read()
 		if leido != contenido:
 			return {"ok": False, "texto": "El objeto de prueba se leyó distinto de como se escribió."}
 	except Exception as e:
-		codigo = _codigo_error(e)
+		codigo = codigo_error(e)
 		return {
 			"ok": False,
 			"texto": f"{reglas.explicar_error(codigo, typed.get('s3_bucket') or '')} ({codigo})",
@@ -692,7 +465,7 @@ def comprobar_bloqueo(s3, bucket, clave):
 		hasta = reglas.hasta_por_regla(regla.get("Days"), regla.get("Years"), hoy)
 		return reglas.texto_bloqueo(regla.get("Mode") or "", hasta, hoy)
 	except Exception as e:
-		if _codigo_error(e) == "ObjectLockConfigurationNotFoundError":
+		if codigo_error(e) == "ObjectLockConfigurationNotFoundError":
 			return reglas.texto_bloqueo("", None, hoy)
 		return reglas.texto_bloqueo(None, None, hoy)
 
@@ -705,15 +478,17 @@ def verificacion_diaria():
 	limite = add_days(now_datetime(), -30)
 	filas = frappe.get_all(
 		"DTE Archivo",
-		filters={"parenttype": ["in", CON_ARCHIVOS]},
+		filters={"parenttype": ["in", archivos.CON_ARCHIVOS]},
 		or_filters=[["verificado", "is", "not set"], ["verificado", "<", limite]],
 		fields=["name", "parent", "nombre", "archivo", "sha256", "copia"],
 		limit=5000,
 	)
 	for f in filas:
-		empresa = _empresa(f.parent)
+		empresa = archivos.empresa_de(f.parent)
 		try:
-			bien = sha256(_leer_disco(f.archivo)) == (hash_en_bitacora(f.parent, f.nombre) or f.sha256)
+			bien = archivos.sha256(archivos.leer_disco(f.archivo)) == (
+				archivos.hash_en_bitacora(f.parent, f.nombre) or f.sha256
+			)
 		except Exception:
 			bien = False
 		if not bien:
@@ -724,7 +499,7 @@ def verificacion_diaria():
 
 
 def _muestra_copiada(tamano=20):
-	filtros = {"parenttype": ["in", CON_ARCHIVOS], "copia": reglas.COPIADO}
+	filtros = {"parenttype": ["in", archivos.CON_ARCHIVOS], "copia": reglas.COPIADO}
 	total = frappe.db.count("DTE Archivo", filtros)
 	for inicio in random.sample(range(total), min(tamano, total)):
 		f = frappe.get_all(
@@ -735,14 +510,14 @@ def _muestra_copiada(tamano=20):
 			limit_start=inicio,
 			limit=1,
 		)[0]
-		empresa = _empresa(f.parent)
+		empresa = archivos.empresa_de(f.parent)
 		if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 			continue
 		try:
 			s3, bucket = cliente(empresa)
 			nit = datos.nit(empresa)
-			clave = f.clave or _clave(nit, f.parent, f.nombre)
-			if sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
+			clave = f.clave or clave_de(nit, f.parent, f.nombre)
+			if archivos.sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
 				_avisar_arch_02(empresa, f.parent, f.nombre)
 		except Exception:
 			frappe.log_error(

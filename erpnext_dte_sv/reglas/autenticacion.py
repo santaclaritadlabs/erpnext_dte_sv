@@ -23,6 +23,15 @@ CODIGOS_MH = {
 	"104": MH_04,
 	"105": MH_04,
 }
+# Lo que dice «Estado de la conexión» del Emisor DTE cuando va bien o todavía no se sabe.
+CONECTADO, SIN_PROBAR = "Conectado", "Sin probar"
+# Cómo termina el cambio de la contraseña de la API, que se comprueba con el MH antes de guardarla.
+GUARDADA, NO_GUARDADA, SIN_COMPROBAR = "guardada", "no guardada", "sin comprobar"
+MSG_CAMBIO_SIMULTANEO = (
+	"La contraseña se estaba cambiando al mismo tiempo desde otra pantalla. Revisa el estado de la conexión antes de "
+	"volver a cambiarla."
+)
+MSG_SIN_COMPROBAR = "El MH no respondió y no se sabe si la contraseña es correcta. ¿Guardarla de todos modos?"
 GESTION = "el Sitio de Emisores DTE del MH (Gestión de Usuario API › Cambiar Password)"
 
 
@@ -104,6 +113,15 @@ def mensaje_de_rechazo(codigo_dte, empresa, ambiente, fecha_hora, mensaje_mh, us
 		f"equivocada. Las facturas se siguen registrando y sus DTE esperan. Qué hacer: {quien} confirma en "
 		f"{GESTION} la contraseña del usuario de la API, {donde} Si la contraseña es correcta y el error sigue, "
 		"contacta al soporte del MH con este mensaje y, cuando el MH lo resuelva, pulsa Probar conexión."
+	)
+
+
+def mensaje_no_guardada(codigo_dte, ambiente, mensaje_mh):
+	"""La contraseña nueva que el MH rechazó: la anterior sigue en uso."""
+	return (
+		f"[{codigo_dte}] El MH rechazó la contraseña nueva de la API de {ambiente} (respuesta del MH: «{mensaje_mh}»). "
+		f"Se conserva la anterior. El MH bloquea al usuario con más de 3 errores: confírmala en {GESTION} antes de "
+		"volver a escribirla."
 	)
 
 

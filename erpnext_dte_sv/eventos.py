@@ -169,6 +169,25 @@ def menu(bootinfo):
 		for campo, valor in bootinfo["user"].items():
 			if campo.startswith("can_") and doctype in valor:
 				valor.remove(doctype)
+	_administracion(bootinfo)
+
+
+def _administracion(bootinfo):
+	"""La barra «Administración DTE» completa es de quien administra los DTE. Los demás ven en ella solo los reportes que su rol
+	puede abrir, como los de renta retenida; sin ninguno, no la ven."""
+	if set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()):
+		emisores = frappe.get_list("Emisor DTE", fields=["name", "ambiente"], order_by="name")
+		bootinfo["dte_emisores"] = {e.name: e.ambiente for e in emisores}
+		# El filtro «Ambiente» de los reportes solo se ofrece a la empresa que tiene DTE en los dos.
+		bootinfo["dte_en_dos_ambientes"] = [
+			e.name
+			for e in emisores
+			if frappe.db.exists("DTE", {"empresa": e.name, "ambiente": ["!=", e.ambiente]})
+		]
+		return
+	barra = bootinfo["module_sidebars"].pop("Administración DTE", None)
+	if reportes := [i for i in (barra or {}).get("items", []) if i.get("link_type") == "Report"]:
+		bootinfo["module_sidebars"]["Administración DTE"] = {**barra, "items": reportes}
 
 
 # --- Ventas de caja sin DTE ---

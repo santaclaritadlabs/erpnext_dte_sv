@@ -1,0 +1,182 @@
+{
+ "creation": "2026-12-24 12:00:00.000000",
+ "docstatus": 0,
+ "idx": 0,
+ "modified": "2026-12-24 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "app": "erpnext_dte_sv",
+ "doctype": "Sidebar",
+ "header_icon": "receipt-text",
+ "items": [
+  {
+   "collapsible": 1,
+   "indent": 0,
+   "label": "Hoy",
+   "type": "Section Break",
+   "link_type": "DocType"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "home",
+   "indent": 0,
+   "label": "Inicio",
+   "link_to": "inicio-dte",
+   "link_type": "Page",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list-todo",
+   "indent": 0,
+   "label": "Por atender",
+   "link_to": "por-atender-dte",
+   "link_type": "Page",
+   "type": "Link"
+  },
+  {
+   "collapsible": 1,
+   "indent": 0,
+   "label": "Consultar",
+   "type": "Section Break",
+   "link_type": "DocType"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "files",
+   "indent": 0,
+   "label": "DTE y eventos",
+   "link_to": "DTE",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "inbox",
+   "indent": 0,
+   "label": "Documentos recibidos",
+   "link_to": "Documento Recibido",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "collapsible": 1,
+   "indent": 0,
+   "label": "Cierre del mes",
+   "type": "Section Break",
+   "link_type": "DocType"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "list-checks",
+   "indent": 0,
+   "label": "Conciliación",
+   "link_to": "Conciliacion",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "sheet",
+   "indent": 0,
+   "label": "Resumen del período",
+   "link_to": "Resumen del periodo",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "archive",
+   "indent": 0,
+   "label": "Archivos del mes",
+   "link_to": "Descarga DTE",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "receipt-text",
+   "indent": 0,
+   "label": "Renta retenida a proveedores",
+   "link_to": "Renta retenida a proveedores",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "receipt-text",
+   "indent": 0,
+   "label": "Renta retenida por clientes",
+   "link_to": "Renta retenida por clientes",
+   "link_type": "Report",
+   "type": "Link"
+  },
+  {
+   "collapsible": 1,
+   "indent": 0,
+   "label": "Configuración",
+   "type": "Section Break",
+   "link_type": "DocType"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "settings",
+   "indent": 0,
+   "label": "Emisor DTE",
+   "link_to": "Emisor DTE",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "store",
+   "indent": 0,
+   "label": "Establecimientos",
+   "link_to": "Establecimiento DTE",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "monitor",
+   "indent": 0,
+   "label": "Puntos de venta",
+   "link_to": "Punto de Venta DTE",
+   "link_type": "DocType",
+   "type": "Link"
+  },
+  {
+   "collapsible": 1,
+   "indent": 0,
+   "label": "Sistema",
+   "type": "Section Break",
+   "link_type": "DocType"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "activity",
+   "indent": 0,
+   "label": "Estado del conector",
+   "link_to": "Estado del conector",
+   "link_type": "Report",
+   "type": "Link"
+  }
+ ],
+ "module": "DTE SV",
+ "name": "Administración DTE",
+ "standard": 1,
+ "title": "Administración DTE"
+}

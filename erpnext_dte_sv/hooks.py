@@ -33,7 +33,11 @@ doctype_js = {
 			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
-			*(["public/js/constancia_renta.js"] if doctype == "Purchase Invoice" else []),
+			*(
+				["public/js/constancia_renta.js", "public/js/recibidos.js"]
+				if doctype == "Purchase Invoice"
+				else []
+			),
 		]
 		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
@@ -92,6 +96,19 @@ doc_events = {
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
+	"Purchase Invoice": {
+		**DOCUMENTO_DE_ORIGEN,
+		"on_update": "erpnext_dte_sv.recibidos.al_guardar_compra",
+		"on_cancel": [DOCUMENTO_DE_ORIGEN["on_cancel"], "erpnext_dte_sv.recibidos.al_cancelar_compra"],
+		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
+	},
+	"Sales Invoice": {
+		**DOCUMENTO_DE_ORIGEN,
+		"on_update": "erpnext_dte_sv.recibidos.al_guardar_venta",
+		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
+	},
+	"Purchase Receipt": {"on_trash": "erpnext_dte_sv.recibidos.al_borrar"},
+	"Journal Entry": {"on_trash": "erpnext_dte_sv.recibidos.al_borrar"},
 	"Payment Entry": {
 		"before_validate": [
 			"erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
@@ -126,8 +143,8 @@ doc_events = {
 	},
 	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
 	"File": {
-		"validate": "erpnext_dte_sv.conservacion.proteger_archivo",
-		"on_trash": "erpnext_dte_sv.conservacion.proteger_archivo",
+		"validate": "erpnext_dte_sv.archivos.proteger_archivo",
+		"on_trash": "erpnext_dte_sv.archivos.proteger_archivo",
 	},
 }
 
@@ -153,9 +170,12 @@ pdf_body_html = ["erpnext_dte_sv.impresion.pdf_body_html"]
 # La liquidación a mandantes y la donación están en el menú solo si alguna empresa emite su comprobante.
 extend_bootinfo = ["erpnext_dte_sv.eventos.menu"]
 
-page_js = {"point-of-sale": "public/js/punto_de_venta.js"}
+page_js = {
+	"point-of-sale": "public/js/punto_de_venta.js",
+	**dict.fromkeys(("inicio-dte", "por-atender-dte"), "public/js/asuntos.js"),
+}
 
-before_request = ["erpnext_dte_sv.conservacion.bloquear_descarga_directa"]
+before_request = ["erpnext_dte_sv.archivos.bloquear_descarga_directa"]
 
 scheduler_events = {
 	"cron": {
@@ -169,7 +189,11 @@ scheduler_events = {
 		],
 		"0 6 1 12 *": ["erpnext_dte_sv.asuetos.avisar_ano_siguiente"],
 	},
-	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
+	"hourly": [
+		"erpnext_dte_sv.conservacion.reintentar_copias",
+		"erpnext_dte_sv.descarga.limpiar",
+		"erpnext_dte_sv.resumen.enviar_resumenes",
+	],
 	"weekly": ["erpnext_dte_sv.verificacion.verificacion_semanal"],
 	"daily": [
 		"erpnext_dte_sv.conexion.revisar_certificados",

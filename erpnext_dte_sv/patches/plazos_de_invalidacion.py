@@ -6,7 +6,7 @@ import re
 
 import frappe
 
-from erpnext_dte_sv import conservacion
+from erpnext_dte_sv import archivos
 from erpnext_dte_sv.registro import DOCUMENTO, DT, PROCESADO, escribir, jws_vigente
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.transmision import plazos_de_invalidacion
@@ -26,7 +26,7 @@ def completar(campo, tipos):
 	):
 		try:
 			documento = json.loads(
-				conservacion.contenido_firmado(conservacion.leer(d.name, jws_vigente(d.name)).decode())
+				archivos.contenido_firmado(archivos.leer(d.name, jws_vigente(d.name)).decode())
 			)
 		except ValueError, KeyError, OSError, frappe.ValidationError:
 			# un archivo ilegible no detiene la actualización: ese DTE queda sin plazos y se revisa a mano

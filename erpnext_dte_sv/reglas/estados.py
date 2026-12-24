@@ -12,6 +12,18 @@ PENDIENTE, TRANSMITIENDO, CONTINGENCIA, PROCESADO, RECHAZADO, DESCARTADO, INVALI
 # En el orden en que los muestra el resumen diario.
 ESTADOS = (PROCESADO, INVALIDADO, RECHAZADO, CONTINGENCIA, TRANSMITIENDO, PENDIENTE, DESCARTADO)
 
+# Colores con nombre de Frappe. Los estados del DocType DTE llevan los mismos, y de ahí los toman la lista y el registro.
+VERDE, AZUL, NARANJA, ROJO, GRIS = "green", "blue", "orange", "red", "gray"
+COLOR = {
+	PROCESADO: VERDE,
+	TRANSMITIENDO: AZUL,
+	PENDIENTE: NARANJA,
+	CONTINGENCIA: NARANJA,
+	RECHAZADO: ROJO,
+	INVALIDADO: GRIS,
+	DESCARTADO: GRIS,
+}
+
 # Campo «Documento vigente»: cuál de los dos documentos firmados de un DTE vale.
 VIGENTE_ORIGINAL, VIGENTE_CONTINGENCIA = "Original", "Contingencia"
 

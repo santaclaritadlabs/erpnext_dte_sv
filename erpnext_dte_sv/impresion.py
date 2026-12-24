@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas import (
 	cde,
 	cle,
 	cre,
+	descarga,
 	factura,
 	fe,
 	fex,
@@ -29,7 +30,9 @@ from erpnext_dte_sv.reglas import (
 	nota_retencion,
 	notas,
 	nre,
+	panel,
 	plazos,
+	recibidos,
 	relacionados,
 	renta,
 	respuesta,
@@ -388,12 +391,24 @@ def valores(empresa=None):
 	grupos.append(("Retención de renta", renta_configuracion.formato_del_mh()))
 	grupos.append(
 		(
+			"Administración DTE",
+			[
+				("Rango de fechas de un reporte", f"{panel.MAX_MESES} meses como máximo"),
+				("Filas que muestra la Conciliación", f"{panel.MAX_FILAS:,} como máximo"),
+				("Documentos por ZIP en Archivos del mes", f"{descarga.DOCUMENTOS_POR_ZIP:,} como máximo"),
+				("El ZIP se borra", f"A las {descarga.HORAS_DEL_ZIP} horas; quedan su detalle y su índice"),
+			],
+		)
+	)
+	grupos.append(
+		(
 			"Lo que el conector no hace",
 			[
 				(f"{', '.join(conf.NOMBRES[t] for t in de)}: {que}", en_su_lugar)
 				for de, que, en_su_lugar in conf.NO_SE_HACE
 			]
-			+ [(f"Retención de renta: {que}", en_su_lugar) for que, en_su_lugar in renta.NO_SE_HACE],
+			+ [(f"Retención de renta: {que}", en_su_lugar) for que, en_su_lugar in renta.NO_SE_HACE]
+			+ [(f"Documentos recibidos: {que}", en_su_lugar) for que, en_su_lugar in recibidos.NO_SE_HACE],
 		)
 	)
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]

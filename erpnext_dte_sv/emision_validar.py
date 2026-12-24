@@ -122,7 +122,7 @@ def antes_de_validar(inv):
 	moneda = frappe.get_cached_value("Company", inv.company, "default_currency")
 	datos.error(rd.error_moneda(inv.company, moneda))
 	avisos = _preparar(inv)
-	otro = _segundo(inv)
+	otro = segundo(inv)
 	if otro:
 		_revisar_segundo(otro)
 		avisos += _preparar(otro)
@@ -131,7 +131,7 @@ def antes_de_validar(inv):
 		datos.aviso(aviso)
 
 
-def _segundo(inv):
+def segundo(inv):
 	"""El mismo documento visto como el origen de su segundo DTE, o None si solo da uno: una compra a un no inscrito con la
 	retención del 13 %, o su devolución (ESP-012, «Dos DTE en un mismo documento»)."""
 	tipo = datos.es_compra(inv) and factura.SEGUNDO.get(inv.dte_tipo_dte)
