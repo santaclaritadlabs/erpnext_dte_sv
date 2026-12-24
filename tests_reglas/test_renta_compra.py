@@ -134,6 +134,26 @@ def test_retencion_distinta_de_la_tabla():
 	)
 
 
+def test_devolucion_que_revierte_de_mas():
+	assert t.error_devuelve_de_mas("Servicios", D("10.01"), D(10), devoluciones=1) is None
+	assert t.error_devuelve_de_mas("Servicios", D("10.02"), D(10), devoluciones=2) is None
+	assert t.error_devuelve_de_mas("Servicios", D("10.02"), D(10), devoluciones=1) is not None
+	assert t.error_devuelve_de_mas("Servicios", D(50), D(10), devoluciones=1) == (
+		"DTE-RENTA-19: Esta devolución revierte $50.00 de renta por «Servicios» y de la compra quedan $10.00 por revertir. Corrija la "
+		"cantidad o el precio de las líneas."
+	)
+	assert "quedan $0.00 por" in t.error_devuelve_de_mas("Servicios", D(5), D("-0.01"), devoluciones=2)
+	assert "quedan $0.50 por" in t.error_devuelve_de_mas("Servicios", D(5), D("0.50"), devoluciones=2)
+
+
+def test_cancelar_un_anticipo_que_ya_uso_una_compra():
+	assert t.error_anticipo_usado([]) is None
+	assert t.error_anticipo_usado(["C-1", "C-2"]) == (
+		"DTE-RENTA-18: La renta de este anticipo ya se descontó en: C-1, C-2. Sin el anticipo, esa parte quedaría sin retener. Cancele "
+		"primero esos documentos y después el anticipo."
+	)
+
+
 def test_datos_que_faltan_en_el_proveedor():
 	assert t.error_datos_del_proveedor("Juan Pérez", []) is None
 	texto = t.error_datos_del_proveedor("Juan Pérez", ["país"])

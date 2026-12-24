@@ -125,6 +125,27 @@ def aviso_devolucion_distinta(real, pide):
 # --- Avisos y errores ---
 
 
+def error_devuelve_de_mas(tipo, revierte, queda, *, devoluciones):
+	"""DTE-RENTA-19, o None. queda: lo que retuvo la compra menos lo que ya revirtieron sus otras devoluciones; devoluciones: cuántas son
+	con esta, porque cada una redondea su renta al centavo."""
+	if revierte - queda <= DOS * devoluciones:
+		return None
+	return (
+		f"DTE-RENTA-19: Esta devolución revierte ${miles(revierte)} de renta por «{tipo}» y de la compra quedan ${miles(max(queda, 0))} por "
+		"revertir. Corrija la cantidad o el precio de las líneas."
+	)
+
+
+def error_anticipo_usado(compras):
+	"""DTE-RENTA-18, o None. compras: las validadas que ya descontaron la renta del anticipo."""
+	if not compras:
+		return None
+	return (
+		f"DTE-RENTA-18: La renta de este anticipo ya se descontó en: {', '.join(compras)}. Sin el anticipo, esa parte quedaría sin retener. "
+		"Cancele primero esos documentos y después el anticipo."
+	)
+
+
 def error_datos_del_proveedor(proveedor, faltan):
 	"""DTE-RENTA-01, o None. faltan: los de DATOS_DE_LA_CONSTANCIA."""
 	if not faltan:

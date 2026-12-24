@@ -206,6 +206,25 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		renta_compra.proponer(otra)
 		self.assertEqual(otra.items[0].tax_withholding_category, "Una propia")
 
+	def test_en_otra_moneda(self):
+		por_pagar = frappe.get_doc(
+			{
+				"doctype": "Account",
+				"account_name": "Acreedores EUR",
+				"company": EMPRESA,
+				"parent_account": frappe.db.get_value("Account", "Creditors - _TC", "parent_account"),
+				"account_type": "Payable",
+				"account_currency": "EUR",
+			}
+		).insert()
+		berlin = self.proveedor("Berlin GmbH", "Germany", empresa=True, dte_nrc=None)
+		pi = self.compra(
+			berlin, ("Reparación", 1, 100), currency="EUR", conversion_rate=1.2, credit_to=por_pagar.name
+		)
+		self.assertNotIn("DTE-RENTA-03", self.avisos_de(pi.insert))
+		pi.submit()
+		self.assertEqual((renta(pi), pi.grand_total, saldo(self.cuenta, voucher_no=pi.name)), (20, 80, 24))
+
 	def test_total_que_dice_la_factura_del_proveedor(self):
 		pi = self.compra(self.proveedor(), ("Reparación", 1, 100), taxes=[dict(IVA)]).insert()
 		self.assertEqual((pi.grand_total, renta_compra.total_del_proveedor(pi)), (103, 113))
@@ -234,6 +253,16 @@ class TestRentaAsumida(PruebaCompraConRenta):
 		self.assertEqual(saldo(self.cuenta, voucher_no=pi.name), 40)
 		self.assertEqual(saldo(self.gasto, voucher_no=pi.name), -240)
 		self.assertEqual(pi.outstanding_amount, 0)
+
+	def test_editar_la_descripcion_o_el_monto_no_duplica_el_gasto(self):
+		self._con_cuenta()
+		pi = self.compra(self.nube, ("Reparación", 1, 100)).insert()
+		for cambio in ({"description": "Renta que pagamos por Nube"}, {"tax_amount": 5}):
+			with self.subTest(cambio=cambio):
+				next(t for t in pi.taxes if t.account_head == self.gasto).update(cambio)
+				pi.save()
+				pi.save()
+				self.assertEqual((renta(pi), pi.grand_total, len(pi.taxes)), (20, 100, 2))
 
 	def test_devolver_la_mitad(self):
 		self._con_cuenta()
@@ -320,6 +349,42 @@ class TestDevolucion(PruebaCompraConRenta):
 		)
 		self.assertIn("DTE-RENTA-10: La renta de $20.00 se retuvo", self.avisos_de(pi.cancel))
 
+	def test_no_revierte_mas_de_lo_retenido(self):
+		"""Con el precio subido, de una vez o entre dos devoluciones, la cuenta de renta quedaría en negativo."""
+		pi = self.compra(self.proveedor(), ("Reparación", 2, 100)).insert().submit()
+		cara = self.devolver(pi, 1)
+		cara.items[0].rate = 500
+		self.assertError(
+			"DTE-RENTA-19: Esta devolución revierte $50.00 de renta por «Servicios» y de la compra quedan $20.00",
+			cara.insert,
+		)
+		primera = self.devolver(pi, 1)
+		primera.items[0].rate = 150
+		primera.insert().submit()
+		self.assertError("quedan $5.00 por revertir", self.devolver(pi, 1).insert)
+		ultima = self.devolver(pi, 1)
+		ultima.items[0].rate = 50
+		ultima.insert().submit()
+		self.assertEqual(saldo(self.cuenta), 0)
+
+	def test_sin_decir_de_que_compra_es(self):
+		juan = self.proveedor()
+		nota = self.compra(juan, ("Reparación", -1, 100), is_return=1)
+		self.assertNotIn("DTE-RENTA", self.avisos_de(nota.insert))
+		nota.submit()
+		self.assertEqual((renta(nota), nota.grand_total, saldo(self.cuenta)), (0, -100, 0))
+		self.assertEqual(renta(self.compra(juan, ("Reparación", 1, 200)).insert()), 20)
+
+	def test_cancelar_una_devolucion_de_una_compra_pagada(self):
+		juan = self.proveedor()
+		pi = self.compra(juan, ("Reparación", 10, 30), **PAGADA).insert().submit()
+		nota = self.devolver(pi, 4).insert().submit()
+		self.assertEqual(saldo(self.cuenta), 18)
+		nota.cancel()
+		self.assertEqual((saldo(self.cuenta), saldo("Creditors - _TC", party=juan.name)), (30, 0))
+		otra = make_debit_note(pi.name).insert().submit()
+		self.assertEqual((saldo(self.cuenta), otra.grand_total, otra.paid_amount), (0, -270, -270))
+
 	def test_enmendar_conserva_el_cambio_de_la_persona(self):
 		pi = self.compra(self.proveedor(), ("Reparación", 1, 100), ("Licencia", 1, 100)).insert()
 		pi.items[0].apply_tds = 0
@@ -354,6 +419,27 @@ class TestAnticipo(PruebaCompraConRenta):
 		self.assertIsNone(retencion.aviso_al_validar(frappe.as_json(pi)))
 		pi.submit()
 		self.assertEqual(saldo(self.cuenta), 30)
+
+	def test_cancelar_el_ya_asignado(self):
+		"""Se cancela primero la compra: sin el anticipo, 100.00 de los 300.00 quedarían sin retener."""
+		juan = self.proveedor()
+		pago = self.pago(juan, 100, dte_tipo_renta="Servicios").insert().submit()
+		pi = self.compra(juan, ("Reparación", 1, 300), allocate_advances_automatically=1).insert().submit()
+		self.assertError(
+			f"DTE-RENTA-18: La renta de este anticipo ya se descontó en: {pi.name}", pago.reload().cancel
+		)
+		self.assertEqual(saldo(self.cuenta), 30)
+		pi.reload().cancel()
+		pago.reload().cancel()
+		self.assertEqual(saldo(self.cuenta), 0)
+
+	def test_devolver_toda_la_compra(self):
+		"""Se devuelven también los 10.00 que retuvo el anticipo: el proveedor debe los 90.00 que recibió."""
+		juan = self.proveedor()
+		self.pago(juan, 100, dte_tipo_renta="Servicios").insert().submit()
+		pi = self.compra(juan, ("Reparación", 1, 300), allocate_advances_automatically=1).insert().submit()
+		make_debit_note(pi.name).insert().submit()
+		self.assertEqual((saldo(self.cuenta), saldo("Creditors - _TC", party=juan.name)), (0, -90))
 
 	def test_asignado_en_parte(self):
 		juan = self.proveedor()
