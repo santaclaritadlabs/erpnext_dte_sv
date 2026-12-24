@@ -13,7 +13,10 @@ async function dte_renta_del_pago(frm) {
 }
 
 frappe.ui.form.on("Payment Entry", {
-	refresh: dte_renta_del_pago,
+	refresh(frm) {
+		dte_renta_del_pago(frm);
+		erpnext_dte_sv.constancia_del_documento(frm);
+	},
 	company: dte_renta_del_pago,
 	party: dte_renta_del_pago,
 	payment_type: dte_renta_del_pago,

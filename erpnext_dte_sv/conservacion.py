@@ -1,5 +1,5 @@
-"""Archivos del DTE (NCT 12, RNF-040 a RNF-046): guardarlos con su hash, entregarlos solo si no cambiaron y
-copiarlos a un almacenamiento externo compatible con S3, si la empresa lo eligió."""
+"""Archivos del DTE (NCT 12, RNF-040 a RNF-046) y de la constancia de retención de renta (Código Tributario, art. 147): guardarlos
+con su hash, entregarlos solo si no cambiaron y copiarlos a un almacenamiento externo compatible con S3, si la empresa lo eligió."""
 
 import base64
 import datetime
@@ -12,10 +12,14 @@ from frappe.utils import add_days, getdate, now_datetime
 
 from erpnext_dte_sv import bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
+from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
+from erpnext_dte_sv.reglas import constancia_renta
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
 DT = "DTE"
+CONSTANCIA = "Constancia de retencion de renta"
+CON_ARCHIVOS = (DT, CONSTANCIA)
 EMISOR = "Emisor DTE"
 ESPERA_S3 = 30
 METADATO = "sha256"
@@ -31,6 +35,20 @@ def contenido_firmado(jws):
 	return base64.urlsafe_b64decode(parte + "=" * (-len(parte) % 4))
 
 
+def _doctype(nombre):
+	"""De qué es el archivo: una constancia lleva su serie en el nombre; un DTE, su código de generación."""
+	return CONSTANCIA if constancia_renta.es_constancia(nombre) else DT
+
+
+def _empresa(nombre):
+	return frappe.db.get_value(_doctype(nombre), nombre, "empresa")
+
+
+def _nombres(empresa):
+	"""Los DTE y las constancias de la empresa. Una lista vacía haría que «in» no filtre."""
+	return [n for dt in CON_ARCHIVOS for n in frappe.get_all(dt, {"empresa": empresa}, pluck="name")] or [""]
+
+
 def _copia_inicial(empresa):
 	opcion = frappe.db.get_value(EMISOR, empresa, "copia_externa")
 	return reglas.PENDIENTE if opcion == reglas.S3 else reglas.SIN_COPIA
@@ -39,21 +57,21 @@ def _copia_inicial(empresa):
 def guardar(nombre, archivo, contenido):
 	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. Devuelve el hash."""
 	h = sha256(contenido)
-	empresa = frappe.db.get_value(DT, nombre, "empresa")
+	empresa = _empresa(nombre)
 	frappe.flags.dte_conector = True
 	try:
 		f = frappe.get_doc(
 			{
 				"doctype": "File",
 				"file_name": archivo,
-				"attached_to_doctype": DT,
+				"attached_to_doctype": _doctype(nombre),
 				"attached_to_name": nombre,
 				"is_private": 1,
 				"content": contenido,
 			}
 		)
 		f.save(ignore_permissions=True)
-		dte = frappe.get_doc(DT, nombre)
+		dte = frappe.get_doc(_doctype(nombre), nombre)
 		fila = dte.append(
 			"archivos",
 			{"nombre": archivo, "archivo": f.file_url, "sha256": h, "copia": _copia_inicial(empresa)},
@@ -70,7 +88,7 @@ def guardar(nombre, archivo, contenido):
 def _fila(nombre, archivo):
 	return frappe.db.get_value(
 		"DTE Archivo",
-		{"parent": nombre, "parenttype": DT, "nombre": archivo},
+		{"parent": nombre, "parenttype": _doctype(nombre), "nombre": archivo},
 		["name", "archivo", "sha256"],
 		as_dict=True,
 	)
@@ -120,11 +138,18 @@ def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
 	return guardar(nombre, archivo, contenido)
 
 
+def _en_la_bitacora(nombre):
+	"""Con qué se encuentran sus líneas: el campo «DTE» solo enlaza un DTE."""
+	if _doctype(nombre) == DT:
+		return {"dte": nombre}
+	return {"empresa": _empresa(nombre), "tipo": bitacora_reglas.CONSTANCIA_DE_RENTA}
+
+
 def hash_en_bitacora(nombre, archivo):
 	"""El hash con que la bitácora encadenada registró el archivo: el último que lo nombra."""
 	lineas = frappe.get_all(
 		"Bitacora DTE",
-		filters={"dte": nombre, "detalle": ["like", f"%{archivo}%"]},
+		filters={**_en_la_bitacora(nombre), "detalle": ["like", f"%{archivo}%"]},
 		fields=["detalle"],
 		order_by="numero desc",
 	)
@@ -140,38 +165,36 @@ def entregar(nombre, archivo, como="imprimir"):
 	con el de la bitácora (DTE-ARCH-03). Si no coincide, no se entrega, se avisa y se anota. Hace commit."""
 	fila = _fila(nombre, archivo)
 	if not fila:
-		frappe.throw(f"El DTE {nombre} no tiene el archivo {archivo}.")
+		frappe.throw(f"{reglas.de_quien(nombre)} no tiene el archivo {archivo}.")
 	contenido = _leer_disco(fila.archivo)
 	registrado = hash_en_bitacora(nombre, archivo) or fila.sha256
 	if sha256(contenido) == registrado:
 		return contenido
-	empresa = frappe.db.get_value(DT, nombre, "empresa")
+	empresa = _empresa(nombre)
 	texto = reglas.msg_arch_03(archivo, nombre)
 
 	def avisar():
 		datos.avisar(
 			datos.administradores_y_tecnicos(),
-			f"[DTE-ARCH-03] Archivo alterado del DTE {nombre}",
+			f"[DTE-ARCH-03] Archivo alterado: {nombre}",
 			texto,
-			DT,
+			_doctype(nombre),
 			nombre,
 		)
 
 	frappe.db.after_rollback.add(lambda: (avisar(), frappe.db.commit()))
 	bitacora.anotar_aparte(
-		"Entrega",
-		empresa=empresa,
-		dte=nombre,
+		**({"tipo": "Entrega"} | _en_la_bitacora(nombre) | {"empresa": empresa}),
 		resultado="Error",
 		detalle={"archivo": archivo, "accion": como, "motivo": "hash distinto del registrado"},
 	)
-	frappe.throw(texto, title="Archivo del DTE alterado")
+	frappe.throw(texto, title="Archivo alterado")
 
 
 @frappe.whitelist()
 def descargar(nombre, archivo):
-	"""Descarga de un archivo del DTE para quien puede leer el DTE, con la revisión del hash."""
-	frappe.has_permission(DT, "read", nombre, throw=True)
+	"""Descarga de un archivo para quien puede leer su DTE o su constancia, con la revisión del hash."""
+	frappe.has_permission(_doctype(nombre), "read", nombre, throw=True)
 	contenido = entregar(nombre, archivo, "descargar")
 	frappe.local.response.filename = archivo
 	frappe.local.response.filecontent = contenido
@@ -186,7 +209,7 @@ def proteger_archivo(doc, method=None):
 	if frappe.flags.dte_conector:
 		return
 	antes = doc.get_doc_before_save() if method != "on_trash" else doc
-	if antes and antes.attached_to_doctype == DT:
+	if antes and antes.attached_to_doctype in CON_ARCHIVOS:
 		if method == "on_trash" or any(
 			antes.get(c) != doc.get(c)
 			for c in (
@@ -199,7 +222,7 @@ def proteger_archivo(doc, method=None):
 			)
 		):
 			frappe.throw(
-				"Los archivos de un DTE no se borran ni se cambian: se conservan 10 años tal como se guardaron.",
+				"Los archivos de un DTE o de una constancia no se borran ni se cambian: se conservan 10 años tal como se guardaron.",
 				frappe.PermissionError,
 			)
 
@@ -214,9 +237,11 @@ def bloquear_descarga_directa():
 	pedidas = [ruta] if ruta.startswith("/private/files/") else []
 	pedidas += [u.split("?")[0] for u in [(frappe.form_dict or {}).get("file_url")] if isinstance(u, str)]
 	pedidas = [unquote(u) for u in pedidas if "/private/files/" in u]
-	if pedidas and frappe.db.exists("File", {"file_url": ["in", pedidas], "attached_to_doctype": DT}):
+	if pedidas and frappe.db.exists(
+		"File", {"file_url": ["in", pedidas], "attached_to_doctype": ["in", CON_ARCHIVOS]}
+	):
 		frappe.throw(
-			"Los archivos de un DTE se descargan desde el DTE o la factura, que revisan que no hayan cambiado.",
+			"Los archivos de un DTE o de una constancia se descargan desde su registro o su documento, que revisan que no hayan cambiado.",
 			frappe.PermissionError,
 		)
 
@@ -303,15 +328,15 @@ def copiar(nombre=None, empresa=None):
 	"""Copia los archivos Pendientes o en Error de un DTE (o de todos los DTE de la empresa), del más antiguo al
 	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión. Hace commit."""
 	if nombre:
-		empresa = frappe.db.get_value(DT, nombre, "empresa")
+		empresa = _empresa(nombre)
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		return
 	nit = datos.nit(empresa)
-	filtros = {"parenttype": DT, "copia": ["in", [reglas.PENDIENTE, reglas.ERROR]]}
-	if nombre:
-		filtros["parent"] = nombre
-	else:
-		filtros["parent"] = ["in", frappe.get_all(DT, filters={"empresa": empresa}, pluck="name") or [""]]
+	filtros = {
+		"parenttype": ["in", CON_ARCHIVOS],
+		"parent": ["in", [nombre] if nombre else _nombres(empresa)],
+		"copia": ["in", [reglas.PENDIENTE, reglas.ERROR]],
+	}
 	filas = frappe.get_all(
 		"DTE Archivo",
 		filters=filtros,
@@ -339,8 +364,9 @@ def copiar(nombre=None, empresa=None):
 			)
 			fallidos += 1
 		frappe.db.set_value("DTE Archivo", f.name, valores, update_modified=False)
+		dt = _doctype(f.parent)
 		frappe.db.set_value(
-			DT, f.parent, "copia_externa", _copia_dte(frappe.get_doc(DT, f.parent)), update_modified=False
+			dt, f.parent, "copia_externa", _copia_dte(frappe.get_doc(dt, f.parent)), update_modified=False
 		)
 		frappe.db.commit()
 	copiar_bitacora(empresa, s3, bucket, nit)
@@ -348,7 +374,7 @@ def copiar(nombre=None, empresa=None):
 		bitacora.anotar(
 			"Copia externa",
 			empresa,
-			nombre,
+			nombre if nombre and _doctype(nombre) == DT else None,
 			"Correcto" if not fallidos else "Error",
 			{"copiados": copiados, "fallidos": fallidos, "almacenamiento": bucket},
 			CONECTOR,
@@ -384,7 +410,7 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 
 
 def _clave(nit, nombre, archivo):
-	dte = frappe.db.get_value(DT, nombre, ["ambiente", "fecha_emision"], as_dict=True)
+	dte = frappe.db.get_value(_doctype(nombre), nombre, ["ambiente", "fecha_emision"], as_dict=True)
 	return reglas.ruta(nit, AMBIENTES[dte.ambiente], getdate(dte.fecha_emision), archivo)
 
 
@@ -395,9 +421,7 @@ def _con_numero(clave, n):
 
 
 def _clave_de_otro_archivo(nombre, fila, clave):
-	return frappe.db.exists(
-		"DTE Archivo", {"parenttype": DT, "parent": nombre, "name": ["!=", fila], "clave": clave}
-	)
+	return frappe.db.exists("DTE Archivo", {"parent": nombre, "name": ["!=", fila], "clave": clave})
 
 
 def _error_general(empresa, codigo, detalle):
@@ -411,8 +435,7 @@ def _error_general(empresa, codigo, detalle):
 
 def contadores(empresa, error=None):
 	"""Copias pendientes, en error, última copia y último error, a la vista en el Emisor DTE."""
-	nombres = frappe.get_all(DT, filters={"empresa": empresa}, pluck="name") or [""]
-	base = {"parenttype": DT, "parent": ["in", nombres]}
+	base = {"parenttype": ["in", CON_ARCHIVOS], "parent": ["in", _nombres(empresa)]}
 	valores = {
 		"copias_pendientes": frappe.db.count("DTE Archivo", {**base, "copia": reglas.PENDIENTE}),
 		"copias_error": frappe.db.count("DTE Archivo", {**base, "copia": reglas.ERROR}),
@@ -538,7 +561,9 @@ def comparar_bitacora(empresa, completa=False):
 
 def _avisar_arch_02(empresa, nombre, archivo):
 	texto = reglas.msg_arch_02(archivo, nombre)
-	datos.avisar(datos.administradores_y_tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, DT, nombre)
+	datos.avisar(
+		datos.administradores_y_tecnicos(), f"[DTE-ARCH-02] {archivo}", texto, _doctype(nombre), nombre
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -559,9 +584,9 @@ def reintentar_copias():
 	limite = now_datetime() - reglas.AVISO_ARCH_01
 	for empresa in frappe.get_all(EMISOR, filters={"copia_externa": reglas.S3}, pluck="name"):
 		copiar(empresa=empresa)
-		nombres = frappe.get_all(DT, filters={"empresa": empresa}, pluck="name") or [""]
 		viejos = frappe.db.count(
-			"DTE Archivo", {"parent": ["in", nombres], "copia": reglas.ERROR, "intentos_desde": ["<", limite]}
+			"DTE Archivo",
+			{"parent": ["in", _nombres(empresa)], "copia": reglas.ERROR, "intentos_desde": ["<", limite]},
 		)
 		if viejos:
 			texto = reglas.msg_arch_01(viejos, empresa)
@@ -577,8 +602,8 @@ def reintentar_copias():
 
 def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 	"""Sin → S3 y cambio de almacenamiento: todo a Pendiente. S3 → Sin: todo a «Sin copia externa»."""
-	nombres = frappe.get_all(DT, filters={"empresa": empresa}, pluck="name")
-	if not nombres:
+	nombres = _nombres(empresa)
+	if nombres == [""]:
 		return 0
 	if despues == reglas.S3 and (antes != reglas.S3 or almacenamiento_cambiado):
 		nuevo = reglas.PENDIENTE
@@ -588,10 +613,11 @@ def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 		return 0
 	frappe.db.sql(
 		"update `tabDTE Archivo` set copia = %s, copia_error = null, intentos_desde = null "
-		"where parenttype = 'DTE' and parent in %s",
-		(nuevo, nombres),
+		"where parenttype in %s and parent in %s",
+		(nuevo, CON_ARCHIVOS, nombres),
 	)
-	frappe.db.sql("update `tabDTE` set copia_externa = %s where name in %s", (nuevo, nombres))
+	for dt in CON_ARCHIVOS:
+		frappe.db.sql(f"update `tab{dt}` set copia_externa = %s where name in %s", (nuevo, nombres))
 	if nuevo == reglas.PENDIENTE:
 		frappe.db.after_commit.add(lambda: encolar_copia(empresa=empresa))
 	return len(nombres)
@@ -674,13 +700,13 @@ def verificacion_diaria():
 	limite = add_days(now_datetime(), -30)
 	filas = frappe.get_all(
 		"DTE Archivo",
-		filters={"parenttype": DT},
+		filters={"parenttype": ["in", CON_ARCHIVOS]},
 		or_filters=[["verificado", "is", "not set"], ["verificado", "<", limite]],
 		fields=["name", "parent", "nombre", "archivo", "sha256", "copia"],
 		limit=5000,
 	)
 	for f in filas:
-		empresa = frappe.db.get_value(DT, f.parent, "empresa")
+		empresa = _empresa(f.parent)
 		try:
 			bien = sha256(_leer_disco(f.archivo)) == (hash_en_bitacora(f.parent, f.nombre) or f.sha256)
 		except Exception:
@@ -693,7 +719,7 @@ def verificacion_diaria():
 
 
 def _muestra_copiada(tamano=20):
-	filtros = {"parenttype": DT, "copia": reglas.COPIADO}
+	filtros = {"parenttype": ["in", CON_ARCHIVOS], "copia": reglas.COPIADO}
 	total = frappe.db.count("DTE Archivo", filtros)
 	for inicio in random.sample(range(total), min(tamano, total)):
 		f = frappe.get_all(
@@ -704,7 +730,7 @@ def _muestra_copiada(tamano=20):
 			limit_start=inicio,
 			limit=1,
 		)[0]
-		empresa = frappe.db.get_value(DT, f.parent, "empresa")
+		empresa = _empresa(f.parent)
 		if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 			continue
 		try:
@@ -715,5 +741,5 @@ def _muestra_copiada(tamano=20):
 				_avisar_arch_02(empresa, f.parent, f.nombre)
 		except Exception:
 			frappe.log_error(
-				f"DTE {f.parent}: no se pudo leer {f.nombre} de la copia externa"
+				f"{f.parent}: no se pudo leer {f.nombre} de la copia externa"
 			)  # la copia de cada hora avisa si no hay acceso

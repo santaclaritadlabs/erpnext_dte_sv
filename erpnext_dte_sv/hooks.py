@@ -25,6 +25,7 @@ doctype_js = {
 			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
+			*(["public/js/constancia_renta.js"] if doctype == "Purchase Invoice" else []),
 		]
 		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
@@ -38,7 +39,8 @@ doctype_js = {
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 	"Account": "public/js/cuenta.js",
 	"Item": "public/js/articulo.js",
-	"Payment Entry": ["public/js/marcar.js", "public/js/pago.js"],
+	"Payment Entry": ["public/js/marcar.js", "public/js/constancia_renta.js", "public/js/pago.js"],
+	"Constancia de retencion de renta": "public/js/constancia_renta.js",
 	"Warehouse": "public/js/almacen.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
@@ -84,7 +86,11 @@ doc_events = {
 		"validate": "erpnext_dte_sv.renta_compra.validar_pago",
 		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
 		"before_cancel": "erpnext_dte_sv.renta_compra.antes_de_cancelar_pago",
-		"on_cancel": "erpnext_dte_sv.renta_compra.al_cancelar_pago",
+		"on_submit": "erpnext_dte_sv.constancia_renta.al_validar",
+		"on_cancel": [
+			"erpnext_dte_sv.renta_compra.al_cancelar_pago",
+			"erpnext_dte_sv.constancia_renta.al_cancelar",
+		],
 	},
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.caja.revisar_cierre"},
 	"Emisor DTE": CONFIGURACION,
@@ -140,6 +146,7 @@ scheduler_events = {
 			"erpnext_dte_sv.entrega.reintentar_representaciones",
 			"erpnext_dte_sv.contingencia.revisar",
 			"erpnext_dte_sv.invalidacion_revision.revisar",
+			"erpnext_dte_sv.constancia_renta.revisar",
 		],
 		"0 6 1 12 *": ["erpnext_dte_sv.asuetos.avisar_ano_siguiente"],
 	},

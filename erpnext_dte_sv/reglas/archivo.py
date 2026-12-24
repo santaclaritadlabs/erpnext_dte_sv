@@ -3,6 +3,8 @@
 import datetime
 import re
 
+from erpnext_dte_sv.reglas.constancia_renta import es_constancia
+
 SIN_COPIA = "Sin copia externa"
 S3 = "Almacenamiento compatible con S3"
 PENDIENTE, COPIADO, ERROR = "Pendiente", "Copiado", "Error"
@@ -121,9 +123,17 @@ def msg_arch_01(cantidad, empresa):
 	)
 
 
-def msg_arch_02(archivo, dte):
+def de_quien(nombre):
+	return f"{'La constancia' if es_constancia(nombre) else 'El DTE'} {nombre}"
+
+
+def _del(nombre):
+	return f"{'de la constancia' if es_constancia(nombre) else 'del DTE'} {nombre}"
+
+
+def msg_arch_02(archivo, nombre):
 	return (
-		f"DTE-ARCH-02: El archivo {archivo} del DTE {dte} no coincide con su copia o con su hash registrado. "
+		f"DTE-ARCH-02: El archivo {archivo} {_del(nombre)} no coincide con su copia o con su hash registrado. "
 		"Revise cuál de los dos cambió y restaure el original."
 	)
 
@@ -135,8 +145,8 @@ def msg_arch_02_bitacora(clave):
 	)
 
 
-def msg_arch_03(archivo, dte):
+def msg_arch_03(archivo, nombre):
 	return (
-		f"DTE-ARCH-03: El archivo {archivo} del DTE {dte} cambió después de guardarse y no se entrega, para no dar "
+		f"DTE-ARCH-03: El archivo {archivo} {_del(nombre)} cambió después de guardarse y no se entrega, para no dar "
 		"un documento alterado. Pida al técnico que lo restaure desde la copia externa."
 	)

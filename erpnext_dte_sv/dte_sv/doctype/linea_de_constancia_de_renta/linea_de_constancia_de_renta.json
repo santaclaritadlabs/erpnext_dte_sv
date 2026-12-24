@@ -1,0 +1,87 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "concepto",
+  "tipo_de_renta",
+  "base",
+  "tasa",
+  "renta",
+  "base_legal",
+  "categoria"
+ ],
+ "fields": [
+  {
+   "fieldname": "concepto",
+   "fieldtype": "Data",
+   "label": "Concepto del pago",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 3,
+   "length": 200
+  },
+  {
+   "fieldname": "tipo_de_renta",
+   "fieldtype": "Data",
+   "label": "Tipo de renta",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "base",
+   "fieldtype": "Currency",
+   "label": "Monto sujeto",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:empresa:default_currency"
+  },
+  {
+   "fieldname": "tasa",
+   "fieldtype": "Percent",
+   "label": "Tasa",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "renta",
+   "fieldtype": "Currency",
+   "label": "Renta retenida",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "options": "Company:empresa:default_currency"
+  },
+  {
+   "fieldname": "base_legal",
+   "fieldtype": "Data",
+   "label": "Base legal",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "categoria",
+   "fieldtype": "Link",
+   "label": "Categoría de ERPNext",
+   "read_only": 1,
+   "options": "Tax Withholding Category"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Linea de constancia de renta",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0
+}

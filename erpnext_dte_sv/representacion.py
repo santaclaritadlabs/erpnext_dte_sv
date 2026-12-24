@@ -93,26 +93,29 @@ def qr_svg(texto):
 
 
 def logo(empresa):
-	"""Logo de la empresa reducido a 300 px de ancho, como data URI; None si no hay logo."""
-	url = frappe.db.get_value("Company", empresa, "company_logo")
+	return imagen(frappe.db.get_value("Company", empresa, "company_logo"))
+
+
+def imagen(url):
+	"""Imagen guardada en ERPNext reducida a 300 px de ancho, como data URI; None si no hay o no se puede leer."""
 	if not url:
 		return None
 	try:
 		from PIL import Image
 
 		contenido = frappe.get_doc("File", {"file_url": url}).get_content()
-		imagen = Image.open(io.BytesIO(contenido))
-		imagen.thumbnail((300, 300))
+		foto = Image.open(io.BytesIO(contenido))
+		foto.thumbnail((300, 300))
 		salida = io.BytesIO()
-		if imagen.mode in ("RGBA", "LA", "P"):
-			imagen.save(salida, "PNG", optimize=True)
+		if foto.mode in ("RGBA", "LA", "P"):
+			foto.save(salida, "PNG", optimize=True)
 			tipo = "png"
 		else:
-			imagen.convert("RGB").save(salida, "JPEG", quality=85, optimize=True)
+			foto.convert("RGB").save(salida, "JPEG", quality=85, optimize=True)
 			tipo = "jpeg"
 		return f"data:image/{tipo};base64,{base64.b64encode(salida.getvalue()).decode()}"
 	except Exception:
-		frappe.log_error(title="DTE: no se pudo leer el logo de la empresa")
+		frappe.log_error(title=f"DTE: no se pudo leer la imagen {url}")
 		return None
 
 
@@ -124,7 +127,7 @@ def html(c, ajustes, empresa, color=None, regla=False):
 		c=c,
 		tamano=tamano,
 		fuentes=_fuentes(),
-		qr=qr_svg(c["url"]),
+		qr=qr_svg(c["url"]) if c.get("url") else None,
 		logo_uri=logo(empresa),
 		color=color or COLOR,
 		margen_px=round(int(ajustes["margen_carta"]) * MM, 2),

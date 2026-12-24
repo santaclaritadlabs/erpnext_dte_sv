@@ -96,6 +96,8 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/bitacora.py" = ["PLR0913"]
 "erpnext_dte_sv/verificacion.py" = ["BLE001"]
 "erpnext_dte_sv/conservacion.py" = ["BLE001"]
+# Si el PDF no se puede generar, el error queda en la constancia y en el aviso.
+"erpnext_dte_sv/constancia_renta.py" = ["BLE001"]
 "erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913"]
 "erpnext_dte_sv/transmision.py" = ["BLE001"]
 "erpnext_dte_sv/entrega.py" = ["BLE001", "SLF001"]

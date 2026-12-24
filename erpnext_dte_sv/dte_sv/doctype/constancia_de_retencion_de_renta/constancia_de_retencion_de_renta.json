@@ -1,0 +1,274 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "estado",
+  "proveedor",
+  "nombre_del_proveedor",
+  "empresa",
+  "columna_documento",
+  "fecha_emision",
+  "documento_tipo",
+  "documento",
+  "ambiente",
+  "seccion_lineas",
+  "lineas",
+  "base",
+  "columna_total",
+  "renta",
+  "seccion_reemplazo",
+  "reemplaza",
+  "sustituye",
+  "columna_reemplazo",
+  "reemplazada_por",
+  "seccion_entrega",
+  "correo",
+  "fecha_entrega",
+  "columna_entrega",
+  "error_de_entrega",
+  "correo_cola",
+  "seccion_archivos",
+  "archivo_vigente",
+  "copia_externa",
+  "archivos",
+  "seccion_datos",
+  "datos"
+ ],
+ "fields": [
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "read_only": 1,
+   "options": "Espera el sello\nPor generar\nFalta firma\nPor entregar\nEnviando\nEnviada\nError al enviar\nImpresa\nReemplazada\nAnulada",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "proveedor",
+   "fieldtype": "Link",
+   "label": "Proveedor",
+   "read_only": 1,
+   "options": "Supplier",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "nombre_del_proveedor",
+   "fieldtype": "Data",
+   "label": "Nombre del proveedor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "read_only": 1,
+   "options": "Company",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "columna_documento",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fecha_emision",
+   "fieldtype": "Date",
+   "label": "Fecha de la retención",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de documento",
+   "read_only": 1,
+   "options": "DocType"
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "label": "Documento",
+   "read_only": 1,
+   "options": "documento_tipo",
+   "search_index": 1
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "label": "Ambiente",
+   "read_only": 1,
+   "options": "Pruebas\nProducción"
+  },
+  {
+   "fieldname": "seccion_lineas",
+   "fieldtype": "Section Break",
+   "label": "Cantidades retenidas"
+  },
+  {
+   "fieldname": "lineas",
+   "fieldtype": "Table",
+   "label": "Líneas",
+   "read_only": 1,
+   "options": "Linea de constancia de renta"
+  },
+  {
+   "fieldname": "base",
+   "fieldtype": "Currency",
+   "label": "Total del monto sujeto",
+   "read_only": 1,
+   "options": "Company:empresa:default_currency"
+  },
+  {
+   "fieldname": "columna_total",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "renta",
+   "fieldtype": "Currency",
+   "label": "Total de la renta retenida",
+   "read_only": 1,
+   "in_list_view": 1,
+   "options": "Company:empresa:default_currency"
+  },
+  {
+   "fieldname": "seccion_reemplazo",
+   "fieldtype": "Section Break",
+   "label": "Reemplazo",
+   "depends_on": "eval:doc.reemplaza || doc.reemplazada_por"
+  },
+  {
+   "fieldname": "reemplaza",
+   "fieldtype": "Link",
+   "label": "Reemplaza a",
+   "read_only": 1,
+   "options": "Constancia de retencion de renta"
+  },
+  {
+   "fieldname": "sustituye",
+   "fieldtype": "Data",
+   "label": "Motivo",
+   "read_only": 1,
+   "length": 200
+  },
+  {
+   "fieldname": "columna_reemplazo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reemplazada_por",
+   "fieldtype": "Link",
+   "label": "Reemplazada por",
+   "read_only": 1,
+   "options": "Constancia de retencion de renta"
+  },
+  {
+   "fieldname": "seccion_entrega",
+   "fieldtype": "Section Break",
+   "label": "Entrega"
+  },
+  {
+   "fieldname": "correo",
+   "fieldtype": "Data",
+   "label": "Correo",
+   "read_only": 1,
+   "options": "Email"
+  },
+  {
+   "fieldname": "fecha_entrega",
+   "fieldtype": "Datetime",
+   "label": "Fecha de entrega",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_entrega",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "error_de_entrega",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1,
+   "depends_on": "error_de_entrega"
+  },
+  {
+   "fieldname": "correo_cola",
+   "fieldtype": "Data",
+   "label": "Correo en la cola",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "seccion_archivos",
+   "fieldtype": "Section Break",
+   "label": "Archivos",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "archivo_vigente",
+   "fieldtype": "Data",
+   "label": "Archivo que se entrega",
+   "read_only": 1
+  },
+  {
+   "fieldname": "copia_externa",
+   "fieldtype": "Data",
+   "label": "Copia externa",
+   "read_only": 1
+  },
+  {
+   "fieldname": "archivos",
+   "fieldtype": "Table",
+   "label": "Archivos",
+   "read_only": 1,
+   "options": "DTE Archivo"
+  },
+  {
+   "fieldname": "seccion_datos",
+   "fieldtype": "Section Break",
+   "label": "Datos copiados al retener",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "datos",
+   "fieldtype": "Code",
+   "label": "Datos",
+   "read_only": 1,
+   "options": "JSON",
+   "description": "Lo que dice el PDF, como estaba el día de la retención. Un cambio posterior en el proveedor o en la empresa no lo modifica."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 03:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Constancia de retencion de renta",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "in_create": 1,
+ "allow_import": 0,
+ "track_changes": 0,
+ "title_field": "nombre_del_proveedor",
+ "search_fields": "nombre_del_proveedor,documento"
+}
