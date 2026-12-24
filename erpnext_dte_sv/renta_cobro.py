@@ -218,6 +218,7 @@ def retenidas(filtros):
 		.select(
 			pago.posting_date.as_("fecha"),
 			pago.name.as_("pago"),
+			pago.company,
 			pago.party.as_("cliente"),
 			cliente.customer_name.as_("nombre"),
 			cliente.tax_id.as_("nit"),
