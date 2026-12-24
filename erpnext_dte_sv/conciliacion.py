@@ -77,10 +77,10 @@ def conciliar(p, doctype=None):
 	for dt in [doctype] if doctype else DOCTYPES_DE_ORIGEN:
 		documentos, dtes = _documentos(dt, p), _dtes(dt, p)
 		sustituidos = _sustituidos(dt, p)
-		segundos = _segundos(dt, documentos, dtes)
+		incompletas = _incompletas(documentos, dtes, emisor) if dt == "Purchase Invoice" else {}
 		for nombre, suyos in dtes.items():
 			filas += _con_dte(
-				documentos[nombre], suyos, sustituidos.get(nombre), segundos.get(nombre), emisor
+				documentos[nombre], suyos, sustituidos.get(nombre), incompletas.get(nombre), emisor
 			)
 		for d, doc in _que_no_tienen(dt, {n: d for n, d in documentos.items() if n not in dtes}, emisor):
 			saldo = datos.es_saldo_inicial(doc)
@@ -227,26 +227,29 @@ def _validados(doctype, nombres):
 	return {nombre: (momento, por) for nombre, momento, por in filas}
 
 
-def _segundos(doctype, documentos, dtes):
-	"""{compra: tipo} de las que llevan dos DTE y solo tienen el primero."""
-	primeros = {}
-	for nombre, suyos in dtes.items() if doctype == "Purchase Invoice" else ():
+def _incompletas(documentos, dtes, emisor):
+	"""{compra: tipo que falta} de las que llevan dos DTE y solo tienen uno."""
+	con_uno = {}
+	for nombre, suyos in dtes.items():
 		tipos = {d.tipo_dte for d in suyos}
-		primero = next((t for t in tipos if t in factura.SEGUNDO), None)
-		if primero and factura.SEGUNDO[primero] not in tipos and documentos[nombre].docstatus == 1:
-			primeros[nombre] = primero
-	segundos = {}
-	for doc in _enteros(doctype, list(primeros)):
-		doc.dte_tipo_dte = primeros[doc.name]
-		if otro := emision_validar.segundo(doc):
-			segundos[doc.name] = otro.dte_tipo_dte
-	return segundos
+		for par in factura.SEGUNDO.items():
+			if len(tipos.intersection(par)) == 1 and documentos[nombre].docstatus == 1:
+				con_uno[nombre] = (*par, par[0] in tipos)
+	faltan = {}
+	for doc in _enteros("Purchase Invoice", list(con_uno)):
+		primero, segundo, tiene_el_primero = con_uno[doc.name]
+		doc.dte_tipo_dte = primero
+		if tiene_el_primero and emision_validar.segundo(doc):
+			faltan[doc.name] = segundo
+		elif not tiene_el_primero and primero in datos.habilitados(doc, emisor.tipos):
+			faltan[doc.name] = primero
+	return faltan
 
 
 # --- Un documento ---
 
 
-def _con_dte(d, dtes, sustituido, segundo, emisor):
+def _con_dte(d, dtes, sustituido, falta, emisor):
 	al_validar = emisor.al(min(x.creation for x in dtes))
 	if al_validar.ambiente != emisor.ambiente and not any(x.ambiente == emisor.ambiente for x in dtes):
 		return []
@@ -259,7 +262,7 @@ def _con_dte(d, dtes, sustituido, segundo, emisor):
 	if sustituido and not any(situacion == reglas.SELLADO for situacion, *_ in resultados):
 		return [_fila(d, reglas.NO_LLEVA, sustituido)]
 	filas = [_fila(d, *resultado) for resultado in resultados]
-	return [*filas, _fila(d, *reglas.sin_ninguno(al_validar), segundo)] if segundo else filas
+	return [*filas, _fila(d, *reglas.sin_ninguno(al_validar), falta)] if falta else filas
 
 
 def _sin_dte(d, doc, sustituido, emisor, *, saldo):
