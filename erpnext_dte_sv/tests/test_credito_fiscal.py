@@ -20,6 +20,7 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.eventos import borrador, valores_propuestos
 from erpnext_dte_sv.personas import propuestas
 from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.reglas import renta
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
@@ -175,7 +176,7 @@ class TestCreditoFiscal(PruebaCreditoFiscal):
 		self.assertIn(
 			"fe-ccf-v4.json", " ".join(n for n, _ in grupos["Archivos del MH que trae el conector"])
 		)
-		self.assertEqual(len(grupos["Lo que el conector no hace"]), len(conf.NO_SE_HACE))
+		self.assertEqual(len(grupos["Lo que el conector no hace"]), len(conf.NO_SE_HACE + renta.NO_SE_HACE))
 		self.assertIn("Percepción de IVA 1 %", dict(grupos["Impuestos"]))
 
 

@@ -31,6 +31,7 @@ from erpnext_dte_sv.reglas import (
 	nre,
 	plazos,
 	relacionados,
+	renta,
 	respuesta,
 	retorno,
 	tercero,
@@ -290,7 +291,7 @@ def valores(empresa=None):
 					f"Retención de renta {fse.TASA_RENTA:.0%}",
 					"solo en la factura de sujeto excluido: la que ERPNext calculó en la compra. El conector advierte, sin bloquear, si no "
 					f"es ese porcentaje de los ítems de tipo {' y '.join(fse.CON_RENTA)} de una persona natural (CT art. 156). En un "
-					"retorno, ese porcentaje de las líneas a las que se les retuvo, sin pasar de la renta de la factura",
+					"retorno, el porcentaje que se le retuvo a cada línea, sin pasar de la renta de la factura",
 				),
 				(
 					"Retención y percepción en una nota o un retorno",
@@ -391,7 +392,8 @@ def valores(empresa=None):
 			[
 				(f"{', '.join(conf.NOMBRES[t] for t in de)}: {que}", en_su_lugar)
 				for de, que, en_su_lugar in conf.NO_SE_HACE
-			],
+			]
+			+ [(f"Retención de renta: {que}", en_su_lugar) for que, en_su_lugar in renta.NO_SE_HACE],
 		)
 	)
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]

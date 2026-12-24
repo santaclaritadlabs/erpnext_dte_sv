@@ -353,7 +353,7 @@ NO_SE_HACE = (
 	),
 	(
 		(SUJETO_EXCLUIDO,),
-		"Calcular la renta que se retiene.",
+		"Calcular la renta que se retiene, si el Emisor DTE no tiene marcado «Calcular la retención de renta».",
 		"reteRenta lleva la que ERPNext calculó en la compra con su «Categoría de Retención de Impuestos».",
 	),
 	(

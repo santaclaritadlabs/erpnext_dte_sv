@@ -5,7 +5,12 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 from erpnext_dte_sv import __version__, bitacora, datos, renta_configuracion
-from erpnext_dte_sv.campos import campos_de_erpnext, campos_de_la_compra, campos_del_reemplazo
+from erpnext_dte_sv.campos import (
+	campos_de_erpnext,
+	campos_de_la_compra,
+	campos_de_la_renta,
+	campos_del_reemplazo,
+)
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
@@ -32,6 +37,7 @@ def after_migrate():
 	for dt in DOCTYPES_DE_ERPNEXT:
 		create_custom_fields(campos_de_documento(dt))
 	create_custom_fields(campos_de_la_compra())
+	create_custom_fields(campos_de_la_renta())
 	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
 	renta_configuracion.cargar_convenios()
@@ -74,6 +80,7 @@ def _campos_de_la_app():
 	grupos = (
 		campos_de_erpnext(),
 		campos_de_la_compra(),
+		campos_de_la_renta(),
 		campos_del_reemplazo(),
 		*map(campos_de_documento, DOCTYPES_DE_ERPNEXT),
 	)

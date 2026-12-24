@@ -16,6 +16,8 @@ from erpnext_dte_sv import (
 	lectura,
 	notas,
 	reemplazo,
+	renta_compra,
+	renta_configuracion,
 	retencion,
 	traslados,
 )
@@ -214,6 +216,7 @@ def valores_propuestos(
 		"retiene": retiene,
 		"pide_documento": pide_documento,
 		"en_consignacion": consignacion.almacenes(doc),
+		"renta": datos.es_compra(doc) and _renta_del_proveedor(doc),
 	}
 	if not datos.aplica(doc):
 		return {"aplica": False, "saldo_inicial": _es_saldo_sin_dte(doc) and factura.SALDO_INICIAL, **siempre}
@@ -226,6 +229,15 @@ def valores_propuestos(
 		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and datos.es_venta(doc),
 		**propuestos,
 		**_del_original(doc),
+	}
+
+
+def _renta_del_proveedor(doc):
+	"""Si la compra calcula la renta y si el proveedor cobra completo."""
+	proveedor = datos.contraparte(doc)
+	return {
+		"calcula": renta_configuracion.calcula(doc.company),
+		"asume": cint(proveedor and proveedor.dte_asume_renta),
 	}
 
 
@@ -428,6 +440,7 @@ def _preparar_compra(doc):
 	retención se pone o se quita aunque la compra ya no dé un DTE."""
 	if doc.dte_tipo_dte and doc.dte_tipo_dte not in datos.habilitados(doc):
 		doc.dte_tipo_dte = None
+	renta_compra.completar(doc)
 	if datos.emisor_activo(doc.company):
 		retencion.descontar_renta_del_pago(
 			doc
@@ -437,6 +450,7 @@ def _preparar_compra(doc):
 		retencion.poner_filas(doc)
 		if doc.docstatus == 0:
 			datos.aviso(retencion.aviso_por_opcion(doc))
+	renta_compra.avisar(doc)
 
 
 def _preparar(doc):
@@ -499,7 +513,8 @@ def _completar_operacion(doc, *, sin_condicion):
 		retencion.poner_filas(doc)
 		retencion.avisar_ambos(doc)
 	elif doc.docstatus == 0 and doc.dte_tipo_dte == conf.SUJETO_EXCLUIDO:
-		datos.aviso(lectura.aviso_de_renta(doc))
+		if not renta_configuracion.calcula(doc.company):  # DTE-RENTA-03 lo reemplaza
+			datos.aviso(lectura.aviso_de_renta(doc))
 	_poner_saldo(doc)
 	if sin_condicion:
 		# ESP-007: sin saldo, contado; nada cobrado o pagado, crédito; en parte, otro.
@@ -578,6 +593,8 @@ def antes_de_validar_documento(doc, method=None):
 	if _es_saldo_sin_dte(doc) and not datos.VALIDAN_SALDOS & set(frappe.get_roles()):
 		datos.error(factura.SALDO_SIN_ROL)
 	_revisar_saldo_inicial(doc)
+	if datos.es_compra(doc):
+		renta_compra.revisar_datos(doc)
 	if not datos.sujeta(doc):
 		return
 	condicion = datos.condicion(doc)
@@ -616,6 +633,8 @@ def _revisar_caja(doc):
 
 def antes_de_guardar_documento(doc, method=None):
 	reemplazo.antes_de_guardar(doc)
+	if datos.es_compra(doc):
+		renta_compra.proponer(doc)
 
 
 def al_validar_documento(doc, method=None):
@@ -637,6 +656,8 @@ def al_cancelar_documento(doc, method=None):
 	emision.al_cancelar(doc)
 	reemplazo.al_cancelar(doc)
 	correccion.al_cancelar(doc)
+	if datos.es_compra(doc):
+		renta_compra.al_cancelar(doc)
 
 
 def _avisar_bloqueo_de_caja(doc, detalle):

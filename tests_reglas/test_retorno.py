@@ -158,7 +158,7 @@ def test_la_devolucion_completa_no_pasa_por_un_centavo():
 def test_los_retornos_parciales_de_una_compra_suman_la_compra():
 	"""Las columnas de una compra a un sujeto excluido son otras: «compra» en la línea y totalCompraExcluidos."""
 	o, previas = fsee([compra(3, "3.335", "10.005")]), []
-	vuelve_una = {**compra(-1, "3.335", "-3.335"), "con_renta": False}
+	vuelve_una = {**compra(-1, "3.335", "-3.335"), "tasa_renta": 0}
 	for _ in range(3):
 		previas.append(er([vuelve_una], original=o, iva_incluido=False, previas=previas))
 	totales = [p["resumen"]["totalCompraExcluidos"] for p in previas]
@@ -307,12 +307,12 @@ def bien_y_servicio():
 	return fsee([compra(2, 100, 200), compra(3, 100, 300, tipo=2)], renta=D(30), cobros=pago)
 
 
-def vuelve(cantidad, *, con_renta, tipo=2):
-	return {**compra(-cantidad, 100, -100 * cantidad, tipo), "con_renta": con_renta}
+def vuelve(cantidad, *, tasa_renta, tipo=2):
+	return {**compra(-cantidad, 100, -100 * cantidad, tipo), "tasa_renta": D(tasa_renta)}
 
 
 def test_devolver_parte_de_un_servicio_con_renta():
-	d = er([vuelve(1, con_renta=True)], original=bien_y_servicio(), iva_incluido=False)
+	d = er([vuelve(1, tasa_renta="0.10")], original=bien_y_servicio(), iva_incluido=False)
 	(c,), r = d["cuerpoDocumento"], d["resumen"]
 	assert (c["compra"], c["ventaExenta"], c["reteRenta"], c["ivaItem"]) == (100, 0, 10, 0)
 	assert (r["totalCompraExcluidos"], r["subTotalVentas"], r["montoTotalOperacion"]) == (100, 100, 100)
@@ -325,7 +325,7 @@ def test_devolver_parte_de_un_servicio_con_renta():
 
 def test_devolver_un_bien_sin_renta():
 	d = er(
-		[vuelve(1, con_renta=False, tipo=1), vuelve(1, con_renta=True)],
+		[vuelve(1, tasa_renta="0", tipo=1), vuelve(1, tasa_renta="0.10")],
 		original=bien_y_servicio(),
 		iva_incluido=False,
 	)
@@ -343,7 +343,7 @@ def test_devolver_un_bien_sin_renta():
 
 
 def test_la_renta_no_pasa_de_la_que_queda():
-	lineas = [vuelve(3, con_renta=True)]
+	lineas = [vuelve(3, tasa_renta="0.10")]
 	d = er(lineas, original=bien_y_servicio(), iva_incluido=False, quedan=(D(500), D("12.50")))
 	assert d["resumen"]["reteRenta"] == D("12.50")
 	# Sin renta en la factura, el retorno tampoco la lleva.
@@ -353,7 +353,7 @@ def test_la_renta_no_pasa_de_la_que_queda():
 
 def test_lo_que_queda_de_una_compra():
 	original_ = bien_y_servicio()
-	uno = er([vuelve(1, con_renta=True)], original=original_, iva_incluido=False)["resumen"]
+	uno = er([vuelve(1, tasa_renta="0.10")], original=original_, iva_incluido=False)["resumen"]
 	assert retorno.por_acreditar(original_["resumen"], []) == (500, 30)
 	assert retorno.por_acreditar(original_["resumen"], [("18", estados.PROCESADO, uno)]) == (400, 20)
 
@@ -366,8 +366,12 @@ def test_los_medicamentos_no_alargan_el_plazo_de_una_compra():
 
 
 def test_representacion_del_retorno_de_una_compra():
-	for con_renta, renta, total in ((True, "10.00", "90.00"), (False, "0.00", "100.00")):
-		d = er([vuelve(1, con_renta=con_renta)], original=bien_y_servicio(), iva_incluido=False)
+	for tasa, renta, total in (
+		("0.10", "10.00", "90.00"),
+		("0.05", "5.00", "95.00"),
+		("0", "0.00", "100.00"),
+	):
+		d = er([vuelve(1, tasa_renta=tasa)], original=bien_y_servicio(), iva_incluido=False)
 		m = rg.modelo({**rd.leer(rd.compacto(d)), "selloRecibido": "SELLO"}, nombres)
 		assert m["relacionados"][0][0] == "Factura de sujeto excluido"
 		assert m["extras"] == ["Compras a sujetos excluidos", "Retención renta"]

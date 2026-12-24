@@ -26,6 +26,12 @@ def alguna_empresa_calcula():
 	return bool(frappe.db.exists("Emisor DTE", {"activo": 1, "calcular_renta": 1}))
 
 
+def calcula(empresa):
+	return bool(
+		empresa and frappe.db.exists("Emisor DTE", {"name": empresa, "activo": 1, "calcular_renta": 1})
+	)
+
+
 # --- Países y convenios ---
 
 
@@ -145,31 +151,65 @@ def emisor_guardado(emisor):
 # --- El proveedor ---
 
 
-def situacion(doc):
-	"""Lo que la dirección principal del proveedor dice hoy de su renta: si la ficha ofrece cada casilla, lo que se propone y por
-	qué."""
+def situacion(doc, fecha=None):
+	"""Lo que la dirección principal del proveedor dice de su renta, hoy o en esa fecha: si la ficha ofrece cada casilla, lo que se
+	propone y por qué."""
+	fecha = getdate(fecha or today())
 	direccion = datos.direccion_principal(doc)
 	pais, estado = (direccion and frappe.db.get_value("Address", direccion, ["country", "state"])) or (
 		None,
 		None,
 	)
 	codigo, domiciliado = codigo_del_pais(pais), cint(doc.get(DOMICILIADO))
-	convenio = convenio_vigente(pais, today())
+	convenio = convenio_vigente(pais, fecha)
 	ofrece = renta.ofrece_paraiso(codigo, domiciliado=domiciliado, con_convenio=convenio)
 	salida = _dict(
 		pais=pais and nombre_del_pais(pais),
+		codigo=codigo,
 		estado=estado,
 		convenio=convenio.nombre if convenio and not domiciliado else None,
 		ofrece_paraiso=ofrece,
 		propuesto=0,
 		razon=None,
+		lugar=None,
+		ano=None,
 		en_parte=False,
 	)
 	if ofrece:
-		lista = renta.lista_del_ano(renta.listas(), getdate(today()).year)
+		lista = renta.lista_del_ano(renta.listas(), fecha.year)
 		propuesto, salida.razon = renta.paraiso_propuesto(lista, codigo, salida.pais, estado)
-		salida.propuesto, salida.en_parte = cint(propuesto), codigo in lista["partes"]
+		salida.update(
+			propuesto=cint(propuesto),
+			en_parte=codigo in lista["partes"],
+			lugar=renta.lugar_en_la_lista(lista, codigo, estado),
+			ano=lista["ano"],
+		)
 	return salida
+
+
+def para_retener(proveedor, fecha):
+	"""El grupo de ERPNext con que se le retiene en esa fecha (grupo_de_erpnext) y lo que renta_compra.motivo pide de quién es."""
+	s, grupo = situacion(proveedor, fecha), _grupo(proveedor)
+	quien = _dict(
+		s,
+		grupo=grupo,
+		grupo_de_erpnext=grupo,
+		tasas=None,
+		hasta=_fecha(proveedor, VENCE),
+		motivo=proveedor.get(MOTIVO),
+		asistencia=s.codigo in renta.ASISTENCIA,
+	)
+	vigente = renta.certificado_vigente(
+		proveedor.get(CERTIFICADO), _fecha(proveedor, EMISION), quien.hasta, getdate(fecha)
+	)
+	if s.convenio and cint(proveedor.get(CON_CONVENIO)) and vigente:
+		convenio = convenio_vigente(datos.pais(proveedor), fecha)
+		quien.update(grupo_de_erpnext=convenio.grupo, tasas=tasas_del_convenio(convenio))
+	return quien
+
+
+def es_grupo_del_conector(nombre):
+	return nombre in renta.GRUPOS or bool(nombre and frappe.db.exists(CONVENIO, {"grupo": nombre}))
 
 
 def validar_proveedor(doc):
@@ -209,12 +249,16 @@ def _poner_paraiso(doc, s, antes):
 		doc.set(MOTIVO, None)
 
 
-def _poner_grupo(doc):
-	grupo = renta.grupo(
-		datos.tipo_de_persona(doc),
-		domiciliado=cint(doc.get(DOMICILIADO)),
-		paraiso=cint(doc.get(PARAISO)),
+def _grupo(proveedor):
+	return renta.grupo(
+		datos.tipo_de_persona(proveedor),
+		domiciliado=cint(proveedor.get(DOMICILIADO)),
+		paraiso=cint(proveedor.get(PARAISO)),
 	)
+
+
+def _poner_grupo(doc):
+	grupo = _grupo(doc)
 	doc.set(GRUPO_DEL_PROVEEDOR, grupo if frappe.db.exists(GRUPO, grupo) else None)
 
 

@@ -10,6 +10,7 @@ from erpnext_dte_sv.tests.utils import (
 	EMPRESA_2,
 	PruebaRenta,
 	administrador_dte,
+	cuenta_de_pasivo,
 	direccion_del_proveedor,
 	emisor,
 	proveedor,
@@ -68,7 +69,7 @@ class TestCategorias(PruebaRenta):
 		self.assertEqual((otra.tax_deduction_basis, otra.rates[0].tax_withholding_rate), ("Gross Total", 3))
 
 	def test_la_segunda_empresa_suma_su_cuenta(self):
-		cuenta = self.cuenta_de_pasivo(EMPRESA_2)
+		cuenta = cuenta_de_pasivo(EMPRESA_2)
 		emisor(EMPRESA_2, calcular_renta=1, cuenta_renta_retenida=cuenta)
 		doc = frappe.get_doc("Tax Withholding Category", SERVICIOS)
 		self.assertEqual(

@@ -19,6 +19,7 @@ before_uninstall = "erpnext_dte_sv.install.before_uninstall"
 doctype_js = {
 	**{
 		doctype: [
+			"public/js/marcar.js",
 			"public/js/dte_acciones.js",
 			"public/js/invalidacion.js",
 			"public/js/corregir_nre.js",
@@ -37,6 +38,7 @@ doctype_js = {
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 	"Account": "public/js/cuenta.js",
 	"Item": "public/js/articulo.js",
+	"Payment Entry": ["public/js/marcar.js", "public/js/pago.js"],
 	"Warehouse": "public/js/almacen.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
@@ -77,6 +79,13 @@ doc_events = {
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
+	"Payment Entry": {
+		"before_validate": "erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
+		"validate": "erpnext_dte_sv.renta_compra.validar_pago",
+		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
+		"before_cancel": "erpnext_dte_sv.renta_compra.antes_de_cancelar_pago",
+		"on_cancel": "erpnext_dte_sv.renta_compra.al_cancelar_pago",
+	},
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.caja.revisar_cierre"},
 	"Emisor DTE": CONFIGURACION,
 	"Establecimiento DTE": CONFIGURACION,
