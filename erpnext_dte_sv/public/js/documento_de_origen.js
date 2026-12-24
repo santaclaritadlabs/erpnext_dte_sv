@@ -37,8 +37,14 @@ function dte_proponer(frm, sobrescribir = []) {
 			if (v.renta) dte_renta(frm, v.renta);
 			// En una venta, la retención de ERPNext suma al total y el DTE saldría mal (DTE-RENTA-13).
 			if (frm.doctype === "Sales Invoice") ["apply_tds", "section_tax_withholding_entry"].forEach((c) => frm.toggle_display(c, !v.aplica));
-			// ERPNext pliega «Supplier Invoice» mientras no tenga número: con retención, ahí se llenan tres datos.
-			if (v.pide_documento && v.aplica && !frm.doc.is_return) frm.fields_dict.supplier_invoice_details.collapse(false);
+			if (dte_es_compra(frm)) {
+				// ERPNext pliega «Supplier Invoice» mientras no tenga número.
+				if (v.pide_numero) frm.fields_dict.supplier_invoice_details.collapse(false);
+				// Con el asterisco, pero sin «reqd», que impediría guardar el borrador. Frappe llama a set_required cada vez que lo dibuja.
+				const numero = frm.fields_dict.bill_no;
+				numero.set_required = () => $(numero.label_area).toggleClass("reqd", Boolean(v.pide_numero));
+				numero.set_required();
+			}
 			if (frm.fields_dict.dte_operacion && dte_consignacion(frm, v.en_consignacion)) return;
 			dte_marcar(frm, "__dte_aplica", v.aplica);
 			if (v.saldo_inicial) dte_situacion(frm, v.saldo_inicial);

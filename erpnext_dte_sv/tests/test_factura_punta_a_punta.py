@@ -87,6 +87,18 @@ class TestPuntaAPunta(PruebaFactura):
 		entrega.reenviar(dte.name, "otro@example.com")
 		self.assertNotEqual(frappe.db.get_value("DTE", dte.name, "correo_cola"), cola.name)
 
+	def test_los_formularios_abiertos_se_enteran_del_sello(self):
+		si = self.validada()
+		with mh(), patch.object(frappe, "publish_realtime") as avisar:
+			emision.emitir(si.dte)
+		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Procesado")
+		avisados = {
+			(a.kwargs["doctype"], a.kwargs["docname"])
+			for a in avisar.call_args_list
+			if a.args[0] == "dte_actualizado"
+		}
+		self.assertEqual(avisados, {(si.doctype, si.name), ("DTE", si.dte)})
+
 	def test_el_dte_se_firma_con_la_copia_tomada_al_validar(self):
 		si = self.validada()
 		copia = rd.leer(frappe.db.get_value("DTE", si.dte, "documento_validado"))
