@@ -146,7 +146,7 @@ def _en_la_bitacora(nombre):
 
 
 def hash_en_bitacora(nombre, archivo):
-	"""El hash con que la bitácora encadenada registró el archivo: el último que lo nombra."""
+	"""El hash con que la bitácora encadenada registró el archivo: el de la última línea que lo trae."""
 	lineas = frappe.get_all(
 		"Bitacora DTE",
 		filters={**_en_la_bitacora(nombre), "detalle": ["like", f"%{archivo}%"]},
@@ -155,7 +155,8 @@ def hash_en_bitacora(nombre, archivo):
 	)
 	for l in lineas:
 		archivos = json.loads(l.detalle or "{}").get("archivos") or {}
-		if archivo in archivos:
+		# La línea del correo enviado solo trae la lista de nombres: el hash está en una anterior.
+		if isinstance(archivos, dict) and archivo in archivos:
 			return archivos[archivo]
 	return None
 
