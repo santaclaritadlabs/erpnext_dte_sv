@@ -162,6 +162,7 @@ def pide_numero(compra):
 
 
 class Compra(Document):
+	@frappe.whitelist()  # como el de Frappe, que también se llama por la API
 	def submit(self):
 		"""La que ERPNext crea y valida sola (Auto Repeat, Subscription) queda en borrador hasta que llegue el documento del proveedor.
 		Detenerla la perdería: Subscription no la crea y Auto Repeat se desactiva, sin avisar en la pantalla."""

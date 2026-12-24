@@ -4,6 +4,7 @@ import json
 
 import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
+from frappe.handler import run_doc_method
 from frappe.utils import add_days, add_months, get_url_to_form, getdate, today
 
 from erpnext_dte_sv import bitacora, constancia_renta, emision, renta_compra, retencion
@@ -287,6 +288,11 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 			pi = frappe.get_doc(COMPRA, pi.name)
 			pi.bill_no = "16"
 			self.assertEqual(pi.submit().docstatus, 1)
+
+	def test_se_valida_por_la_api(self):
+		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert()
+		run_doc_method("submit", docs=pi.as_json())
+		self.assertEqual(pi.reload().docstatus, 1)
 
 	def pide_numero(self, pi):
 		campos = ("company", "supplier", "is_return", "return_against", "is_opening")
