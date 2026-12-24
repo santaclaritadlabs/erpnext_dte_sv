@@ -224,6 +224,8 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		self.assertNotIn("DTE-RENTA-03", self.avisos_de(pi.insert))
 		pi.submit()
 		self.assertEqual((renta(pi), pi.grand_total, saldo(self.cuenta, voucher_no=pi.name)), (20, 80, 24))
+		c = frappe.db.get_value(constancia_renta.DT, {"documento": pi.name}, ["base", "renta"])
+		self.assertEqual(c, (120, 24))
 
 	def test_total_que_dice_la_factura_del_proveedor(self):
 		pi = self.compra(self.proveedor(), ("Reparación", 1, 100), taxes=[dict(IVA)]).insert()
