@@ -1,64 +1,30 @@
 """«Documentos recibidos» (ESP-017): qué se guarda, a qué se enlaza y qué no puede cambiar nadie."""
 
-import io
 import json
 from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, getdate
-from pypdf import PdfWriter
 
 from erpnext_dte_sv import archivos, bitacora, conservacion, recibidos
 from erpnext_dte_sv.reglas import recibidos as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, como, emisor
 from erpnext_dte_sv.tests.utils_caja import usuario
+from erpnext_dte_sv.tests.utils_recibidos import (
+	CODIGO,
+	NIT,
+	NIT_2,
+	NIT_PROVEEDOR,
+	OTRO,
+	PDF,
+	SELLO,
+	dte,
+	invalidacion,
+	pdf,
+)
 
 DT, COMPRA = reglas.DOCTYPE, "Purchase Invoice"
-CODIGO, OTRO = "AAAAAAAA-1111-4222-8333-BBBBBBBBBBBB", "CCCCCCCC-1111-4222-8333-DDDDDDDDDDDD"
-SELLO = "2027" + "A1B2C3D4E5F6" * 3
-NIT, NIT_2, NIT_PROVEEDOR = "06140101901011", "06140101901099", "06140101901012"
 CUENTAS, CAJERO = "cuentas.recibidos@example.com", "cajero.recibidos@example.com"
-
-
-def pdf(titulo="factura"):
-	salida, escritor = io.BytesIO(), PdfWriter()
-	escritor.add_blank_page(100, 100)
-	escritor.add_metadata({"/Title": titulo})
-	escritor.write(salida)
-	return salida.getvalue()
-
-
-PDF = pdf()
-
-
-def dte(ident=None, **kw):
-	return {
-		"identificacion": {
-			"ambiente": "00",
-			"tipoDte": "03",
-			"numeroControl": "DTE-03-M001P001-000000000000123",
-			"codigoGeneracion": CODIGO,
-			"fecEmi": "2027-01-12",
-			"horEmi": "10:15:30",
-			**(ident or {}),
-		},
-		"emisor": {"nit": NIT_PROVEEDOR, "nombre": "Ferretería El Clavo"},
-		"receptor": {"nit": NIT},
-		"resumen": {"totalPagar": 100.00},
-		"selloRecibido": SELLO,
-		**kw,
-	}
-
-
-def invalidacion(nit=NIT_PROVEEDOR, **kw):
-	return {
-		"identificacion": {"ambiente": "00", "codigoGeneracion": OTRO, "fecEmi": "2027-01-20"},
-		"emisor": {"nit": nit, "nombre": "Ferretería El Clavo"},
-		"documento": {"codigoGeneracion": CODIGO, "numDocumento": NIT},
-		"motivo": {"tipoAnulacion": 2},
-		"selloRecibido": SELLO,
-		**kw,
-	}
 
 
 class CasoDeRecibidos(PruebaCompraConRenta):

@@ -3,9 +3,9 @@ con los libros de IVA. Lee los montos copiados al registro DTE; no abre ningún 
 
 import frappe
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import flt
 from pypika.terms import Case
 
+from erpnext_dte_sv import recibidos
 from erpnext_dte_sv.registro import (
 	CONTINGENCIA,
 	DE_ORIGEN,
@@ -120,31 +120,66 @@ def _invalidados(p):
 
 
 def _consignacion(p):
-	"""Las facturas de lo que vendió y liquidó un consignatario: no llevan DTE propio, y sus montos son los de ERPNext."""
-	if p.ambiente != p.ambiente_en_uso:
-		return []
-	filtros = {
-		"company": p.empresa,
-		"docstatus": 1,
-		"dte_operacion": LIQUIDADA,
-		"posting_date": ["between", [p.desde, p.hasta]],
-		**({"dte_establecimiento": p.establecimiento} if p.establecimiento else {}),
-	}
-	facturas = frappe.get_all(
-		"Sales Invoice", filters=filtros, fields=["name", "base_net_total", "base_total_taxes_and_charges"]
-	)
-	if not facturas:
-		return []
-	suman = {"monto_otro": "base_net_total", "monto_iva": "base_total_taxes_and_charges"}
+	"""Lo que vendió y liquidó un consignatario no lleva DTE propio: el mes y los montos son los de su comprobante de liquidación o,
+	mientras no esté en Documentos recibidos, los de la factura de ERPNext."""
+	lineas = {montos.CLE_RECIBIDO: _liquidado_con_cle(p)}
+	if p.ambiente == p.ambiente_en_uso:
+		lineas[montos.SIN_CLE] = _liquidado_sin_cle(p)
 	return [
 		_con_decimales(
 			{
 				**dict.fromkeys(montos.CAMPOS, 0),
-				**{campo: sum(flt(f[de]) for f in facturas) for campo, de in suman.items()},
+				"monto_otro": valor,
+				"monto_iva": iva,
 				"tipo": None,
+				"linea": linea,
 				"con_mandante": False,
 				"tarde": False,
-				"cuantos": len(facturas),
+				"cuantos": cuantos,
 			}
 		)
+		for linea, (cuantos, valor, iva) in lineas.items()
+		if cuantos
 	]
+
+
+def _liquidadas(p):
+	"""(t, condición) de las facturas de venta en consignación liquidada de la empresa y del establecimiento elegido."""
+	t = frappe.qb.DocType("Sales Invoice")
+	condicion = (t.company == p.empresa) & (t.docstatus == 1) & (t.dte_operacion == LIQUIDADA)
+	return t, condicion & (t.dte_establecimiento == p.establecimiento) if p.establecimiento else condicion
+
+
+def _liquidado_con_cle(p):
+	"""(cuántos, valor sin IVA, IVA) de los comprobantes del período. Uno enlazado a dos facturas cuenta una vez."""
+	t, liquidadas = _liquidadas(p)
+	r, enlace, consulta = recibidos.cle_de_las_ventas()
+	cle = (
+		consulta.join(t)
+		.on(t.name == enlace.documento)
+		.select(r.name, r.valor_liquidado, r.iva_liquidado)
+		.distinct()
+		.where(
+			liquidadas
+			& (r.empresa == p.empresa)
+			& (r.ambiente == p.ambiente)
+			& r.fecha_emision.between(p.desde, p.hasta)
+		)
+		.run()
+	)
+	return len(cle), sum(valor for _, valor, _ in cle), sum(iva for *_, iva in cle)
+
+
+def _liquidado_sin_cle(p):
+	t, liquidadas = _liquidadas(p)
+	_, enlace, con_cle = recibidos.cle_de_las_ventas()
+	return (
+		frappe.qb.from_(t)
+		.select(Count("*"), Sum(t.base_net_total), Sum(t.base_total_taxes_and_charges))
+		.where(
+			liquidadas
+			& t.posting_date.between(p.desde, p.hasta)
+			& t.name.notin(con_cle.select(enlace.documento))
+		)
+		.run()[0]
+	)

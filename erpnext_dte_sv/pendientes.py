@@ -11,6 +11,7 @@ from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, PENDIENTE, RECH
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import pendientes as reglas
+from erpnext_dte_sv.reglas import recibidos as rrec
 from erpnext_dte_sv.reglas import relacionados as rr
 
 
@@ -29,6 +30,7 @@ def asuntos(empresa):
 		*_invalidaciones(empresa, ambiente),
 		*_entregas(empresa),
 		*_liquidaciones(empresa, ahora.date()),
+		*_recibidos_sin_sello(empresa, ambiente),
 	]
 	return reglas.ordenar([a for a in juntos if a], ahora)
 
@@ -150,3 +152,9 @@ def _liquidaciones(empresa, hoy):
 		for mandante in liquidacion.sin_liquidar(empresa, mes[0]):
 			nombre = frappe.get_cached_value("Customer", mandante, "customer_name")
 			yield reglas.por_liquidar(empresa, mandante, nombre, mes)
+
+
+def _recibidos_sin_sello(empresa, ambiente):
+	filtros = {"empresa": empresa, "ambiente": ambiente, "clase": rrec.DTE, "estado": rrec.SIN_SELLO}
+	for r in frappe.get_all(rrec.DOCTYPE, filtros, ["name", "emisor_nombre"], order_by="fecha_emision, name"):
+		yield reglas.del_recibido(r.name, r.emisor_nombre)

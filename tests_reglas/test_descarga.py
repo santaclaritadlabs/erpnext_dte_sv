@@ -19,6 +19,7 @@ def fila(codigo="A", tipo=FE, archivo="A.json", **kw):
 		"sentido": "Emitido",
 		"tipo": tipo,
 		"codigo": codigo,
+		"registro": codigo,
 		"archivo": archivo,
 		**kw,
 	}
@@ -39,7 +40,13 @@ def test_un_zip_lleva_hasta_mil_documentos():
 
 
 def test_un_documento_va_en_la_carpeta_de_su_mes():
-	assert rd.ruta(FIN_DE_ENERO, "A.json") == "emitidos/2027/01/A.json"
+	assert rd.ruta(rd.EMITIDOS, FIN_DE_ENERO, "A.json") == "emitidos/2027/01/A.json"
+	assert rd.ruta(rd.SIN_DTE, FIN_DE_ENERO, "R.pdf") == "recibidos-sin-dte/2027/01/R.pdf"
+
+
+def test_que_incluye():
+	assert list(rd.SENTIDOS) == ["Emitidos y recibidos", "Emitidos", "Recibidos"]
+	assert [len(s) for s in rd.SENTIDOS.values()] == [2, 1, 1]
 
 
 def test_tipo():
@@ -97,9 +104,11 @@ def test_el_indice_se_escribe_y_se_lee():
 		"Fecha",
 		"Cliente o proveedor",
 		"Total",
+		"Moneda",
 		"Estado",
 		"Archivo",
 		"SHA-256",
+		"Registro en ERPNext",
 	]
 	assert len(lineas) == 4
 	assert rd.documentos(contenido) == [filas[0], {**filas[2], "persona": "'=HYPERLINK(1)"}]
@@ -112,15 +121,18 @@ def test_archivo_principal():
 
 def test_buscar():
 	filas = [fila(persona="Hotel Miralvalle"), fila("B", CCF, persona="Tienda El Roble")]
-	assert rd.buscar(filas, None, None) == rd.buscar(filas, "  ", "") == filas
-	assert rd.buscar(filas, " MIRAL ", None) == filas[:1]
-	assert rd.buscar(filas, "", CCF) == filas[1:]
-	assert rd.buscar(filas, "miral", CCF) == []
+	assert rd.buscar(filas, None, None, None) == rd.buscar(filas, "  ", "", "") == filas
+	assert rd.buscar(filas, " MIRAL ", None, None) == filas[:1]
+	assert rd.buscar(filas, "", CCF, None) == filas[1:]
+	assert rd.buscar(filas, "miral", CCF, None) == []
+	filas[1]["sentido"] = rd.RECIBIDO
+	assert rd.buscar(filas, None, None, rd.EMITIDO) == filas[:1]
 
 
 def test_el_resumen_cuenta_cada_documento_una_vez():
 	filas = [fila("B", "Evento de Retorno"), fila(), fila(archivo="A.pdf"), fila("C"), fila("D", CCF)]
-	assert rd.resumen(filas) == [(FE, 2), (CCF, 1), ("Evento de Retorno", 1)]
+	filas += [fila("E", CCF, sentido=rd.RECIBIDO), fila("F", rd.RECIBIDO, sentido=rd.RECIBIDO)]
+	assert rd.resumen(filas) == [(FE, 2, 0), (CCF, 1, 1), ("Evento de Retorno", 1, 0), (rd.RECIBIDO, 0, 1)]
 
 
 def test_resultado():

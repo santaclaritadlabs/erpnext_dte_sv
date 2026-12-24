@@ -8,12 +8,13 @@ from frappe import _dict
 from frappe.query_builder.functions import Min
 from frappe.utils import get_datetime, get_first_day, get_last_day, now_datetime
 
-from erpnext_dte_sv import datos, descarga, emision_validar, panel
+from erpnext_dte_sv import datos, descarga, emision_validar, panel, recibidos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.registro import DE_ORIGEN, DT
 from erpnext_dte_sv.reglas import conciliacion as reglas
 from erpnext_dte_sv.reglas import factura
+from erpnext_dte_sv.reglas import recibidos as reglas_recibidos
 from erpnext_dte_sv.reglas.caja import corregida_por
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
@@ -25,6 +26,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	ORIGENES,
 	TRANSFERENCIA,
 )
+from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 from erpnext_dte_sv.reglas.plazos import periodo
 
 # Las tablas que hacen falta para saber si un documento lleva DTE; las de los demás no se leen.
@@ -86,6 +88,7 @@ def conciliar(p, doctype=None):
 			saldo = datos.es_saldo_inicial(doc)
 			saldos += saldo
 			filas += _sin_dte(d, doc, sustituidos.get(d.name), emisor, saldo=saldo)
+		filas += _sin_recibido(dt, documentos, emisor)
 	return sorted(
 		filas, key=lambda f: (reglas.ORDEN.index(f["situacion"]), f["fecha"], f["documento"])
 	), saldos
@@ -133,6 +136,7 @@ def _documentos(doctype, p):
 			t.name,
 			t.docstatus,
 			t.posting_date,
+			t.creation,
 			t[TOTAL.get(doctype, "base_grand_total")].as_("total"),
 			contraparte.as_("contraparte"),
 		)
@@ -199,17 +203,72 @@ def _enteros(doctype, nombres):
 	]
 
 
-def _que_no_tienen(doctype, sin_dte, emisor):
-	"""[(fila, documento)] de los validados sin DTE. Sin los de antes de activar el emisor ni los que se validaron en el otro
-	ambiente."""
-	nombres = [n for n, d in sin_dte.items() if d.docstatus == 1]
-	validados = _validados(doctype, nombres)
-	pares = []
-	for doc in _enteros(doctype, nombres):
-		momento, por = validados.get(doc.name, (doc.creation, None))
+def _que_se_revisan(doctype, documentos, emisor):
+	"""{nombre: fila} de los validados, con cuándo y por quién. Sin los de antes de activar el emisor ni los que se validaron en el
+	otro ambiente."""
+	nombres = [n for n, d in documentos.items() if d.docstatus == 1]
+	validados, filas = _validados(doctype, nombres), {}
+	for nombre in nombres:
+		momento, por = validados.get(nombre, (documentos[nombre].creation, None))
 		if not emisor.anterior(momento) and emisor.al(momento).ambiente == emisor.ambiente:
-			pares.append((_dict(sin_dte[doc.name], momento=momento, validado_por=por), doc))
-	return pares
+			filas[nombre] = _dict(documentos[nombre], momento=momento, validado_por=por)
+	return filas
+
+
+def _que_no_tienen(doctype, sin_dte, emisor):
+	"""[(fila, documento)] de los validados sin DTE."""
+	filas = _que_se_revisan(doctype, sin_dte, emisor)
+	return [(filas[doc.name], doc) for doc in _enteros(doctype, list(filas))]
+
+
+def _sin_recibido(doctype, documentos, emisor):
+	"""Las filas de las compras sin el documento de su proveedor y de las ventas en consignación liquidadas sin su CLE."""
+	if doctype not in FALTA_RECIBIDO or not documentos:
+		return []
+	faltan = FALTA_RECIBIDO[doctype](list(documentos))
+	revisadas = _que_se_revisan(doctype, {n: documentos[n] for n in faltan}, emisor)
+	return [_fila(d, faltan[n], reglas.MOTIVO_DEL_RECIBIDO[faltan[n]]) for n, d in revisadas.items()]
+
+
+def _compras_sin_documento(nombres):
+	compras = frappe.get_all(
+		"Purchase Invoice",
+		filters={
+			"name": ["in", nombres],
+			"docstatus": 1,
+			"is_opening": "No",
+		},
+		fields=[
+			"name",
+			"dte_tipo_dte",
+			"supplier.dte_sujeto_excluido as excluido",
+			"supplier.dte_domiciliado as domiciliado",
+			"dte_documento_recibido.estado as recibido",
+		],
+	)
+	return {
+		c.name: reglas.que_recibido_falta(domiciliado=c.domiciliado)
+		for c in compras
+		if c.recibido in (None, reglas_recibidos.INVALIDADO)
+		and not reglas_recibidos.la_emite_la_empresa(c.excluido, c.domiciliado, c.dte_tipo_dte)
+	}
+
+
+def _ventas_sin_cle(nombres):
+	liquidadas = frappe.get_all(
+		"Sales Invoice",
+		filters={"name": ["in", nombres], "docstatus": 1, "dte_operacion": LIQUIDADA},
+		pluck="name",
+	)
+	if not liquidadas:
+		return {}
+	_, enlace, con_cle = recibidos.cle_de_las_ventas()
+	tienen = con_cle.select(enlace.documento).where(enlace.documento.isin(liquidadas)).run(pluck=True)
+	return dict.fromkeys(set(liquidadas) - set(tienen), reglas.SIN_CLE)
+
+
+# Qué recibe la empresa por cada documento: {nombre: situación} de los que no lo tienen.
+FALTA_RECIBIDO = {"Purchase Invoice": _compras_sin_documento, "Sales Invoice": _ventas_sin_cle}
 
 
 def _validados(doctype, nombres):
@@ -319,12 +378,14 @@ def cierre(empresa):
 	activo_desde = frappe.db.get_value(panel.EMISOR, empresa, "activo_desde")
 	if not activo_desde or activo_desde.date() > p.hasta:
 		return None
-	texto, color = reglas.como_va([f["situacion"] for f in conciliar(p)[0]])
+	situaciones = [f["situacion"] for f in conciliar(p)[0]]
+	texto, color = reglas.como_va(situaciones)
 	return {
 		"desde": p.desde,
 		"hasta": p.hasta,
 		"mes": periodo(p.desde),
 		"texto": texto,
 		"color": color,
+		"recibidos": reglas.como_van_los_recibidos(situaciones),
 		"descarga_pedida": descarga.pedida(p),
 	}

@@ -271,3 +271,15 @@ def test_los_asuetos_mueven_los_dos_plazos():
 	)
 	assert rp.meses_por_liquidar(F(2027, 2, 15), asuetos) == [(F(2027, 1, 31), F(2027, 2, 15), True)]
 	assert rp.meses_por_liquidar(F(2027, 2, 18), asuetos) == [(F(2027, 2, 18), F(2027, 2, 28), False)]
+
+
+def test_un_dte_recibido_sin_sello():
+	asunto = rp.del_recibido("REC-2027-00001", "Ferretería El Clavo")
+	assert asunto == rp.Asunto(
+		None,
+		"DTE recibido sin sello",
+		"Ferretería El Clavo",
+		"Documento Recibido",
+		"REC-2027-00001",
+		"Subir archivo",
+	)

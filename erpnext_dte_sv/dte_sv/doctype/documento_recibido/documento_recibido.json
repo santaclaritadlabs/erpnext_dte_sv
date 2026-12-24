@@ -12,6 +12,8 @@
   "columna",
   "emisor_nombre",
   "emisor_nit",
+  "valor_liquidado",
+  "iva_liquidado",
   "total",
   "moneda",
   "empresa",
@@ -91,6 +93,22 @@
    "label": "NIT del emisor",
    "read_only": 1,
    "depends_on": "emisor_nit"
+  },
+  {
+   "fieldname": "valor_liquidado",
+   "fieldtype": "Currency",
+   "label": "Valor sin IVA",
+   "options": "moneda",
+   "read_only": 1,
+   "depends_on": "eval:doc.tipo_dte === '08'"
+  },
+  {
+   "fieldname": "iva_liquidado",
+   "fieldtype": "Currency",
+   "label": "IVA",
+   "options": "moneda",
+   "read_only": 1,
+   "depends_on": "eval:doc.tipo_dte === '08'"
   },
   {
    "fieldname": "total",
@@ -234,7 +252,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 18:00:00.000000",
+ "modified": "2026-12-24 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Documento Recibido",

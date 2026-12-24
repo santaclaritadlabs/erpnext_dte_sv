@@ -5,19 +5,21 @@
 	const TABLA = "Descarga DTE documentos";
 	const e = frappe.utils.escape_html;
 	const COLUMNAS = [
-		["fecha", "Fecha"], ["numero_control", "Número de control"], ["tipo", "Tipo"], ["persona", "Cliente o proveedor"], ["total", "Total"],
+		["sentido", "Emitido o recibido"], ["fecha", "Fecha"], ["numero_control", "Número"], ["tipo", "Tipo"], ["persona", "Cliente o proveedor"], ["total", "Total"],
 		["estado", "Estado"], ["archivo", "Archivo"], ["sha256", "SHA-256"], ["codigo", "Código de generación"],
 	].map(([fieldname, label]) => ({ fieldname, label }));
-	const AL_ABRIR = ["fecha", "numero_control", "tipo", "persona", "total", "archivo", "sha256"];
+	const AL_ABRIR = ["sentido", "fecha", "numero_control", "tipo", "persona", "total", "archivo", "sha256"];
 	const EN_CELULAR = ["persona", "total", "numero_control"];
 	const boton = (texto, accion) => $(`<button type="button" class="btn btn-default btn-sm">${e(texto)}</button>`).on("click", accion);
 
 	const huella = (sha256) => `<span title="${sha256}">${sha256.slice(0, 12)}…</span>
 		<button type="button" class="btn btn-xs btn-default" data-copiar="${sha256}" aria-label="Copiar SHA-256">${frappe.utils.icon("copy", "xs")}</button>`;
 
+	const REGISTRO = { Emitido: "DTE", Recibido: "Documento Recibido" };
 	const CELDAS = {
+		total: (f) => (f.moneda && f.moneda !== "USD" ? `${e(f.total)} ${e(f.moneda)}` : e(f.total)),
 		archivo: (f) => `<div class="text-truncate" style="max-width: 10rem" title="${e(f.archivo)}">${e(f.archivo.split("/").pop()) || "—"}</div>`,
-		numero_control: (f) => `<a href="${frappe.utils.get_form_link("DTE", f.codigo)}">${e(f.numero_control || "Sin número")}</a>`,
+		numero_control: (f) => `<a href="${frappe.utils.get_form_link(REGISTRO[f.sentido], f.registro)}">${e(f.numero_control || "Sin número")}</a>`,
 		sha256: (f) => (f.sha256 ? `<span class="text-nowrap">${huella(f.sha256)}</span>` : "—"),
 	};
 
@@ -41,7 +43,7 @@
 	function dibujar(frm) {
 		const $detalle = frm.fields_dict.detalle.$wrapper.empty();
 		if (!frm.doc.indice) return;
-		const ver = { tipo: "", buscar: "", pagina: 0, elegidas: [] };
+		const ver = { tipo: "", sentido: "", buscar: "", pagina: 0, elegidas: [] };
 		const $resumen = $("<div></div>"), $lista = $("<div></div>");
 		const $buscador = $(`<input type="search" class="form-control mb-3" placeholder="Buscar" aria-label="Buscar en los documentos">`);
 		const visibles = () => {
@@ -50,14 +52,16 @@
 		};
 
 		const leer = () => {
-			const pedido = { nombre: frm.doc.name, buscar: ver.buscar, tipo: ver.tipo, pagina: ver.pagina };
+			const pedido = { nombre: frm.doc.name, buscar: ver.buscar, tipo: ver.tipo, sentido: ver.sentido, pagina: ver.pagina };
 			ver.pedido = pedido;
 			return frappe.xcall("erpnext_dte_sv.descarga.detalle", pedido).then((d) => {
 				if (ver.pedido !== pedido) return; // ya se pidió otra cosa
-				$resumen.html(tabla([{ texto: "Tipo" }, { texto: "Emitidos", monto: 1 }], [
-					...d.resumen.map((r) => `<tr><td>${e(r.tipo)}</td><td class="text-right"><a href="#" style="text-decoration: underline"
-						aria-pressed="${r.tipo === ver.tipo}" data-tipo="${e(r.tipo)}">${r.emitidos}</a></td></tr>`),
-					`<tr><th>Total</th><th class="text-right">${frm.doc.cantidad}</th></tr>`]));
+				const sentidos = Object.keys(REGISTRO).filter((s) => d.resumen.some((r) => s in r));
+				$resumen.html(tabla([{ texto: "Tipo" }, ...sentidos.map((s) => ({ texto: `${s}s`, monto: 1 }))], [
+					...d.resumen.map((r) => `<tr><td>${e(r.tipo)}</td>${sentidos.map((s) => `<td class="text-right">${r[s]
+						? `<a href="#" style="text-decoration: underline" aria-pressed="${r.tipo === ver.tipo && s === ver.sentido}"
+							data-tipo="${e(r.tipo)}" data-sentido="${s}">${r[s]}</a>` : 0}</td>`).join("")}</tr>`),
+					`<tr><th>Total</th>${sentidos.map((s) => `<th class="text-right">${d.resumen.reduce((n, r) => n + r[s], 0)}</th>`).join("")}</tr>`]));
 				$lista.html(tabla(
 					visibles().map((c) => ({ texto: c.label, monto: c.fieldname === "total" })),
 					d.filas.map((f) => `<tr>${visibles().map(({ fieldname: c }) =>
@@ -66,7 +70,7 @@
 				const paginas = Math.ceil(d.total / d.por_pagina);
 				const $pie = $(`<div class="d-flex align-items-center" style="gap: var(--margin-sm)"><span class="text-muted flex-grow-1">${
 					d.total === 1 ? "1 documento" : `${d.total} documentos`}</span></div>`).appendTo($lista);
-				if (ver.tipo) $pie.prepend(boton(`${ver.tipo} ✕`, () => { ver.tipo = ""; ver.pagina = 0; leer(); }).attr("aria-label", "Quitar el filtro"));
+				if (ver.tipo) $pie.prepend(boton(`${ver.tipo}, ${ver.sentido.toLowerCase()}s ✕`, () => { ver.tipo = ver.sentido = ""; ver.pagina = 0; leer(); }).attr("aria-label", "Quitar el filtro"));
 				if (paginas > 1) $pie.append(
 					boton("Anterior", () => { ver.pagina--; leer(); }).prop("disabled", !ver.pagina),
 					`<span>${ver.pagina + 1} de ${paginas}</span>`,
@@ -77,7 +81,8 @@
 
 		$resumen.on("click", "[data-tipo]", (ev) => {
 			ev.preventDefault();
-			Object.assign(ver, { tipo: ev.currentTarget.dataset.tipo, pagina: 0 });
+			const { tipo, sentido } = ev.currentTarget.dataset;
+			Object.assign(ver, { tipo, sentido, pagina: 0 });
 			leer();
 		});
 		$detalle.off("click.dte").on("click.dte", "[data-copiar]", (ev) => frappe.utils.copy_to_clipboard(ev.currentTarget.dataset.copiar));

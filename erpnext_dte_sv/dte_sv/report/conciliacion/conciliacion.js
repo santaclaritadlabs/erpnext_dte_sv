@@ -1,10 +1,11 @@
 {% include "erpnext_dte_sv/public/js/periodo.js" %}
 {% include "erpnext_dte_sv/public/js/columnas.js" %}
+{% include "erpnext_dte_sv/public/js/recibidos.js" %}
 
 (() => {
 	const REPORTE = "Conciliacion";
 	const ACCION = "accion";
-	const EN_CELULAR = { documento: 197, situacion: 122, contraparte: 140, total: 90 };
+	const EN_CELULAR = { documento: 197, situacion: 122, accion: 145, contraparte: 140, total: 90 };
 	const DOCUMENTOS = ["Sales Invoice", "POS Invoice", "Purchase Invoice", "Delivery Note", "Stock Entry",
 		"Liquidacion a Mandante DTE", "Donacion recibida DTE"];
 
@@ -22,7 +23,9 @@
 		formatter(valor, fila, columna, datos, original) {
 			if (!datos) return original(valor, fila, columna, datos);
 			if (columna.fieldname === ACCION) {
-				return valor ? `<button type="button" class="btn btn-default btn-xs" data-abre="${frappe.utils.escape_html(JSON.stringify(datos.abre))}">${valor}</button>` : "";
+				if (!valor) return "";
+				const [que, con] = valor.startsWith("Subir") ? ["sube", { doctype: datos.doctype, documento: datos.documento, accion: valor }] : ["abre", datos.abre];
+				return `<button type="button" class="btn btn-default btn-xs" data-${que}="${frappe.utils.escape_html(JSON.stringify(con))}">${valor}</button>`;
 			}
 			if (columna.fieldname === "situacion") return `<span class="indicator-pill ${datos.color}">${valor}</span>`;
 			return original(valor, fila, columna, datos);
@@ -30,7 +33,7 @@
 		onload(reporte) {
 			reporte.get_no_result_message = () => frappe.ui.empty_state({ icon: "check", title: "Nada por revisar" })[0].outerHTML;
 			// En el celular las cifras van de dos en dos, para que la lista quede cerca.
-			if (frappe.is_mobile()) reporte.$summary.css({ display: "grid", gridTemplateColumns: "1fr 1fr" });
+			if (frappe.is_mobile()) reporte.$summary.css({ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" });
 			const columnas = reporte.get_filter("columnas");
 			const poner = (elegidas) => (columnas.value = elegidas.join(","));
 			if (frappe.model.can_export("DTE")) reporte.page.add_button(__("Export"), () => reporte.export_report());
@@ -41,7 +44,9 @@
 						reporte.refresh();
 					}));
 			}
-			reporte.$report.off("click.dte").on("click.dte", "[data-abre]", (ev) => frappe.set_route("Form", ...JSON.parse(ev.currentTarget.dataset.abre)));
+			reporte.$report.off("click.dte").on("click.dte", "[data-abre]", (ev) => frappe.set_route("Form", ...JSON.parse(ev.currentTarget.dataset.abre)))
+				.on("click.dte", "[data-sube]", (ev) => erpnext_dte_sv.recibidos.subir_el_que_falta(
+					{ ...JSON.parse(ev.currentTarget.dataset.sube), empresa: reporte.get_filter_value("empresa") }, () => reporte.refresh()));
 			reporte.$summary.off("click.dte").on("click.dte", "[data-saldos]", (ev) => {
 				ev.preventDefault();
 				reporte.set_filter_value("sin_dte", 1);
@@ -49,6 +54,10 @@
 			return erpnext_dte_sv.columnas.leer(REPORTE).then(poner);
 		},
 		after_refresh(reporte) {
+			if (frappe.is_mobile()) {
+				reporte.$summary.find(".summary-item").css({ margin: 0, minWidth: 0, height: "auto" });
+				reporte.$summary.find(".summary-label").css({ whiteSpace: "normal" });
+			}
 			reporte.boton_columnas?.toggle(Boolean(reporte.data?.length));
 			// «Saldos iniciales, sin DTE» abre la lista que los tiene.
 			const $saldos = reporte.$summary.find(".summary-item").filter((_, n) => n.innerText.includes("Saldos iniciales"));
