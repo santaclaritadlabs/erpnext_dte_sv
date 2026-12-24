@@ -17,8 +17,7 @@ erpnext_dte_sv.periodo = (() => {
 		...propios,
 		{ fieldname: "establecimiento", label: "Establecimiento", fieldtype: "Link", options: "Establecimiento DTE",
 			get_query: () => ({ filters: { emisor: frappe.query_report.get_filter_value("empresa") } }) },
-		// Un emisor en Pruebas solo tiene DTE de Pruebas.
 		{ fieldname: "ambiente", label: "Ambiente", fieldtype: "Select", options: ["Producción", "Pruebas"], default: emisores[empresa],
-			depends_on: "eval:(frappe.boot.dte_emisores || {})[doc.empresa] === 'Producción'" },
+			depends_on: "eval:(frappe.boot.dte_en_dos_ambientes || []).includes(doc.empresa)" },
 	];
 })();
