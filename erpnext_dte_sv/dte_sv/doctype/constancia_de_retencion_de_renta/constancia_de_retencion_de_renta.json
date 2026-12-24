@@ -42,7 +42,7 @@
    "fieldtype": "Select",
    "label": "Estado",
    "read_only": 1,
-   "options": "Espera el sello\nPor generar\nFalta firma\nPor entregar\nEnviando\nEnviada\nError al enviar\nImpresa\nReemplazada\nAnulada",
+   "options": "Espera el sello\nPor generar\nFalta firma\nPor entregar\nEnviando\nEnviada\nError al enviar\nEntregada\nImpresa\nReemplazada\nAnulada",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "search_index": 1
