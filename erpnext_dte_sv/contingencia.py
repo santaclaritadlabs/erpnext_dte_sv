@@ -435,6 +435,7 @@ def _confirmar_004(nombre):
 	decision = rc.decision_004(salida, cuerpo)
 	if decision == rc.POR_CONFIRMAR_004:
 		return
+	descripcion = frappe.db.get_value(DT, nombre, "descripcion_msg")
 	escribir(nombre, rechazo_004=0)
 	if decision == rc.REAL_004:
 		r = (
@@ -445,7 +446,7 @@ def _confirmar_004(nombre):
 		if r and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
 			transmision.guardar_resultado(nombre, resp.RECHAZADO, r, de_consulta=True)
 			return
-		# El 004 llegó en un lote y no se guardó aparte: se guarda la consulta (999) junto al rechazo.
+		# El 004 no se guardó aparte: se guarda la consulta (999) junto al rechazo.
 		transmision.guardar_resultado(
 			nombre,
 			resp.RECHAZADO,
@@ -453,12 +454,12 @@ def _confirmar_004(nombre):
 				**(cuerpo or {}),
 				"estado": "RECHAZADO",
 				"codigoMsg": resp.CODIGO_DUPLICADO,
-				"descripcionMsg": "YA EXISTE UN REGISTRO CON ESE VALOR (004 confirmado: el MH no tiene este código)",
+				"descripcionMsg": descripcion or "YA EXISTE UN REGISTRO CON ESE VALOR",
 			},
 			de_consulta=True,
 		)
 		return
-	transmision.resolver_004(nombre, {"descripcionMsg": "004 por confirmar"})
+	transmision.resolver_004(nombre, {"descripcionMsg": descripcion})
 
 
 def ultima_revision():

@@ -88,6 +88,14 @@ def _rutas(texto):
 	return rutas or ([inicio.group(1)] if inicio else [])
 
 
+def numero_repetido(cuerpo):
+	"""El 004 del número de control: otro DTE ya lo usó. El del código de generación es un envío repetido."""
+	return (
+		str(cuerpo.get("codigoMsg")) == CODIGO_DUPLICADO
+		and "NUMEROCONTROL" in str(cuerpo.get("descripcionMsg")).upper()
+	)
+
+
 def se_puede_reutilizar(codigo_msg, descripcion):
 	"""Una corrección conserva el código y el número del rechazado, salvo que el MH ya tenga uno de los dos (004)."""
 	texto = (descripcion or "").upper()
