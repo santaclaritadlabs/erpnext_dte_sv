@@ -444,6 +444,8 @@ flowchart TB
 <tr><td class="c">DTE-RENTA-15</td><td>El certificado de residencia vence en 30 días o ya venció.</td><td>No</td><td>Pedir uno nuevo al proveedor.</td></tr>
 <tr><td class="c">DTE-RENTA-16</td><td>Dirección en un país que el MH lista en parte, con la casilla de paraíso fiscal sin marcar o con un estado que no se reconoce.</td><td>No</td><td>Averiguar dónde se constituyó el proveedor y corregir la casilla si hace falta.</td></tr>
 <tr><td class="c">DTE-RENTA-17</td><td>Una persona jurídica domiciliada se identifica con DUI o no tiene NRC.</td><td>No</td><td>Si es una persona, cambiar «Tipo de proveedor» a «Persona natural».</td></tr>
+<tr><td class="c">DTE-RENTA-18</td><td>Se cancela un anticipo cuya renta ya descontó una compra validada.</td><td>Sí</td><td>Cancelar primero la compra y después el anticipo.</td></tr>
+<tr><td class="c">DTE-RENTA-19</td><td>Una devolución revierte más renta de la que queda por revertir de la compra.</td><td>Sí</td><td>Corregir la cantidad o el precio de las líneas.</td></tr>
 </tbody>
 </table>
 <p>El texto exacto de cada código va en <code>reglas/</code> con su prueba (R7).</p>
@@ -575,13 +577,15 @@ flowchart TB
 <li><strong>La empresa asume la renta.</strong> No se ofrece en una compra que da factura de sujeto excluido, porque ese DTE resta la renta de lo que se paga. Tampoco en un anticipo.</li>
 <li><strong>DTE-RENTA-04.</strong> El formulario pide confirmar al validar. Por la API no hay quién confirme: la compra se valida y el aviso va en la respuesta.</li>
 <li><strong>Anticipo asignado en parte.</strong> Si se asigna solo una parte del anticipo, DTE-RENTA-03 cuenta como retenido lo que toca a esa parte.</li>
+<li><strong>Cancelar un anticipo.</strong> Se detiene si una compra validada ya descontó su renta (DTE-RENTA-18). Ejemplo: sin un anticipo de $100, una compra de $300 quedaría con renta de solo $200.</li>
+<li><strong>Límite de una devolución.</strong> Entre todas las devoluciones de una compra no se revierte más renta de la que se retuvo, por tipo de renta (DTE-RENTA-19). Una devolución que no dice de qué compra es no lleva renta: para revertirla, se hace desde la compra.</li>
 <li><strong>DTE-RENTA-10.</strong> La fecha límite del aviso son dos años desde el día de la retención, que es antes de cualquier otra forma de contar el plazo.</li>
 <li><strong>Retorno de una factura de sujeto excluido.</strong> Lleva la renta con la tasa que de verdad se retuvo en cada línea de la compra.</li>
 <li><strong>Número de la constancia.</strong> RENTA, el año de la retención y un correlativo, uno solo para todo el sitio. Con varias empresas, cada una ve saltos.</li>
 <li><strong>Líneas de la constancia.</strong> Una por tipo de renta, con los nombres de sus artículos. Si no caben, termina en «y 3 más».</li>
 <li><strong>Constancias de una compra con anticipos.</strong> Una devolución rebaja primero la constancia de la compra y después las de los anticipos.</li>
 <li><strong>Estados de la constancia.</strong> Espera el sello, Por generar, Falta firma, Por entregar, Enviando, Enviada, Error al enviar, Impresa, Reemplazada y Anulada. El correo de anulación sale solo si al proveedor le llegó esa constancia o una a la que reemplaza.</li>
-<li><strong>Cobro.</strong> El conector propone el monto a los clientes que son empresas del país, con la tasa que les toca, y en proporción si el pago es parcial. La base de una factura no puede pasar de su neto entre todos sus pagos. En el pago, la sección se ve solo si la empresa calcula la renta.</li>
+<li><strong>Cobro.</strong> El conector propone el monto a los clientes que son empresas del país, con la tasa que les toca, y en proporción si el pago es parcial. La base de una factura no puede pasar de su neto entre todos sus pagos. Si el monto no es la base por la tasa, el conector avisa sin detener. En el pago, la sección se ve solo si la empresa calcula la renta.</li>
 <li><strong>DTE-RENTA-11.</strong> Va a los contadores (Accounts Manager) y a los administradores DTE, una vez al mes.</li>
 <li><strong>Informe de proveedores.</strong> Una devolución del mismo mes se resta. La de un mes posterior sale en «Devoluciones de un mes anterior» y no se resta. Una compra cancelada sale de su mes, así que un informe ya declarado puede cambiar. La comparación con la cuenta toma las compras y los pagos a proveedores, no el pago al MH ni las partidas de diario.</li>
 <li><strong>Permisos de los informes.</strong> Los ven Accounts User, Accounts Manager y Auditor. Un Administrador DTE necesita además uno de esos roles, porque ERPNext exige permiso sobre las compras y los pagos.</li>
