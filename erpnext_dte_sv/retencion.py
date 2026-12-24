@@ -2,6 +2,7 @@
 compra, con las mismas reglas del JSON."""
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils import escape_html
 
 from erpnext_dte_sv import compras, datos, lectura, notas, renta_compra
@@ -158,6 +159,20 @@ def pide_numero(compra):
 		and not proveedor.dte_sujeto_excluido
 		and not (proveedor.is_internal_supplier and proveedor.represents_company == compra.company)
 	)
+
+
+class Compra(Document):
+	def submit(self):
+		"""La que ERPNext crea y valida sola (Auto Repeat, Subscription) queda en borrador hasta que llegue el documento del proveedor.
+		Detenerla la perdería: Subscription no la crea y Auto Repeat se desactiva, sin avisar en la pantalla."""
+		automatica = (self.flags.updater_reference or {}).get("doctype") == "Auto Repeat" or (
+			self.subscription
+			and self.flags.ignore_mandatory  # así la crea Subscription; al validarla, una persona no lo trae
+		)
+		if automatica and pide_numero(self):
+			self.bill_no = None  # Auto Repeat copia el de la compra que repite
+			return self.save()
+		return super().submit()
 
 
 def aviso_por_opcion(compra):

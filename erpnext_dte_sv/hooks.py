@@ -136,6 +136,7 @@ doc_events = {
 extend_doctype_class = {
 	"POS Closing Entry": ["erpnext_dte_sv.caja.CierreDeCaja"],
 	"POS Invoice": ["erpnext_dte_sv.reemplazo.FacturaDePuntoDeVenta"],
+	"Purchase Invoice": ["erpnext_dte_sv.retencion.Compra"],
 	"Serial and Batch Bundle": ["erpnext_dte_sv.reemplazo.PaqueteDeLotesYSeries"],
 }
 
