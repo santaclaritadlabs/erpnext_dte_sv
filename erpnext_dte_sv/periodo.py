@@ -5,7 +5,6 @@ from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import datos, panel
 from erpnext_dte_sv.reglas import panel as limites
-from erpnext_dte_sv.reglas.configuracion import PRODUCCION
 
 
 class Periodo:
@@ -17,9 +16,7 @@ class Periodo:
 		self.desde, self.hasta = getdate(filtros["desde"]), getdate(filtros["hasta"])
 		datos.error(limites.error_de_rango(self.desde, self.hasta))
 		self.ambiente_en_uso = frappe.db.get_value(panel.EMISOR, self.empresa, "ambiente")
-		# Un emisor que todavía está en Pruebas no tiene otro ambiente que elegir.
-		en_produccion = self.ambiente_en_uso == PRODUCCION
-		self.ambiente = (en_produccion and filtros.get("ambiente")) or self.ambiente_en_uso
+		self.ambiente = filtros.get("ambiente") or self.ambiente_en_uso
 		self.establecimiento = filtros.get("establecimiento")
 		self.siguiente = add_days(self.hasta, 1)
 

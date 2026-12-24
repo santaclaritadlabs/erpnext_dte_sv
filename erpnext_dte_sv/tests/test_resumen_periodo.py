@@ -132,8 +132,9 @@ class TestResumenDelPeriodo(PruebaCreditoFiscal):
 		self.sellado(ambiente="Producción")
 		(fila,) = self.reporte(vista="Cantidades")[1]
 		self.assertEqual((fila["Procesado"], fila["Rechazado"], fila["total"]), (1, 1, 2))
-		# Con el emisor en Pruebas no hay otro ambiente que elegir.
-		self.assertEqual(self.reporte(vista="Cantidades", ambiente="Producción")[1], [fila])
+		# Un emisor que volvió a Pruebas todavía ve sus meses de Producción.
+		(de_produccion,) = self.reporte(vista="Cantidades", ambiente="Producción")[1]
+		self.assertEqual(de_produccion["total"], 1)
 		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
 		self.addCleanup(frappe.db.set_value, "Emisor DTE", EMPRESA, "ambiente", "Pruebas")
 		self.assertEqual(self.reporte(vista="Cantidades")[1][0]["total"], 1)

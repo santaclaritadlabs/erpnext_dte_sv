@@ -68,11 +68,6 @@ def es_de_exportacion(json):
 	return EXPORTACION in (documento.tipo(json), relacionados[0].get("tipoDocumento"))
 
 
-def exportado(json):
-	"""El de una exportación ya trae su seguro y su flete; el de su retorno va sin ellos (Anexo IV, campo 93)."""
-	return json["resumen"]["montoTotalOperacion" if documento.tipo(json) == EXPORTACION else "subTotalVentas"]
-
-
 def vendido(resumen, clase):
 	"""La venta de esa clase (NoSuj, Exenta o Gravada) sin sus descuentos y sin el IVA que la factura y su retorno llevan dentro."""
 	valor = resumen[f"total{clase}"] - resumen.get(f"descu{clase}", CERO)
@@ -109,7 +104,8 @@ def del_documento(json):
 	elif tipo == SUJETO_EXCLUIDO:
 		propios = {"monto_otro": resumen["subTotal"], "monto_renta_retenida": resumen["reteRenta"]}
 	elif es_de_exportacion(json):
-		propios = {"monto_exportacion": exportado(json)}
+		# Con su seguro y su flete, también en su retorno (Normativa, Evento de Retorno, campo 98).
+		propios = {"monto_exportacion": resumen["montoTotalOperacion"]}
 	else:
 		propios = _de_una_venta(resumen)
 	return montos | propios
@@ -220,7 +216,9 @@ def _del_grupo(g, lineas, total):
 			texto, cuales = FACTURA_LIQUIDADA, None
 		filas.append(_fila(texto, linea["cuantos"], linea, g, nivel=1, filtros=cuales))
 	if len(lineas) > 1 and g not in SIN_SUMA:
-		filas.append(_fila("Total", None, total, g, nivel=0))
+		# Un monto que sus líneas anulan entre sí se ve como 0.00, no vacío.
+		con_monto = {campo: total[campo] for campo in CAMPOS if any(l[campo] for l in lineas.values())}
+		filas.append(_fila("Total", None, total, g, nivel=0, **con_monto))
 	return filas
 
 

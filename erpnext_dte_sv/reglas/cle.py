@@ -6,6 +6,7 @@ import datetime
 from erpnext_dte_sv.reglas import ccf, documento, montos, plazos
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
+	EXPORTACION,
 	LIQUIDACION,
 	NOTA_CREDITO,
 	RETORNO,
@@ -70,11 +71,13 @@ def renglon(d):
 
 	exporta = montos.es_de_exportacion(d["documento"])
 	if exporta:
+		# La exportación ya trae su seguro y su flete; al liquidar su retorno, va sin ellos (campo 93).
+		total = "montoTotalOperacion" if tipo == EXPORTACION else "subTotalVentas"
 		valores = {
 			"ventaNoSuj": CERO,
 			"ventaExenta": CERO,
 			"ventaGravada": CERO,
-			"exportaciones": montos.exportado(d["documento"]),
+			"exportaciones": resumen[total],
 		}
 	else:
 		valores = {

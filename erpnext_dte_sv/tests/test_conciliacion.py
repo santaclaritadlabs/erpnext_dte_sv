@@ -231,10 +231,21 @@ class TestConciliacionDeCompras(Conciliada, PruebaNoInscritos):
 		self.assertEqual(documento, pi.name)
 		self.assertEqual(self.reporte()[1][0]["tipo_dte"], "Comprobante de retención electrónico")
 		self.assertEqual(self.cifras()["DTE esperados"], 2)
-		# Si el segundo no existe, también se espera.
-		frappe.db.delete("DTE", {"name": retencion.name})
-		self.assertEqual(self.ver(), [("Falta el DTE", pi.name, "Nunca se intentó emitir")])
-		self.assertEqual(self.cifras()["DTE esperados"], 2)
+
+	def test_de_una_compra_con_dos_dte_se_esperan_los_dos_aunque_solo_exista_uno(self):
+		"""Falta el que no está en el registro, sea el primero o el segundo."""
+		for posicion, tipo in enumerate(("Factura de sujeto excluido", "Comprobante de retención")):
+			pi = self.validar(self.compra())
+			dtes = self.dtes(pi)
+			for dte in dtes:
+				self.emitida(frappe._dict(dte=dte.name))
+			frappe.db.delete("DTE", {"name": dtes[posicion].name})
+			((_, documento, motivo),) = self.ver()
+			self.assertEqual((documento, motivo), (pi.name, "Nunca se intentó emitir"))
+			self.assertIn(tipo, self.reporte()[1][0]["tipo_dte"])
+			self.assertEqual(self.cifras()["DTE esperados"], 2)
+			frappe.db.delete("DTE", {"documento": pi.name})
+			frappe.db.set_value("Purchase Invoice", pi.name, "docstatus", 0)
 
 	def test_sin_emisor_activo_faltan_los_dos_y_la_de_otro_proveedor_no_lleva(self):
 		self.activar(0)
