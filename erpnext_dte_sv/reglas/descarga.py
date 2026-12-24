@@ -21,7 +21,10 @@ MAX_DIFERENCIAS = 1000  # las que lista el registro; la cantidad las cuenta toda
 MEGA = 1024 * 1024
 INDICE = "indice.csv"
 CON_MARCA = "utf-8-sig"  # para que Excel lea bien las tildes
-EMITIDO, EMITIDOS = "Emitido", "emitidos"
+EMITIDO, RECIBIDO = "Emitido", "Recibido"
+AMBOS, SOLO_EMITIDOS, SOLO_RECIBIDOS = "Emitidos y recibidos", "Emitidos", "Recibidos"
+SENTIDOS = {AMBOS: (EMITIDO, RECIBIDO), SOLO_EMITIDOS: (EMITIDO,), SOLO_RECIBIDOS: (RECIBIDO,)}
+EMITIDOS, RECIBIDOS, SIN_DTE = "emitidos", "recibidos", "recibidos-sin-dte"  # las carpetas del ZIP
 # Por qué un archivo no está en el ZIP o no pasó la prueba.
 FALTA, NO_COINCIDE = "No está", "No coincide con la bitácora"
 COLUMNAS = {
@@ -32,9 +35,11 @@ COLUMNAS = {
 	"fecha": "Fecha",
 	"persona": "Cliente o proveedor",
 	"total": "Total",
+	"moneda": "Moneda",
 	"estado": "Estado",
 	"archivo": "Archivo",
 	"sha256": "SHA-256",
+	"registro": "Registro en ERPNext",
 }
 SIN_ESPACIO_LIBRE = "El servidor se quedó sin espacio al preparar los archivos."
 CORTADA = "El trabajo se cortó antes de terminar."
@@ -64,9 +69,9 @@ def nombres_de_los_zip(desde, hasta, documentos):
 	return [f"{base}.zip"] if cuantos == 1 else [f"{base}-{n}.zip" for n in range(1, cuantos + 1)]
 
 
-def ruta(fecha, archivo):
+def ruta(carpeta, fecha, archivo):
 	"""Dónde va dentro del ZIP: emitidos/2027/01/<archivo>."""
-	return f"{EMITIDOS}/{fecha:%Y}/{fecha:%m}/{archivo}"
+	return f"{carpeta}/{fecha:%Y}/{fecha:%m}/{archivo}"
 
 
 # --- El índice ---
@@ -107,29 +112,32 @@ def documentos(contenido):
 	"""[{columna: texto}] del índice, una por documento: la de su primer archivo."""
 	lineas = csv.DictReader(io.StringIO(contenido.decode(CON_MARCA)), list(COLUMNAS))
 	next(lineas)  # los encabezados
-	por_codigo = {}
+	por_registro = {}
 	for fila in lineas:
-		por_codigo.setdefault(fila["codigo"], fila)
-	return list(por_codigo.values())
+		por_registro.setdefault(fila["registro"], fila)
+	return list(por_registro.values())
 
 
-def buscar(filas, texto, tipo_elegido):
-	"""Las que tienen ese texto en cualquier columna y son de ese tipo. Vacío no filtra."""
+def buscar(filas, texto, tipo_elegido, sentido):
+	"""Las que tienen ese texto en cualquier columna y son de ese tipo y de ese sentido. Vacío no filtra."""
 	texto = (texto or "").strip().lower()
 	return [
 		f
 		for f in filas
 		if (not tipo_elegido or f["tipo"] == tipo_elegido)
+		and (not sentido or f["sentido"] == sentido)
 		and (not texto or any(texto in valor.lower() for valor in f.values()))
 	]
 
 
 def resumen(filas):
-	"""[(tipo, emitidos)] de las filas del índice, cada documento una vez: los DTE por su código y después los eventos."""
+	"""[(tipo, emitidos, recibidos)] de las filas del índice, cada documento una vez: los DTE por su código y después los demás."""
 	por_tipo = {}
 	for fila in filas:
-		por_tipo.setdefault(fila["tipo"], set()).add(fila["codigo"])
-	return [(t, len(codigos)) for t, codigos in sorted(por_tipo.items())]
+		por_tipo.setdefault(fila["tipo"], {EMITIDO: set(), RECIBIDO: set()})[fila["sentido"]].add(
+			fila["registro"]
+		)
+	return [(t, len(de[EMITIDO]), len(de[RECIBIDO])) for t, de in sorted(por_tipo.items())]
 
 
 # --- El resultado ---

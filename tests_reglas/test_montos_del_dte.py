@@ -206,7 +206,8 @@ def test_grupos_que_no_se_suman_o_no_llevan_total():
 		[
 			movimiento("01", con_mandante=True, valores=con(gravado=100, iva=13)),
 			movimiento("08", con_mandante=True, valores=con(otro=100, iva=13)),
-			movimiento(None, valores=con(otro=200, iva=26)),
+			movimiento(None, valores=con(otro=200, iva=26)) | {"linea": montos.SIN_CLE},
+			movimiento(None, 2, valores=con(otro=100, iva=13)) | {"linea": montos.CLE_RECIBIDO},
 			movimiento("07", 2, valores=con(otro=1200, iva_retenido=12)),
 			movimiento("05", valores=con(otro=200, iva_retenido=2)),
 			movimiento("04", 8, valores=con(otro=3100)),
@@ -221,7 +222,9 @@ def test_grupos_que_no_se_suman_o_no_llevan_total():
 		("Facturas", 1, 100, 13, 113),
 		("Comprobantes de liquidación", 1, 100, 13, 113),
 		("Ventas en consignación liquidadas", None, None, None, None),
-		("Facturas que liquidó el consignatario", 1, 200, 26, 226),
+		("Comprobantes de liquidación recibidos", 2, 100, 13, 113),
+		("Facturas liquidadas, falta su CLE", 1, 200, 26, 226),
+		("Total", None, 300, 39, 339),
 		("Otros documentos", None, None, None, None),
 		("Notas de remisión", 8, 3100, None, None),
 	]

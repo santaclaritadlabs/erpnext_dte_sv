@@ -8,6 +8,7 @@
   "clase",
   "empresa",
   "ambiente",
+  "incluye",
   "columna",
   "estado",
   "cantidad",
@@ -59,6 +60,15 @@
    "label": "Ambiente",
    "read_only": 1,
    "options": "Pruebas\nProducción"
+  },
+  {
+   "fieldname": "incluye",
+   "fieldtype": "Select",
+   "label": "Emitidos o recibidos",
+   "read_only": 1,
+   "options": "Emitidos y recibidos\nEmitidos\nRecibidos",
+   "default": "Emitidos y recibidos",
+   "depends_on": "eval:doc.clase !== 'Prueba del respaldo'"
   },
   {
    "fieldname": "columna",
@@ -173,7 +183,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 16:00:00.000000",
+ "modified": "2026-12-24 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Descarga DTE",

@@ -11,12 +11,13 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_to_date, get_first_day, now_datetime
 
-from erpnext_dte_sv import archivos, conservacion, descarga, emision, panel
+from erpnext_dte_sv import archivos, conservacion, datos, descarga, emision, panel, recibidos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import descarga as reglas
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, administrador_dte, como, s3
 from erpnext_dte_sv.tests.utils_caja import usuario
+from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, dte
 
 DT = "Descarga DTE"
 
@@ -37,10 +38,28 @@ class CasoDeDescarga(PruebaFactura):
 			frappe.db.commit()
 		return si.dte
 
-	def pedir(self):
+	def recibido(self):
+		"""Un DTE de proveedor de este mes."""
+		json_ = dte(ident={"fecEmi": self.mes}, receptor={"nit": datos.nit(EMPRESA)})
+		r = recibidos.recibir(EMPRESA, "compra.json", json.dumps(json_).encode())
+		frappe.db.commit()
+		return r["documento"]
+
+	def del_exterior(self):
+		"""Una factura del exterior de este mes, sin su compra."""
+		with archivos.del_conector():
+			campos = {"clase": "Factura del exterior", "tipo": "Factura del exterior", "numero": "77"}
+			campos |= {"empresa": EMPRESA, "fecha_emision": self.mes, "total": 90, "moneda": "EUR"}
+			campos |= {"estado": "Con PDF", "emisor_nombre": "Lumen", "contraparte_tipo": "Supplier"}
+			d = frappe.get_doc({"doctype": "Documento Recibido", **campos}).insert(ignore_permissions=True)
+		archivos.guardar(d.name, f"{d.name}.pdf", PDF)
+		frappe.db.commit()
+		return d.name
+
+	def pedir(self, **kw):
 		"""Como lo hacen la pantalla y su trabajo."""
 		with como(self.administrador):
-			nombre = descarga.pedir(EMPRESA, self.mes, self.mes)
+			nombre = descarga.pedir(EMPRESA, self.mes, self.mes, **kw)
 			frappe.db.commit()
 			descarga.preparar(nombre)
 		return frappe.get_doc(DT, nombre)
@@ -157,11 +176,51 @@ class TestDescarga(CasoDeDescarga):
 		self.assertEqual({c for c, f in filas.items() if not f["archivo"]}, {sin_filas, por_emitir})
 		self.assertTrue(filas[completo]["sha256"])
 
+	def test_lo_recibido_va_en_sus_carpetas_y_se_cuenta_aparte(self):
+		emitido, recibido, exterior = self.emitida(), self.recibido(), self.del_exterior()
+		d, mes = self.pedir(), self.mes[:7].replace("-", "/")
+		self.assertEqual((d.estado, d.cantidad, d.incluye), ("Completa", 3, "Emitidos y recibidos"))
+		with zipfile.ZipFile(self.zip(d)) as z:
+			nombres = z.namelist()
+		self.assertIn(f"emitidos/{mes}/{emitido}.json", nombres)
+		self.assertIn(f"recibidos/{mes}/{CODIGO}.json", nombres)
+		self.assertIn(f"recibidos-sin-dte/{mes}/{exterior}.pdf", nombres)
+		self.assertEqual(
+			[(r.tipo, r.emitidos, r.recibidos) for r in d.resumen],
+			[
+				("01 · Factura electrónica", 1, 0),
+				("03 · Comprobante de crédito fiscal electrónico", 0, 1),
+				("Factura del exterior", 0, 1),
+			],
+		)
+		with como(self.administrador):
+			filas = {f["registro"]: f for f in descarga.detalle(d.name, sentido="Recibido")["filas"]}
+		self.assertEqual(set(filas), {recibido, exterior})
+		self.assertEqual((filas[exterior]["codigo"], filas[exterior]["moneda"]), ("", "EUR"))
+		self.assertEqual(filas[recibido]["codigo"], CODIGO)
+
+	def test_se_pide_solo_lo_recibido_o_solo_lo_emitido(self):
+		self.emitida()
+		with self.assertRaisesRegex(frappe.ValidationError, "no tiene documentos"):
+			self.pedir(incluye="Recibidos")
+		self.recibido()
+		exterior = self.del_exterior()
+		self.assertEqual([self.pedir(incluye=i).cantidad for i in ("Recibidos", "Emitidos")], [2, 1])
+		self.assertEqual([m["value"] for m in descarga.meses(EMPRESA, "Producción")], [self.mes])
+		# Lo que no es un DTE no tiene ambiente: va con cualquiera de los dos.
+		d = self.pedir(ambiente="Producción")
+		self.assertEqual([r.tipo for r in d.resumen], ["Factura del exterior"])
+		frappe.db.delete("DTE Archivo", {"parent": exterior})
+		d = self.pedir(incluye="Recibidos")
+		self.assertEqual([x.archivo for x in d.lista_de_diferencias], [f"{exterior}.pdf"])
+		with self.assertRaisesRegex(frappe.ValidationError, "Elige"):
+			self.pedir(incluye="otro")
+
 	def test_un_periodo_sin_dte_no_se_pide(self):
 		self.emitida()
 		with como(self.administrador), self.assertRaises(frappe.ValidationError) as cm:
 			descarga.pedir(EMPRESA, "2026-02-01", "2026-02-01")
-		self.assertIn("Ese período no tiene DTE", str(cm.exception))
+		self.assertIn("Ese período no tiene documentos", str(cm.exception))
 
 	def test_ni_el_zip_ni_el_indice_cambiados_se_entregan(self):
 		self.emitida()
@@ -341,6 +400,16 @@ class TestPruebaDelRespaldo(CasoDeDescarga):
 			{(x.archivo, x.motivo) for x in d.lista_de_diferencias},
 			{(f"{dte}.json", "No coincide con la bitácora"), (f"{dte}.jws", "No está")},
 		)
+
+	def test_tambien_lee_lo_recibido(self):
+		with s3():
+			recibido, exterior = self.recibido(), self.del_exterior()
+			conservacion.copiar(recibido)
+			d = self.probar()
+			self.assertEqual((d.cantidad, d.diferencias), (2, 1))
+			self.assertEqual(d.lista_de_diferencias[0].documento, exterior)
+			conservacion.copiar(exterior)
+			self.assertEqual(self.probar().estado, "Completa")
 
 	def test_un_dte_con_sello_que_perdio_sus_archivos_es_una_diferencia(self):
 		with s3():

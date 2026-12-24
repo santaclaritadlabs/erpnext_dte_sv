@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	REMISION,
 	RETENCION,
 	RETORNO,
+	SUJETO_EXCLUIDO,
 )
 from erpnext_dte_sv.reglas.cre import CODIGO_DE_GENERACION
 from erpnext_dte_sv.reglas.descarga import CON_MARCA
@@ -96,6 +97,7 @@ class Leido(NamedTuple):
 	emisor_nombre: str
 	receptores: tuple  # los dígitos con que nombra al receptor: (NIT u otro documento, NRC)
 	total: Decimal
+	liquidado: tuple  # (valor sin IVA, IVA) de lo que liquidó un consignatario; en cero en los demás
 	relacionado: str | None
 
 
@@ -147,6 +149,7 @@ def _leer(contenido):
 		emisor_nombre=documento.texto(_texto(emisor.get("nombre")), 250),
 		receptores=receptores,
 		total=_total(json_),
+		liquidado=_liquidado(json_) if tipo_dte == LIQUIDACION else (CERO, CERO),
 		relacionado=relacionado,
 	)
 
@@ -236,6 +239,13 @@ def _total(json_):
 	if valor is None:
 		valor = _seccion(json_, "cuerpoDocumento").get("liquidoApagar")
 	return _monto(valor)
+
+
+def _liquidado(json_):
+	cuerpo = json_.get("cuerpoDocumento")
+	lineas = [l for l in cuerpo if isinstance(l, dict)] if isinstance(cuerpo, list) else []
+	iva = sum(_monto(l.get("ivaItem")) for l in lineas)
+	return _monto(_seccion(json_, "resumen").get("subTotalVentas")), _monto(iva)
 
 
 def _monto(valor):
@@ -414,6 +424,11 @@ def el_de_la_compra(recibidos):
 # --- El documento del proveedor en la factura de compra ---
 
 ADJUNTAR_DTE, ADJUNTAR_PAPEL, ADJUNTAR_DEL_EXTERIOR = "dte", "papel", "exterior"
+
+
+def la_emite_la_empresa(excluido, domiciliado, tipo_dte):
+	"""Si el DTE de la compra lo emite la empresa, y no el proveedor: la factura de sujeto excluido."""
+	return bool(excluido and domiciliado) or tipo_dte == SUJETO_EXCLUIDO
 
 
 def botones(compra):

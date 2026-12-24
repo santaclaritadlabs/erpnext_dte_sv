@@ -122,7 +122,7 @@ class TestResumenDelPeriodo(PruebaCreditoFiscal):
 			self.filas(),
 			[
 				("Ventas en consignación liquidadas", None, None),
-				(montos.FACTURA_LIQUIDADA, 1, si.base_grand_total),
+				(montos.SIN_CLE, 1, si.base_grand_total),
 			],
 		)
 

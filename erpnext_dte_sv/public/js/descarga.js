@@ -7,8 +7,8 @@ erpnext_dte_sv.descarga = (() => {
 	const abrir = (nombre) => frappe.set_route("Form", "Descarga DTE", nombre);
 	const bajar = (metodo, valores) => window.open(`/api/method/${METODO}${metodo}?${$.param(valores)}`);
 
-	// campos: los que eligen mes. Solo ofrecen los meses que tienen DTE.
-	function cuadro({ titulo, accion, empresa, campos, con_ambiente, metodo }) {
+	// campos: los que eligen mes. Solo ofrecen los meses que tienen documentos. mas: otros campos.
+	function cuadro({ titulo, accion, empresa, campos, mas = [], con_ambiente, metodo }) {
 		const leer = () => {
 			const pedido = { empresa: dialogo.get_value("empresa") || empresa };
 			if (con_ambiente) pedido.ambiente = dialogo.get_value("ambiente") || emisores()[pedido.empresa];
@@ -31,7 +31,8 @@ erpnext_dte_sv.descarga = (() => {
 				{ fieldname: "ambiente", label: "Ambiente", fieldtype: "Select", options: ["Producción", "Pruebas"], default: emisores()[empresa],
 					depends_on: `eval:${Boolean(con_ambiente)} && (frappe.boot.dte_en_dos_ambientes || []).includes(doc.empresa)`, change: leer },
 				...campos.map((campo) => ({ ...campo, fieldtype: "Select", reqd: 1 })),
-				{ fieldname: "sin_dte", fieldtype: "HTML", hidden: 1, options: `<p class="text-muted">Todavía no hay DTE</p>` },
+				...mas,
+				{ fieldname: "sin_dte", fieldtype: "HTML", hidden: 1, options: `<p class="text-muted">Todavía no hay documentos</p>` },
 			],
 			primary_action_label: accion,
 			primary_action: ({ sin_dte, ...valores }) => {
@@ -64,6 +65,8 @@ erpnext_dte_sv.descarga = (() => {
 					} },
 					{ fieldname: "hasta", label: "Hasta" },
 				],
+				mas: [{ fieldname: "incluye", label: "Emitidos o recibidos", fieldtype: "Select", reqd: 1,
+					options: ["Emitidos y recibidos", "Emitidos", "Recibidos"], default: "Emitidos y recibidos" }],
 			});
 		},
 		probar: (empresa) => cuadro({ titulo: "Probar respaldo", accion: "Probar", empresa, metodo: "probar_respaldo", campos: [{ fieldname: "mes", label: "Mes" }] }),

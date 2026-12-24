@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import frappe
+from frappe import _dict
 from frappe.query_builder.functions import Max, Sum
 from frappe.utils import add_to_date, get_first_day, get_last_day, getdate, now_datetime
 from frappe.utils.background_jobs import is_job_enqueued
@@ -20,6 +21,7 @@ from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.reglas import archivo as reglas_archivo
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
 from erpnext_dte_sv.reglas import descarga as reglas
+from erpnext_dte_sv.reglas import recibidos as reglas_recibidos
 
 DT = reglas.DOCTYPE
 ARCHIVO = "DTE Archivo"
@@ -37,6 +39,19 @@ DEL_DTE = (
 	"estado",
 	"sello",
 )
+DEL_RECIBIDO = (
+	"name",
+	"clase",
+	"tipo",
+	"numero",
+	"codigo",
+	"fecha_emision",
+	"emisor_nombre",
+	"total",
+	"moneda",
+	"estado",
+)
+DOCTYPE_DE = {reglas.EMITIDO: archivos.DT, reglas.RECIBIDO: archivos.RECIBIDO}
 
 
 # --- Pedir ---
@@ -44,34 +59,45 @@ DEL_DTE = (
 
 @frappe.whitelist()
 def meses(empresa, ambiente=None):
-	"""[{value, label}] de los meses con DTE, del más nuevo al más antiguo: lo que ofrecen los dos cuadros."""
+	"""[{value, label}] de los meses con DTE o documentos recibidos, del más nuevo al más antiguo: lo que ofrecen los dos cuadros."""
 	panel.revisar_acceso(empresa)
-	d = frappe.qb.DocType(archivos.DT)
 	ambiente = ambiente or frappe.db.get_value(panel.EMISOR, empresa, "ambiente")
-	fechas = (
-		frappe.qb.from_(d)
-		.select(d.fecha_emision)
-		.distinct()
-		.where((d.empresa == empresa) & (d.ambiente == ambiente))
-		.run(pluck=True)
-	)
+	fechas = set()
+	for doctype in DOCTYPE_DE.values():
+		d = frappe.qb.DocType(doctype)
+		consulta = frappe.qb.from_(d).select(d.fecha_emision).distinct()
+		fechas.update(consulta.where(_de_la_empresa(d, empresa, ambiente)).run(pluck=True))
 	primeros = sorted({get_first_day(f) for f in fechas if f}, reverse=True)
 	return [{"value": str(m), "label": reglas.periodo(m, m)} for m in primeros]
 
 
+def _de_la_empresa(t, empresa, ambiente):
+	"""La condición sobre un DTE o un documento recibido. Lo que no es un DTE no tiene ambiente y vale en los dos."""
+	del_ambiente = t.ambiente == ambiente
+	if t.get_table_name() == f"tab{archivos.RECIBIDO}":
+		del_ambiente |= t.ambiente.isnull() | (t.ambiente == "")
+	return (t.empresa == empresa) & del_ambiente
+
+
+def _del_periodo(t, p):
+	return _de_la_empresa(t, p.empresa, p.ambiente) & t.fecha_emision.between(p.desde, p.hasta)
+
+
 @frappe.whitelist(methods=["POST"])
-def pedir(empresa, desde, hasta, ambiente=None):
+def pedir(empresa, desde, hasta, ambiente=None, incluye=reglas.AMBOS):
 	"""Pide los archivos de esos meses completos. Devuelve el registro donde queda el resultado."""
-	p = _meses_completos(empresa, desde, hasta, ambiente)
-	datos.error(reglas.error_de_espacio(_cuanto_ocupan(p), _libres()))
-	return _crear(reglas.ARCHIVOS_DEL_MES, p, "preparar")
+	if incluye not in reglas.SENTIDOS:
+		frappe.throw("Elige emitidos, recibidos o los dos.")
+	p = _meses_completos(empresa, desde, hasta, ambiente, incluye)
+	datos.error(reglas.error_de_espacio(_cuanto_ocupan(p, incluye), _libres()))
+	return _crear(reglas.ARCHIVOS_DEL_MES, p, incluye, "preparar")
 
 
 @frappe.whitelist(methods=["POST"])
 def repetir(nombre):
 	"""«Preparar otra vez»: una descarga nueva del mismo período."""
 	d = _leer(nombre)
-	return pedir(d.empresa, d.desde, d.hasta, d.ambiente)
+	return pedir(d.empresa, d.desde, d.hasta, d.ambiente, d.incluye)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -80,10 +106,10 @@ def probar_respaldo(empresa, mes):
 	p = _meses_completos(empresa, mes, mes)
 	if frappe.db.get_value(panel.EMISOR, empresa, "copia_externa") != reglas_archivo.S3:
 		frappe.throw("La empresa no tiene copia externa.")
-	return _crear(reglas.PRUEBA_DEL_RESPALDO, p, "probar")
+	return _crear(reglas.PRUEBA_DEL_RESPALDO, p, reglas.AMBOS, "probar")
 
 
-def _meses_completos(empresa, desde, hasta, ambiente=None):
+def _meses_completos(empresa, desde, hasta, ambiente=None, incluye=reglas.AMBOS):
 	p = Periodo(
 		{
 			"empresa": empresa,
@@ -92,12 +118,17 @@ def _meses_completos(empresa, desde, hasta, ambiente=None):
 			"ambiente": ambiente,
 		}
 	)
-	if not frappe.db.exists(archivos.DT, _meses_del_registro(p)):
-		frappe.throw("Ese período no tiene DTE.")
+	if not any(_hay(DOCTYPE_DE[sentido], p) for sentido in reglas.SENTIDOS[incluye]):
+		frappe.throw("Ese período no tiene documentos.")
 	return p
 
 
-def _crear(clase, p, metodo):
+def _hay(doctype, p):
+	t = frappe.qb.DocType(doctype)
+	return bool(frappe.qb.from_(t).select(t.name).where(_del_periodo(t, p)).limit(1).run())
+
+
+def _crear(clase, p, incluye, metodo):
 	"""El registro, y su trabajo en segundo plano. Si ese período ya se está preparando, el que está en proceso."""
 	campos = {
 		"clase": clase,
@@ -105,6 +136,7 @@ def _crear(clase, p, metodo):
 		"ambiente": p.ambiente,
 		"desde": p.desde,
 		"hasta": p.hasta,
+		"incluye": incluye,
 		"estado": reglas.EN_PROCESO,
 	}
 	if en_proceso := frappe.db.get_value(DT, campos):
@@ -128,18 +160,22 @@ def _trabajo_de(nombre):
 	return f"dte-descarga-{nombre}"
 
 
-def _cuanto_ocupan(p):
+def _cuanto_ocupan(p, incluye):
 	"""Los bytes de los archivos del período. Comprimidos ocupan menos."""
-	d, f = frappe.qb.DocType(archivos.DT), frappe.qb.DocType("File")
-	uno = (
-		frappe.qb.from_(d)
-		.join(f)
-		.on((f.attached_to_doctype == archivos.DT) & (f.attached_to_name == d.name))
-		.select(Max(f.file_size).as_("bytes"))
-		.where(p.de(d))
-		.groupby(d.name, f.file_url)
-	)
-	return int(frappe.qb.from_(uno).select(Sum(uno.bytes)).run()[0][0] or 0)
+	total = 0
+	for sentido in reglas.SENTIDOS[incluye]:
+		doctype = DOCTYPE_DE[sentido]
+		d, f = frappe.qb.DocType(doctype), frappe.qb.DocType("File")
+		uno = (
+			frappe.qb.from_(d)
+			.join(f)
+			.on((f.attached_to_doctype == doctype) & (f.attached_to_name == d.name))
+			.select(Max(f.file_size).as_("bytes"))
+			.where(_del_periodo(d, p))
+			.groupby(d.name, f.file_url)
+		)
+		total += int(frappe.qb.from_(uno).select(Sum(uno.bytes)).run()[0][0] or 0)
+	return total
 
 
 def _libres():
@@ -190,15 +226,15 @@ def preparar(nombre):
 	with _trabajo(nombre, _por_que) as d:
 		if not d:
 			return
-		dtes = _dtes(d)
+		documentos = _documentos(d)
 		carpeta = _carpeta(d.name)
 		carpeta.mkdir(parents=True, exist_ok=True)
-		rutas = [carpeta / z for z in reglas.nombres_de_los_zip(d.desde, d.hasta, len(dtes))]
+		rutas = [carpeta / z for z in reglas.nombres_de_los_zip(d.desde, d.hasta, len(documentos))]
 		filas, diferencias = [], []
 		for n, ruta in enumerate(rutas):
-			parte = dtes[n * reglas.DOCUMENTOS_POR_ZIP : (n + 1) * reglas.DOCUMENTOS_POR_ZIP]
+			parte = documentos[n * reglas.DOCUMENTOS_POR_ZIP : (n + 1) * reglas.DOCUMENTOS_POR_ZIP]
 			_llenar(ruta, parte, filas, diferencias)
-			d.db_set("cantidad", len({f["codigo"] for f in filas}))
+			d.db_set("cantidad", len({f["registro"] for f in filas}))
 			frappe.db.commit()
 		indice = reglas.indice(filas)
 		for ruta in rutas:
@@ -208,21 +244,61 @@ def preparar(nombre):
 		frappe.db.commit()
 
 
-def _dtes(d):
-	p = _meses_del_registro(d)
-	return frappe.get_all(archivos.DT, filters=p, fields=DEL_DTE, order_by="fecha_emision asc, name asc")
+def _documentos(d):
+	"""Los DTE del período y después los documentos recibidos, todos con los campos que usan el ZIP y su índice. base: con qué empieza
+	el nombre de sus archivos; principal: el que no puede faltar, o None."""
+	de = {reglas.EMITIDO: (DEL_DTE, _emitido), reglas.RECIBIDO: (DEL_RECIBIDO, _recibido)}
+	return [
+		_dict(fila, sentido=sentido)
+		for sentido in reglas.SENTIDOS[d.incluye]
+		for fila in map(de[sentido][1], _leidos(DOCTYPE_DE[sentido], de[sentido][0], d))
+	]
 
 
-def _meses_del_registro(d):
+def _leidos(doctype, campos, p):
+	t = frappe.qb.DocType(doctype)
+	consulta = frappe.qb.from_(t).select(*(t[c] for c in campos)).where(_del_periodo(t, p))
+	return consulta.orderby(t.fecha_emision, t.name).run(as_dict=True)
+
+
+def _emitido(d):
+	principal = reglas.archivo_principal(d.name, evento_de_contingencia=d.clase == registro.EVENTO)
 	return {
-		"empresa": d.empresa,
-		"ambiente": d.ambiente,
-		"fecha_emision": ["between", [d.desde, d.hasta]],
+		"registro": d.name,
+		"base": d.name,
+		"carpeta": reglas.EMITIDOS,
+		"principal": principal if d.sello else None,
+		"tipo": reglas.tipo(d.clase, d.tipo_dte),
+		"numero_control": d.numero_control,
+		"codigo": d.name,
+		"fecha": d.fecha_emision,
+		"persona": d.receptor,
+		"total": d.total_pagar,
+		"moneda": "USD",
+		"estado": d.estado,
+	}
+
+
+def _recibido(r):
+	es_dte = r.clase not in reglas_recibidos.SIN_DTE
+	return {
+		"registro": r.name,
+		"base": r.codigo or r.name,
+		"carpeta": reglas.RECIBIDOS if es_dte else reglas.SIN_DTE,
+		"principal": f"{r.codigo}.json" if es_dte else f"{r.name}.pdf",
+		"tipo": r.tipo,
+		"numero_control": r.numero,
+		"codigo": r.codigo,
+		"fecha": r.fecha_emision,
+		"persona": r.emisor_nombre,
+		"total": r.total,
+		"moneda": r.moneda,
+		"estado": r.estado,
 	}
 
 
 def _archivos_de(nombres):
-	"""{registro: {archivo: su fila}} de esos DTE y constancias."""
+	"""{registro: {archivo: su fila}} de esos DTE, documentos recibidos y constancias."""
 	por_registro = defaultdict(dict)
 	for f in frappe.get_all(
 		ARCHIVO,
@@ -233,21 +309,21 @@ def _archivos_de(nombres):
 	return por_registro
 
 
-def _llenar(ruta, dtes, filas, diferencias):
-	"""Escribe un ZIP con los archivos de esos DTE que coinciden con la bitácora y agrega sus líneas a filas; los demás, a diferencias.
-	Un DTE del que no va ningún archivo lleva también su línea, para que el índice los tenga todos."""
-	guardados = _archivos_de([d.name for d in dtes])
+def _llenar(ruta, documentos, filas, diferencias):
+	"""Escribe un ZIP con los archivos de esos documentos que coinciden con la bitácora y agrega sus líneas a filas; los demás, a
+	diferencias. Uno del que no va ningún archivo lleva también su línea, para que el índice los tenga todos."""
+	guardados = _archivos_de([d.registro for d in documentos])
 	with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
-		for d in dtes:
-			diferencias.extend(_el_que_falta(d, guardados[d.name]))
+		for d in documentos:
+			diferencias.extend(_el_que_falta(d, guardados[d.registro]))
 			antes = len(filas)
-			for nombre in reglas.en_orden(d.name, guardados[d.name]):
-				f = guardados[d.name][nombre]
+			for nombre in reglas.en_orden(d.base, guardados[d.registro]):
+				f = guardados[d.registro][nombre]
 				contenido = _en_el_servidor(f.archivo)
 				if motivo := _que_tiene(f, contenido):
-					diferencias.append({"documento": d.name, "archivo": nombre, "motivo": motivo})
+					diferencias.append({"documento": d.registro, "archivo": nombre, "motivo": motivo})
 					continue
-				destino = reglas.ruta(d.fecha_emision, nombre)
+				destino = reglas.ruta(d.carpeta, d.fecha, nombre)
 				z.writestr(destino, contenido)
 				filas.append(_linea(d, destino, archivos.sha256(contenido)))
 			if len(filas) == antes:
@@ -255,11 +331,10 @@ def _llenar(ruta, dtes, filas, diferencias):
 
 
 def _el_que_falta(d, guardados):
-	"""La diferencia de un DTE con sello que perdió el registro de su archivo, o nada."""
-	falta = reglas.archivo_principal(d.name, evento_de_contingencia=d.clase == registro.EVENTO)
-	if not d.sello or falta in guardados:
+	"""La diferencia de un documento que perdió el registro de su archivo principal, o nada."""
+	if not d.principal or d.principal in guardados:
 		return []
-	return [{"documento": d.name, "archivo": falta, "motivo": reglas.FALTA}]
+	return [{"documento": d.registro, "archivo": d.principal, "motivo": reglas.FALTA}]
 
 
 def _en_el_servidor(url):
@@ -278,16 +353,13 @@ def _que_tiene(f, contenido):
 
 
 def _linea(d, destino, h):
+	# Un Evento de Contingencia o de Invalidación no tiene número de control ni total.
+	con_total = bool(d.total or d.numero_control)
 	return {
-		"sentido": reglas.EMITIDO,
-		"tipo": reglas.tipo(d.clase, d.tipo_dte),
-		"numero_control": d.numero_control,
-		"codigo": d.name,
-		"fecha": f"{d.fecha_emision:%d/%m/%Y}",
-		"persona": d.receptor,
-		# Un Evento de Contingencia o de Invalidación no tiene número de control ni total.
-		"total": f"{d.total_pagar or 0:.2f}" if d.total_pagar or d.numero_control else "",
-		"estado": d.estado,
+		**{c: d[c] for c in ("sentido", "tipo", "numero_control", "codigo", "persona", "estado", "registro")},
+		"fecha": f"{d.fecha:%d/%m/%Y}",
+		"total": f"{d.total or 0:.2f}" if con_total else "",
+		"moneda": d.moneda if con_total else "",
 		"archivo": destino,
 		"sha256": h,
 	}
@@ -306,8 +378,8 @@ def _terminar_descarga(d, rutas, indice, filas, diferencias):
 				"se_borra_el": se_borra_el,
 			},
 		)
-	for tipo, emitidos in reglas.resumen(filas):
-		d.append("resumen", {"tipo": tipo, "emitidos": emitidos})
+	for tipo, emitidos, recibidos in reglas.resumen(filas):
+		d.append("resumen", {"tipo": tipo, "emitidos": emitidos, "recibidos": recibidos})
 	d.con_zip, d.indice = 1, _guardar_indice(d, indice)
 	hashes[reglas.INDICE] = archivos.sha256(indice)
 	_terminar(d, bitacora_reglas.DESCARGA_DE_UN_PERIODO, diferencias, hashes)
@@ -378,13 +450,11 @@ def probar(nombre):
 			return
 		s3, bucket = conservacion.cliente(d.empresa)
 		nit, diferencias, cuantos = datos.nit(d.empresa), [], 0
-		dtes = _dtes(d)
-		constancias = frappe.get_all(
-			archivos.CONSTANCIA, filters=_meses_del_registro(d), pluck="name", order_by="name"
-		)
-		por_registro = _archivos_de([*(x.name for x in dtes), *constancias])
-		for dte in dtes:
-			diferencias.extend(_el_que_falta(dte, por_registro.get(dte.name, {})))
+		documentos = _documentos(d)
+		constancias = [c.name for c in _leidos(archivos.CONSTANCIA, ("name",), d)]
+		por_registro = _archivos_de([*(x.registro for x in documentos), *constancias])
+		for x in documentos:
+			diferencias.extend(_el_que_falta(x, por_registro.get(x.registro, {})))
 		for nombre_, guardados in por_registro.items():
 			for archivo, f in guardados.items():
 				clave = f.clave or conservacion.clave_de(nit, nombre_, archivo)
@@ -413,15 +483,18 @@ def _disponible(z):
 
 
 @frappe.whitelist()
-def detalle(nombre, buscar=None, tipo=None, pagina=0):
+def detalle(nombre, buscar=None, tipo=None, sentido=None, pagina=0):
 	"""Lo que muestra una descarga: sus ZIP, cuántos documentos hay de cada tipo y una página de la lista, leída del índice."""
 	d = _leer(nombre)
-	filas = reglas.buscar(reglas.documentos(_indice(d)), buscar, tipo) if d.indice else []
+	filas = reglas.buscar(reglas.documentos(_indice(d)), buscar, tipo, sentido) if d.indice else []
 	inicio = int(pagina) * POR_PAGINA
 	return {
 		"zips": [{**z.as_dict(), "disponible": _disponible(z)} for z in d.zips],
 		"repetir": d.estado != reglas.EN_PROCESO and not any(_disponible(z) for z in d.zips),
-		"resumen": [{"tipo": r.tipo, "emitidos": r.emitidos} for r in d.resumen],
+		"resumen": [
+			{"tipo": r.tipo, **{s: r.get(f"{s.lower()}s") for s in reglas.SENTIDOS[d.incluye]}}
+			for r in d.resumen
+		],
 		"total": len(filas),
 		"filas": filas[inicio : inicio + POR_PAGINA],
 		"por_pagina": POR_PAGINA,
@@ -519,7 +592,7 @@ def limpiar():
 
 
 def pedida(p):
-	"""Cuándo se pidió la última descarga con ese período que terminó o va en camino, o None."""
+	"""Cuándo se pidió la última descarga completa de ese período que terminó o va en camino, o None."""
 	creada = frappe.db.get_value(
 		DT,
 		{
@@ -528,6 +601,7 @@ def pedida(p):
 			"ambiente": p.ambiente,
 			"desde": ["<=", p.desde],
 			"hasta": [">=", p.hasta],
+			"incluye": reglas.AMBOS,
 			"estado": ["!=", reglas.INTERRUMPIDA],
 		},
 		"creation",

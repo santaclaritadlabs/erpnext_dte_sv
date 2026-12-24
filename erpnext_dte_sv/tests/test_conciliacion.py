@@ -166,11 +166,12 @@ class TestConciliacion(Conciliada, PruebaCreditoFiscal):
 			si = self.validada()
 			frappe.db.delete("DTE", {"name": si.dte})
 			frappe.db.set_value(SI, si.name, campos)
-		self.assertEqual(self.ver(), [])
+		falta_el_cle = ("Falta el CLE", si.name, "Venta en consignación sin su comprobante de liquidación")
+		self.assertEqual(self.ver(), [falta_el_cle])
 		self.assertEqual(self.cifras()["Saldos iniciales, sin DTE"], 1)
 		self.assertEqual(self.cifras()["DTE esperados"], 0)
 		self.assertEqual(
-			sorted(motivo for _, _, motivo in self.ver(sin_dte=1)),
+			sorted(motivo for situacion, _, motivo in self.ver(sin_dte=1) if situacion == "No lleva DTE"),
 			["Resumen del cierre de caja", "Saldo inicial", "Venta en consignación ya liquidada"],
 		)
 
@@ -253,8 +254,10 @@ class TestConciliacionDeCompras(Conciliada, PruebaNoInscritos):
 		self.assertEqual([d for _, d, _ in self.ver()], [pi.name, pi.name])
 		self.proveedor.reload()
 		self.proveedor.update({"dte_sujeto_excluido": 0}).save()
-		self.assertEqual(self.ver(), [])
-		self.assertEqual(self.ver(sin_dte=1), [("No lleva DTE", pi.name, "El documento es del proveedor")])
+		falta = ("Sin documento", pi.name, "El proveedor no lo ha entregado")
+		self.assertEqual(self.ver(), [falta])
+		no_lleva = ("No lleva DTE", pi.name, "El documento es del proveedor")
+		self.assertEqual(self.ver(sin_dte=1), [falta, no_lleva])
 
 
 class TestConciliacionDeEntregas(Conciliada, PruebaRemision):
