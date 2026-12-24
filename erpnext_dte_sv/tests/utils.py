@@ -1182,5 +1182,7 @@ def s3():
 				"bitacora_externa": None,
 			},
 		)
-		with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
+		with patch.object(
+			conservacion, "cliente", lambda empresa, typed=None, espera=None: (cliente, "dte-prueba")
+		):
 			yield cliente

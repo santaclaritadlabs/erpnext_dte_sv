@@ -26,6 +26,12 @@ def asuntos(empresa):
 	juntos = [
 		*(reglas.del_dte(d, ahora) for d in dtes),
 		reglas.del_emisor(empresa, dtes),
+		*(
+			reglas.de_la_numeracion(serie)
+			for serie in frappe.get_all(
+				reglas.CORRELATIVO, {"empresa": empresa, "detenida": 1}, pluck="name", order_by="name"
+			)
+		),
 		*_contingencias(empresa, ambiente, ahora),
 		*_invalidaciones(empresa, ambiente),
 		*_entregas(empresa),

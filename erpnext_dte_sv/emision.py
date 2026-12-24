@@ -8,19 +8,18 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
-	__version__,
 	archivos,
 	asuetos,
 	bitacora,
 	conexion,
 	contingencia,
 	datos,
+	numeracion,
 	relacionados,
 	transmision,
 	turnos,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
-from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
 from erpnext_dte_sv.emision_validar import avisar_cambio_de_mes, crear, desde_copia, identificacion_de_muestra
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -35,6 +34,7 @@ from erpnext_dte_sv.registro import (
 	VIGENTE_ORIGINAL,
 	admite_contingencia,
 	de_documento,
+	del_documento_firmado,
 	destinatarios_con_quien_valido,
 	dia_de_validacion,
 	encolar_emision,
@@ -42,7 +42,7 @@ from erpnext_dte_sv.registro import (
 	escribir,
 	hora,
 )
-from erpnext_dte_sv.reglas import cle, correccion, factura, montos, notas, tipos
+from erpnext_dte_sv.reglas import cle, correccion, factura, notas, tipos
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
@@ -52,9 +52,8 @@ from erpnext_dte_sv.reglas.configuracion import (
 	LIQUIDACION,
 	SIN_NUMERO_DE_CONTROL,
 	en_corto,
-	titulo,
 )
-from erpnext_dte_sv.reglas.correlativo import numero_de_control
+from erpnext_dte_sv.reglas.correlativo import NUM_01, SITUACION_DETENIDA, numero_de_control
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
 
@@ -125,6 +124,7 @@ SITUACIONES = {
 	"DTE-LLAVE-03": "En espera: la llave externa que protege las credenciales no está disponible.",
 	notas.ESPERA_ORIGINAL: f"{notas.ESPERA_ORIGINAL}. Saldrá solo.",
 	**{espera: f"{espera}. Saldrá sola." for espera in rr.ESPERAS.values()},
+	NUM_01: SITUACION_DETENIDA,
 	rc.SIN_CONTINGENCIA: f"{rc.SIN_CONTINGENCIA}. Saldrá solo cuando el MH vuelva.",
 }
 
@@ -292,17 +292,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	if envios:  # corrección: el firmado rechazado se conserva con otro nombre
 		archivos.renombrar_anterior(nombre, jws, "rechazado")
 	h = archivos.guardar(nombre, jws, firmado.encode())
-	# El retorno lleva el receptor de la factura, que puede no tener nombre: queda el del cliente.
-	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
-	comunes = dict(
-		numero_control=numero,
-		total_pagar=rd.total(documento["resumen"]),
-		**montos.del_documento(documento),
-		receptor=receptor,
-		version_conector=__version__,
-		motivo_espera=None,
-		titulo=titulo(dte.tipo_dte, numero, receptor),
-	)
+	comunes = del_documento_firmado(dte, numero, documento)
 	bitacora.anotar(
 		"Firma",
 		dte.empresa,
@@ -430,7 +420,10 @@ def _armar(nombre, dte, cont):
 	numero = dte.numero_control
 	con_numero = dte.tipo_dte not in SIN_NUMERO_DE_CONTROL
 	if con_numero and not numero:
-		n = siguiente_numero(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
+		try:
+			n = numeracion.asignar(dte)
+		except frappe.ValidationError as e:
+			raise _Espera(str(e), _codigo(e))
 		est = frappe.db.get_value("Establecimiento DTE", dte.establecimiento, "codigo_mh")
 		pdv = frappe.db.get_value("Punto de Venta DTE", dte.punto_de_venta, "codigo_mh")
 		numero = numero_de_control(dte.tipo_dte, est, pdv, n)
