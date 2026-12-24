@@ -18,7 +18,7 @@ async function dte_renta_del_cobro(frm) {
 	const r = frm.doc.party_type === "Customer" && frm.doc.party && frm.doc.company
 		? await frappe.xcall("erpnext_dte_sv.renta_cobro.del_cobro", { doc: frm.doc })
 		: { aplica: false };
-	frm.doc.__dte_renta_de_clientes = r.aplica;
+	dte_marcar(frm, "__dte_renta_de_clientes", r.aplica);
 	["dte_seccion_renta_clientes", "dte_renta_de_clientes"].forEach((c) => frm.refresh_field(c));
 	// Validado el pago, solo se completa la constancia.
 	const tabla = frm.fields_dict.dte_renta_de_clientes.grid;
