@@ -81,6 +81,8 @@ erDiagram
     link establecimiento "vacío si es centralizado"
     int ejercicio "año fiscal"
     int ultimo_numero "1 a 999999999999999"
+    check detenida "quedó atrás de lo ya emitido"
+    int reanudada_desde "último número al reanudar"
   }
   "DTE" {
     data codigo_generacion PK "UUID, se asigna al crear"
@@ -172,7 +174,7 @@ erDiagram
 <tr><td>Tipo de DTE del emisor</td><td>Tabla dentro del Emisor DTE: qué tipos de DTE emite, una fila por tipo. De qué documento de ERPNext sale cada uno lo fija el conector (RF-175).</td><td>El técnico (System Manager), al instalar.</td></tr>
 <tr><td>Establecimiento DTE</td><td>Casa matriz, sucursal, bodega o patio: código asignado por el MH (M, S, B o P y tres números), código interno opcional, tipo de establecimiento, dirección, responsable (nombre, tipo y número de documento), que el Evento de Contingencia exige, y encargados de tienda (usuarios), que reciben el aviso de una venta de caja cerrada que el MH no acepta.</td><td>El técnico o un administrador DTE, con los códigos que el MH le comunicó a la empresa.</td></tr>
 <tr><td>Punto de venta DTE</td><td>Registro propio, ligado a su establecimiento: código asignado por el MH (P y tres números), código interno opcional, si existe el perfil de punto de venta de ERPNext que le corresponde, los usuarios que facturan ahí por defecto, los tipos de DTE que emite si son menos que los del emisor, el tamaño de la representación gráfica de sus facturas («Impresión del DTE»: carta o ticket de 80 mm) y sus «Ajustes de impresión» (márgenes, ancho del ticket, letra, QR, espacio para el corte), que solo edita el System Manager. El DTE guarda una copia de los dos al crearse.</td><td>El técnico o un administrador DTE.</td></tr>
-<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007).</td><td>Lo crea y lo avanza el conector. Excepción: el técnico (System Manager) lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
+<tr><td>Correlativo DTE</td><td>El último número consecutivo usado, para formar el número de control <code>DTE-01-M001P001-000000000000001</code>. Todos los tipos de DTE comparten la misma serie. Hay uno por ejercicio fiscal: uno para toda la empresa si el correlativo es centralizado, o uno por establecimiento, según la configuración del emisor; nunca por tipo de documento ni por punto de venta (NCT 7.1.2). Con el primer DTE de cada ejercicio empieza otro registro en 1 (RF-003). Se incrementa dentro de una transacción con bloqueo, de modo que dos DTE nunca reciben el mismo número (RNF-007). Si un respaldo restaurado lo deja atrás, se detiene hasta que el técnico lo reanude (<a href="../specs/app-y-configuracion.html#numeracion-atrasada">Numeración atrasada</a>).</td><td>Lo crea y lo avanza el conector. Excepción: el técnico (System Manager) lo crea a mano para fijar el punto de partida si ya emitía con otro sistema, antes del primer uso.</td></tr>
 </tbody>
 </table>
 

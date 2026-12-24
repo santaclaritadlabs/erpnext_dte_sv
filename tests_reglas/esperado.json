@@ -21,7 +21,7 @@
    3.9494
   ],
   "errores": {
-   "AccessDenied": "La credencial no tiene permiso para escribir o leer en el contenedor. Revise sus permisos en el proveedor.",
+   "AccessDenied": "La credencial no tiene permiso para escribir, leer o listar en el contenedor. Revise sus permisos en el proveedor.",
    "InvalidAccessKeyId": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial en esta sección y pulse «Probar archivo».",
    "NoSuchBucket": "No existe el contenedor «b1» en el servicio. Revise el nombre del contenedor.",
    "Otro": "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle.",

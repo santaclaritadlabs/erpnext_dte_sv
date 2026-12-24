@@ -1,0 +1,10 @@
+<p>Numeración reanudada después del número {{ ultimo }}.</p>
+{% if faltan %}
+<p>DTE emitidos que no están en ERPNext:</p>
+<table class="table table-bordered">
+<tr><th>Número de control</th><th>Fecha</th><th>Receptor</th><th>Total</th><th>Sello del MH</th><th>Código de generación</th></tr>
+{% for f in faltan %}
+<tr><td>{{ (f.numero_control or f.numero) | e }}</td><td>{{ frappe.format(f.fecha, "Date") if f.fecha else "" }}</td><td>{{ (f.receptor or "") | e }}</td><td>{{ frappe.utils.fmt_money(f.total, currency="USD") if f.total is defined else "" }}</td><td>{{ "Sí" if f.sellado else "No" }}</td><td>{{ f.codigo | e }}</td></tr>
+{% endfor %}
+</table>
+{% endif %}

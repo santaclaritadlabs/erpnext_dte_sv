@@ -63,3 +63,40 @@ def error_correccion(en_uso):
 	if not en_uso:
 		return None
 	return "Este correlativo ya asignó números: su punto de partida ya no se corrige."
+
+
+# --- Numeración atrasada, como la que deja un respaldo restaurado ---
+
+NUM_01, NUM_02 = "DTE-NUM-01", "DTE-NUM-02"
+SITUACION_DETENIDA = "En espera: la numeración está detenida. Saldrá solo cuando un técnico la reanude."
+
+
+def msg_detenida(serie):
+	return (
+		f"DTE-NUM-01: La numeración {serie} está detenida: ERPNext no tiene los últimos DTE que emitió, como pasa al "
+		"restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
+		"correlativo y pulsa «Reanudar numeración»."
+	)
+
+
+def msg_sin_comparar(empresa, motivo):
+	return (
+		f"DTE-NUM-02: No se pudo comparar la numeración de {empresa} con su copia externa. {motivo} Los DTE siguen "
+		"saliendo, pero el conector no detecta si repite un número."
+	)
+
+
+def toca_detener(numero, reanudada_desde):
+	"""El MH rechazó ese número por repetido. Los asignados antes de reanudar ya se sabía que podían repetirse."""
+	return numero > reanudada_desde
+
+
+def consecutivo(numero_control):
+	"""«DTE-01-M001P001-000000000000012» → 12"""
+	return int(numero_control.rpartition("-")[2])
+
+
+def error_al_reanudar(ultimo, minimo):
+	if minimo <= ultimo < LIMITE:
+		return None
+	return f"El último número usado debe estar entre {minimo} y 999 999 999 999 998."

@@ -22,7 +22,7 @@ ERRORES_S3 = {
 	"en esta sección y pulse «Probar archivo».",
 	"SignatureDoesNotMatch": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la "
 	"credencial en esta sección y pulse «Probar archivo».",
-	"AccessDenied": "La credencial no tiene permiso para escribir o leer en el contenedor. Revise sus permisos en el "
+	"AccessDenied": "La credencial no tiene permiso para escribir, leer o listar en el contenedor. Revise sus permisos en el "
 	"proveedor.",
 	"NoSuchBucket": "No existe el contenedor «{bucket}» en el servicio. Revise el nombre del contenedor.",
 	"Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet.",
@@ -47,6 +47,33 @@ def ruta_recibido(nit, ambiente, fecha, nombre):
 	<NIT>/recibidos-sin-dte/."""
 	carpeta = f"{ambiente}/recibidos" if ambiente else "recibidos-sin-dte"
 	return f"{nit}/{carpeta}/{fecha:%Y}/{fecha:%m}/{nombre}"
+
+
+def ruta_numeros(nit, ambiente, ano, establecimiento):
+	"""La carpeta de los números usados de una serie. establecimiento: su código del MH, vacío si la empresa usa una sola serie."""
+	return f"{nit}/{ambiente}/numeros/{ano}/{establecimiento or 'empresa'}/"
+
+
+def nombre_del_numero(numero, mes, codigo):
+	"""Un objeto vacío por DTE: su nombre lleva el número, con ceros para que la lista salga en orden, y dónde está el DTE."""
+	return f"{numero:015d}-{mes:02d}-{codigo}"
+
+
+def leer_numero(nombre):
+	"""«000000000000012-12-<código>» → (12, 12, código)"""
+	numero, mes, codigo = nombre.split("-", 2)
+	return int(numero), int(mes), codigo
+
+
+def firmado_vigente(codigo, claves):
+	"""Las rutas de los documentos firmados de un DTE en la copia, de la más nueva a la más antigua, sin los que el MH
+	rechazó. claves: [(ruta, fecha de subida)]."""
+	firmados = [
+		(fecha, clave)
+		for clave, fecha in claves
+		if clave.endswith(".jws") and f"{codigo}-rechazado-" not in clave
+	]
+	return [clave for _, clave in sorted(firmados, reverse=True)]
 
 
 def ruta_bitacora(nit, dia, de_sitio=False):

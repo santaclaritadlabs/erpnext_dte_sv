@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.utils import cint
 
-from erpnext_dte_sv import archivos, asuetos, bitacora, conexion, datos, turnos
+from erpnext_dte_sv import archivos, asuetos, bitacora, conexion, datos, numeracion, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -133,6 +133,8 @@ def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False)
 		_rechazar_en_lote(nombre, filas, comunes)
 	else:
 		_rechazar(nombre, filas, comunes)
+	if salida == resp.RECHAZADO and resp.numero_repetido(r):
+		numeracion.detener_por_repetido(nombre)
 	bitacora.anotar(
 		"Consulta" if de_consulta else "Respuesta del MH",
 		dte.empresa,

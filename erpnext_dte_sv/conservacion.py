@@ -11,11 +11,14 @@ from frappe.utils import add_days, getdate, now_datetime
 
 from erpnext_dte_sv import archivos, bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
+from erpnext_dte_sv.reglas import correlativo
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
 EMISOR = "Emisor DTE"
 ESPERA_S3 = 30
+ESPERA_NUMERO = 5  # la consulta de la numeración: la emisión la espera
+SIN_INSISTIR = 300  # segundos sin volver a consultar un almacenamiento que no respondió
 METADATO = "sha256"
 
 
@@ -26,7 +29,7 @@ def _nombres(empresa):
 	] or [""]
 
 
-def cliente(empresa, typed=None):
+def cliente(empresa, typed=None, espera=ESPERA_S3):
 	import boto3
 	from botocore.config import Config
 
@@ -41,16 +44,21 @@ def cliente(empresa, typed=None):
 		region_name=typed.get("s3_region", em.s3_region) or None,
 		aws_access_key_id=typed.get("s3_id", em.s3_id),
 		aws_secret_access_key=secreto,
-		config=Config(connect_timeout=ESPERA_S3, read_timeout=ESPERA_S3, retries={"max_attempts": 1}),
+		config=Config(connect_timeout=espera, read_timeout=espera, retries={"max_attempts": 1}),
 	), (typed.get("s3_bucket", em.s3_bucket))
 
 
 def codigo_error(e):
-	from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
+	from botocore.exceptions import (
+		ClientError,
+		ConnectTimeoutError,
+		EndpointConnectionError,
+		ReadTimeoutError,
+	)
 
 	if isinstance(e, ClientError):
 		return e.response.get("Error", {}).get("Code") or "Error"
-	if isinstance(e, (EndpointConnectionError, ReadTimeoutError)):
+	if isinstance(e, (ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError)):
 		return "Tiempo"
 	return type(e).__name__
 
@@ -166,6 +174,8 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
 			clave = _con_numero(clave_de(nit, f.parent, f.nombre), n)
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
+		if resultado == reglas.COPIADO and f.nombre == f"{f.parent}.jws":
+			_copiar_numero(s3, bucket, nit, f.parent)
 	except Exception as e:
 		frappe.db.rollback()
 		return reglas.ERROR, clave, (codigo_error(e), str(e)[:300])
@@ -177,6 +187,86 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 			("Distinto", "El almacenamiento tiene un archivo distinto con el mismo nombre."),
 		)
 	return resultado, clave, None
+
+
+def carpeta_de_numeros(nit, ambiente, ejercicio, establecimiento):
+	"""establecimiento: el de la serie, vacío si la empresa usa una sola."""
+	codigo = establecimiento and frappe.db.get_value("Establecimiento DTE", establecimiento, "codigo_mh")
+	return reglas.ruta_numeros(nit, AMBIENTES[ambiente], ejercicio, codigo)
+
+
+def _copiar_numero(s3, bucket, nit, nombre):
+	"""Deja en la copia el número que usó el DTE: con él se nota que un respaldo restaurado quedó atrás."""
+	dte = frappe.db.get_value(
+		archivos.DT,
+		nombre,
+		["empresa", "establecimiento", "ambiente", "fecha_emision", "numero_control"],
+		as_dict=True,
+	)
+	if not dte.numero_control:  # un evento de retorno no lleva número
+		return
+	numeracion = frappe.db.get_value(EMISOR, dte.empresa, "numeracion")
+	establecimiento = correlativo.establecimiento_de_la_serie(numeracion, dte.establecimiento)
+	fecha = getdate(dte.fecha_emision)
+	carpeta = carpeta_de_numeros(nit, dte.ambiente, fecha.year, establecimiento)
+	numero = correlativo.consecutivo(dte.numero_control)
+	subir(
+		s3,
+		bucket,
+		carpeta + reglas.nombre_del_numero(numero, fecha.month, nombre),
+		b"",
+		archivos.sha256(b""),
+	)
+
+
+def hay_numeros_desde(empresa, carpeta, numero):
+	"""Si la copia externa tiene ese número de la serie o uno mayor. Un fallo del archivo nunca detiene la emisión: si no se
+	puede leer, False, y no insiste en cinco minutos."""
+	pausa = f"dte_numeracion_sin_copia:{empresa}"
+	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3 or frappe.cache.get_value(pausa):
+		return False
+	try:
+		s3, bucket = cliente(empresa, espera=ESPERA_NUMERO)
+		hallados = s3.list_objects_v2(
+			Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{numero:015d}", MaxKeys=1
+		)
+	except Exception as e:
+		frappe.cache.set_value(pausa, 1, expires_in_sec=SIN_INSISTIR)
+		codigo = codigo_error(e)
+		bucket = frappe.db.get_value(EMISOR, empresa, "s3_bucket")
+		texto = correlativo.msg_sin_comparar(empresa, f"{reglas.explicar_error(codigo, bucket)} ({codigo})")
+		if codigo == "Tiempo":  # pasa solo
+			frappe.log_error(f"[{correlativo.NUM_02}] {empresa}", texto)
+		else:
+			datos.avisar(datos.tecnicos(), f"[{correlativo.NUM_02}] {empresa}", texto, EMISOR, empresa)
+		return False
+	return bool(hallados.get("Contents"))
+
+
+def numeros_copiados(s3, bucket, carpeta, despues_de):
+	"""[(número, mes, código)] de la serie en la copia externa, desde el siguiente a ese número."""
+	paginas = s3.get_paginator("list_objects_v2").paginate(
+		Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{despues_de + 1:015d}"
+	)
+	return [
+		reglas.leer_numero(o["Key"].removeprefix(carpeta)) for p in paginas for o in p.get("Contents", [])
+	]
+
+
+def firmado_copiado(s3, bucket, carpeta, codigo):
+	"""(ruta, documento firmado, si tiene sello) del DTE en la copia externa: el que selló el MH o, sin sello, el último.
+	(None, None, False) si no está. No usa la base de datos: se llama desde varios hilos."""
+	objetos = s3.list_objects_v2(Bucket=bucket, Prefix=f"{carpeta}{codigo}").get("Contents", [])
+	claves = [(o["Key"], o["LastModified"]) for o in objetos]
+	archivo_dte = f"{carpeta}{codigo}.json"
+	sellado = None
+	if any(clave == archivo_dte for clave, _ in claves):
+		sellado = json.loads(leer_copia(s3, bucket, archivo_dte))["firmaElectronica"]
+	for clave in reglas.firmado_vigente(codigo, claves):
+		firmado = leer_copia(s3, bucket, clave).decode()
+		if sellado in (None, firmado):
+			return clave, firmado, bool(sellado)
+	return None, None, bool(sellado)
 
 
 def clave_de(nit, nombre, archivo):
@@ -404,7 +494,7 @@ def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 
 @frappe.whitelist(methods=["POST"])
 def probar_archivo(empresa, typed=None):
-	"""Escribe, lee y compara un objeto de prueba; después intenta comprobar el bloqueo de 10 años."""
+	"""Escribe, lee, compara y lista un objeto de prueba; después intenta comprobar el bloqueo de 10 años."""
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	typed = json.loads(typed) if isinstance(typed, str) else (typed or {})
 	if datos.TECNICO not in frappe.get_roles():
@@ -419,6 +509,7 @@ def probar_archivo(empresa, typed=None):
 			Bucket=bucket, Key=clave, Body=contenido, Metadata={METADATO: archivos.sha256(contenido)}
 		)
 		leido = s3.get_object(Bucket=bucket, Key=clave)["Body"].read()
+		s3.list_objects_v2(Bucket=bucket, Prefix=clave, MaxKeys=1)  # la numeración se compara con una lista
 		if leido != contenido:
 			return {"ok": False, "texto": "El objeto de prueba se leyó distinto de como se escribió."}
 	except Exception as e:
