@@ -8,8 +8,8 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from frappe.utils import add_days, add_months, add_to_date, get_datetime, getdate
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -64,7 +64,7 @@ class TestRetorno(PruebaRetorno):
 			entrega.generar_y_entregar(nota.dte)
 		self.assertEqual((nota.dte_tipo_dte, nota.grand_total), ("18", -56.5))
 		self.assertEqual((enviado["tipoDte"], enviado["version"]), ("18", 1))
-		firmado = json.loads(conservacion.contenido_firmado(enviado["documento"]))
+		firmado = json.loads(archivos.contenido_firmado(enviado["documento"]))
 		self.assertNotIn("numeroControl", firmado["identificacion"])
 		self.assertEqual(firmado["identificacion"]["codigoGeneracion"], nota.dte)
 		self.assertEqual(firmado["documentoRelacionado"][0]["codigoGeneracion"], si.dte)
@@ -73,7 +73,7 @@ class TestRetorno(PruebaRetorno):
 		dte = frappe.get_doc("DTE", nota.dte)
 		self.assertEqual((dte.clase, dte.estado, dte.total_pagar), ("Evento de Retorno", "Procesado", 56.5))
 		self.assertEqual((dte.numero_control, dte.documento_original), (None, si.dte))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		# Un retorno no usa número: la factura siguiente toma el que sigue a la primera.
 		with mh():
 			otra = self.factura()
@@ -251,7 +251,7 @@ class TestInvalidarUnRetorno(PruebaRetorno):
 			self.assertEqual(([m["value"] for m in cuadro["motivos"]], cuadro["con_reemplazo"]), (["1"], []))
 			r = invalidacion.invalidar(nota.dte, json.dumps({**SOLICITUD, "motivo": "1"}))
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 			entrega.generar_y_entregar(r["evento"])
 			self.assertIsNone(invalidacion.de_la_factura(SI, si.name, si.dte)["por_que_no"])
 		documento = evento["documento"]

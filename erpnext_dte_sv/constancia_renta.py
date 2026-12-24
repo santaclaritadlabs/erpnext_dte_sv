@@ -7,8 +7,8 @@ import frappe
 from frappe.utils import escape_html, formatdate, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
-	conservacion,
 	datos,
 	entrega,
 	lectura,
@@ -25,7 +25,7 @@ from erpnext_dte_sv.reglas.bitacora import CONSTANCIA_DE_RENTA
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, codigo_ambiente
 from erpnext_dte_sv.reglas.estados import CONTINGENCIA, PROCESADO
 
-DT = conservacion.CONSTANCIA
+DT = archivos.CONSTANCIA
 COMPRA, PAGO, ENTRADA = "Purchase Invoice", "Payment Entry", "Tax Withholding Entry"
 
 
@@ -404,7 +404,7 @@ def _pdf(c, firma):
 
 def _guardar(c, archivo, contenido):
 	"""El último que se guarda es el que se entrega: la firmada a mano toma el lugar del que generó el conector."""
-	h = conservacion.guardar(c.name, archivo, contenido)
+	h = archivos.guardar(c.name, archivo, contenido)
 	c.archivo_vigente = archivo
 	_escribir(c.name, archivo_vigente=archivo)
 	_anotar(c, "PDF guardado", {"archivos": {archivo: h}, "bytes": len(contenido)})
@@ -444,7 +444,7 @@ def _cuerpo(texto, *, adjunta):
 def _enviar(c, correo):
 	archivo = c.archivo_vigente
 	asunto, texto = reglas.correo(_nombre_de(c.empresa), c.name, c.renta)
-	adjunto = {"fname": archivo, "fcontent": conservacion.entregar(c.name, archivo, "correo")}
+	adjunto = {"fname": archivo, "fcontent": archivos.entregar(c.name, archivo, "correo")}
 	try:
 		cola = entrega.encolar_correo(
 			c.empresa,
@@ -555,7 +555,7 @@ def imprimir(nombre):
 	"""El PDF guardado. La que no tenía correo queda «Impresa». Hace commit."""
 	c = _para(nombre, reglas.IMPRIMIR)
 	archivo = c.archivo_vigente
-	contenido = conservacion.entregar(c.name, archivo, "imprimir")
+	contenido = archivos.entregar(c.name, archivo, "imprimir")
 	if c.estado == reglas.POR_ENTREGAR:
 		_escribir(c.name, estado=reglas.IMPRESA, fecha_entrega=now_datetime())
 	_anotar(c, "Entrega", {"medio": "impresión", "archivo": archivo})

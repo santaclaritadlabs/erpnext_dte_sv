@@ -10,8 +10,8 @@ from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice
 from frappe.utils import add_days, add_to_date
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -72,7 +72,7 @@ class TestFacturaDeEntregas(PruebaRelacionados):
 			[(x["tipoDocumento"], x["numeroDocumento"]) for x in d["documentoRelacionado"]],
 			[("04", una.dte), ("04", otra.dte)],
 		)
-		self.assertTrue(conservacion.leer(si.dte, f"{si.dte}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(si.dte, f"{si.dte}.pdf").startswith(b"%PDF"))
 		self.assertFalse(self.comentarios(si))
 
 	def comentarios(self, si):

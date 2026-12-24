@@ -9,9 +9,9 @@ import frappe
 from frappe.utils import get_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -107,7 +107,7 @@ class TestInvalidacion(PruebaFactura):
 			self.assertEqual(
 				(ev.estado, ev.sello, ev.envios), ("Procesado", simulador.invalidaciones[codigo], 1)
 			)
-			enviado = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			enviado = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 			self.assertEqual(
 				(simulador.ultima_invalidacion["idEnvio"], simulador.ultima_invalidacion["version"]), (1, 3)
 			)
@@ -122,11 +122,11 @@ class TestInvalidacion(PruebaFactura):
 			self.assertEqual((si.docstatus, si.dte_estado), (2, "Invalidado"))
 
 			entrega.generar_y_entregar(codigo)
-		archivos = {a.nombre for a in frappe.get_doc("DTE", codigo).archivos}
+		guardados = {a.nombre for a in frappe.get_doc("DTE", codigo).archivos}
 		self.assertEqual(
-			archivos, {f"{codigo}.jws", f"{codigo}-respuesta.json", f"{codigo}.json", f"{codigo}.pdf"}
+			guardados, {f"{codigo}.jws", f"{codigo}-respuesta.json", f"{codigo}.json", f"{codigo}.pdf"}
 		)
-		self.assertTrue(conservacion.leer(codigo, f"{codigo}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(codigo, f"{codigo}.pdf").startswith(b"%PDF"))
 		cola = frappe.get_doc("Email Queue", frappe.db.get_value("DTE", codigo, "correo_cola"))
 		self.assertIn(f"del DTE {dte.numero_control} de ", cola.message)  # asunto
 		self.assertIn("ya no tiene validez", cola.message)
@@ -209,7 +209,7 @@ class TestInvalidacion(PruebaFactura):
 			self.assertEqual(frappe.db.get_value("DTE", codigo, "motivo_espera"), ri.ESPERA_SELLO_REEMPLAZO)
 			emision.emitir(factura_b.dte)
 			invalidacion_envio.transmitir(codigo)
-			enviado = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			enviado = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(enviado["documento"]["codigoGeneracionR"], factura_b.dte)
 		self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), 2)
@@ -284,14 +284,14 @@ class TestInvalidacion(PruebaFactura):
 		fila = frappe.db.get_value(
 			"DTE Archivo", {"parent": codigo, "nombre": archivo}, ["name", "archivo", "sha256"], as_dict=True
 		)
-		self.assertEqual(conservacion.hash_en_bitacora(codigo, archivo), fila.sha256)
-		self.assertTrue(conservacion.entregar(codigo, archivo))
+		self.assertEqual(archivos.hash_en_bitacora(codigo, archivo), fila.sha256)
+		self.assertTrue(archivos.entregar(codigo, archivo))
 		# Aunque alguien cambie también el hash guardado junto al archivo.
 		with open(frappe.get_doc("File", {"file_url": fila.archivo}).get_full_path(), "wb") as f:
 			f.write(b"{}")
-		frappe.db.set_value("DTE Archivo", fila.name, "sha256", conservacion.sha256(b"{}"))
+		frappe.db.set_value("DTE Archivo", fila.name, "sha256", archivos.sha256(b"{}"))
 		with self.assertRaisesRegex(frappe.ValidationError, "DTE-ARCH-03"):
-			conservacion.entregar(codigo, archivo)
+			archivos.entregar(codigo, archivo)
 
 	def correo(self, codigo):
 		cola = frappe.get_doc("Email Queue", frappe.db.get_value("DTE", codigo, "correo_cola"))
@@ -312,10 +312,10 @@ class TestInvalidacion(PruebaFactura):
 			invalidacion.corregir(codigo, json.dumps({**SOLICITUD, "descripcion": "Corregida"}))
 			frappe.db.commit()
 			invalidacion_envio.transmitir(codigo)
-			enviado = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			enviado = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(enviado["identificacion"]["codigoGeneracion"], codigo)
 		self.assertEqual(enviado["motivo"]["motivoAnulacion"], "Corregida")
-		self.assertTrue(conservacion.existe(codigo, f"{codigo}-2.jws"))
+		self.assertTrue(archivos.existe(codigo, f"{codigo}-2.jws"))
 		self.assertEqual(frappe.db.get_value("DTE", codigo, "estado"), "Procesado")
 
 	def test_sin_respuesta_y_004_queda_procesado_sin_sello(self):

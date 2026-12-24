@@ -2,14 +2,14 @@
 
 import frappe
 
-from erpnext_dte_sv import conservacion, lectura
+from erpnext_dte_sv import archivos, lectura
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, jws_vigente
 from erpnext_dte_sv.reglas import montos
 
 
 def execute():
 	for nombre in frappe.get_all(DT, filters={"clase": ["in", DE_ORIGEN]}, pluck="name"):
-		if not conservacion.existe(nombre, jws_vigente(nombre)):
+		if not archivos.existe(nombre, jws_vigente(nombre)):
 			continue  # todavía no se firma: los montos se guardan al firmarlo
 		try:
 			copiados = montos.del_documento(lectura.firmado_vigente(nombre))

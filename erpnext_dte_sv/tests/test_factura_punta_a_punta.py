@@ -9,6 +9,7 @@ from unittest.mock import patch
 import frappe
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conservacion,
 	datos,
@@ -47,15 +48,16 @@ class TestPuntaAPunta(PruebaFactura):
 		)
 
 		entrega.generar_y_entregar(dte.name)
-		archivos = {a.nombre for a in frappe.get_doc("DTE", dte.name).archivos}
+		guardados = {a.nombre for a in frappe.get_doc("DTE", dte.name).archivos}
 		self.assertEqual(
-			archivos, {f"{dte.name}.jws", f"{dte.name}-respuesta.json", f"{dte.name}.json", f"{dte.name}.pdf"}
+			guardados,
+			{f"{dte.name}.jws", f"{dte.name}-respuesta.json", f"{dte.name}.json", f"{dte.name}.pdf"},
 		)
 		# El Archivo DTE lleva la firma y el sello (NCT Anexo I 4.1).
-		archivo_dte = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		archivo_dte = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		self.assertEqual(archivo_dte["selloRecibido"], recepcion.sellados[dte.name])
 		self.assertTrue(archivo_dte["firmaElectronica"].count(".") == 2)
-		pdf = conservacion.leer(dte.name, f"{dte.name}.pdf")
+		pdf = archivos.leer(dte.name, f"{dte.name}.pdf")
 		self.assertTrue(pdf.startswith(b"%PDF"))
 		# ESP-007: menos de 60 KB con Chrome 158; con Chrome 133 el mismo PDF pesa unos 150 KB.
 		limite = 200 if (impresion.version_chrome() or "").startswith("133.") else 60
@@ -81,8 +83,8 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual((si.dte_estado, si.dte_numero_control), ("Procesado", dte.numero_control))
 
 		# Ya enviado por correo, sus archivos se siguen imprimiendo, descargando y reenviando.
-		self.assertEqual(conservacion.entregar(dte.name, f"{dte.name}.pdf"), pdf)
-		conservacion.descargar(dte.name, f"{dte.name}.json")
+		self.assertEqual(archivos.entregar(dte.name, f"{dte.name}.pdf"), pdf)
+		archivos.descargar(dte.name, f"{dte.name}.json")
 		self.assertEqual(json.loads(frappe.local.response.filecontent), archivo_dte)
 		entrega.reenviar(dte.name, "otro@example.com")
 		self.assertNotEqual(frappe.db.get_value("DTE", dte.name, "correo_cola"), cola.name)
@@ -106,7 +108,7 @@ class TestPuntaAPunta(PruebaFactura):
 			frappe.db.commit()
 		dte = frappe.get_doc("DTE", si.dte)
 		self.assertEqual(dte.estado, "Procesado")
-		firmado = json.loads(conservacion.leer(dte.name, f"{dte.name}.json"))
+		firmado = json.loads(archivos.leer(dte.name, f"{dte.name}.json"))
 		for parte in ("emisor", "receptor", "cuerpoDocumento", "resumen"):
 			self.assertEqual(rd.compacto(firmado[parte]), rd.compacto(copia[parte]))
 		self.assertEqual(firmado["identificacion"]["numeroControl"], dte.numero_control)
@@ -188,7 +190,7 @@ class TestPuntaAPunta(PruebaFactura):
 		with open(ruta, "ab") as f:
 			f.write(b"x")
 		with self.assertRaises(frappe.ValidationError) as cm:
-			conservacion.entregar(si.dte, f"{si.dte}.pdf")
+			archivos.entregar(si.dte, f"{si.dte}.pdf")
 		self.assertIn("DTE-ARCH-03", mensaje(cm))
 
 	def test_bitacora_alterada_se_detecta(self):
@@ -559,7 +561,7 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			entrega.reintentar_representaciones()
 		self.assertEqual(encolados, [si.dte])
 		entrega.generar_y_entregar(si.dte)
-		self.assertTrue(conservacion._fila(si.dte, f"{si.dte}.pdf"))
+		self.assertTrue(archivos._fila(si.dte, f"{si.dte}.pdf"))
 		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado_entrega"), "Pendiente de envío")
 
 	def test_la_caja_imprime_el_dte_sin_abrir_el_registro(self):
@@ -594,14 +596,14 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		from types import SimpleNamespace
 
 		with patch.object(frappe.local, "request", SimpleNamespace(path=archivo.file_url), create=True):
-			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
+			self.assertRaises(frappe.PermissionError, archivos.bloquear_descarga_directa)
 		with (
 			patch.object(
 				frappe.local, "request", SimpleNamespace(path="/api/method/download_file"), create=True
 			),
 			patch.object(frappe.local, "form_dict", frappe._dict(file_url=archivo.file_url)),
 		):
-			self.assertRaises(frappe.PermissionError, conservacion.bloquear_descarga_directa)
+			self.assertRaises(frappe.PermissionError, archivos.bloquear_descarga_directa)
 
 	def test_regenerar_usa_los_ajustes_actuales_del_punto_de_venta(self):
 		si = self.validada()
@@ -614,8 +616,8 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 		bitacora.escribir()  # la línea se escribe al confirmar; regenerar no confirma
 		self.assertEqual(str(frappe.db.get_value("DTE", si.dte, "margen_carta")), "15")
 		self.assertFalse(entrega.ajustes_cambiaron(si.dte))
-		archivos = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
-		self.assertIn(f"{si.dte}-anterior-1.pdf", archivos)
+		guardados = {a.nombre for a in frappe.get_doc("DTE", si.dte).archivos}
+		self.assertIn(f"{si.dte}-anterior-1.pdf", guardados)
 		detalle = json.loads(
 			frappe.get_all(
 				"Bitacora DTE",

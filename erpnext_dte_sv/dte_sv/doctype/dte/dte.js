@@ -16,7 +16,7 @@ frappe.ui.form.on("DTE", {
 				.on("click", () => frappe.utils.copy_to_clipboard(d[campo]))
 				.appendTo(frm.fields_dict[campo].$wrapper.find(".control-value")));
 		(d.archivos || []).forEach((a) =>
-			frm.add_custom_button(a.nombre, () => window.open(`/api/method/erpnext_dte_sv.conservacion.descargar?nombre=` +
+			frm.add_custom_button(a.nombre, () => window.open(`/api/method/erpnext_dte_sv.archivos.descargar?nombre=` +
 				`${encodeURIComponent(d.name)}&archivo=${encodeURIComponent(a.nombre)}`), "Descargar"));
 		if (d.estado === "Contingencia" && d.etapa_contingencia) frm.dashboard.set_headline(
 			`Contingencia: ${frappe.utils.escape_html(d.etapa_contingencia)}`);

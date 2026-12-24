@@ -11,8 +11,8 @@ from frappe.utils import add_to_date, getdate
 from pypdf import PdfReader
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -48,7 +48,7 @@ class TestRemision(PruebaRemision):
 		self.assertEqual((d["receptor"]["bienTitulo"], d["receptor"]["direccion"]["distrito"]), ("02", "02"))
 		self.assertEqual([f["etiqueta"] for f in d["apendice"]], ["Transportista", "Placa"])
 		self.assertEqual(d["resumen"]["montoTotalOperacion"], dn.grand_total)
-		hojas = PdfReader(io.BytesIO(conservacion.leer(dte.name, f"{dte.name}.pdf"))).pages
+		hojas = PdfReader(io.BytesIO(archivos.leer(dte.name, f"{dte.name}.pdf"))).pages
 		self.assertEqual(len(hojas), 1)  # el reparto en hojas mide con las letras ya cargadas
 		self.assertTrue(dte.correo_cola)
 		self.assertEqual(dte.fecha_evento_hasta, getdate(dte.fecha_emision))  # en días hábiles
@@ -169,7 +169,7 @@ class TestInvalidarRemision(PruebaRemision):
 			r = invalidacion.invalidar(dn.dte, json.dumps(SOLICITUD))
 			frappe.db.commit()
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		self.assertEqual(evento["documento"]["tipoDte"], "04")
 		self.assertEqual(evento["identificacion"]["fecEmi"], str(dn.posting_date))
 		dn.reload()

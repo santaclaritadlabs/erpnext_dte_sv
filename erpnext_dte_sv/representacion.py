@@ -11,7 +11,7 @@ import jinja2
 from markupsafe import Markup
 from pypdf import PdfReader
 
-from erpnext_dte_sv import conservacion
+from erpnext_dte_sv import archivos
 from erpnext_dte_sv.registro import INVALIDACION
 from erpnext_dte_sv.reglas import representacion as reglas
 
@@ -169,9 +169,7 @@ def generar(nombre, ajustes=None, archivo=None):
 	"""PDF del DTE desde su Archivo DTE guardado (revisado contra la bitácora) y con los ajustes copiados al DTE.
 	archivo: otro Archivo DTE guardado, como <código>-sin-sello.json en contingencia."""
 	dte = frappe.get_doc("DTE", nombre)
-	archivo_dte = json.loads(
-		conservacion.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica")
-	)
+	archivo_dte = json.loads(archivos.entregar(nombre, archivo or f"{nombre}.json", "representación gráfica"))
 	if dte.clase == INVALIDACION:
 		c = reglas.modelo_evento(archivo_dte, nombres) | {"plantilla": "invalidacion.html"}
 	else:

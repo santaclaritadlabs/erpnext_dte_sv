@@ -10,8 +10,8 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from frappe.utils import add_months
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -78,7 +78,7 @@ class PruebaLiquidacion(PruebaMandante):
 		return r
 
 	def firmado(self, nombre):
-		return json.loads(conservacion.contenido_firmado(conservacion.leer(nombre, f"{nombre}.jws").decode()))
+		return json.loads(archivos.contenido_firmado(archivos.leer(nombre, f"{nombre}.jws").decode()))
 
 
 class TestLiquidacion(PruebaLiquidacion):
@@ -119,7 +119,7 @@ class TestLiquidacion(PruebaLiquidacion):
 		dte = frappe.get_doc("DTE", doc.dte)
 		self.assertEqual((dte.estado, dte.tipo_dte, dte.documento), ("Procesado", LIQUIDACION, doc.name))
 		self.assertEqual(dte.total_pagar, 226)
-		self.assertTrue(conservacion.leer(doc.dte, f"{doc.dte}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(doc.dte, f"{doc.dte}.pdf").startswith(b"%PDF"))
 		self.assertIn(doc.dte, falso.sellados)
 
 	def test_cada_documento_se_liquida_una_vez(self):

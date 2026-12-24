@@ -4,9 +4,9 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	datos,
 	registro,
@@ -171,8 +171,8 @@ def enviar_evento_de_nuevo(evento):
 		return
 	c, _, documento = regularizacion.armar_evento(ev.documento, ev.punto_de_venta, codigos, evento)
 	firmado = conexion.firmar(c.empresa, rd.compacto(documento), c.ambiente)
-	conservacion.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
-	h = conservacion.guardar(evento, f"{evento}.jws", firmado.encode())
+	archivos.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
+	h = archivos.guardar(evento, f"{evento}.jws", firmado.encode())
 	escribir(
 		evento,
 		estado=TRANSMITIENDO,

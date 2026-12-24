@@ -7,8 +7,8 @@ import frappe
 from frappe.utils import add_days
 
 from erpnext_dte_sv import (
+	archivos,
 	conexion,
-	conservacion,
 	contingencia,
 	emision,
 	entrega,
@@ -36,7 +36,7 @@ from erpnext_dte_sv.tests.utils import (
 
 
 def json_de(dte):
-	return json.loads(conservacion.leer(dte, f"{dte}.json"))
+	return json.loads(archivos.leer(dte, f"{dte}.json"))
 
 
 def asiento_de(doc):
@@ -79,7 +79,7 @@ class TestComprobanteDeDonacion(PruebaDonacion):
 			],
 		)
 		self.assertEqual((j["receptor"]["codDomiciliado"], j["receptor"]["codPais"]), (1, "SV"))
-		self.assertTrue(conservacion.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
+		self.assertTrue(archivos.leer(dte.name, f"{dte.name}.pdf").startswith(b"%PDF"))
 		self.assertEqual(asiento_de(doc), [(self.cuentas["Cash"], 500, 0), (self.ingresos, 0, 500)])
 
 	def test_donante_de_otro_pais(self):
@@ -114,7 +114,7 @@ class TestComprobanteDeDonacion(PruebaDonacion):
 		self.assertIsNone(doc.asiento)
 		with mh():
 			emision.emitir(doc.dte)
-		r = json.loads(conservacion.contenido_firmado(conservacion.leer(doc.dte, f"{doc.dte}.jws").decode()))[
+		r = json.loads(archivos.contenido_firmado(archivos.leer(doc.dte, f"{doc.dte}.jws").decode()))[
 			"resumen"
 		]
 		self.assertEqual((r["valorTotal"], r["pagos"]), (700, None))
@@ -288,7 +288,7 @@ class TestSinContingencia(PruebaDonacion):
 			self.assertFalse(frappe.db.count("Contingencia DTE"))
 			with self.assertRaises(frappe.ValidationError):  # el MH puede tenerlo
 				frappe.get_doc(DONACION_RECIBIDA, doc.name).cancel()
-			firmado = conservacion.leer(doc.dte, f"{doc.dte}.jws")
+			firmado = archivos.leer(doc.dte, f"{doc.dte}.jws")
 			# Tres días después: ya se firmó, así que su fecha no se vuelve a revisar.
 			frappe.db.set_value("DTE", doc.dte, "fecha_emision", add_days(dte.fecha_emision, -3))
 			falso.caido = False
@@ -377,7 +377,7 @@ class TestInvalidarUnaDonacion(PruebaDonacion):
 			b.reload()
 			emision.emitir(b.dte)
 			invalidacion_envio.transmitir(r["evento"])
-			evento = json.loads(conservacion.contenido_firmado(simulador.ultima_invalidacion["documento"]))
+			evento = json.loads(archivos.contenido_firmado(simulador.ultima_invalidacion["documento"]))
 		documento = evento["documento"]
 		self.assertEqual((documento["tipoDte"], documento["codigoGeneracionR"]), ("15", b.dte))
 		self.assertEqual(frappe.db.get_value(DONACION_RECIBIDA, doc.name, "docstatus"), 2)

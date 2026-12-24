@@ -8,7 +8,7 @@ from unittest.mock import patch
 import frappe
 from pypdf import PdfReader
 
-from erpnext_dte_sv import conservacion, emision, entrega, representacion
+from erpnext_dte_sv import archivos, emision, entrega, representacion
 from erpnext_dte_sv.reglas import representacion as rg
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import PruebaFactura
@@ -21,7 +21,7 @@ class TestHojasDeLaCarta(PruebaFactura):
 		with mh():
 			emision.emitir(si.dte)
 		self.dte = si.dte
-		self.archivo = json.loads(conservacion.leer(si.dte, f"{si.dte}.json"))
+		self.archivo = json.loads(archivos.leer(si.dte, f"{si.dte}.json"))
 
 	def paginas(self, descripciones, relacionados=0, pagos=0, asociados=0):
 		"""Las hojas de la factura con esas descripciones y esas cantidades de lo demás."""
@@ -60,7 +60,7 @@ class TestHojasDeLaCarta(PruebaFactura):
 				}
 				for n in range(asociados)
 			]
-		with patch.object(conservacion, "entregar", return_value=json.dumps(archivo).encode()):
+		with patch.object(archivos, "entregar", return_value=json.dumps(archivo).encode()):
 			return PdfReader(io.BytesIO(representacion.generar(self.dte))).pages
 
 	def hojas(self, *args, **kw):

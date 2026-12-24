@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.utils import cint
 
-from erpnext_dte_sv import asuetos, bitacora, conexion, conservacion, datos, turnos
+from erpnext_dte_sv import archivos, asuetos, bitacora, conexion, datos, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
 	CONECTOR,
@@ -42,7 +42,7 @@ RUTA_CONSULTA = "/fesv/recepcion/consultadte/"
 def enviar(nombre):
 	"""Envía el documento firmado a recepciondte. (http, JSON, token_rechazado)."""
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte", "envios"], as_dict=True)
-	firmado = conservacion.leer(nombre, f"{nombre}.jws").decode()
+	firmado = archivos.leer(nombre, f"{nombre}.jws").decode()
 	cuerpo = resp.cuerpo_recepcion(AMBIENTES[dte.ambiente], cint(dte.envios), dte.tipo_dte, firmado, nombre)
 	return conexion.llamar_mh(dte.empresa, dte.ambiente, RUTA_RECEPCION, cuerpo)
 
@@ -110,7 +110,7 @@ def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False)
 	en_lote = dte.estado == CONTINGENCIA and not dte.consultar_antes_evento
 	archivo = f"{nombre}-respuesta.json"
 	hashes = {
-		archivo: conservacion.guardar_conservando_el_anterior(
+		archivo: archivos.guardar_conservando_el_anterior(
 			nombre, archivo, json.dumps(r, ensure_ascii=False).encode(), "respuesta"
 		)
 	}
@@ -157,14 +157,14 @@ def guardar_resultado(nombre, salida, r, usuario=CONECTOR, *, de_consulta=False)
 
 def _sellar(nombre, empresa, r, filas, comunes):
 	"""Guarda el Archivo DTE con el sello y deja el DTE en Procesado. Devuelve el hash del Archivo DTE."""
-	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
-	documento = json.loads(conservacion.contenido_firmado(firmado))
+	firmado = archivos.leer(nombre, jws_vigente(nombre)).decode()
+	documento = json.loads(archivos.contenido_firmado(firmado))
 	archivo_dte = json.dumps(
 		resp.archivo_dte(documento, firmado, r["selloRecibido"]),
 		ensure_ascii=False,
 		separators=(",", ":"),
 	).encode()
-	h = conservacion.guardar(nombre, f"{nombre}.json", archivo_dte)
+	h = archivos.guardar(nombre, f"{nombre}.json", archivo_dte)
 	con_obs = " con observaciones" if filas and r.get("codigoMsg") == "002" else ""
 	escribir(
 		nombre,

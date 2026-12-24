@@ -9,9 +9,9 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
 	__version__,
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	contingencia,
 	datos,
 	lectura,
@@ -243,7 +243,7 @@ def crear_evento(nombre, pdv, codigos):
 		).insert,
 		ignore_permissions=True,
 	)
-	h = conservacion.guardar(codigo, f"{codigo}.jws", firmado.encode())
+	h = archivos.guardar(codigo, f"{codigo}.jws", firmado.encode())
 	for d in codigos:
 		escribir(d, evento=codigo)
 	bitacora.anotar(
@@ -267,7 +267,7 @@ def transmitir_evento(codigo):
 	nunca inicia una contingencia y nunca se regenera: la revisión lo reenvía. Hace commit."""
 	ev = frappe.db.get_value(DT, codigo, ["empresa", "ambiente", "documento", "envios"], as_dict=True)
 	nit = datos.nit(ev.empresa)
-	firmado = conservacion.leer(codigo, f"{codigo}.jws").decode()
+	firmado = archivos.leer(codigo, f"{codigo}.jws").decode()
 	http, r, token = conexion.llamar_mh(
 		ev.empresa, ev.ambiente, RUTA_EVENTO, {"nit": nit, "documento": firmado}
 	)
@@ -286,7 +286,7 @@ def transmitir_evento(codigo):
 		return salida
 	archivo = f"{codigo}-respuesta.json"
 	hashes = {
-		archivo: conservacion.guardar_conservando_el_anterior(
+		archivo: archivos.guardar_conservando_el_anterior(
 			codigo, archivo, json.dumps(r, ensure_ascii=False).encode(), "respuesta"
 		)
 	}
@@ -393,7 +393,7 @@ def enviar_lote(nombre, evento, codigos):
 	"""Envía al MH un lote con los DTE de un evento sellado y guarda su respuesta. Hace commit antes y después del envío."""
 	c = frappe.db.get_value(contingencia.CT, nombre, ["empresa", "ambiente"], as_dict=True)
 	id_envio = str(uuid.uuid4()).upper()
-	documentos = [conservacion.leer(d, registro.jws_vigente(d)).decode() for d in codigos]
+	documentos = [archivos.leer(d, registro.jws_vigente(d)).decode() for d in codigos]
 	lote = frappe.get_doc(
 		{
 			"doctype": LT,
@@ -418,7 +418,7 @@ def enviar_lote(nombre, evento, codigos):
 	hashes = {}
 	if isinstance(r, dict) and not token:
 		archivo = f"lote-{id_envio}-envio.json"
-		hashes[archivo] = conservacion.guardar(evento, archivo, json.dumps(r, ensure_ascii=False).encode())
+		hashes[archivo] = archivos.guardar(evento, archivo, json.dumps(r, ensure_ascii=False).encode())
 	proxima = now_datetime() + rc.LOTE_PRIMERA_CONSULTA
 	if salida == rc.RECIBIDO:
 		_escribir_lote(
@@ -515,7 +515,7 @@ def consultar_lote(lote):
 		http, r, token = conexion.llamar_mh(c.empresa, c.ambiente, RUTA_CONSULTA_LOTE + l.codigo_lote)
 		if isinstance(r, dict) and not token and http and http < 500:
 			archivo = f"lote-{l.id_envio}-consulta.json"
-			h = conservacion.guardar_conservando_el_anterior(
+			h = archivos.guardar_conservando_el_anterior(
 				l.evento, archivo, json.dumps(r, ensure_ascii=False).encode(), "anterior"
 			)
 			bitacora.anotar(

@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
-from erpnext_dte_sv import bitacora, conservacion, datos, representacion
+from erpnext_dte_sv import archivos, bitacora, datos, representacion
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
@@ -55,21 +55,21 @@ def _pdf(nombre, sufijo=""):
 
 
 def _tiene_pdf(nombre, sufijo=""):
-	return conservacion.existe(nombre, _pdf(nombre, sufijo))
+	return archivos.existe(nombre, _pdf(nombre, sufijo))
 
 
 def _archivo_sin_sello(nombre, empresa):
 	"""<código>-sin-sello.json: el JSON firmado vigente con firmaElectronica y selloRecibido null. Hace commit."""
 	archivo = f"{nombre}{SIN_SELLO}.json"
-	if conservacion.existe(nombre, archivo):
+	if archivos.existe(nombre, archivo):
 		return
-	firmado = conservacion.leer(nombre, jws_vigente(nombre)).decode()
+	firmado = archivos.leer(nombre, jws_vigente(nombre)).decode()
 	contenido = json.dumps(
-		resp.archivo_dte(json.loads(conservacion.contenido_firmado(firmado)), firmado, None),
+		resp.archivo_dte(json.loads(archivos.contenido_firmado(firmado)), firmado, None),
 		ensure_ascii=False,
 		separators=(",", ":"),
 	).encode()
-	h = conservacion.guardar(nombre, archivo, contenido)
+	h = archivos.guardar(nombre, archivo, contenido)
 	bitacora.anotar("Entrega sin sello", empresa=empresa, dte=nombre, detalle={"archivos": {archivo: h}})
 	frappe.db.commit()
 
@@ -92,7 +92,7 @@ def generar_y_entregar(nombre):
 			frappe.db.rollback()
 			_sin_representacion(dte, nombre, str(e) or type(e).__name__)
 			return
-		h = conservacion.guardar(nombre, _pdf(nombre, sufijo), contenido)
+		h = archivos.guardar(nombre, _pdf(nombre, sufijo), contenido)
 		bitacora.anotar(
 			"Representación gráfica",
 			empresa=dte.empresa,
@@ -112,7 +112,7 @@ def _nota(dte):
 	if dte.estado == CONTINGENCIA:
 		return rc.NOTA_SIN_SELLO
 	if dte.contingencia:
-		vigente_original = dte.documento_vigente == VIGENTE_ORIGINAL and conservacion.existe(
+		vigente_original = dte.documento_vigente == VIGENTE_ORIGINAL and archivos.existe(
 			dte.name, f"{dte.name}-contingencia.jws"
 		)
 		return rc.NOTA_ORIGINAL_VALIDO if vigente_original else rc.nota_con_sello(dte.fecha_emision)
@@ -138,9 +138,9 @@ def enviar(nombre, correo):
 	adjuntos = [
 		{
 			"fname": f"{nombre}.json",
-			"fcontent": conservacion.entregar(nombre, f"{nombre}{sufijo}.json", "correo"),
+			"fcontent": archivos.entregar(nombre, f"{nombre}{sufijo}.json", "correo"),
 		},
-		{"fname": _pdf(nombre), "fcontent": conservacion.entregar(nombre, _pdf(nombre, sufijo), "correo")},
+		{"fname": _pdf(nombre), "fcontent": archivos.entregar(nombre, _pdf(nombre, sufijo), "correo")},
 	]
 	empresa = frappe.db.get_value("Company", dte.empresa, "company_name")
 	archivo = json.loads(adjuntos[0]["fcontent"])
@@ -363,7 +363,7 @@ def imprimir(nombre):
 	_puede_entregar(nombre)
 	_procesado(nombre, contingencia=True)
 	sufijo = _sufijo(nombre)
-	contenido = conservacion.entregar(nombre, _pdf(nombre, sufijo), "imprimir")
+	contenido = archivos.entregar(nombre, _pdf(nombre, sufijo), "imprimir")
 	dte = frappe.db.get_value(DT, nombre, ["empresa", "correo_receptor"], as_dict=True)
 	if not dte.correo_receptor:
 		escribir(nombre, estado_entrega=IMPRESA, fecha_entrega=now_datetime())
@@ -473,7 +473,7 @@ def regenerar(nombre, motivo):
 	motivo = (motivo or "").strip()
 	if not motivo:
 		frappe.throw("Escribe el motivo: queda en la bitácora.")
-	anterior = conservacion.entregar(nombre, _pdf(nombre), "regenerar") if _tiene_pdf(nombre) else None
+	anterior = archivos.entregar(nombre, _pdf(nombre), "regenerar") if _tiene_pdf(nombre) else None
 	# Con los ajustes actuales del punto de venta, para poder corregir un ticket que salió cortado (NCT 11.3.1).
 	dte = frappe.db.get_value(
 		DT, nombre, ["empresa", "punto_de_venta", "tamano_rg", *representacion.AJUSTES], as_dict=True
@@ -484,8 +484,8 @@ def regenerar(nombre, motivo):
 	)
 	contenido = representacion.generar(nombre, ajustes)
 	if anterior is not None:
-		conservacion.renombrar_anterior(nombre, _pdf(nombre), "anterior")
-	h = conservacion.guardar(nombre, _pdf(nombre), contenido)
+		archivos.renombrar_anterior(nombre, _pdf(nombre), "anterior")
+	h = archivos.guardar(nombre, _pdf(nombre), contenido)
 	if ajustes != ajustes_antes:
 		escribir(nombre, **ajustes)
 	bitacora.anotar(
@@ -494,7 +494,7 @@ def regenerar(nombre, motivo):
 		dte=nombre,
 		detalle={
 			"motivo": motivo,
-			"hash_anterior": anterior and conservacion.sha256(anterior),
+			"hash_anterior": anterior and archivos.sha256(anterior),
 			"archivos": {_pdf(nombre): h},
 			"ajustes_anteriores": ajustes_antes,
 			"ajustes": ajustes,
@@ -534,7 +534,7 @@ def copia_con_ajustes_actuales(nombre):
 		"Copia de impresión",
 		empresa=frappe.db.get_value(DT, nombre, "empresa"),
 		dte=nombre,
-		detalle={"ajustes": ajustes, "hash_copia": conservacion.sha256(contenido)},
+		detalle={"ajustes": ajustes, "hash_copia": archivos.sha256(contenido)},
 	)
 	frappe.db.commit()
 	respuesta_archivo(nombre, contenido, f"{nombre}-copia.pdf")

@@ -11,9 +11,9 @@ import frappe
 from frappe.utils import cint, get_datetime, get_fullname, now_datetime
 
 from erpnext_dte_sv import (
+	archivos,
 	bitacora,
 	conexion,
-	conservacion,
 	datos,
 	lectura,
 	registro,
@@ -316,11 +316,11 @@ def regenerar(nombre, cont):
 	"""RNF-023: una sola vez, desde el documento firmado original, cambiando solo los cuatro campos de contingencia.
 	El original se conserva: puede que el MH sí lo haya recibido. Hace commit."""
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa", "ambiente"], as_dict=True, for_update=True)
-	if dte.estado != TRANSMITIENDO or conservacion.existe(nombre, f"{nombre}-contingencia.jws"):
+	if dte.estado != TRANSMITIENDO or archivos.existe(nombre, f"{nombre}-contingencia.jws"):
 		return
 	tipo, motivo = tipo_y_motivo(cont)
-	original = conservacion.leer(nombre, f"{nombre}.jws").decode()
-	contenido = rd.compacto(rc.regenerado(rd.leer(conservacion.contenido_firmado(original)), tipo, motivo))
+	original = archivos.leer(nombre, f"{nombre}.jws").decode()
+	contenido = rd.compacto(rc.regenerado(rd.leer(archivos.contenido_firmado(original)), tipo, motivo))
 	problemas = validacion.revisar(contenido, lectura.catalogos())
 	if problemas:  # no debería pasar: solo cambian cuatro campos del esquema; queda a la vista y en el registro de errores
 		frappe.log_error(
@@ -339,7 +339,7 @@ def regenerar(nombre, cont):
 		)
 		frappe.db.commit()
 		return
-	h = conservacion.guardar(nombre, f"{nombre}-contingencia.jws", firmado.encode())
+	h = archivos.guardar(nombre, f"{nombre}-contingencia.jws", firmado.encode())
 	escribir(
 		nombre,
 		estado=CONTINGENCIA,
@@ -438,8 +438,8 @@ def _confirmar_004(nombre):
 	escribir(nombre, rechazo_004=0)
 	if decision == rc.REAL_004:
 		r = (
-			json.loads(conservacion.leer(nombre, f"{nombre}-respuesta.json"))
-			if conservacion.existe(nombre, f"{nombre}-respuesta.json")
+			json.loads(archivos.leer(nombre, f"{nombre}-respuesta.json"))
+			if archivos.existe(nombre, f"{nombre}-respuesta.json")
 			else None
 		)
 		if r and str(r.get("codigoMsg")) == resp.CODIGO_DUPLICADO:
