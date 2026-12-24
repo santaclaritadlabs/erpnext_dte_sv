@@ -9,6 +9,23 @@ RANGO = f"DTE-PANEL-02: Elige un rango de {MAX_MESES} meses como máximo."
 EN_PRUEBAS = "Ambiente de pruebas: sin validez tributaria"
 AL_REVES = "La fecha «Hasta» es anterior a la fecha «Desde»."
 
+BARRA = "Administración DTE"
+# La fila que la abre desde los menús de ERPNext, y la opción de cada menú tras la que va.
+ENTRADA = {
+	"type": "Link",
+	"link_type": "Page",
+	"link_to": "inicio-dte",
+	"label": BARRA,
+	"icon": "stamp",
+	"child": 0,
+}
+MENUS = {
+	"Setup": "Home",
+	"Accounts": "Purchase Invoice",
+	"Selling": "Sales Invoice",
+	"Buying": "Purchase Invoice",
+}
+
 
 def error_de_rango(desde, hasta):
 	if hasta < desde:
@@ -39,3 +56,9 @@ def elegir(columnas, elegidas):
 	if not visibles:
 		return [dict(c) for c in columnas]
 	return [{**c, "hidden": 0} for c in visibles] + [{**c, "hidden": 1} for c in por_nombre.values()]
+
+
+def con_entrada(menu, opciones):
+	"""Las opciones de un menú de ERPNext con la fila «Administración DTE»; al final, si la persona no ve la opción tras la que va."""
+	lugar = next((n for n, o in enumerate(opciones, 1) if o.get("link_to") == MENUS[menu]), len(opciones))
+	return [*opciones[:lugar], dict(ENTRADA), *opciones[lugar:]]
