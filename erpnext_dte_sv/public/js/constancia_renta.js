@@ -44,6 +44,7 @@ if (!erpnext_dte_sv.constancia_registrada) {
 	frappe.ui.form.on("Purchase Invoice", { refresh: (frm) => erpnext_dte_sv.constancia_del_documento(frm) });
 	frappe.ui.form.on("Constancia de retencion de renta", {
 		async refresh(frm) {
+			frm.disable_save();
 			erpnext_dte_sv.botones_de_la_constancia(frm, await frappe.xcall(
 				"erpnext_dte_sv.constancia_renta.de_la_constancia", { nombre: frm.docname }));
 		},
