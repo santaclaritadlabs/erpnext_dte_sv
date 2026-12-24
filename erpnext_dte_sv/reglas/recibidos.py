@@ -132,6 +132,9 @@ def _leer(contenido):
 	numero = documento.texto(_texto(ident.get("numeroControl")), 40)
 	if clase == DTE and not numero:
 		raise _NoEsUnDTE("le falta el número de control")
+	receptores = _receptores(json_, clase)
+	if clase == DTE and tipo_dte != FACTURA and not any(receptores):
+		raise _NoEsUnDTE("le falta el receptor")
 	return Leido(
 		clase=clase,
 		tipo_dte=tipo_dte,
@@ -144,7 +147,7 @@ def _leer(contenido):
 		sello=_sello(json_),
 		emisor=nit,
 		emisor_nombre=documento.texto(_texto(emisor.get("nombre")), 250),
-		receptores=_receptores(json_, clase),
+		receptores=receptores,
 		total=_total(json_),
 		liquidado=_liquidado(json_) if tipo_dte == LIQUIDACION else (CERO, CERO),
 		relacionado=relacionado,
@@ -246,9 +249,12 @@ def _liquidado(json_):
 
 
 def _monto(valor):
-	if isinstance(valor, bool) or not isinstance(valor, int | Decimal) or valor >= MAX_TOTAL:
-		valor = 0
-	return documento.r(max(valor, 0))
+	"""Un monto del JSON. Lo que no trae vale cero; uno que no se puede leer no se guarda como cero."""
+	if valor is None:
+		return CERO
+	if isinstance(valor, bool) or not isinstance(valor, int | Decimal) or not 0 <= valor < MAX_TOTAL:
+		raise _NoEsUnDTE("tiene un monto que no se puede leer")
+	return documento.r(valor)
 
 
 # --- De quién es y si se guarda ---
@@ -318,6 +324,16 @@ EN_OTRA_EMPRESA = "DTE-REC-03: Este DTE ya está guardado en otra empresa."
 PDF_YA_ESTA = "Ese PDF ya está guardado en su documento."
 
 
+def error_al_reemplazar(leido, guardado):
+	"""DTE-REC-03 si el archivo no puede ocupar el lugar del guardado con su código, o None. guardado: tipo, sello y lo que compara
+	es_el_mismo."""
+	if leido.tipo != guardado["tipo"]:
+		return f"DTE-REC-03: Ese código ya está guardado como «{guardado['tipo']}» y este archivo es «{leido.tipo}». No se guardó."
+	if guardado["sello"] and not leido.sello and not es_el_mismo(leido, guardado):
+		return "DTE-REC-03: Este DTE ya está guardado con sello. Este archivo tiene otros datos y no trae sello. No se guardó."
+	return None
+
+
 def msg_en_otra_empresa(empresa):
 	return f"Se guardó en {empresa}, que es quien lo recibe, y no se enlazó a esta compra."
 
@@ -343,8 +359,10 @@ def msg_no_es_pdf(archivo):
 	return f"DTE-REC-08: {archivo} no es un PDF. Sube la factura del proveedor en PDF."
 
 
-def msg_pdf_repetido(compra):
-	return f"DTE-REC-09: Este PDF ya está en la compra {compra}. ¿También es de esta compra?"
+def msg_repetido(que, compra, *, pregunta=True):
+	"""que: «PDF» o «DTE»."""
+	texto = f"DTE-REC-09: Este {que} ya está en la compra {compra}."
+	return f"{texto} ¿También es de esta compra?" if pregunta else texto
 
 
 def codigo_en(nombre):
@@ -395,11 +413,11 @@ def _es_de(factura, recibido):
 
 
 def el_de_la_compra(recibidos):
-	"""Cuál de los documentos enlazados muestra la compra: un DTE antes que un PDF, y uno que vale antes que uno invalidado. recibidos:
+	"""Cuál de los documentos enlazados muestra la compra: uno que vale antes que uno invalidado, y un DTE antes que un PDF. recibidos:
 	[{name, clase, estado}], del más nuevo al más antiguo."""
 	candidatos = [r for r in recibidos if r["clase"] != EVENTO]
 	return min(
-		candidatos, key=lambda r: (r["clase"] != DTE, r["estado"] == INVALIDADO), default={"name": None}
+		candidatos, key=lambda r: (r["estado"] == INVALIDADO, r["clase"] != DTE), default={"name": None}
 	)["name"]
 
 
@@ -414,7 +432,7 @@ def la_emite_la_empresa(excluido, domiciliado, tipo_dte):
 
 
 def botones(compra):
-	"""Lo que ofrece la compra. compra: es_nuestro (la empresa emite su DTE), domiciliado, y clase, la del documento que ya tiene."""
+	"""Lo que ofrece la compra. compra: es_nuestro (la empresa emite su DTE), domiciliado, y clase, la del documento vigente que ya tiene."""
 	if compra["es_nuestro"] or compra["clase"] == DTE:
 		return ()
 	if not compra["domiciliado"]:

@@ -318,15 +318,15 @@ flowchart TB
 <table>
 <thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
 <tbody>
-<tr><td>El archivo no es un DTE o un evento, o le faltan datos de identificación</td><td>No lo guarda (DTE-REC-01).</td></tr>
+<tr><td>El archivo no es un DTE o un evento, le faltan datos de identificación, no dice quién lo recibe (salvo una factura) o tiene un monto que no se puede leer</td><td>No lo guarda (DTE-REC-01).</td></tr>
 <tr><td>El receptor no es la empresa: el NIT, o el NRC si el documento solo trae ese, es de otra persona</td><td>No lo guarda (DTE-REC-02). Si el documento es para otra empresa del mismo sitio, lo guarda en ella si la persona tiene acceso.</td></tr>
-<tr><td>Ya está guardado (mismo código de generación)</td><td>No lo repite (DTE-REC-03). Si antes llegó sin sello y ahora trae el sello, agrega el archivo nuevo, conserva el anterior y registra el sello. Si el emisor, la fecha o el total son otros, los muestra y pregunta si reemplaza al guardado; el archivo anterior se conserva y la bitácora anota el cambio. Si está guardado en otra empresa del sitio, no lo guarda.</td></tr>
+<tr><td>Ya está guardado (mismo código de generación)</td><td>No lo repite (DTE-REC-03). Si antes llegó sin sello y ahora trae el sello, agrega el archivo nuevo, conserva el anterior y registra el sello. Si el emisor, la fecha o el total son otros, los muestra y pregunta si reemplaza al guardado; el archivo anterior se conserva y la bitácora anota el cambio. No se reemplaza un DTE con sello por un archivo sin sello con otros datos, ni un documento por otro de distinto tipo. Si está guardado en otra empresa del sitio, no lo guarda.</td></tr>
 <tr><td>No trae sello de recepción</td><td>Lo guarda con el estado «Sin sello» (DTE-REC-04). El proveedor pudo entregarlo en contingencia; no es deducible mientras no tenga el sello (NCT 10.2).</td></tr>
 <tr><td>Es del ambiente de pruebas del MH</td><td>No lo guarda si la empresa está en Producción (DTE-REC-05).</td></tr>
 <tr><td>El proveedor o el total no coinciden con la factura de compra desde donde se subió</td><td>Lo guarda, muestra la diferencia y pregunta si lo enlaza (DTE-REC-06).</td></tr>
 <tr><td>Es un Evento de Invalidación o de Retorno del proveedor</td><td>Lo guarda, lo une a su DTE por el código y, si es una invalidación, el DTE pasa a «Invalidado», con el texto «Leído del archivo que subió la persona X; el conector no lo comprobó». Una invalidación sin sello no cambia el estado del DTE. El NIT del emisor del evento tiene que ser el del DTE; si no, no lo guarda (DTE-REC-07). Si la empresa todavía no tiene ese DTE, el evento queda guardado y se une cuando llegue.</td></tr>
 <tr><td>En una factura del exterior o un documento en papel, el archivo no es un PDF</td><td>No lo guarda (DTE-REC-08). Se mira el contenido, no solo la extensión.</td></tr>
-<tr><td>El mismo PDF ya está en otra compra (mismo SHA-256)</td><td>Muestra cuál es y pregunta si también es de esta (DTE-REC-09).</td></tr>
+<tr><td>El mismo PDF (mismo SHA-256) o el mismo DTE ya está en otra compra sin cancelar</td><td>Muestra cuál es y pregunta si también es de esta (DTE-REC-09), para que un documento no respalde dos gastos por error. Si el enlace lo hace el código escrito en la compra, solo avisa.</td></tr>
 </tbody>
 </table>
 <p>Al subir varios, los válidos se guardan y al final una lista dice qué archivo no entró y por qué. <strong>El conector no confirma que un sello o una invalidación recibidos sean auténticos</strong>: no tiene la llave pública del proveedor y no consulta el portal del MH de forma automática. El registro ofrece «Consultar en el MH», que abre la consulta pública con ese DTE para que la persona lo compruebe, y dice «Sello leído del archivo, no comprobado por el conector».</p>
@@ -392,13 +392,13 @@ flowchart TB
 <tr><td class="c">DTE-PANEL-05</td><td>«No hay espacio en el servidor para preparar la descarga: hacen falta unos 420 MB. Elige un período más corto o pide al técnico que libere espacio.»</td><td>Quien la pidió.</td></tr>
 <tr><td class="c">DTE-REC-01</td><td>«compra.json no es un DTE: le falta el código de generación. Pide al proveedor el archivo JSON del DTE.»</td><td>Quien sube.</td></tr>
 <tr><td class="c">DTE-REC-02</td><td>«Este DTE no es para Café La Cumbre, S.A. de C.V.: el receptor es otro contribuyente.»</td><td>Quien sube.</td></tr>
-<tr><td class="c">DTE-REC-03</td><td>«Este DTE ya está guardado desde el 12/01/2027.» Con el enlace. Con otros datos: «Este DTE ya está guardado con otros datos. Guardado: Ferretería El Clavo, 12/01/2027, $100.00. Este archivo: Ferretería El Clavo, 12/01/2027, $113.00. ¿Reemplaza al guardado?». En otra empresa: «Este DTE ya está guardado en otra empresa.»</td><td>Quien sube.</td></tr>
+<tr><td class="c">DTE-REC-03</td><td>«Este DTE ya está guardado desde el 12/01/2027.» Con el enlace. Con otros datos: «Este DTE ya está guardado con otros datos. Guardado: Ferretería El Clavo, 12/01/2027, $100.00. Este archivo: Ferretería El Clavo, 12/01/2027, $113.00. ¿Reemplaza al guardado?». En otra empresa: «Este DTE ya está guardado en otra empresa.» Si no se puede reemplazar: «Este DTE ya está guardado con sello. Este archivo tiene otros datos y no trae sello. No se guardó.»</td><td>Quien sube.</td></tr>
 <tr><td class="c">DTE-REC-04</td><td>«El archivo no trae el sello de recepción del MH. Se guardó como «Sin sello»; el gasto no es deducible hasta que lo tenga. Pide al proveedor el archivo con sello y súbelo aquí.»</td><td>Quien sube.</td></tr>
 <tr><td class="c">DTE-REC-05</td><td>«Este DTE es del ambiente de pruebas del MH y no tiene validez. No se guardó.»</td><td>Quien sube.</td></tr>
 <tr><td class="c">DTE-REC-06</td><td>«El DTE es de Ferretería El Clavo por $113.00 y la factura de compra es de $131.00. ¿Enlazarlos de todos modos?»</td><td>Quien sube desde la compra.</td></tr>
 <tr><td class="c">DTE-REC-07</td><td>«Este evento no lo emitió el proveedor del DTE que dice invalidar. No se guardó.»</td><td>Quien sube.</td></tr>
 <tr><td class="c">DTE-REC-08</td><td>«factura.docx no es un PDF. Sube la factura del proveedor en PDF.»</td><td>Quien sube.</td></tr>
-<tr><td class="c">DTE-REC-09</td><td>«Este PDF ya está en la compra ACC-PINV-2027-00011. ¿También es de esta compra?»</td><td>Quien sube.</td></tr>
+<tr><td class="c">DTE-REC-09</td><td>«Este PDF ya está en la compra ACC-PINV-2027-00011. ¿También es de esta compra?» Con un DTE: «Este DTE ya está…».</td><td>Quien sube.</td></tr>
 </tbody>
 </table>
 <p>La bitácora gana cuatro tipos de línea: «Descarga de archivo», «Descarga de un período», «Prueba del respaldo» y «Documento recibido». La línea «Descarga de un período» lleva la huella SHA-256 de cada ZIP y la del índice: aunque alguien cambie el registro de la descarga, la bitácora prueba qué ZIP se entregó.</p>

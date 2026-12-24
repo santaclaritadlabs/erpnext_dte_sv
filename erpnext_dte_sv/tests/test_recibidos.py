@@ -119,11 +119,23 @@ class TestSubir(CasoDeRecibidos):
 		self.assertEqual((d.total, d.estado), (100, "Con sello"))
 		self.assertEqual({a.nombre for a in d.archivos}, {f"{CODIGO}.json", f"{CODIGO}-anterior-1.json"})
 
+	def test_uno_con_sello_no_se_reemplaza_por_otro_sin_sello_ni_por_un_evento(self):
+		d = self.guardado(dte())
+		sin_sello = dte(resumen={"totalPagar": 5000}, selloRecibido=None)
+		evento = invalidacion()
+		evento["identificacion"]["codigoGeneracion"] = CODIGO
+		for otro in (sin_sello, evento):
+			r = recibidos.recibir(EMPRESA, "x.json", json.dumps(otro).encode(), reemplazar=True)
+			self.assertEqual((r["situacion"], r["texto"][:10]), ("rechazado", "DTE-REC-03"))
+		d.reload()
+		self.assertEqual((d.clase, d.total, d.estado), ("DTE", 100, "Con sello"))
+
 	def test_no_dice_nada_del_que_guardo_otra_empresa(self):
-		self.guardado(dte(receptor={}))
+		factura = dte(ident={"tipoDte": "01"}, receptor={})
+		self.guardado(factura)
 		emisor(EMPRESA_2)
 		frappe.db.set_value("Company", EMPRESA_2, "tax_id", NIT_2)
-		r = recibidos.recibir(EMPRESA_2, "x.json", json.dumps(dte(receptor={})).encode())
+		r = recibidos.recibir(EMPRESA_2, "x.json", json.dumps(factura).encode())
 		self.assertEqual(r, {"situacion": "rechazado", "texto": reglas.EN_OTRA_EMPRESA, "documento": None})
 
 	def test_dos_personas_suben_el_mismo_a_la_vez(self):
@@ -242,6 +254,25 @@ class TestDesdeLaCompra(CasoDeRecibidos):
 		)
 		self.assertEqual(self.en_la_compra(inv.name), d.name)
 
+	def test_uno_que_ya_es_de_otra_compra_se_pregunta(self):
+		una, otra = self.compra_de(), self.compra_de()
+		d = self.guardado(dte(), compra=una.name)
+		self.guardado(dte(), compra=una.name)  # otra vez a la misma: nada que preguntar
+		r = self.subir(dte(), otra.name)
+		self.assertEqual((r["situacion"], r["texto"]), ("preguntar", reglas.msg_repetido("DTE", una.name)))
+		self.assertIsNone(self.en_la_compra(otra.name))
+		recibidos.enlazar(d.name, otra.name)
+		self.assertEqual(self.en_la_compra(otra.name), d.name)
+		frappe.clear_messages()
+		self.compra_de(bill_no=CODIGO, supplier=self.proveedor("El Clavo Dos").name)
+		self.assertIn("DTE-REC-09", str(frappe.get_message_log()))
+
+	def test_la_compra_de_uno_invalidado_vuelve_a_pedirlo(self):
+		inv = self.compra_de()
+		self.guardado(dte(), compra=inv.name)
+		self.guardado(invalidacion())
+		self.assertEqual(recibidos.de_la_compra(inv.name)["botones"], ("dte", "papel"))
+
 	def test_el_codigo_en_la_compra_los_enlaza_solos(self):
 		d = self.guardado(dte())
 		inv = self.compra_de(bill_no=CODIGO.lower())
@@ -341,7 +372,7 @@ class TestSinDte(CasoDeRecibidos):
 			self.assertEqual((r["situacion"], r["texto"]), ("rechazado", reglas.msg_no_es_pdf("factura.pdf")))
 		self.adjuntar(inv)
 		r = self.adjuntar(otra)
-		self.assertEqual((r["situacion"], r["texto"]), ("preguntar", reglas.msg_pdf_repetido(inv.name)))
+		self.assertEqual((r["situacion"], r["texto"]), ("preguntar", reglas.msg_repetido("PDF", inv.name)))
 		self.assertEqual(self.adjuntar(otra, confirmado=True)["situacion"], "guardado")
 		self.assertTrue(self.en_la_compra(otra.name))
 
