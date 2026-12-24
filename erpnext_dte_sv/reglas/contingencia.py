@@ -10,6 +10,8 @@ from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
 from erpnext_dte_sv.reglas.respuesta import lista
 
+DOCTYPE = "Contingencia DTE"
+
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
 PAUSA = 10  # segundos entre intentos (D1): fija, no se configura
 MAX_ENVIOS = 3  # el envío y dos reenvíos (MT 3.3)

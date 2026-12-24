@@ -98,7 +98,7 @@
 <li>En «Certificado de firma», el archivo <code>.crt</code> del paso 4.</li>
 <li>En «Contraseña de la llave privada», la clave privada del paso 2.</li>
 <li>Guarda. Al guardar, el conector comprueba que el archivo sea un certificado del MH, que su NIT sea el de la empresa, que la contraseña de la llave corresponda y que esté vigente. Si algo falla, no guarda y dice qué (códigos DTE-CERT-01 a 05).</li>
-<li>Pulsa «Probar conexión» y elige Pruebas. El conector firma un documento de prueba y se autentica con el MH, sin transmitir nada.</li>
+<li>Pulsa «Probar conexión», junto al estado de la conexión de Pruebas. El conector firma un documento de prueba y se autentica con el MH, sin transmitir nada.</li>
 </ol>
 <p>El conector cifra las contraseñas y el certificado y borra el archivo subido. Después, nadie las puede leer en ERPNext, ni siquiera el System Manager: quien necesite consultarlas las busca donde la empresa las guardó. Detalle en <a href="instalacion.html#certificado">Qué se comprueba del certificado</a> y <a href="instalacion.html#probar-conexion">Probar conexión</a>.</p>
 
@@ -108,12 +108,12 @@
 <li>El contador entra al Sitio de Emisores DTE eligiendo <strong>«Ambiente productivo»</strong> y repite el acreditamiento completo (pasos 1 a 4 de la sección anterior). Se crean un certificado nuevo, sus dos claves y una contraseña de API nueva, propios de producción.</li>
 <li>Los entrega al técnico como en el paso 5.</li>
 <li>El técnico los carga en la sección «Credenciales de producción» del Emisor DTE y guarda.</li>
-<li>Antes de cambiar el ambiente, pulsa «Probar conexión» y elige <strong>Producción</strong>. Así comprueba las credenciales de producción mientras la empresa sigue en pruebas.</li>
+<li>Antes de cambiar el ambiente, pulsa «Probar conexión» en la sección <strong>Credenciales de producción</strong>. Así comprueba las credenciales de producción mientras la empresa sigue en pruebas.</li>
 <li>Con la prueba en verde, el técnico cambia el Ambiente del Emisor DTE a «Producción» y confirma el cambio. Si falta alguna credencial de producción, el conector no deja cambiarlo (DTE-EMISOR-03). Desde ese momento, cada DTE tiene validez tributaria.</li>
 </ol>
 
 <h2 id="cambios">5. Cuando una credencial cambia</h2>
-<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, escribe el dato nuevo en la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y pulsa «Probar conexión». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
+<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, abre la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y usa el botón del dato: «Cambiar contraseña de la API», que la comprueba con el MH antes de guardarla y conserva la anterior si el MH la rechaza, «Cambiar contraseña de la llave» o «Reemplazar certificado». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
 <table>
 <thead><tr><th>Situación</th><th>Qué hacer en el portal del MH</th><th>Qué actualizar en el conector</th></tr></thead>
 <tbody>

@@ -284,12 +284,17 @@ def avisar_lo_que_falta():
 			_avisar_por_mandante(empresa, vencido, cle.CLE_06, cle.msg_mes_sin_liquidar)
 
 
-def _avisar_por_mandante(empresa, fecha, codigo, mensaje):
+def sin_liquidar(empresa, fecha):
+	"""{mandante: el tipo de cada DTE suyo por liquidar} en el mes de esa fecha."""
 	por_mandante = {}
 	for d in _del_mes(empresa, fecha, mandante=["is", "set"]):
 		if not cle.error_de_documento(d, d["mandante"], fecha):
 			por_mandante.setdefault(d["mandante"], []).append(d["tipo"])
-	for mandante, tipos in por_mandante.items():
+	return por_mandante
+
+
+def _avisar_por_mandante(empresa, fecha, codigo, mensaje):
+	for mandante, tipos in sin_liquidar(empresa, fecha).items():
 		nombre = frappe.get_cached_value("Customer", mandante, "customer_name")
 		datos.avisar(
 			datos.administradores(),

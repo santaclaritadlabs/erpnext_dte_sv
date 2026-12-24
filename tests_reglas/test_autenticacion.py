@@ -156,6 +156,18 @@ def test_otros_mensajes():
 		"[DTE-MH-05] El MH rechazó la forma de la petición de autenticación (código 111: «ERROR EN PARAMETRO»). "
 		"Es un error del conector, no de las credenciales: avisa a quien mantiene el conector."
 	)
+	assert a.mensaje_no_guardada(a.MH_01, "Producción", "CLAVE INVALIDA") == (
+		"[DTE-MH-01] El MH rechazó la contraseña nueva de la API de Producción (respuesta del MH: «CLAVE INVALIDA»). "
+		"Se conserva la anterior. El MH bloquea al usuario con más de 3 errores: confírmala en el Sitio de Emisores DTE "
+		"del MH (Gestión de Usuario API › Cambiar Password) antes de volver a escribirla."
+	)
+	assert a.MSG_CAMBIO_SIMULTANEO == (
+		"La contraseña se estaba cambiando al mismo tiempo desde otra pantalla. Revisa el estado de la conexión antes de "
+		"volver a cambiarla."
+	)
+	assert a.MSG_SIN_COMPROBAR == (
+		"El MH no respondió y no se sabe si la contraseña es correcta. ¿Guardarla de todos modos?"
+	)
 	assert "(código sin código:" in a.mensaje_peticion_invalida("", "")
 
 

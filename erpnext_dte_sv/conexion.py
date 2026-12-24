@@ -38,7 +38,8 @@ DT = "Emisor DTE"
 AGENTE = f"erpnext_dte_sv/{__version__}"
 ESPERA_MH = 30  # segundos
 DOCUMENTO_DE_PRUEBA = b'{"prueba":"erpnext_dte_sv"}'
-ESTADO_SIN_PROBAR = "Sin probar"
+ESTADO_SIN_PROBAR = auth.SIN_PROBAR
+CONTRASENA_NUEVA = "contrasena_api_nueva"  # en la tabla cifrada, sin campo, solo mientras se comprueba
 
 
 class ErrorDTE(frappe.ValidationError):
@@ -237,6 +238,27 @@ def _token_guardado(doc, ambiente, llave):
 	return None
 
 
+def _guardar_token(doc, ambiente, llave, token):
+	"""Guarda el token nuevo y su vencimiento, y levanta el bloqueo. Hace commit."""
+	a = amb(ambiente)
+	vence = auth.vencimiento(token, int(time.time()))
+	local = datetime.datetime.fromtimestamp(vence, ZoneInfo(get_system_timezone())).replace(tzinfo=None)
+	guardar(doc.name, f"token_{a}", token, llave)
+	estado = f"{auth.CONECTADO}: token vigente hasta {format_datetime(local, 'dd/MM/yyyy HH:mm')}"
+	frappe.db.set_value(
+		DT,
+		doc.name,
+		{
+			f"token_vence_{a}": local,
+			f"bloqueo_{a}": None,
+			f"codigo_bloqueo_{a}": None,
+			f"estado_{a}": estado,
+		},
+		update_modified=False,
+	)
+	frappe.db.commit()
+
+
 def _token(doc, ambiente, llave, nuevo=False):
 	"""Token vigente del emisor: el guardado o, si falta o venció, uno nuevo pedido al MH. Hace commit antes de tomar el candado y al guardar el resultado."""
 	a = amb(ambiente)
@@ -266,22 +288,7 @@ def _token(doc, ambiente, llave, nuevo=False):
 	fecha = _ahora_texto()
 
 	if salida == auth.TOKEN:
-		vence = auth.vencimiento(token, int(time.time()))
-		local = datetime.datetime.fromtimestamp(vence, ZoneInfo(get_system_timezone())).replace(tzinfo=None)
-		guardar(doc.name, f"token_{a}", token, llave)
-		estado = f"Conectado: token vigente hasta {format_datetime(local, 'dd/MM/yyyy HH:mm')}"
-		frappe.db.set_value(
-			DT,
-			doc.name,
-			{
-				f"token_vence_{a}": local,
-				f"bloqueo_{a}": None,
-				f"codigo_bloqueo_{a}": None,
-				f"estado_{a}": estado,
-			},
-			update_modified=False,
-		)
-		frappe.db.commit()
+		_guardar_token(doc, ambiente, llave, token)
 		return token
 	if salida == auth.SIN_RESPUESTA:
 		if not frappe.db.get_value(DT, doc.name, f"bloqueo_{a}"):  # no tapar «Credenciales rechazadas»
@@ -349,13 +356,17 @@ def _pedir(ambiente, usuario, contrasena):
 # --- Botones del Emisor DTE ---
 
 
+def _revisar_acceso(empresa, ambiente, permiso):
+	frappe.only_for(datos.ROLES_DE_GESTION)
+	frappe.has_permission(DT, permiso, empresa, throw=True)
+	if ambiente not in auth.URLS:
+		frappe.throw("Elige Pruebas o Producción.")
+
+
 @frappe.whitelist(methods=["POST"])
 def probar_conexion(empresa, ambiente):
 	"""Corre en segundo plano (RNF-004); el resultado llega al formulario por realtime."""
-	frappe.only_for(datos.ROLES_DE_GESTION)
-	frappe.has_permission(DT, "read", empresa, throw=True)
-	if ambiente not in auth.URLS:
-		frappe.throw("Elige Pruebas o Producción.")
+	_revisar_acceso(empresa, ambiente, "read")
 	frappe.enqueue(
 		_probar_y_publicar, queue="short", empresa=empresa, ambiente=ambiente, usuario=frappe.session.user
 	)
@@ -401,6 +412,68 @@ def probar(empresa, ambiente):
 			pasos.append({"paso": nombre, "ok": False, "texto": strip_html(str(e))})
 			break
 	return pasos
+
+
+@frappe.whitelist(methods=["POST"])
+def cambiar_contrasena_api(empresa, ambiente, password):
+	"""Comprueba la contraseña nueva con el MH y la guarda solo si la acepta. Corre en segundo plano (RNF-004); mientras tanto
+	la contraseña espera cifrada, nunca en la cola. El parámetro se llama password para que Frappe lo oculte en sus registros."""
+	_revisar_acceso(empresa, ambiente, "write")
+	if not password:
+		frappe.throw("Escribe la contraseña nueva.")
+	guardar(
+		empresa, CONTRASENA_NUEVA + sufijo(ambiente), password, _llave(frappe.get_doc(DT, empresa), ambiente)
+	)
+	frappe.enqueue(
+		_comprobar_y_publicar,
+		queue="short",
+		enqueue_after_commit=True,
+		empresa=empresa,
+		ambiente=ambiente,
+		usuario=frappe.session.user,
+	)
+
+
+def _comprobar_y_publicar(empresa, ambiente, usuario):
+	resultado, texto = comprobar_contrasena_nueva(empresa, ambiente)
+	frappe.publish_realtime(
+		"dte_contrasena_api",
+		{"empresa": empresa, "ambiente": ambiente, "resultado": resultado, "texto": texto},
+		user=usuario,
+	)
+
+
+def comprobar_contrasena_nueva(empresa, ambiente):
+	"""(resultado, texto para la persona). Un solo intento ante el MH; si no se guarda, la anterior y su estado quedan como
+	estaban. Hace commit."""
+	try:
+		return _comprobar(empresa, ambiente)
+	except (frappe.ValidationError, prot.LlaveNoDisponible) as e:
+		frappe.db.rollback()
+		return auth.NO_GUARDADA, strip_html(str(e))
+	finally:
+		remove_encrypted_password(DT, empresa, CONTRASENA_NUEVA + sufijo(ambiente))
+		frappe.db.commit()
+
+
+def _comprobar(empresa, ambiente):
+	llave = _preparar(frappe.get_doc(DT, empresa), ambiente)
+	nueva = leer(empresa, CONTRASENA_NUEVA + sufijo(ambiente), llave, empresa)
+	if not nueva:  # otro cambio la usó: sin contraseña no se gasta un intento ante el MH
+		return auth.NO_GUARDADA, auth.MSG_CAMBIO_SIMULTANEO
+	http, cuerpo = _pedir(ambiente, datos.nit(empresa), nueva)
+	salida, token, codigo, mensaje = auth.clasificar(http, cuerpo)
+	if salida == auth.RECHAZADAS:
+		codigo_dte = auth.codigo_de_rechazo(http, codigo, cuerpo.get("status"))
+		return auth.NO_GUARDADA, auth.mensaje_no_guardada(codigo_dte, ambiente, mensaje)
+	if salida != auth.TOKEN:
+		return auth.SIN_COMPROBAR, auth.MSG_SIN_COMPROBAR
+	# Por el mismo camino que el formulario: validaciones, cifrado, permisos y bitácora.
+	doc = frappe.get_doc(DT, empresa)
+	doc.set("contrasena_api" + sufijo(ambiente), nueva)
+	doc.save()
+	_guardar_token(doc, ambiente, llave, token)
+	return auth.GUARDADA, None
 
 
 @frappe.whitelist(methods=["POST"])

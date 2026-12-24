@@ -422,3 +422,13 @@ def test_la_ultima_hoja_dice_que_la_carta_esta_completa():
 	assert not rg.carta_completa("Página 2 de 3", 3)
 	assert not rg.carta_completa("Total a pagar", 1)
 	assert not rg.carta_completa("Una descripción con Página 1 de 1\nTotal a pagar", 1)
+
+
+def test_que_archivos_ofrece_la_lista_de_dte():
+	que = lambda *archivos: archivo.descargables("A", archivos)  # noqa: E731
+	assert que() == ""
+	assert que("A.jws") == "JWS"
+	assert que("A.jws", "A-respuesta.json", "A.json", "A.pdf") == "JSON, PDF"
+	assert que("A.jws", "A.pdf") == "JWS, PDF"
+	# Los reemplazados y los de otro no cuentan.
+	assert que("A-rechazado-1.jws", "A-anterior-1.pdf", "B.json") == ""

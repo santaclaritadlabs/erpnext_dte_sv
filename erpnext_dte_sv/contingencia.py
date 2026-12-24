@@ -35,7 +35,7 @@ from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
-CT = "Contingencia DTE"
+CT = rc.DOCTYPE
 EMISOR = "Emisor DTE"
 ULTIMA_REVISION = "erpnext_dte_sv_ultima_revision"
 ABIERTAS = (rc.ACTIVA, rc.ESPERANDO_INFORME, rc.ENVIANDO, rc.EVENTO_RECHAZADO, rc.DETENIDA)
@@ -583,17 +583,22 @@ def dtes_de(nombre, **filtros):
 	)
 
 
+def limites(nombre, evento_hasta):
+	"""Los plazos que corren para los DTE sin sello de una contingencia: lo que devuelve reglas.contingencia.plazos."""
+	eventos = [
+		(e.name, e.estado, hora_sv(e.corregir_hasta), hora_sv(e.lotes_hasta)) for e in eventos_de(nombre)
+	]
+	evento_de = {d: frappe.db.get_value(DT, d, "evento") for d in dtes_de(nombre)}
+	return rc.plazos(hora_sv(evento_hasta), eventos, evento_de)
+
+
 def plazos(nombre):
 	"""Avisos a las 6 horas y detención al vencer: por contingencia para los DTE sin evento sellado, por evento para la
 	corrección y los lotes. Nada se envía fuera de plazo; los DTE detenidos llevan la marca «Transmisión detenida». Hace commit."""
 	c = frappe.db.get_value(CT, nombre, ["evento_hasta", "prorroga_hasta"], as_dict=True)
 	ahora, prorroga = ahora_sv(), hora_sv(c.prorroga_hasta)
-	eventos = [
-		(e.name, e.estado, hora_sv(e.corregir_hasta), hora_sv(e.lotes_hasta)) for e in eventos_de(nombre)
-	]
-	evento_de = {d: frappe.db.get_value(DT, d, "evento") for d in dtes_de(nombre)}
 	detenidos = set()
-	for clave, que, plazo, afectados in rc.plazos(hora_sv(c.evento_hasta), eventos, evento_de):
+	for clave, que, plazo, afectados in limites(nombre, c.evento_hasta):
 		if not afectados or not plazo:
 			continue
 		if rc.vencido(plazo, ahora, prorroga):

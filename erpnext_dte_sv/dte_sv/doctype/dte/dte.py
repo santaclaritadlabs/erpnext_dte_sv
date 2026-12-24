@@ -17,6 +17,8 @@ class DTE(Document):
 	def onload(self):
 		# «Retornar hasta» solo se muestra si la empresa emite retornos.
 		self.set_onload("con_retorno", RETORNO in datos.tipos(self.empresa))
+		if self.invalidado_por:
+			self.set_onload("dte_reemplazo", frappe.db.get_value("DTE", self.invalidado_por, "dte_reemplazo"))
 
 	def validate(self):
 		if not del_conector():
@@ -24,3 +26,12 @@ class DTE(Document):
 
 	def on_trash(self):
 		frappe.throw(MSG, frappe.PermissionError)
+
+
+def on_doctype_update():
+	# «DTE y eventos» se abre siempre por empresa y mes.
+	frappe.db.add_index("DTE", ["empresa", "fecha_emision"])
+	# Inicio, Por atender y Estado del conector cuentan y leen por estado.
+	frappe.db.add_index("DTE", ["empresa", "ambiente", "estado"])
+	# «Buscar un DTE» encuentra una parte de estos campos leyendo solo el índice.
+	frappe.db.add_index("DTE", ["empresa", "sello", "numero_control", "documento", "receptor"])

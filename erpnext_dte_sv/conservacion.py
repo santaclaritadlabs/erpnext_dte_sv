@@ -78,11 +78,20 @@ def guardar(nombre, archivo, contenido):
 		)
 		fila.db_insert()
 		dte.db_set("copia_externa", _copia_dte(dte), update_modified=False)
+		_poner_descargables(nombre)
 	finally:
 		frappe.flags.dte_conector = False
 	if _copia_inicial(empresa) == reglas.PENDIENTE:
 		frappe.db.after_commit.add(lambda: encolar_copia(nombre))
 	return h
+
+
+def _poner_descargables(nombre):
+	if _doctype(nombre) == DT:
+		archivos = frappe.get_all("DTE Archivo", {"parent": nombre, "parenttype": DT}, pluck="nombre")
+		frappe.db.set_value(
+			DT, nombre, "descargables", reglas.descargables(nombre, archivos), update_modified=False
+		)
 
 
 def _fila(nombre, archivo):
@@ -130,6 +139,7 @@ def renombrar_anterior(nombre, archivo, sufijo):
 		nuevo,
 		update_modified=False,
 	)
+	_poner_descargables(nombre)
 
 
 def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
@@ -198,9 +208,15 @@ def entregar(nombre, archivo, como="imprimir"):
 
 @frappe.whitelist()
 def descargar(nombre, archivo):
-	"""Descarga de un archivo para quien puede leer su DTE o su constancia, con la revisión del hash."""
+	"""Descarga de un archivo para quien puede leer su DTE o su constancia, con la revisión del hash. Queda en la
+	bitácora con quién la hizo. Hace commit."""
 	frappe.has_permission(_doctype(nombre), "read", nombre, throw=True)
 	contenido = entregar(nombre, archivo, "descargar")
+	bitacora.anotar(
+		**({"tipo": bitacora_reglas.DESCARGA} | _en_la_bitacora(nombre) | {"empresa": _empresa(nombre)}),
+		detalle={"archivo": archivo, "accion": "descargar"},
+	)
+	frappe.db.commit()
 	frappe.local.response.filename = archivo
 	frappe.local.response.filecontent = contenido
 	frappe.local.response.type = "download"

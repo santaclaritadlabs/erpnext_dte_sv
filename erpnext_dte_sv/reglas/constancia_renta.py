@@ -196,7 +196,7 @@ LINEAS = {
 	ENTREGADA: ("entregada", "green"),
 	IMPRESA: ("impresa, sin marcar como entregada", "orange"),
 	REEMPLAZADA: ("reemplazada", "orange"),
-	ANULADA: ("anulada", "red"),
+	ANULADA: ("anulada", "gray"),
 }
 
 

@@ -148,7 +148,7 @@ def test_linea_de_estado():
 			(t.ENTREGADA, "entregada", "green"),
 			(t.IMPRESA, "impresa, sin marcar como entregada", "orange"),
 			(t.REEMPLAZADA, "reemplazada", "orange"),
-			(t.ANULADA, "anulada", "red"),
+			(t.ANULADA, "anulada", "gray"),
 		)
 	}
 

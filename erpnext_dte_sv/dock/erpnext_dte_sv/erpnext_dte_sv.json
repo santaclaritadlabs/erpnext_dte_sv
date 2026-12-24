@@ -1,0 +1,23 @@
+{
+ "creation": "2026-12-24 12:00:00.000000",
+ "docstatus": 0,
+ "idx": 0,
+ "modified": "2026-12-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "app": "erpnext_dte_sv",
+ "doctype": "Dock",
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "receipt-text",
+   "link_to": "Administración DTE",
+   "link_type": "Sidebar",
+   "title": "Administración DTE"
+  }
+ ],
+ "mount_on": "erpnext",
+ "name": "erpnext_dte_sv",
+ "standard": 1
+}
