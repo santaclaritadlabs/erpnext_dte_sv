@@ -4,7 +4,7 @@ reglas/documento.py."""
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import documento
+from erpnext_dte_sv.reglas import documento, renta
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, VERSIONES
 from erpnext_dte_sv.reglas.documento import DOS, miles, r
 from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
@@ -59,7 +59,7 @@ ITEM = (
 	"montoDescu",
 )
 CON_RENTA = ("2", "3")  # tipos de ítem (CAT-011) con servicios, que incluyen arrendamiento e intereses
-TASA_RENTA = Decimal("0.10")  # Código Tributario art. 156
+TASA_RENTA = Decimal(renta.TASAS[renta.SERVICIOS][renta.NATURAL][0]) / 100  # Código Tributario art. 156
 # El IVA del 13 % que la empresa retiene no baja el total a pagar, y los pagos tienen que sumar ese total: va como otra forma de
 # pago (CAT-017: otros).
 FORMA_DEL_IVA_RETENIDO, REFERENCIA_DEL_IVA_RETENIDO = "99", "IVA retenido 13 %"

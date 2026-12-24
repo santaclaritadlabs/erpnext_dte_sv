@@ -68,7 +68,11 @@ doc_events = {
 		"on_update": "erpnext_dte_sv.personas.al_guardar_proveedor",
 	},
 	"Holiday List": {"on_update": "erpnext_dte_sv.asuetos.lista_guardada"},
-	"Address": {"validate": "erpnext_dte_sv.eventos.validar_direccion"},
+	"Address": {
+		"validate": "erpnext_dte_sv.eventos.validar_direccion",
+		"on_update": "erpnext_dte_sv.personas.al_guardar_direccion",
+	},
+	"Tax Withholding Category": {"before_validate": "erpnext_dte_sv.renta_configuracion.reponer_categoria"},
 	"Item": {"validate": "erpnext_dte_sv.eventos.validar_item"},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
@@ -78,6 +82,7 @@ doc_events = {
 	"Establecimiento DTE": CONFIGURACION,
 	"Punto de Venta DTE": CONFIGURACION,
 	"Correlativo DTE": CONFIGURACION,
+	"Convenio de doble tributacion": CONFIGURACION,
 	"UOM": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Mode of Payment": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Account": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
@@ -137,6 +142,8 @@ scheduler_events = {
 		"erpnext_dte_sv.conservacion.verificacion_diaria",
 		"erpnext_dte_sv.liquidacion.avisar_lo_que_falta",
 		"erpnext_dte_sv.relacionados.avisar_sin_factura",
+		"erpnext_dte_sv.renta_configuracion.revisar_certificados",
+		"erpnext_dte_sv.renta_configuracion.revisar_lista_nueva",
 	],
 }
 

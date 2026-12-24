@@ -7,6 +7,7 @@ import frappe
 from erpnext_dte_sv.reglas.configuracion import campo_antes_de_la_seccion
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
+from erpnext_dte_sv.reglas.renta import TIPOS_DEL_ARTICULO
 from erpnext_dte_sv.reglas.tercero import CASILLA
 from erpnext_dte_sv.reglas.traslados import DEL_ALMACEN
 
@@ -120,6 +121,96 @@ CAMPOS_DEL_PROVEEDOR = [
 		"le retiene una empresa que el MH designó agente de retención.",
 	},
 ]
+# Las marcas __dte_ las pone el formulario con lo que dice el servidor (renta_configuracion.situacion).
+CON_MOTIVO = (
+	"eval:doc.__dte_ofrece_paraiso && (doc.dte_paraiso_fiscal || 0) != (doc.dte_paraiso_propuesto || 0)"
+)
+CON_CERTIFICADO = "eval:doc.__dte_convenio && doc.dte_aplica_convenio"
+RENTA_DEL_PROVEEDOR = [
+	{
+		"fieldname": "dte_paraiso_fiscal",
+		"fieldtype": "Check",
+		"label": "Es de un paraíso fiscal",
+		"default": "0",
+		"depends_on": "eval:doc.__dte_ofrece_paraiso",
+		"description": "Al marcarla se le retiene 25 % (Código Tributario, art. 158-A). Márquela también si se constituyó en un paraíso fiscal "
+		"aunque su oficina esté en otro lugar, si tiene un régimen especial (un holding, un trust o una IBC) o si cobra a través de "
+		"alguien de un paraíso fiscal. Suele estar en el contrato o en los términos de servicio",
+	},
+	{
+		"fieldname": "dte_motivo_paraiso",
+		"fieldtype": "Data",
+		"label": "Motivo del cambio",
+		"depends_on": CON_MOTIVO,
+		"mandatory_depends_on": CON_MOTIVO,
+		"description": "Por qué la respuesta es distinta de la que da la lista del MH. Por ejemplo: Constituida en Delaware.",
+	},
+	{
+		"fieldname": "dte_paraiso_propuesto",
+		"fieldtype": "Check",
+		"label": "Paraíso fiscal según la lista del MH",
+		"default": "0",
+		"hidden": 1,
+		"read_only": 1,
+		"no_copy": 1,
+	},
+	{
+		"fieldname": "dte_razon_paraiso",
+		"fieldtype": "Data",
+		"label": "Razón según la lista del MH",
+		"length": 255,
+		"hidden": 1,
+		"read_only": 1,
+		"no_copy": 1,
+	},
+	{
+		# El formulario pone el nombre del país en el título.
+		"fieldname": "dte_aplica_convenio",
+		"fieldtype": "Check",
+		"label": "Aplicar el convenio con su país",
+		"default": "0",
+		"no_copy": 1,
+		"depends_on": "eval:doc.__dte_convenio",
+		"description": "Márquela cuando tenga su certificado de residencia fiscal. No la marque si cobra a través de una oficina o "
+		"sucursal en El Salvador, o por cuenta de otra empresa.",
+	},
+	{
+		"fieldname": "dte_certificado_residencia",
+		"fieldtype": "Attach",
+		"label": "Certificado de residencia fiscal",
+		"no_copy": 1,
+		"depends_on": CON_CERTIFICADO,
+		"mandatory_depends_on": CON_CERTIFICADO,
+		"description": "El que emite la autoridad de su país; en España, la Agencia Tributaria.",
+	},
+	{
+		"fieldname": "dte_certificado_emision",
+		"fieldtype": "Date",
+		"label": "Fecha de emisión del certificado",
+		"no_copy": 1,
+		"depends_on": CON_CERTIFICADO,
+		"mandatory_depends_on": CON_CERTIFICADO,
+	},
+	{
+		"fieldname": "dte_certificado_hasta",
+		"fieldtype": "Date",
+		"label": "Certificado válido hasta",
+		"no_copy": 1,
+		"depends_on": CON_CERTIFICADO,
+		"description": "Se propone un año después de la emisión. Si el certificado trae un vencimiento o cubre un solo año fiscal, "
+		"escriba esa fecha.",
+	},
+	{
+		"fieldname": "dte_grupo_renta",
+		"fieldtype": "Link",
+		"label": "Grupo de renta",
+		"options": "Tax Withholding Group",
+		"read_only": 1,
+		"no_copy": 1,
+		"depends_on": "eval:doc.__dte_calcula_renta",
+		"description": "Lo calcula el conector al guardar. De él y del tipo de renta del artículo sale la tasa.",
+	},
+]
 
 
 def campos_de_erpnext():
@@ -194,7 +285,9 @@ def campos_de_erpnext():
 				},
 			],
 		),
-		"Supplier": cadena("Supplier", [*_identificacion("proveedor"), *CAMPOS_DEL_PROVEEDOR]),
+		"Supplier": cadena(
+			"Supplier", [*_identificacion("proveedor"), *CAMPOS_DEL_PROVEEDOR, *RENTA_DEL_PROVEEDOR]
+		),
 		"Address": cadena(
 			"Address",
 			[
@@ -244,6 +337,14 @@ def campos_de_erpnext():
 					"description": "Márquela si comprar este artículo a una persona natural no inscrita en el IVA obliga a "
 					"retener el 13 %: arrendamiento, transporte de carga, intereses de préstamos, dietas, caña de azúcar, café o "
 					"leche en estado natural, y carne en pie o en canal.",
+				},
+				{
+					"fieldname": "dte_tipo_renta",
+					"fieldtype": "Select",
+					"label": "Tipo de renta",
+					"options": "\n".join(("", *TIPOS_DEL_ARTICULO)),
+					"description": "Con esto se calcula cuánta renta se retiene al comprarlo o al venderlo. Elija Licencias si se paga por "
+					"usar un programa, una marca o una obra. Elija Servicios si se paga por un trabajo. Déjelo vacío si es un bien.",
 				},
 				campo_mandante(
 					"Se vende por cuenta de",

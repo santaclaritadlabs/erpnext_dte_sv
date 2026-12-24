@@ -4,7 +4,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-from erpnext_dte_sv import __version__, bitacora, datos
+from erpnext_dte_sv import __version__, bitacora, datos, renta_configuracion
 from erpnext_dte_sv.campos import campos_de_erpnext, campos_de_la_compra, campos_del_reemplazo
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
 from erpnext_dte_sv.catalogos import sincronizar
@@ -34,6 +34,8 @@ def after_migrate():
 	create_custom_fields(campos_de_la_compra())
 	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
+	renta_configuracion.cargar_convenios()
+	renta_configuracion.preparar()
 	anotar_version()
 
 

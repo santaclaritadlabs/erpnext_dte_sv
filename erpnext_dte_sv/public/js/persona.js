@@ -19,6 +19,7 @@ erpnext_dte_sv.proponer_en_la_persona = async function (frm) {
 	frm.doc.__dte_pide_actividad = r.pide_actividad;
 	frm.doc.__dte_ofrece_mandante = r.ofrece_mandante;
 	for (const c of ["dte_actividad_texto", "dte_es_mandante"]) frm.refresh_field(c);
+	if (frm.doctype === "Supplier") erpnext_dte_sv.mostrar_renta_del_proveedor(frm, r);
 	const cambios = {};
 	for (const [campo, propuesto] of Object.entries(r.propuestos)) {
 		const anterior = anteriores[campo];
@@ -34,6 +35,20 @@ erpnext_dte_sv.proponer_en_la_persona = async function (frm) {
 		: __("El número va en el campo de identificación fiscal («ID Fiscal») del cliente.");
 	frm.set_df_property(documento, "description",
 		r.advertencia ? `<span class="text-warning">${r.advertencia}</span>` : ayuda);
+};
+
+// Las casillas del paraíso fiscal y del convenio, según la dirección principal. r.renta falta si ninguna empresa calcula la renta.
+erpnext_dte_sv.mostrar_renta_del_proveedor = function (frm, r) {
+	const renta = r.renta || {};
+	frm.doc.__dte_calcula_renta = !!r.renta;
+	frm.doc.__dte_ofrece_paraiso = renta.ofrece_paraiso;
+	frm.doc.__dte_convenio = renta.convenio;
+	frm.doc.dte_paraiso_propuesto = renta.propuesto || 0;
+	frm.set_df_property("dte_paraiso_fiscal", "description", [renta.razon, frm.__dte_ayuda_paraiso ??=
+		frm.fields_dict.dte_paraiso_fiscal.df.description].filter(Boolean).map((t) => frappe.utils.escape_html(t)).join(". "));
+	frm.set_df_property("dte_aplica_convenio", "label", __("Aplicar el convenio con {0}", [renta.convenio]));
+	["dte_paraiso_fiscal", "dte_motivo_paraiso", "dte_aplica_convenio", "dte_certificado_residencia",
+		"dte_certificado_emision", "dte_certificado_hasta", "dte_grupo_renta"].forEach((c) => frm.refresh_field(c));
 };
 
 erpnext_dte_sv.eventos_de_la_persona = {

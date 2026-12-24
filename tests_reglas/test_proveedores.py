@@ -22,3 +22,10 @@ def test_pregunta_domicilio():
 		"año o si tiene aquí su negocio principal (Código Tributario, art. 53). Quien vino unos días y dio la dirección de "
 		"su hotel no lo está."
 	)
+
+
+def test_aviso_sin_domicilio():
+	assert p.aviso_sin_domicilio("Acme", "Canadá") == (
+		"Acme quedó sin «Domiciliado en El Salvador para impuestos», porque su dirección principal es de Canadá. Si está "
+		"domiciliado aquí, márquela de nuevo en su ficha."
+	)

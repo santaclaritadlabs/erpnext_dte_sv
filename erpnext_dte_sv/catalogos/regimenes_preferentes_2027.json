@@ -1,0 +1,145 @@
+{
+ "ano": 2027,
+ "guia": "MH.UVI.DGII/006.002/2026",
+ "completos": {
+  "AL": "Albania",
+  "AD": "Andorra",
+  "AM": "Armenia",
+  "AZ": "Azerbaiyán",
+  "BB": "Barbados",
+  "BM": "Bermudas",
+  "BA": "Bosnia y Herzegovina",
+  "BN": "Brunéi Darussalam",
+  "BG": "Bulgaria",
+  "KH": "Camboya",
+  "CY": "Chipre",
+  "HR": "Croacia",
+  "CW": "Curazao",
+  "EE": "Estonia",
+  "GE": "Georgia",
+  "GI": "Gibraltar",
+  "HK": "Hong Kong",
+  "HU": "Hungría",
+  "IQ": "Irak",
+  "IE": "Irlanda",
+  "IS": "Islandia",
+  "CK": "Islas Cook",
+  "SH": "Santa Elena, Ascensión y Tristán de Acuña",
+  "MP": "Islas Marianas",
+  "VI": "Islas Vírgenes de los Estados Unidos",
+  "KG": "Kirguistán",
+  "XK": "Kosovo",
+  "KW": "Kuwait",
+  "LV": "Letonia",
+  "LB": "Líbano",
+  "LI": "Liechtenstein",
+  "LT": "Lituania",
+  "LU": "Luxemburgo",
+  "MO": "Macao",
+  "MK": "Macedonia del Norte",
+  "MV": "Maldivas",
+  "MU": "Mauricio",
+  "MD": "Moldavia",
+  "ME": "Montenegro",
+  "NR": "Nauru",
+  "OM": "Omán",
+  "NL": "Países Bajos",
+  "PL": "Polonia",
+  "PR": "Puerto Rico",
+  "QA": "Qatar",
+  "SA": "Arabia Saudita",
+  "CZ": "República Checa",
+  "KZ": "Kazajstán",
+  "PW": "Palaos",
+  "PY": "Paraguay",
+  "RO": "Rumania",
+  "SM": "San Marino",
+  "RS": "Serbia",
+  "SC": "Seychelles",
+  "SG": "Singapur",
+  "CH": "Suiza",
+  "TH": "Tailandia",
+  "TW": "Taiwán",
+  "TL": "Timor-Leste",
+  "TM": "Turkmenistán",
+  "UA": "Ucrania",
+  "UZ": "Uzbekistán",
+  "VN": "Vietnam",
+  "AI": "Anguila",
+  "BS": "Bahamas",
+  "BH": "Baréin",
+  "BZ": "Belice",
+  "GG": "Guernsey",
+  "IM": "Isla de Man",
+  "KY": "Islas Caimán",
+  "MH": "Islas Marshall",
+  "VG": "Islas Vírgenes Británicas",
+  "JE": "Jersey",
+  "LR": "Liberia",
+  "KN": "San Cristóbal y Nieves",
+  "TC": "Islas Turcas y Caicos",
+  "VU": "Vanuatu"
+ },
+ "partes": {
+  "US": {
+   "Dakota del Sur": [
+    "South Dakota",
+    "SD"
+   ],
+   "Delaware": [
+    "DE"
+   ],
+   "Florida": [
+    "FL"
+   ],
+   "Nevada": [
+    "NV"
+   ],
+   "Texas": [
+    "TX"
+   ],
+   "Washington": [
+    "WA"
+   ],
+   "Wyoming": [
+    "WY"
+   ],
+   "Puerto Rico": [
+    "PR"
+   ],
+   "Islas Vírgenes de los Estados Unidos": [
+    "Virgin Islands",
+    "US Virgin Islands",
+    "U.S. Virgin Islands",
+    "Virgin Islands, U.S.",
+    "Islas Vírgenes",
+    "VI"
+   ],
+   "Islas Marianas": [
+    "Northern Mariana Islands",
+    "Islas Marianas del Norte",
+    "MP"
+   ]
+  },
+  "PT": {
+   "Azores": [
+    "Açores",
+    "Isla Azores",
+    "Islas Azores"
+   ]
+  },
+  "IT": {
+   "Campione d'Italia": [
+    "Campione"
+   ]
+  },
+  "MY": {
+   "Labuán": [
+    "Labuan"
+   ]
+  },
+  "IR": {
+   "Qeshm": []
+  }
+ }
+}

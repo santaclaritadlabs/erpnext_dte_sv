@@ -13,7 +13,7 @@ import frappe
 from markupsafe import Markup, escape
 
 import erpnext_dte_sv
-from erpnext_dte_sv import asuetos, bitacora, contingencia, datos
+from erpnext_dte_sv import asuetos, bitacora, contingencia, datos, renta_configuracion
 from erpnext_dte_sv.conexion import ESPERA_MAXIMA, ESPERA_POR_OMISION
 from erpnext_dte_sv.reglas import (
 	archivo,
@@ -384,6 +384,7 @@ def valores(empresa=None):
 	]
 	grupos.append(("Contingencia", _contingencia(espera or ESPERA_POR_OMISION)))
 	grupos.append(("Invalidación", _invalidacion(empresa)))
+	grupos.append(("Retención de renta", renta_configuracion.formato_del_mh()))
 	grupos.append(
 		(
 			"Lo que el conector no hace",

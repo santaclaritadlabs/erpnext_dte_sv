@@ -101,6 +101,33 @@ def direccion(empresa=EMPRESA, distrito="01-14-02", **kw):
 	).insert()
 
 
+def proveedor(**kw):
+	return frappe.get_doc(
+		{
+			"doctype": "Supplier",
+			"supplier_name": "Juan Pérez, pintor",
+			"supplier_type": "Individual",
+			"supplier_group": "_Test Supplier Group",
+			**kw,
+		}
+	)
+
+
+def direccion_del_proveedor(proveedor, pais, **kw):
+	return frappe.get_doc(
+		{
+			"doctype": "Address",
+			"address_title": f"{proveedor.name} {pais}",
+			"address_type": "Billing",
+			"address_line1": "Calle 1",
+			"city": "San Miguel",
+			"country": pais,
+			"links": [{"link_doctype": "Supplier", "link_name": proveedor.name}],
+			**kw,
+		}
+	).insert()
+
+
 def establecimiento(empresa=EMPRESA, codigo="M001", **kw):
 	return frappe.get_doc(
 		{
@@ -282,6 +309,22 @@ class PruebaDTE(ERPNextTestSuite):
 		with self.assertRaises(frappe.ValidationError) as cm:
 			funcion(*args, **kw)
 		self.assertIn(texto, mensaje(cm))
+
+
+class PruebaRenta(PruebaDTE):
+	"""Una empresa que calcula la retención de renta."""
+
+	def setUp(self):
+		super().setUp()
+		self.cuenta = self.cuenta_de_pasivo(EMPRESA)
+		self.emisor = emisor(calcular_renta=1, cuenta_renta_retenida=self.cuenta)
+
+	def cuenta_de_pasivo(self, empresa):
+		return frappe.db.get_value(
+			"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": "Tax"}
+		) or frappe.db.get_value(
+			"Account", {"company": empresa, "is_group": 0, "root_type": "Liability", "account_type": ""}
+		)
 
 
 def administrador_dte(correo="admin.dte@example.com"):

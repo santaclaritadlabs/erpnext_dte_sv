@@ -7,8 +7,17 @@ from frappe.model.document import Document
 from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
-from erpnext_dte_sv import asuetos, conexion, conservacion, datos, impresion, llaves, resumen
-from erpnext_dte_sv.reglas import archivo, cde, firma, invalidacion
+from erpnext_dte_sv import (
+	asuetos,
+	conexion,
+	conservacion,
+	datos,
+	impresion,
+	llaves,
+	renta_configuracion,
+	resumen,
+)
+from erpnext_dte_sv.reglas import archivo, cde, firma, invalidacion, renta
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import proteccion as prot
@@ -150,6 +159,14 @@ class EmisorDTE(Document):
 		self._credenciales(antes)
 		if self.ambiente != (antes.ambiente if antes else "Pruebas") and not self._completas(self.ambiente):
 			frappe.throw(reglas.error_ambiente_sin_credenciales(self.ambiente))
+		if self.calcular_renta and not self.cuenta_renta_retenida:
+			datos.error(
+				renta.error_sin_cuenta(
+					self.empresa,
+					self.meta.get_label("cuenta_renta_retenida"),
+					"calcular la retención de renta",
+				)
+			)
 		self._validar_ajustes(antes)
 
 	def _validar_ajustes(self, antes):
@@ -214,6 +231,7 @@ class EmisorDTE(Document):
 		resumen.destinatarios_cambiados(self)
 		if self.has_value_changed("lista_asuetos"):
 			asuetos.recalcular(self.name)
+		renta_configuracion.emisor_guardado(self)
 		if self.flags.get("cambio_de_copia"):
 			conservacion.cambio_de_opcion(self.empresa, *self.flags.cambio_de_copia)
 

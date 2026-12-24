@@ -1,0 +1,43 @@
+[
+ {
+  "pais": "Spain",
+  "desde": "2010-01-01",
+  "tasas": [
+   {
+    "tipo_de_renta": "Servicios",
+    "tasa": 10,
+    "articulo": "art. 13 y protocolo IX"
+   },
+   {
+    "tipo_de_renta": "Servicios prestados desde el exterior",
+    "tasa": 0,
+    "articulo": "art. 7 y protocolo IX"
+   },
+   {
+    "tipo_de_renta": "Intereses",
+    "tasa": 10,
+    "articulo": "art. 11"
+   },
+   {
+    "tipo_de_renta": "Licencias, marcas y otros intangibles",
+    "tasa": 10,
+    "articulo": "art. 12"
+   },
+   {
+    "tipo_de_renta": "Alquiler de equipo industrial, comercial o científico",
+    "tasa": 10,
+    "articulo": "art. 12"
+   },
+   {
+    "tipo_de_renta": "Derechos de películas, música y televisión",
+    "tasa": 10,
+    "articulo": "art. 12"
+   },
+   {
+    "tipo_de_renta": "Transporte internacional",
+    "tasa": 0,
+    "articulo": "art. 8"
+   }
+  ]
+ }
+]

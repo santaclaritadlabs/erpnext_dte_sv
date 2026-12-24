@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "pais",
+  "nombre",
+  "grupo",
+  "columna_vigencia",
+  "desde",
+  "hasta",
+  "seccion_tasas",
+  "tasas"
+ ],
+ "fields": [
+  {
+   "fieldname": "pais",
+   "fieldtype": "Link",
+   "label": "País",
+   "options": "Country",
+   "in_list_view": 1,
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "description": "El país con que El Salvador firmó el convenio. Costa Rica, Guatemala, Honduras y Nicaragua no se registran: su convenio no baja la tasa."
+  },
+  {
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "label": "Nombre del país en los documentos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "grupo",
+   "fieldtype": "Link",
+   "label": "Grupo de renta",
+   "options": "Tax Withholding Group",
+   "read_only": 1,
+   "description": "El grupo que el conector pone en la compra cuando el certificado del proveedor está vigente."
+  },
+  {
+   "fieldname": "columna_vigencia",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "desde",
+   "fieldtype": "Date",
+   "label": "Rige desde",
+   "in_list_view": 1,
+   "reqd": 1,
+   "description": "El primer día en que se aplican sus tasas."
+  },
+  {
+   "fieldname": "hasta",
+   "fieldtype": "Date",
+   "label": "Rige hasta",
+   "in_list_view": 1,
+   "description": "Déjalo vacío si sigue vigente."
+  },
+  {
+   "fieldname": "seccion_tasas",
+   "fieldtype": "Section Break",
+   "label": "Tasas",
+   "description": "Una fila por tipo de renta, con los datos del contador. Se retiene la menor entre esta tasa y la del Código Tributario, art. 158. Un tipo sin fila conserva la tasa normal."
+  },
+  {
+   "fieldname": "tasas",
+   "fieldtype": "Table",
+   "label": "Tasas del convenio",
+   "options": "Tasa de Convenio DTE",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Convenio de doble tributacion",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "read": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:pais",
+ "naming_rule": "By fieldname",
+ "title_field": "nombre",
+ "track_changes": 1
+}
