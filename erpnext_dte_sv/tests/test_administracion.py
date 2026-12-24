@@ -100,6 +100,12 @@ class TestAdministracion(PruebaContingencia):
 			self.assertEqual(vistos[menu].count("inicio-dte"), 1)
 		for opciones in menus(usuario("cuentas.dte@example.com", "Accounts User")).values():
 			self.assertNotIn("inicio-dte", opciones)
+		# Un menú sin opciones no impide entrar a ERPNext.
+		boot = frappe._dict(user={}, module_sidebars={"Accounts": {}, "Selling": {"items": None}})
+		eventos.menu(boot)
+		self.assertEqual(
+			[b["items"] for b in boot.module_sidebars.values()], [[panel_dte.ENTRADA], [panel_dte.ENTRADA]]
+		)
 
 	def test_un_rechazo_se_atiende_hasta_que_se_cancela(self):
 		si = self.rechazada()
