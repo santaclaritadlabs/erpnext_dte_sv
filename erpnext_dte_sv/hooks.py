@@ -83,6 +83,7 @@ doc_events = {
 		"before_validate": "erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
 		"validate": "erpnext_dte_sv.renta_compra.validar_pago",
 		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
+		"before_cancel": "erpnext_dte_sv.renta_compra.antes_de_cancelar_pago",
 		"on_cancel": "erpnext_dte_sv.renta_compra.al_cancelar_pago",
 	},
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.caja.revisar_cierre"},
