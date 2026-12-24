@@ -20,7 +20,7 @@ METADATO = "sha256"
 
 
 def _nombres(empresa):
-	"""Los DTE y las constancias de la empresa. Una lista vacía haría que «in» no filtre."""
+	"""Los DTE, las constancias y los documentos recibidos de la empresa. Una lista vacía haría que «in» no filtre."""
 	return [
 		n for dt in archivos.CON_ARCHIVOS for n in frappe.get_all(dt, {"empresa": empresa}, pluck="name")
 	] or [""]
@@ -180,10 +180,10 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 
 
 def clave_de(nit, nombre, archivo):
-	dte = frappe.db.get_value(
-		archivos.doctype_de(nombre), nombre, ["ambiente", "fecha_emision"], as_dict=True
-	)
-	return reglas.ruta(nit, AMBIENTES[dte.ambiente], getdate(dte.fecha_emision), archivo)
+	doctype = archivos.doctype_de(nombre)
+	dte = frappe.db.get_value(doctype, nombre, ["ambiente", "fecha_emision"], as_dict=True)
+	ruta = reglas.ruta_recibido if doctype == archivos.RECIBIDO else reglas.ruta
+	return ruta(nit, AMBIENTES.get(dte.ambiente), getdate(dte.fecha_emision), archivo)
 
 
 def _con_numero(clave, n):

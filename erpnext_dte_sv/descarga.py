@@ -109,7 +109,7 @@ def _crear(clase, p, metodo):
 	}
 	if en_proceso := frappe.db.get_value(DT, campos):
 		return en_proceso
-	with _del_conector():
+	with archivos.del_conector():
 		titulo = reglas.periodo(p.desde, p.hasta)
 		d = frappe.get_doc({"doctype": DT, **campos, "periodo": titulo, "pedida_el": now_datetime()})
 		d.insert(ignore_permissions=True)
@@ -126,15 +126,6 @@ def _crear(clase, p, metodo):
 
 def _trabajo_de(nombre):
 	return f"dte-descarga-{nombre}"
-
-
-@contextmanager
-def _del_conector():
-	antes, frappe.flags.dte_conector = frappe.flags.dte_conector, True
-	try:
-		yield
-	finally:
-		frappe.flags.dte_conector = antes
 
 
 def _cuanto_ocupan(p):
@@ -325,7 +316,7 @@ def _terminar_descarga(d, rutas, indice, filas, diferencias):
 
 
 def _guardar_indice(d, contenido):
-	with _del_conector():
+	with archivos.del_conector():
 		f = frappe.get_doc(
 			{
 				"doctype": "File",
@@ -348,7 +339,7 @@ def _terminar(d, linea, diferencias, hashes=None):
 	d.estado, d.diferencias, d.terminada_el = reglas.resultado(motivos), len(motivos), now_datetime()
 	for x in diferencias[: reglas.MAX_DIFERENCIAS]:
 		d.append("lista_de_diferencias", x)
-	with _del_conector():
+	with archivos.del_conector():
 		d.save(ignore_permissions=True)
 	bitacora.anotar(
 		linea,

@@ -32,6 +32,7 @@ from erpnext_dte_sv.reglas import (
 	nre,
 	panel,
 	plazos,
+	recibidos,
 	relacionados,
 	renta,
 	respuesta,
@@ -406,7 +407,8 @@ def valores(empresa=None):
 				(f"{', '.join(conf.NOMBRES[t] for t in de)}: {que}", en_su_lugar)
 				for de, que, en_su_lugar in conf.NO_SE_HACE
 			]
-			+ [(f"Retención de renta: {que}", en_su_lugar) for que, en_su_lugar in renta.NO_SE_HACE],
+			+ [(f"Retención de renta: {que}", en_su_lugar) for que, en_su_lugar in renta.NO_SE_HACE]
+			+ [(f"Documentos recibidos: {que}", en_su_lugar) for que, en_su_lugar in recibidos.NO_SE_HACE],
 		)
 	)
 	impresion = [("Chrome que genera los PDF", texto_chrome(version_chrome()))]

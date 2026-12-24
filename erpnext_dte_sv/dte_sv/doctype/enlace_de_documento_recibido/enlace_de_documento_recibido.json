@@ -1,0 +1,41 @@
+{
+ "actions": [],
+ "creation": "2026-12-24 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "documento_tipo",
+  "documento"
+ ],
+ "fields": [
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Select",
+   "label": "Tipo de documento",
+   "options": "Purchase Invoice\nPurchase Receipt\nSales Invoice\nJournal Entry",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "label": "Documento",
+   "options": "documento_tipo",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-24 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Enlace de Documento Recibido",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

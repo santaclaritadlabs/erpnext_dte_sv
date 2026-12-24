@@ -4,23 +4,35 @@ con su hash y entregarlos solo si no cambiaron. Nadie los borra ni los cambia.""
 import base64
 import hashlib
 import json
+from contextlib import contextmanager
 
 import frappe
 
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import constancia_renta, descarga
+from erpnext_dte_sv.reglas import constancia_renta, descarga, recibidos
 
 DT = "DTE"
 CONSTANCIA = "Constancia de retencion de renta"
-CON_ARCHIVOS = (DT, CONSTANCIA)
+RECIBIDO = recibidos.DOCTYPE
+CON_ARCHIVOS = (DT, CONSTANCIA, RECIBIDO)
 PROTEGIDOS = (*CON_ARCHIVOS, descarga.DOCTYPE)  # el de una descarga es su índice
 EMISOR = "Emisor DTE"
 
 
 def sha256(contenido):
 	return hashlib.sha256(contenido).hexdigest()
+
+
+@contextmanager
+def del_conector():
+	"""Lo que se guarda dentro lo escribe el conector, no la persona."""
+	antes, frappe.flags.dte_conector = frappe.flags.dte_conector, True
+	try:
+		yield
+	finally:
+		frappe.flags.dte_conector = antes
 
 
 def contenido_firmado(jws):
@@ -30,7 +42,9 @@ def contenido_firmado(jws):
 
 
 def doctype_de(nombre):
-	"""De qué es el archivo: una constancia lleva su serie en el nombre; un DTE, su código de generación."""
+	"""De qué es el archivo: una constancia y un documento recibido llevan su serie en el nombre; un DTE, su código de generación."""
+	if nombre.startswith(recibidos.SERIE):
+		return RECIBIDO
 	return CONSTANCIA if constancia_renta.es_constancia(nombre) else DT
 
 
@@ -66,8 +80,7 @@ def guardar(nombre, archivo, contenido):
 	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. Devuelve el hash."""
 	h = sha256(contenido)
 	empresa = empresa_de(nombre)
-	frappe.flags.dte_conector = True
-	try:
+	with del_conector():
 		f = frappe.get_doc(
 			{
 				"doctype": "File",
@@ -87,19 +100,20 @@ def guardar(nombre, archivo, contenido):
 		fila.db_insert()
 		dte.db_set("copia_externa", copia_del_dte(dte), update_modified=False)
 		_poner_descargables(nombre)
-	finally:
-		frappe.flags.dte_conector = False
 	if _copia_inicial(empresa) == reglas.PENDIENTE:
 		frappe.db.after_commit.add(lambda: encolar_copia(nombre))
 	return h
 
 
 def _poner_descargables(nombre):
-	if doctype_de(nombre) == DT:
-		archivos = frappe.get_all("DTE Archivo", {"parent": nombre, "parenttype": DT}, pluck="nombre")
-		frappe.db.set_value(
-			DT, nombre, "descargables", reglas.descargables(nombre, archivos), update_modified=False
-		)
+	doctype = doctype_de(nombre)
+	if doctype == CONSTANCIA:
+		return
+	guardados = frappe.get_all("DTE Archivo", {"parent": nombre, "parenttype": doctype}, pluck="nombre")
+	base = (doctype == RECIBIDO and frappe.db.get_value(RECIBIDO, nombre, "codigo")) or nombre
+	frappe.db.set_value(
+		doctype, nombre, "descargables", reglas.descargables(base, guardados), update_modified=False
+	)
 
 
 def _fila(nombre, archivo):
@@ -157,9 +171,11 @@ def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
 
 def _en_la_bitacora(nombre):
 	"""Con qué se encuentran sus líneas: el campo «DTE» solo enlaza un DTE."""
-	if doctype_de(nombre) == DT:
+	doctype = doctype_de(nombre)
+	if doctype == DT:
 		return {"dte": nombre}
-	return {"empresa": empresa_de(nombre), "tipo": bitacora_reglas.CONSTANCIA_DE_RENTA}
+	tipos = {CONSTANCIA: bitacora_reglas.CONSTANCIA_DE_RENTA, RECIBIDO: bitacora_reglas.DOCUMENTO_RECIBIDO}
+	return {"empresa": empresa_de(nombre), "tipo": tipos[doctype]}
 
 
 def hash_en_bitacora(nombre, archivo):
@@ -233,7 +249,8 @@ def descargar(nombre, archivo):
 
 
 def proteger_archivo(doc, method=None):
-	"""Nadie borra, hace público, renombra ni quita de su registro el archivo de un DTE, de una constancia o de una descarga."""
+	"""Nadie borra, hace público, renombra ni quita de su registro el archivo de un DTE, de una constancia, de un documento recibido o de
+	una descarga."""
 	if frappe.flags.dte_conector:
 		return
 	antes = doc.get_doc_before_save() if method != "on_trash" else doc
@@ -250,7 +267,7 @@ def proteger_archivo(doc, method=None):
 			)
 		):
 			frappe.throw(
-				"Los archivos de un DTE o de una constancia no se borran ni se cambian: se conservan 10 años tal como se guardaron.",
+				"Los archivos de un DTE, de una constancia o de un documento recibido no se borran ni se cambian: se conservan 10 años tal como se guardaron.",
 				frappe.PermissionError,
 			)
 
@@ -269,6 +286,6 @@ def bloquear_descarga_directa():
 		"File", {"file_url": ["in", pedidas], "attached_to_doctype": ["in", PROTEGIDOS]}
 	):
 		frappe.throw(
-			"Los archivos de un DTE o de una constancia se descargan desde su registro o su documento, que revisan que no hayan cambiado.",
+			"Los archivos de un DTE, de una constancia o de un documento recibido se descargan desde su registro o su documento, que revisan que no hayan cambiado.",
 			frappe.PermissionError,
 		)

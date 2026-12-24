@@ -1,4 +1,4 @@
-const CON_COPIAR = ["numero_control", "codigo_generacion", "sello"];
+{% include "erpnext_dte_sv/public/js/registro.js" %}
 
 // Registro DTE: solo lectura. Cada botón hace una sola cosa y aparece solo cuando aplica (RNF-098).
 frappe.ui.form.on("DTE", {
@@ -9,15 +9,7 @@ frappe.ui.form.on("DTE", {
 		const onload = d.__onload || {};
 		if (onload.dte_reemplazo) frm.add_custom_button("Ver DTE de reemplazo", () => frappe.set_route("Form", "DTE", onload.dte_reemplazo));
 		frm.add_custom_button("Ver bitácora", () => frappe.set_route("List", "Bitacora DTE", "List", { dte: d.name }));
-		frm.$wrapper.find(".dte-copiar").remove();
-		CON_COPIAR.filter((campo) => d[campo]).forEach((campo) =>
-			$(`<button type="button" class="btn btn-xs btn-default ml-2 dte-copiar" aria-label="Copiar" title="Copiar">${
-				frappe.utils.icon("copy", "sm")}</button>`)
-				.on("click", () => frappe.utils.copy_to_clipboard(d[campo]))
-				.appendTo(frm.fields_dict[campo].$wrapper.find(".control-value")));
-		(d.archivos || []).forEach((a) =>
-			frm.add_custom_button(a.nombre, () => window.open(`/api/method/erpnext_dte_sv.archivos.descargar?nombre=` +
-				`${encodeURIComponent(d.name)}&archivo=${encodeURIComponent(a.nombre)}`), "Descargar"));
+		erpnext_dte_sv.copiar_y_descargar(frm, ["numero_control", "codigo_generacion", "sello"]);
 		if (d.estado === "Contingencia" && d.etapa_contingencia) frm.dashboard.set_headline(
 			`Contingencia: ${frappe.utils.escape_html(d.etapa_contingencia)}`);
 		if (["Documento", "Evento de Retorno"].includes(d.clase) && d.documento) {

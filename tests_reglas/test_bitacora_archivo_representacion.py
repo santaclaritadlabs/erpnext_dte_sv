@@ -85,6 +85,8 @@ def test_cambios_y_roles():
 def test_rutas():
 	f = datetime.date(2026, 3, 5)
 	assert archivo.ruta("0614", "00", f, "x.json") == "0614/00/2026/03/x.json"
+	assert archivo.ruta_recibido("0614", "00", f, "x.json") == "0614/00/recibidos/2026/03/x.json"
+	assert archivo.ruta_recibido("0614", None, f, "x.pdf") == "0614/recibidos-sin-dte/2026/03/x.pdf"
 	assert archivo.ruta_bitacora("0614", f) == "0614/bitacora/2026/03/2026-03-05.jsonl"
 	assert archivo.ruta_bitacora("0614", f, True) == "0614/bitacora-sitio/2026/03/2026-03-05.jsonl"
 

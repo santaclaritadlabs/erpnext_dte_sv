@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from erpnext_dte_sv.reglas import estados
+from erpnext_dte_sv.reglas import estados, recibidos
 
 RAIZ = Path(__file__).parent.parent
 APP = RAIZ / "erpnext_dte_sv"
@@ -365,3 +365,11 @@ def test_cada_estado_del_dte_tiene_su_color():
 	doctype = json.loads((APP / "dte_sv" / "doctype" / "dte" / "dte.json").read_text("utf-8"))
 	assert {s["title"]: s["color"].lower() for s in doctype["states"]} == estados.COLOR
 	assert set(estados.COLOR) == set(estados.ESTADOS)
+
+
+def test_cada_estado_de_un_documento_recibido_tiene_su_color():
+	ruta = APP / "dte_sv" / "doctype" / "documento_recibido" / "documento_recibido.json"
+	doctype = json.loads(ruta.read_text("utf-8"))
+	assert {s["title"]: s["color"].lower() for s in doctype["states"]} == recibidos.COLOR
+	(estado,) = [c for c in doctype["fields"] if c["fieldname"] == "estado"]
+	assert set(estado["options"].split("\n")) - {""} == set(recibidos.COLOR)
