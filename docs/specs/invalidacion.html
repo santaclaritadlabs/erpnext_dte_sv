@@ -53,7 +53,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Al sellarse el evento: DTE Invalidado, factura cancelada en ERPNext, representación gráfica del evento, entrega al cliente por correo o impresa, archivos con hash y copia externa, bitácora.</td><td>—</td></tr>
 </tbody>
 </table>
-<p><strong>Esta parte tampoco es para Producción.</strong> El ambiente Producción se usa cuando estén construidos también los demás tipos de DTE y el panel de auditoría, como dice ESP-007.</p>
+<p><strong>Esta parte tampoco es para Producción.</strong> El ambiente Producción se usa cuando estén construidos también los demás tipos de DTE y <a href="administracion-dte.html">Administración DTE</a>, como dice ESP-007.</p>
 
 <h2 id="mapa">Mapa de esta entrega</h2>
 <p>El mapa sigue una invalidación por error. Ejemplo: el 18/12/2026 una cajera emitió la factura A a nombre de «Juan Pérez» y el cliente era «Juana Pérez». El 19/12 el administrador DTE pulsa «Invalidar DTE» en la factura A, elige «1 · Error en la información», escribe el motivo y pulsa «Crear la factura de reemplazo». El conector abre una factura nueva, B, copiada de A; el administrador corrige el nombre y la valida, y el DTE de B se sella en segundos. Con ese sello, el conector transmite la invalidación de A, el MH lo sella, el DTE de A pasa a Invalidado, la factura A se cancela en ERPNext y la clienta recibe el evento por correo. Cada caja del mapa lleva a su sección.</p>
@@ -568,7 +568,7 @@ dos veces?"}
 <tr><td>Cualquier otro documento validado enlazado a la factura, u otra regla de otra app</td><td>El mensaje de ERPNext.</td><td>El ensayo lo detecta igual; la sección muestra el mensaje de ERPNext tal cual, sin pasos propios.</td></tr>
 </tbody>
 </table>
-<p>La vista del DTE tiene el filtro «Invalidado con la factura sin cancelar», para que el contador vea lo pendiente. Más adelante, el panel de auditoría (ESP-010) muestra esos casos.</p>
+<p>La vista del DTE tiene el filtro «Invalidado con la factura sin cancelar», para que el contador vea lo pendiente. Más adelante, <a href="administracion-dte.html">Administración DTE</a> (ESP-017) muestra esos casos.</p>
 
 <h2 id="rg">Representación gráfica del evento</h2>
 <p>La NCT 6 pide entregar el evento de invalidación al receptor con su representación gráfica, y la NCT 11.3 pide que use los nombres de campo del Anexo III. Es un PDF que se arma desde el Archivo DTE del evento (el JSON firmado con su sello), con el diseño de la representación gráfica de la Factura de ESP-007: la misma letra, el color de acento del Emisor DTE y el generador Chromium. El tamaño es el que tuvo la factura invalidada: carta, o ticket de 80 mm con los ajustes de impresión de su punto de venta. Siempre cabe en una hoja carta, porque el evento no tiene ítems.</p>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta de Administración DTE</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(oklch(.964 0 0),oklch(.168 0 0));--ink:light-dark(oklch(.205 0 0),oklch(.979 0 0));--mut:light-dark(oklch(.439 0 0),oklch(.754 0 0));--sup:light-dark(#fff,oklch(.205 0 0));--hun:light-dark(oklch(.979 0 0),oklch(.239 0 0));--bor:light-dark(oklch(.913 0 0),oklch(.341 0 0));--acc:light-dark(oklch(.205 0 0),oklch(.979 0 0));--sacc:light-dark(#fff,oklch(.205 0 0));--ok:light-dark(oklch(.425 .101 155.32),oklch(.766 .089 162.244));--okb:light-dark(oklch(.965 .03 155.987),oklch(.295 .057 157.43));--av:light-dark(oklch(.472 .124 46.689),oklch(.763 .137 69.783));--avb:light-dark(oklch(.967 .045 91.733),oklch(.303 .062 60.12));--mal:light-dark(oklch(.438 .153 26.273),oklch(.867 .071 18.63));--malb:light-dark(oklch(.947 .026 17.626),oklch(.333 .082 22.544));--az:light-dark(oklch(.477 .149 253.403),oklch(.777 .112 244.656));--azb:light-dark(oklch(.96 .021 241.348),oklch(.305 .092 256.675))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--az);outline-offset:2px}
+[hidden]{display:none!important}
+.tira{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:8px 16px;font-size:14px;color:var(--mut)}
+.tira h1{font-size:14px;margin:0;color:var(--ink);font-weight:600}
+.tira .r{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:flex;border:1px solid var(--bor);border-radius:8px;overflow:hidden;background:var(--sup)}
+.seg button{border:0;background:none;padding:6px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--sacc);font-weight:600}
+.app{flex:1;min-height:0;position:relative;display:flex;overflow:hidden;background:var(--sup);border-top:1px solid var(--bor);container-type:inline-size;width:100%}
+.app.cel{width:390px;max-width:100%;max-height:844px;margin:8px auto 16px;border:1px solid var(--bor);border-radius:22px;box-shadow:0 8px 30px #0002}
+.app>.in{display:flex;width:100%;height:100%}
+.lat{width:236px;flex:none;background:var(--hun);border-right:1px solid var(--bor);display:flex;flex-direction:column;overflow-y:auto;padding:10px 8px;transition:width .15s}
+.lat .cab{display:flex;align-items:center;gap:10px;padding:4px 8px 10px;font-weight:600}
+.lat .cab small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.logo{width:28px;height:28px;flex:none;border-radius:7px;background:var(--acc);color:var(--sacc);display:grid;place-items:center}
+.lat h2{font-size:13px;font-weight:500;color:var(--mut);margin:9px 8px 1px;white-space:nowrap}
+.lat button{display:flex;align-items:center;gap:10px;width:100%;min-height:33px;padding:0 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;white-space:nowrap}
+.lat button:hover{background:var(--bor)}
+.lat button[aria-current]{background:var(--sup);box-shadow:0 0 0 1px var(--bor);font-weight:600}
+.lat svg,.logo svg,.men svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lat .c{margin-left:auto;font-size:13px;background:var(--malb);color:var(--mal);border-radius:20px;padding:0 8px;font-weight:600}
+.lat .pl{margin-top:auto;color:var(--mut)}
+.fino .lat{width:56px}
+.fino .lat .tx,.fino .lat .cab>div:last-child{display:none}
+.fino .lat .cab{padding-inline:6px}
+.fino .lat h2{height:1px;overflow:hidden;background:var(--bor);margin:10px 6px;color:transparent}
+.fino .lat button{position:relative;justify-content:center;padding:0}
+.fino .lat .c{position:absolute;top:0;right:0;margin:0;padding:0 5px;font-size:13px;line-height:1.3}
+.pan{flex:1;overflow:auto;outline:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--bor);background:var(--sup)}
+.bar h2{font-size:20px;line-height:1.3;margin:0;font-weight:650}.bar small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.bar .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.men{display:none;width:44px;height:44px;border:1px solid var(--bor);border-radius:8px;background:var(--sup);place-items:center;cursor:pointer}
+.velo{display:none}
+.btn{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:7px;background:var(--hun);border:1px solid var(--bor);font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--sacc);font-weight:600}
+.fil{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.fil span{border:1px solid var(--bor);border-radius:7px;padding:5px 10px;font-size:14px}.fil b{color:var(--mut);font-weight:500;margin-right:6px}
+.cont{padding:20px 24px 36px}
+.est{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-bottom:26px}
+.lk{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+h3{font-size:18px;line-height:1.3;margin:0 0 10px;font-weight:650}
+.asu{list-style:none;margin:0;padding:0;border:1px solid var(--bor);border-radius:12px;overflow:hidden}
+.asu li{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--bor)}
+.asu li:last-child{border:0}
+.asu b{font-weight:600}.asu p{margin:2px 0 0;color:var(--mut);max-width:80ch}.asu small,.asu .q{font-size:13px;color:var(--mut)}
+.mas{margin:10px 0 0;color:var(--mut)}
+.dos{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 48px;margin-bottom:32px}.dos td{padding-block:3px}
+.nb{border:0;background:none;cursor:pointer;min-width:44px;min-height:30px;padding:0 8px;border-radius:6px;text-align:right;text-decoration:underline;text-underline-offset:3px}.nb:hover{background:var(--hun)}.nb[aria-pressed=true]{background:var(--acc);color:var(--sacc);text-decoration:none}.nb.no{display:inline-block;text-decoration:none;color:var(--mut);cursor:default;background:none;line-height:30px}
+.zip{border:1px solid var(--bor);border-radius:12px;padding:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.zip>div{margin-right:auto}.zip b{display:block}.zip span:not([class]){color:var(--mut);font-size:14px}.zip dl{width:100%;display:block;font-size:14px}.zip dt{border:0;padding:8px 0 0}.zip dd{border:0;padding:0}.zip .cp{overflow-wrap:anywhere}
+.lh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-bottom:8px;min-height:36px}.lh h3{margin:0}.lh span{color:var(--mut);font-size:14px}
+#conf{gap:8px}#conf svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+dd.ac{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.sepv{width:1px;background:var(--bor);margin:4px 8px}
+.scroll{overflow-x:auto}.num{font-variant-numeric:tabular-nums;overflow-wrap:normal}
+.cp{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap}.cp button{border:0;background:none;cursor:pointer;width:32px;height:28px;border-radius:6px;display:grid;place-items:center;flex:none}.cp button:hover{background:var(--hun)}
+.cp svg,.cols svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cp .si{color:var(--ok)}
+.cols{position:absolute;inset:0 0 0 auto;width:330px;max-width:100%;background:var(--sup);border-left:1px solid var(--bor);box-shadow:-8px 0 24px #0002;z-index:4;overflow:auto;padding:0 16px 20px}
+.bar .acts #abre{flex:none}.ct{position:sticky;top:0;background:var(--sup);display:flex;gap:8px;align-items:center;padding:14px 0 10px;z-index:1}.ct h3{margin:0 auto 0 0}
+.cols h4{font-size:14px;font-weight:500;color:var(--mut);margin:16px 0 4px}.cols ul{list-style:none;margin:0;padding:0}
+.cols li{display:flex;align-items:center;border-bottom:1px solid var(--bor)}.cols li[draggable]{cursor:grab}.cols li.sobre{box-shadow:0 -2px 0 var(--az)}
+.cols label{flex:1;display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;cursor:pointer}.cols input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.cols li button{width:36px;height:40px;border:0;background:none;border-radius:6px;cursor:pointer;display:grid;place-items:center}.cols li button:disabled{opacity:.25;cursor:default}
+.vac{border:1px dashed var(--bor);border-radius:12px;padding:28px 18px;text-align:center}.vac b{font-size:18px;display:block}.vac span{color:var(--mut)}
+.sep{margin-top:28px}.bus{display:flex;gap:8px;margin:0 0 28px;max-width:640px}
+.bus input{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--bor);border-radius:8px;background:var(--hun);font-size:16px}
+.bus .btn{min-height:44px}
+.bus.f{margin:0 0 14px}
+label{font-weight:600}
+.pasos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--bor);border-radius:12px;overflow:hidden}
+.pasos li{border-right:1px solid var(--bor);display:flex}.pasos li:last-child{border:0}
+.pasos button{border:0;background:none;cursor:pointer;text-align:left;padding:14px 18px;width:100%;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.pasos button:hover{background:var(--hun)}.pasos button:focus-visible{outline-offset:-3px}
+.pasos b{font-weight:600}.pasos small{color:var(--mut);font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 20px;margin:0 0 18px}
+.sum div{font-size:14px;color:var(--mut)}.sum b{display:block;color:var(--ink);font-size:26px;line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;color:var(--mut);text-align:left;font-size:13px;border-bottom:1px solid var(--bor);padding:8px 10px 8px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--bor);padding:10px 10px 10px 0;vertical-align:top}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:20px}.w{white-space:nowrap}
+tr.g td{font-weight:650;padding-top:18px}tr.s td{font-weight:650}
+.e{display:inline-block;border-radius:20px;padding:1px 9px;font-size:13px;white-space:nowrap;background:var(--hun)}
+.e.ok{color:var(--ok);background:var(--okb)}.e.av{color:var(--av);background:var(--avb)}.e.mal{color:var(--mal);background:var(--malb)}.e.az{color:var(--az);background:var(--azb)}
+.l{text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+dl{margin:0;display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr)}dl>*{padding:10px 0;border-bottom:1px solid var(--bor)}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+.sm{display:none}
+@container (max-width:900px){.dos{grid-template-columns:minmax(0,1fr)}.asu li{grid-template-columns:105px minmax(0,1fr) auto}.pasos{grid-template-columns:repeat(2,minmax(0,1fr))}.pasos li:nth-child(2){border-right:0}.pasos li:nth-child(-n+2){border-bottom:1px solid var(--bor)}.md{display:none}}
+@container (max-width:640px){
+.men{display:grid}
+.lat,.fino .lat{position:absolute;inset:0 auto 0 0;width:270px;z-index:3;transform:translateX(-100%);visibility:hidden;transition:transform .15s}
+.abierto .lat{transform:none;visibility:visible}
+.abierto .velo{display:block;position:absolute;inset:0;background:#0007;z-index:2;border:0;width:100%}
+.lat button{min-height:44px}.lat .pl{display:none}
+.fino .lat .tx,.fino .lat .cab>div:last-child{display:revert}.fino .lat button{justify-content:flex-start;padding:0 10px}.fino .lat .c{position:static;margin-left:auto;padding:0 8px}
+.fino .lat h2{height:auto;background:none;color:var(--mut);margin:12px 8px 2px}
+.bar{padding:10px 14px;flex-wrap:nowrap;position:sticky;top:0;z-index:1}.bar h2{font-size:18px}.bar .acts>:not(#abre,#conf){display:none}#conf{min-height:44px}#abre{min-height:44px}.bar .acts{flex:none}
+.cont{padding:16px 14px 32px}
+.est{gap:6px 12px;margin-bottom:20px}
+.asu{border:0;border-radius:0;display:grid;gap:12px;overflow:visible}
+.asu li,.asu li:last-child{display:flex;flex-direction:column;align-items:stretch;gap:8px;border:1px solid var(--bor);border-radius:12px;padding:14px}
+.asu .q{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.asu .q br{display:none}
+.asu .btn{min-height:44px;justify-content:center}
+.ch{display:none}.sm{display:block}span.e{padding-inline:8px}
+.fil span:nth-child(n+3){display:none}
+.sum{grid-template-columns:1fr 1fr}
+dl{display:block}.nb{min-height:40px}.nb.no{line-height:40px}dt{border:0;padding-bottom:0;font-size:13px}dd{padding-top:2px}
+.pasos{grid-template-columns:minmax(0,1fr)}.pasos li,.pasos li:last-child{border:0;border-bottom:1px solid var(--bor)}.pasos li:last-child{border-bottom:0}
+td,th{padding-right:7px}.n{padding-right:9px}table{font-size:13px}.e{padding-inline:7px}.scroll td:last-child,.scroll th:last-child{padding-right:0}
+}
+@media(max-width:640px){#tam{display:none}.tira .r{margin:0}.tira{padding:8px 14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="tira"><h1>Maqueta con datos ficticios</h1><div class="r">
+<div class="seg" id="dia" role="group" aria-label="Día de ejemplo"><button data-d="1" aria-pressed="true">Con pendientes</button><button data-d="0" aria-pressed="false">Sin pendientes</button></div>
+<div class="seg" id="tam" role="group" aria-label="Tamaño"><button data-t="" aria-pressed="true">Computadora</button><button data-t="cel" aria-pressed="false">Celular</button></div></div></header>
+<div class="app" id="app"><div class="in" id="in"><nav class="lat" id="lat" aria-label="Administración DTE"></nav><button class="velo" id="velo" aria-label="Cerrar el menú"></button><main class="pan" id="pan" tabindex="-1"></main><section class="cols" id="cols" role="dialog" aria-label="Columnas" hidden></section></div></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const I={inicio:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',atender:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/>',dte:'<path d="M6 2h9l4 4v16H6zM9 11h7M9 15h7"/>',recibidos:'<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>',conciliacion:'<path d="M3 7l3 3 5-5M3 17l3 3 5-5M14 8h7M14 18h7"/>',resumen:'<path d="M4 21V10M10 21V4M16 21v-8M21 21H3"/>',descarga:'<path d="M3 7h18v13H3zM3 7l2-4h14l2 4M12 11v5M9.5 14l2.5 2.5 2.5-2.5"/>',emisor:'<path d="M4 21V5l8-3 8 3v16M9 9h6M9 13h6M10 21v-4h4v4"/>',establecimientos:'<path d="M3 9l2-6h14l2 6M4 9v12h16V9M3 9h18"/>',puntos:'<path d="M4 4h16v10H4zM8 18h8M12 14v4M6 21h12"/>',estado:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',fino:'<path d="M3 4h18v16H3zM9 4v16"/>',copiar:'<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>',sube:'<path d="M6 15l6-6 6 6"/>',baja:'<path d="M6 9l6 6 6-6"/>',ok:'<path d="M5 12l5 5 9-10"/>',conf:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M5 19l2.8-2.8M16.2 7.8L19 5"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const G=[['Hoy',['inicio','atender']],['Consultar',['dte','recibidos']],['Cierre del mes',['conciliacion','resumen','descarga']],['Configuración',['emisor','establecimientos','puntos']],['Sistema',['estado']]];
+let pend=1,fino=0,q='';try{fino=+localStorage.getItem('dte-fino')||0}catch(e){}
+const E=(c,t)=>`<span class="e ${c}">${t}</span>`,L=t=>`<span class="l">${t}</span>`,go=(k,t,c='lk')=>`<button class="${c}" data-v="${k}">${t}</button>`;
+const bar=(t,s,a='')=>`<div class="bar"><button class="men" data-menu aria-label="Abrir el menú">${ic('menu')}</button><h2>${t}<small>${s}</small></h2><div class="acts">${a}</div></div>`;
+const CO='<button class="btn" id="abre">Columnas</button><i class="sepv"></i>',X='<span class="btn">Imprimir</span><span class="btn">Exportar</span>';
+const fil=o=>`<div class="fil">${o.map(([a,b])=>`<span><b>${a}</b>${b}</span>`).join('')}</div>`;
+/* columnas: [título, clases]; ch = se oculta en celular, md = se oculta en pantallas medianas */
+const tab=(h,f)=>`<table><thead><tr>${h.map(([t,c=''])=>`<th class="${c}">${t}</th>`).join('')}</tr></thead><tbody>${f.map(r=>`<tr class="${r.k||''}">${(r.c||r).map((x,i)=>`<td class="${h[i][1]||''}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const sum=o=>`<div class="sum">${o.map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join('')}</div>`;
+const EMP=['Empresa','Café La Cumbre'],PER=['Período','Enero de 2027'];
+const A=[['mal','En 5 horas','Hoy, 15:20','ACC-SINV-2027-00417','Hotel Miralvalle','DTE rechazado: número de documento no válido','Corregir cliente'],
+['av','En 23 horas','Mañana, 09:40','ACC-SINV-2027-00419','Tienda El Roble','DTE rechazado: actividad económica no válida','Corregir cliente'],
+['av','Mañana','03/02/2027','MAT-DN-2027-00031','Hotel Miralvalle','Entrega de enero sin factura','Facturar'],
+['','Vencido','20/01/2027','ACC-SINV-2027-00266','Ana Lucía Torres','DTE rechazado: fecha fuera de plazo','Abrir factura'],
+['','Sin fecha','','ACC-SINV-2027-00420','Ferretería El Clavo','DTE detenido: falta el distrito del cliente','Completar cliente'],
+['','Sin fecha','','ACC-PINV-2027-00015','Papelería Central','DTE recibido sin sello','Subir archivo']];
+const asu=a=>`<ul class="asu">${a.map(([c,v,f,d,n,t,b])=>`<li><div class="q">${E(c,v)}<br>${f}</div><div><b>${t}</b><p>${n} · ${L(d)}</p></div><span class="btn">${b}</span></li>`).join('')}</ul>`;
+const vac=`<div class="vac"><b>Nada pendiente</b><span>Última revisión a las 10:10</span></div>`;
+const T=[['29/01/2027','16:20','05 · Nota de crédito','DTE-05-M001P001-000000000000003','Hotel Miralvalle','226.00','ok','Procesado','ACC-SINV-2027-00398','Ajusta el crédito fiscal …038'],
+['29/01/2027','09:12','04 · Nota de remisión','DTE-04-M001P001-000000000000008','Hotel Miralvalle','480.00','ok','Procesado','MAT-DN-2027-00031','Ninguno'],
+['22/01/2027','11:05','Evento de Invalidación','No lleva','Tienda El Roble','—','ok','Procesado','ACC-SINV-2027-00291','Invalida el crédito fiscal …030'],
+['21/01/2027','17:48','03 · Crédito fiscal','DTE-03-M001P001-000000000000030','Tienda El Roble','169.50','','Invalidado','ACC-SINV-2027-00291','Reemplazado por …031'],
+['19/01/2027','10:02','01 · Factura','DTE-01-M001P002-000000000000187','Ana Lucía Torres','38.40','mal','Rechazado','ACC-SINV-2027-00266','Ninguno'],
+['14/01/2027','18:31','01 · Factura','DTE-01-M001P002-000000000000142','Consumidor final','12.75','ok','Procesado','ACC-SINV-2027-00214','Enviado en contingencia']];
+const cod=i=>`7C1E4A${i}0-52BD-4F1A-9E03-6A1D20B7C48${i}`,sel=i=>T[i][7]=='Rechazado'?'':`2027A1C94E07B25D4F68830E1B7C92D5${i}F3AVKQXM`;
+const cp=(v,t)=>v?`<span class="cp">${t||v}<button data-c="${v}" aria-label="Copiar" title="Copiar">${ic('copiar')}</button></span>`:'—';
+const num=x=>x[3][0]=='D'?`<span class="num">${x[3].slice(0,16)}<wbr>${x[3].slice(16)}</span>`:'—';
+const arch=x=>L('JSON')+(x[7]=='Rechazado'?'':' '+L('PDF'));
+const KD={fecha:['Fecha','w',x=>x[0]],numero:['Número de control','',(x,i)=>go('dte-'+i,num(x)=='—'?'Sin número':num(x))],tipo:['Tipo','',x=>x[2]],cliente:['Cliente','',x=>x[4]],total:['Total','n',x=>x[5]],estado:['Estado','',x=>E(x[6],x[7])],archivos:['Archivos','w',arch],
+hora:['Hora','w',x=>x[1]],documento:['Documento de origen','',x=>L(x[8])],codigo:['Código de generación','w',(x,i)=>cp(cod(i),cod(i).slice(0,8)+'…')],sello:['Sello de recepción','w',(x,i)=>cp(sel(i),sel(i).slice(0,8)+'…')],
+estab:['Establecimiento','',x=>'Casa matriz'],punto:['Punto de venta','',x=>x[3].includes('P002')?'Caja 1':'Oficina'],entrega:['Estado de la entrega','',x=>x[7]=='Rechazado'?'Pendiente de envío':x[4]=='Consumidor final'?'Impresa':'Enviado'],validado:['Validado por','',x=>'Marta Rivas']};
+const EXT='Factura del exterior',R=()=>[['28/01/2027',EXT,'INV-88213','Nimbus Hosting, Inc.','49.00',...(pend?['av','Falta el PDF']:['ok','Con PDF']),'ACC-PINV-2027-00021',''],['25/01/2027','03 · Crédito fiscal','DTE-03-M001P001-000000000004512','Distribuidora del Norte','904.00','ok','Con sello','ACC-PINV-2027-00019','0614-120398-101-2'],['20/01/2027','07 · Comprobante de retención','DTE-07-M001P001-000000000000016','Hotel Miralvalle','—','ok','Con sello','ACC-SINV-2027-00240','0614-050701-103-8'],['18/01/2027','03 · Crédito fiscal','DTE-03-S002P001-000000000000771','Papelería Central','56.50',...(pend?['av','Sin sello']:['ok','Con sello']),'ACC-PINV-2027-00015','0210-230894-102-5'],['12/01/2027',EXT,'2027-0154','Lumen Software GmbH','120.00','ok','Con PDF','ACC-PINV-2027-00011',''],['08/01/2027','03 · Crédito fiscal','DTE-03-M001P003-000000000001208','Transportes Izalco','339.00','','Invalidado','','0315-170610-101-4']];
+const codr=i=>`A40D9F${i}2-7E15-4C83-B6A1-3F58E2C90D7${i}`,selr=x=>x[6]=='Sin sello'||x[1]==EXT?'':`2027B73E0D19C5A84F26917D3E8B40A6${x[4].length}K9WZTPN`;
+const KR={fecha:['Fecha','w',x=>x[0]],numero:['Número de control','',x=>`<span class="l">${x[2][0]=='D'?num([0,0,0,x[2]]):x[2]}</span>`],tipo:['Tipo','',x=>x[1]],emisor:['Emisor','',x=>x[3]],total:['Total','n',x=>x[4]],estado:['Estado','',x=>E(x[5],x[6])],enlazado:['Enlazado a','w',x=>x[7]?L(x[7]):'—'],archivos:['Archivos','w',x=>x[6]=='Falta el PDF'?'—':x[1]==EXT?L('PDF'):L('JSON')+(x[6]=='Sin sello'?'':' '+L('PDF'))],
+nit:['NIT del emisor','w',x=>x[8]||'—'],codigo:['Código de generación','w',(x,i)=>x[1]==EXT?'—':cp(codr(i),codr(i).slice(0,8)+'…')],sello:['Sello de recepción','w',x=>cp(selr(x),selr(x).slice(0,8)+'…')]};
+const N=()=>pend?[['mal','Falta el DTE','ACC-SINV-2027-00221','Tienda El Roble','84.75','Emisor desactivado al validar','Abrir factura','15/01/2027','Factura de venta'],['mal','Rechazado','ACC-SINV-2027-00266','Ana Lucía Torres','38.40','Fecha fuera de plazo','Abrir factura','19/01/2027','Factura de venta'],['az','En camino','ACC-SINV-2027-00402','Consumidor final','21.50','Enviando al MH','','31/01/2027','Factura de venta'],['az','En camino','ACC-SINV-2027-00403','Consumidor final','36.25','Enviando al MH','','31/01/2027','Factura de venta'],['av','Compra sin DTE','ACC-PINV-2027-00012','Ferretería El Clavo','113.00','El proveedor no lo ha entregado','Subir DTE','12/01/2027','Factura de compra'],['av','Falta el PDF','ACC-PINV-2027-00021','Nimbus Hosting, Inc.','49.00','Factura del exterior sin su archivo','Subir PDF','28/01/2027','Factura de compra']]:[];
+const KN={situacion:['Situación','',x=>E(x[0],x[1])],documento:['Documento','',x=>L(x[2])],cliente:['Cliente o proveedor','',x=>x[3]],total:['Total','n',x=>x[4]],motivo:['Motivo','',x=>x[5]],fecha:['Fecha','w',x=>x[7]],clase:['Tipo de documento','',x=>x[8]],validado:['Validado por','',x=>'Marta Rivas']};
+const nor=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let des=0,sen='',tip='';
+const TI=['01 · Factura','03 · Crédito fiscal','04 · Nota de remisión','05 · Nota de crédito','07 · Comprobante de retención','11 · Factura de exportación','14 · Factura de sujeto excluido',EXT,'Evento de Retorno','Evento de Invalidación','Evento de Contingencia'];
+const DC=[{p:'Enero de 2027',d:'02/02/2027',z:'2027-01.zip',mb:'41 MB',e:[313,42,8,3,2,2,3,0,4,3,1],r:()=>[0,3,0,0,1,0,0,pend?1:2]},{p:'Diciembre de 2026',d:'12/01/2027',z:'2026-12.zip',mb:'43 MB',e:[330,45,7,4,2,2,3,0,2,3,0],r:()=>[0,3,0,0,0,0,0,1]}];
+const su=a=>a.reduce((x,y)=>x+y,0),cu=(s,t)=>{const x=DC[des],f=a=>t?a[TI.indexOf(t)]||0:su(a);return (s!='Recibido'?f(x.e):0)+(s!='Emitido'?f(x.r()):0)};
+const Z=()=>{const m=des?'12/2026':'01/2027',a=des?[['Emitido','30/12/2026',TI[0],'DTE-01-M001P002-000000000004410','Consumidor final','18.25'],['Emitido','29/12/2026',TI[1],'DTE-03-M001P001-000000000000611','Hotel Miralvalle','678.00'],['Recibido','22/12/2026',TI[1],'DTE-03-M001P001-000000000004377','Distribuidora del Norte','452.00'],['Recibido','15/12/2026',TI[1],'DTE-03-M001P003-000000000001164','Transportes Izalco','282.50'],['Recibido','12/12/2026',EXT,'2026-0139','Lumen Software GmbH','120.00']]
+:[...T.map(x=>['Emitido',x[0],x[2],x[3][0]=='D'?x[3]:'',x[4],x[5]]),...R().filter(x=>x[6]!='Falta el PDF').map(x=>['Recibido',x[0],x[1],x[2],x[3],x[4]])];
+/* una fila de ejemplo de cada tipo que todavía no tiene */
+TI.forEach((t,i)=>{if(DC[des].e[i]&&!a.some(x=>x[0]=='Emitido'&&x[2]==t))a.push(['Emitido',`${String(10+i).padStart(2,'0')}/${m}`,t,t[0]=='E'?'':`DTE-${t.slice(0,2)}-M001P001-00000000000000${i%9+1}`,['Hotel Miralvalle','Tienda El Roble','Ferretería El Clavo','Andes Coffee LLC'][t.startsWith('11')?3:i%3],t[0]=='E'||t.startsWith('07')?'—':(75+i*31.5).toFixed(2)])});return a.sort((x,y)=>y[1].localeCompare(x[1]))};
+const codz=i=>`${des?'E5':'7C'}${(i*37+16).toString(16).toUpperCase().padStart(3,'0')}A4-9C16-4D2F-8A57-1B60F3D9C2${(i*7+17).toString(16).toUpperCase().padStart(2,'0')}`,sha=i=>`${des}f${i}c4a9e07d2b856${i}13fe8c70a95d264b1e3f7082cd96a5e4b31d0f827c6a9${i}e`;
+const KZ={sentido:['Emitido o recibido','',x=>x[0]],fecha:['Fecha','w',x=>x[1]],numero:['Número de control','',x=>x[3]?num([0,0,0,x[3]]):'Sin número'],tipo:['Tipo','',x=>x[2]],cliente:['Cliente o proveedor','',x=>x[4]],total:['Total','n',x=>x[5]],archivo:['Archivo','w',(x,i)=>x[2]==EXT?cp(x[3]+'.pdf'):cp(codz(i)+'.json',codz(i).slice(0,8)+'….json')],sha:['SHA-256','w',(x,i)=>cp(sha(i),sha(i).slice(0,8)+'…')]};
+/* f: filas con su índice; fijo: columna de la acción, que no se quita */
+const TB={contenido:{K:KZ,g:['sentido','fecha','numero','cliente','total','archivo','sha'],c:['numero','cliente','total','sentido'],f:()=>Z().map((x,i)=>[x,i]).filter(([x,i])=>(!sen||x[0]==sen)&&(!tip||x[2]==tip)&&nor(x.join(' ')+' '+codz(i)).includes(nor(q.trim())))},
+dte:{K:KD,g:['fecha','numero','tipo','cliente','total','estado','archivos'],c:['numero','cliente','total','estado'],f:()=>T.map((x,i)=>[x,i]).filter(([x,i])=>nor(x.join(' ')+' '+cod(i)+' '+sel(i)).includes(nor(q.trim())))},
+recibidos:{K:KR,g:['fecha','numero','tipo','emisor','total','estado','archivos'],c:['numero','emisor','total','estado'],f:()=>R().map((x,i)=>[x,i])},
+conciliacion:{K:KN,g:['situacion','documento','cliente','total','motivo'],c:['documento','cliente','total','situacion'],f:()=>N().map((x,i)=>[x,i]),fijo:x=>x[6]?`<span class="btn">${x[6]}</span>`:''}};
+let va='',cols={};const def=(v,m)=>[...TB[v][m]];
+for(const v in TB)cols[v]={g:def(v,'g'),c:def(v,'c')};
+try{const c=JSON.parse(localStorage.getItem('dte-columnas'));for(const v in TB)for(const m of ['g','c']){const a=c?.[v]?.[m];if(Array.isArray(a)&&a.length&&a.every(k=>TB[v].K[k]))cols[v][m]=a}}catch(e){}
+const modo=()=>$('app').clientWidth<=640?'c':'g';
+const filas=()=>{const t=TB[va],r=t.f(),C=cols[va][modo()],fj=t.fijo&&modo()=='g';
+return r.length?`<div class="scroll" tabindex="0" role="region" aria-label="${V[va]?.[0]||'Contenido'}">${tab([...C.map(k=>t.K[k]),...(fj?[['','w']]:[])],r.map(([x,i])=>[...C.map(k=>t.K[k][2](x,i)),...(fj?[t.fijo(x)]:[])]))}</div>`:`<div class="vac"><b>${va!='conciliacion'?'Ningún DTE coincide':'Enero está completo'}</b></div>`};
+const elegir=f=>{const K=TB[va].K,C=cols[va][modo()],fl=(k,on,i)=>`<li${on?' draggable="true"':''} data-k="${k}"><label><input type="checkbox" id="k-${k}"${on?' checked':''}${on&&C.length==1?' disabled':''}>${K[k][0]}</label>${on?`<button id="s-${k}" data-m="-1" aria-label="Subir ${K[k][0]}"${i?'':' disabled'}>${ic('sube')}</button><button id="b-${k}" data-m="1" aria-label="Bajar ${K[k][0]}"${i<C.length-1?'':' disabled'}>${ic('baja')}</button>`:''}</li>`;
+$('cols').innerHTML=`<div class="ct"><h3>Columnas</h3><button class="btn" id="rest">Restablecer</button><button class="btn p" id="listo">Listo</button></div><ul>${C.map((k,i)=>fl(k,1,i)).join('')}</ul><h4>Agregar</h4><ul>${Object.keys(K).filter(k=>!C.includes(k)).map(k=>fl(k,0)).join('')}</ul>`;
+$('cols').hidden=false;$('filas').innerHTML=filas();const e=f&&$(f);(e&&!e.disabled?e:$('listo')).focus({preventScroll:!f})};
+const guarda=f=>{try{localStorage.setItem('dte-columnas',JSON.stringify(cols))}catch(e){}elegir(f)};
+const cierra=()=>{if(!$('cols').hidden){$('cols').hidden=true;$('abre')?.focus()}};
+const bus=(f)=>`<form class="bus ${f?'f':''}" id="bus"><input id="q" type="search" value="${esc(q)}" aria-label="Buscar un DTE" placeholder="Cliente, factura o número"><button class="btn">Buscar</button></form>`;
+const fila=([a,b,c])=>`<dt>${a}</dt><dd${c?' class="ac"':''}><span>${b}</span>${c||''}</dd>`;
+const V={
+inicio:['Inicio',()=>bar('Inicio','Café La Cumbre, S.A. de C.V. · 02/02/2027, 10:12',`<button class="btn" id="conf" data-v="emisor">${ic('conf')}Configuración</button>`)+`<div class="cont"><div class="est">${E('ok','Conectado con el MH')}${pend?go('dte','2 en cola'):'<span>Cola vacía</span>'}${pend?go('emisor','El certificado vence en 26 días'):''}</div>
+${pend?`<h3>3 asuntos con fecha límite</h3>${asu(A.slice(0,3))}<p class="mas">${go('atender','Ver los 6 asuntos','btn')}</p>`:vac}
+<h3 class="sep">Buscar un DTE</h3>${bus()}
+<h3>Cierre de enero de 2027</h3><ol class="pasos">${[['conciliacion','1. Conciliación',pend?E('mal','Faltan 2 DTE'):E('ok','Completa'),pend?'2 más en camino':'376 de 376 con sello'],['recibidos','2. Documentos recibidos',pend?E('av','1 sin sello'):E('ok','Completos'),pend?'2 compras sin su documento':'Todas las compras tienen el suyo'],['resumen','3. Resumen','','IVA: 3,507.40'],['descarga','4. Archivos del mes','','Pedida el 02/02/2027']].map(([k,t,e,s])=>`<li><button data-v="${k}"><b>${t}</b>${e}<small>${s}</small></button></li>`).join('')}</ol></div>`],
+atender:['Por atender',()=>bar('Por atender',pend?'6 asuntos, primero el que vence antes':'Sin asuntos',X)+`<div class="cont">${fil([EMP,['Situación','Todas']])}${pend?asu(A):vac}</div>`],
+dte:['DTE y eventos',()=>bar('DTE y eventos','Enero de 2027 · 6 de 381 filas',CO+X)+`<div class="cont">${bus(1)}${fil([PER,['Estado','Todos'],['Tipo','Todos'],EMP])}<div id="filas">${filas()}</div></div>`],
+recibidos:['Documentos recibidos',()=>bar('Documentos recibidos','Enero de 2027',CO+'<span class="btn">Exportar</span><span class="btn p">Subir documentos</span>')+`<div class="cont">${fil([PER,['Estado','Todos'],['Tipo','Todos'],EMP])}<div id="filas">${filas()}</div></div>`],
+conciliacion:['Conciliación',()=>bar('Conciliación','Enero de 2027',pend?CO+X:X)+`<div class="cont">${fil([PER,EMP,['Documento','Todos']])}${sum(pend?[['376','DTE esperados'],['372','con sello'],['2','en camino'],['1','rechazado'],['1','no existe'],['2','saldos iniciales, sin DTE']]:[['376','DTE esperados'],['376','con sello'],['0','en camino'],['0','rechazados'],['0','no existe'],['2','saldos iniciales, sin DTE']])}<div id="filas">${filas()}</div></div>`],
+resumen:['Resumen del período',()=>bar('Resumen del período','Enero de 2027',X)+`<div class="cont">${fil([PER,EMP,['Establecimiento','Todos']])}${sum([['19,775.00','Ventas a contribuyentes, con IVA'],['10,712.40','Ventas a consumidor final, con IVA'],['3,507.40','IVA de las dos'],['5,000.00','Exportaciones']])}<div>${tab([['Documentos'],['Cantidad','n ch'],['Valor sin IVA','n ch'],['IVA','n ch'],['Total','n']],[
+{k:'g',c:['Ventas a contribuyentes','','','','']},['Comprobantes de crédito fiscal','42','18,400.00','2,392.00','20,792.00'],['Notas de crédito','3','−600.00','−78.00','−678.00'],['Invalidados en enero','2','−300.00','−39.00','−339.00'],{k:'s',c:['Total','','17,500.00','2,275.00','19,775.00']},
+{k:'g',c:['Ventas a consumidor final','','','','']},['Facturas','310','9,650.00','1,254.50','10,904.50'],['Eventos de Retorno','4','−120.00','−15.60','−135.60'],['Invalidada en enero, generada el 28/12/2026','1','−50.00','−6.50','−56.50'],{k:'s',c:['Total','','9,480.00','1,232.40','10,712.40']},
+{k:'g',c:['Otros grupos','','','','']},['Facturas de exportación','2','5,000.00','—','5,000.00'],['Facturas de sujeto excluido','3','450.00','—','450.00'],['Ventas en consignación liquidadas','1','200.00','26.00','226.00'],['Comprobantes de retención (IVA retenido: 12.00)','2','1,200.00','—','—'],['Notas de remisión','8','3,100.00','—','—']])}</div></div>`],
+descarga:['Archivos del mes',()=>bar('Archivos del mes','Café La Cumbre, S.A. de C.V.','<span class="btn p">Descargar un período</span>')+`<div class="cont">${tab([['Período'],['Pedida','w ch'],['Documentos','n'],['Resultado','ch'],['ZIP','w']],DC.map((x,i)=>[go('descarga-'+i,x.p),x.d,su(x.e)+su(x.r()),E('ok','Completa'),`<span class="btn">${i?'Preparar':'Descargar'}</span>`]))}</div>`],
+emisor:['Emisor DTE',()=>bar('Emisor DTE','Café La Cumbre, S.A. de C.V.')+`<div class="cont"><dl>${[['Empresa','Café La Cumbre, S.A. de C.V.'],['Ambiente','Producción'],['Estado de la conexión',E('ok','Conectado'),'<span class="btn">Probar conexión</span>'],['Usuario de la API','06140000000000'],['Contraseña de la API del MH','••••••••','<span class="btn">Cambiar contraseña</span>'],['Certificado de firma',pend?E('av','Vence en 26 días')+' el 28/02/2027':'Vence el 28/02/2029','<span class="btn">Reemplazar certificado</span>'],['Contraseña de la llave privada','••••••••','<span class="btn">Cambiar contraseña</span>'],['Tipos de DTE','01, 03, 04, 05, 07, 11 y 14']].map(fila).join('')}</dl></div>`],
+establecimientos:['Establecimientos',()=>bar('Establecimientos','Café La Cumbre, S.A. de C.V.')+`<div class="cont">${tab([['Nombre'],['Código','w'],['Estado']],[[L('Casa matriz'),'M001',E('ok','Activo')],[L('Sucursal Centro'),'S001',E('ok','Activo')]])}</div>`],
+puntos:['Puntos de venta',()=>bar('Puntos de venta','Café La Cumbre, S.A. de C.V.')+`<div class="cont">${tab([['Nombre'],['Establecimiento','ch'],['Código','w'],['Estado']],[[L('Oficina'),'Casa matriz','P001',E('ok','Activo')],[L('Caja 1'),'Casa matriz','P002',E('ok','Activo')],[L('Caja Centro'),'Sucursal Centro','P001',E('ok','Activo')]])}</div>`],
+estado:['Estado del conector',()=>bar('Estado del conector','Leído el 02/02/2027 a las 10:12',X)+`<div class="cont"><dl>${[['Conexión',E('ok','Conectado')+' Producción, última respuesta del MH a las 10:09',go('emisor','Cambiar contraseña','btn')],['Certificado',pend?E('av','Vence en 26 días')+' el 28/02/2027':E('ok','Vigente')+' hasta el 28/02/2029',go('emisor','Reemplazar certificado','btn')],['Cola',pend?'2 en camino, el más antiguo de las 10:08':'Vacía'],['Revisión periódica',E('ok','Activa')+' Última a las 10:10'],['Bitácora',E('ok','Correcta')+' Verificada hoy a las 02:00'],['Copia externa',E('ok','Al día')+' Última a las 10:09'],['Prueba del respaldo',pend?E('av','Nunca se ha hecho'):E('ok','Correcta')+' Enero de 2027, el 02/02/2027','<span class="btn">Probar respaldo</span>'],['Versiones','Conector 1.0.0 · Frappe 16.67.1 · ERPNext 16.64.0 · Chrome 133']].map(fila).join('')}</dl></div>`]};
+const det=i=>{const x=T[i],s=x[7]!='Rechazado';return bar(x[2],x[4]+' · '+x[0],'<span class="btn">JSON</span>'+(s?'<span class="btn">PDF</span>':''))+`<div class="cont"><p style="margin:0 0 12px">${go('dte','Volver a DTE y eventos')}</p><dl>${[['Estado',E(x[6],x[7])],['Total',x[5]],['Documento',L(x[8])],['Número de control',x[3][0]=='D'?cp(x[3]):'—'],['Código de generación',cp(cod(i))],['Sello de recepción',s?cp(sel(i)):'—'],['Fecha y hora',x[0]+' '+x[1]],['DTE relacionado',x[9]],['Archivos',L('JSON')+(s?' '+L('PDF'):'')]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`};
+const nb=(s,t)=>{const n=cu(s,t);return n?`<button class="nb" data-s="${s}" data-p="${t}" aria-pressed="${s==sen&&t==tip}" aria-label="${n}: ${s?s+'s':'todos'}, ${t||'todos los tipos'}">${n}</button>`:'<span class="nb no">0</span>'};
+const lista=()=>`<div class="lh" id="lista"><h3>Documentos</h3><span>${q.trim()?'':TB.contenido.f().length+' de '+cu(sen,tip)}</span>${sen||tip?`<button class="btn" data-s="" data-p="" aria-label="Quitar el filtro">${[sen&&sen+'s',tip].filter(Boolean).join(' · ')} ✕</button>`:''}</div><div id="filas">${filas()}</div>`;
+const res=()=>tab([['Tipo'],['Emitidos','n'],['Recibidos','n']],[...TI.filter(t=>cu('',t)).map(t=>[t,nb('Emitido',t),nb('Recibido',t)]),{k:'s',c:['Total',nb('Emitido',''),nb('Recibido','')]}]);
+const cont=()=>{const x=DC[des],b='<span class="btn">Descargar CSV</span>';return bar(x.p,`${su(x.e)+su(x.r())} documentos · Pedida el ${x.d} por Marta Rivas`,CO+b)+`<div class="cont"><p style="margin:0 0 12px">${go('descarga','Volver a Archivos del mes')}</p><div class="sm"><div class="fil">${b}</div></div>
+<div class="dos"><section><h3>Resumen</h3><div id="res">${res()}</div></section><section><h3>Archivo ZIP</h3><div class="zip"><div><b>${x.z}</b><span>${x.mb}</span></div><span class="btn">${des?'Preparar otra vez':'Descargar ZIP'}</span><dl><dt>${des?'Borrado':'Disponible hasta'}</dt><dd>${des?'13/01/2027':'03/02/2027, 10:21'}</dd><dt>Huella SHA-256</dt><dd>${cp(sha(90+des))}</dd></dl></div></section></div>
+${bus(1)}<div id="ls">${lista()}</div></div>`};
+const pinta=()=>{if($('ls'))$('ls').innerHTML=lista();else if($('filas'))$('filas').innerHTML=filas();else return false;return true};
+const menu=o=>{$('in').classList.toggle('abierto',o);if(o)$('lat').querySelector('[aria-current]')?.focus()};
+const lat=k=>{$('in').classList.toggle('fino',!!fino);$('lat').innerHTML=`<div class="cab"><div class="logo">${ic('dte')}</div><div>Administración DTE<small>ERPNext</small></div></div>`+G.map(([t,a])=>`<h2>${t}</h2>`+a.map(x=>`<button data-v="${x}" title="${V[x][0]}" aria-label="${V[x][0]}${x=='atender'&&pend?', 6 asuntos':''}"${x==k?' aria-current="page"':''}>${ic(x)}<span class="tx">${V[x][0]}</span>${x=='atender'&&pend?'<span class="c">6</span>':''}</button>`).join('')).join('')+`<button class="pl" id="fino" title="${fino?'Ampliar':'Contraer'} la barra" aria-label="${fino?'Ampliar':'Contraer'} la barra">${ic('fino')}<span class="tx">Contraer</span></button>`};
+const ver=()=>{$('cols').hidden=true;const h=location.hash.slice(1);if(!h.startsWith('dte'))q='';const d=h.match(/^dte-([0-5])$/),z=h.match(/^descarga-([01])$/),k=d?'dte':z?'descarga':V[h]?h:'inicio';if(z){des=+z[1];sen=tip=''}lat(k);va=z?'contenido':TB[k]&&!d?k:'';$('pan').innerHTML=d?det(+d[1]):z?cont():V[k][1]();$('pan').scrollTop=0};
+const marca=(g,b)=>{for(const x of $(g).children)x.setAttribute('aria-pressed',x==b)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(b.id=='abre')elegir();else if(b.id=='listo')cierra();
+else if(b.id=='rest'){cols[va][modo()]=def(va,modo());guarda('rest')}
+else if(d.m){const C=cols[va][modo()],k=b.closest('li').dataset.k,i=C.indexOf(k),j=i+ +d.m;[C[i],C[j]]=[C[j],C[i]];guarda(j==0?'b-'+k:j==C.length-1?'s-'+k:b.id)}
+else if(d.c){const ok=()=>{b.classList.add('si');b.setAttribute('aria-label','Copiado');b.title='Copiado';b.innerHTML=ic('ok');setTimeout(()=>{b.classList.remove('si');b.setAttribute('aria-label','Copiar');b.title='Copiar';b.innerHTML=ic('copiar')},1500)};navigator.clipboard?.writeText(d.c).then(ok,()=>{})}
+else if(d.v){menu(0);if(!d.v.startsWith('dte'))q='';if(location.hash.slice(1)==d.v)ver();else location.hash=d.v}
+else if('menu' in d)menu(1);else if(b.id=='velo')menu(0);
+else if(b.id=='fino'){fino=+!fino;try{localStorage.setItem('dte-fino',fino)}catch(e){}lat($('lat').querySelector('[aria-current]').dataset.v);$('fino').focus()}
+else if('s' in d){const o=sen==d.s&&tip==d.p;sen=o?'':d.s;tip=o?'':d.p;$('res').innerHTML=res();$('ls').innerHTML=lista();const l=$('lista').getBoundingClientRect(),p=$('pan').getBoundingClientRect();if(l.top>p.bottom-160)$('lista').scrollIntoView({block:'center'})}
+else if(d.d){pend=+d.d;marca('dia',b);ver()}
+else if('t' in d){$('app').classList.toggle('cel',!!d.t);marca('tam',b);menu(0);$('cols').hidden=true;if($('filas'))$('filas').innerHTML=filas()}});
+document.addEventListener('submit',e=>{e.preventDefault();q=$('q').value;pinta()||(location.hash='dte')});
+document.addEventListener('input',e=>{if(e.target.id=='q'&&$('filas')){q=e.target.value;pinta()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){menu(0);cierra()}});
+document.addEventListener('change',e=>{if(!e.target.id.startsWith('k-'))return;const m=modo(),k=e.target.id.slice(2);cols[va][m]=e.target.checked?[...cols[va][m],k]:cols[va][m].filter(x=>x!=k);guarda(e.target.id)});
+let lleva='';const sobre=e=>e.target.closest?.('#cols li[draggable]');
+document.addEventListener('dragstart',e=>{const l=sobre(e);if(l){lleva=l.dataset.k;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',lleva)}});
+document.addEventListener('dragover',e=>{const l=sobre(e);if(!lleva||!l)return;e.preventDefault();for(const x of document.querySelectorAll('.sobre'))x.classList.remove('sobre');l.classList.add('sobre')});
+document.addEventListener('dragend',()=>{lleva='';for(const x of document.querySelectorAll('.sobre'))x.classList.remove('sobre')});
+document.addEventListener('drop',e=>{const l=sobre(e);if(!lleva||!l)return;e.preventDefault();const C=cols[va][modo()],k=lleva,a=l.dataset.k;lleva='';if(k==a)return elegir();const de=C.indexOf(k),al=C.indexOf(a);C.splice(de,1);C.splice(al,0,k);guarda()});
+let mo='';new ResizeObserver(()=>{const m=modo();if(m!=mo){mo=m;if($('filas'))$('filas').innerHTML=filas()}}).observe($('app'));
+addEventListener('hashchange',ver);ver();
+}
+</script>
+</body>
+</html>

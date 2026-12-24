@@ -52,7 +52,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Invalidar FSEE, retorno sobre FSEE y CRE, con sus plazos; emitir FSEE, CRE y retornos en contingencia.</td><td>Recibir e importar los DTE que mandan los proveedores: no es parte del conector.</td></tr>
 </tbody>
 </table>
-<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y el panel de auditoría, como dice ESP-007.</p>
+<p><strong>Esta parte tampoco es para Producción</strong> mientras no estén construidos los tipos que la empresa emite y <a href="administracion-dte.html">Administración DTE</a>, como dice ESP-007.</p>
 
 <h2 id="mapa">Mapa de esta entrega</h2>
 <p>Dos ejemplos. Primero: el 05/01/2027 la empresa contrata a Juan Pérez, persona natural sin registro de IVA, para pintar la bodega por $300.00. La factura de compra a Juan, proveedor marcado «Sujeto excluido del IVA», lleva $30.00 de renta que ERPNext retuvo con su «Tax Withholding Category» (tabla de retenciones de la compra); al validarla, la FSEE se sella con $300.00 de compra, $30.00 de retención y $270.00 a pagar, y Juan la recibe por correo. Segundo: la empresa, gran contribuyente, compra $1,000.00 más IVA a «Papelería La Pluma, S.A. de C.V.», que le emitió un crédito fiscal; en la factura de compra la persona pega el código de generación del crédito fiscal del proveedor, el conector agrega la retención de $10.00 y, al validarla, el CRE se sella y llega a la papelería. Cada caja lleva a su sección.</p>

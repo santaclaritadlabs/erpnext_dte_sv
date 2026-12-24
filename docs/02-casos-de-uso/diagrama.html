@@ -385,25 +385,26 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 
 <h3 id="cu-10">CU-10 Auditar los DTE procesados</h3>
 <dl class="meta">
-<dt>Actores</dt><dd>Usuario administrador (principal); usuario de facturación con permiso de consulta.</dd>
-<dt>Objetivo</dt><dd>Revisar lo que el conector procesó en un período, encontrar cualquier documento con su respaldo y detectar operaciones de ERPNext que nunca se transmitieron.</dd>
-<dt>Precondiciones</dt><dd>El usuario tiene un rol con acceso al panel.</dd>
+<dt>Actores</dt><dd>Usuario administrador: el Administrador DTE o el System Manager.</dd>
+<dt>Objetivo</dt><dd>Atender lo que tiene plazo, encontrar cualquier documento con su respaldo y cerrar el mes sabiendo qué operaciones de ERPNext no tienen DTE.</dd>
+<dt>Precondiciones</dt><dd>El usuario tiene uno de esos dos roles.</dd>
 </dl>
 <p><strong>Flujo principal</strong></p>
 <ol>
-<li>El usuario abre el panel y filtra por empresa, período o rango de fechas, tipo de documento, establecimiento y estado.</li>
-<li>El conector lista los DTE y eventos con su documento de origen en ERPNext, número de control, código de generación, fechas de generación, transmisión y sello, sello de recepción y estado.</li>
-<li>El usuario abre el documento de origen o descarga el JSON o la representación gráfica conservados.</li>
-<li>El usuario ejecuta la conciliación del período: el conector cruza los documentos de origen validados con los DTE emitidos y lista los que no tienen DTE o no tienen sello.</li>
-<li>El usuario exporta el resultado.</li>
+<li>El usuario abre Administración DTE y ve los asuntos con fecha límite. El botón de cada uno lo lleva al documento donde se resuelve.</li>
+<li>El usuario busca un DTE, o filtra los DTE y eventos por empresa, período, tipo de documento, establecimiento, punto de venta y estado, y elige las columnas.</li>
+<li>El usuario abre el documento o descarga el JSON o la representación gráfica conservados.</li>
+<li>Para cerrar el mes, el usuario ejecuta la conciliación: el conector cruza los documentos de origen validados con los DTE y lista los que no tienen DTE, no tienen sello o no coinciden.</li>
+<li>El usuario compara el resumen del período con sus libros y descarga los archivos del mes.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
-<li>1a. Consultar los DTE recibidos de proveedores, también ordenados por período.</li>
-<li>3a. Documento de años anteriores: se descarga del archivo de conservación.</li>
+<li>2a. Consultar los documentos recibidos de proveedores, también ordenados por período, o subir los que faltan.</li>
+<li>3a. Documento de años anteriores: se descarga igual, en cualquier momento de los 10 años.</li>
 <li>4a. Un documento de origen sin DTE: el usuario lo abre para emitirlo o corregirlo (CU-01).</li>
+<li>5a. Probar que la copia externa de un mes se puede leer completa.</li>
 </ul>
-<p><strong>Requisitos:</strong> RF-014, RF-173, RF-174, RF-177, RF-178; RNF-032, RNF-035, RNF-044, RNF-052.</p>
+<p><strong>Requisitos:</strong> RF-014, RF-173, RF-174, RF-177, RF-178; RNF-032, RNF-035, RNF-044, RNF-045, RNF-052. <strong>Especificación:</strong> <a href="../specs/administracion-dte.html">ESP-017</a>.</p>
 
 <h3 id="cu-11">CU-11 Recibir avisos de plazos</h3>
 <dl class="meta">

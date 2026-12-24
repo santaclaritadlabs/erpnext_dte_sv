@@ -48,7 +48,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Segunda capa de cifrado con llave fuera del sitio: ninguna, variable de entorno, o uno de cuatro servicios de llaves (AWS KMS, Google Cloud KMS, Oracle Cloud Vault y OpenBao).</td><td>Otros servicios de llaves, como Azure Key Vault: se agregan como un valor más de la lista cuando un emisor lo pida (ver <a href="#servicios-desarrollo">Detalle para quien desarrolla</a>).</td></tr>
 <tr><td>Sitio autorizado (RNF-036): el conector no se autentica ni entrega el token desde una copia del sitio.</td><td>Avisos por correo: se suman cuando exista el envío de correo del conector. Aquí los avisos son notificaciones dentro de ERPNext y registros de error.</td></tr>
 <tr><td>Botón «Probar conexión» y estado de la conexión en el Emisor DTE.</td><td>Bitácora de solo agregar con cadena de hash (RNF-052): llega con el registro DTE. Hasta entonces, los cambios quedan en el historial de versiones de Frappe.</td></tr>
-<tr><td>Aviso antes de que venza el certificado (RF-172).</td><td>Indicador de conexión en el panel de auditoría (RF-177).</td></tr>
+<tr><td>Aviso antes de que venza el certificado (RF-172).</td><td>Indicador de conexión en <a href="administracion-dte.html">Administración DTE</a> (RF-177).</td></tr>
 </tbody>
 </table>
 
@@ -437,7 +437,7 @@ flowchart TD
 </table>
 
 <h2 id="roles">Roles y permisos</h2>
-<p>Esta parte no crea roles. El <strong>técnico</strong> tiene el rol System Manager: pone en marcha ERPNext y el conector, bajo un acuerdo de confidencialidad con la empresa y con los datos que ella le entrega, y da mantenimiento. El <strong>administrador DTE</strong> es la persona que la empresa designa para operar el conector y hacer cambios menores sin llamar al técnico cada vez; tiene el rol Administrador DTE y, si la empresa quiere, Accounts Manager; no necesita System Manager. El System Manager puede hacer todo lo que hace el administrador DTE sin tener ese rol, incluido lo que agregan las entregas siguientes: invalidar, activar la contingencia y ver el panel de auditoría. Si una misma persona hace los dos papeles, por ejemplo en una empresa pequeña, le basta el rol System Manager y toma las decisiones de seguridad como técnico.</p>
+<p>Esta parte no crea roles. El <strong>técnico</strong> tiene el rol System Manager: pone en marcha ERPNext y el conector, bajo un acuerdo de confidencialidad con la empresa y con los datos que ella le entrega, y da mantenimiento. El <strong>administrador DTE</strong> es la persona que la empresa designa para operar el conector y hacer cambios menores sin llamar al técnico cada vez; tiene el rol Administrador DTE y, si la empresa quiere, Accounts Manager; no necesita System Manager. El System Manager puede hacer todo lo que hace el administrador DTE sin tener ese rol, incluido lo que agregan las entregas siguientes: invalidar, activar la contingencia y ver la sección Administración DTE. Si una misma persona hace los dos papeles, por ejemplo en una empresa pequeña, le basta el rol System Manager y toma las decisiones de seguridad como técnico.</p>
 <p>El Emisor DTE separa sus campos en dos niveles de permiso de Frappe. En Frappe, guardar un documento exige poder escribir en el nivel 0, así que las credenciales, que los dos roles cambian, van en el nivel 0, y la configuración, que solo cambia el técnico, en el nivel 1.</p>
 <table>
 <thead><tr><th>Qué</th><th>System Manager</th><th>Administrador DTE</th><th>Por qué</th></tr></thead>
@@ -447,7 +447,7 @@ flowchart TD
 <tr><td>«Autorizar este sitio»</td><td>Sí</td><td>No</td><td>Restaurar copias y migrar servidores es trabajo del técnico.</td></tr>
 <tr><td>«Probar conexión»</td><td>Sí</td><td>Sí</td><td>Los dos la usan para comprobar que una falla se resolvió.</td></tr>
 <tr><td>Establecimiento DTE y Punto de Venta DTE, con sus usuarios</td><td>Crea, modifica y borra si nada los usa</td><td>Crea, modifica y borra si nada los usa</td><td>Abrir una sucursal o una caja es un cambio menor de la operación.</td></tr>
-<tr><td>Lo que agregan las entregas siguientes: invalidar, activar la contingencia, ver el panel de auditoría</td><td>Sí</td><td>Sí</td><td>El System Manager puede todo lo que puede el administrador DTE.</td></tr>
+<tr><td>Lo que agregan las entregas siguientes: invalidar, activar la contingencia, ver la sección Administración DTE</td><td>Sí</td><td>Sí</td><td>El System Manager puede todo lo que puede el administrador DTE.</td></tr>
 <tr><td>Correlativo DTE (punto de partida de la numeración)</td><td>Crea y corrige</td><td>Solo lee</td><td>Un número de partida equivocado repite o salta números de control.</td></tr>
 </tbody>
 </table>
