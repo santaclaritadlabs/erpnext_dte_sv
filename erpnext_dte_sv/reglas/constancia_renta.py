@@ -16,6 +16,8 @@ POR_ENTREGAR = "Por entregar"
 ENVIANDO = "Enviando"
 ENVIADA = "Enviada"
 ERROR_AL_ENVIAR = "Error al enviar"
+ENTREGADA = "Entregada"
+# Estado de antes de «Marcar como entregada», cuando bastaba abrir el PDF: no se sabe si el proveedor la recibió.
 IMPRESA = "Impresa"
 REEMPLAZADA = "Reemplazada"
 ANULADA = "Anulada"
@@ -27,13 +29,14 @@ ESTADOS = (
 	ENVIANDO,
 	ENVIADA,
 	ERROR_AL_ENVIAR,
+	ENTREGADA,
 	IMPRESA,
 	REEMPLAZADA,
 	ANULADA,
 )
 SIN_VALOR = (REEMPLAZADA, ANULADA)
 SIN_PDF = (ESPERA_SELLO, POR_GENERAR)
-LLEGO_AL_PROVEEDOR = (ENVIANDO, ENVIADA, IMPRESA)
+LLEGO_AL_PROVEEDOR = (ENVIANDO, ENVIADA, ENTREGADA, IMPRESA)
 
 ANTICIPO = "Anticipo del Impuesto sobre la Renta del sujeto de retención."
 PAGO_DEFINITIVO = "Pago definitivo del Impuesto sobre la Renta."
@@ -44,7 +47,14 @@ DECLARACION = (
 	"del artículo 145 del Código Tributario."
 )
 
-IMPRIMIR, REENVIAR, ADJUNTAR = "imprimir", "reenviar", "adjuntar_firmada"
+IMPRIMIR, REENVIAR, ADJUNTAR, GENERAR, ENTREGAR = (
+	"imprimir",
+	"reenviar",
+	"adjuntar_firmada",
+	"generar",
+	"marcar_entregada",
+)
+SIN_ENTREGAR = (POR_ENTREGAR, ERROR_AL_ENVIAR, IMPRESA)
 FIRMADAS = {b"%PDF": "pdf", b"\xff\xd8\xff": "jpg", b"\x89PNG": "png"}
 ERROR_ARCHIVO_FIRMADO = "Adjunte la constancia firmada y escaneada en PDF, JPG o PNG."
 
@@ -154,12 +164,17 @@ def por_entregar(*, con_firma, correo):
 	return None if correo else POR_ENTREGAR
 
 
-def acciones(estado, *, puede_firmar):
+def acciones(estado, *, puede_firmar, fallo=False):
+	"""fallo: el último intento de generarla o de enviarla terminó en error."""
+	if estado == POR_GENERAR and fallo:
+		return [GENERAR]
 	if estado in SIN_PDF or estado == ANULADA:
 		return []
 	if estado == FALTA_FIRMA:
 		return [IMPRIMIR, ADJUNTAR] if puede_firmar else [IMPRIMIR]
-	return [IMPRIMIR] if estado == REEMPLAZADA else [IMPRIMIR, REENVIAR]
+	if estado == REEMPLAZADA:
+		return [IMPRIMIR]
+	return [IMPRIMIR, REENVIAR, ENTREGAR] if estado in SIN_ENTREGAR and puede_firmar else [IMPRIMIR, REENVIAR]
 
 
 def extension_de_la_firmada(contenido):
@@ -167,14 +182,50 @@ def extension_de_la_firmada(contenido):
 	return next((ext for inicio, ext in FIRMADAS.items() if contenido.startswith(inicio)), None)
 
 
+AGREGAR_CUENTA = '<a href="/app/email-account/new"><u>Agregar la cuenta</u></a>'
+
+
+ENVIAR_POR_CORREO, REENVIAR_POR_CORREO = "Enviar por correo", "Reenviar por correo"
+LINEAS = {
+	ESPERA_SELLO: ("espera el sello de la factura de sujeto excluido", "blue"),
+	POR_GENERAR: ("generando el PDF…", "blue"),
+	FALTA_FIRMA: ("falta firmarla", "orange"),
+	POR_ENTREGAR: ("falta entregarla, porque el proveedor no tiene correo", "orange"),
+	ENVIANDO: ("enviando el correo…", "blue"),
+	ENVIADA: ("enviada", "green"),
+	ENTREGADA: ("entregada", "green"),
+	IMPRESA: ("impresa, sin marcar como entregada", "orange"),
+	REEMPLAZADA: ("reemplazada", "orange"),
+	ANULADA: ("anulada", "red"),
+}
+
+
+def linea_de_estado(nombre, estado, motivo=None, *, tiene_cuenta=True, puede_crearla=False):
+	"""(texto, color) de lo que el formulario de la compra o del pago dice de su constancia. motivo: por qué falló el último intento. Los otros
+	dos: si hay una cuenta de correo de salida y si quien mira puede crearla."""
+	if estado == ERROR_AL_ENVIAR and not tiene_cuenta:
+		resolver = AGREGAR_CUENTA if puede_crearla else "Pídala al técnico."
+		texto, color = (
+			f"no se envió, porque ERPNext no tiene una cuenta de correo de salida. {resolver}",
+			"red",
+		)
+	elif estado == ERROR_AL_ENVIAR:
+		texto, color = f"no se envió. {motivo or ''}".strip(), "red"
+	elif estado == POR_GENERAR and motivo:
+		texto, color = f"no se pudo generar el PDF. {motivo}", "red"
+	else:
+		texto, color = LINEAS[estado]
+	return f"Constancia {nombre}: {texto}", color
+
+
 def aviso_sin_entregar(nombre, proveedor, estado, motivo=None):
 	"""DTE-RENTA-09."""
 	que_falta = {
 		FALTA_FIRMA: "no tiene firma. Imprímala, fírmela y adjúntela escaneada con «Adjuntar firmada». Para que las siguientes salgan solas, "
 		"cargue la imagen de la firma en el Emisor DTE.",
-		POR_ENTREGAR: "no se puede enviar: el proveedor no tiene correo. Imprímala y entréguela, o escriba el correo con «Reenviar por "
-		"correo».",
-		ERROR_AL_ENVIAR: f"no se pudo enviar: {(motivo or '')[:300]}. Revise el correo y use «Reenviar por correo».",
+		POR_ENTREGAR: "no se puede enviar: el proveedor no tiene correo. Escriba uno con «Enviar por correo», o imprímala, entréguela "
+		"y elija «Marcar como entregada».",
+		ERROR_AL_ENVIAR: f"no se pudo enviar: {(motivo or '')[:300]}. Revise el correo y envíela de nuevo.",
 		POR_GENERAR: f"no se pudo generar: {(motivo or '')[:300]}. El conector lo reintenta cada 5 minutos. Si no se resuelve, pida al técnico "
 		"que revise el Chrome que genera los PDF.",
 	}[estado]

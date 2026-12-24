@@ -29,7 +29,7 @@ code{overflow-wrap:anywhere}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-016</p>
 <h1>Retención de renta en compras y ventas</h1>
-<p class="nota"><strong>Versión 1.4, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. La 1.4 pide también el distrito del proveedor del país (DTE-RENTA-01). Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+<p class="nota"><strong>Versión 1.5, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. La 1.4 pide también el distrito del proveedor del país (DTE-RENTA-01). La 1.5 separa imprimir la constancia de <a href="#entrega">entregarla</a>. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
 
 <p class="lead">Cuando la empresa paga ciertos servicios, alquileres o licencias, la ley la obliga a descontar una parte del pago y entregarla al Ministerio de Hacienda (MH) a cuenta del Impuesto sobre la Renta del proveedor. Esta parte hace que ERPNext calcule ese descuento en cada línea de la compra, que el proveedor reciba su constancia firmada y que la empresa registre la renta que sus propios clientes le retienen. No emite ningún documento tributario electrónico (DTE).</p>
 
@@ -301,7 +301,24 @@ flowchart TB
 <li><strong>Una compra, una constancia</strong>, con una línea por concepto.</li>
 <li><strong>Si la compra cambia.</strong> Una devolución genera una constancia nueva, por lo que quedó retenido, que nombra a la que reemplaza. Una compra cancelada, o devuelta por completo, deja la constancia «Anulada» y se avisa al proveedor por correo.</li>
 <li><strong>Firma (D2).</strong> El Emisor DTE guarda nombre, cargo e imagen de la firma de quien firma. Sin imagen, el PDF sale con la línea vacía y estado «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. Solo entonces se puede enviar. La imagen es un archivo privado del Emisor DTE: solo la ve quien puede leer ese registro, y solo el conector la pone en el PDF.</li>
-<li><strong>Sin correo.</strong> Si el proveedor no tiene correo, queda «Por entregar» para imprimirla (DTE-RENTA-09).</li>
+<li><strong>Sin correo.</strong> Si el proveedor no tiene correo, queda «Por entregar» (DTE-RENTA-09).</li>
+</ul>
+<h3 id="entrega">Entregarla</h3>
+<p>El art. 145 obliga a entregar la constancia, no a imprimirla. Por eso abrir o imprimir el PDF no cambia su estado: deja de estar «Por entregar» solo cuando se envía por correo o cuando una persona elige «Marcar como entregada».</p>
+<table>
+<thead><tr><th>Acción del menú «Constancia de renta»</th><th>Cuándo se ofrece</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td class="c">Imprimir constancia</td><td>Desde que existe el PDF, a quien puede ver la constancia.</td><td>Abre el PDF guardado y lo anota en la bitácora.</td></tr>
+<tr><td class="c">Enviar por correo</td><td>Con firma. Después del primer envío se llama «Reenviar por correo».</td><td>Pide el correo y pone el mensaje en la cola: «Enviando», y luego «Enviada» o «Error al enviar».</td></tr>
+<tr><td class="c">Marcar como entregada</td><td>En «Por entregar», «Error al enviar» e «Impresa», a quien puede validar la compra o el pago.</td><td>Pregunta si el proveedor ya la recibió y la deja «Entregada», con la fecha, y con el autor en la bitácora.</td></tr>
+<tr><td class="c">Adjuntar firmada</td><td>En «Falta firma», a quien puede validar la compra o el pago.</td><td>Guarda la constancia escaneada y la entrega.</td></tr>
+<tr><td class="c">Generar de nuevo</td><td>Si el PDF no se pudo generar.</td><td>Lo intenta otra vez, sin esperar la revisión de cada 5 minutos.</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Una línea dice en qué va.</strong> La compra y el pago muestran el estado de su constancia y, si algo falló, la causa y cómo resolverla. Ejemplo: «no se envió, porque ERPNext no tiene una cuenta de correo de salida. Agregar la cuenta».</li>
+<li><strong>Se actualiza sola.</strong> La línea y el menú cambian cuando termina el PDF o el correo, sin recargar la página.</li>
+<li><strong>«Impresa» es un estado anterior.</strong> Lo tienen las constancias que se abrieron antes de la versión 1.5. No se sabe si el proveedor las recibió, y el conector no lo supone: la línea dice «impresa, sin marcar como entregada» y se ofrece marcarla.</li>
 </ul>
 
 <h2 id="ventas">La renta que te retienen los clientes</h2>
@@ -442,7 +459,7 @@ flowchart TB
 <tr><td class="c">DTE-RENTA-06</td><td>Intereses a una empresa del país.</td><td>No</td><td>Revisar si aplica el art. 156-B.</td></tr>
 <tr><td class="c">DTE-RENTA-07</td><td>La persona indica que un servicio con convenio se prestó «Desde el exterior» y la línea queda en 0 %.</td><td>No</td><td>Confirmar que nadie vino a El Salvador a prestarlo, y guardar el contrato y una prueba de dónde se trabajó.</td></tr>
 <tr><td class="c">DTE-RENTA-08</td><td>Falta la lista de regímenes preferentes del año de la compra.</td><td>No</td><td>El técnico actualiza el conector.</td></tr>
-<tr><td class="c">DTE-RENTA-09</td><td>La constancia no se puede enviar: falta la firma o el correo.</td><td>No</td><td>Firmarla, o imprimirla y entregarla.</td></tr>
+<tr><td class="c">DTE-RENTA-09</td><td>La constancia no se puede enviar: falta la firma o el correo.</td><td>No</td><td>Firmarla, escribir el correo, o imprimirla, entregarla y elegir «Marcar como entregada».</td></tr>
 <tr><td class="c">DTE-RENTA-10</td><td>Devolución o cancelación en un mes posterior al de la retención.</td><td>No</td><td>El contador presenta la declaración modificatoria y pide la devolución por escrito, dentro de dos años (<a href="#d9">D9</a>).</td></tr>
 <tr><td class="c">DTE-RENTA-11</td><td>Renta retenida por clientes sin constancia.</td><td>No</td><td>Pedirla al cliente.</td></tr>
 <tr><td class="c">DTE-RENTA-12</td><td>La lista nueva cambia a un proveedor de grupo.</td><td>No</td><td>Revisar su casilla «Es de un paraíso fiscal».</td></tr>
@@ -591,7 +608,7 @@ flowchart TB
 <li><strong>Número de la constancia.</strong> RENTA, el año de la retención y un correlativo, uno solo para todo el sitio. Con varias empresas, cada una ve saltos.</li>
 <li><strong>Líneas de la constancia.</strong> Una por tipo de renta, con los nombres de sus artículos. Si no caben, termina en «y 3 más».</li>
 <li><strong>Constancias de una compra con anticipos.</strong> Una devolución rebaja primero la constancia de la compra y después las de los anticipos.</li>
-<li><strong>Estados de la constancia.</strong> Espera el sello, Por generar, Falta firma, Por entregar, Enviando, Enviada, Error al enviar, Impresa, Reemplazada y Anulada. El correo de anulación sale solo si al proveedor le llegó esa constancia o una a la que reemplaza.</li>
+<li><strong>Estados de la constancia.</strong> Espera el sello, Por generar, Falta firma, Por entregar, Enviando, Enviada, Error al enviar, Entregada, Reemplazada y Anulada; «Impresa» solo en las anteriores a la versión 1.5 (<a href="#entrega">Entregarla</a>). El correo de anulación sale solo si al proveedor le llegó esa constancia o una a la que reemplaza.</li>
 <li><strong>Cobro.</strong> El conector propone el monto a los clientes que son empresas del país, con la tasa que les toca, y en proporción si el pago es parcial. La base de una factura no puede pasar de su neto entre todos sus pagos. Si el monto no es la base por la tasa, el conector avisa sin detener. En el pago, la sección se ve solo si la empresa calcula la renta.</li>
 <li><strong>DTE-RENTA-11.</strong> Va a los contadores (Accounts Manager) y a los administradores DTE, una vez al mes.</li>
 <li><strong>Informe de proveedores.</strong> Una devolución del mismo mes se resta. La de un mes posterior sale en «Devoluciones de un mes anterior» y no se resta. Lo cancelado en un mes posterior se muestra aparte (<a href="#canceladas">compras y pagos cancelados</a>). La fecha de cancelación es la de los asientos que la revierten; si el documento cancelado se borra, ya no sale. La comparación con la cuenta toma las compras y los pagos a proveedores vigentes, no lo cancelado, el pago al MH ni las partidas de diario.</li>

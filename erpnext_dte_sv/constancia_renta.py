@@ -218,7 +218,18 @@ class _como_conector:
 
 
 def _escribir(nombre, **valores):
+	"""Un cambio de estado llega solo a los formularios abiertos: el PDF y el correo terminan después de la acción."""
 	frappe.db.set_value(DT, nombre, valores)
+	if "estado" in valores:
+		documento = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
+		for doctype, docname in (documento, (DT, nombre)):
+			frappe.publish_realtime(
+				"dte_constancia",
+				{"doctype": doctype, "docname": docname},
+				doctype=doctype,
+				docname=docname,
+				after_commit=True,
+			)
 
 
 def _anotar(constancia, accion, detalle=None, resultado="Correcto"):
@@ -520,7 +531,7 @@ def _puede(c, permiso):
 
 
 def _acciones(c):
-	return reglas.acciones(c.estado, puede_firmar=_puede(c, "submit"))
+	return reglas.acciones(c.estado, puede_firmar=_puede(c, "submit"), fallo=bool(c.error_de_entrega))
 
 
 def _para(nombre, accion):
@@ -547,20 +558,50 @@ def de_la_constancia(nombre):
 
 
 def _resumen(c):
-	return {"nombre": c.name, "estado": c.estado, "correo": c.correo, "acciones": _acciones(c)}
+	linea, color = reglas.linea_de_estado(
+		c.name,
+		c.estado,
+		escape_html(c.error_de_entrega),
+		tiene_cuenta=c.estado != reglas.ERROR_AL_ENVIAR or entrega.tiene_cuenta_de_correo(c.empresa),
+		puede_crearla=frappe.has_permission("Email Account", "create"),
+	)
+	return {
+		"nombre": c.name,
+		"estado": c.estado,
+		"correo": c.correo,
+		"acciones": _acciones(c),
+		"rotulo_del_envio": reglas.REENVIAR_POR_CORREO if c.correo_cola else reglas.ENVIAR_POR_CORREO,
+		"rotulos_del_envio": (reglas.ENVIAR_POR_CORREO, reglas.REENVIAR_POR_CORREO),
+		"linea": linea,
+		"color": color,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def generar(nombre):
+	"""Reintenta el PDF que no se pudo generar, sin esperar la revisión de cada 5 minutos."""
+	c = _para(nombre, reglas.GENERAR)
+	_escribir(c.name, estado=reglas.POR_GENERAR, error_de_entrega=None)
+	_encolar(c.name)
 
 
 @frappe.whitelist()
 def imprimir(nombre):
-	"""El PDF guardado. La que no tenía correo queda «Impresa». Hace commit."""
+	"""El PDF guardado. Abrirlo no dice que el proveedor lo recibió: eso lo marca una persona. Hace commit."""
 	c = _para(nombre, reglas.IMPRIMIR)
 	archivo = c.archivo_vigente
 	contenido = conservacion.entregar(c.name, archivo, "imprimir")
-	if c.estado == reglas.POR_ENTREGAR:
-		_escribir(c.name, estado=reglas.IMPRESA, fecha_entrega=now_datetime())
-	_anotar(c, "Entrega", {"medio": "impresión", "archivo": archivo})
+	_anotar(c, "PDF abierto", {"archivo": archivo})
 	frappe.db.commit()
 	entrega.respuesta_archivo(None, contenido, archivo)
+
+
+@frappe.whitelist(methods=["POST"])
+def marcar_entregada(nombre):
+	"""La que se le dio al proveedor en papel o por otro medio."""
+	c = _para(nombre, reglas.ENTREGAR)
+	_escribir(c.name, estado=reglas.ENTREGADA, fecha_entrega=now_datetime(), error_de_entrega=None)
+	_anotar(c, "Entrega", {"medio": "marcada por una persona", "archivo": c.archivo_vigente})
 
 
 @frappe.whitelist(methods=["POST"])
@@ -570,7 +611,7 @@ def reenviar(nombre, correo):
 	if not documento.CORREO.match(correo):
 		frappe.throw("Escriba un correo válido.")
 	_enviar(c, correo)
-	return correo
+	return frappe.db.get_value(DT, c.name, "estado") == reglas.ENVIANDO
 
 
 @frappe.whitelist(methods=["POST"])
