@@ -80,6 +80,9 @@ def validar_direccion(doc, method=None):
 	"""Al elegir el distrito se completan municipio y departamento; una combinación incorrecta se rechaza. En otro país no hay
 	ninguno de los tres."""
 	if not clientes.esta_en_el_salvador(doc.country):
+		antes = doc.get_doc_before_save()
+		if doc.get("dte_departamento") and antes and doc.state == antes.state:
+			doc.state = None  # el del departamento que se quita
 		doc.update({"dte_distrito": None, "dte_municipio": None, "dte_departamento": None})
 	if doc.get("dte_distrito"):
 		distrito = frappe.get_cached_doc("Distrito MH", doc.dte_distrito)
