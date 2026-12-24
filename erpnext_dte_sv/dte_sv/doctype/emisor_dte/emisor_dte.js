@@ -209,6 +209,7 @@ function cambiar_credencial(frm, accion, ambiente) {
 		return;
 	}
 	const { titulo, pide } = CAMPOS_QUE_CAMBIAN[accion];
+	let guardado = false;
 	const d = new frappe.ui.Dialog({
 		title: `${titulo} · ${ambiente}`,
 		fields: pide.map(([fieldname, fieldtype, label]) => ({ fieldname, fieldtype, label, reqd: 1, no_strength_indicator: 1,
@@ -223,6 +224,7 @@ function cambiar_credencial(frm, accion, ambiente) {
 			frm.dirty();
 			frm.save()
 				.then(() => {
+					guardado = true;
 					d.hide();
 					if (accion === "cambiar_api") probar_conexion(frm, ambiente);
 				})
@@ -230,6 +232,13 @@ function cambiar_credencial(frm, accion, ambiente) {
 					d.enable_primary_action();
 					frm.reload_doc();
 				});
+		},
+		// Al guardar, el servidor borra el archivo. Si se cierra sin guardar, la llave privada tampoco queda en el sitio.
+		on_hide() {
+			const archivo = d.get_value("certificado_archivo");
+			if (guardado || !archivo) return;
+			frappe.db.get_list("File", { filters: { file_url: archivo }, pluck: "name" })
+				.then((nombres) => nombres.forEach((nombre) => frappe.db.delete_doc("File", nombre)));
 		},
 	});
 	d.show();
