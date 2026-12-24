@@ -50,6 +50,9 @@ erDiagram
   "Lote DTE" |o--o{ "DTE" : "transporta"
   "Contingencia DTE" |o--o{ "Lote DTE" : "se regulariza en"
   "Emisor DTE" ||--o{ "Contingencia DTE" : "declara"
+  "Company (ERPNext)" ||--o{ "Documento Recibido" : "conserva"
+  "Documento Recibido" }o--o{ "Documento de origen (ERPNext)" : "respalda, si es de una compra"
+  "Company (ERPNext)" ||--o{ "Descarga DTE" : "pide"
 
   "Emisor DTE" {
     link company UK "Company"
@@ -205,6 +208,16 @@ erDiagram
 <tr><td>Bitácora DTE</td><td>Una línea por acción sobre un DTE (generación, firma, transmisión, respuesta del MH, reintento, invalidación, entrega) o por cambio de configuración del conector, que no tiene DTE. Con usuario, fecha, resultado y detalle técnico. Solo se agrega: no tiene permisos de edición ni de borrado, y cada línea se encadena con la anterior por un hash (RNF-052). Hay una cadena por empresa y otra del sitio para lo que no es de una empresa, como la asignación de los roles Administrador DTE y System Manager.</td><td>El conector, en cada paso.</td></tr>
 <tr><td>Contingencia DTE</td><td>Un período sin conexión con el MH, de un emisor y un ambiente: cómo empezó (automática o manual), tipo y motivo, inicio, fin y la hora «Hasta» opcional de una manual, estado, intentos fallidos, plazos del evento (24 horas) y de los lotes (72 horas desde el sello de cada evento), prórrogas, sus Eventos de Contingencia y la confirmación de que se presentó el informe técnico cuando aplica. Puede haber una sola Activa por emisor y ambiente, y varias abiertas que todavía se informan.</td><td>El conector la abre al agotar los reintentos; el administrador DTE o el System Manager pueden abrirla a mano y confirman el informe técnico y las prórrogas.</td></tr>
 <tr><td>Lote DTE</td><td>Un envío por lote: contingencia y evento, identificador de envío, código de lote del MH, hasta 100 DTE con su resultado, estado y respuestas del MH (RNF-024, RNF-025).</td><td>El conector.</td></tr>
+</tbody>
+</table>
+
+<h3 id="recibidos">Documentos recibidos y descargas</h3>
+<p>Especificados en <a href="../specs/administracion-dte.html#campos">ESP-017</a>:</p>
+<table>
+<thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
+<tbody>
+<tr><td>Documento Recibido</td><td>Un DTE o un evento que entrega un proveedor, con su JSON, o la factura de un proveedor del exterior o un comprobante en papel, con su PDF: tipo, número, código de generación, fecha, sello, emisor, total, moneda, ambiente, estado y los documentos de ERPNext a los que se enlaza. Conserva cada archivo con su hash SHA-256.</td><td>Una persona sube el archivo; el conector lee los datos del JSON o, si no es un DTE, de la factura de compra. Nadie los edita.</td></tr>
+<tr><td>Descarga DTE</td><td>Una descarga de los archivos de un período o una prueba del respaldo: período, resultado, cantidades por tipo, huella de cada ZIP y el índice de lo que llevaba. El ZIP se borra a las 24 horas; el registro y el índice quedan.</td><td>El conector, cuando el Administrador DTE o el System Manager la pide.</td></tr>
 </tbody>
 </table>
 

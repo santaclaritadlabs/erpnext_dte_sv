@@ -132,7 +132,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <text class="rel-t" x="340" y="309">y tipo de DTE</text>
 <path class="rel" d="M550 140 L550 245" marker-end="url(#fl-ctx)"/>
 <text class="rel-t" x="560" y="185" style="text-anchor:start">Configura, consulta</text>
-<text class="rel-t" x="560" y="199" style="text-anchor:start">el panel, atiende avisos</text>
+<text class="rel-t" x="560" y="199" style="text-anchor:start">los DTE, atiende avisos</text>
 <path class="rel" d="M680 315 L840 315" marker-end="url(#fl-ctx)"/>
 <text class="rel-t" x="760" y="295">Transmite, consulta,</text>
 <text class="rel-t" x="760" y="309">invalida [HTTPS, JSON]</text>
@@ -175,7 +175,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <rect x="40" y="210" width="220" height="120" rx="8"/>
 <text class="nom" x="150.0" y="234">Servidor web</text>
 <text class="tipo" x="150.0" y="250">[Frappe + app]</text>
-<text class="desc" x="150.0" y="270">Formularios, API REST y panel.</text>
+<text class="desc" x="150.0" y="270">Formularios, reportes y API REST.</text>
 <text class="desc" x="150.0" y="285">Valida los datos del DTE y</text>
 <text class="desc" x="150.0" y="300">encola la transmisión.</text>
 </g>
@@ -354,10 +354,10 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 </g>
 <g class="c4 int">
 <rect x="40" y="420" width="190" height="110" rx="8"/>
-<text class="nom" x="135.0" y="444">Panel de auditoría</text>
-<text class="tipo" x="135.0" y="460">[Página de Frappe]</text>
-<text class="desc" x="135.0" y="480">Filtros por período y estado,</text>
-<text class="desc" x="135.0" y="495">descargas y conciliación</text>
+<text class="nom" x="135.0" y="444">Administración DTE</text>
+<text class="tipo" x="135.0" y="460">[Listas y reportes de Frappe]</text>
+<text class="desc" x="135.0" y="480">Asuntos con plazo, consulta,</text>
+<text class="desc" x="135.0" y="495">conciliación y descargas</text>
 <text class="desc" x="135.0" y="510">(RF-177, RF-178).</text>
 </g>
 <g class="c4 dato">
@@ -491,7 +491,7 @@ body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
 <li><strong>Errores técnicos:</strong> las excepciones de los trabajos en segundo plano quedan en el registro de errores de Frappe, enlazadas al registro DTE.</li>
 <li><strong>Avisos:</strong> el conector avisa con una notificación en ERPNext, y por correo cuando exista el envío de correo del conector, a los usuarios habilitados que pueden resolver cada caso. A los administradores DTE y a los System Manager: cuando un DTE queda sin sello o es rechazado, cuando el MH rechaza las credenciales (RNF-017), cuando el certificado está por vencer, al entrar o salir de contingencia y antes de que venza un plazo. A los System Manager, con copia a los administradores DTE, lo que se arregla en el servidor: un sitio que no es el autorizado (RNF-036; el sitio se identifica por su nombre y el de su base de datos, no por el host), la llave externa no disponible y la falla de la verificación del archivo de conservación (RNF-045).</li>
 <li><strong>Indicador:</strong> el administrador ve el estado de la conexión con el MH y de la cola de envíos: pendientes, rechazados y en contingencia (RNF-032).</li>
-<li><strong>Panel de auditoría:</strong> filtra los DTE por período y estado, permite descargar el JSON y la representación gráfica, y muestra los documentos de ERPNext que debían generar un DTE y no lo transmitieron (RF-177, RF-178).</li>
+<li><strong>Administración DTE:</strong> muestra primero los asuntos con plazo, busca y filtra los DTE, permite descargar el JSON y la representación gráfica, guarda los documentos recibidos y muestra los documentos de ERPNext que debían generar un DTE y no lo tienen (RF-174, RF-177, RF-178; <a href="../specs/administracion-dte.html">ESP-017</a>).</li>
 </ul>
 
 <h2 id="registros">Registros principales</h2>
