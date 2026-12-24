@@ -25,7 +25,11 @@ doctype_js = {
 			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
-			*(["public/js/constancia_renta.js"] if doctype == "Purchase Invoice" else []),
+			*(
+				["public/js/constancia_renta.js", "public/js/recibidos.js"]
+				if doctype == "Purchase Invoice"
+				else []
+			),
 		]
 		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
@@ -81,6 +85,19 @@ doc_events = {
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
+	"Purchase Invoice": {
+		**DOCUMENTO_DE_ORIGEN,
+		"on_update": "erpnext_dte_sv.recibidos.al_guardar_compra",
+		"on_cancel": [DOCUMENTO_DE_ORIGEN["on_cancel"], "erpnext_dte_sv.recibidos.al_cancelar_compra"],
+		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
+	},
+	"Sales Invoice": {
+		**DOCUMENTO_DE_ORIGEN,
+		"on_update": "erpnext_dte_sv.recibidos.al_guardar_venta",
+		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
+	},
+	"Purchase Receipt": {"on_trash": "erpnext_dte_sv.recibidos.al_borrar"},
+	"Journal Entry": {"on_trash": "erpnext_dte_sv.recibidos.al_borrar"},
 	"Payment Entry": {
 		"before_validate": [
 			"erpnext_dte_sv.renta_compra.antes_de_guardar_pago",

@@ -482,6 +482,10 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-RENTA-17</td><td>Aviso al guardar un proveedor del país que figura como empresa y tiene DUI o no tiene NRC.</td><td>Si es una persona, cambiar «Tipo de proveedor».</td></tr>
 <tr><td>DTE-RENTA-18</td><td>No se puede cancelar un anticipo cuya renta ya descontó una compra validada.</td><td>Cancelar primero la compra que nombra el mensaje y después el anticipo.</td></tr>
 <tr><td>DTE-RENTA-19</td><td>Una devolución revierte más renta de la que retuvo la compra, por ejemplo porque se subió el precio de la línea.</td><td>Corregir la cantidad o el precio de las líneas de la devolución.</td></tr>
+<tr><td>DTE-REC-01, 02, 05, 07 y 08</td><td>Al subir un documento de un proveedor que no es un DTE o un evento, es de otro contribuyente, es del ambiente de pruebas con la empresa en Producción, es un evento de otro emisor, o no es un PDF legible cuando debe serlo. No se guarda.</td><td>Pedir al proveedor el archivo correcto.</td></tr>
+<tr><td>DTE-REC-03</td><td>Al subir un DTE o un evento que ya está guardado.</td><td>Nada: no se repite. Si el archivo nuevo trae el sello que faltaba, se agrega.</td></tr>
+<tr><td>DTE-REC-04</td><td>Al subir un DTE sin sello de recepción. Se guarda como «Sin sello».</td><td>Pedir al proveedor el archivo con sello y subirlo.</td></tr>
+<tr><td>DTE-REC-06 y 09</td><td>Al subir un documento que no coincide con la factura elegida, o un PDF que ya está en otra compra. Pregunta si se enlaza; al enlazar por el código escrito en la factura, solo avisa.</td><td>Revisar el proveedor, el total y el número antes de responder.</td></tr>
 </tbody>
 </table>
 

@@ -42,6 +42,13 @@ def ruta(nit, ambiente, fecha, nombre):
 	return f"{nit}/{ambiente}/{fecha:%Y}/{fecha:%m}/{nombre}"
 
 
+def ruta_recibido(nit, ambiente, fecha, nombre):
+	"""<NIT>/<ambiente>/recibidos/<aaaa>/<mm>/<archivo>, por la fecha del documento. ambiente vacío: no es un DTE, y va en
+	<NIT>/recibidos-sin-dte/."""
+	carpeta = f"{ambiente}/recibidos" if ambiente else "recibidos-sin-dte"
+	return f"{nit}/{carpeta}/{fecha:%Y}/{fecha:%m}/{nombre}"
+
+
 def ruta_bitacora(nit, dia, de_sitio=False):
 	return f"{nit}/{'bitacora-sitio' if de_sitio else 'bitacora'}/{dia:%Y}/{dia:%m}/{dia:%Y-%m-%d}.jsonl"
 

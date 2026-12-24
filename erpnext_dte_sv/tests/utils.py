@@ -244,9 +244,13 @@ def limpiar():
 		"Contingencia DTE",
 		"DTE de Lote DTE",
 		"Lote DTE",
+		"Enlace de Documento Recibido",
+		"Documento Recibido",
 	):
 		frappe.db.delete(dt)
-	frappe.db.delete("File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE")]})
+	frappe.db.delete(
+		"File", {"attached_to_doctype": ["in", ("DTE", "Contingencia DTE", "Documento Recibido")]}
+	)
 	# La emisión confirma la transacción al hablar con el MH: sus facturas quedan y contarían como uso.
 	for dt in (SI, PI, COMPRA, DN, "Stock Entry"):
 		borrar_facturas(dt, {"dte_establecimiento": ["is", "set"]})

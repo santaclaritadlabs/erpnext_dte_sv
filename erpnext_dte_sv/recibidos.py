@@ -1,0 +1,603 @@
+"""«Documentos recibidos» (ESP-017): guarda el DTE, el evento, la factura del exterior o el documento en papel que entregó un
+proveedor, y lo enlaza a su compra o a su venta. Las decisiones y los textos están en reglas/recibidos.py."""
+
+from decimal import Decimal
+
+import frappe
+from frappe.utils import cint, cstr, escape_html, getdate
+from frappe.utils.pdf import pdf_contains_js
+from pypdf.errors import PyPdfError
+
+from erpnext_dte_sv import archivos, bitacora, compras, datos, renta_compra
+from erpnext_dte_sv.dte_sv.doctype.dte.dte import MSG, del_conector
+from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
+from erpnext_dte_sv.reglas import cre, representacion
+from erpnext_dte_sv.reglas import recibidos as reglas
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, SUJETO_EXCLUIDO
+
+DT = reglas.DOCTYPE
+ENLACE = "Enlace de Documento Recibido"
+EMISOR = "Emisor DTE"
+COMPRA, VENTA = reglas.COMPRA, reglas.VENTA
+EDITABLES = ("contraparte", "enlaces")
+EN_LA_COMPRA = "dte_documento_recibido"
+GUARDADO, YA_ESTABA, RECHAZADO, PREGUNTAR, FALTA_COMPRA = (
+	"guardado",
+	"ya_estaba",
+	"rechazado",
+	"preguntar",
+	"falta_compra",
+)
+
+
+# --- Quién puede ---
+
+
+def _puede(empresa):
+	"""Si la persona puede guardar documentos recibidos de esa empresa."""
+	return bool(frappe.db.exists(EMISOR, empresa)) and frappe.has_permission(
+		DT, "write", frappe.get_doc({"doctype": DT, "empresa": empresa})
+	)
+
+
+def _revisar_acceso(empresa):
+	if not _puede(empresa):
+		frappe.throw("No tiene acceso a los documentos recibidos de esa empresa.", frappe.PermissionError)
+
+
+@frappe.whitelist()
+def empresas():
+	"""Las empresas de las que la persona puede subir documentos."""
+	return [e for e in frappe.get_all(EMISOR, pluck="name", order_by="name") if _puede(e)]
+
+
+# --- Subir ---
+
+
+def _respuesta(situacion, texto=None, documento=None):
+	return {"situacion": situacion, "texto": texto, "documento": documento}
+
+
+def _del_pedido():
+	"""(nombre, contenido) del archivo que trae el pedido."""
+	archivo = frappe.request.files.get("file") if frappe.request else None
+	if not archivo:
+		frappe.throw("Falta el archivo.")
+	return archivo.filename, archivo.stream.read()
+
+
+@frappe.whitelist(methods=["POST"])
+def subir(empresa, compra=None):
+	"""Un archivo de un proveedor: el JSON de un DTE o de un evento, o el PDF con su código de generación en el nombre. Con compra, lo
+	enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}."""
+	return recibir(empresa, *_del_pedido(), compra=compra)
+
+
+def recibir(empresa, archivo, contenido, compra=None):
+	"""Lo que hace subir() con el contenido. Deshace la transacción si otra persona subió el mismo DTE a la vez."""
+	_revisar_acceso(empresa)
+	if compra:
+		_revisar_compra(compra, empresa)
+	if reglas.es_pdf(contenido):
+		if not _se_abre(contenido):
+			return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+		return _pdf_de_un_dte(empresa, archivo, contenido)
+	leido, error = reglas.leer(archivo, contenido)
+	if error:
+		return _respuesta(RECHAZADO, error)
+	de_quien = _para_quien(leido, empresa)
+	if not de_quien:
+		return _respuesta(RECHAZADO, reglas.msg_de_otro(empresa))
+	error = reglas.error_de_ambiente(
+		leido.ambiente, frappe.db.get_value(EMISOR, de_quien, "ambiente")
+	) or _error_del_evento(leido, de_quien)
+	if error:
+		return _respuesta(RECHAZADO, error)
+	try:
+		respuesta = _guardar(leido, de_quien, contenido)
+	except frappe.UniqueValidationError, frappe.DuplicateEntryError:
+		frappe.db.rollback()
+		respuesta = _guardar(leido, de_quien, contenido)
+	if not compra or leido.clase != reglas.DTE:
+		return respuesta
+	if de_quien != empresa:
+		return respuesta | {"texto": reglas.msg_en_otra_empresa(de_quien)}
+	return _a_la_compra(respuesta, compra)
+
+
+def _para_quien(leido, empresa):
+	"""La empresa que recibe: la elegida o, si el documento nombra a otra del sitio a la que la persona tiene acceso, esa. None si no
+	es de ninguna."""
+	for candidata in (empresa, *(e for e in empresas() if e != empresa)):
+		nrc = frappe.db.get_value("Company", candidata, "dte_nrc")
+		if reglas.es_para(leido, datos.nit(candidata), nrc):
+			return candidata
+	return None
+
+
+def _error_del_evento(leido, empresa):
+	emisor = leido.relacionado and frappe.db.get_value(
+		DT, {"codigo": leido.relacionado, "empresa": empresa}, "emisor_nit"
+	)
+	return reglas.EVENTO_DE_OTRO if emisor and emisor != leido.emisor else None
+
+
+def _guardar(leido, empresa, contenido):
+	"""El registro del DTE o del evento con su JSON, o el que ya estaba."""
+	archivo = f"{leido.codigo}.json"
+	guardado = frappe.db.get_value(
+		DT,
+		{"codigo": leido.codigo},
+		["name", "creation", "sello", "emisor_nit", "fecha_emision", "total"],
+		as_dict=True,
+		for_update=True,
+	)
+	if not guardado:
+		tipo = reglas.lo_entrega(leido.tipo_dte)
+		d = _crear(
+			{
+				"empresa": empresa,
+				"clase": leido.clase,
+				"tipo": leido.tipo,
+				"tipo_dte": leido.tipo_dte,
+				"numero": leido.numero,
+				"codigo": leido.codigo,
+				"fecha_emision": leido.fecha,
+				"hora": leido.hora,
+				"ambiente": leido.ambiente,
+				"sello": leido.sello,
+				"estado": reglas.estado_de(leido.sello),
+				"emisor_nit": leido.emisor,
+				"emisor_nombre": leido.emisor_nombre,
+				"contraparte_tipo": tipo,
+				"contraparte": _persona_con(tipo, leido.emisor),
+				"total": leido.total,
+				"moneda": "USD",
+				"codigo_relacionado": leido.relacionado,
+				"enlaces": _que_lo_nombran(leido, empresa),
+			}
+		)
+		_anotar(d, "guardado", {archivo: archivos.guardar(d.name, archivo, contenido)})
+	elif leido.sello and not guardado.sello and reglas.es_el_mismo(leido, guardado):
+		d = frappe.get_doc(DT, guardado.name)
+		h = archivos.guardar_conservando_el_anterior(d.name, archivo, contenido, "sin-sello")
+		_cambiar(d.name, sello=leido.sello, estado=reglas.estado_de(leido.sello))
+		_anotar(d, "completado con su sello", {archivo: h})
+	else:
+		return _respuesta(YA_ESTABA, reglas.msg_ya_esta(getdate(guardado.creation)), guardado.name)
+	_unir(leido, empresa)
+	return _respuesta(GUARDADO, None if leido.sello else reglas.SIN_SU_SELLO, d.name)
+
+
+def _crear(valores):
+	with archivos.del_conector():
+		return frappe.get_doc({"doctype": DT, **valores}).insert(ignore_permissions=True)
+
+
+def _cambiar(nombre, **valores):
+	"""Guarda esos datos en el registro, con lo que eso cambia en sus compras y en la bitácora."""
+	with archivos.del_conector():
+		d = frappe.get_doc(DT, nombre)
+		d.update(valores)
+		d.save(ignore_permissions=True)
+
+
+def _persona_con(tipo, nit):
+	"""El proveedor o el cliente con ese NIT, si es uno solo."""
+	con_ese_nit = frappe.db.sql(
+		f"select name from `tab{tipo}` where replace(replace(tax_id, '-', ''), ' ', '') = %s and disabled = 0 limit 2",
+		nit,
+		pluck=True,
+	)
+	return con_ese_nit[0] if len(con_ese_nit) == 1 else None
+
+
+def _que_lo_nombran(leido, empresa):
+	"""Los enlaces a la compra o a la venta que ya llevan su código de generación."""
+	tipo = reglas.se_enlaza_a(leido.clase, leido.tipo_dte)[0]
+	campo = {COMPRA: "bill_no", VENTA: "dte_cle_recibido"}.get(tipo)
+	if not campo:
+		return []
+	filtros = {campo: leido.codigo, "company": empresa, "docstatus": ["<", 2]}
+	return [{"documento_tipo": tipo, "documento": n} for n in frappe.get_all(tipo, filtros, pluck="name")]
+
+
+def _unir(leido, empresa):
+	"""Une el evento con el DTE del mismo emisor al que se refiere, llegue primero uno u otro. Una invalidación con sello lo deja
+	Invalidado."""
+	dte = frappe.db.get_value(
+		DT,
+		{"codigo": leido.relacionado or leido.codigo, "empresa": empresa, "clase": reglas.DTE},
+		["name", "codigo", "emisor_nit", "sello", "estado"],
+		as_dict=True,
+	)
+	if not dte:
+		return
+	eventos = frappe.get_all(
+		DT,
+		{"codigo_relacionado": dte.codigo, "empresa": empresa, "emisor_nit": dte.emisor_nit},
+		["name", "tipo", "sello", "relacionado"],
+	)
+	for e in eventos:
+		if e.relacionado != dte.name:
+			frappe.db.set_value(DT, e.name, "relacionado", dte.name, update_modified=False)
+	invalidado = any(e.tipo == reglas.INVALIDACION and e.sello for e in eventos)
+	estado = reglas.estado_de(dte.sello, invalidado=invalidado)
+	if estado != dte.estado:
+		_cambiar(dte.name, estado=estado)
+
+
+def _se_abre(contenido):
+	"""Si es un PDF que se puede leer: Frappe no guarda uno dañado."""
+	try:
+		pdf_contains_js(contenido)
+	except PyPdfError:
+		return False
+	return reglas.es_pdf(contenido)
+
+
+def _pdf_de_un_dte(empresa, archivo, contenido):
+	"""El PDF que lleva en su nombre el código de un documento guardado se une a él. De otro hace falta saber su compra."""
+	codigo = reglas.codigo_en(archivo)
+	d = codigo and frappe.db.get_value(DT, {"codigo": codigo, "empresa": empresa})
+	return _guardar_pdf(d, contenido) if d else _respuesta(FALTA_COMPRA)
+
+
+@frappe.whitelist(methods=["POST"])
+def agregar_pdf(documento):
+	"""El PDF de un DTE o de un evento que ya está guardado."""
+	d = frappe.get_doc(DT, documento)
+	d.check_permission("write")
+	archivo, contenido = _del_pedido()
+	if not _se_abre(contenido):
+		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+	return _guardar_pdf(documento, contenido)
+
+
+def _guardar_pdf(nombre, contenido):
+	d = frappe.get_doc(DT, nombre)
+	archivo = f"{d.codigo or d.name}.pdf"
+	if any(a.nombre == archivo and a.sha256 == archivos.sha256(contenido) for a in d.archivos):
+		return _respuesta(YA_ESTABA, reglas.PDF_YA_ESTA, nombre)
+	h = archivos.guardar_conservando_el_anterior(nombre, archivo, contenido, "anterior")
+	_anotar(d, "PDF guardado", {archivo: h})
+	return _respuesta(GUARDADO, None, nombre)
+
+
+@frappe.whitelist(methods=["POST"])
+def subir_pdf(compra, archivo=None, confirmado=False):
+	"""El PDF de una factura del exterior o de un documento en papel, con los datos de su compra. archivo: el File que la compra ya
+	tiene adjunto; sin él, el del pedido."""
+	if archivo:
+		f = frappe.get_doc("File", archivo)
+		if (f.attached_to_doctype, f.attached_to_name) != (COMPRA, compra):
+			frappe.throw("Ese archivo no está adjunto a la compra.", frappe.PermissionError)
+		return recibir_pdf(compra, f.file_name, f.get_content(encodings=[]), confirmado=cint(confirmado))
+	return recibir_pdf(compra, *_del_pedido(), confirmado=cint(confirmado))
+
+
+def recibir_pdf(compra, archivo, contenido, *, confirmado=False):
+	"""Lo que hace subir_pdf() con el contenido."""
+	inv = _revisar_compra(compra)
+	contenido = contenido.encode() if isinstance(contenido, str) else contenido
+	if not _se_abre(contenido):
+		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+	clase = {reglas.ADJUNTAR_PAPEL: reglas.EN_PAPEL, reglas.ADJUNTAR_DEL_EXTERIOR: reglas.DEL_EXTERIOR}
+	clase = next((clase[b] for b in _botones(inv) if b in clase), None)
+	if not clase:
+		return _respuesta(RECHAZADO, reglas.msg_ya_tiene(compra))
+	if not confirmado and (otra := _otra_compra_con(inv.company, archivos.sha256(contenido))):
+		return _respuesta(PREGUNTAR, reglas.msg_pdf_repetido(otra))
+	d = _crear(
+		{
+			"empresa": inv.company,
+			"clase": clase,
+			"tipo": clase,
+			"contraparte_tipo": "Supplier",
+			"contraparte": inv.supplier,
+			"enlaces": [{"documento_tipo": COMPRA, "documento": compra}],
+		}
+	)
+	_anotar(d, "guardado", {f"{d.name}.pdf": archivos.guardar(d.name, f"{d.name}.pdf", contenido)})
+	return _respuesta(GUARDADO, None, d.name)
+
+
+def _otra_compra_con(empresa, h):
+	"""La compra que ya tiene ese mismo PDF, o None."""
+	con_el_pdf = frappe.get_all("DTE Archivo", {"parenttype": DT, "sha256": h}, pluck="parent")
+	return con_el_pdf and frappe.db.get_value(
+		DT,
+		{
+			"name": ["in", con_el_pdf],
+			"empresa": empresa,
+			"clase": ["in", reglas.SIN_DTE],
+			"enlazados": ["is", "set"],
+		},
+		"enlazados",
+	)
+
+
+def _anotar(d, accion, hashes=None, cambios=None):
+	bitacora.anotar(
+		bitacora_reglas.DOCUMENTO_RECIBIDO,
+		d.empresa,
+		detalle={
+			"documento_recibido": d.name,
+			"accion": accion,
+			**({"archivos": hashes} if hashes else {}),
+			**({"cambios": cambios} if cambios else {}),
+		},
+	)
+
+
+# --- El enlace con la compra o la venta ---
+
+
+def _revisar_compra(compra, empresa=None):
+	inv = frappe.get_doc(COMPRA, compra)
+	inv.check_permission("write")
+	_revisar_acceso(inv.company)
+	if inv.docstatus == 2 or (empresa and inv.company != empresa):
+		frappe.throw("Esa compra no puede recibir el documento.")
+	return inv
+
+
+def _factura(doc):
+	"""La compra o la venta, como la comparan las reglas."""
+	if doc.doctype == VENTA:
+		quien, persona, totales = (
+			"factura de venta",
+			doc.customer,
+			[doc.base_rounded_total, doc.base_grand_total],
+		)
+		tipo, nombre = "Customer", doc.customer_name
+	else:
+		total = Decimal(str(renta_compra.total_del_proveedor(doc)))
+		totales = [total, total + compras.retenido(doc), doc.base_grand_total]
+		quien, persona, tipo, nombre = "factura de compra", doc.supplier, "Supplier", doc.supplier_name
+	return {
+		"de": quien,
+		"nombre": nombre,
+		"nit": frappe.db.get_value(tipo, persona, "tax_id"),
+		"totales": [abs(Decimal(str(t))) for t in totales if t] or [Decimal(0)],
+	}
+
+
+def _a_la_compra(respuesta, compra):
+	"""Enlaza a la compra el DTE que se subió desde ella. Si no coinciden, lo pregunta."""
+	d = frappe.get_doc(DT, respuesta["documento"])
+	if COMPRA not in reglas.se_enlaza_a(d.clase, d.tipo_dte):
+		return respuesta | {"texto": reglas.msg_no_es_de_compra(d.tipo)}
+	factura = _factura(frappe.get_doc(COMPRA, compra))
+	if not reglas.coinciden(d.as_dict(), factura):
+		texto = reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=True)
+		return respuesta | {"situacion": PREGUNTAR, "texto": texto}
+	enlazar(d.name, compra)
+	return respuesta if respuesta["situacion"] == GUARDADO else _respuesta(GUARDADO, None, d.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def enlazar(documento, compra):
+	"""Enlaza un documento recibido a esa compra y llena en su borrador lo que esté vacío."""
+	inv = _revisar_compra(compra)
+	d = frappe.get_doc(DT, documento)
+	d.check_permission("write")
+	_enlazar(d, inv)
+	if inv.docstatus == 0 and d.codigo:
+		propuestos = {
+			"bill_no": d.codigo,
+			"bill_date": d.fecha_emision,
+			"dte_documento_proveedor": next((k for k, tipo in cre.TIPOS.items() if tipo == d.tipo_dte), None),
+		}
+		vacios = {campo: v for campo, v in propuestos.items() if v and not inv.get(campo)}
+		if vacios:
+			inv.db_set(vacios)
+
+
+def _enlazar(d, doc):
+	if any((e.documento_tipo, e.documento) == (doc.doctype, doc.name) for e in d.enlaces):
+		return
+	d.append("enlaces", {"documento_tipo": doc.doctype, "documento": doc.name})
+	d.contraparte = d.contraparte or doc.get("supplier") or doc.get("customer")
+	with archivos.del_conector():
+		d.save(ignore_permissions=True)
+
+
+def _enlazados_a(doctype, nombre):
+	"""Los documentos recibidos de una compra o de una venta, del más nuevo al más antiguo."""
+	filtros = {"documento_tipo": doctype, "documento": nombre, "parenttype": DT}
+	recibidos = frappe.get_all(ENLACE, filtros, pluck="parent")
+	return frappe.get_all(
+		DT, {"name": ["in", recibidos or [""]]}, ["name", "clase", "estado"], order_by="creation desc"
+	)
+
+
+def _poner_en_la_compra(compra):
+	frappe.db.set_value(
+		COMPRA,
+		compra,
+		EN_LA_COMPRA,
+		reglas.el_de_la_compra(_enlazados_a(COMPRA, compra)),
+		update_modified=False,
+	)
+
+
+# --- El registro ---
+
+
+def validar(d):
+	"""Antes de guardar un documento recibido: lo que una persona no puede cambiar vuelve a lo guardado, y cada enlace tiene que ser de
+	su empresa."""
+	if not del_conector():
+		if d.is_new():
+			frappe.throw(MSG, frappe.PermissionError)
+		antes = d.get_doc_before_save()
+		for campo in d.meta.fields:
+			if campo.fieldname not in EDITABLES and campo.fieldtype not in frappe.model.no_value_fields:
+				d.set(campo.fieldname, antes.get(campo.fieldname))
+		d.archivos = antes.archivos
+		_revisar_enlaces(d)
+	d.enlazados = ", ".join(e.documento for e in d.enlaces) or None
+	if d.clase in reglas.SIN_DTE and d.enlaces:
+		_tomar_de_la_compra(d)
+
+
+def _revisar_enlaces(d):
+	permitidos = reglas.se_enlaza_a(d.clase, d.tipo_dte)
+	vistos = set()
+	for e in d.enlaces:
+		clave = (e.documento_tipo, e.documento)
+		if e.documento_tipo not in permitidos or clave in vistos:
+			frappe.throw(f"{d.tipo} no se puede enlazar a {escape_html(e.documento)}.")
+		vistos.add(clave)
+		frappe.has_permission(e.documento_tipo, "read", e.documento, throw=True)
+		if frappe.db.get_value(e.documento_tipo, e.documento, "company") != d.empresa:
+			frappe.throw(f"{escape_html(e.documento)} es de otra empresa.")
+
+
+def _tomar_de_la_compra(d):
+	"""Los datos y el estado de una factura del exterior o de un documento en papel son los de su compra."""
+	inv = frappe.get_doc(COMPRA, d.enlaces[-1].documento)
+	d.update(
+		reglas.datos_de_la_compra(
+			{
+				"bill_no": inv.bill_no,
+				"bill_date": inv.bill_date,
+				"posting_date": inv.posting_date,
+				"total": abs(inv.rounded_total or inv.grand_total or 0),
+				"moneda": inv.currency,
+				"nombre": inv.supplier_name,
+				"nit": frappe.db.get_value("Supplier", inv.supplier, "tax_id")
+				if d.clase == reglas.EN_PAPEL
+				else None,
+			}
+		)
+	)
+	d.contraparte = inv.supplier
+	d.estado = reglas.COMPRA_CANCELADA if inv.docstatus == 2 else reglas.CON_PDF
+
+
+def al_guardar(d):
+	"""Después de guardar un documento recibido: sus compras muestran cuál vale, y la bitácora, qué cambió."""
+	antes = d.get_doc_before_save()
+	suyas = {e.documento for x in (antes, d) if x for e in x.enlaces if e.documento_tipo == COMPRA}
+	for compra in suyas:
+		_poner_en_la_compra(compra)
+	if not antes:
+		return
+	campos = ("numero", "fecha_emision", "total", "estado", "contraparte", "enlazados")
+	cambios = {
+		d.meta.get_label(c): [cstr(antes.get(c)), cstr(d.get(c))]
+		for c in campos
+		if cstr(antes.get(c)) != cstr(d.get(c))
+	}
+	if cambios:
+		_anotar(d, "cambiado", cambios=cambios)
+
+
+def para_el_registro(d):
+	"""Lo que muestra el formulario del registro y no está en sus campos."""
+	invalidacion = d.estado == reglas.INVALIDADO and frappe.db.get_value(
+		DT, {"relacionado": d.name, "tipo": reglas.INVALIDACION}, ["name", "owner"], as_dict=True
+	)
+	ident = {"ambiente": AMBIENTES.get(d.ambiente), "codigoGeneracion": d.codigo, "fecEmi": d.fecha_emision}
+	return {
+		"se_enlaza_a": reglas.se_enlaza_a(d.clase, d.tipo_dte),
+		"consulta": representacion.url_consulta(ident) if d.clase == reglas.DTE else None,
+		"agregar_pdf": d.clase not in reglas.SIN_DTE
+		and not any(a.nombre == f"{d.codigo}.pdf" for a in d.archivos)
+		and d.has_permission("write"),
+		"invalidado": invalidacion and reglas.msg_invalidado(frappe.utils.get_fullname(invalidacion.owner)),
+		"evento": invalidacion and invalidacion.name,
+	}
+
+
+# --- La factura de compra y la de venta ---
+
+
+@frappe.whitelist()
+def de_la_compra(compra):
+	"""Lo que la compra ofrece para adjuntar el documento de su proveedor, y los PDF que ya tiene adjuntos."""
+	inv = frappe.get_doc(COMPRA, compra)
+	if inv.docstatus == 2 or not inv.has_permission("write") or not _puede(inv.company):
+		return {"botones": [], "pdf": []}
+	filtros = {"attached_to_doctype": COMPRA, "attached_to_name": compra, "file_name": ["like", "%.pdf"]}
+	return {
+		"botones": _botones(inv),
+		"pdf": frappe.get_all("File", filtros, ["name", "file_name"], order_by="creation desc"),
+	}
+
+
+def _botones(inv):
+	excluido, domiciliado = frappe.db.get_value(
+		"Supplier", inv.supplier, ["dte_sujeto_excluido", "dte_domiciliado"]
+	)
+	actual = reglas.el_de_la_compra(_enlazados_a(COMPRA, inv.name))
+	return reglas.botones(
+		{
+			"es_nuestro": bool(excluido and domiciliado) or inv.dte_tipo_dte == SUJETO_EXCLUIDO,
+			"domiciliado": bool(domiciliado),
+			"clase": actual and frappe.db.get_value(DT, actual, "clase"),
+		}
+	)
+
+
+def al_guardar_compra(inv, method=None):
+	"""Al guardar o validar una compra: la corregida recibe los documentos de la cancelada, se enlaza el DTE cuyo código lleva, y una
+	factura del exterior o un documento en papel toma sus datos."""
+	if inv.amended_from and inv.flags.in_insert:
+		_pasar(inv.amended_from, inv.name)
+	_enlazar_por_codigo(inv, inv.bill_no)
+	for r in _enlazados_a(COMPRA, inv.name):
+		if r.clase in reglas.SIN_DTE:
+			_cambiar(r.name)
+	inv.set(EN_LA_COMPRA, frappe.db.get_value(COMPRA, inv.name, EN_LA_COMPRA))
+
+
+def al_guardar_venta(inv, method=None):
+	"""Al guardar o validar una venta en consignación: se enlaza el comprobante de liquidación cuyo código lleva."""
+	_enlazar_por_codigo(inv, inv.get("dte_cle_recibido"))
+
+
+def _enlazar_por_codigo(inv, codigo):
+	codigo = cre.numero(codigo)
+	if cre.tipo_de_generacion(codigo) != cre.ELECTRONICO:
+		return
+	nombre = frappe.db.get_value(DT, {"codigo": codigo, "empresa": inv.company, "clase": reglas.DTE})
+	d = nombre and frappe.get_doc(DT, nombre)
+	if not d or reglas.se_enlaza_a(d.clase, d.tipo_dte)[0] != inv.doctype:
+		return
+	if any(e.documento == inv.name for e in d.enlaces):
+		return
+	_enlazar(d, inv)
+	factura = _factura(inv)
+	if not reglas.coinciden(d.as_dict(), factura):
+		datos.aviso(escape_html(reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=False)))
+
+
+def _pasar(de, a):
+	"""Los documentos de una compra pasan a la que la corrige, o vuelven a ella si la corrección se borra."""
+	for r in _enlazados_a(COMPRA, de):
+		d = frappe.get_doc(DT, r.name)
+		for e in d.enlaces:
+			if (e.documento_tipo, e.documento) == (COMPRA, de):
+				e.documento = a
+		with archivos.del_conector():
+			d.save(ignore_permissions=True)
+
+
+def al_cancelar_compra(inv, method=None):
+	for r in _enlazados_a(COMPRA, inv.name):
+		if r.clase in reglas.SIN_DTE:
+			_cambiar(r.name)
+
+
+def al_borrar(doc, method=None):
+	"""Un borrador que se borra deja libres sus documentos recibidos; la corrección de una compra los devuelve a la cancelada."""
+	if doc.doctype == COMPRA and doc.amended_from:
+		return _pasar(doc.name, doc.amended_from)
+	for r in _enlazados_a(doc.doctype, doc.name):
+		d = frappe.get_doc(DT, r.name)
+		d.enlaces = [e for e in d.enlaces if (e.documento_tipo, e.documento) != (doc.doctype, doc.name)]
+		with archivos.del_conector():
+			d.save(ignore_permissions=True)
