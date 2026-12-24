@@ -349,3 +349,30 @@ class TestAPI(PruebaDTE):
 			}
 		)
 		self.assertEqual(d["dte_municipio"], "01-14")
+		self.assertEqual((d["dte_departamento"], d["state"]), ("01", "Ahuachapán"))
+
+	def test_el_distrito_es_solo_de_el_salvador(self):
+		d = direccion()
+		d.update({"country": "Guatemala", "state": "Jutiapa"}).save()
+		self.assertEqual(
+			(d.dte_distrito, d.dte_municipio, d.dte_departamento, d.state), (None, None, None, "Jutiapa")
+		)
+		otra = direccion()
+		otra.update({"country": "Guatemala"}).save()
+		self.assertFalse(otra.state)
+
+	def test_distrito_en_la_creacion_rapida(self):
+		"""ERPNext crea la dirección con el cliente o el proveedor; el distrito viaja en el mismo cuadro."""
+		cuadro = {
+			"address_line1": "Calle 1",
+			"city": "Apaneca",
+			"country": "El Salvador",
+			"dte_distrito": "01-14-02",
+		}
+		for tipo in ("Customer", "Supplier"):
+			quien = tipo.lower()
+			frappe.client.save(
+				{"doctype": tipo, f"{quien}_name": "Rápido", f"{quien}_type": "Company", **cuadro}
+			)
+			principal = frappe.db.get_value(tipo, {f"{quien}_name": "Rápido"}, f"{quien}_primary_address")
+			self.assertEqual(frappe.db.get_value("Address", principal, "dte_distrito"), "01-14-02", tipo)

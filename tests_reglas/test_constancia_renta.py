@@ -127,8 +127,52 @@ def test_acciones():
 	assert t.acciones(t.FALTA_FIRMA, puede_firmar=True) == ["imprimir", "adjuntar_firmada"]
 	assert t.acciones(t.FALTA_FIRMA, puede_firmar=False) == ["imprimir"]
 	assert t.acciones(t.REEMPLAZADA, puede_firmar=True) == ["imprimir"]
-	for estado in (t.POR_ENTREGAR, t.ENVIANDO, t.ENVIADA, t.ERROR_AL_ENVIAR, t.IMPRESA):
+	for estado in (t.ENVIANDO, t.ENVIADA, t.ENTREGADA):
+		assert t.acciones(estado, puede_firmar=True) == ["imprimir", "reenviar"]
+	for estado in (t.POR_ENTREGAR, t.ERROR_AL_ENVIAR, t.IMPRESA):
 		assert t.acciones(estado, puede_firmar=False) == ["imprimir", "reenviar"]
+		assert t.acciones(estado, puede_firmar=True) == ["imprimir", "reenviar", "marcar_entregada"]
+	assert t.acciones(t.POR_GENERAR, puede_firmar=False, fallo=True) == ["generar"]
+
+
+def test_linea_de_estado():
+	assert {e: t.linea_de_estado("R-1", e) for e in t.LINEAS} == {
+		e: (f"Constancia R-1: {texto}", color)
+		for e, texto, color in (
+			(t.ESPERA_SELLO, "espera el sello de la factura de sujeto excluido", "blue"),
+			(t.POR_GENERAR, "generando el PDF…", "blue"),
+			(t.FALTA_FIRMA, "falta firmarla", "orange"),
+			(t.POR_ENTREGAR, "falta entregarla, porque el proveedor no tiene correo", "orange"),
+			(t.ENVIANDO, "enviando el correo…", "blue"),
+			(t.ENVIADA, "enviada", "green"),
+			(t.ENTREGADA, "entregada", "green"),
+			(t.IMPRESA, "impresa, sin marcar como entregada", "orange"),
+			(t.REEMPLAZADA, "reemplazada", "orange"),
+			(t.ANULADA, "anulada", "gray"),
+		)
+	}
+
+
+@pytest.mark.parametrize(
+	("estado", "opciones", "texto"),
+	[
+		(t.POR_GENERAR, {"motivo": "Sin Chrome."}, "no se pudo generar el PDF. Sin Chrome."),
+		(t.ERROR_AL_ENVIAR, {"motivo": "Rechazado."}, "no se envió. Rechazado."),
+		(t.ERROR_AL_ENVIAR, {}, "no se envió."),
+		(
+			t.ERROR_AL_ENVIAR,
+			{"motivo": "x", "tiene_cuenta": False},
+			"no se envió, porque ERPNext no tiene una cuenta de correo de salida. Pídala al técnico.",
+		),
+		(
+			t.ERROR_AL_ENVIAR,
+			{"tiene_cuenta": False, "puede_crearla": True},
+			'no se envió, porque ERPNext no tiene una cuenta de correo de salida. <a href="/app/email-account/new"><u>Agregar la cuenta</u></a>',
+		),
+	],
+)
+def test_linea_de_lo_que_fallo(estado, opciones, texto):
+	assert t.linea_de_estado("R-1", estado, **opciones) == (f"Constancia R-1: {texto}", "red")
 
 
 def test_archivo_firmado():
@@ -154,12 +198,13 @@ FIN = " El Código Tributario pide entregarla al retener (art. 145), y no hacerl
 		(
 			t.POR_ENTREGAR,
 			None,
-			"no se puede enviar: el proveedor no tiene correo. Imprímala y entréguela, o escriba el correo con «Reenviar por correo».",
+			"no se puede enviar: el proveedor no tiene correo. Escriba uno con «Enviar por correo», o imprímala, entréguela y elija "
+			"«Marcar como entregada».",
 		),
 		(
 			t.ERROR_AL_ENVIAR,
 			"x" * 400,
-			f"no se pudo enviar: {'x' * 300}. Revise el correo y use «Reenviar por correo».",
+			f"no se pudo enviar: {'x' * 300}. Revise el correo y envíela de nuevo.",
 		),
 		(
 			t.POR_GENERAR,
@@ -188,6 +233,13 @@ def test_correos():
 		"Constancia de retención de renta RENTA-2027-00001 anulada",
 		"Aurora le informa que la constancia de retención de renta RENTA-2027-00001 ya no vale, porque la operación que la originó "
 		"(ACC-PINV-2027-00001) se anuló o se devolvió por completo. No la use en su declaración.",
+	)
+
+
+def test_aviso_de_recuperar_la_anulada():
+	assert t.msg_recuperar("Juan Pérez", "RENTA-2027-00001") == (
+		"DTE-RENTA-20: La constancia RENTA-2027-00001 quedó anulada. Juan Pérez puede tenerla en papel y no tiene correo registrado: "
+		"avísale que ya no vale."
 	)
 
 

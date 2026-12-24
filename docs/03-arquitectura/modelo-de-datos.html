@@ -148,7 +148,7 @@ erDiagram
 <tr><td>Tipo de documento MH</td><td>CAT-002</td><td>Factura de venta: qué DTE se emite. Configuración: qué tipos emite el emisor.</td></tr>
 <tr><td>Tipo de establecimiento MH</td><td>CAT-009</td><td>Establecimiento DTE.</td></tr>
 <tr><td>Tipo de ítem MH</td><td>CAT-011</td><td>Artículo: bien, servicio, ambos u otros tributos.</td></tr>
-<tr><td>Departamento MH, Municipio MH, Distrito MH</td><td>CAT-012, CAT-013, CAT-008</td><td>Dirección. Cada lista se filtra por la anterior: solo se ofrecen los municipios del departamento elegido y los distritos de ese municipio.</td></tr>
+<tr><td>Departamento MH, Municipio MH, Distrito MH</td><td>CAT-012, CAT-013, CAT-008</td><td>Dirección. Se elige el distrito, y de él salen el municipio y el departamento.</td></tr>
 <tr><td>Unidad de medida MH</td><td>CAT-014</td><td>Unidad de medida de ERPNext (una sola vez, en la configuración).</td></tr>
 <tr><td>Tributo MH</td><td>CAT-015</td><td>Cuenta de impuesto (una sola vez por cuenta).</td></tr>
 <tr><td>Condición de la operación MH</td><td>CAT-016</td><td>Factura de venta; por defecto se deduce de las condiciones de pago.</td></tr>
@@ -311,7 +311,7 @@ flowchart TB
 <tr><td>Customer</td><td>Tipo de documento de identificación, NRC, actividad económica, tipo de DTE habitual, gran contribuyente, agente de retención designado por el MH (estas dos casillas reemplazan la de agente de retención de IVA, ESP-010)</td></tr>
 <tr><td>Supplier</td><td>Tipo de documento de identificación, NRC, actividad económica, domiciliado en El Salvador para impuestos, sujeto excluido del IVA, gran contribuyente (ESP-012)</td></tr>
 <tr><td>Item Tax Template</td><td>Venta no sujeta (casilla)</td></tr>
-<tr><td>Address</td><td>Departamento, municipio y distrito (listas dependientes)</td></tr>
+<tr><td>Address</td><td>Distrito, y el municipio y el departamento que salen de él</td></tr>
 <tr><td>Item</td><td>Tipo de ítem; retención de IVA del 13 % a no inscritos, que se ve si alguna empresa emite facturas de sujeto excluido y comprobantes de retención (ESP-012)</td></tr>
 <tr><td>UOM, Mode of Payment, Account (de impuesto)</td><td>Su código en el catálogo del MH, uno por registro</td></tr>
 <tr><td>Documento de origen (Sales Invoice, POS Invoice u otro)</td><td>Tipo de DTE, establecimiento, punto de venta, condición de la operación. De solo lectura: DTE vinculado, estado, número de control, código de generación y «Reemplaza a» (la factura cuyo DTE se invalida con esta como reemplazo, ESP-009). En Sales Invoice y POS Invoice, la tabla «Documentos asociados» y, de solo lectura, «Valor ajustado (MH)» (ESP-010).</td></tr>

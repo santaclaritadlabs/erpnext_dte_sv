@@ -285,6 +285,20 @@ def aviso(mensaje):
 		frappe.msgprint(mensaje, indicator="orange")
 
 
+def avisar_a_los_formularios(evento, doctype, nombre):
+	"""Quien tiene abierto el DTE o la constancia, o su documento de origen, ve el cambio sin recargar la página."""
+	origen = frappe.db.get_value(doctype, nombre, ["documento_tipo", "documento"])
+	for tipo, documento in (origen, (doctype, nombre)):
+		if documento:  # sin él, el aviso le llegaría a todo el sitio
+			frappe.publish_realtime(
+				evento,
+				{"doctype": tipo, "docname": documento},
+				doctype=tipo,
+				docname=documento,
+				after_commit=True,
+			)
+
+
 def sujeta(doc):
 	"""Si el documento está sujeto a DTE: emisor activo y una fila de ORIGENES para el documento y su condición."""
 	return factura.sujeta(emisor_activo(doc.company), doc.doctype, condicion(doc))

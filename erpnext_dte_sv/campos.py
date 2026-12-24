@@ -298,22 +298,33 @@ def campos_de_erpnext():
 		"Supplier": cadena(
 			"Supplier", [*_identificacion("proveedor"), *CAMPOS_DEL_PROVEEDOR, *RENTA_DEL_PROVEEDOR]
 		),
-		"Address": cadena(
-			"Address",
-			[
-				{**enlace("dte_departamento", "Departamento", "Departamento MH"), "depends_on": sv},
+		"Address": [
+			# Junto a la ciudad, y en la creación rápida. Sin él se puede guardar una dirección que ya existía.
+			{
+				**enlace("dte_distrito", "Distrito", "Distrito MH"),
+				"link_filters": vigentes("Distrito MH", ["Distrito MH", "codigo", "!=", "00"]),
+				"insert_after": "address_line2",
+				"depends_on": sv,
+				"mandatory_depends_on": f"{sv} && doc.__islocal",
+				"allow_in_quick_entry": 1,
+				"placeholder": "Ej.: Apaneca",
+				"description": "",
+			},
+			# Salen del distrito, en el lugar de «County» y «State/Province».
+			*(
 				{
-					**enlace("dte_municipio", "Municipio", "Municipio MH"),
-					"depends_on": sv,
-					"description": "Uno de los 44 municipios vigentes desde 2024, por ejemplo San Salvador Centro.",
-				},
-				{
-					**enlace("dte_distrito", "Distrito", "Distrito MH"),
-					"depends_on": sv,
-					"description": "El nombre de tu ciudad o pueblo, que antes era el municipio. Por ejemplo, Apaneca.",
-				},
-			],
-		),
+					**enlace(campo, etiqueta, f"{etiqueta} MH"),
+					"insert_after": despues_de,
+					"depends_on": f"{sv} && doc.{campo}",
+					"read_only": 1,
+					"description": "",
+				}
+				for campo, etiqueta, despues_de in (
+					("dte_municipio", "Municipio", "county"),
+					("dte_departamento", "Departamento", "state"),
+				)
+			),
+		],
 		"Item Tax Template": cadena(
 			"Item Tax Template",
 			[
