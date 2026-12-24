@@ -12,7 +12,7 @@ from erpnext_dte_sv.reglas import conciliacion as reglas
 from erpnext_dte_sv.reglas import montos
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta
-from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, dte
+from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, dte, invalidacion
 
 SI, ENERO = "Sales Invoice", ("2027-01-01", "2027-01-31")
 
@@ -74,6 +74,9 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 		recibidos.recibir_pdf(exterior.name, "factura.pdf", PDF)
 		recibidos.recibir(EMPRESA, "compra.json", json.dumps(dte()).encode(), del_pais.name)
 		self.assertEqual(self.faltan(), {})
+		# Un DTE invalidado ya no respalda la compra.
+		recibidos.recibir(EMPRESA, "evento.json", json.dumps(invalidacion()).encode())
+		self.assertEqual(self.faltan(), {del_pais.name: reglas.SIN_DOCUMENTO})
 
 	def test_lo_comprado_antes_de_activar_el_emisor_no_falta(self):
 		self.comprada()
@@ -108,6 +111,13 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 		self.assertEqual(self.ventas_sin_cle(venta), {})
 		frappe.db.set_value("Documento Recibido", cle, "estado", "Invalidado")
 		self.assertEqual(self.consignacion(), [(montos.SIN_CLE, 1, 226)])
+
+	def test_un_cle_sin_sello_no_cuenta(self):
+		venta = self.liquidada()
+		cle = self.cle()
+		frappe.db.set_value("Documento Recibido", cle, "estado", "Sin sello")
+		self.assertEqual(self.consignacion(), [(montos.SIN_CLE, 1, 226)])
+		self.assertEqual(self.ventas_sin_cle(venta), {venta: reglas.SIN_CLE})
 
 	def test_un_cle_de_dos_facturas_cuenta_una_vez(self):
 		self.liquidada()

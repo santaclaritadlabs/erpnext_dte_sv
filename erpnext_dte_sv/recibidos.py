@@ -560,13 +560,13 @@ def para_el_registro(d):
 
 
 def cle_de_las_ventas():
-	"""La consulta de los comprobantes de liquidación vigentes y sus facturas de venta: (r, enlace, consulta sin columnas)."""
+	"""La consulta de los comprobantes de liquidación con sello y sus facturas de venta: (r, enlace, consulta sin columnas)."""
 	r, enlace = frappe.qb.DocType(DT), frappe.qb.DocType(ENLACE)
 	consulta = (
 		frappe.qb.from_(r)
 		.join(enlace)
 		.on((enlace.parent == r.name) & (enlace.parenttype == DT) & (enlace.documento_tipo == VENTA))
-		.where((r.tipo_dte == LIQUIDACION) & (r.estado != reglas.INVALIDADO))
+		.where((r.tipo_dte == LIQUIDACION) & (r.estado == reglas.CON_SELLO))
 	)
 	return r, enlace, consulta
 

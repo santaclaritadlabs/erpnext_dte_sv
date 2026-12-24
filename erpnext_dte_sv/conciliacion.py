@@ -237,19 +237,20 @@ def _compras_sin_documento(nombres):
 			"name": ["in", nombres],
 			"docstatus": 1,
 			"is_opening": "No",
-			"dte_documento_recibido": ["is", "not set"],
 		},
 		fields=[
 			"name",
 			"dte_tipo_dte",
 			"supplier.dte_sujeto_excluido as excluido",
 			"supplier.dte_domiciliado as domiciliado",
+			"dte_documento_recibido.estado as recibido",
 		],
 	)
 	return {
 		c.name: reglas.que_recibido_falta(domiciliado=c.domiciliado)
 		for c in compras
-		if not reglas_recibidos.la_emite_la_empresa(c.excluido, c.domiciliado, c.dte_tipo_dte)
+		if c.recibido in (None, reglas_recibidos.INVALIDADO)
+		and not reglas_recibidos.la_emite_la_empresa(c.excluido, c.domiciliado, c.dte_tipo_dte)
 	}
 
 
