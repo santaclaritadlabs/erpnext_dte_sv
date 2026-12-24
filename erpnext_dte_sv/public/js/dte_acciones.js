@@ -56,6 +56,7 @@ const DTE_EN_EL_DOCUMENTO = ["imprimir", "reenviar", "emitir_ahora", "consultar"
 
 erpnext_dte_sv.botones_del_documento = async function (frm) {
 	if (frm.doc.docstatus === 0 || !frm.doc.dte) return;
+	frappe.realtime.doc_subscribe(frm.doctype, frm.docname); // el formulario de Frappe no lo hace si se abren dos en un segundo
 	const todos = await frappe.xcall("erpnext_dte_sv.entrega.del_documento", { doctype: frm.doc.doctype, name: frm.doc.name });
 	const varios = todos.length > 1;
 	if (frm.fields_dict.dte_lista) {
@@ -102,6 +103,19 @@ function dte_tabla(todos) {
 function dte_tabla_html(columnas, filas) {
 	return `<div class="table-responsive"><table class="table table-bordered"><thead><tr>${columnas
 		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table></div>`;
+}
+
+// El servidor avisa cada cambio de un DTE; varios seguidos recargan una sola vez. El archivo se carga con varios formularios.
+if (!erpnext_dte_sv.dte_registrado) {
+	erpnext_dte_sv.dte_registrado = true;
+	const recargar = frappe.utils.debounce((doctype, docname) => {
+		// En el punto de venta la venta también es cur_frm, y lo que alguien escribe sin guardar no se pierde.
+		const abierto = frappe.get_route()[0] === "Form" && cur_frm?.doctype === doctype && cur_frm.docname === docname;
+		if (abierto && !cur_frm.is_dirty()) cur_frm.reload_doc();
+	}, 500);
+	frappe.realtime.on("dte_actualizado", ({ doctype, docname }) => {
+		if (cur_frm?.doctype === doctype && cur_frm.docname === docname) recargar(doctype, docname);
+	});
 }
 
 // El mismo botón en el Emisor DTE y en la Contingencia DTE.

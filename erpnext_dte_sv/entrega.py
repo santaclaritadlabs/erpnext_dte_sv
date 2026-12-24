@@ -182,16 +182,27 @@ class SinCuentaDeCorreo(Exception):
 	"""El correo nunca saldría."""
 
 
+def _cuenta_de_la_empresa(empresa):
+	return frappe.db.get_value("Email Account", {"company": empresa, "enable_outgoing": 1}, "email_id")
+
+
+def tiene_cuenta_de_correo(empresa):
+	"""Si hay desde dónde enviar: una cuenta de salida de la empresa o la predeterminada del sitio."""
+	return bool(
+		_cuenta_de_la_empresa(empresa)
+		or frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1})
+	)
+
+
 def encolar_correo(empresa, correo, referencia, **mensaje):
 	"""Pone en la cola un correo de la empresa sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola."""
-	cuenta = frappe.db.get_value("Email Account", {"company": empresa, "enable_outgoing": 1}, "email_id")
-	if not cuenta and not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
+	if not tiene_cuenta_de_correo(empresa):
 		raise SinCuentaDeCorreo(
 			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión"
 		)
 	cola = frappe.sendmail(
 		recipients=[correo],
-		sender=cuenta or None,
+		sender=_cuenta_de_la_empresa(empresa) or None,
 		reference_doctype=referencia[0],
 		reference_name=referencia[1],
 		add_unsubscribe_link=0,

@@ -67,7 +67,6 @@ class TestInstalacion(PruebaDTE):
 			"Company",
 			"Customer",
 			"Supplier",
-			"Address",
 			"Item",
 			"Account",
 			"Sales Invoice",

@@ -203,7 +203,7 @@ class TestEventos(CasoDeRecibidos):
 
 class TestDesdeLaCompra(CasoDeRecibidos):
 	def test_llena_lo_vacio_del_borrador_y_enlaza(self):
-		inv = self.compra_de()
+		inv = self.compra_de(bill_no=None)
 		self.assertEqual(recibidos.de_la_compra(inv.name)["botones"], ("dte", "papel"))
 		d = self.guardado(dte(), compra=inv.name)
 		inv.reload()
@@ -330,7 +330,7 @@ class TestSinDte(CasoDeRecibidos):
 		self.assertEqual(self.adjuntar(inv)["situacion"], "rechazado")
 
 	def test_los_datos_siguen_al_borrador_y_quedan_al_validar(self):
-		inv = self.compra_de(self.lumen)
+		inv = self.compra_de(self.lumen, bill_no=None)
 		nombre = self.adjuntar(inv)["documento"]
 		self.assertEqual(
 			frappe.db.get_value(DT, nombre, ["numero", "fecha_emision"]),
