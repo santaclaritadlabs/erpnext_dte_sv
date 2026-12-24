@@ -16,9 +16,9 @@
 		<button type="button" class="btn btn-xs btn-default" data-copiar="${sha256}" aria-label="Copiar SHA-256">${frappe.utils.icon("copy", "xs")}</button>`;
 
 	const CELDAS = {
-		archivo: (f) => `<div class="text-truncate" style="max-width: 10rem" title="${e(f.archivo)}">${e(f.archivo.split("/").pop())}</div>`,
+		archivo: (f) => `<div class="text-truncate" style="max-width: 10rem" title="${e(f.archivo)}">${e(f.archivo.split("/").pop()) || "—"}</div>`,
 		numero_control: (f) => `<a href="${frappe.utils.get_form_link("DTE", f.codigo)}">${e(f.numero_control || "Sin número")}</a>`,
-		sha256: (f) => `<span class="text-nowrap">${huella(f.sha256)}</span>`,
+		sha256: (f) => (f.sha256 ? `<span class="text-nowrap">${huella(f.sha256)}</span>` : "—"),
 	};
 
 	const tabla = (encabezados, filas) => `<div class="table-responsive"><table class="table table-bordered mt-0 mb-3">

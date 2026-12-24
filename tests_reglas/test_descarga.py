@@ -105,6 +105,11 @@ def test_el_indice_se_escribe_y_se_lee():
 	assert rd.documentos(contenido) == [filas[0], {**filas[2], "persona": "'=HYPERLINK(1)"}]
 
 
+def test_archivo_principal():
+	assert rd.archivo_principal("A1", evento_de_contingencia=False) == "A1.json"
+	assert rd.archivo_principal("A1", evento_de_contingencia=True) == "A1.jws"
+
+
 def test_buscar():
 	filas = [fila(persona="Hotel Miralvalle"), fila("B", CCF, persona="Tienda El Roble")]
 	assert rd.buscar(filas, None, None) == rd.buscar(filas, "  ", "") == filas

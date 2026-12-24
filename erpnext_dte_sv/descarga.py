@@ -15,7 +15,7 @@ from frappe.utils import add_to_date, get_first_day, get_last_day, getdate, now_
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.response import send_private_file
 
-from erpnext_dte_sv import archivos, bitacora, conservacion, datos, panel
+from erpnext_dte_sv import archivos, bitacora, conservacion, datos, panel, registro
 from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.reglas import archivo as reglas_archivo
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
@@ -35,6 +35,7 @@ DEL_DTE = (
 	"receptor",
 	"total_pagar",
 	"estado",
+	"sello",
 )
 
 
@@ -83,7 +84,7 @@ def probar_respaldo(empresa, mes):
 
 
 def _meses_completos(empresa, desde, hasta, ambiente=None):
-	return Periodo(
+	p = Periodo(
 		{
 			"empresa": empresa,
 			"desde": get_first_day(desde),
@@ -91,6 +92,9 @@ def _meses_completos(empresa, desde, hasta, ambiente=None):
 			"ambiente": ambiente,
 		}
 	)
+	if not frappe.db.exists(archivos.DT, _meses_del_registro(p)):
+		frappe.throw("Ese período no tiene DTE.")
+	return p
 
 
 def _crear(clase, p, metodo):
@@ -239,10 +243,13 @@ def _archivos_de(nombres):
 
 
 def _llenar(ruta, dtes, filas, diferencias):
-	"""Escribe un ZIP con los archivos de esos DTE que coinciden con la bitácora y agrega sus líneas a filas; los demás, a diferencias."""
+	"""Escribe un ZIP con los archivos de esos DTE que coinciden con la bitácora y agrega sus líneas a filas; los demás, a diferencias.
+	Un DTE del que no va ningún archivo lleva también su línea, para que el índice los tenga todos."""
 	guardados = _archivos_de([d.name for d in dtes])
 	with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
 		for d in dtes:
+			diferencias.extend(_el_que_falta(d, guardados[d.name]))
+			antes = len(filas)
 			for nombre in reglas.en_orden(d.name, guardados[d.name]):
 				f = guardados[d.name][nombre]
 				contenido = _en_el_servidor(f.archivo)
@@ -252,6 +259,16 @@ def _llenar(ruta, dtes, filas, diferencias):
 				destino = reglas.ruta(d.fecha_emision, nombre)
 				z.writestr(destino, contenido)
 				filas.append(_linea(d, destino, archivos.sha256(contenido)))
+			if len(filas) == antes:
+				filas.append(_linea(d, "", ""))
+
+
+def _el_que_falta(d, guardados):
+	"""La diferencia de un DTE con sello que perdió el registro de su archivo, o nada."""
+	falta = reglas.archivo_principal(d.name, evento_de_contingencia=d.clase == registro.EVENTO)
+	if not d.sello or falta in guardados:
+		return []
+	return [{"documento": d.name, "archivo": falta, "motivo": reglas.FALTA}]
 
 
 def _en_el_servidor(url):
@@ -370,16 +387,18 @@ def probar(nombre):
 			return
 		s3, bucket = conservacion.cliente(d.empresa)
 		nit, diferencias, cuantos = datos.nit(d.empresa), [], 0
-		registros = [
-			n
-			for dt in archivos.CON_ARCHIVOS
-			for n in frappe.get_all(dt, filters=_meses_del_registro(d), pluck="name", order_by="name")
-		]
-		for registro, guardados in _archivos_de(registros).items():
+		dtes = _dtes(d)
+		constancias = frappe.get_all(
+			archivos.CONSTANCIA, filters=_meses_del_registro(d), pluck="name", order_by="name"
+		)
+		por_registro = _archivos_de([*(x.name for x in dtes), *constancias])
+		for dte in dtes:
+			diferencias.extend(_el_que_falta(dte, por_registro.get(dte.name, {})))
+		for nombre_, guardados in por_registro.items():
 			for archivo, f in guardados.items():
-				clave = f.clave or conservacion.clave_de(nit, registro, archivo)
+				clave = f.clave or conservacion.clave_de(nit, nombre_, archivo)
 				if motivo := _que_tiene(f, conservacion.leer_copia(s3, bucket, clave)):
-					diferencias.append({"documento": registro, "archivo": archivo, "motivo": motivo})
+					diferencias.append({"documento": nombre_, "archivo": archivo, "motivo": motivo})
 				cuantos += 1
 		d.cantidad = cuantos
 		_terminar(d, bitacora_reglas.PRUEBA_DEL_RESPALDO, diferencias)

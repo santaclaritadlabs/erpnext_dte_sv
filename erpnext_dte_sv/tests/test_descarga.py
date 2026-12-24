@@ -139,6 +139,30 @@ class TestDescarga(CasoDeDescarga):
 		self.assertIn(self.administrador, textos)
 		self.assertIn("1 archivo no está en el servidor y 1 no coincide", textos[self.administrador])
 
+	def test_un_dte_sin_archivos_tambien_esta_en_el_indice(self):
+		"""Uno por emitir todavía no los tiene; a uno con sello que los perdió le faltan."""
+		completo, sin_filas = self.emitida(), self.emitida()
+		with mh():
+			por_emitir = self.validada().dte
+		frappe.db.delete("DTE Archivo", {"parent": sin_filas})
+		d = self.pedir()
+		self.assertEqual((d.estado, d.cantidad, d.diferencias), ("Con diferencias", 3, 1))
+		self.assertEqual([(r.tipo, r.emitidos) for r in d.resumen], [("01 · Factura electrónica", 3)])
+		(falta,) = d.lista_de_diferencias
+		self.assertEqual(
+			(falta.documento, falta.archivo, falta.motivo), (sin_filas, f"{sin_filas}.json", "No está")
+		)
+		with como(self.administrador):
+			filas = {f["codigo"]: f for f in descarga.detalle(d.name)["filas"]}
+		self.assertEqual({c for c, f in filas.items() if not f["archivo"]}, {sin_filas, por_emitir})
+		self.assertTrue(filas[completo]["sha256"])
+
+	def test_un_periodo_sin_dte_no_se_pide(self):
+		self.emitida()
+		with como(self.administrador), self.assertRaises(frappe.ValidationError) as cm:
+			descarga.pedir(EMPRESA, "2026-02-01", "2026-02-01")
+		self.assertIn("Ese período no tiene DTE", str(cm.exception))
+
 	def test_ni_el_zip_ni_el_indice_cambiados_se_entregan(self):
 		self.emitida()
 		d = self.pedir()
@@ -283,7 +307,10 @@ class TestPruebaDelRespaldo(CasoDeDescarga):
 
 	def test_sin_copia_externa_no_se_ofrece_ni_se_acepta(self):
 		self.assertEqual((self._fila().situacion, self._fila().accion), ("Sin copia externa", None))
-		self.assertRaises(frappe.ValidationError, descarga.probar_respaldo, EMPRESA, self.mes)
+		self.emitida()
+		with self.assertRaises(frappe.ValidationError) as cm:
+			descarga.probar_respaldo(EMPRESA, self.mes)
+		self.assertIn("no tiene copia externa", str(cm.exception))
 
 	def test_lee_el_mes_completo_sin_diferencias(self):
 		with s3():
@@ -314,6 +341,15 @@ class TestPruebaDelRespaldo(CasoDeDescarga):
 			{(x.archivo, x.motivo) for x in d.lista_de_diferencias},
 			{(f"{dte}.json", "No coincide con la bitácora"), (f"{dte}.jws", "No está")},
 		)
+
+	def test_un_dte_con_sello_que_perdio_sus_archivos_es_una_diferencia(self):
+		with s3():
+			dte = self.emitida()
+			conservacion.copiar(dte)
+			frappe.db.delete("DTE Archivo", {"parent": dte})
+			d = self.probar()
+		self.assertEqual((d.estado, d.diferencias), ("Con diferencias", 1))
+		self.assertEqual(d.lista_de_diferencias[0].archivo, f"{dte}.json")
 
 	def test_si_la_copia_no_responde_queda_interrumpida_y_dice_por_que(self):
 		with s3() as cliente:

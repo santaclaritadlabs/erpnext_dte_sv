@@ -83,6 +83,11 @@ def en_orden(codigo, archivos):
 	return sorted(archivos, key=lambda a: (preferidos.index(a) if a in preferidos else len(preferidos), a))
 
 
+def archivo_principal(codigo, *, evento_de_contingencia):
+	"""El que tiene todo documento con sello: su Archivo DTE o, en un Evento de Contingencia, el documento firmado."""
+	return f"{codigo}.jws" if evento_de_contingencia else f"{codigo}.json"
+
+
 def celda(valor):
 	"""El texto de una celda del CSV. Uno que Excel tomaría por fórmula lleva delante un apóstrofo."""
 	texto = "" if valor is None else str(valor)
