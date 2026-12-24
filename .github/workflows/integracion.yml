@@ -17,6 +17,11 @@ jobs:
   integracion:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Cada parte corre la mitad de los módulos de prueba en su propio sitio; Frappe los reparte por tamaño.
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ["1/2", "2/2"]
     services:
       redis-cache:
         image: redis:alpine
@@ -63,4 +68,4 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
-          bench --site test_site run-tests --app erpnext_dte_sv
+          bench --site test_site run-tests --app erpnext_dte_sv --shard ${{ matrix.parte }}
