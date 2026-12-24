@@ -9,7 +9,7 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.utils import add_days, now_datetime
 from pypdf import PdfReader, PdfWriter
 
-from erpnext_dte_sv import archivos, bitacora, representacion
+from erpnext_dte_sv import archivos, bitacora, entrega, representacion
 from erpnext_dte_sv import constancia_renta as cr
 from erpnext_dte_sv.reglas import constancia_renta as t
 from erpnext_dte_sv.reglas.bitacora import CONSTANCIA_DE_RENTA
@@ -166,7 +166,14 @@ class TestConstancia(PruebaConstancia):
 		c = self.emitida(self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit())
 		self.assertEqual(c.estado, t.POR_ENTREGAR)
 		cr.imprimir(c.name)
-		self.assertEqual(c.reload().estado, t.IMPRESA)
+		c.reload()
+		self.assertEqual((c.estado, c.fecha_entrega), (t.POR_ENTREGAR, None))  # abrir el PDF no la entrega
+		cr.marcar_entregada(c.name)
+		c.reload()
+		self.assertEqual(c.estado, t.ENTREGADA)
+		self.assertTrue(c.fecha_entrega)
+		with self.assertRaisesRegex(frappe.ValidationError, "no admite esta acción"):
+			cr.marcar_entregada(c.name)
 		cr.reenviar(c.name, "juan@example.com")
 		self.assertEqual((c.reload().estado, c.correo), (t.ENVIANDO, "juan@example.com"))
 		frappe.db.set_value("Email Queue", c.correo_cola, {"status": "Error", "error": "x\nBuzón lleno"})
@@ -181,8 +188,31 @@ class TestConstancia(PruebaConstancia):
 		):
 			cr.emitir(c.name)
 		self.assertEqual((c.reload().estado, c.error_de_entrega), (t.POR_GENERAR, "sin Chrome"))
-		cr.emitir(c.name)
+		self.assertEqual(cr.de_la_constancia(c.name)["acciones"], ["generar"])
+		with patch.object(cr, "_encolar") as encolar:
+			cr.generar(c.name)
+		encolar.assert_called_once_with(c.name)
+		resumen = cr.de_la_constancia(c.name)
+		self.assertEqual((resumen["acciones"], resumen["color"]), ([], "blue"))
+		with patch.object(frappe, "publish_realtime") as avisar:
+			cr.emitir(c.name)
 		self.assertEqual(c.reload().estado, t.FALTA_FIRMA)
+		# La compra y la constancia abiertas se enteran sin recargar la página.
+		avisados = {a.kwargs["doctype"] for a in avisar.call_args_list if a.args[0] == "dte_constancia"}
+		self.assertEqual(avisados, {"Purchase Invoice", c.doctype})
+
+	def test_sin_cuenta_de_correo_dice_la_causa(self):
+		self.firmar()
+		c = self.emitida(self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit())
+		self.assertEqual(cr.de_la_constancia(c.name)["rotulo_del_envio"], "Enviar por correo")
+		with patch.object(entrega, "tiene_cuenta_de_correo", return_value=False):
+			self.assertFalse(cr.reenviar(c.name, "juan@example.com"))
+			resumen = cr.de_la_constancia(c.name)
+		self.assertIn("Agregar la cuenta", resumen["linea"])
+		self.assertEqual((resumen["estado"], resumen["color"]), (t.ERROR_AL_ENVIAR, "red"))
+		self.assertEqual(resumen["rotulo_del_envio"], "Enviar por correo")
+		self.assertTrue(cr.reenviar(c.name, "juan@example.com"))
+		self.assertEqual(cr.de_la_constancia(c.name)["rotulo_del_envio"], "Reenviar por correo")
 
 	def test_archivo_alterado_no_se_entrega(self):
 		c = self.emitida(self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit())
@@ -312,6 +342,16 @@ class TestReemplazo(PruebaConstancia):
 		cr.emitir(c.name)
 		self.assertEqual((c.reload().estado, len(c.archivos)), (t.ANULADA, 0))
 
+	def test_al_anular_la_entregada_en_papel_se_pide_avisar(self):
+		self.firmar()
+		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit()
+		c = self.emitida(pi)
+		self.assertFalse(c.correo)
+		cr.marcar_entregada(c.name)
+		self.assertIn("DTE-RENTA-20", self.avisos_de(pi.reload().cancel))
+		otra = self.compra(self.proveedor("Ana"), ("Reparación", 1, 100)).insert().submit()
+		self.assertNotIn("DTE-RENTA-20", self.avisos_de(otra.reload().cancel))  # no la había recibido
+
 	def test_anticipo(self):
 		juan = self.proveedor()
 		pago = self.pago(juan, 100, dte_tipo_renta="Servicios").insert().submit()
@@ -339,7 +379,8 @@ class TestReemplazo(PruebaConstancia):
 class TestEsperaDelSello(PruebaConstancia):
 	def setUp(self):
 		super().setUp()
-		self.pi = self.compra(self.proveedor(), ("Reparación", 2, 100)).insert().submit()
+		excluido = self.proveedor(dte_sujeto_excluido=1)
+		self.pi = self.compra(excluido, ("Reparación", 2, 100), bill_no=None).insert().submit()
 		self.c = self.constancia(self.pi)
 		self.c.db_set("estado", t.ESPERA_SELLO)
 

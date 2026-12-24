@@ -123,6 +123,7 @@ def direccion_del_proveedor(proveedor, pais, **kw):
 			"address_line1": "Calle 1",
 			"city": "San Miguel",
 			"country": pais,
+			"dte_distrito": "01-14-02" if pais == "El Salvador" else None,
 			"links": [{"link_doctype": "Supplier", "link_name": proveedor.name}],
 			**kw,
 		}
@@ -394,6 +395,7 @@ class PruebaCompraConRenta(PruebaRenta):
 				"set_posting_time": 1,
 				"due_date": add_days(hoy, 30),
 				"disable_rounded_total": 1,
+				"bill_no": "15",
 				"items": [{**fijos, **fila} for fila in filas],
 				**kw,
 			}

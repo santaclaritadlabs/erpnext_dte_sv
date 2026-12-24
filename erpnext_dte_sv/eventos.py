@@ -23,7 +23,7 @@ from erpnext_dte_sv import (
 	retencion,
 	traslados,
 )
-from erpnext_dte_sv.reglas import asociados, cre, factura, fex, formatos, nre, tercero
+from erpnext_dte_sv.reglas import asociados, clientes, cre, factura, fex, formatos, nre, tercero
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
@@ -77,7 +77,13 @@ def al_renombrar_empresa(doc, method=None, anterior=None, nuevo=None, fusionar=F
 
 
 def validar_direccion(doc, method=None):
-	"""Al elegir el distrito se completan municipio y departamento; una combinación incorrecta se rechaza."""
+	"""Al elegir el distrito se completan municipio y departamento; una combinación incorrecta se rechaza. En otro país no hay
+	ninguno de los tres."""
+	if not clientes.esta_en_el_salvador(doc.country):
+		antes = doc.get_doc_before_save()
+		if doc.get("dte_departamento") and antes and doc.state == antes.state:
+			doc.state = None  # el del departamento que se quita
+		doc.update({"dte_distrito": None, "dte_municipio": None, "dte_departamento": None})
 	if doc.get("dte_distrito"):
 		distrito = frappe.get_cached_doc("Distrito MH", doc.dte_distrito)
 		doc.dte_municipio = doc.dte_municipio or distrito.padre
@@ -95,6 +101,9 @@ def validar_direccion(doc, method=None):
 		datos.error(
 			conf.error_municipio_de_otro_departamento(municipio.nombre, municipio.padre, doc.dte_departamento)
 		)
+	if doc.get("dte_distrito") and doc.has_value_changed("dte_distrito"):
+		# El formulario muestra «Departamento» en lugar de «State/Province», que ERPNext imprime.
+		doc.state = frappe.db.get_value("Departamento MH", doc.dte_departamento, "nombre")
 	for cliente in _mandantes_de_la_direccion(doc):
 		datos.error(tercero.error_fuera_del_pais(escape_html(cliente), doc.country, es_mandante=True))
 
@@ -236,6 +245,7 @@ def valores_propuestos(
 	siempre = {
 		"retiene": retiene,
 		"pide_documento": pide_documento,
+		"pide_numero": datos.es_compra(doc) and retencion.pide_numero(doc),
 		"en_consignacion": consignacion.almacenes(doc),
 		"renta": datos.es_compra(doc) and _renta_del_proveedor(doc),
 	}
@@ -615,6 +625,7 @@ def antes_de_validar_documento(doc, method=None):
 		datos.error(factura.SALDO_SIN_ROL)
 	_revisar_saldo_inicial(doc)
 	if datos.es_compra(doc):
+		_revisar_numero(doc)
 		renta_compra.revisar_datos(doc)
 	if not datos.sujeta(doc):
 		return
@@ -628,6 +639,12 @@ def antes_de_validar_documento(doc, method=None):
 		return
 	datos.error(factura.error_falta_campo(doc.as_dict()))
 	emision_validar.antes_de_validar(doc)
+
+
+def _revisar_numero(compra):
+	"""DTE-COMPRA-01. Con el comprobante de retención lo pide DTE-CRE-01, junto con los demás datos del documento."""
+	if compra.dte_tipo_dte != conf.RETENCION and retencion.pide_numero(compra):
+		datos.error(cre.error_sin_numero(compra.bill_no, frappe._(compra.meta.get_label("bill_no"))))
 
 
 def _detener_transferencia(doc, texto):
