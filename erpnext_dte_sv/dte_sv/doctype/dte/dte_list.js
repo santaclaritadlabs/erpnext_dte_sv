@@ -2,7 +2,8 @@
 (() => {
 	const COLUMNAS = ["fecha_emision", "numero_control", "tipo_dte", "receptor", "total_pagar", "estado", "descargables"];
 	const COLUMNAS_EN_CELULAR = ["receptor", "total_pagar", "estado", "numero_control"];
-	const ANCHOS = { fecha_emision: 100, numero_control: 325, tipo_dte: 115, receptor: 160, total_pagar: 100, estado: 125, descargables: 100 };
+	const ANCHOS = { fecha_emision: 115, numero_control: 325, tipo_dte: 105, receptor: 125, total_pagar: 110, estado: 125, descargables: 100 };
+	const ANCHOS_EN_CELULAR = { ...ANCHOS, receptor: 100, total_pagar: 95 };
 
 	const seguro = frappe.utils.escape_html;
 	const color = (estado) =>
@@ -24,7 +25,7 @@
 		if (["name", "docstatus"].includes(campo[0])) return;
 		const c = construir(campo);
 		if (!c || campo[1] !== "DTE") return c;
-		c.width = c.width || ANCHOS[campo[0]];
+		c.width = c.width || (frappe.is_mobile() ? ANCHOS_EN_CELULAR : ANCHOS)[campo[0]];
 		const celda = CELDAS[campo[0]];
 		if (celda) {
 			const original = c.format;
