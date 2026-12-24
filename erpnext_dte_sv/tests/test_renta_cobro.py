@@ -219,7 +219,9 @@ class TestRentaDeClientes(PruebaCompraConRenta):
 	def test_recordatorio_una_vez_al_mes(self):
 		self.cobro(self.licencia(), 1080, (1000, 50)).insert().submit()
 		avisos = {"subject": ["like", "[DTE-RENTA-11]%"], "document_name": EMPRESA}
-		quien = patch.object(datos, "contadores", lambda: ["test@example.com"])
+		quien = patch.multiple(
+			datos, contadores=lambda: ["test@example.com"], administradores=lambda: ["test@example.com"]
+		)
 
 		def correr(dia):
 			with quien, patch.object(bitacora, "ahora_sv", lambda: datetime.datetime(2027, 2, dia, 8)):
