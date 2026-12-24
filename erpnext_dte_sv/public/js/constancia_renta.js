@@ -30,10 +30,11 @@ erpnext_dte_sv.botones_de_la_constancia = function (frm, c, grupo) {
 
 erpnext_dte_sv.constancia_del_documento = async function (frm) {
 	if (frm.doc.docstatus === 0 || !frm.doc.tax_withholding_group) return;
-	const c = await frappe.xcall("erpnext_dte_sv.constancia_renta.del_documento", { doctype: frm.doctype, name: frm.docname });
-	if (!c) return;
+	const documento = frm.docname;
+	const c = await frappe.xcall("erpnext_dte_sv.constancia_renta.del_documento", { doctype: frm.doctype, name: documento });
+	if (!c || frm.docname !== documento) return;
 	const colores = { "Enviada": "green", "Impresa": "green", "Anulada": "red", "Error al enviar": "red" };
-	frm.dashboard.add_indicator(__("Constancia {0}: {1}", [c.nombre, c.estado.toLowerCase()]), colores[c.estado] || "orange");
+	frm.set_intro(__("Constancia {0}: {1}", [c.nombre, c.estado.toLowerCase()]), colores[c.estado] || "orange");
 	erpnext_dte_sv.botones_de_la_constancia(frm, c, __("Constancia de renta"));
 };
 
