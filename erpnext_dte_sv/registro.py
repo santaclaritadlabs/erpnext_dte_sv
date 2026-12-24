@@ -41,6 +41,8 @@ CAMPOS_FACTURA = {
 	"situacion": "dte_situacion",
 	"numero_control": "dte_numero_control",
 }
+# Lo que cambia los botones o lo que se lee de un DTE en un formulario.
+A_LA_VISTA = {"estado", "situacion", "motivo_espera", "etapa_contingencia", "estado_entrega"}
 
 
 def escribir(nombre, **valores):
@@ -54,6 +56,21 @@ def escribir(nombre, **valores):
 		_reflejar(nombre, valores)
 	if "estado" in valores and (original := frappe.db.get_value(DT, nombre, "documento_original")):
 		guardar_valor_ajustado(original)
+	if A_LA_VISTA & valores.keys():
+		_avisar_a_los_formularios(nombre)
+
+
+def _avisar_a_los_formularios(nombre):
+	"""El sello, el PDF y el correo llegan después de validar: quien tiene abierto el documento o el DTE los ve sin recargar."""
+	documento = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"])
+	for doctype, docname in (documento, (DT, nombre)):
+		frappe.publish_realtime(
+			"dte_actualizado",
+			{"doctype": doctype, "docname": docname},
+			doctype=doctype,
+			docname=docname,
+			after_commit=True,
+		)
 
 
 def _reflejar(nombre, valores):
