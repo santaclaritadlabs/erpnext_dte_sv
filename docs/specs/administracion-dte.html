@@ -96,7 +96,7 @@ flowchart TB
 <li><strong>Ninguna pantalla necesita una explicación.</strong> Si una parte pide un párrafo para entenderse, se rediseña con un patrón que la persona ya conoce. Un problema se dice en una línea y el botón de al lado nombra la acción: «DTE rechazado: número de documento no válido» y «Corregir cliente» (D7).</li>
 <li><strong>Empresa.</strong> Cada pantalla es de una empresa. Si solo hay un Emisor DTE, ya viene elegido. Los permisos de usuario de ERPNext se respetan: quien solo tiene acceso a la empresa A no ve la B.</li>
 <li><strong>Período.</strong> Un mes (por omisión, el actual) o un rango de fechas de 12 meses como máximo (DTE-PANEL-02).</li>
-<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. En los reportes, el filtro solo se muestra si la empresa tiene DTE en los dos ambientes. Los montos y las cantidades de Pruebas y de Producción nunca se suman, y un reporte nunca mezcla sus filas. En las dos listas de Frappe la persona puede quitar el filtro; si lo quita, aparece la columna «Ambiente», que dice el de cada fila. Con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
+<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. En los reportes, el filtro solo se muestra si el emisor ya está en Producción; antes, todos sus DTE son de Pruebas. Los montos y las cantidades de Pruebas y de Producción nunca se suman, y un reporte nunca mezcla sus filas. En las dos listas de Frappe la persona puede quitar el filtro; si lo quita, aparece la columna «Ambiente», que dice el de cada fila. Con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
 <li><strong>Filtros que ofrecen solo lo que existe.</strong> «Tipo de DTE» muestra los tipos que la empresa emite o emitió; «Establecimiento» aparece solo si hay más de uno. Los códigos del MH se muestran con su nombre: «03 · Comprobante de crédito fiscal».</li>
 <li><strong>Hora de El Salvador</strong> en todas las fechas.</li>
 <li><strong>Colores de ERPNext.</strong> La sección no tiene colores propios (ver <a href="#colores">Colores</a>).</li>
@@ -205,7 +205,7 @@ flowchart TB
 <tbody>
 <tr><td class="c">Ventas a contribuyentes</td><td>Comprobante de crédito fiscal, nota de débito.</td><td>Nota de crédito.</td></tr>
 <tr><td class="c">Ventas a consumidor final</td><td>Factura.</td><td>Evento de Retorno de una factura.</td></tr>
-<tr><td class="c">Exportaciones</td><td>Factura de exportación.</td><td>Evento de Retorno de una exportación.</td></tr>
+<tr><td class="c">Exportaciones</td><td>Factura de exportación.</td><td>Evento de Retorno de una exportación, con su seguro y su flete, como en su DTE (Normativa, Evento de Retorno, campos 96 a 98).</td></tr>
 <tr><td class="c">Compras a sujetos excluidos</td><td>Factura de sujeto excluido.</td><td>Evento de Retorno de una factura de sujeto excluido.</td></tr>
 <tr><td class="c">Retenciones hechas a proveedores</td><td>Comprobante de retención.</td><td>Nota de crédito de un comprobante de retención.</td></tr>
 <tr><td class="c">Ventas por cuenta de terceros</td><td colspan="2">Los DTE con mandante, aparte y con el mismo signo que tendrían en su grupo: no son ventas propias. También los comprobantes de liquidación.</td></tr>
@@ -440,7 +440,7 @@ flowchart TB
 <tbody>
 <tr><td>La vista «Reporte» recuerda las columnas de cada persona y puede mostrar los enlaces JSON y PDF.</td><td>Se cumple. Los enlaces necesitan un campo guardado (ver «Listas»).</td></tr>
 <tr><td>Una tabla puede empezar con menos columnas en el celular, sin cambiar las de la computadora.</td><td>Se cumple. Lo que se elige en el celular no se guarda, para no cambiar lo de la computadora.</td></tr>
-<tr><td>Una columna oculta de un Script Report sale al exportar.</td><td>El código de Frappe trae la opción «Include hidden columns» al exportar. Se prueba con el segundo PR, el primero que la usa. Si no sirve, el reporte agrega el filtro «Detalle del valor sin IVA», que las muestra.</td></tr>
+<tr><td>Una columna oculta de un Script Report sale al exportar.</td><td>Se cumple. El reporte activa la opción de Frappe para incluir columnas ocultas, y la persona la marca al exportar.</td></tr>
 <tr><td>La barra lateral de la app se instala y se actualiza con «bench migrate».</td><td>Se cumple, y quita la que Frappe arma sola.</td></tr>
 <tr><td>La vista «Reporte» admite el botón «Columnas», que abre el selector de Frappe («Pick Columns») y agrega «Restablecer».</td><td>Se cumple.</td></tr>
 <tr><td>El permiso de usuario por empresa filtra un Script Report y una página.</td><td>No se cumple solo: cada consulta del servidor aplica el permiso de forma explícita.</td></tr>

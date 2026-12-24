@@ -34,6 +34,17 @@
   "establecimiento",
   "punto_de_venta",
   "validado_por",
+  "seccion_montos",
+  "monto_gravado",
+  "monto_exento",
+  "monto_no_sujeto",
+  "monto_exportacion",
+  "monto_otro",
+  "columna_montos",
+  "monto_iva",
+  "monto_iva_percibido",
+  "monto_iva_retenido",
+  "monto_renta_retenida",
   "seccion_invalidacion",
   "invalidar_hasta",
   "fecha_evento_hasta",
@@ -313,6 +324,80 @@
    "fieldtype": "Link",
    "label": "Validado por",
    "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_montos",
+   "fieldtype": "Section Break",
+   "label": "Montos",
+   "collapsible": 1,
+   "depends_on": "eval:['Documento', 'Evento de Retorno'].includes(doc.clase)"
+  },
+  {
+   "fieldname": "monto_gravado",
+   "fieldtype": "Currency",
+   "label": "Gravado sin IVA",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_exento",
+   "fieldtype": "Currency",
+   "label": "Exento",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_no_sujeto",
+   "fieldtype": "Currency",
+   "label": "No sujeto",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_exportacion",
+   "fieldtype": "Currency",
+   "label": "Exportación",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_otro",
+   "fieldtype": "Currency",
+   "label": "Otro valor",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_montos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "monto_iva",
+   "fieldtype": "Currency",
+   "label": "IVA",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_iva_percibido",
+   "fieldtype": "Currency",
+   "label": "IVA percibido",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_iva_retenido",
+   "fieldtype": "Currency",
+   "label": "IVA retenido",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_renta_retenida",
+   "fieldtype": "Currency",
+   "label": "Renta retenida",
+   "options": "USD",
    "read_only": 1
   },
   {
@@ -717,7 +802,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 13:00:00.000000",
+ "modified": "2026-12-24 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

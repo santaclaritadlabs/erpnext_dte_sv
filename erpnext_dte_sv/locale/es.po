@@ -32,3 +32,6 @@ msgstr "Donación recibida DTE"
 
 msgid "Linea de donacion DTE"
 msgstr "Línea de donación DTE"
+
+msgid "Resumen del periodo"
+msgstr "Resumen del período"

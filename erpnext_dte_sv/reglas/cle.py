@@ -3,7 +3,7 @@ armado del JSON y sus mensajes (ESP-014). El signo y los montos siguen los campo
 
 import datetime
 
-from erpnext_dte_sv.reglas import ccf, documento, plazos
+from erpnext_dte_sv.reglas import ccf, documento, montos, plazos
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
 	EXPORTACION,
@@ -69,23 +69,21 @@ def renglon(d):
 	def con_signo(monto):
 		return -r(monto) if resta else r(monto)
 
-	def venta(clase):
-		return resumen[f"total{clase}"] - resumen.get(f"descu{clase}", CERO)
-
-	# La factura y su retorno llevan el IVA dentro de la venta; el crédito fiscal y sus notas, aparte.
-	incluido = resumen.get("totalIva") or CERO
-	aparte = sum(t["valor"] for t in resumen.get("tributos") or [] if t["codigo"] == TRIBUTO_IVA)
-	relacionado = d["documento"].get("documentoRelacionado")
-	exporta = tipo == EXPORTACION or (tipo == RETORNO and relacionado[0]["tipoDocumento"] == EXPORTACION)
+	exporta = montos.es_de_exportacion(d["documento"])
 	if exporta:
-		# El de una exportación ya trae su seguro y su flete; el de su retorno va sin ellos (campo 93).
-		total = resumen["montoTotalOperacion" if tipo == EXPORTACION else "subTotalVentas"]
-		montos = {"ventaNoSuj": CERO, "ventaExenta": CERO, "ventaGravada": CERO, "exportaciones": total}
+		# La exportación ya trae su seguro y su flete; al liquidar su retorno, va sin ellos (campo 93).
+		total = "montoTotalOperacion" if tipo == EXPORTACION else "subTotalVentas"
+		valores = {
+			"ventaNoSuj": CERO,
+			"ventaExenta": CERO,
+			"ventaGravada": CERO,
+			"exportaciones": resumen[total],
+		}
 	else:
-		montos = {
-			"ventaNoSuj": venta("NoSuj"),
-			"ventaExenta": venta("Exenta"),
-			"ventaGravada": venta("Gravada") - incluido,
+		valores = {
+			"ventaNoSuj": montos.vendido(resumen, "NoSuj"),
+			"ventaExenta": montos.vendido(resumen, "Exenta"),
+			"ventaGravada": montos.vendido(resumen, "Gravada"),
 			"exportaciones": CERO,
 		}
 	return {
@@ -93,9 +91,11 @@ def renglon(d):
 		"tipoGeneracion": FIJOS["tipoGeneracion"][0],
 		"numeroDocumento": d["codigo"],
 		"fechaEmision": str(d["fecha"]),
-		**{campo: con_signo(monto) for campo, monto in montos.items()},
-		"tributos": [TRIBUTO_EXPORTACION] if exporta else ([TRIBUTO_IVA] if montos["ventaGravada"] else None),
-		"ivaItem": con_signo(incluido + aparte),
+		**{campo: con_signo(monto) for campo, monto in valores.items()},
+		"tributos": [TRIBUTO_EXPORTACION]
+		if exporta
+		else ([TRIBUTO_IVA] if valores["ventaGravada"] else None),
+		"ivaItem": con_signo(montos.iva(resumen)),
 		"observaciones": OBSERVACION if d["invalidado"] else None,
 		"ivaPerci": con_signo(resumen.get("ivaPerci") or CERO),
 	}
