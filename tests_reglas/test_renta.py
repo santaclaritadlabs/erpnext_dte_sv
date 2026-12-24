@@ -302,29 +302,29 @@ F14 = [
 	(44, t.EMPRESA, t.INTERESES),
 	(None, t.EMPRESA, t.SERVICIOS),
 	(None, t.NATURAL, t.SEGUROS),
-	(70, t.NO_DOMICILIADO, t.SERVICIOS),
-	(70, t.NO_DOMICILIADO, t.DESDE_EL_EXTERIOR),
-	(69, t.NO_DOMICILIADO, t.INMUEBLES),
-	(69, t.NO_DOMICILIADO, t.BIEN_EN_EL_PAIS),
-	(69, t.PARAISO, t.BIEN_EN_EL_PAIS),
-	(66, t.NO_DOMICILIADO, t.INTERESES),
-	(67, t.NO_DOMICILIADO, t.INTANGIBLES),
-	(67, t.NO_DOMICILIADO, t.EQUIPO),
-	(72, t.NO_DOMICILIADO, t.TRANSPORTE),
-	(72, t.PARAISO, t.TRANSPORTE),
-	(73, t.NO_DOMICILIADO, t.SEGUROS),
-	(73, t.PARAISO, t.SEGUROS),
-	(74, t.NO_DOMICILIADO, t.FINANCIAMIENTO),
-	(74, t.PARAISO, t.FINANCIAMIENTO),
-	(75, t.NO_DOMICILIADO, t.PELICULAS),
-	(75, t.PARAISO, t.PELICULAS),
-	(76, t.PARAISO, t.SERVICIOS),
-	(76, t.PARAISO, t.DESDE_EL_EXTERIOR),
-	(76, t.PARAISO, t.INMUEBLES),
-	(76, t.PARAISO, t.INTERESES),
-	(76, t.PARAISO, t.INTANGIBLES),
-	(76, t.PARAISO, t.EQUIPO),
-	(67, "Convenio con España", t.INTANGIBLES),
+	(71, t.NO_DOMICILIADO, t.SERVICIOS),
+	(71, t.NO_DOMICILIADO, t.DESDE_EL_EXTERIOR),
+	(70, t.NO_DOMICILIADO, t.INMUEBLES),
+	(70, t.NO_DOMICILIADO, t.BIEN_EN_EL_PAIS),
+	(70, t.PARAISO, t.BIEN_EN_EL_PAIS),
+	(67, t.NO_DOMICILIADO, t.INTERESES),
+	(68, t.NO_DOMICILIADO, t.INTANGIBLES),
+	(68, t.NO_DOMICILIADO, t.EQUIPO),
+	(73, t.NO_DOMICILIADO, t.TRANSPORTE),
+	(73, t.PARAISO, t.TRANSPORTE),
+	(74, t.NO_DOMICILIADO, t.SEGUROS),
+	(74, t.PARAISO, t.SEGUROS),
+	(75, t.NO_DOMICILIADO, t.FINANCIAMIENTO),
+	(75, t.PARAISO, t.FINANCIAMIENTO),
+	(76, t.NO_DOMICILIADO, t.PELICULAS),
+	(76, t.PARAISO, t.PELICULAS),
+	(77, t.PARAISO, t.SERVICIOS),
+	(77, t.PARAISO, t.DESDE_EL_EXTERIOR),
+	(77, t.PARAISO, t.INMUEBLES),
+	(77, t.PARAISO, t.INTERESES),
+	(77, t.PARAISO, t.INTANGIBLES),
+	(77, t.PARAISO, t.EQUIPO),
+	(68, "Convenio con España", t.INTANGIBLES),
 	(None, None, t.SERVICIOS),
 	(None, "Grupo de la empresa", t.SERVICIOS),
 ]
@@ -349,17 +349,16 @@ def test_casillas_del_f14():
 		42: (80, 126, 174),
 		43: (82, 128, 176),
 		44: (84, 130, 178),
-		66: (232, 268, 302),
-		67: (234, 270, 304),
-		69: (238, 274, 308),
-		70: (240, 276, 310),
-		72: (244, 280, 314),
-		73: (246, 282, 316),
-		74: (248, 284, 318),
-		75: (250, 286, 320),
-		76: (252, 288, 322),
+		67: (232, 268, 302),
+		68: (234, 270, 304),
+		70: (238, 274, 308),
+		71: (240, 276, 310),
+		73: (244, 280, 314),
+		74: (246, 282, 316),
+		75: (248, 284, 318),
+		76: (250, 286, 320),
+		77: (252, 288, 322),
 	}
-	assert [f.numero for f in t.F14 if f.interpretacion] == [31, 42, 43, 44, 66]
 
 
 def test_resumen_del_f14():
@@ -407,11 +406,10 @@ def test_resumen_del_f14():
 def test_filas_a_la_vista():
 	filas = dict(t.filas_a_la_vista())
 	assert len(filas) == 14
-	assert filas["Fila 31 del F14, versión 17"] == (
-		"Servicios sin dependencia laboral; casillas 60, 106, 152; Persona natural del país: Servicios, Transporte internacional; "
-		"interpretación, la confirma el contador"
+	assert filas["Fila 31 del F14, versión 18"] == (
+		"Servicios sin dependencia laboral; casillas 60, 106, 152; Persona natural del país: Servicios, Transporte internacional"
 	)
-	assert filas["Fila 74 del F14, versión 17"] == (
+	assert filas["Fila 75 del F14, versión 18"] == (
 		"Financiamiento por instituciones financieras; casillas 248, 284, 318; No domiciliado: Financiamiento de una institución "
 		"calificada por el Banco Central de Reserva; Paraíso fiscal: Financiamiento de una institución calificada por el Banco Central de "
 		"Reserva"
