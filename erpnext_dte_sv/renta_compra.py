@@ -287,6 +287,37 @@ def _anotar_cambios(doc):
 # --- La devolución y la cancelación ---
 
 
+def por_categoria(entradas):
+	"""{categoría: (base, renta)}, sin signo."""
+	montos = {}
+	for e in entradas:
+		base, retenida = montos.get(e.tax_withholding_category, (D(0), D(0)))
+		montos[e.tax_withholding_category] = (
+			base + abs(D(e.taxable_amount)),
+			retenida + abs(D(e.withholding_amount)),
+		)
+	return montos
+
+
+def anticipos(compra):
+	"""{pago: {categoría: (base, renta)}} de lo que ya se había retenido en los anticipos de la compra."""
+	filas = frappe.get_all(
+		ENTRADA,
+		{
+			"parenttype": "Purchase Invoice",
+			"parent": compra,
+			"withholding_doctype": "Payment Entry",
+			"docstatus": 1,
+		},
+		["withholding_name", "tax_withholding_category", "taxable_amount", "withholding_amount"],
+		order_by="withholding_name",
+	)
+	pagos = {}
+	for f in filas:
+		pagos.setdefault(f.withholding_name, []).append(f)
+	return {pago: por_categoria(suyas) for pago, suyas in pagos.items()}
+
+
 def _retenida(compra):
 	"""{categoría: (base, renta)} de la compra y la fecha más antigua en que se retuvo."""
 	filas = frappe.get_all(

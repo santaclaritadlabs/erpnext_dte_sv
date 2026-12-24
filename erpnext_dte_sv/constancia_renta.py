@@ -12,6 +12,7 @@ from erpnext_dte_sv import (
 	datos,
 	entrega,
 	lectura,
+	renta_compra,
 	renta_configuracion,
 	representacion,
 )
@@ -39,7 +40,7 @@ def al_validar(doc, method=None):
 		if doc.return_against:
 			_ajustar(doc.return_against, getdate(doc.posting_date), devolucion=True)
 		return
-	montos = _por_categoria(
+	montos = renta_compra.por_categoria(
 		e for e in doc.tax_withholding_entries if e.withholding_name == doc.name and D(e.withholding_amount)
 	)
 	if montos:
@@ -52,18 +53,6 @@ def al_cancelar(doc, method=None):
 			_ajustar(doc.return_against, getdate(), devolucion=False)
 	elif constancia := _ultima(doc.doctype, doc.name):
 		_poner(constancia, {}, getdate(), devolucion=False)
-
-
-def _por_categoria(entradas):
-	"""{categoría: (base, renta)}, sin signo."""
-	montos = {}
-	for e in entradas:
-		base, retenida = montos.get(e.tax_withholding_category, (D(0), D(0)))
-		montos[e.tax_withholding_category] = (
-			base + abs(D(e.taxable_amount)),
-			retenida + abs(D(e.withholding_amount)),
-		)
-	return montos
 
 
 def _crear(doc, montos):
@@ -259,7 +248,7 @@ def _original(constancia):
 def _ajustar(compra, fecha, *, devolucion):
 	"""Las constancias de la compra y de los anticipos que se le asignaron, después de validar o cancelar una devolución suya."""
 	_poner(_ultima(COMPRA, compra), _reparto(compra)[None], fecha, devolucion=devolucion)
-	for pago in _anticipos(compra):
+	for pago in renta_compra.anticipos(compra):
 		quitado = {}
 		for otra in frappe.get_all(
 			ENTRADA, {**_de_un_pago(pago), "taxable_doctype": COMPRA}, pluck="taxable_name", distinct=True
@@ -274,30 +263,16 @@ def _de_un_pago(pago):
 	return {"withholding_doctype": PAGO, "withholding_name": pago, "docstatus": 1}
 
 
-def _anticipos(compra):
-	"""{pago: {categoría: (base, renta)}} de lo que ya se había retenido en los anticipos de la compra."""
-	filas = frappe.get_all(
-		ENTRADA,
-		{"parenttype": COMPRA, "parent": compra, "withholding_doctype": PAGO, "docstatus": 1},
-		["withholding_name", "tax_withholding_category", "taxable_amount", "withholding_amount"],
-		order_by="withholding_name",
-	)
-	pagos = {}
-	for f in filas:
-		pagos.setdefault(f.withholding_name, []).append(f)
-	return {pago: _por_categoria(suyas) for pago, suyas in pagos.items()}
-
-
 def _reparto(compra):
 	devoluciones = frappe.get_all(COMPRA, {"return_against": compra, "docstatus": 1}, pluck="name")
-	revertida = _por_categoria(
+	revertida = renta_compra.por_categoria(
 		frappe.get_all(
 			ENTRADA,
 			{"parenttype": COMPRA, "parent": ["in", devoluciones or [""]], "withholding_name": ["is", "set"]},
 			["tax_withholding_category", "taxable_amount", "withholding_amount"],
 		)
 	)
-	return reglas.repartir(_original(_ultima(COMPRA, compra)), _anticipos(compra), revertida)
+	return reglas.repartir(_original(_ultima(COMPRA, compra)), renta_compra.anticipos(compra), revertida)
 
 
 def _poner(nombre, quitado, fecha, *, devolucion):
