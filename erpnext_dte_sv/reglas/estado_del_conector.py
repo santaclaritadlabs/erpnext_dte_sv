@@ -4,7 +4,7 @@ leídos."""
 import datetime
 from typing import NamedTuple
 
-from erpnext_dte_sv.reglas import archivo, contingencia, estados
+from erpnext_dte_sv.reglas import archivo, contingencia, descarga, estados, plazos
 from erpnext_dte_sv.reglas.autenticacion import CONECTADO, SIN_PROBAR
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, ROJO, VERDE
 from erpnext_dte_sv.reglas.firma import UMBRALES
@@ -13,6 +13,8 @@ COLA_ATRASADA = datetime.timedelta(hours=1)
 VERIFICACION_COMPLETA_CADA = datetime.timedelta(days=7)
 EN_COLA = (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA, estados.RECHAZADO)
 CAMBIAR_API, REEMPLAZAR_CERTIFICADO = "Cambiar contraseña de la API", "Reemplazar certificado"
+PROBAR_RESPALDO = "Probar respaldo"
+MESES_ENTRE_PRUEBAS = 12
 
 
 class Fila(NamedTuple):
@@ -107,6 +109,33 @@ def copia_externa(opcion, pendientes, errores, ultima):
 	return Fila(
 		"Copia externa", "Pendiente" if pendientes else "Al día", GRIS if pendientes else VERDE, detalle
 	)
+
+
+def respaldo(opcion, ultima, hoy, *, hay_dte):
+	"""ultima: la última «Prueba del respaldo», con name, periodo, estado, diferencias y fecha, o None. hay_dte: si hay algo que
+	probar."""
+	fila = Fila("Prueba del respaldo", archivo.SIN_COPIA, GRIS)
+	if opcion == archivo.SIN_COPIA:
+		return fila
+	if not ultima:
+		if not hay_dte:
+			return fila._replace(situacion="Todavía no hay DTE")
+		return fila._replace(situacion="Nunca se ha hecho", color=NARANJA, accion=PROBAR_RESPALDO)
+	fila = fila._replace(
+		situacion=ultima["estado"],
+		detalle=f"{ultima['periodo']} · {ultima['fecha']:%d/%m/%Y}",
+		accion=PROBAR_RESPALDO,
+		enlace=(descarga.DOCTYPE, ultima["name"]),
+	)
+	if ultima["estado"] == descarga.EN_PROCESO:
+		return fila._replace(accion=None)
+	if ultima["estado"] == descarga.CON_DIFERENCIAS:
+		return fila._replace(situacion=descarga.cantidad(ultima["diferencias"], "diferencia"), color=ROJO)
+	if ultima["estado"] == descarga.INTERRUMPIDA:
+		return fila._replace(color=NARANJA)
+	if plazos.mas_meses(ultima["fecha"], MESES_ENTRE_PRUEBAS) < hoy:
+		return fila._replace(situacion=f"Tiene más de {MESES_ENTRE_PRUEBAS} meses", color=NARANJA)
+	return fila._replace(situacion="Sin diferencias", color=VERDE)
 
 
 def versiones(conector, frappe, erpnext, chrome):

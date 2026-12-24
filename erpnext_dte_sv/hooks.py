@@ -160,7 +160,11 @@ scheduler_events = {
 		],
 		"0 6 1 12 *": ["erpnext_dte_sv.asuetos.avisar_ano_siguiente"],
 	},
-	"hourly": ["erpnext_dte_sv.conservacion.reintentar_copias", "erpnext_dte_sv.resumen.enviar_resumenes"],
+	"hourly": [
+		"erpnext_dte_sv.conservacion.reintentar_copias",
+		"erpnext_dte_sv.descarga.limpiar",
+		"erpnext_dte_sv.resumen.enviar_resumenes",
+	],
 	"weekly": ["erpnext_dte_sv.verificacion.verificacion_semanal"],
 	"daily": [
 		"erpnext_dte_sv.conexion.revisar_certificados",

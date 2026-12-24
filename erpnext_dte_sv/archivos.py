@@ -10,11 +10,12 @@ import frappe
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import constancia_renta
+from erpnext_dte_sv.reglas import constancia_renta, descarga
 
 DT = "DTE"
 CONSTANCIA = "Constancia de retencion de renta"
 CON_ARCHIVOS = (DT, CONSTANCIA)
+PROTEGIDOS = (*CON_ARCHIVOS, descarga.DOCTYPE)  # el de una descarga es su índice
 EMISOR = "Emisor DTE"
 
 
@@ -116,9 +117,8 @@ def existe(nombre, archivo):
 
 
 def leer_disco(url):
-	f = frappe.get_doc("File", {"file_url": url})
-	contenido = f.get_content()
-	return contenido.encode() if isinstance(contenido, str) else contenido
+	with open(frappe.get_doc("File", {"file_url": url}).get_full_path(), "rb") as f:
+		return f.read()
 
 
 def leer(nombre, archivo):
@@ -233,11 +233,11 @@ def descargar(nombre, archivo):
 
 
 def proteger_archivo(doc, method=None):
-	"""Nadie borra, hace público, renombra ni quita de su DTE un archivo adjunto a un DTE."""
+	"""Nadie borra, hace público, renombra ni quita de su registro el archivo de un DTE, de una constancia o de una descarga."""
 	if frappe.flags.dte_conector:
 		return
 	antes = doc.get_doc_before_save() if method != "on_trash" else doc
-	if antes and antes.attached_to_doctype in CON_ARCHIVOS:
+	if antes and antes.attached_to_doctype in PROTEGIDOS:
 		if method == "on_trash" or any(
 			antes.get(c) != doc.get(c)
 			for c in (
@@ -266,7 +266,7 @@ def bloquear_descarga_directa():
 	pedidas += [u.split("?")[0] for u in [(frappe.form_dict or {}).get("file_url")] if isinstance(u, str)]
 	pedidas = [unquote(u) for u in pedidas if "/private/files/" in u]
 	if pedidas and frappe.db.exists(
-		"File", {"file_url": ["in", pedidas], "attached_to_doctype": ["in", CON_ARCHIVOS]}
+		"File", {"file_url": ["in", pedidas], "attached_to_doctype": ["in", PROTEGIDOS]}
 	):
 		frappe.throw(
 			"Los archivos de un DTE o de una constancia se descargan desde su registro o su documento, que revisan que no hayan cambiado.",

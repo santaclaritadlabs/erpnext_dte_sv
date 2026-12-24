@@ -2,13 +2,14 @@
 
 import json
 from contextlib import contextmanager
+from unittest.mock import patch
 
 import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import archivos, bitacora, contingencia, emision, registro
+from erpnext_dte_sv import archivos, bitacora, conservacion, contingencia, emision, registro
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -1155,3 +1156,25 @@ COMPUTADORA = {
 	"valor_unitario": 900,
 	"depreciacion": 300,
 }
+
+
+@contextmanager
+def s3():
+	"""La copia externa de la empresa, en un S3 simulado."""
+	import boto3
+	from moto import mock_aws
+
+	with mock_aws():
+		cliente = boto3.client("s3", region_name="us-east-1")
+		cliente.create_bucket(Bucket="dte-prueba")
+		frappe.db.set_value(
+			"Emisor DTE",
+			EMPRESA,
+			{
+				"copia_externa": "Almacenamiento compatible con S3",
+				"s3_bucket": "dte-prueba",
+				"bitacora_externa": None,
+			},
+		)
+		with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
+			yield cliente

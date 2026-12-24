@@ -45,7 +45,7 @@ def cliente(empresa, typed=None):
 	), (typed.get("s3_bucket", em.s3_bucket))
 
 
-def _codigo_error(e):
+def codigo_error(e):
 	from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 
 	if isinstance(e, ClientError):
@@ -65,6 +65,14 @@ def _hash_del_objeto(s3, bucket, clave):
 			return None
 		raise
 	return (cabeza.get("Metadata") or {}).get(METADATO, "")
+
+
+def leer_copia(s3, bucket, clave):
+	"""El archivo que guarda la copia externa, o None si no está."""
+	try:
+		return s3.get_object(Bucket=bucket, Key=clave)["Body"].read()
+	except s3.exceptions.NoSuchKey:
+		return None
 
 
 def subir(s3, bucket, clave, contenido, h):
@@ -105,7 +113,7 @@ def copiar(nombre=None, empresa=None):
 	try:
 		s3, bucket = cliente(empresa)
 	except Exception as e:
-		_error_general(empresa, _codigo_error(e), str(e))
+		_error_general(empresa, codigo_error(e), str(e))
 		return
 	ultimo_error = None
 	for f in filas:
@@ -149,18 +157,18 @@ def copiar(nombre=None, empresa=None):
 
 def _copiar_archivo(s3, bucket, nit, f, empresa):
 	"""Sube un archivo: (resultado, clave usada, (código, texto) del error o None). Deshace la transacción si falla."""
-	clave = f.clave or _clave(nit, f.parent, f.nombre)
+	clave = f.clave or clave_de(nit, f.parent, f.nombre)
 	try:
 		contenido = archivos.entregar(f.parent, f.nombre, "copiar")
 		resultado = subir(s3, bucket, clave, contenido, f.sha256)
 		n = 2
 		while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
 			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
-			clave = _con_numero(_clave(nit, f.parent, f.nombre), n)
+			clave = _con_numero(clave_de(nit, f.parent, f.nombre), n)
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 	except Exception as e:
 		frappe.db.rollback()
-		return reglas.ERROR, clave, (_codigo_error(e), str(e)[:300])
+		return reglas.ERROR, clave, (codigo_error(e), str(e)[:300])
 	if resultado == "distinto":
 		_avisar_arch_02(empresa, f.parent, f.nombre)
 		return (
@@ -171,7 +179,7 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 	return resultado, clave, None
 
 
-def _clave(nit, nombre, archivo):
+def clave_de(nit, nombre, archivo):
 	dte = frappe.db.get_value(
 		archivos.doctype_de(nombre), nombre, ["ambiente", "fecha_emision"], as_dict=True
 	)
@@ -414,7 +422,7 @@ def probar_archivo(empresa, typed=None):
 		if leido != contenido:
 			return {"ok": False, "texto": "El objeto de prueba se leyó distinto de como se escribió."}
 	except Exception as e:
-		codigo = _codigo_error(e)
+		codigo = codigo_error(e)
 		return {
 			"ok": False,
 			"texto": f"{reglas.explicar_error(codigo, typed.get('s3_bucket') or '')} ({codigo})",
@@ -457,7 +465,7 @@ def comprobar_bloqueo(s3, bucket, clave):
 		hasta = reglas.hasta_por_regla(regla.get("Days"), regla.get("Years"), hoy)
 		return reglas.texto_bloqueo(regla.get("Mode") or "", hasta, hoy)
 	except Exception as e:
-		if _codigo_error(e) == "ObjectLockConfigurationNotFoundError":
+		if codigo_error(e) == "ObjectLockConfigurationNotFoundError":
 			return reglas.texto_bloqueo("", None, hoy)
 		return reglas.texto_bloqueo(None, None, hoy)
 
@@ -508,7 +516,7 @@ def _muestra_copiada(tamano=20):
 		try:
 			s3, bucket = cliente(empresa)
 			nit = datos.nit(empresa)
-			clave = f.clave or _clave(nit, f.parent, f.nombre)
+			clave = f.clave or clave_de(nit, f.parent, f.nombre)
 			if archivos.sha256(s3.get_object(Bucket=bucket, Key=clave)["Body"].read()) != f.sha256:
 				_avisar_arch_02(empresa, f.parent, f.nombre)
 		except Exception:

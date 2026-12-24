@@ -3,7 +3,6 @@ una bitácora que pasa la verificación. El MH se simula: ninguna prueba sale a 
 
 import datetime
 import json
-from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
@@ -29,6 +28,7 @@ from erpnext_dte_sv.tests.utils import (
 	datos_mh,
 	factura,
 	mensaje,
+	s3,
 )
 
 
@@ -465,28 +465,8 @@ class TestAlValidar(PruebaFactura):
 class TestCopiaExternaYEntrega(PruebaFactura):
 	"""Copia externa con un S3 simulado (moto), PDF que no se genera y la caja sin rol DTE."""
 
-	@contextmanager
-	def s3(self):
-		import boto3
-		from moto import mock_aws
-
-		with mock_aws():
-			cliente = boto3.client("s3", region_name="us-east-1")
-			cliente.create_bucket(Bucket="dte-prueba")
-			frappe.db.set_value(
-				"Emisor DTE",
-				EMPRESA,
-				{
-					"copia_externa": "Almacenamiento compatible con S3",
-					"s3_bucket": "dte-prueba",
-					"bitacora_externa": None,
-				},
-			)
-			with patch.object(conservacion, "cliente", lambda empresa, typed=None: (cliente, "dte-prueba")):
-				yield cliente
-
 	def test_correccion_y_bitacora_en_la_copia_externa(self):
-		with self.s3() as cliente:
+		with s3() as cliente:
 			si = self.validada()
 			with mh(SimuladorMH().rechazar_recepcion("020", "[resumen.totalPagar] CALCULO INCORRECTO")):
 				emision.emitir(si.dte)

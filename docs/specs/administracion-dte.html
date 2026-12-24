@@ -165,7 +165,7 @@ flowchart TB
 <tr><td class="c">Versiones</td><td>Conector, Frappe, ERPNext y el Chrome que genera los PDF.</td><td>Falta el Chrome. El resto de los valores fijos está en «Formato del MH», en el Emisor DTE.</td><td>—</td></tr>
 </tbody>
 </table>
-<p>Ningún dato de esta tabla necesita un campo nuevo en el Emisor DTE. La fecha de vencimiento del certificado es hoy un campo que ningún rol lee: el servidor la entrega a los dos roles de esta sección, solo en Inicio y en esta pantalla. La fila «Prueba del respaldo» llega con el tercer PR. La pantalla no manda correos nuevos: los avisos de cada falla ya existen en ESP-006 a ESP-008.</p>
+<p>Ningún dato de esta tabla necesita un campo nuevo en el Emisor DTE. La fecha de vencimiento del certificado es hoy un campo que ningún rol lee: el servidor la entrega a los dos roles de esta sección, solo en Inicio y en esta pantalla. La pantalla no manda correos nuevos: los avisos de cada falla ya existen en ESP-006 a ESP-008.</p>
 <h3 id="credenciales">Cambiar la contraseña y el certificado</h3>
 <p>Los dos botones de la tabla abren el Emisor DTE con el cuadro para cambiar ese dato en el ambiente en uso. En el Emisor DTE, cada credencial guardada tiene su botón al lado, por ambiente, y su campo ya no se escribe directamente. Una credencial que falta se escribe en su campo.</p>
 <ul>
@@ -349,7 +349,7 @@ flowchart TB
 <ul>
 <li><strong>Contenido.</strong> De cada DTE, los archivos guardados: Archivo DTE, documento firmado, respuesta del MH y PDF. De cada documento recibido, su JSON y su PDF. Van en carpetas <code>emitidos</code>, <code>recibidos</code> y <code>recibidos-sin-dte</code> (facturas del exterior y documentos en papel), por año y mes, con el índice.</li>
 <li><strong>Índice.</strong> <code>indice.csv</code> tiene una línea por archivo: emitido o recibido, tipo, número de control, código de generación, fecha, cliente o proveedor, total, estado, nombre del archivo y SHA-256. Con él un tercero comprueba los archivos sin entrar al sistema.</li>
-<li><strong>Tamaño.</strong> Un ZIP lleva hasta 1,000 documentos; un mes con 2,500 da tres. La cifra se mide al implementar y se ajusta si hace falta. Antes de empezar, el conector comprueba que haya espacio en el disco (DTE-PANEL-05).</li>
+<li><strong>Tamaño.</strong> Un ZIP lleva hasta 1,000 documentos; un mes con 2,500 da tres. Con archivos del tamaño habitual (unos 75 KB por documento), un ZIP completo pesa unos 70 MB. Antes de empezar, el conector comprueba que haya espacio en el disco (DTE-PANEL-05).</li>
 <li><strong>Aviso.</strong> Al terminar, quien la pidió recibe una notificación de ERPNext, sin adjuntos (DTE-PANEL-03). Si hubo diferencias, el aviso va también a los administradores DTE y a los System Manager (DTE-PANEL-04).</li>
 <li><strong>El ZIP se borra a las 24 horas</strong> (D10). Repite archivos que ya están guardados y junta los datos personales de todos los clientes del mes. «Preparar otra vez» hace una descarga nueva del mismo período.</li>
 </ul>
@@ -375,7 +375,7 @@ flowchart TB
 <tr><td>Proveedor o cliente, Documentos enlazados, Archivos</td><td>Enlace, tabla y tabla</td><td>El conector propone el proveedor por su NIT; la persona puede cambiar los enlaces, no los archivos.</td><td>Compra, venta o asiento que respalda este documento.</td></tr>
 <tr><td class="c">Purchase Invoice</td><td>Documento recibido</td><td>Enlace, solo lectura</td><td>El conector, al enlazar.</td><td>El DTE, la factura del exterior o el documento en papel que entregó el proveedor.</td></tr>
 <tr><td rowspan="3" class="c">Descarga DTE (nuevo)</td><td>Clase, Empresa, Ambiente, Desde, Hasta, Emitidos o recibidos</td><td>Los elige la persona; después, solo lectura</td><td>Al pedir la descarga o la prueba del respaldo. La clase es «Archivos del mes» o «Prueba del respaldo».</td><td>Qué período se pidió.</td></tr>
-<tr><td>Estado, Cantidad, Diferencias, Índice</td><td>Solo lectura</td><td>El conector, al terminar.</td><td>Resultado y lista de lo que llevaba. El índice es un archivo privado que no se borra; la prueba del respaldo no lo tiene.</td></tr>
+<tr><td>Pedida el, Terminada el, Estado, Cantidad, Diferencias, Índice</td><td>Solo lectura</td><td>El conector, al terminar.</td><td>Resultado y lista de lo que llevaba. El índice es un archivo privado que no se borra; la prueba del respaldo no lo tiene.</td></tr>
 <tr><td>Resumen por tipo (tipo, emitidos, recibidos) y Archivos ZIP (nombre, tamaño, SHA-256, se borra el)</td><td>Tablas, solo lectura</td><td>Igual.</td><td>Lo que muestra el detalle de la descarga.</td></tr>
 </tbody>
 </table>
@@ -418,8 +418,8 @@ flowchart TB
 <h2 id="codigo">Dónde va el código</h2>
 <ul>
 <li><strong>Reglas puras</strong> (sin Frappe, con sus pruebas): <code>reglas/montos.py</code> saca los montos de un JSON según su tipo y decide grupo y signo; <code>reglas/conciliacion.py</code> decide la situación de un documento a partir de su DTE y del estado del emisor; <code>reglas/pendientes.py</code> decide qué se atiende y cuándo vence; <code>reglas/recibidos.py</code> lee e identifica un documento recibido y tiene los textos DTE-REC; <code>reglas/panel.py</code> tiene los límites y los textos DTE-PANEL. Cada texto tiene su prueba exacta. <code>reglas/cle.py</code> ya separa gravado e IVA por tipo: esa parte pasa a <code>reglas/montos.py</code> y la usan las dos.</li>
-<li><strong>Base.</strong> <code>conservacion.py</code> tiene 750 líneas y solo trabaja con el DocType DTE. Se parte en <code>archivos.py</code> (guardar, comparar el hash y proteger, para DTE y Documento Recibido) y <code>conservacion.py</code> (copia externa).</li>
-<li><strong>Servicios.</strong> <code>descarga.py</code> prepara los ZIP y su índice, y prueba el respaldo; <code>recibidos.py</code> guarda y enlaza.</li>
+<li><strong>Base.</strong> <code>archivos.py</code> guarda cada archivo, compara su hash y lo protege, para DTE y Documento Recibido; <code>conservacion.py</code> lleva la copia externa.</li>
+<li><strong>Servicios.</strong> <code>descarga.py</code> prepara los ZIP y su índice, y prueba el respaldo, con las decisiones y los textos en <code>reglas/descarga.py</code>; <code>recibidos.py</code> guarda y enlaza.</li>
 <li><strong>«Formato del MH».</strong> Gana el grupo «Administración DTE» con los límites (10,000 filas, rango de 12 meses, 1,000 documentos por ZIP, 24 horas para borrar los ZIP), leídos de las mismas constantes que usa el código, y lo que esta parte no hace se agrega a «Lo que el conector no hace».</li>
 <li><strong>Colores.</strong> <code>reglas/estados.py</code> gana la tabla estado y color. El DocType DTE lleva los mismos colores en sus estados, de donde los toman la lista y el registro, y una prueba comprueba que coinciden.</li>
 <li><strong>Botones.</strong> El servidor decide si se muestran «Ver bitácora», «Adjuntar DTE del proveedor», «Adjuntar factura del exterior», «Adjuntar documento en papel», «Consultar en el MH», los de archivos y la acción de cada asunto; el JavaScript solo los dibuja.</li>

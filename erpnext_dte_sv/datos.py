@@ -133,6 +133,21 @@ def administradores_y_tecnicos():
 	return sorted(set(administradores()) | set(tecnicos()))
 
 
+def notificar(usuario, asunto, texto, doctype, nombre):
+	"""Una notificación de ERPNext."""
+	frappe.get_doc(
+		{
+			"doctype": "Notification Log",
+			"for_user": usuario,
+			"type": "Alert",
+			"subject": asunto,
+			"email_content": texto,
+			"document_type": doctype,
+			"document_name": nombre,
+		}
+	).insert(ignore_permissions=True)
+
+
 def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 	"""Notificación dentro de ERPNext a cada usuario y una entrada en el registro de errores de Frappe. Una vez por causa:
 	el mismo aviso (asunto y documento) no se repite a la misma persona en 24 horas."""
@@ -152,17 +167,7 @@ def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 		)
 	]
 	for usuario in nuevos:
-		frappe.get_doc(
-			{
-				"doctype": "Notification Log",
-				"for_user": usuario,
-				"type": "Alert",
-				"subject": asunto,
-				"email_content": texto,
-				"document_type": doctype,
-				"document_name": nombre,
-			}
-		).insert(ignore_permissions=True)
+		notificar(usuario, asunto, texto, doctype, nombre)
 	if nuevos or not usuarios:
 		frappe.log_error(asunto[:140], texto, doctype, nombre)
 

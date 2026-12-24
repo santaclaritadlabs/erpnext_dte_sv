@@ -1,5 +1,7 @@
+{% include "erpnext_dte_sv/public/js/descarga.js" %}
+
 (() => {
-	const ACCIONES = { "Cambiar contraseña de la API": "cambiar_api", "Reemplazar certificado": "reemplazar_certificado" };
+	const ACCIONES = { "Cambiar contraseña de la API": "cambiar_api", "Reemplazar certificado": "reemplazar_certificado", "Probar respaldo": "probar_respaldo" };
 
 	frappe.query_reports["Estado del conector"] = {
 		filters: [{ fieldname: "empresa", label: "Empresa", fieldtype: "Link", options: "Emisor DTE", reqd: 1,
@@ -19,6 +21,7 @@
 			reporte.$report.on("click", "[data-accion]", (ev) => {
 				const accion = ev.currentTarget.dataset.accion;
 				const empresa = reporte.get_filter_value("empresa");
+				if (accion === "probar_respaldo") return erpnext_dte_sv.descarga.probar(empresa);
 				frappe.route_hooks.after_load = (frm) => frm.trigger(accion);
 				frappe.set_route("Form", "Emisor DTE", empresa);
 			});

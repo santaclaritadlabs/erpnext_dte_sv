@@ -36,15 +36,17 @@
 		const $cierre = $("<div></div>").appendTo($cuerpo);
 		frappe.xcall("erpnext_dte_sv.conciliacion.cierre", { empresa: r.empresa }).then((c) => {
 			if (!c) return;
-			const paso = (nombre, reporte, falta = "") => {
-				const destino = `/app/query-report/${encodeURIComponent(reporte)}?${$.param({ empresa: r.empresa, desde: c.desde, hasta: c.hasta })}`;
-				return `<li class="d-flex align-items-center py-2" style="gap: var(--margin-sm)">
+			const reporte = (nombre) =>
+				`/app/query-report/${encodeURIComponent(nombre)}?${$.param({ empresa: r.empresa, desde: c.desde, hasta: c.hasta })}`;
+			const paso = (nombre, destino, falta = "") =>
+				 `<li class="d-flex align-items-center py-2" style="gap: var(--margin-sm)">
 					<span class="flex-grow-1">${nombre}</span>${falta}
 					<a class="btn btn-default btn-sm" href="${destino}" aria-label="Abrir ${nombre}">Abrir</a></li>`;
-			};
+			const pedida = c.descarga_pedida ? `<span class="text-muted">Pedida el ${frappe.datetime.str_to_user(c.descarga_pedida)}</span>` : "";
 			tarjeta(`Cierre de ${c.mes}`).append(`<ol class="list-unstyled mb-0">
-				${paso("Conciliación", "Conciliacion", `<span class="indicator-pill ${c.color}">${c.texto}</span>`)}
-				${paso("Resumen del período", "Resumen del periodo")}</ol>`).appendTo($cierre);
+				${paso("Conciliación", reporte("Conciliacion"), `<span class="indicator-pill ${c.color}">${c.texto}</span>`)}
+				${paso("Resumen del período", reporte("Resumen del periodo"))}
+				${paso("Archivos del mes", "/app/descarga-dte", pedida)}</ol>`).appendTo($cierre);
 		});
 	});
 })();

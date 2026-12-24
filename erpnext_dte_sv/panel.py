@@ -12,6 +12,7 @@ from erpnext_dte_sv import conexion, contingencia, datos, pendientes
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.impresion import version_chrome
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, TRANSMITIENDO
+from erpnext_dte_sv.reglas import descarga
 from erpnext_dte_sv.reglas import estado_del_conector as reglas
 from erpnext_dte_sv.reglas import pendientes as rp
 
@@ -56,6 +57,7 @@ def estado(empresa):
 		reglas.revision(contingencia.ultima_revision(), ahora),
 		_bitacora(empresa, ahora),
 		reglas.copia_externa(em.copia_externa, em.copias_pendientes, em.copias_error, em.ultima_copia),
+		_respaldo(em, ahora.date()),
 		reglas.versiones(
 			erpnext_dte_sv.__version__, frappe.__version__, erpnext.__version__, version_chrome()
 		),
@@ -102,6 +104,20 @@ def _bitacora(empresa, ahora):
 		completa = json.loads(linea.detalle)["completa"]
 		ultimas.setdefault(completa, (get_datetime(linea.fecha), linea.resultado == "Correcto"))
 	return reglas.bitacora(ultimas.get(False), ultimas.get(True), ahora)
+
+
+def _respaldo(em, hoy):
+	filtros = {"empresa": em.name, "ambiente": em.ambiente}
+	ultima = frappe.db.get_value(
+		descarga.DOCTYPE,
+		{**filtros, "clase": descarga.PRUEBA_DEL_RESPALDO},
+		["name", "periodo", "estado", "diferencias", "creation as fecha"],
+		order_by="creation desc",
+		as_dict=True,
+	)
+	if ultima:
+		ultima.fecha = getdate(ultima.fecha)
+	return reglas.respaldo(em.copia_externa, ultima, hoy, hay_dte=bool(frappe.db.exists(DT, filtros)))
 
 
 # --- Inicio y Por atender ---
