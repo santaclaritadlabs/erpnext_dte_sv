@@ -8,6 +8,7 @@ import frappe
 from erpnext_dte_sv import emision, resumen_periodo
 from erpnext_dte_sv.dte_sv.report.resumen_del_periodo import resumen_del_periodo
 from erpnext_dte_sv.patches import montos_del_dte
+from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.registro import INVALIDACION
 from erpnext_dte_sv.reglas import montos
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
@@ -165,6 +166,6 @@ class TestResumenDelPeriodo(PruebaCreditoFiscal):
 		original, cuantas = frappe.db.sql, []
 		with patch.object(frappe.db, "sql", lambda *a, **kw: cuantas.append(a[0]) or original(*a, **kw)):
 			resumen_periodo.con_sello(
-				resumen_periodo.Periodo({"empresa": EMPRESA, "desde": "2027-01-01", "hasta": "2027-01-31"})
+				Periodo({"empresa": EMPRESA, "desde": "2027-01-01", "hasta": "2027-01-31"})
 			)
 		return len(cuantas)

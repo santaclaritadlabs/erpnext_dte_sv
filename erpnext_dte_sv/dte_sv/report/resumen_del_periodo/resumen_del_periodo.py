@@ -2,6 +2,7 @@
 estado."""
 
 from erpnext_dte_sv import resumen_periodo
+from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.reglas import montos, panel
 from erpnext_dte_sv.reglas.estados import ESTADOS
 
@@ -27,7 +28,7 @@ def execute(filters=None):
 	filters = filters or {}
 	if not all(filters.get(campo) for campo in ("empresa", "desde", "hasta")):
 		return [], []
-	periodo = resumen_periodo.Periodo(filters)
+	periodo = Periodo(filters)
 	letrero = panel.letrero(periodo.ambiente)
 	if filters.get("vista") == CANTIDADES:
 		filas = resumen_periodo.cantidades(periodo)

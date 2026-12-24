@@ -35,3 +35,5 @@ def on_doctype_update():
 	frappe.db.add_index("DTE", ["empresa", "ambiente", "estado"])
 	# «Buscar un DTE» encuentra una parte de estos campos leyendo solo el índice.
 	frappe.db.add_index("DTE", ["empresa", "sello", "numero_control", "documento", "receptor"])
+	# Los DTE de un documento de origen: su formulario y la «Conciliación».
+	frappe.db.add_index("DTE", ["documento"])

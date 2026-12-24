@@ -374,14 +374,14 @@ def condicion(doc):
 		es_compra=es_compra(doc),
 		sin_dte=_devolucion_sin_dte(doc)
 		or es_saldo_inicial(doc)
-		or _venta_liquidada(doc)
-		or _entrega_interna(doc)
+		or venta_liquidada(doc)
+		or entrega_interna(doc)
 		or (doc.doctype == configuracion.TRANSFERENCIA and not traslados.envio(doc))
 		or any(doc.get(campo) for campo in factura.SIN_DTE),
 	)
 
 
-def _venta_liquidada(doc):
+def venta_liquidada(doc):
 	"""La que el consignatario ya documentó con su comprobante de liquidación, o su devolución."""
 	if doc.doctype != "Sales Invoice":
 		return False
@@ -390,7 +390,7 @@ def _venta_liquidada(doc):
 	return doc.get("dte_operacion") == LIQUIDADA
 
 
-def _entrega_interna(doc):
+def entrega_interna(doc):
 	"""La entrega a un cliente interno que es la misma empresa: mueve sus bienes, no se los entrega a otro."""
 	return (
 		es_entrega(doc)
@@ -491,13 +491,13 @@ def empresa_retiene(empresa):
 	return emisor_activo(empresa) and any(casillas) and configuracion.RETENCION in tipos(empresa)
 
 
-def habilitados(doc):
+def habilitados(doc, del_emisor=None):
 	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una compra, su
-	proveedor; en una devolución o una nota de débito, el DTE de su factura original."""
+	proveedor; en una devolución o una nota de débito, el DTE de su factura original. del_emisor: sus tipos, si ya se leyeron."""
 	condicion_, original, del_proveedor = condicion(doc), tipo_del_original(doc), _tipos_del_proveedor(doc)
 	return [
 		tipo
-		for tipo in tipos(doc.company)
+		for tipo in del_emisor or tipos(doc.company)
 		if configuracion.sale_de(tipo, doc.doctype, condicion_, en_caja=en_caja(doc))
 		and factura.corresponde(tipo, condicion_, original, del_proveedor)
 	]

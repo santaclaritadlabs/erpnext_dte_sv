@@ -164,6 +164,7 @@ def hash_del_dia(empresa, dia):
 CONFIGURACION = ("Emisor DTE", "Establecimiento DTE", "Punto de Venta DTE", "Correlativo DTE")
 OCULTOS = {
 	"Emisor DTE": {
+		"activo_desde",
 		"sitio_autorizado",
 		"riesgo_aceptado",
 		"huella_llave",

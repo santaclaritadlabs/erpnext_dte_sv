@@ -15,7 +15,6 @@ from erpnext_dte_sv import (
 	invalidacion,
 	invalidacion_envio,
 	notas,
-	registro,
 	retencion,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -28,63 +27,12 @@ from erpnext_dte_sv.tests.utils import (
 	COMPRA,
 	EMPRESA,
 	SOLICITUD,
-	PruebaSujetoExcluido,
+	PruebaNoInscritos,
 	avisos,
 	mensaje,
 )
 
 ARTICULO = "_Test Item"
-
-
-class PruebaNoInscritos(PruebaSujetoExcluido):
-	"""Una empresa mediana le paga a Juan Pérez USD 500.00 de alquiler y le retiene USD 65.00 de IVA."""
-
-	def setUp(self):
-		super().setUp()
-		self.habilitar("07")
-		self.proveedor.update({"dte_actividad_economica": "46900"}).save()
-		self.cuenta_del_trece = self.cuenta("cuenta_iva_retenido_no_inscritos", "Liability")
-		frappe.db.set_value("Account", self.cuenta_del_trece, "account_currency", "USD")
-		frappe.db.set_value("Emisor DTE", EMPRESA, "mediano_contribuyente", 1)
-		self.marcar(1)
-		self.addCleanup(self.marcar, 0)
-
-	def marcar(self, valor):
-		frappe.db.set_value("Item", ARTICULO, "dte_retencion_no_inscritos", valor)
-		frappe.clear_document_cache("Item", ARTICULO)
-
-	def compra(self, precio=5, pagado=None, **kw):
-		"""A crédito, salvo que se diga cuánto se paga al validar."""
-		pago = (
-			{"paid_amount": pagado, "base_paid_amount": pagado}
-			if pagado
-			else {
-				"is_paid": 0,
-				"paid_amount": 0,
-				"base_paid_amount": 0,
-				"mode_of_payment": None,
-				"cash_bank_account": None,
-			}
-		)
-		pi = super().compra(**{**pago, **kw})
-		pi.items[0].rate = precio
-		return pi
-
-	def dtes(self, pi):
-		return registro.de_documento(COMPRA, pi.name)
-
-	def emitir(self, pi):
-		"""Los dos DTE, en su orden. Devuelve sus códigos."""
-		principal, segundo = [d.name for d in self.dtes(pi)]
-		emision.emitir(principal)
-		emision.emitir(segundo)
-		return principal, segundo
-
-	def estados(self, pi):
-		return [(d.tipo_dte, d.estado) for d in self.dtes(pi)]
-
-	def json(self, codigo):
-		return json.loads(conservacion.leer(codigo, f"{codigo}.json"))
 
 
 class TestRetencionANoInscritos(PruebaNoInscritos):

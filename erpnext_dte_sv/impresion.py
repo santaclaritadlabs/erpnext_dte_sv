@@ -388,7 +388,13 @@ def valores(empresa=None):
 	grupos.append(("Invalidación", _invalidacion(empresa)))
 	grupos.append(("Retención de renta", renta_configuracion.formato_del_mh()))
 	grupos.append(
-		("Administración DTE", [("Rango de fechas de un reporte", f"{panel.MAX_MESES} meses como máximo")])
+		(
+			"Administración DTE",
+			[
+				("Rango de fechas de un reporte", f"{panel.MAX_MESES} meses como máximo"),
+				("Filas que muestra la Conciliación", f"{panel.MAX_FILAS:,} como máximo"),
+			],
+		)
 	)
 	grupos.append(
 		(
