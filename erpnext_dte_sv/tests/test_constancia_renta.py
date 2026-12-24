@@ -157,6 +157,7 @@ class TestConstancia(PruebaConstancia):
 		cr.adjuntar_firmada(c.name, subir(un_pdf("firmada")).file_url)
 		self.assertEqual(c.reload().estado, t.ENVIANDO)
 		self.assertEqual([a.nombre for a in c.archivos], [f"{c.name}.pdf", f"{c.name}-firmada.pdf"])
+		self.assertEqual(c.archivo_vigente, f"{c.name}-firmada.pdf")
 		cr.imprimir(c.name)
 		self.assertEqual(frappe.local.response.filecontent, un_pdf("firmada"))
 
@@ -394,6 +395,31 @@ class TestPermisos(PruebaConstancia):
 			lambda: cr.de_la_constancia(c.name),
 		):
 			with self.assertRaises(frappe.PermissionError):
+				llamar()
+
+	def test_quien_solo_lee_la_compra(self):
+		c = self.emitida(self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit())
+		self.assertEqual(c.estado, t.FALTA_FIRMA)
+		lector = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "lector.compras@example.com",
+				"first_name": "Lector",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Purchase User"}],
+			}
+		).insert()
+		frappe.set_user(lector.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertTrue(frappe.has_permission(c.documento_tipo, "read", c.documento))
+		escaneada = frappe.get_doc(
+			{"doctype": "File", "file_name": "f.pdf", "is_private": 1, "content": un_pdf("falsa")}
+		).insert()
+		for llamar in (
+			lambda: cr.adjuntar_firmada(c.name, escaneada.file_url),
+			lambda: cr.reenviar(c.name, "otro@example.com"),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "no admite esta acción"):
 				llamar()
 
 	def test_firma_publica(self):

@@ -92,6 +92,7 @@ doc_events = {
 		],
 		"before_update_after_submit": "erpnext_dte_sv.renta_cobro.antes_de_cambiar_pago_validado",
 		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
+		"before_cancel": "erpnext_dte_sv.renta_compra.antes_de_cancelar_pago",
 		"on_submit": "erpnext_dte_sv.constancia_renta.al_validar",
 		"on_cancel": [
 			"erpnext_dte_sv.renta_compra.al_cancelar_pago",

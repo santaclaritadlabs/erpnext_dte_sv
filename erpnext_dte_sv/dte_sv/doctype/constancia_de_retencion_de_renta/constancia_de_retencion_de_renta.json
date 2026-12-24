@@ -30,6 +30,7 @@
   "error_de_entrega",
   "correo_cola",
   "seccion_archivos",
+  "archivo_vigente",
   "copia_externa",
   "archivos",
   "seccion_datos",
@@ -209,6 +210,12 @@
    "collapsible": 1
   },
   {
+   "fieldname": "archivo_vigente",
+   "fieldtype": "Data",
+   "label": "Archivo que se entrega",
+   "read_only": 1
+  },
+  {
    "fieldname": "copia_externa",
    "fieldtype": "Data",
    "label": "Copia externa",
@@ -237,7 +244,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 01:00:00.000000",
+ "modified": "2026-12-24 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Constancia de retencion de renta",

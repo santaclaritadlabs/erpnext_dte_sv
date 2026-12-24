@@ -12,6 +12,7 @@ from erpnext_dte_sv import (
 	datos,
 	entrega,
 	lectura,
+	renta_compra,
 	renta_configuracion,
 	representacion,
 )
@@ -39,7 +40,7 @@ def al_validar(doc, method=None):
 		if doc.return_against:
 			_ajustar(doc.return_against, getdate(doc.posting_date), devolucion=True)
 		return
-	montos = _por_categoria(
+	montos = renta_compra.por_categoria(
 		e for e in doc.tax_withholding_entries if e.withholding_name == doc.name and D(e.withholding_amount)
 	)
 	if montos:
@@ -52,18 +53,6 @@ def al_cancelar(doc, method=None):
 			_ajustar(doc.return_against, getdate(), devolucion=False)
 	elif constancia := _ultima(doc.doctype, doc.name):
 		_poner(constancia, {}, getdate(), devolucion=False)
-
-
-def _por_categoria(entradas):
-	"""{categoría: (base, renta)}, sin signo."""
-	montos = {}
-	for e in entradas:
-		base, retenida = montos.get(e.tax_withholding_category, (D(0), D(0)))
-		montos[e.tax_withholding_category] = (
-			base + abs(D(e.taxable_amount)),
-			retenida + abs(D(e.withholding_amount)),
-		)
-	return montos
 
 
 def _crear(doc, montos):
@@ -285,12 +274,12 @@ def _anticipos(compra):
 	pagos = {}
 	for f in filas:
 		pagos.setdefault(f.withholding_name, []).append(f)
-	return {pago: _por_categoria(suyas) for pago, suyas in pagos.items()}
+	return {pago: renta_compra.por_categoria(suyas) for pago, suyas in pagos.items()}
 
 
 def _reparto(compra):
 	devoluciones = frappe.get_all(COMPRA, {"return_against": compra, "docstatus": 1}, pluck="name")
-	revertida = _por_categoria(
+	revertida = renta_compra.por_categoria(
 		frappe.get_all(
 			ENTRADA,
 			{"parenttype": COMPRA, "parent": ["in", devoluciones or [""]], "withholding_name": ["is", "set"]},
@@ -428,7 +417,10 @@ def _pdf(c, firma):
 
 
 def _guardar(c, archivo, contenido):
+	"""El último que se guarda es el que se entrega: la firmada a mano toma el lugar del que generó el conector."""
 	h = conservacion.guardar(c.name, archivo, contenido)
+	c.archivo_vigente = archivo
+	_escribir(c.name, archivo_vigente=archivo)
 	_anotar(c, "PDF guardado", {"archivos": {archivo: h}, "bytes": len(contenido)})
 
 
@@ -455,12 +447,6 @@ def _detener(c, estado, motivo=None):
 	datos.avisar(sorted(usuarios), f"[DTE-RENTA-09] Constancia {c.name}", texto, DT, c.name)
 
 
-def _archivo_vigente(nombre):
-	"""La firmada a mano, si se adjuntó; si no, la que generó el conector."""
-	archivos = frappe.get_all("DTE Archivo", {"parent": nombre, "parenttype": DT}, pluck="nombre")
-	return next((a for a in archivos if "-firmada." in a), f"{nombre}.pdf")
-
-
 def _nombre_de(empresa):
 	return frappe.db.get_value("Company", empresa, "company_name")
 
@@ -470,7 +456,7 @@ def _cuerpo(texto, *, adjunta):
 
 
 def _enviar(c, correo):
-	archivo = _archivo_vigente(c.name)
+	archivo = c.archivo_vigente
 	asunto, texto = reglas.correo(_nombre_de(c.empresa), c.name, c.renta)
 	adjunto = {"fname": archivo, "fcontent": conservacion.entregar(c.name, archivo, "correo")}
 	try:
@@ -582,7 +568,7 @@ def _resumen(c):
 def imprimir(nombre):
 	"""El PDF guardado. La que no tenía correo queda «Impresa». Hace commit."""
 	c = _para(nombre, reglas.IMPRIMIR)
-	archivo = _archivo_vigente(c.name)
+	archivo = c.archivo_vigente
 	contenido = conservacion.entregar(c.name, archivo, "imprimir")
 	if c.estado == reglas.POR_ENTREGAR:
 		_escribir(c.name, estado=reglas.IMPRESA, fecha_entrega=now_datetime())
