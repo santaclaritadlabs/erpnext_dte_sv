@@ -196,15 +196,27 @@ def test_sello(campos, esperado):
 		({"resumen": None, "cuerpoDocumento": {"liquidoApagar": 95.5}}, "95.50"),
 		({"resumen": None}, "0.00"),
 		({"resumen": {"totalPagar": 0}}, "0.00"),
-		({"resumen": {"totalPagar": "113"}}, "0.00"),
-		({"resumen": {"totalPagar": True}}, "0.00"),
-		({"resumen": {"totalPagar": -1}}, "0.00"),
-		({"resumen": {"totalPagar": 10**11}}, "0.00"),
 		({"resumen": {"totalPagar": 10**11 - 1}}, "99999999999.00"),
 	],
 )
 def test_total(campos, esperado):
 	assert f"{leer(dte(**campos)).total:.2f}" == esperado
+
+
+@pytest.mark.parametrize("total", ["113", True, -1, 10**11])
+def test_un_total_que_no_se_lee_no_se_guarda_en_cero(total):
+	assert error_de(dte(resumen={"totalPagar": total})) == (
+		"DTE-REC-01: compra.json no es un DTE: tiene un monto que no se puede leer. Pide al proveedor el archivo JSON del DTE."
+	)
+
+
+def test_solo_una_factura_puede_no_decir_a_quien():
+	sin = dte(receptor=None)
+	assert error_de(sin) == (
+		"DTE-REC-01: compra.json no es un DTE: le falta el receptor. Pide al proveedor el archivo JSON del DTE."
+	)
+	assert leer(dte(receptor={"nrc": "1234567"})).receptores == ("", "1234567")
+	assert leer(dte(ident={"tipoDte": "01"}, receptor=None)).receptores == ("", "")
 
 
 def test_lo_que_no_se_puede_leer_queda_vacio():
@@ -227,11 +239,11 @@ def test_lo_que_no_se_puede_leer_queda_vacio():
 	],
 )
 def test_es_para(receptor, esperado):
-	assert rr.es_para(leer(dte(receptor=receptor)), NIT, "123456-7") is esperado
+	assert rr.es_para(leer(dte(ident={"tipoDte": "01"}, receptor=receptor)), NIT, "123456-7") is esperado
 
 
 def test_uno_que_emitio_la_misma_empresa_no_es_recibido():
-	assert not rr.es_para(leer(dte(receptor=None, emisor={"nit": "06140101901011"})), NIT, None)
+	assert not rr.es_para(leer(dte(emisor={"nit": "06140101901011"})), NIT, None)
 
 
 def test_es_el_mismo():
@@ -291,8 +303,36 @@ def test_dte_rec_03_con_otros_datos(total, dice):
 	assert rr.msg_no_es_pdf("factura.docx") == (
 		"DTE-REC-08: factura.docx no es un PDF. Sube la factura del proveedor en PDF."
 	)
-	assert rr.msg_pdf_repetido("ACC-PINV-2027-00011") == (
+	assert rr.msg_repetido("PDF", "ACC-PINV-2027-00011") == (
 		"DTE-REC-09: Este PDF ya está en la compra ACC-PINV-2027-00011. ¿También es de esta compra?"
+	)
+	assert rr.msg_repetido("DTE", "ACC-PINV-2027-00011", pregunta=False) == (
+		"DTE-REC-09: Este DTE ya está en la compra ACC-PINV-2027-00011."
+	)
+
+
+def test_error_al_reemplazar():
+	guardado = {
+		"tipo": "03 · Comprobante de crédito fiscal electrónico",
+		"sello": SELLO,
+		"emisor_nit": NIT_PROVEEDOR,
+		"fecha_emision": datetime.date(2027, 1, 12),
+		"total": 113.0,
+	}
+	otro_total = {"resumen": {"totalPagar": 5000}}
+	assert rr.error_al_reemplazar(leer(dte()), guardado) is None
+	assert rr.error_al_reemplazar(leer(dte(selloRecibido=None)), guardado) is None
+	assert rr.error_al_reemplazar(leer(dte(**otro_total)), guardado) is None
+	assert (
+		rr.error_al_reemplazar(leer(dte(**otro_total, selloRecibido=None)), guardado | {"sello": None})
+		is None
+	)
+	assert rr.error_al_reemplazar(leer(dte(**otro_total, selloRecibido=None)), guardado) == (
+		"DTE-REC-03: Este DTE ya está guardado con sello. Este archivo tiene otros datos y no trae sello. No se guardó."
+	)
+	assert rr.error_al_reemplazar(leer(invalidacion()), guardado) == (
+		"DTE-REC-03: Ese código ya está guardado como «03 · Comprobante de crédito fiscal electrónico» y este archivo es "
+		"«Evento de Invalidación». No se guardó."
 	)
 
 
@@ -370,7 +410,8 @@ def test_el_de_la_compra():
 	papel, dte_, invalidado = r("p", rr.EN_PAPEL), r("d", rr.DTE), r("i", rr.DTE, "Invalidado")
 	assert rr.el_de_la_compra([papel, dte_]) == "d"
 	assert rr.el_de_la_compra([invalidado, dte_]) == "d"
-	assert rr.el_de_la_compra([papel, invalidado]) == "i"
+	assert rr.el_de_la_compra([papel, invalidado]) == "p"
+	assert rr.el_de_la_compra([invalidado]) == "i"
 	assert rr.el_de_la_compra([r("e", rr.EVENTO), papel]) == "p"
 	assert rr.el_de_la_compra([r("e", rr.EVENTO)]) is None
 	assert rr.el_de_la_compra([]) is None

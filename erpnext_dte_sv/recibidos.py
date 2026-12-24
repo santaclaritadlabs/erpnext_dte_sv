@@ -129,12 +129,24 @@ def _guardar(leido, empresa, contenido, *, reemplazar):
 	guardado = frappe.db.get_value(
 		DT,
 		{"codigo": leido.codigo},
-		["name", "empresa", "creation", "sello", "emisor_nit", "emisor_nombre", "fecha_emision", "total"],
+		[
+			"name",
+			"empresa",
+			"creation",
+			"tipo",
+			"sello",
+			"emisor_nit",
+			"emisor_nombre",
+			"fecha_emision",
+			"total",
+		],
 		as_dict=True,
 		for_update=True,
 	)
 	if guardado and guardado.empresa != empresa:
 		return _respuesta(RECHAZADO, reglas.EN_OTRA_EMPRESA)
+	if guardado and (error := reglas.error_al_reemplazar(leido, guardado)):
+		return _respuesta(RECHAZADO, error)
 	igual = guardado and reglas.es_el_mismo(leido, guardado)
 	if guardado and not igual and not reemplazar:
 		return _respuesta(OTROS_DATOS, reglas.msg_otros_datos(leido, guardado), guardado.name)
@@ -305,7 +317,7 @@ def recibir_pdf(compra, archivo, contenido, *, confirmado=False):
 	if not clase:
 		return _respuesta(RECHAZADO, reglas.msg_ya_tiene(compra))
 	if not confirmado and (otra := _otra_compra_con(inv.company, archivos.sha256(contenido))):
-		return _respuesta(PREGUNTAR, reglas.msg_pdf_repetido(otra))
+		return _respuesta(PREGUNTAR, reglas.msg_repetido("PDF", otra))
 	d = _crear(
 		{
 			"empresa": inv.company,
@@ -382,16 +394,26 @@ def _factura(doc):
 
 
 def _a_la_compra(respuesta, compra):
-	"""Enlaza a la compra el DTE que se subió desde ella. Si no coinciden, lo pregunta."""
+	"""Enlaza a la compra el DTE que se subió desde ella. Si ya es de otra o no coinciden, lo pregunta."""
 	d = frappe.get_doc(DT, respuesta["documento"])
 	if COMPRA not in reglas.se_enlaza_a(d.clase, d.tipo_dte):
 		return respuesta | {"texto": reglas.msg_no_es_de_compra(d.tipo)}
+	if otra := _otra_compra_del_dte(d, compra):
+		return respuesta | {"situacion": PREGUNTAR, "texto": reglas.msg_repetido("DTE", otra)}
 	factura = _factura(frappe.get_doc(COMPRA, compra))
 	if not reglas.coinciden(d.as_dict(), factura):
 		texto = reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=True)
 		return respuesta | {"situacion": PREGUNTAR, "texto": texto}
 	enlazar(d.name, compra)
 	return respuesta if respuesta["situacion"] == GUARDADO else _respuesta(GUARDADO, None, d.name)
+
+
+def _otra_compra_del_dte(d, compra):
+	"""La otra compra sin cancelar que ya tiene ese DTE, o None. Si compra ya lo tiene, no hay nada que preguntar."""
+	suyas = [e.documento for e in d.enlaces if e.documento_tipo == COMPRA]
+	if not suyas or compra in suyas:
+		return None
+	return frappe.db.get_value(COMPRA, {"name": ["in", suyas], "docstatus": ["<", 2]})
 
 
 @frappe.whitelist(methods=["POST"])
@@ -552,7 +574,9 @@ def _botones(inv):
 	excluido, domiciliado = frappe.db.get_value(
 		"Supplier", inv.supplier, ["dte_sujeto_excluido", "dte_domiciliado"]
 	)
-	actual = reglas.el_de_la_compra(_enlazados_a(COMPRA, inv.name))
+	actual = reglas.el_de_la_compra(
+		[r for r in _enlazados_a(COMPRA, inv.name) if r.estado != reglas.INVALIDADO]
+	)
 	return reglas.botones(
 		{
 			"es_nuestro": bool(excluido and domiciliado) or inv.dte_tipo_dte == SUJETO_EXCLUIDO,
@@ -589,6 +613,8 @@ def _enlazar_por_codigo(inv, codigo):
 		return
 	if any(e.documento == inv.name for e in d.enlaces):
 		return
+	if inv.doctype == COMPRA and (otra := _otra_compra_del_dte(d, inv.name)):
+		datos.aviso(escape_html(reglas.msg_repetido("DTE", otra, pregunta=False)))
 	_enlazar(d, inv)
 	factura = _factura(inv)
 	if not reglas.coinciden(d.as_dict(), factura):
