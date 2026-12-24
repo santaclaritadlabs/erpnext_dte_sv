@@ -247,7 +247,7 @@ class TestProveedorDelExterior(PruebaRenta):
 		self.assertEqual(otro.dte_aplica_convenio, 0)
 
 	def test_aviso_del_certificado_que_vence(self):
-		administrador_dte()
+		admin = administrador_dte()
 		s, _ = self.del_exterior("Spain")
 		s.update(
 			{
@@ -261,7 +261,7 @@ class TestProveedorDelExterior(PruebaRenta):
 
 		def avisos():
 			renta_configuracion.revisar_certificados()
-			return frappe.db.count("Notification Log", {"document_name": s.name})
+			return frappe.db.count("Notification Log", {"document_name": s.name, "for_user": admin})
 
 		self.assertEqual(avisos(), 0)
 		s.db_set("dte_certificado_hasta", add_days(today(), 30))
@@ -270,14 +270,16 @@ class TestProveedorDelExterior(PruebaRenta):
 		self.assertEqual((avisos(), avisos()), (2, 2))
 
 	def test_la_lista_de_otro_ano(self):
-		administrador_dte()
+		admin = administrador_dte()
 		s, _ = self.del_exterior(state="DE")
 		s.db_set("dte_paraiso_propuesto", 0)  # como si la lista anterior no lo nombrara
 		frappe.db.set_default(renta_configuracion.LISTA_REVISADA, "2026")
 		for _vez in range(2):
 			renta_configuracion.revisar_lista_nueva()
 			avisos = frappe.get_all(
-				"Notification Log", {"subject": renta.ASUNTO_LISTA_NUEVA}, pluck="email_content"
+				"Notification Log",
+				{"subject": renta.ASUNTO_LISTA_NUEVA, "for_user": admin},
+				pluck="email_content",
 			)
 			self.assertEqual(len(avisos), 1)
 		self.assertIn("Acme Inc. United States", avisos[0])
