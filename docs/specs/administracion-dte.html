@@ -48,7 +48,7 @@ pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
 <tr><td>Una sección con su barra lateral: Inicio, Por atender, DTE y eventos, Documentos recibidos, Conciliación, Resumen del período, Archivos del mes, la configuración y el Estado del conector.</td><td>Una aplicación aparte de ERPNext, o reemplazar sus reportes y listas (D1).</td></tr>
 <tr><td>Los DTE de todos los tipos que emite el conector, con la nota de remisión, y sus eventos: contingencia, invalidación y retorno.</td><td>El Evento de Operaciones Especiales y los tipos que el conector no emite.</td></tr>
 <tr><td>Los montos sellados de cada mes, para cuadrar los libros de IVA y la declaración.</td><td>Generar los libros de IVA, los anexos o la declaración, o presentarlos.</td></tr>
-<tr><td>Guardar los DTE y eventos recibidos de proveedores, con su JSON, y las facturas de proveedores del exterior, con su PDF, y enlazarlos a la compra.</td><td>Leer buzones de correo o el portal del MH para traerlos solos: la persona los sube. La declaración de mercancías de una importación.</td></tr>
+<tr><td>Guardar los DTE y eventos recibidos de proveedores, con su JSON, las facturas de proveedores del exterior y los comprobantes en papel, con su PDF, y enlazarlos a la compra.</td><td>Leer buzones de correo o el portal del MH para traerlos solos: la persona los sube. La declaración de mercancías de una importación.</td></tr>
 <tr><td>Descargar los archivos de un mes o de un rango, y conservar el detalle de lo que llevaba cada descarga.</td><td>Conservar los ZIP más de 24 horas (D10).</td></tr>
 <tr><td>Probar que la copia externa sirve, leyendo de ella un mes completo.</td><td>Volver a cargar archivos en el sitio: si el sitio se pierde, se restaura desde su copia de respaldo (RNF-033).</td></tr>
 </tbody>
@@ -87,7 +87,7 @@ flowchart TB
 <li><strong>Ver.</strong> Barra lateral, Inicio, Por atender, DTE y eventos, Estado del conector y los botones del Emisor DTE. Incluye los colores por estado y ajusta dos pantallas a la <a href="#colores">regla de colores</a>: en Contingencia DTE, un plazo a menos de 6 horas dice «Vence en 5 horas» además de ir en rojo; una constancia de retención de renta anulada va en gris.</li>
 <li><strong>Cuadrar.</strong> Montos en el registro DTE, Resumen del período y Conciliación.</li>
 <li><strong>Descargar.</strong> Archivos del mes, con el detalle de cada descarga, y prueba del respaldo.</li>
-<li><strong>Recibir.</strong> Documentos recibidos, con las facturas del exterior, y su cruce con las compras.</li>
+<li><strong>Recibir.</strong> Documentos recibidos, con las facturas del exterior y los documentos en papel, y su cruce con las compras.</li>
 </ol>
 <p>Una pantalla que todavía no existe no aparece en la barra lateral ni en Inicio.</p>
 
@@ -96,13 +96,13 @@ flowchart TB
 <li><strong>Ninguna pantalla necesita una explicación.</strong> Si una parte pide un párrafo para entenderse, se rediseña con un patrón que la persona ya conoce. Un problema se dice en una línea y el botón de al lado nombra la acción: «DTE rechazado: número de documento no válido» y «Corregir cliente» (D7).</li>
 <li><strong>Empresa.</strong> Cada pantalla es de una empresa. Si solo hay un Emisor DTE, ya viene elegido. Los permisos de usuario de ERPNext se respetan: quien solo tiene acceso a la empresa A no ve la B.</li>
 <li><strong>Período.</strong> Un mes (por omisión, el actual) o un rango de fechas de 12 meses como máximo (DTE-PANEL-02).</li>
-<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. El filtro solo se muestra si la empresa tiene DTE en los dos ambientes. Los DTE de Pruebas y de Producción nunca se suman ni se mezclan en la misma tabla, y con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
+<li><strong>Ambiente.</strong> Por omisión, el que usa hoy el Emisor DTE. El filtro solo se muestra si la empresa tiene DTE en los dos ambientes. Los montos y las cantidades de Pruebas y de Producción nunca se suman, y un reporte nunca mezcla sus filas. En las dos listas de Frappe la persona puede quitar el filtro; si lo quita y hay de los dos ambientes, la columna «Ambiente» aparece y dice cuál es cada uno. Con Pruebas elegido el reporte lleva el letrero «Ambiente de pruebas: sin validez tributaria».</li>
 <li><strong>Filtros que ofrecen solo lo que existe.</strong> «Tipo de DTE» muestra los tipos que la empresa emite o emitió; «Establecimiento» aparece solo si hay más de uno. Los códigos del MH se muestran con su nombre: «03 · Comprobante de crédito fiscal».</li>
 <li><strong>Hora de El Salvador</strong> en todas las fechas.</li>
 <li><strong>Colores de ERPNext.</strong> La sección no tiene colores propios (ver <a href="#colores">Colores</a>).</li>
 <li><strong>Exportar e imprimir.</strong> Los botones de Frappe exportan a Excel o CSV e imprimen; exportar lleva las columnas que la persona eligió. Frappe anota en su registro de accesos («Access Log») quién exportó y cuándo.</li>
 <li><strong>Nada se corta en silencio.</strong> Un reporte muestra hasta 10,000 filas. Si hay más, un aviso arriba dice cuántas faltan (DTE-PANEL-01). Las listas de Frappe se leen por páginas y dicen cuántas filas hay en total. Los totales siempre se calculan con todas las filas.</li>
-<li><strong>Columnas a gusto de cada persona.</strong> DTE y eventos, Documentos recibidos, Conciliación y el detalle de una descarga tienen el botón «Columnas», en la fila de Imprimir y Exportar y separado de ellos. Con él se agregan, se quitan y se cambian de orden. La elección se guarda para esa persona y esa pantalla, y «Restablecer» vuelve a la inicial. Siempre queda al menos una columna, y el botón de acción de una fila no se puede quitar.</li>
+<li><strong>Columnas a gusto de cada persona.</strong> DTE y eventos, Documentos recibidos, Conciliación y el detalle de una descarga tienen el botón «Columnas», en la fila de Imprimir y Exportar y separado de ellos. Con él se agregan, se quitan y se cambian de orden. En las dos primeras, que son listas de Frappe, el botón abre el selector propio de Frappe. La elección se guarda para esa persona y esa pantalla, y «Restablecer» vuelve a la inicial. Siempre queda al menos una columna, y el botón de acción de una fila no se puede quitar.</li>
 <li><strong>Celular.</strong> La barra lateral se abre con un botón. Inicio y Por atender muestran una tarjeta por asunto. Las tablas empiezan con tres o cuatro columnas; Resumen del período, con el tipo de documento y su total.</li>
 <li><strong>Los datos se leen del registro DTE y de ERPNext en el momento.</strong> El reporte no guarda copias que puedan quedar viejas.</li>
 </ul>
@@ -133,7 +133,7 @@ flowchart TB
 <table>
 <thead><tr><th>Grupo</th><th>Opciones</th></tr></thead>
 <tbody>
-<tr><td class="c">Hoy</td><td>Inicio; Por atender, con la cantidad de asuntos.</td></tr>
+<tr><td class="c">Hoy</td><td>Inicio; Por atender.</td></tr>
 <tr><td class="c">Consultar</td><td>DTE y eventos; Documentos recibidos.</td></tr>
 <tr><td class="c">Cierre del mes</td><td>Conciliación; Resumen del período; Archivos del mes.</td></tr>
 <tr><td class="c">Configuración</td><td>Emisor DTE; Establecimientos; Puntos de venta. Son las pantallas que ya existen (ESP-005 y ESP-006).</td></tr>
@@ -144,7 +144,7 @@ flowchart TB
 <p>Está ordenado por lo que la persona necesita primero:</p>
 <ol>
 <li><strong>Estado en una línea:</strong> «Conectado con el MH», cuántos DTE están en cola y, si faltan 30 días o menos, cuándo vence el certificado. Un problema de <a href="#estado">Estado del conector</a> se agrega a esta línea. Cada dato lleva a su pantalla.</li>
-<li><strong>Asuntos con fecha límite,</strong> del que vence primero al último, hasta cinco, con el botón de su acción. «Ver los 6 asuntos» abre <a href="#atender">Por atender</a>, que los tiene todos. Si no hay ninguno, dice «Nada pendiente» y la hora de la última revisión.</li>
+<li><strong>Asuntos con fecha límite,</strong> del que vence primero al último, hasta cinco, con el botón de su acción. «Ver los 6 asuntos» abre <a href="#atender">Por atender</a>, que los tiene todos, también los vencidos y los que no tienen fecha. Si ninguno tiene una fecha por vencer, se ven aquí los primeros cinco de Por atender, con el título «2 asuntos por atender». «Nada pendiente», con la hora de la última revisión, aparece solo si Por atender está vacío.</li>
 <li><strong>Buscar un DTE</strong> por cliente, factura, número de control, código de generación o sello, en todos los períodos. Si hay un solo resultado abre ese DTE; si hay varios, abre DTE y eventos con ellos.</li>
 <li><strong>Cierre del mes anterior,</strong> en cuatro pasos: Conciliación, Documentos recibidos, Resumen y Archivos del mes. Cada paso dice lo que falta, por ejemplo «Faltan 2 DTE», y abre su pantalla con ese mes.</li>
 </ol>
@@ -155,28 +155,29 @@ flowchart TB
 <table>
 <thead><tr><th>Dato</th><th>De dónde sale</th><th>Se marca en rojo o naranja cuando</th><th>Botón</th></tr></thead>
 <tbody>
-<tr><td class="c">Ambiente y conexión</td><td>Ambiente en uso y estado de la conexión del Emisor DTE; hora de la última línea «Respuesta del MH» de la bitácora.</td><td>La conexión tiene un error o hay una contingencia abierta (con el enlace a ella).</td><td>«Cambiar contraseña»</td></tr>
+<tr><td class="c">Ambiente y conexión</td><td>Ambiente en uso y estado de la conexión del Emisor DTE; hora de la última línea «Respuesta del MH» de la bitácora.</td><td>La conexión tiene un error o hay una contingencia abierta (con el enlace a ella).</td><td>«Cambiar contraseña de la API»</td></tr>
 <tr><td class="c">Certificado</td><td>Fecha de vencimiento del certificado del ambiente en uso.</td><td>Faltan 30 días o menos.</td><td>«Reemplazar certificado»</td></tr>
 <tr><td class="c">Cola</td><td>Cantidad en Pendiente, Transmitiendo, Contingencia y Rechazado, y la fecha del más antiguo.</td><td>El más antiguo lleva más de una hora en Pendiente o Transmitiendo.</td><td>—</td></tr>
 <tr><td class="c">Revisión periódica</td><td>Última vez que corrió la revisión de cada 5 minutos, que el conector ya guarda para todo el sitio (ESP-008).</td><td>Pasaron más de 15 minutos: el programador de Frappe está detenido (mismo límite que DTE-CONT-12).</td><td>—</td></tr>
 <tr><td class="c">Bitácora</td><td>Fecha y resultado de la última verificación diaria y de la última completa: las líneas «Verificación de la bitácora».</td><td>Alguna falló, o la completa tiene más de una semana.</td><td>—</td></tr>
 <tr><td class="c">Copia externa</td><td>Archivos pendientes, archivos con error y última copia.</td><td>Hay errores. Si la empresa eligió «Sin copia externa», dice eso mismo, sin color de alarma: ya aceptó el riesgo.</td><td>—</td></tr>
-<tr><td class="c">Prueba del respaldo</td><td>Mes, fecha y resultado de la última <a href="#respaldo">prueba del respaldo</a>.</td><td>Nunca se hizo, tiene más de 12 meses o encontró diferencias.</td><td>«Probar respaldo»</td></tr>
+<tr><td class="c">Prueba del respaldo</td><td>Mes, fecha y resultado de la última <a href="#respaldo">prueba del respaldo</a>.</td><td>Nunca se hizo, tiene más de 12 meses o encontró diferencias. Con «Sin copia externa», dice eso mismo, sin color de alarma ni botón.</td><td>«Probar respaldo»</td></tr>
 <tr><td class="c">Versiones</td><td>Conector, Frappe, ERPNext y el Chrome que genera los PDF.</td><td>Falta el Chrome. El resto de los valores fijos está en «Formato del MH», con su enlace.</td><td>—</td></tr>
 </tbody>
 </table>
-<p>Ningún dato de esta tabla necesita un campo nuevo en el Emisor DTE. La pantalla no manda correos nuevos: los avisos de cada falla ya existen en ESP-006 a ESP-008.</p>
+<p>Ningún dato de esta tabla necesita un campo nuevo en el Emisor DTE. La fecha de vencimiento del certificado es hoy un campo que ningún rol lee: el servidor la entrega a los dos roles de esta sección, solo en Inicio y en esta pantalla. La fila «Prueba del respaldo» llega con el tercer PR. La pantalla no manda correos nuevos: los avisos de cada falla ya existen en ESP-006 a ESP-008.</p>
 <h3 id="credenciales">Cambiar la contraseña y el certificado</h3>
 <p>Los dos primeros botones abren el Emisor DTE en ese dato. Allí, junto a cada uno, hay un botón con el mismo nombre: hoy el dato se cambia escribiendo sobre el campo, y no se nota que se puede.</p>
 <ul>
-<li><strong>«Cambiar contraseña»</strong> pide la nueva, la guarda y prueba la conexión. Hay uno para la contraseña de la API y otro para la de la llave privada.</li>
+<li><strong>«Cambiar contraseña de la API»</strong> pide la nueva, la guarda y prueba la conexión.</li>
+<li><strong>«Cambiar contraseña de la llave»</strong> pide la nueva y la guarda solo si abre la llave del certificado cargado.</li>
 <li><strong>«Reemplazar certificado»</strong> pide el archivo y la contraseña de su llave, y los guarda juntos.</li>
 <li><strong>«Probar conexión»</strong> queda junto al estado de la conexión.</li>
 </ul>
 <p>Se guardan con las mismas validaciones, el mismo cifrado y los mismos permisos de ESP-006. La contraseña guardada nunca se muestra.</p>
 
 <h3 id="respaldo">Probar respaldo</h3>
-<p>Demuestra que la copia externa sirve (RNF-045). Se ofrece solo si la empresa tiene copia externa. La persona elige un mes, por omisión el anterior, y un trabajo en segundo plano lee de la copia cada archivo que el sitio conoce de ese mes y compara su hash con la bitácora. Al terminar guarda el resultado: «Enero de 2027: 1,520 archivos, sin diferencias», o la lista de los que faltan o cambiaron, y avisa (DTE-PANEL-04). No arma ningún ZIP. El conector ya revisa cada día una muestra (ESP-007); el mes completo lo prueba una persona al menos una vez al año, y esta pantalla lo marca cuando pasan 12 meses, sin enviar recordatorios.</p>
+<p>Demuestra que la copia externa sirve (RNF-045). Se ofrece solo si la empresa tiene copia externa. La persona elige un mes, por omisión el anterior, del ambiente en uso, y un trabajo en segundo plano lee de la copia cada archivo que el sitio conoce de ese mes y compara su hash con la bitácora. Al terminar guarda el resultado: «Enero de 2027: 1,520 archivos, sin diferencias», o la lista de los que faltan o cambiaron, y avisa (DTE-PANEL-04). No arma ningún ZIP. El conector ya revisa cada día una muestra (ESP-007); el mes completo lo prueba una persona al menos una vez al año, y esta pantalla lo marca cuando pasan 12 meses, sin enviar recordatorios.</p>
 
 <h2 id="dte">3. DTE y eventos</h2>
 <p>Lista todo lo que el conector generó, también lo rechazado y lo descartado (RF-177). Una fila es un documento o un evento. Es la lista del registro DTE en su <strong>vista «Reporte» de Frappe</strong>, que ya trae elegir, quitar y ordenar columnas, recordarlas por persona, filtrar, ordenar y exportar (D6). Abre con el mes actual, la empresa y su ambiente como filtros visibles.</p>
@@ -254,13 +255,13 @@ flowchart TB
 <tr><td class="c">En camino</td><td>En cola o en contingencia</td><td>Pendiente, Transmitiendo o Contingencia.</td><td>Nada, salvo que aparezca en <a href="#atender">Por atender</a>.</td></tr>
 <tr><td rowspan="2" class="c">No coinciden</td><td>DTE vigente con el documento cancelado</td><td>El DTE tiene sello y nadie lo invalidó, pero su documento de ERPNext está cancelado.</td><td>Abrir el DTE. Para el MH esa operación sigue vigente: se invalida si está en plazo o se vuelve a registrar en ERPNext.</td></tr>
 <tr><td>Invalidado con el documento sin cancelar</td><td>El DTE está Invalidado y ERPNext conserva el documento validado (ESP-009, campo «Factura sin cancelar»).</td><td>Seguir los pasos que da el aviso de ESP-009.</td></tr>
-<tr><td rowspan="3" class="c">Falta el documento recibido</td><td>Compra sin el DTE del proveedor</td><td>Factura de compra a un proveedor domiciliado sin un <a href="#recibidos">documento recibido</a> enlazado. No se listan las compras a sujetos excluidos, porque ese DTE lo emite la empresa.</td><td>Pedir el JSON al proveedor y subirlo.</td></tr>
+<tr><td rowspan="3" class="c">Falta el documento recibido</td><td>Sin documento</td><td>Factura de compra a un proveedor domiciliado sin un <a href="#recibidos">documento recibido</a> enlazado. No se listan las compras a sujetos excluidos, porque ese DTE lo emite la empresa.</td><td>Pedir el JSON al proveedor y subirlo. Si entregó un comprobante en papel, subir su PDF.</td></tr>
 <tr><td>Venta en consignación sin el CLE</td><td>Factura «Venta en consignación liquidada» (ESP-013) cuyo «CLE recibido» no está guardado en Documentos recibidos.</td><td>Pedir el JSON del comprobante de liquidación al consignatario y subirlo.</td></tr>
-<tr><td>Falta el PDF</td><td>Factura de compra a un proveedor no domiciliado sin su <a href="#exterior">factura del exterior</a>. Nunca aparece como compra sin DTE, porque ese proveedor no emite DTE.</td><td>Subir el PDF de la factura.</td></tr>
+<tr><td>Falta el PDF</td><td>Factura de compra a un proveedor no domiciliado sin su <a href="#exterior">factura del exterior</a>. Nunca aparece como «Sin documento», porque ese proveedor no emite DTE.</td><td>Subir el PDF de la factura.</td></tr>
 <tr><td class="c">No lleva DTE</td><td>El motivo: resumen del cierre de caja, corrección no aceptada, entrega de un reemplazo, venta en consignación ya liquidada, factura de saldo inicial («Is Opening»), transferencia dentro del mismo establecimiento o documento de un tipo que la empresa no emite.</td><td>El conector no emitió nada porque no correspondía.</td><td>Nada. Este grupo se ve al marcar «Mostrar también los que no llevan DTE».</td></tr>
 </tbody>
 </table>
-<p>En la pantalla, cada fila dice la situación, el documento, el cliente o proveedor, el total, el motivo en pocas palabras («Emisor desactivado al validar») y un botón con la acción: «Abrir factura», «Subir DTE» o «Subir PDF». Lo que no pide nada no lleva botón.</p>
+<p>En la pantalla, cada fila dice la situación, el documento, el cliente o proveedor, el total, el motivo en pocas palabras («Emisor desactivado al validar») y un botón con la acción: «Abrir factura», «Subir documento» o «Subir PDF». Lo que no pide nada no lleva botón.</p>
 <p>Arriba van las cifras del período: 376 DTE esperados, 372 con sello, 2 en camino, 1 rechazado y 1 que no existe. Las cuatro últimas siempre suman la primera, porque cada DTE esperado de un documento validado está en una sola de esas situaciones. Fuera de esa suma, y cada uno con su propio número, van los grupos «No coinciden» y «Falta el documento recibido». Un documento «Invalidado con el documento sin cancelar» sale de los esperados y se cuenta solo en «No coinciden». «Sin intento», «Validado con el emisor desactivado» y «Emitido solo en Pruebas» cuentan como «no existe». Un documento cancelado cuyo DTE se invalidó no cuenta en ninguna parte: esa operación terminó en los dos lados.</p>
 <p><strong>Facturas de saldo inicial.</strong> Una factura marcada «Is Opening» registra una deuda anterior al uso de ERPNext y no lleva DTE. Si alguien pone esa marca en una venta normal, la venta queda sin documentar. Por eso, cuando hay alguna en el período, arriba aparece una cifra más, «2 saldos iniciales, sin DTE», aunque el grupo «No lleva DTE» esté oculto. La cifra abre la lista, con el monto de cada una.</p>
 <p><strong>Desde cuándo compara.</strong> Los documentos anteriores al conector no deben aparecer como faltantes. El Emisor DTE gana la fecha y hora <strong>«Activo desde»</strong>, de solo lectura, que el conector pone la primera vez que se activa. La conciliación no lista documentos validados antes, y el período no se puede elegir anterior a esa fecha. Para los emisores que ya existen, la migración usa la primera activación que consta en la bitácora, que ya anota cada cambio de la casilla «Activo» con su fecha. De esas mismas líneas sale si el emisor estaba desactivado cuando se validó un documento. Si a un emisor activo le falta esa línea, la migración usa la fecha de su primer DTE.</p>
@@ -284,27 +285,31 @@ flowchart TB
 <p>Cada asunto muestra cuándo vence, el problema en una línea, el cliente o proveedor, el documento y un botón con la acción: «Corregir cliente», «Facturar», «Subir archivo». El botón nombra lo que se hace al llegar, y si no se puede saber dice «Abrir factura». Los que ya vencieron o no tienen fecha van al final. Lo que solo espera un DTE en camino no se lista.</p>
 
 <h2 id="recibidos">7. Documentos recibidos</h2>
-<p>La Normativa pide conservar en orden también lo que la empresa <em>recibe</em> (NCT 12.1). Hoy ERPNext guarda el PDF o el JSON del proveedor como un adjunto cualquiera, que se puede borrar o cambiar. Un DocType nuevo, <strong>«Documento Recibido»</strong>, lo guarda con el mismo cuidado que un DTE propio. Es de una de tres clases: DTE, evento o factura del exterior.</p>
+<p>La Normativa pide conservar en orden también lo que la empresa <em>recibe</em> (NCT 12.1). Hoy ERPNext guarda el PDF o el JSON del proveedor como un adjunto cualquiera, que se puede borrar o cambiar. Un DocType nuevo, <strong>«Documento Recibido»</strong>, lo guarda con el mismo cuidado que un DTE propio. Es de una de cuatro clases: DTE, evento, factura del exterior o documento en papel.</p>
 <p>Se ve como la lista normal de ese DocType en la vista «Reporte», igual que <a href="#dte">DTE y eventos</a>. Al abrirla muestra fecha, número, tipo, emisor, total, estado y archivos; se pueden agregar el documento enlazado, el NIT del emisor, el código de generación y el sello.</p>
 
 <h3 id="subir">Cómo se sube</h3>
 <ol>
 <li>Desde Documentos recibidos, <strong>«Subir documentos»</strong> acepta uno o varios archivos JSON, y el PDF de cada uno si lo hay. El PDF se une a su JSON si lleva el código de generación en el nombre; si no, se adjunta después en el registro.</li>
-<li>Desde una factura de compra, <strong>«Adjuntar DTE del proveedor»</strong> sube uno solo y lo enlaza. El botón se oculta en una compra a sujeto excluido y cuando la compra ya tiene su DTE. Si el proveedor no es domiciliado, el botón es <strong>«Adjuntar factura del exterior»</strong>.</li>
+<li>Desde una factura de compra, <strong>«Adjuntar DTE del proveedor»</strong> sube uno solo y lo enlaza. El botón se oculta en una compra a sujeto excluido y cuando la compra ya tiene su DTE. Si el proveedor no emitió un DTE, está al lado <strong>«Adjuntar documento en papel»</strong>. Si el proveedor no es domiciliado, el único botón es <strong>«Adjuntar factura del exterior»</strong>.</li>
 </ol>
 <p><strong>Una compra se puede validar sin su documento</strong> (D9), porque el proveedor a veces lo manda días después. Queda en la Conciliación hasta que se suba.</p>
 <p>El conector lee el JSON y llena todo lo demás; la persona no escribe nada. Con el ejemplo de una compra de $113.00 a «Ferretería El Clavo», el registro queda con el tipo «03 · Comprobante de crédito fiscal», número de control, código, fecha de generación, sello, NIT y nombre del proveedor, y el total. Si se subió desde la factura de compra en borrador, también llena «Nº de factura del proveedor», su fecha y «Documento del proveedor», solo si están vacíos.</p>
 
 <p><strong>Cómo sabe quien registra compras lo que falta.</strong> No ve la Conciliación, que es del administrador DTE. La factura de compra gana el campo de solo lectura «Documento recibido», con el enlace, y la lista de facturas de compra de ERPNext se filtra por ese campo vacío. «Documentos recibidos» tiene el acceso «Compras sin su documento», que abre esa lista ya filtrada y sin las compras a sujetos excluidos.</p>
 
-<h3 id="exterior">Facturas del exterior</h3>
+<h3 id="exterior">Facturas del exterior y documentos en papel</h3>
 <p>La factura de un proveedor de otro país, por ejemplo la de un servicio de alojamiento web, no es un DTE: no trae JSON, ni sello, ni un tipo del MH. Se guarda su PDF con el tipo propio <strong>«Factura del exterior»</strong>, sin código del MH (D8).</p>
+<p>Un proveedor del país puede entregar un comprobante en papel, por ejemplo una imprenta que da un recibo. La Normativa reconoce que hay documentos emitidos en físico: admite relacionarlos con un DTE. Se guarda su PDF escaneado con el tipo propio <strong>«Documento en papel»</strong>, y la compra deja de aparecer como pendiente (D11). El conector no decide si ese proveedor debía emitir un DTE. Si después lo entrega, se sube y queda como documento de la compra; el PDF se conserva.</p>
+<p>Los dos tipos siguen las mismas reglas:</p>
 <ul>
-<li><strong>Cómo se reconoce.</strong> El proveedor tiene sin marcar la casilla «Domiciliado en El Salvador para impuestos», la misma que usa la <a href="retencion-renta.html#domiciliado">retención de renta</a>.</li>
+<li><strong>Cómo se reconoce.</strong> La factura del exterior es de un proveedor que tiene sin marcar la casilla «Domiciliado en El Salvador para impuestos», la misma que usa la <a href="retencion-renta.html#domiciliado">retención de renta</a>. El documento en papel lo indica la persona, con el botón que pulsa.</li>
 <li><strong>De dónde salen los datos.</strong> De la factura de compra: proveedor, «Nº de factura del proveedor», su fecha, el total y la moneda. El conector no lee el PDF. Mientras la compra es borrador, los datos la siguen; al validarla quedan fijos. Si falta el número, dice «Sin número»; si falta la fecha, usa la fecha contable.</li>
-<li><strong>Cómo se sube.</strong> Desde la factura de compra. Si ya tiene un PDF adjunto, el conector lo propone. En «Subir documentos», un PDF que no acompaña a ningún JSON pide elegir su factura de compra, y solo ofrece las del exterior que no tienen PDF.</li>
-<li><strong>Si la compra no tiene PDF.</strong> Se puede validar igual. En Conciliación aparece como «Falta el PDF».</li>
-<li><strong>Si la compra se cancela y se corrige.</strong> El documento guardado se enlaza a la compra corregida y vuelve a tomar sus datos; la bitácora conserva los anteriores.</li>
+<li><strong>Cómo se sube.</strong> Desde la factura de compra. Si ya tiene un PDF adjunto, el conector lo propone. En «Subir documentos», un PDF que no acompaña a ningún JSON pide elegir su factura de compra. Si es de un proveedor domiciliado, pregunta si es el PDF de un DTE, y entonces pide el JSON, o un documento en papel.</li>
+<li><strong>Si la compra no tiene PDF.</strong> Se puede validar igual. El registro nace al subir el PDF: hasta entonces la compra no está en Documentos recibidos, sino en Conciliación, como «Falta el PDF» si es del exterior.</li>
+<li><strong>Si la compra se cancela y se corrige.</strong> El documento guardado se enlaza a la compra corregida y vuelve a tomar sus datos; la bitácora conserva los anteriores. Si la fecha pasa a otro mes, la lista y la descarga usan el mes nuevo. El archivo de la copia externa no se mueve, porque está bloqueado: el registro sabe dónde quedó.</li>
+<li><strong>Si la compra se cancela y no se corrige.</strong> El documento se conserva, sigue en la descarga de su mes y su estado pasa a «Compra cancelada».</li>
+<li><strong>Ambiente.</strong> No tiene, porque no es del MH: aparece con cualquiera de los dos ambientes elegido.</li>
 <li><strong>Estado.</strong> «Con PDF». No lleva sello, así que no aparece como «Sin sello».</li>
 </ul>
 <p>Ejemplo: la compra ACC-PINV-2027-00011 a «Lumen Software GmbH», factura 2027-0154 del 12/01/2027 por $120.00, queda en los documentos recibidos de enero y va en el ZIP de ese mes.</p>
@@ -320,7 +325,7 @@ flowchart TB
 <tr><td>Es del ambiente de pruebas del MH</td><td>No lo guarda si la empresa está en Producción (DTE-REC-05).</td></tr>
 <tr><td>El proveedor o el total no coinciden con la factura de compra desde donde se subió</td><td>Lo guarda, muestra la diferencia y pregunta si lo enlaza (DTE-REC-06).</td></tr>
 <tr><td>Es un Evento de Invalidación o de Retorno del proveedor</td><td>Lo guarda, lo une a su DTE por el código y, si es una invalidación, el DTE pasa a «Invalidado, según el archivo», con el texto «Leído del archivo que subió la persona X; el conector no lo comprobó». El NIT del emisor del evento tiene que ser el del DTE; si no, no lo guarda (DTE-REC-07). Si la empresa todavía no tiene ese DTE, el evento queda guardado y se une cuando llegue.</td></tr>
-<tr><td>En una factura del exterior, el archivo no es un PDF</td><td>No lo guarda (DTE-REC-08). Se mira el contenido, no solo la extensión.</td></tr>
+<tr><td>En una factura del exterior o un documento en papel, el archivo no es un PDF</td><td>No lo guarda (DTE-REC-08). Se mira el contenido, no solo la extensión.</td></tr>
 <tr><td>El mismo PDF ya está en otra compra (mismo SHA-256)</td><td>Muestra cuál es y pregunta si también es de esta (DTE-REC-09).</td></tr>
 </tbody>
 </table>
@@ -328,7 +333,7 @@ flowchart TB
 
 <h3 id="enlaces">A qué se enlaza</h3>
 <p>Un DTE recibido se enlaza a uno o varios documentos: factura de compra (crédito fiscal, factura, nota de crédito o débito), recibo de compra (nota de remisión), factura de venta (comprobante de retención que hizo un cliente, o comprobante de liquidación de un consignatario) o asiento contable (documento contable de liquidación u otro). El enlace es opcional y se puede cambiar. Lo demás no se edita. Al guardar una factura de compra con el código de un DTE recibido en «Nº de factura del proveedor», o una factura de venta con ese código en «CLE recibido», el conector los enlaza solo. Si el consignatario o el total del CLE no coinciden con la factura de venta, lo avisa igual que con una compra (DTE-REC-06).</p>
-<p><strong>Conservación.</strong> Los archivos usan las reglas de ESP-007: hash en la bitácora, nadie los borra ni los cambia, y copia externa en <code>&lt;NIT&gt;/&lt;ambiente&gt;/recibidos/&lt;año&gt;/&lt;mes&gt;/</code>. El NIT es el de la empresa que recibe; el ambiente se lee del JSON, y el año y el mes son los de la fecha de generación del DTE o del evento, igual que en la lista y en la descarga. No dependen del día en que se subió ni del mes en que la empresa lo declare: un crédito fiscal del 30/01 subido el 05/02 queda en enero. Una factura del exterior usa la fecha de la factura del proveedor y el ambiente en uso. La lista se filtra por mes, proveedor, tipo, estado y «sin enlazar», y se exporta.</p>
+<p><strong>Conservación.</strong> Los archivos usan las reglas de ESP-007: hash en la bitácora, nadie los borra ni los cambia, y copia externa en <code>&lt;NIT&gt;/&lt;ambiente&gt;/recibidos/&lt;año&gt;/&lt;mes&gt;/</code>. El NIT es el de la empresa que recibe; el ambiente se lee del JSON, y el año y el mes son los de la fecha de generación del DTE o del evento, igual que en la lista y en la descarga. No dependen del día en que se subió ni del mes en que la empresa lo declare: un crédito fiscal del 30/01 subido el 05/02 queda en enero. Una factura del exterior o un documento en papel usa la fecha que le puso el proveedor y se copia en <code>&lt;NIT&gt;/recibidos-sin-dte/&lt;año&gt;/&lt;mes&gt;/</code>. La lista se filtra por mes, proveedor, tipo, estado y «sin enlazar», y se exporta.</p>
 
 <h2 id="descarga">8. Archivos del mes</h2>
 <p>Entrega en un ZIP los archivos de un período completo, en cualquier momento de los 10 años (RNF-044). La persona pulsa «Descargar un período» y elige el mes, o un rango de hasta 12 meses, y si quiere lo emitido, lo recibido o ambos. La pantalla lista las descargas pedidas, con su período, fecha, cantidad de documentos, resultado y el botón del ZIP.</p>
@@ -342,7 +347,7 @@ flowchart TB
   E --> F
 </pre>
 <ul>
-<li><strong>Contenido.</strong> De cada DTE, los archivos guardados: Archivo DTE, documento firmado, respuesta del MH y PDF. De cada documento recibido, su JSON y su PDF. Van en carpetas <code>emitidos</code>, <code>recibidos</code> y <code>recibidos-exterior</code>, por año y mes, con el índice.</li>
+<li><strong>Contenido.</strong> De cada DTE, los archivos guardados: Archivo DTE, documento firmado, respuesta del MH y PDF. De cada documento recibido, su JSON y su PDF. Van en carpetas <code>emitidos</code>, <code>recibidos</code> y <code>recibidos-sin-dte</code> (facturas del exterior y documentos en papel), por año y mes, con el índice.</li>
 <li><strong>Índice.</strong> <code>indice.csv</code> tiene una línea por archivo: emitido o recibido, tipo, número de control, código de generación, fecha, cliente o proveedor, total, estado, nombre del archivo y SHA-256. Con él un tercero comprueba los archivos sin entrar al sistema.</li>
 <li><strong>Tamaño.</strong> Un ZIP lleva hasta 1,000 documentos; un mes con 2,500 da tres. La cifra se mide al implementar y se ajusta si hace falta. Antes de empezar, el conector comprueba que haya espacio en el disco (DTE-PANEL-05).</li>
 <li><strong>Aviso.</strong> Al terminar, quien la pidió recibe una notificación de ERPNext, sin adjuntos (DTE-PANEL-03). Si hubo diferencias, el aviso va también a los administradores DTE y a los System Manager (DTE-PANEL-04).</li>
@@ -351,9 +356,9 @@ flowchart TB
 <h3 id="detalle">Detalle de una descarga</h3>
 <p>Al tocar el período se abre lo que llevaba esa descarga. Se conserva aunque el ZIP ya se haya borrado, y no se edita ni se borra.</p>
 <ol>
-<li><strong>Resumen.</strong> Cuántos documentos hay de cada tipo, con una columna para los emitidos y otra para los recibidos. Las facturas del exterior tienen su propia fila. Tocar una cantidad filtra la lista de abajo, y el filtro se quita con su ✕.</li>
+<li><strong>Resumen.</strong> Cuántos documentos hay de cada tipo, con una columna para los emitidos y otra para los recibidos. Las facturas del exterior y los documentos en papel tienen cada uno su fila. Tocar una cantidad filtra la lista de abajo, y el filtro se quita con su ✕.</li>
 <li><strong>Archivo ZIP.</strong> Nombre, tamaño, hasta cuándo está disponible o cuándo se borró, y su huella SHA-256, para probar después que un ZIP entregado es ese. Un ZIP preparado otra vez puede tener otra huella; la de cada archivo de adentro no cambia.</li>
-<li><strong>Documentos.</strong> Uno por fila, con buscador y «Columnas»: emitido o recibido, fecha, número de control, tipo, cliente o proveedor, total, archivo (el JSON, o el PDF si es del exterior) y su SHA-256.</li>
+<li><strong>Documentos.</strong> Uno por fila, con buscador y «Columnas»: emitido o recibido, fecha, número de control, tipo, cliente o proveedor, total, archivo (el JSON, o el PDF si no es un DTE) y su SHA-256.</li>
 <li><strong>«Descargar CSV»</strong> entrega el índice guardado, el mismo que iba en el ZIP. Antes compara su hash con la bitácora.</li>
 </ol>
 <p>El índice guarda nombres y montos que ya están en el registro DTE y en Documentos recibidos, y lo ven los mismos dos roles (NCT 12.2).</p>
@@ -365,11 +370,11 @@ flowchart TB
 <tr><td class="c">Emisor DTE</td><td>Activo desde</td><td>Fecha y hora, solo lectura</td><td>El conector, la primera vez que se activa.</td><td>Desde esta fecha la conciliación revisa que cada operación tenga su DTE.</td></tr>
 <tr><td rowspan="2" class="c">DTE</td><td>Gravado sin IVA, Exento, No sujeto, Exportación, IVA, IVA percibido, IVA retenido, Renta retenida</td><td>Moneda, solo lectura</td><td>El conector, al generar el JSON.</td><td>Montos del documento que se firmó. Se usan en el Resumen del período.</td></tr>
 <tr><td>Otro valor</td><td>Moneda, solo lectura</td><td>Igual.</td><td>Compra a un sujeto excluido, monto sujeto a retención, valor remitido, liquidado o donado, según el tipo.</td></tr>
-<tr><td rowspan="3" class="c">Documento Recibido (nuevo)</td><td>Empresa, Clase, Tipo, Número, Código de generación, Fecha y hora, Sello, NIT y nombre del emisor, Total, Moneda, Ambiente</td><td>Solo lectura</td><td>El conector, al leer el JSON o, en una factura del exterior, la factura de compra.</td><td>Datos del documento del proveedor. Código, sello y NIT quedan vacíos en una factura del exterior.</td></tr>
-<tr><td>Estado</td><td>Con sello, Sin sello o Invalidado, siempre «según el archivo»; Con PDF, si es del exterior</td><td>El conector.</td><td>Un DTE sin sello no es deducible hasta que lo tenga.</td></tr>
+<tr><td rowspan="3" class="c">Documento Recibido (nuevo)</td><td>Empresa, Clase, Tipo, Número, Código de generación, Fecha y hora, Sello, NIT y nombre del emisor, Total, Moneda, Ambiente</td><td>Solo lectura</td><td>El conector, al leer el JSON o, si no es un DTE, la factura de compra.</td><td>Datos del documento del proveedor. Código, sello y ambiente quedan vacíos si no es un DTE; el NIT, si es del exterior.</td></tr>
+<tr><td>Estado</td><td>Con sello, Sin sello o Invalidado, siempre «según el archivo»; Con PDF o Compra cancelada, si no es un DTE</td><td>El conector.</td><td>Un DTE sin sello no es deducible hasta que lo tenga.</td></tr>
 <tr><td>Proveedor o cliente, Documentos enlazados, Archivos</td><td>Enlace, tabla y tabla</td><td>El conector propone el proveedor por su NIT; la persona puede cambiar los enlaces, no los archivos.</td><td>Compra, venta o asiento que respalda este documento.</td></tr>
-<tr><td class="c">Purchase Invoice</td><td>Documento recibido</td><td>Enlace, solo lectura</td><td>El conector, al enlazar.</td><td>El DTE o la factura del exterior que entregó el proveedor.</td></tr>
-<tr><td rowspan="3" class="c">Descarga DTE (nuevo)</td><td>Clase, Empresa, Desde, Hasta, Emitidos o recibidos</td><td>Los elige la persona; después, solo lectura</td><td>Al pedir la descarga o la prueba del respaldo. La clase es «Archivos del mes» o «Prueba del respaldo».</td><td>Qué período se pidió.</td></tr>
+<tr><td class="c">Purchase Invoice</td><td>Documento recibido</td><td>Enlace, solo lectura</td><td>El conector, al enlazar.</td><td>El DTE, la factura del exterior o el documento en papel que entregó el proveedor.</td></tr>
+<tr><td rowspan="3" class="c">Descarga DTE (nuevo)</td><td>Clase, Empresa, Ambiente, Desde, Hasta, Emitidos o recibidos</td><td>Los elige la persona; después, solo lectura</td><td>Al pedir la descarga o la prueba del respaldo. La clase es «Archivos del mes» o «Prueba del respaldo».</td><td>Qué período se pidió.</td></tr>
 <tr><td>Estado, Cantidad, Diferencias, Índice</td><td>Solo lectura</td><td>El conector, al terminar.</td><td>Resultado y lista de lo que llevaba. El índice es un archivo privado que no se borra; la prueba del respaldo no lo tiene.</td></tr>
 <tr><td>Resumen por tipo (tipo, emitidos, recibidos) y Archivos ZIP (nombre, tamaño, SHA-256, se borra el)</td><td>Tablas, solo lectura</td><td>Igual.</td><td>Lo que muestra el detalle de la descarga.</td></tr>
 </tbody>
@@ -381,7 +386,7 @@ flowchart TB
 <tbody>
 <tr><td class="c">DTE-PANEL-01</td><td>«Hay 14,320 filas y se muestran las primeras 10,000. Elige un período más corto. Los totales sí cuentan las 14,320.»</td><td>Quien abre el reporte.</td></tr>
 <tr><td class="c">DTE-PANEL-02</td><td>«Elige un rango de 12 meses como máximo.»</td><td>Quien filtra o pide una descarga.</td></tr>
-<tr><td class="c">DTE-PANEL-03</td><td>«La descarga de enero de 2027 está lista: 386 documentos en 1 ZIP. Se borra el 03/02/2027 a las 10:15.»</td><td>Quien la pidió.</td></tr>
+<tr><td class="c">DTE-PANEL-03</td><td>«La descarga de enero de 2027 está lista: 387 documentos en 1 ZIP. Se borra el 03/02/2027 a las 10:15.»</td><td>Quien la pidió.</td></tr>
 <tr><td class="c">DTE-PANEL-04</td><td>«La prueba del respaldo de enero de 2027 terminó con 2 diferencias: 1 archivo no está en la copia externa y 1 no coincide con la bitácora.» Con el enlace al resultado. En una descarga empieza con «La descarga de enero de 2027…».</td><td>Quien la pidió, administradores DTE y System Manager.</td></tr>
 <tr><td class="c">DTE-PANEL-05</td><td>«No hay espacio en el servidor para preparar la descarga: hacen falta unos 420 MB. Elige un período más corto o pide al técnico que libere espacio.»</td><td>Quien la pidió.</td></tr>
 <tr><td class="c">DTE-REC-01</td><td>«compra.json no es un DTE: le falta el código de generación. Pide al proveedor el archivo JSON del DTE.»</td><td>Quien sube.</td></tr>
@@ -395,7 +400,7 @@ flowchart TB
 <tr><td class="c">DTE-REC-09</td><td>«Este PDF ya está en la compra ACC-PINV-2027-00011. ¿También es de esta compra?»</td><td>Quien sube.</td></tr>
 </tbody>
 </table>
-<p>La bitácora gana cuatro tipos de línea: «Descarga de archivo», «Descarga de un período», «Prueba del respaldo» y «Documento recibido».</p>
+<p>La bitácora gana cuatro tipos de línea: «Descarga de archivo», «Descarga de un período», «Prueba del respaldo» y «Documento recibido». La línea «Descarga de un período» lleva la huella SHA-256 de cada ZIP y la del índice: aunque alguien cambie el registro de la descarga, la bitácora prueba qué ZIP se entregó.</p>
 
 <h2 id="roles">Roles y permisos</h2>
 <table>
@@ -417,7 +422,7 @@ flowchart TB
 <li><strong>Servicios.</strong> <code>descarga.py</code> prepara los ZIP y su índice, y prueba el respaldo; <code>recibidos.py</code> guarda y enlaza.</li>
 <li><strong>«Formato del MH».</strong> Gana el grupo «Administración DTE» con los límites (10,000 filas, rango de 12 meses, 1,000 documentos por ZIP, 24 horas para borrar los ZIP), leídos de las mismas constantes que usa el código, y lo que esta parte no hace se agrega a «Lo que el conector no hace».</li>
 <li><strong>Colores.</strong> <code>reglas/estados.py</code> gana la tabla estado y color. La lista de DTE, su registro y los reportes la reciben del servidor; ningún JavaScript la repite.</li>
-<li><strong>Botones.</strong> El servidor decide si se muestran «Ver bitácora», «Adjuntar DTE del proveedor», «Adjuntar factura del exterior», «Consultar en el MH», los de archivos y la acción de cada asunto; el JavaScript solo los dibuja.</li>
+<li><strong>Botones.</strong> El servidor decide si se muestran «Ver bitácora», «Adjuntar DTE del proveedor», «Adjuntar factura del exterior», «Adjuntar documento en papel», «Consultar en el MH», los de archivos y la acción de cada asunto; el JavaScript solo los dibuja.</li>
 <li><strong>Transacciones.</strong> El trabajo de la descarga confirma su avance por partes, y lo dice en la primera línea de su descripción. Enlazar un documento recibido al guardar una factura no confirma nada.</li>
 <li><strong>Barra lateral.</strong> La que Frappe v16 instala con la app, en un archivo del repositorio. No se construye otra.</li>
 <li><strong>Inicio y Por atender.</strong> Dos espacios de trabajo, cada uno con un «Custom HTML Block», porque ningún bloque de Frappe muestra las filas de un reporte. Los dos piden los asuntos a la misma función de <code>pendientes.py</code>.</li>
@@ -426,7 +431,7 @@ flowchart TB
 <li><strong>Columnas.</strong> Frappe recuerda las columnas de la vista «Reporte», pero no las de un Script Report. Un solo archivo, <code>public/js/columnas.js</code>, agrega «Columnas» a Conciliación y al detalle de la descarga, y guarda la elección en las preferencias del usuario de Frappe.</li>
 <li><strong>Detalle de la descarga.</strong> Lee el índice guardado por páginas de 100 filas; no crea un registro por documento.</li>
 <li><strong>Consulta rápida.</strong> Índice por empresa y fecha de generación en el registro DTE.</li>
-<li><strong>Permisos.</strong> El registro DTE hoy solo da «leer»; se agregan «reporte» y «exportar» para los dos roles. Las consultas pasan por los permisos de Frappe, no los saltan.</li>
+<li><strong>Permisos.</strong> El registro DTE hoy solo da «leer»; se agregan «reporte» y «exportar» para los dos roles. Las consultas pasan por los permisos de Frappe, no los saltan. La única excepción es la fecha de vencimiento del certificado, como dice <a href="#estado">Estado del conector</a>.</li>
 </ul>
 <h3 id="comprobar">Qué se comprueba antes de escribir las pantallas</h3>
 <p>Esto sale de la documentación y del código de Frappe v16, no de un sitio instalado. Se comprueba al empezar el primer PR. Si algo no se cumple, se corrige primero esta especificación.</p>
@@ -436,7 +441,8 @@ flowchart TB
 <tr><td>La vista «Reporte» recuerda las columnas de cada persona y puede mostrar los enlaces JSON y PDF.</td><td>DTE y eventos y Documentos recibidos pasan a Script Report con <code>columnas.js</code>.</td></tr>
 <tr><td>Una tabla puede empezar con menos columnas en el celular, sin cambiar las de la computadora.</td><td>En el celular se ven las mismas columnas, y la tabla se desliza.</td></tr>
 <tr><td>Una columna oculta de un Script Report sale al exportar.</td><td>El reporte agrega el filtro «Detalle del valor sin IVA», que las muestra.</td></tr>
-<tr><td>La barra lateral de la app se instala y se actualiza con «bench migrate» y puede mostrar la cantidad de asuntos.</td><td>La cantidad se ve solo en Inicio.</td></tr>
+<tr><td>La barra lateral de la app se instala y se actualiza con «bench migrate».</td><td>Una migración («patch») la crea y la actualiza.</td></tr>
+<tr><td>La vista «Reporte» admite el botón «Columnas», que abre el selector de Frappe («Pick Columns») y agrega «Restablecer».</td><td>Las columnas se eligen con «Pick Columns», en el menú de la vista.</td></tr>
 <tr><td>El permiso de usuario por empresa filtra un Script Report y un Custom HTML Block.</td><td>Cada consulta del servidor aplica el permiso de forma explícita.</td></tr>
 <tr><td>La exportación queda en «Access Log».</td><td>El conector la anota en su bitácora.</td></tr>
 </tbody>
@@ -448,11 +454,11 @@ flowchart TB
 <tbody>
 <tr><td class="c">Montos</td><td>Los montos de cada tipo de DTE contra el resumen de su JSON; signo y grupo de notas y retornos; DTE con mandante aparte; venta en consignación con y sin su CLE; la migración da lo mismo que la generación.</td></tr>
 <tr><td class="c">Período</td><td>El ejemplo de enero de 2027; invalidación en otro mes; factura y crédito fiscal del 28/12 invalidados el 08/01, que restan en meses distintos; DTE de contingencia sellado el mes siguiente; la cifra de lo sellado después del cierre; invalidación de una nota de crédito, que suma; DTE de Pruebas fuera del total de Producción.</td></tr>
-<tr><td class="c">Conciliación</td><td>Cada situación de la tabla; los cuatro números suman el total; compra con la factura de sujeto excluido sellada y la retención rechazada; entrega corregida con dos notas; documento con fecha contable y DTE de meses distintos; documento anterior a «Activo desde»; resumen de cierre de caja; reemplazo; venta en consignación liquidada; factura de saldo inicial, que se cuenta arriba aunque su grupo esté oculto; un DTE rechazado y luego corregido no aparece; compra a un no domiciliado sin PDF, que dice «Falta el PDF» y nunca «Compra sin el DTE del proveedor».</td></tr>
-<tr><td class="c">Por atender</td><td>Orden por vencimiento; un DTE sellado con plazo abierto no aparece; cada situación con su botón; Inicio y Por atender dan los mismos asuntos.</td></tr>
+<tr><td class="c">Conciliación</td><td>Cada situación de la tabla; los cuatro números suman el total; compra con la factura de sujeto excluido sellada y la retención rechazada; entrega corregida con dos notas; documento con fecha contable y DTE de meses distintos; documento anterior a «Activo desde»; resumen de cierre de caja; reemplazo; venta en consignación liquidada; factura de saldo inicial, que se cuenta arriba aunque su grupo esté oculto; un DTE rechazado y luego corregido no aparece; compra a un no domiciliado sin PDF, que dice «Falta el PDF» y nunca «Sin documento»; compra con un documento en papel, que ya no aparece.</td></tr>
+<tr><td class="c">Por atender</td><td>Orden por vencimiento; un DTE sellado con plazo abierto no aparece; cada situación con su botón; los asuntos de Inicio son los de Por atender con una fecha por vencer; con solo vencidos o sin fecha, Inicio muestra esos y no dice «Nada pendiente».</td></tr>
 <tr><td class="c">Columnas</td><td>La elección se guarda por persona y pantalla; una columna que ya no existe se ignora; no se puede quitar la última; exportar lleva las elegidas.</td></tr>
-<tr><td class="c">Credenciales</td><td>«Cambiar contraseña» y «Reemplazar certificado» pasan por las validaciones de ESP-006; ninguna respuesta devuelve el secreto; quien no tiene el rol no puede usarlos por la API.</td></tr>
-<tr><td class="c">Recibidos</td><td>Cada fila de «Qué revisa»; evento antes que su DTE; invalidación firmada por otro NIT; archivo con sello que completa uno sin sello; JSON mal formado, enorme o con texto HTML en un nombre; doble subida simultánea; nadie borra ni cambia el archivo; factura del exterior con PDF, sin número o sin fecha, con el PDF repetido, con otro archivo renombrado a .pdf, y de una compra cancelada y corregida.</td></tr>
+<tr><td class="c">Credenciales</td><td>Los dos «Cambiar contraseña» y «Reemplazar certificado» pasan por las validaciones de ESP-006; ninguna respuesta devuelve el secreto; quien no tiene el rol no puede usarlos por la API.</td></tr>
+<tr><td class="c">Recibidos</td><td>Cada fila de «Qué revisa»; evento antes que su DTE; invalidación firmada por otro NIT; archivo con sello que completa uno sin sello; JSON mal formado, enorme o con texto HTML en un nombre; doble subida simultánea; nadie borra ni cambia el archivo; factura del exterior con PDF, sin número o sin fecha, con el PDF repetido, con otro archivo renombrado a .pdf, y de una compra cancelada, corregida con fecha de otro mes o no corregida; documento en papel y, después, el DTE de la misma compra; las dos clases aparecen con cualquier ambiente.</td></tr>
 <tr><td class="c">Descarga</td><td>El índice coincide con los archivos y el resumen por tipo con el índice; la huella del ZIP es la del archivo entregado; un nombre que empieza con «=» no se vuelve fórmula al abrir el CSV; archivo cambiado o faltante en el sitio; corte a la mitad del trabajo; a las 24 horas se borra el ZIP y quedan el detalle y el CSV; ni el ZIP ni el índice se bajan sin permiso o por su dirección directa.</td></tr>
 <tr><td class="c">Respaldo</td><td>Archivo faltante y archivo cambiado en la copia externa; copia sin responder a la mitad; el botón no existe sin copia externa.</td></tr>
 <tr><td class="c">Colores</td><td>Cada estado del DTE tiene un color de la lista de Frappe; una prueba de guarda falla si un archivo de pantalla del conector (JavaScript, CSS o HTML armado en Python, sin contar las plantillas de PDF ni las leyendas de impresión) trae un código de color.</td></tr>
@@ -476,7 +482,7 @@ flowchart TB
 </ol>
 
 <h2 id="documentacion">Documentación que se actualiza</h2>
-<p>En el PR de esta especificación: RF-174 (DocType propio, eventos y facturas del exterior), RF-177, CU-10 (los dos roles de arriba), vista general, modelo de datos (Documento Recibido, Descarga DTE y campos nuevos), la referencia de ESP-009 a esta especificación, guía de instalación (prueba anual del respaldo) y trazabilidad. Cada PR de código marca después «Implementado en».</p>
+<p>En el PR de esta especificación: RF-174 (DocType propio, eventos, facturas del exterior y documentos en papel), RF-177, CU-10 (los dos roles de arriba), vista general, modelo de datos (Documento Recibido, Descarga DTE y campos nuevos), la referencia de ESP-009 a esta especificación, guía de instalación (prueba anual del respaldo) y trazabilidad. Cada PR de código marca después «Implementado en».</p>
 
 <h2 id="decisiones">Decisiones y puntos abiertos</h2>
 <p><strong>D1. Listas y reportes de Frappe, no una aplicación propia</strong> (decidida, 22/12/2026). Ya traen filtros, orden, exportación a Excel, impresión y permisos, y la persona los conoce porque el resto de ERPNext es igual. Solo se construyen a la medida Inicio, Por atender y el detalle de una descarga, que un reporte no puede mostrar.</p>
@@ -489,7 +495,8 @@ flowchart TB
 <p><strong>D8. Factura del exterior como tipo propio</strong> (decidida, 24/12/2026). No usa un código del MH porque no es un DTE. Se guarda junto a los DTE recibidos para que el mes esté completo en un solo lugar.</p>
 <p><strong>D9. Avisar, no bloquear, una compra sin su documento</strong> (24/12/2026). Bloquear la validación obligaría a retrasar el registro de la compra hasta que el proveedor mande el archivo.</p>
 <p><strong>D10. El ZIP dura 24 horas; su detalle se conserva</strong> (24/12/2026). Los originales siguen guardados y el ZIP se puede preparar otra vez.</p>
-<p id="no-se-hace"><strong>No se hace.</strong> Libros de IVA, anexos y declaración; Evento de Operaciones Especiales; lectura automática de correos o del portal del MH; comprobar por el conector el sello de un proveedor; usuario para auditores externos; emitir, corregir o invalidar desde esta sección; leer los datos del PDF de una factura del exterior; guardar la declaración de mercancías; el NIT o NRC del cliente como columna de DTE y eventos, que hoy solo está dentro del JSON.</p>
+<p><strong>D11. Documento en papel como tipo propio</strong> (24/12/2026). Sin él, la compra a un proveedor que no entrega DTE quedaría pendiente para siempre. Sigue el mismo patrón que la factura del exterior (D8).</p>
+<p id="no-se-hace"><strong>No se hace.</strong> Libros de IVA, anexos y declaración; Evento de Operaciones Especiales; lectura automática de correos o del portal del MH; comprobar por el conector el sello de un proveedor; usuario para auditores externos; emitir, corregir o invalidar desde esta sección; leer los datos de un PDF; guardar la declaración de mercancías; el NIT o NRC del cliente como columna de DTE y eventos, que hoy solo está dentro del JSON.</p>
 </main>
 </body>
 </html>

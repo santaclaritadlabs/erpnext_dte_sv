@@ -216,7 +216,7 @@ erDiagram
 <table>
 <thead><tr><th>Registro</th><th>Qué guarda</th><th>Quién lo llena y cuándo</th></tr></thead>
 <tbody>
-<tr><td>Documento Recibido</td><td>Un DTE o un evento que entrega un proveedor, con su JSON, o la factura de un proveedor del exterior, con su PDF: tipo, número, código de generación, fecha, sello, emisor, total, moneda, ambiente, estado y los documentos de ERPNext a los que se enlaza. Conserva cada archivo con su hash SHA-256.</td><td>Una persona sube el archivo; el conector lee los datos del JSON o, si es del exterior, de la factura de compra. Nadie los edita.</td></tr>
+<tr><td>Documento Recibido</td><td>Un DTE o un evento que entrega un proveedor, con su JSON, o la factura de un proveedor del exterior o un comprobante en papel, con su PDF: tipo, número, código de generación, fecha, sello, emisor, total, moneda, ambiente, estado y los documentos de ERPNext a los que se enlaza. Conserva cada archivo con su hash SHA-256.</td><td>Una persona sube el archivo; el conector lee los datos del JSON o, si no es un DTE, de la factura de compra. Nadie los edita.</td></tr>
 <tr><td>Descarga DTE</td><td>Una descarga de los archivos de un período o una prueba del respaldo: período, resultado, cantidades por tipo, huella de cada ZIP y el índice de lo que llevaba. El ZIP se borra a las 24 horas; el registro y el índice quedan.</td><td>El conector, cuando el Administrador DTE o el System Manager la pide.</td></tr>
 </tbody>
 </table>
