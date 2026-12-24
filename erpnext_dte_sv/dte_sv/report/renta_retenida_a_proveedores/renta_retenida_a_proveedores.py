@@ -3,6 +3,7 @@
 import calendar
 import datetime
 
+import erpnext
 from frappe.utils import cint
 
 from erpnext_dte_sv import renta_informe
@@ -47,6 +48,8 @@ def execute(filters=None):
 		columnas, datos = DETALLE, filas
 	else:
 		columnas, datos = RESUMEN, renta.resumen_del_f14(filas)
+	for fila in datos:
+		fila["company"] = filters["company"]  # de aquí sale la moneda de los montos
 	return (
 		[
 			{"fieldname": campo, "label": etiqueta, "fieldtype": tipo, "options": opciones, "width": ancho}
@@ -55,7 +58,11 @@ def execute(filters=None):
 		datos,
 		None,
 		None,
-		_comparacion(total, renta_informe.movimiento(filters["company"], desde, hasta)),
+		_comparacion(
+			total,
+			renta_informe.movimiento(filters["company"], desde, hasta),
+			erpnext.get_company_currency(filters["company"]),
+		),
 	)
 
 
@@ -68,15 +75,16 @@ def periodo(ano, mes):
 	)
 
 
-def _comparacion(total, movimiento):
+def _comparacion(total, movimiento, moneda):
 	diferencia = total - movimiento
+	monto = {"datatype": "Currency", "currency": moneda}
 	return [
-		{"label": "Renta del informe", "value": total, "datatype": "Currency"},
-		{"label": "Compras y pagos en la cuenta contable", "value": movimiento, "datatype": "Currency"},
+		{"label": "Renta del informe", "value": total, **monto},
+		{"label": "Compras y pagos en la cuenta contable", "value": movimiento, **monto},
 		{
 			"label": "Diferencia",
 			"value": diferencia,
-			"datatype": "Currency",
+			**monto,
 			"indicator": "Red" if diferencia else "Green",
 		},
 	]
