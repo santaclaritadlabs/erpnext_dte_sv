@@ -29,7 +29,7 @@ code{overflow-wrap:anywhere}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-016</p>
 <h1>Retención de renta en compras y ventas</h1>
-<p class="nota"><strong>Versión 1.1, del 24 de diciembre de 2026.</strong> Agrega lo que se precisó al programarla; lo resume <a href="#precisiones">Precisiones de la versión 1.1</a>. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+<p class="nota"><strong>Versión 1.2, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
 
 <p class="lead">Cuando la empresa paga ciertos servicios, alquileres o licencias, la ley la obliga a descontar una parte del pago y entregarla al Ministerio de Hacienda (MH) a cuenta del Impuesto sobre la Renta del proveedor. Esta parte hace que ERPNext calcule ese descuento en cada línea de la compra, que el proveedor reciba su constancia firmada y que la empresa registre la renta que sus propios clientes le retienen. No emite ningún documento tributario electrónico (DTE).</p>
 
@@ -367,6 +367,7 @@ flowchart TB
 <li><strong>Convenio.</strong> Cambia la tasa, no la fila. Una línea con 0 % no va al F14, porque no hubo retención.</li>
 <li><strong>Cambio a mano.</strong> Si la persona puso una retención que la tabla no prevé, el informe la muestra «Sin fila asignada» y el contador decide.</li>
 <li><strong>Anticipos y devoluciones.</strong> Un anticipo va en el mes en que se pagó. Una devolución del mismo mes resta. La de un mes posterior no resta: sale aparte, porque se recupera por escrito (<a href="#d9">D9</a>).</li>
+<li id="canceladas"><strong>Compras y pagos cancelados.</strong> Si se cancelan en el mismo mes de la retención, salen del informe. Si se cancelan en un mes posterior, siguen en el mes de la retención con la fila «Canceladas en un mes posterior» y, en «Detalle», la fecha de cancelación. No suman en las filas del F14 ni en el total: muestran cuánto de lo declarado ya no coincide. Ejemplo: una compra de julio con $30.00 de renta se cancela en agosto. El informe de julio dice «Canceladas en un mes posterior: 1 proveedor, $300.00, $30.00» y la fila 31 ya no la cuenta. Una devolución del mismo mes que se cancela después sale igual, con signo contrario.</li>
 <li><strong>Detalle de no domiciliados.</strong> El F14 pide además una lista con nombre, país, identificación, monto e impuesto de cada uno. El informe ya trae esos datos.</li>
 </ul>
 <p>Las filas y casillas son una constante de <code>reglas/renta.py</code> con la versión del formulario, y se ven en «Formato del MH». Si el MH publica otra versión, se actualizan con el conector.</p>
@@ -570,7 +571,7 @@ flowchart TB
 <h3 id="d11">D11. Fila del F14 de cada retención (interpretación; la confirma el contador)</h3>
 <p>El formulario no trae una guía que diga qué fila usar en cada caso. La <a href="#f14">tabla del F14</a> usa el nombre de cada fila y marca las que son interpretación. Solo ordena el informe: no cambia ninguna tasa.</p>
 
-<h2 id="precisiones">Precisiones de la versión 1.1</h2>
+<h2 id="precisiones">Precisiones</h2>
 <p>Donde esta sección y una anterior difieren, vale esta.</p>
 <ul>
 <li><strong>Categorías y grupos.</strong> Las categorías de ERPNext se llaman «Renta: » y el tipo de renta. El conector no escribe la categoría en el artículo ni el grupo en el proveedor de ERPNext: los guarda en sus propios campos y los pone en cada compra o anticipo. Así, una empresa del sitio que no calcula la renta no los hereda.</li>
@@ -587,7 +588,7 @@ flowchart TB
 <li><strong>Estados de la constancia.</strong> Espera el sello, Por generar, Falta firma, Por entregar, Enviando, Enviada, Error al enviar, Impresa, Reemplazada y Anulada. El correo de anulación sale solo si al proveedor le llegó esa constancia o una a la que reemplaza.</li>
 <li><strong>Cobro.</strong> El conector propone el monto a los clientes que son empresas del país, con la tasa que les toca, y en proporción si el pago es parcial. La base de una factura no puede pasar de su neto entre todos sus pagos. Si el monto no es la base por la tasa, el conector avisa sin detener. En el pago, la sección se ve solo si la empresa calcula la renta.</li>
 <li><strong>DTE-RENTA-11.</strong> Va a los contadores (Accounts Manager) y a los administradores DTE, una vez al mes.</li>
-<li><strong>Informe de proveedores.</strong> Una devolución del mismo mes se resta. La de un mes posterior sale en «Devoluciones de un mes anterior» y no se resta. Una compra cancelada sale de su mes, así que un informe ya declarado puede cambiar. La comparación con la cuenta toma las compras y los pagos a proveedores, no el pago al MH ni las partidas de diario.</li>
+<li><strong>Informe de proveedores.</strong> Una devolución del mismo mes se resta. La de un mes posterior sale en «Devoluciones de un mes anterior» y no se resta. Lo cancelado en un mes posterior se muestra aparte (<a href="#canceladas">compras y pagos cancelados</a>). La fecha de cancelación es la de los asientos que la revierten; si el documento cancelado se borra, ya no sale. La comparación con la cuenta toma las compras y los pagos a proveedores vigentes, no lo cancelado, el pago al MH ni las partidas de diario.</li>
 <li><strong>Permisos de los informes.</strong> Los ven Accounts User, Accounts Manager y Auditor. Un Administrador DTE necesita además uno de esos roles, porque ERPNext exige permiso sobre las compras y los pagos.</li>
 <li><strong>Límite.</strong> El archivo de la constancia que entrega un cliente es un adjunto privado normal: quien puede cambiar el pago puede quitarlo.</li>
 </ul>

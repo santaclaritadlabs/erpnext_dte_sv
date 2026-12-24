@@ -26,6 +26,7 @@ DETALLE = (
 	("constancia", "Constancia", "Link", "Constancia de retencion de renta", 160),
 	("documento_tipo", "Tipo de documento", "Data", None, 130),
 	("documento", "Documento", "Dynamic Link", "documento_tipo", 170),
+	("cancelada", "Cancelada el", "Date", None, 110),
 )
 RESUMEN = (
 	("fila", "Fila del F14", "Data", None, 210),
@@ -41,10 +42,10 @@ def execute(filters=None):
 	filters = filters or {}
 	desde, hasta = periodo(cint(filters.get("ano")), cint(filters.get("mes")))
 	filas = renta_informe.retenciones(filters["company"], desde, hasta)
-	total = sum(f["renta"] for f in filas)
+	total = sum(f["renta"] for f in filas if f["aparte"] != renta.CANCELADAS)
 	if filters.get("vista") == "Detalle":
 		for f in filas:
-			f["donde"] = renta.DE_OTRO_MES if f["de_otro_mes"] else str(f["fila"] or renta.SIN_FILA)
+			f["donde"] = f["aparte"] or str(f["fila"] or renta.SIN_FILA)
 		columnas, datos = DETALLE, filas
 	else:
 		columnas, datos = RESUMEN, renta.resumen_del_f14(filas)

@@ -18,12 +18,14 @@ def cuenta(empresa):
 
 
 def retenciones(empresa, desde, hasta):
-	"""Las del período y las devoluciones del período, que restan. Una línea que quedó en 0 % no es una retención."""
+	"""Las del período, las devoluciones del período, que restan, y las que se cancelaron en un mes posterior. Una línea que quedó en 0 % no
+	es una retención."""
 	categorias = frappe.get_all(
 		"Tax Withholding Account", {"company": empresa, "account": cuenta(empresa) or ""}, pluck="parent"
 	)
 	filas = _originales(empresa, categorias, withholding_date=["between", [desde, hasta]])
 	filas += _devueltas(empresa, categorias, getdate(desde), getdate(hasta))
+	filas += _canceladas(empresa, categorias, desde, hasta)
 	_completar(filas)
 	return sorted(filas, key=lambda f: (f["fecha"], f["documento"], f["tipo_de_renta"]))
 
@@ -44,6 +46,7 @@ def _originales(empresa, categorias, **filtros):
 	)
 	return [
 		{
+			"aparte": None,
 			"fecha": e.withholding_date,
 			"proveedor": e.party,
 			"categoria": e.tax_withholding_category,
@@ -57,7 +60,6 @@ def _originales(empresa, categorias, **filtros):
 			"documento_tipo": e.parenttype,
 			"documento": e.parent,
 			"origen": e.parent,
-			"de_otro_mes": False,
 		}
 		for e in entradas
 		if (e.parenttype, e.parent) == (e.withholding_doctype, e.withholding_name)
@@ -122,12 +124,50 @@ def _de_una_compra(empresa, categorias, compra):
 					"renta": previa[1] - monto,
 					"documento_tipo": COMPRA,
 					"documento": nota.name,
-					"de_otro_mes": (fuente["fecha"].year, fuente["fecha"].month)
-					!= (nota.posting_date.year, nota.posting_date.month),
+					"aparte": None if _mes(fuente["fecha"]) == _mes(nota.posting_date) else renta.DE_OTRO_MES,
 				}
 			)
 		antes = ahora
 	return filas
+
+
+def _canceladas(empresa, categorias, desde, hasta):
+	"""Lo que se pudo declarar y ya no está: las compras, los pagos y las devoluciones del período que se cancelaron en un mes posterior.
+	shortcut: la devolución de una compra que además usó un anticipo de otro mes va entera; repartirla si alguien lo necesita."""
+	filas = _originales(
+		empresa,
+		categorias,
+		docstatus=2,
+		withholding_amount=["!=", 0],
+		withholding_date=["between", [desde, hasta]],
+	)
+	quedan = []
+	for f in filas:
+		f["cancelada"] = _cancelada_el(f["documento_tipo"], f["documento"])
+		if not f["cancelada"] or _mes(f["cancelada"]) <= _mes(f["fecha"]):
+			continue
+		if f["renta"] < 0:
+			f["origen"] = frappe.db.get_value(COMPRA, f["documento"], "return_against")
+			if _mes(frappe.db.get_value(COMPRA, f["origen"], "posting_date")) != _mes(f["fecha"]):
+				continue  # era de un mes anterior: nunca se restó
+		quedan.append({**f, "aparte": renta.CANCELADAS})
+	return quedan
+
+
+def _mes(fecha):
+	return fecha.year, fecha.month
+
+
+def _cancelada_el(tipo, nombre):
+	"""ERPNext no guarda la fecha en que se canceló: es la de los asientos que la revierten."""
+	creado = frappe.get_all(
+		"GL Entry",
+		{"voucher_type": tipo, "voucher_no": nombre},
+		pluck="creation",
+		order_by="creation desc",
+		limit=1,
+	)
+	return creado[0].date() if creado else None
 
 
 def _completar(filas):
@@ -161,14 +201,21 @@ def _constancia(documento, tipo):
 
 
 def movimiento(empresa, desde, hasta):
-	"""Lo que las compras y los pagos sumaron a la cuenta en el período. No cuenta el pago al MH ni los asientos manuales."""
+	"""Lo que las compras y los pagos sumaron a la cuenta en el período. No cuenta el pago al MH, los asientos manuales ni lo cancelado,
+	que con «Enable Immutable Ledger» sigue en la cuenta."""
 	gl = frappe.qb.DocType("GL Entry")
-	filas = (
-		frappe.qb.from_(gl)
-		.select(gl.voucher_type, gl.debit, gl.credit)
-		.where((gl.company == empresa) & (gl.account == cuenta(empresa)) & (gl.is_cancelled == 0))
-		.where(gl.posting_date[desde:hasta] & gl.voucher_type.isin([COMPRA, PAGO]))
-		.run(as_dict=True)
-	)
-	# En un pago, el débito es la declaración que se paga al MH.
-	return sum((D(f.credit) - (D(f.debit) if f.voucher_type == COMPRA else 0) for f in filas), D(0))
+	total = D(0)
+	for tipo in (COMPRA, PAGO):
+		doc = frappe.qb.DocType(tipo)
+		filas = (
+			frappe.qb.from_(gl)
+			.join(doc)
+			.on(gl.voucher_no == doc.name)
+			.select(gl.debit, gl.credit)
+			.where((gl.company == empresa) & (gl.account == cuenta(empresa)) & (gl.is_cancelled == 0))
+			.where(gl.posting_date[desde:hasta] & (gl.voucher_type == tipo) & (doc.docstatus == 1))
+			.run(as_dict=True)
+		)
+		# En un pago, el débito es la declaración que se paga al MH.
+		total += sum((D(f.credit) - (D(f.debit) if tipo == COMPRA else 0) for f in filas), D(0))
+	return total

@@ -178,6 +178,8 @@ F14 = (
 )
 SIN_FILA = "Sin fila asignada"
 DE_OTRO_MES = "Devoluciones de un mes anterior"
+CANCELADAS = "Canceladas en un mes posterior"
+YA_NO_COINCIDE = "No está en las filas de arriba: si este mes ya se declaró, lo declarado ya no coincide"
 NO_SE_RESTA = "No se resta: se pide por escrito con la declaración modificatoria (art. 212)"
 
 
@@ -191,15 +193,19 @@ def fila_del_f14(grupo, tipo):
 
 def resumen_del_f14(retenciones):
 	"""Una línea por fila con cuántos proveedores, el monto y el impuesto, para copiarlos. retenciones: fila, proveedor, base, renta y
-	de_otro_mes, si es una devolución de un mes posterior al de la retención."""
+	aparte, si no va en su fila: DE_OTRO_MES o CANCELADAS."""
 	sumas = {}
 	for x in retenciones:
-		donde = DE_OTRO_MES if x["de_otro_mes"] else x["fila"] or SIN_FILA
+		donde = x["aparte"] or x["fila"] or SIN_FILA
 		de_la_fila = sumas.setdefault(donde, {})
 		base, monto = de_la_fila.get(x["proveedor"], (0, 0))
 		de_la_fila[x["proveedor"]] = (base + x["base"], monto + x["renta"])
 	conceptos = [(f.numero, f.concepto, f.casillas) for f in F14]
-	conceptos += [(SIN_FILA, "El contador decide dónde va", None), (DE_OTRO_MES, NO_SE_RESTA, None)]
+	conceptos += [
+		(SIN_FILA, "El contador decide dónde va", None),
+		(DE_OTRO_MES, NO_SE_RESTA, None),
+		(CANCELADAS, YA_NO_COINCIDE, None),
+	]
 	lineas = []
 	for donde, concepto, casillas in conceptos:
 		# Lo que se devolvió completo en el mismo mes no se declara.
