@@ -1,5 +1,7 @@
 """Los límites de las consultas de «Administración DTE» (ESP-017) y sus mensajes."""
 
+from itertools import pairwise
+
 from erpnext_dte_sv.reglas import plazos
 from erpnext_dte_sv.reglas.configuracion import PRUEBAS
 
@@ -10,6 +12,7 @@ EN_PRUEBAS = "Ambiente de pruebas: sin validez tributaria"
 AL_REVES = "La fecha «Hasta» es anterior a la fecha «Desde»."
 
 BARRA = "Administración DTE"
+TITULO = "Section Break"
 # La fila que la abre desde los menús de ERPNext, y la opción de cada menú tras la que va.
 ENTRADA = {
 	"type": "Link",
@@ -62,3 +65,12 @@ def con_entrada(menu, opciones):
 	"""Las opciones de un menú de ERPNext con la fila «Administración DTE»; al final, si la persona no ve la opción tras la que va."""
 	lugar = next((n for n, o in enumerate(opciones, 1) if o.get("link_to") == MENUS[menu]), len(opciones))
 	return [*opciones[:lugar], dict(ENTRADA), *opciones[lugar:]]
+
+
+def sin_titulos_vacios(opciones):
+	"""Las opciones sin el título de un grupo cuyas listas la persona no puede abrir."""
+	return [
+		opcion
+		for opcion, sigue in pairwise([*opciones, {"type": TITULO}])
+		if not opcion.get("type") == sigue.get("type") == TITULO
+	]

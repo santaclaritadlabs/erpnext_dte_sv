@@ -73,6 +73,7 @@ class TestAdministracion(PruebaContingencia):
 		configuracion = completa[completa.index("Configuración") : completa.index("Sistema")]
 		self.assertIn("Emisor DTE", configuracion)
 		self.assertIn("Códigos del MH", barra("Administrator")[0])
+		self.assertNotIn("Códigos del MH", completa)  # con solo este rol no puede abrir ninguna de sus listas
 		self.assertNotIn("DTE SV", boot["module_sidebars"])
 		self.assertEqual(boot["dte_emisores"], {EMPRESA: "Pruebas"})
 		self.assertEqual(boot["dte_en_dos_ambientes"], [])
