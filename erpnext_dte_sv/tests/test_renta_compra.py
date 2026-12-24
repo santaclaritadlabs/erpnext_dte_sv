@@ -234,6 +234,60 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		self.assertFalse(self.pide_numero(pi))
 		pi.insert().submit()
 
+	def test_la_compra_automatica_queda_en_borrador_hasta_tener_su_numero(self):
+		juan, hoy = self.proveedor(), frappe.utils.today()
+		frappe.db.set_value("Supplier", juan.name, "default_currency", "USD")
+		plan = frappe.get_doc(
+			{
+				"doctype": "Subscription Plan",
+				"plan_name": "Mantenimiento",
+				"item": "Reparación",
+				"currency": "USD",
+				"price_determination": "Fixed Rate",
+				"cost": 100,
+				"billing_interval": "Month",
+				"billing_interval_count": 1,
+			}
+		).insert()
+		suscripcion = frappe.get_doc(
+			{
+				"doctype": "Subscription",
+				"company": EMPRESA,
+				"party_type": "Supplier",
+				"party": juan.name,
+				"start_date": hoy,
+				"generate_invoice_at": "Beginning of the current subscription period",
+				"submit_invoice": 1,
+				"plans": [{"plan": plan.name, "qty": 1}],
+			}
+		).insert()
+		suscripcion.process(hoy)
+		repetida = self.compra(juan, ("Reparación", 1, 100), bill_no="15").insert().submit()
+		repeticion = frappe.get_doc(
+			{
+				"doctype": "Auto Repeat",
+				"reference_doctype": COMPRA,
+				"reference_document": repetida.name,
+				"frequency": "Monthly",
+				"start_date": hoy,
+				"submit_on_creation": 1,
+			}
+		)
+		frappe.make_property_setter(
+			{"doctype": COMPRA, "doctype_or_field": "DocType", "property": "allow_auto_repeat", "value": 1}
+		)
+		repeticion.insert()
+		creadas = (
+			frappe.get_last_doc(COMPRA, {"subscription": suscripcion.name}),
+			repeticion.make_new_document(),
+		)
+		for pi in creadas:
+			self.assertEqual((pi.docstatus, pi.bill_no), (0, None))
+			self.assertError("DTE-COMPRA-01", frappe.get_doc(COMPRA, pi.name).submit)  # la valida una persona
+			pi = frappe.get_doc(COMPRA, pi.name)
+			pi.bill_no = "16"
+			self.assertEqual(pi.submit().docstatus, 1)
+
 	def pide_numero(self, pi):
 		campos = ("company", "supplier", "is_return", "return_against", "is_opening")
 		return valores_propuestos(
