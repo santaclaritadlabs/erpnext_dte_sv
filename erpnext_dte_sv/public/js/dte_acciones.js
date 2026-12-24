@@ -104,12 +104,6 @@ function dte_tabla_html(columnas, filas) {
 		.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas.join("")}</tbody></table></div>`;
 }
 
-// Lo que el servidor dice que se ve. No enumerable: Frappe borra del documento lo que el servidor no conoce cada vez que lo
-// recalcula, por ejemplo al elegir un artículo, y la sección se escondería.
-function dte_marcar(frm, marca, valor) {
-	Object.defineProperty(frm.doc, marca, { value: valor, writable: true, configurable: true, enumerable: false });
-}
-
 // El mismo botón en el Emisor DTE y en la Contingencia DTE.
 erpnext_dte_sv.boton_terminar_contingencia = function (frm, nombre, grupo) {
 	frm.add_custom_button("Terminar contingencia", () =>

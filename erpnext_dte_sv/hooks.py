@@ -19,6 +19,7 @@ before_uninstall = "erpnext_dte_sv.install.before_uninstall"
 doctype_js = {
 	**{
 		doctype: [
+			"public/js/marcar.js",
 			"public/js/dte_acciones.js",
 			"public/js/invalidacion.js",
 			"public/js/corregir_nre.js",
@@ -37,7 +38,7 @@ doctype_js = {
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 	"Account": "public/js/cuenta.js",
 	"Item": "public/js/articulo.js",
-	"Payment Entry": "public/js/pago.js",
+	"Payment Entry": ["public/js/marcar.js", "public/js/pago.js"],
 	"Warehouse": "public/js/almacen.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
