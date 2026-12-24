@@ -24,7 +24,7 @@ from tests_reglas.test_retorno_de_exportacion import er as er_de_exportacion
 def copiados(documento):
 	"""Solo los que no son cero, desde el JSON como queda guardado."""
 	todos = montos.del_documento(rd.leer(rd.compacto(documento)))
-	assert set(todos) == set(montos.CAMPOS)
+	assert set(todos) == set(montos.CAMPOS) and None not in todos.values()
 	return {campo.removeprefix("monto_"): monto for campo, monto in todos.items() if monto}
 
 
@@ -48,13 +48,14 @@ def test_montos_de_cada_tipo(documento, esperado):
 
 def test_credito_fiscal_y_su_nota():
 	"""El IVA va aparte de la venta, con su percepción o su retención."""
-	for d in (documento_ccf(percibe=True), nota()):
+	for d in (documento_ccf(percibe=True), documento_ccf(agente_retencion=True), nota()):
 		r, c = d["resumen"], copiados(d)
 		assert c["gravado"] == r["totalGravada"] - r.get("descuGravada", 0)
 		assert c["iva"] == r["tributos"][0]["valor"]
 		assert c.get("iva_percibido", 0) == r["ivaPerci"]
 		assert c.get("iva_retenido", 0) == r["ivaRete"]
 	assert copiados(documento_ccf(percibe=True))["iva_percibido"] > 0
+	assert copiados(documento_ccf(agente_retencion=True))["iva_retenido"] > 0
 
 
 def test_exportacion_con_su_flete_y_su_retorno_sin_el():
@@ -233,6 +234,21 @@ def test_sellados_despues_del_cierre_y_sin_sello():
 		("Sin sello todavía", 3, None, None, None),
 	]
 	assert lineas([]) == ([], lineas([])[1])
+
+
+def test_cada_fila_dice_su_nivel_y_que_dte_abre():
+	filas = montos.resumen(
+		[movimiento("07", tarde=True, valores=con(otro=100)), movimiento("05", valores=con(otro=10))], 1
+	)[0]
+	assert [(f["documento"], f["nivel"], f.get("filtros"), f.get("total")) for f in filas] == [
+		("Retenciones hechas a proveedores", 0, None, None),
+		("Notas de crédito", 1, {"tipo_dte": "05", "monto_otro": [">", 0]}, None),
+		("Comprobantes de retención", 1, {"tipo_dte": "07"}, None),
+		("Total", 0, None, None),
+		("Sellados después del cierre", 0, None, None),
+		("Retenciones hechas a proveedores", 1, None, None),
+		("Sin sello todavía", 0, None, None),
+	]
 
 
 def test_cantidades():

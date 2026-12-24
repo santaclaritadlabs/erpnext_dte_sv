@@ -63,11 +63,9 @@ DESPUES_DEL_CIERRE, SIN_SELLO = "Sellados después del cierre", "Sin sello todav
 
 
 def es_de_exportacion(json):
+	"""La exportación o su retorno, el único que relaciona una."""
 	relacionados = json.get("documentoRelacionado") or [{}]
-	return EXPORTACION in (
-		documento.tipo(json),
-		relacionados[0].get("tipoDocumento") if documento.tipo(json) == RETORNO else None,
-	)
+	return EXPORTACION in (documento.tipo(json), relacionados[0].get("tipoDocumento"))
 
 
 def exportado(json):
@@ -135,7 +133,7 @@ def _de_una_venta(resumen):
 # --- El «Resumen del período» ---
 
 
-def grupo(tipo, montos, *, con_mandante=False):
+def grupo(tipo, montos, *, con_mandante):
 	"""En qué parte del resumen va un DTE sellado."""
 	propio = next((g for campo, g in SEGUN_SU_MONTO.get(tipo, ()) if montos[campo]), GRUPO_DE[tipo])
 	return TERCEROS if con_mandante and propio in VENTAS_PROPIAS else propio
@@ -213,7 +211,7 @@ def _vacia():
 def _del_grupo(g, lineas, total):
 	filas = [{"documento": g, "nivel": 0}]
 	# Primero lo que se generó, en el orden de los tipos; después lo que se invalidó.
-	for (invalidado, tipo), linea in sorted(lineas.items(), key=lambda par: (par[0][0], str(par[0][1]))):
+	for (invalidado, tipo), linea in sorted(lineas.items()):
 		if invalidado:
 			texto, cuales = _invalidados(linea), {"name": ["in", linea["nombres"]]}
 		elif tipo:
@@ -246,17 +244,18 @@ def _cifras(totales):
 
 
 def cantidades(cuentas):
-	"""La tabla «Cantidades»: una fila por tipo de DTE y por clase de evento. cuentas: [(clase, tipo o None, estado, cuántos)]."""
+	"""La tabla «Cantidades»: una fila por tipo de DTE y por clase de evento, que va al final. cuentas: [(clase, tipo o None, estado, cuántos)],
+	sin repetir."""
 	filas = {}
 	for clase, tipo, estado, cuantos in cuentas:
 		fila = filas.setdefault(
-			(tipo or "ZZ", clase),
+			(str(tipo), clase),
 			{
 				"documento": f"{tipo} · {plural(tipo).capitalize()}" if tipo and tipo != RETORNO else clase,
 				"filtros": {"clase": clase, **({"tipo_dte": tipo} if tipo else {})},
 				"total": 0,
 			},
 		)
-		fila[estado] = fila.get(estado, 0) + cuantos
+		fila[estado] = cuantos
 		fila["total"] += cuantos
 	return [filas[clave] for clave in sorted(filas)]
