@@ -322,6 +322,7 @@ def resolver_004(nombre, r004, usuario=CONECTOR):
 		escribir(
 			nombre,
 			rechazo_004=1,
+			descripcion_msg=r004.get("descripcionMsg"),  # dice si lo repetido es el código o el número
 			situacion="Rechazo 004 por confirmar: el MH dice que ya existe y la consulta no "
 			"respondió. El conector lo consulta en cada revisión.",
 		)

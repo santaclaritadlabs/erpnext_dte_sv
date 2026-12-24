@@ -4,6 +4,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
+from erpnext_dte_sv.reglas.estados import PENDIENTE
 
 ZONA_SV = ZoneInfo("America/El_Salvador")
 LIMITE = 999_999_999_999_999
@@ -96,7 +97,30 @@ def consecutivo(numero_control):
 	return int(numero_control.rpartition("-")[2])
 
 
-def error_al_reanudar(ultimo, minimo):
-	if minimo <= ultimo < LIMITE:
+def sin_emitir(estado, numero_control):
+	"""Un DTE que ERPNext tiene pendiente y sin número: si su número está en la copia externa, salió después del respaldo."""
+	return estado == PENDIENTE and not numero_control
+
+
+def se_escribe_a_mano(en_erpnext, en_la_copia):
+	"""El último número usado solo se escribe si la copia externa no conoce uno mayor que el de ERPNext."""
+	return en_la_copia <= en_erpnext
+
+
+def error_al_reanudar(ultimo, en_erpnext, en_la_copia):
+	if not se_escribe_a_mano(en_erpnext, en_la_copia):
+		return (
+			None
+			if ultimo == en_la_copia
+			else f"El último número usado es el {en_la_copia}, según la copia externa."
+		)
+	if en_erpnext <= ultimo < LIMITE:
 		return None
-	return f"El último número usado debe estar entre {minimo} y 999 999 999 999 998."
+	return f"El último número usado debe estar entre {en_erpnext} y 999 999 999 999 998."
+
+
+def msg_sin_firmado(numero, codigo, documento):
+	return (
+		f"No se puede reanudar: la copia externa no tiene el documento firmado del DTE {codigo} ({documento}), que ya usó "
+		f"el número {numero}. Recupera ese archivo en la copia externa y vuelve a intentarlo."
+	)

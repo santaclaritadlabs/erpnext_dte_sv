@@ -227,9 +227,7 @@ def hay_numeros_desde(empresa, carpeta, numero):
 		return False
 	try:
 		s3, bucket = cliente(empresa, espera=ESPERA_NUMERO)
-		hallados = s3.list_objects_v2(
-			Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{numero:015d}", MaxKeys=1
-		)
+		hallados = s3.list_objects_v2(Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{numero:015d}")
 	except Exception as e:
 		frappe.cache.set_value(pausa, 1, expires_in_sec=SIN_INSISTIR)
 		codigo = codigo_error(e)
@@ -240,7 +238,7 @@ def hay_numeros_desde(empresa, carpeta, numero):
 		else:
 			datos.avisar(datos.tecnicos(), f"[{correlativo.NUM_02}] {empresa}", texto, EMISOR, empresa)
 		return False
-	return bool(hallados.get("Contents"))
+	return any(reglas.leer_numero(o["Key"].removeprefix(carpeta)) for o in hallados.get("Contents", []))
 
 
 def numeros_copiados(s3, bucket, carpeta, despues_de):
@@ -248,9 +246,10 @@ def numeros_copiados(s3, bucket, carpeta, despues_de):
 	paginas = s3.get_paginator("list_objects_v2").paginate(
 		Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{despues_de + 1:015d}"
 	)
-	return [
+	leidos = (
 		reglas.leer_numero(o["Key"].removeprefix(carpeta)) for p in paginas for o in p.get("Contents", [])
-	]
+	)
+	return [n for n in leidos if n]
 
 
 def firmado_copiado(s3, bucket, carpeta, codigo):

@@ -26,7 +26,7 @@
    "NoSuchBucket": "No existe el contenedor «b1» en el servicio. Revise el nombre del contenedor.",
    "Otro": "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle.",
    "SignatureDoesNotMatch": "El almacenamiento rechazó la credencial. Revise el identificador y el secreto de la credencial en esta sección y pulse «Probar archivo».",
-   "Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet."
+   "Tiempo": "El servicio no respondió a tiempo. Revise la conexión del servidor a internet."
   }
  },
  "armado": {

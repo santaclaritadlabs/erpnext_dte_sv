@@ -25,7 +25,7 @@ ERRORES_S3 = {
 	"AccessDenied": "La credencial no tiene permiso para escribir, leer o listar en el contenedor. Revise sus permisos en el "
 	"proveedor.",
 	"NoSuchBucket": "No existe el contenedor «{bucket}» en el servicio. Revise el nombre del contenedor.",
-	"Tiempo": "El servicio no respondió en 30 segundos. Revise la conexión del servidor a internet.",
+	"Tiempo": "El servicio no respondió a tiempo. Revise la conexión del servidor a internet.",
 }
 
 
@@ -60,9 +60,9 @@ def nombre_del_numero(numero, mes, codigo):
 
 
 def leer_numero(nombre):
-	"""«000000000000012-12-<código>» → (12, 12, código)"""
-	numero, mes, codigo = nombre.split("-", 2)
-	return int(numero), int(mes), codigo
+	"""«000000000000012-12-<código>» → (12, 12, código). None si es otro archivo que alguien dejó en la carpeta."""
+	partes = re.fullmatch(r"([0-9]{15})-(0[1-9]|1[0-2])-([0-9A-Z-]+)", nombre)
+	return (int(partes[1]), int(partes[2]), partes[3]) if partes else None
 
 
 def firmado_vigente(codigo, claves):

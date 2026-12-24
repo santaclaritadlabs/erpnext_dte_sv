@@ -59,7 +59,7 @@ def _detener(nombre, empresa, establecimiento, ejercicio):
 	)
 	if frappe.db.get_value(CORRELATIVO, nombre, "detenida", for_update=True):
 		return
-	frappe.db.set_value(CORRELATIVO, nombre, "detenida", 1)
+	frappe.db.set_value(CORRELATIVO, nombre, {"detenida": 1, "en_uso": 1})  # en uso: ya no se corrige a mano
 	bitacora.anotar(NUMERACION_DETENIDA, empresa, None, "Error", {"correlativo": nombre}, CONECTOR)
 	datos.avisar(
 		datos.administradores_y_tecnicos(),

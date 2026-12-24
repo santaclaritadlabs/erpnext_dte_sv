@@ -26,15 +26,15 @@ from erpnext_dte_sv.transmision import encolar_reintentos
 LECTURAS_A_LA_VEZ = 16
 
 
-def _serie_detenida(nombre):
-	"""La serie, bloqueada, después de revisar el rol y el permiso sobre la empresa."""
+def _serie_detenida(nombre, *, bloquear=False):
+	"""La serie, después de revisar el rol y el permiso sobre la empresa."""
 	frappe.only_for(datos.TECNICO)
 	c = frappe.db.get_value(
 		CORRELATIVO,
 		nombre,
 		["name", "empresa", "establecimiento", "ejercicio", "ultimo_numero", "detenida", "reanudada_desde"],
 		as_dict=True,
-		for_update=True,
+		for_update=bloquear,
 	)
 	if not c:
 		frappe.throw("No existe ese correlativo.", frappe.DoesNotExistError)
@@ -45,10 +45,10 @@ def _serie_detenida(nombre):
 
 
 def _comparar(c):
-	"""(el mayor número usado, los DTE que ERPNext no tiene). Cada DTE: numero, codigo, clave, firmado, sellado, documento, y
+	"""(el mayor número de la copia externa, los DTE que ERPNext no tiene). Cada DTE: numero, codigo, clave, firmado, sellado, documento, y
 	local si ERPNext lo tiene todavía sin emitir."""
 	if frappe.db.get_value("Emisor DTE", c.empresa, "copia_externa") != archivo.S3:
-		return c.ultimo_numero, []
+		return 0, []
 	s3, bucket = conservacion.cliente(c.empresa)
 	nit, ambiente = datos.nit(c.empresa), frappe.db.get_value("Emisor DTE", c.empresa, "ambiente")
 	carpeta = conservacion.carpeta_de_numeros(nit, ambiente, c.ejercicio, c.establecimiento)
@@ -62,7 +62,7 @@ def _comparar(c):
 	faltan = [
 		SimpleNamespace(numero=numero, codigo=codigo, mes=mes, local=locales.get(codigo))
 		for numero, mes, codigo in copiados
-		if codigo not in locales or _sin_emitir(locales[codigo])
+		if codigo not in locales or reglas.sin_emitir(locales[codigo].estado, locales[codigo].numero_control)
 	]
 
 	def leer(f):
@@ -73,11 +73,7 @@ def _comparar(c):
 		for f, (clave, firmado, sellado) in zip(faltan, hilos.map(leer, faltan), strict=True):
 			f.clave, f.firmado, f.sellado = clave, firmado, sellado
 			f.documento = rd.leer(archivos.contenido_firmado(firmado)) if firmado else None
-	return max([c.ultimo_numero, *(numero for numero, _, _ in copiados)]), faltan
-
-
-def _sin_emitir(d):
-	return d.estado == PENDIENTE and not d.numero_control
+	return max((numero for numero, _, _ in copiados), default=0), faltan
 
 
 def _a_la_vista(f):
@@ -97,13 +93,13 @@ def _a_la_vista(f):
 
 @frappe.whitelist(methods=["POST"])
 def comparar(nombre):
-	"""Lo que muestra el cuadro. El número solo se escribe a mano si la copia externa no lo sabe."""
+	"""Lo que muestra el cuadro."""
 	c = _serie_detenida(nombre)
-	ultimo, faltan = _comparar(c)
+	en_la_copia, faltan = _comparar(c)
 	return {
 		"faltan": [_a_la_vista(f) for f in faltan],
-		"ultimo": ultimo,
-		"a_mano": ultimo == c.ultimo_numero,
+		"ultimo": max(c.ultimo_numero, en_la_copia),
+		"a_mano": reglas.se_escribe_a_mano(c.ultimo_numero, en_la_copia),
 	}
 
 
@@ -111,13 +107,20 @@ def comparar(nombre):
 def reanudar(nombre, ultimo):
 	"""La serie sigue después de ese número y salen los DTE que esperaban. Un DTE que en ERPNext seguía sin emitir toma el
 	documento firmado que ya se envió, en vez de firmarse otra vez con otro número. Hace commit."""
-	c = _serie_detenida(nombre)
+	en_la_copia, faltan = _comparar(_serie_detenida(nombre))
+	por_recuperar = [f for f in faltan if f.local]
+	for f in por_recuperar:
+		if not f.firmado:
+			frappe.throw(reglas.msg_sin_firmado(f.numero, f.codigo, f.local.documento))
+	frappe.db.commit()  # lo que sigue lee la base como está ahora, no como estaba antes de leer la copia externa
+	# Primero los DTE y después la serie, en el mismo orden que la emisión: al revés se bloquearían entre sí.
+	for f in por_recuperar:
+		frappe.db.get_value(DT, f.codigo, "name", for_update=True)
+	c = _serie_detenida(nombre, bloquear=True)
 	ultimo = cint(ultimo)
-	minimo, faltan = _comparar(c)
-	datos.error(reglas.error_al_reanudar(ultimo, minimo))
-	for f in faltan:
-		if f.local and f.firmado:
-			_recuperar(f)
+	datos.error(reglas.error_al_reanudar(ultimo, c.ultimo_numero, en_la_copia))
+	for f in por_recuperar:
+		_recuperar(f)
 	frappe.db.set_value(
 		CORRELATIVO, nombre, {"ultimo_numero": ultimo, "reanudada_desde": ultimo, "detenida": 0}
 	)
@@ -128,7 +131,7 @@ def reanudar(nombre, ultimo):
 			"correlativo": nombre,
 			"ultimo_numero": [c.ultimo_numero, ultimo],
 			"faltan": [[f.numero, f.codigo] for f in faltan if not f.local],
-			"recuperados": [f.codigo for f in faltan if f.local],
+			"recuperados": [f.codigo for f in por_recuperar],
 		},
 	)
 	frappe.get_doc(CORRELATIVO, nombre).add_comment(
@@ -154,7 +157,7 @@ def _recuperar(f):
 		as_dict=True,
 		for_update=True,
 	)
-	if not _sin_emitir(dte):
+	if not reglas.sin_emitir(dte.estado, dte.numero_control):
 		return
 	jws = f"{f.codigo}.jws"
 	archivos.guardar(f.codigo, jws, f.firmado.encode())

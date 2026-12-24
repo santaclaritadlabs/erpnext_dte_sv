@@ -30,6 +30,8 @@ async function dte_reanudar_numeracion(frm) {
 		],
 		primary_action_label: __("Reanudar"),
 		async primary_action({ ultimo }) {
+			const saltados = ultimo - r.ultimo;
+			if (saltados > 0 && !(await dte_confirmar_salto(r.ultimo + 1, ultimo, saltados))) return;
 			await frappe.xcall(`${METODO}.reanudar`, { nombre, ultimo }, "POST", { freeze: true });
 			cuadro.hide();
 			frappe.show_alert({ message: __("El siguiente DTE lleva el número {0}", [ultimo + 1]), indicator: "green" });
@@ -40,4 +42,9 @@ async function dte_reanudar_numeracion(frm) {
 		<div class="table-responsive" style="max-height: 50vh"><table class="table table-bordered">
 		<tr>${titulos.map((t) => `<th>${t}</th>`).join("")}</tr>${filas.join("")}</table></div>`);
 	cuadro.show();
+}
+
+function dte_confirmar_salto(desde, hasta, saltados) {
+	const texto = __("Se saltan {0} números, del {1} al {2}. El siguiente DTE lleva el {3}.", [saltados, desde, hasta, hasta + 1]);
+	return new Promise((listo) => frappe.confirm(texto, () => listo(true), () => listo(false)));
 }

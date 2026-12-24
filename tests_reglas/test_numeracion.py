@@ -47,10 +47,24 @@ def test_el_dte_que_espera_la_numeracion_no_es_un_asunto_aparte():
 
 def test_ultimo_numero_al_reanudar():
 	error = "El último número usado debe estar entre 7 y 999 999 999 999 998."
-	assert c.error_al_reanudar(6, 7) == error
-	assert c.error_al_reanudar(c.LIMITE, 7) == error
-	assert c.error_al_reanudar(7, 7) is None
-	assert c.error_al_reanudar(c.LIMITE - 1, 7) is None
+	assert c.error_al_reanudar(6, 7, 0) == error
+	assert c.error_al_reanudar(c.LIMITE, 7, 7) == error
+	assert c.error_al_reanudar(7, 7, 7) is None
+	assert c.error_al_reanudar(c.LIMITE - 1, 7, 0) is None
+	# Si la copia externa conoce un número mayor, vale ese y ningún otro.
+	de_la_copia = "El último número usado es el 9, según la copia externa."
+	assert [c.error_al_reanudar(n, 7, 9) for n in (8, 9, 10)] == [de_la_copia, None, de_la_copia]
+	assert [c.se_escribe_a_mano(7, n) for n in (6, 7, 8)] == [True, True, False]
+
+
+def test_un_pendiente_que_ya_habia_salido():
+	assert c.sin_emitir("Pendiente", None)
+	assert not c.sin_emitir("Pendiente", "DTE-01-M001P001-000000000000012")
+	assert not c.sin_emitir("Rechazado", None)
+	assert c.msg_sin_firmado(12, CODIGO, "SI-1") == (
+		f"No se puede reanudar: la copia externa no tiene el documento firmado del DTE {CODIGO} (SI-1), que ya usó el "
+		"número 12. Recupera ese archivo en la copia externa y vuelve a intentarlo."
+	)
 
 
 def test_solo_detiene_un_numero_asignado_despues_de_reanudar():
@@ -64,6 +78,8 @@ def test_nombres_en_la_copia_externa():
 	nombre = archivo.nombre_del_numero(12, 3, CODIGO)
 	assert nombre == f"000000000000012-03-{CODIGO}"
 	assert archivo.leer_numero(nombre) == (12, 3, CODIGO)
+	for ajeno in ("leeme.txt", "", "12-03-A", f"{nombre}.txt", f"000000000000012-13-{CODIGO}"):
+		assert archivo.leer_numero(ajeno) is None
 	# «000000000000012» deja fuera el 11 e incluye el 12 cuando la lista empieza después de ese texto.
 	assert archivo.nombre_del_numero(11, 12, CODIGO) < f"{12:015d}" < nombre
 
