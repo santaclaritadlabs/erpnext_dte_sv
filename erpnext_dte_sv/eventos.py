@@ -17,6 +17,7 @@ from erpnext_dte_sv import (
 	lectura,
 	notas,
 	reemplazo,
+	renta_cobro,
 	renta_compra,
 	renta_configuracion,
 	retencion,
@@ -598,6 +599,7 @@ def antes_de_validar_documento(doc, method=None):
 		renta_compra.revisar_datos(doc)
 	if not datos.sujeta(doc):
 		return
+	renta_cobro.revisar_venta(doc)
 	condicion = datos.condicion(doc)
 	if condicion == conf.VENTA:
 		_revisar_caja(doc)

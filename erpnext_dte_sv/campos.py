@@ -580,5 +580,23 @@ def campos_de_la_renta():
 				depends_on="eval:doc.__dte_pregunta_lugar || doc.dte_lugar_servicio",
 			),
 			_motivo_de_la_renta(insert_after="dte_lugar_servicio"),
+			{
+				"fieldname": "dte_seccion_renta_clientes",
+				"fieldtype": "Section Break",
+				"label": "Renta retenida por el cliente",
+				"insert_after": "total_taxes_and_charges",
+				"depends_on": "eval:doc.__dte_renta_de_clientes || (doc.dte_renta_de_clientes || []).length",
+				"description": "Lo que el cliente descontó del pago como retención de renta. Con cada fila el conector agrega la deducción y "
+				"la factura queda pagada completa.",
+			},
+			{
+				"fieldname": "dte_renta_de_clientes",
+				"fieldtype": "Table",
+				"label": "Retenciones del cliente",
+				"options": "Renta retenida por cliente",
+				"insert_after": "dte_seccion_renta_clientes",
+				"no_copy": 1,
+				"allow_on_submit": 1,  # la constancia suele llegar después del pago
+			},
 		],
 	}
