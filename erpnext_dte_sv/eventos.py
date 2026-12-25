@@ -186,6 +186,8 @@ def _administracion(bootinfo):
 			for e in emisores
 			if frappe.db.exists("DTE", {"empresa": e.name, "ambiente": ["!=", e.ambiente]})
 		]
+		if rp.BARRA in barras:
+			barras[rp.BARRA]["items"] = rp.sin_titulos_vacios(barras[rp.BARRA]["items"])
 		for menu in rp.MENUS.keys() & barras.keys():
 			barras[menu]["items"] = rp.con_entrada(menu, barras[menu].get("items") or [])
 		return

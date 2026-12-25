@@ -70,6 +70,10 @@ class TestAdministracion(PruebaContingencia):
 		completa, boot = barra(self.administrador)
 		self.assertEqual(completa[:3], ["Hoy", "Inicio", "Por atender"])
 		self.assertIn("Estado del conector", completa)
+		configuracion = completa[completa.index("Configuración") : completa.index("Sistema")]
+		self.assertIn("Emisor DTE", configuracion)
+		self.assertIn("Códigos del MH", barra("Administrator")[0])
+		self.assertNotIn("Códigos del MH", completa)  # con solo este rol no puede abrir ninguna de sus listas
 		self.assertNotIn("DTE SV", boot["module_sidebars"])
 		self.assertEqual(boot["dte_emisores"], {EMPRESA: "Pruebas"})
 		self.assertEqual(boot["dte_en_dos_ambientes"], [])
@@ -81,6 +85,20 @@ class TestAdministracion(PruebaContingencia):
 		self.assertEqual(cuentas, ["Renta retenida a proveedores", "Renta retenida por clientes"])
 		self.assertNotIn("dte_emisores", boot)
 		self.assertEqual(barra(usuario(CAJERO, "Sales User"))[0], [])
+
+	def test_las_listas_de_los_codigos_del_mh_muestran_el_codigo(self):
+		opciones = frappe.get_doc("Sidebar", BARRA).items
+		grupo = [o.label for o in opciones].index("Códigos del MH")
+		listas = {o.link_to for o in opciones[grupo + 1 : grupo + 5]}
+		campos = {
+			"Account": "dte_tributo",
+			"Mode of Payment": "dte_forma_pago",
+			"UOM": "dte_unidad_medida",
+			"Item Tax Template": "dte_no_sujeta",
+		}
+		self.assertEqual(listas, campos.keys())
+		for doctype, campo in campos.items():
+			self.assertTrue(frappe.get_meta(doctype).get_field(campo).in_list_view, doctype)
 
 	def test_quien_administra_los_dte_la_abre_desde_los_menus_de_erpnext(self):
 		"""La fila va junto a las facturas de los menús que la persona ve; quien no administra los DTE no la tiene."""
