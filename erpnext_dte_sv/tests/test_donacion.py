@@ -260,7 +260,9 @@ class TestComprobanteDeDonacion(PruebaDonacion):
 		self.assertIn(cde.DETALLE_DE_LA_RESOLUCION, str(formato["Donación"]))
 
 	def test_sin_el_tipo_habilitado_no_se_ofrece(self):
-		menu = frappe._dict(user={"can_search": [DONACION_RECIBIDA], "can_create": [DONACION_RECIBIDA]})
+		menu = frappe._dict(
+			user={"can_search": [DONACION_RECIBIDA], "can_create": [DONACION_RECIBIDA]}, module_sidebars={}
+		)
 		eventos.menu(menu)
 		self.assertEqual(menu.user["can_create"], [DONACION_RECIBIDA])
 		frappe.db.delete("Tipo DTE Emisor", {"parent": EMPRESA, "tipo_documento": "15"})

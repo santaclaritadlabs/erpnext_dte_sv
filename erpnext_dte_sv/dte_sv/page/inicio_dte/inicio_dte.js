@@ -1,6 +1,14 @@
 (() => {
 	const pagina = frappe.pages["inicio-dte"];
-	pagina.on_page_show = (wrapper) => wrapper.leer();
+	const BARRA = "Administración DTE";
+	pagina.on_page_show = (wrapper) => {
+		// Desde un menú de ERPNext, Frappe deja a la izquierda ese menú: se cambia por el de la sección, sin otro paso en «Atrás».
+		const { current_shell, shell_slug } = frappe.router;
+		if (current_shell && current_shell !== BARRA) {
+			frappe.route_flags.replace_route = true;
+			frappe.set_route(`/desk/${shell_slug(BARRA)}/inicio-dte`);
+		} else wrapper.leer();
+	};
 	pagina.on_page_load = (wrapper) => erpnext_dte_sv.pantalla(wrapper, "Inicio", "inicio", ($cuerpo, r) => {
 		const { asuntos, aviso, estado, tarjeta } = erpnext_dte_sv.asuntos;
 

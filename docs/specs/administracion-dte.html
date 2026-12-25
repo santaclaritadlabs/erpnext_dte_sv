@@ -140,6 +140,13 @@ flowchart TB
 <tr><td class="c">Sistema</td><td>Estado del conector.</td></tr>
 </tbody>
 </table>
+<h3 id="entrada">Cómo se llega desde ERPNext</h3>
+<ul>
+<li><strong>Una fila con su nombre.</strong> «Administración DTE» es una opción más de cuatro menús de ERPNext: en Configuración va después de Inicio; en Cuentas y en Compras, después de Factura de Compra; en Ventas, después de Factura de Venta. Abre Inicio con la barra de la sección, y «Atrás» regresa a la pantalla anterior.</li>
+<li><strong>Un ícono de sello</strong> en la franja izquierda de ERPNext, junto a los de Cuentas, Ventas y Compras.</li>
+<li><strong>Entre una factura y su DTE.</strong> En la factura, «DTE &gt; Ver DTE» abre el DTE; en el DTE, «Ver factura de venta» regresa.</li>
+</ul>
+<p>La fila es para el Administrador DTE y el System Manager. Se agrega al abrir ERPNext, sin cambiar los menús guardados: si la empresa los reorganiza, la fila sigue; si quita la opción tras la que va, queda al final.</p>
 <h3 id="inicio">Inicio</h3>
 <p>Está ordenado por lo que la persona necesita primero:</p>
 <ol>
@@ -426,7 +433,7 @@ flowchart TB
 <li><strong>Colores.</strong> <code>reglas/estados.py</code> gana la tabla estado y color. El DocType DTE lleva los mismos colores en sus estados, de donde los toman la lista y el registro, y una prueba comprueba que coinciden.</li>
 <li><strong>Botones.</strong> El servidor decide si se muestran «Ver bitácora», «Adjuntar DTE del proveedor», «Adjuntar factura del exterior», «Adjuntar documento en papel», «Consultar en el MH», los de archivos y la acción de cada asunto; el JavaScript solo los dibuja.</li>
 <li><strong>Transacciones.</strong> El trabajo de la descarga confirma su avance por partes, y lo dice en la primera línea de su descripción. Enlazar un documento recibido al guardar una factura no confirma nada.</li>
-<li><strong>Barra lateral.</strong> La que Frappe v16 instala con la app: un registro «Sidebar» y uno «Dock», en archivos del repositorio. No se construye otra. El gancho <code>extend_bootinfo</code> deja solo los reportes a quien no administra los DTE.</li>
+<li><strong>Barra lateral.</strong> La que Frappe v16 instala con la app: un registro «Sidebar» y uno «Dock», en archivos del repositorio. No se construye otra. El gancho <code>extend_bootinfo</code> deja solo los reportes a quien no administra los DTE, y a quien los administra le agrega la fila «Administración DTE» en los menús de ERPNext (<code>reglas/panel.py</code> dice en cuáles y tras qué opción).</li>
 <li><strong>Inicio y Por atender.</strong> Dos páginas («Page») de Frappe, que se instalan con la app. Un espacio de trabajo no sirve: ningún bloque suyo muestra las filas de un reporte, y un «Custom HTML Block» no se instala desde un archivo. Las dos piden los asuntos a la misma función de <code>pendientes.py</code> y se dibujan con <code>public/js/asuntos.js</code>. <code>panel.py</code> revisa el rol y la empresa.</li>
 <li><strong>Listas.</strong> DTE y eventos y Documentos recibidos son la vista «Reporte» de su DocType: no llevan reporte propio. Esa vista solo muestra campos guardados, así que el registro DTE gana «Archivos» (de solo lectura, por ejemplo «JSON, PDF»), que el conector escribe al guardar cada archivo. Una migración («patch») lo llena en los DTE que ya existen.</li>
 <li><strong>Reportes.</strong> Cuatro «Script Report» en <code>dte_sv/report/</code>: Estado del conector, Resumen del período, Conciliación y Asuntos por atender. El último da los mismos asuntos para exportarlos e imprimirlos. Cada uno lee, llama a su regla y devuelve filas; ninguno decide.</li>

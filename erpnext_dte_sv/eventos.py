@@ -28,6 +28,7 @@ from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import panel as rp
 from erpnext_dte_sv.reglas import traslados as rt
 
 # --- Registros maestros ---
@@ -174,7 +175,8 @@ def menu(bootinfo):
 
 def _administracion(bootinfo):
 	"""La barra «Administración DTE» completa es de quien administra los DTE. Los demás ven en ella solo los reportes que su rol
-	puede abrir, como los de renta retenida; sin ninguno, no la ven."""
+	puede abrir, como los de renta retenida; sin ninguno, no la ven. Quien administra también la abre desde los menús de ERPNext."""
+	barras = bootinfo["module_sidebars"]
 	if set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()):
 		emisores = frappe.get_list("Emisor DTE", fields=["name", "ambiente"], order_by="name")
 		bootinfo["dte_emisores"] = {e.name: e.ambiente for e in emisores}
@@ -184,10 +186,12 @@ def _administracion(bootinfo):
 			for e in emisores
 			if frappe.db.exists("DTE", {"empresa": e.name, "ambiente": ["!=", e.ambiente]})
 		]
+		for menu in rp.MENUS.keys() & barras.keys():
+			barras[menu]["items"] = rp.con_entrada(menu, barras[menu].get("items") or [])
 		return
-	barra = bootinfo["module_sidebars"].pop("Administración DTE", None)
+	barra = barras.pop(rp.BARRA, None)
 	if reportes := [i for i in (barra or {}).get("items", []) if i.get("link_type") == "Report"]:
-		bootinfo["module_sidebars"]["Administración DTE"] = {**barra, "items": reportes}
+		barras[rp.BARRA] = {**barra, "items": reportes}
 
 
 # --- Ventas de caja sin DTE ---

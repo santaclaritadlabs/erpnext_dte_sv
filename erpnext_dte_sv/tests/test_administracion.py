@@ -21,6 +21,7 @@ from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.dte_sv.report.asuntos_por_atender import asuntos_por_atender
 from erpnext_dte_sv.dte_sv.report.estado_del_conector import estado_del_conector
 from erpnext_dte_sv.patches import descargables
+from erpnext_dte_sv.reglas import panel as panel_dte
 from erpnext_dte_sv.reglas import pendientes as rp
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
@@ -80,6 +81,31 @@ class TestAdministracion(PruebaContingencia):
 		self.assertEqual(cuentas, ["Renta retenida a proveedores", "Renta retenida por clientes"])
 		self.assertNotIn("dte_emisores", boot)
 		self.assertEqual(barra(usuario(CAJERO, "Sales User"))[0], [])
+
+	def test_quien_administra_los_dte_la_abre_desde_los_menus_de_erpnext(self):
+		"""La fila va junto a las facturas de los menús que la persona ve; quien no administra los DTE no la tiene."""
+
+		def menus(correo):
+			return {
+				menu: [i["link_to"] for i in b["items"]]
+				for menu, b in barra(correo)[1]["module_sidebars"].items()
+				if menu in panel_dte.MENUS
+			}
+
+		vistos = menus("Administrator")
+		self.assertEqual(vistos.keys(), panel_dte.MENUS.keys())
+		for menu, antes in panel_dte.MENUS.items():
+			lugar = vistos[menu].index("inicio-dte")
+			self.assertEqual(vistos[menu][lugar - 1], antes)
+			self.assertEqual(vistos[menu].count("inicio-dte"), 1)
+		for opciones in menus(usuario("cuentas.dte@example.com", "Accounts User")).values():
+			self.assertNotIn("inicio-dte", opciones)
+		# Un menú sin opciones no impide entrar a ERPNext.
+		boot = frappe._dict(user={}, module_sidebars={"Accounts": {}, "Selling": {"items": None}})
+		eventos.menu(boot)
+		self.assertEqual(
+			[b["items"] for b in boot.module_sidebars.values()], [[panel_dte.ENTRADA], [panel_dte.ENTRADA]]
+		)
 
 	def test_un_rechazo_se_atiende_hasta_que_se_cancela(self):
 		si = self.rechazada()
