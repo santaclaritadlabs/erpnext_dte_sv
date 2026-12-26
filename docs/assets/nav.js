@@ -55,6 +55,7 @@ const NAV = [
     { titulo: "Maqueta de la constancia de retención de renta", href: "specs/maqueta-constancia-retencion-renta.html" },
     { titulo: "Administración DTE", href: "specs/administracion-dte.html" },
     { titulo: "Maqueta de Administración DTE", href: "specs/maqueta-administracion-dte.html" },
+    { titulo: "Uso con agentes de IA", href: "specs/agentes-de-ia.html" },
   ]},
 ];
 
