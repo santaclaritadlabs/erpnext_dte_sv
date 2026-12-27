@@ -6,6 +6,7 @@
 <title>Especificación: app y configuración del emisor · erpnext_dte_sv</title>
 <link rel="stylesheet" href="../assets/estilo.css">
 <script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
 <style>
 /* Página ancha: las tablas de campos ocupan todo el ancho de la ventana. */
 body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
@@ -18,7 +19,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-005</p>
 <h1>App y configuración del emisor</h1>
-<p class="nota"><strong>Versión 1.2, del 24 de diciembre de 2026.</strong> Es la primera parte del conector que se construye. Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio. <em>La versión 1.1 quita la columna «Se emite desde» de los tipos de DTE del emisor: el documento de ERPNext de cada tipo lo fija el conector, y cada punto de venta puede limitar qué tipos emite. La versión 1.2 pone el distrito junto a la ciudad en las direcciones de El Salvador, y el municipio y el departamento salen de él.</em></p>
+<p class="nota"><strong>Versión 1.3, del 24 de diciembre de 2026.</strong> Es la primera parte del conector que se construye. Si al implementarla hay que cambiar algo de esta especificación, el cambio se propone primero en un PR que solo modifica la especificación. El código se ajusta después, en otro PR, una vez aprobado ese cambio. <em>La versión 1.1 quita la columna «Se emite desde» de los tipos de DTE del emisor: el documento de ERPNext de cada tipo lo fija el conector, y cada punto de venta puede limitar qué tipos emite. La versión 1.2 pone el distrito junto a la ciudad en las direcciones de El Salvador, y el municipio y el departamento salen de él. La versión 1.3 agrega la <a href="#numeracion-atrasada">numeración atrasada</a>: después de restaurar un respaldo, el conector no repite números.</em></p>
 
 <p class="lead">Esta parte deja la app instalada en ERPNext y lista para configurar: los catálogos del MH cargados, la configuración de cada emisor (ambiente, credenciales, tipos de DTE, establecimientos y puntos de venta), el correlativo del número de control y los campos que la app agrega a ERPNext. Todavía no firma ni transmite nada. Al terminarla, el técnico configura un emisor completo desde los formularios. Los valores de los catálogos del MH los elige de listas; los únicos códigos que escribe son los que el MH le asignó a sus establecimientos y puntos de venta.</p>
 
@@ -241,6 +242,8 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tbody>
 <tr><td class="c">Empresa, establecimiento, ejercicio</td><td>Los tres datos que identifican cada correlativo. Establecimiento vacío si la numeración es para toda la empresa. La combinación es única.</td></tr>
 <tr><td class="c">Último número usado</td><td>Entero largo (el correlativo llega a 15 dígitos, más de lo que cabe en un entero común). Solo lectura, salvo al fijar el punto de partida.</td></tr>
+<tr><td class="c">Numeración detenida</td><td>Solo lectura; aparece si la serie está detenida (ver <a href="#numeracion-atrasada">Numeración atrasada</a>).</td></tr>
+<tr><td class="c">Reanudada después del número</td><td>Solo lectura; aparece si la serie se reanudó alguna vez. Guarda el último número usado en ese momento.</td></tr>
 </tbody>
 </table>
 <ul>
@@ -251,6 +254,49 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><strong>Punto de partida.</strong> Si la empresa ya emitía DTE con otro sistema este año, el técnico (System Manager) crea el correlativo del año a mano con el número más alto que usó. Solo se permite mientras el conector no haya usado ese correlativo. Ayuda: «Indica el número de control más alto que emitiste este año con tu sistema anterior, entre todos los tipos de DTE (por establecimiento, si numeras por establecimiento), para no repetirlo. Si tu sistema anterior numeraba cada tipo por separado, usa el mayor de todos.»</li>
 </ul>
 <p>En esta parte la función se construye y se prueba sola; la usa la parte que emite la factura.</p>
+
+<h3 id="numeracion-atrasada">Numeración atrasada</h3>
+<p>Un respaldo restaurado devuelve el correlativo al número que tenía al hacerse la copia. Ejemplo: el respaldo de la noche guarda el 150; durante el día salen del 151 al 180 y a las 5 p. m. el servidor se daña. Al restaurar, el siguiente número sería otra vez el 151, que el MH ya tiene. La NCT 7.1.2 pide una numeración secuencial y continua, así que el conector sigue desde el 181. Nadie tiene que recordarlo: el conector nota el atraso y no emite hasta resolverlo.</p>
+<pre class="mermaid">
+flowchart LR
+  A["DTE por firmar"] --> B{"¿La copia externa tiene<br/>ese número o uno mayor?"}
+  B -->|No| C["Firma y transmite"]
+  B -->|Sí| D["Numeración detenida<br/>y aviso al técnico"]
+  C --> E{"¿El MH rechaza el<br/>número por repetido?"}
+  E -->|Sí| D
+  D --> F["Reanudar numeración"]
+  F --> A
+</pre>
+<ul>
+<li><strong>El rastro de cada número.</strong> Al copiar el documento firmado de un DTE a la <a href="factura-punta-a-punta.html#conservacion">copia externa</a>, el conector deja también un objeto vacío: <code>&lt;NIT&gt;/&lt;ambiente&gt;/numeros/&lt;año&gt;/&lt;serie&gt;/&lt;número de 15 dígitos&gt;-&lt;mes&gt;-&lt;código de generación&gt;</code>. La serie es <code>empresa</code> o, si se numera por establecimiento, su código del MH. La copia externa está fuera del servidor y no cambia al restaurar un respaldo. Al actualizar el conector, los DTE ya copiados dejan su número en la siguiente copia.</li>
+<li><strong>Antes de dar un número.</strong> Con la serie bloqueada, el conector busca en la copia externa el mismo número de esa serie o uno mayor. Si existe, deshace el número, marca la serie como detenida y el DTE queda Pendiente con DTE-NUM-01. Vale también en contingencia, donde el cliente recibe el DTE antes de que el MH pueda rechazarlo.</li>
+<li><strong>Si la copia externa no responde</strong> en 5 segundos o devuelve un error, el DTE sale igual, porque un fallo del archivo nunca detiene la emisión, y el conector no vuelve a consultarla en 5 minutos. Un error que no pasa solo, como una credencial sin permiso para listar, avisa al técnico con DTE-NUM-02. «Probar archivo» comprueba también ese permiso.</li>
+<li><strong>Segunda señal, y la única sin copia externa.</strong> Si el MH rechaza un DTE con el código 004 porque su número de control ya existe, la serie queda detenida, también si llega en un lote o si la consulta que lo confirma responde más tarde. Ese DTE queda Rechazado y se corrige como cualquier otro: la corrección lleva otro número.</li>
+<li><strong>Mientras está detenida,</strong> ningún DTE de la serie recibe número. Las ventas se siguen registrando y sus DTE quedan Pendientes, dentro de la tolerancia de fecha de siempre. «Por atender» muestra un solo asunto por serie. El registro del correlativo no se puede corregir a mano, ni siquiera si nunca dio un número.</li>
+</ul>
+<h4 id="reanudar-numeracion">Reanudar numeración</h4>
+<p>El botón aparece en el Correlativo DTE solo si está detenido y solo para el System Manager. Abre un cuadro con los DTE que están en la copia externa y ERPNext no tiene: número de control, fecha, receptor, total, si tienen el sello del MH y, si el documento sigue en ERPNext, su enlace. Debajo va el último número usado, que sale de la copia externa y no se escribe: el servidor rechaza cualquier otro. Solo se escribe si la copia externa no conoce un número mayor que el de ERPNext; entonces el técnico pone el último número de control que recibió el MH, que no puede ser menor que el de ERPNext. Si es mayor, el cuadro muestra cuántos números se saltan y pide confirmarlo. Ejemplo: escribir 1800 en vez de 180 cuando ERPNext va por el 150 avisa que se saltan 1650 números, del 151 al 1800.</p>
+<p>Al pulsar «Reanudar»:</p>
+<ol>
+<li><strong>Un DTE que en el respaldo seguía Pendiente y ya se había enviado</strong> recupera de la copia externa el mismo documento firmado, con su número, y el conector lo consulta en el MH. Sin esto se firmaría otra vez con otro número, el MH respondería que ya lo tiene y el cliente recibiría un archivo distinto del sellado. Si la copia externa no tiene ese documento firmado, la serie no se reanuda y el mensaje dice cuál falta.</li>
+<li><strong>La serie sigue</strong> después del último número usado y los DTE que esperaban salen solos.</li>
+<li><strong>Queda registrado</strong> en la bitácora («Numeración reanudada», con los números y los códigos) y en un comentario del correlativo con la lista de los DTE que no están en ERPNext, para registrar esas ventas después.</li>
+</ol>
+<table>
+<thead><tr><th>Código</th><th>Texto</th><th>A quién</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-NUM-01</td><td>«La numeración &lt;serie&gt; está detenida: ERPNext no tiene los últimos DTE que emitió, como pasa al restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el correlativo y pulsa «Reanudar numeración».»</td><td>System Manager y administradores DTE, una vez.</td></tr>
+<tr><td class="c">DTE-NUM-02</td><td>«No se pudo comparar la numeración de &lt;empresa&gt; con su copia externa. &lt;motivo&gt; Los DTE siguen saliendo, pero el conector no detecta si repite un número.»</td><td>System Manager.</td></tr>
+</tbody>
+</table>
+<p><strong>Límites.</strong></p>
+<ul>
+<li>Un DTE enviado segundos antes de la falla, que no alcanzó a copiarse, no está en la lista. Su número lo descubre el rechazo 004 del MH.</li>
+<li>Sin copia externa, o si no responde, una contingencia puede entregar al cliente un número repetido: el MH lo rechaza después, en el lote.</li>
+<li>El conector no vuelve a crear en ERPNext la factura de un DTE perdido. No se debe facturar otra vez con el conector, porque el MH tendría dos DTE de la misma venta.</li>
+<li>Un DTE que en el respaldo estaba Rechazado y se corrigió y selló después no se recupera: conserva su número, así que no aparece en la lista. Antes de corregirlo otra vez, se consulta en el portal del MH.</li>
+</ul>
+<p><strong>Dónde va el código.</strong> Los textos y los nombres de los objetos, en <code>reglas/correlativo.py</code> y <code>reglas/archivo.py</code>; leer la copia externa, en <code>conservacion.py</code>; dar el número y detener la serie, en <code>numeracion.py</code>; el botón, en <code>numeracion_botones.py</code>.</p>
 
 <h2 id="campos-erpnext">Campos agregados a ERPNext</h2>
 <p>Van en una sección «Facturación electrónica (MH)» al final de cada formulario, salvo donde se indica. Ninguno es obligatorio al guardar el registro de ERPNext, para no estorbar a quien no emite DTE: lo que exige cada tipo de DTE se valida antes de emitir, con un mensaje que dice qué falta y dónde. Los formatos sí se validan al guardar (RNF-094). La API de Frappe aplica las mismas validaciones y acepta los códigos del MH (RNF-096).</p>
@@ -386,6 +432,7 @@ td small,th small{color:var(--sc-muted,inherit)}
 <tr><td class="c">Correlativo concurrente</td><td>Dos procesos que piden número a la vez reciben números distintos y consecutivos.</td></tr>
 <tr><td class="c">Correlativo por alcance y año</td><td>Centralizado: dos establecimientos comparten la serie. Por establecimiento: series separadas. Una factura y un crédito fiscal seguidos reciben números consecutivos de la misma serie. Un documento del 1 de enero (hora de El Salvador) empieza en 1. El límite de 15 dígitos se respeta. Una transacción deshecha no consume número.</td></tr>
 <tr><td class="c">Punto de partida y cambio de numeración</td><td>El correlativo manual solo se acepta antes del primer uso; la numeración no cambia si ya hay números usados en el año.</td></tr>
+<tr><td class="c">Numeración atrasada</td><td>Con un S3 simulado y un MH simulado que rechaza números repetidos: una serie que quedó atrás se detiene sin enviar nada, y no vuelve a dar números aunque la copia externa deje de responder; el cuadro lista los DTE que faltan; al reanudar, el DTE Pendiente que ya se había enviado conserva el mismo documento firmado y el siguiente continúa la serie. También sin la serie del año, sin copia externa (la detiene el 004), con un almacenamiento que falla (emite y avisa una vez) y sin el rol System Manager (no puede).</td></tr>
 <tr><td class="c">Validaciones de configuración</td><td>Código del MH con formato incorrecto, códigos repetidos, punto de venta de otro establecimiento, tipo de DTE no soportado (la factura 01 sí se acepta), tipo repetido, emisor activo sin tipos, tipo del punto de venta que el emisor no tiene, quitar del emisor un tipo que usa un punto de venta, compañía con dos emisores, certificado vacío o de más de 32 KB, usuario predeterminado en dos puntos de venta de la misma empresa, aviso del establecimiento sin puntos de venta: cada caso con su mensaje.</td></tr>
 <tr><td class="c">Confirmaciones</td><td>Pasar a Producción y desactivar un emisor sin la casilla de confirmación, por el formulario y por la API: no se guardan y devuelven DTE-EMISOR-01 y DTE-EMISOR-02; con la casilla se guardan y la casilla no queda marcada.</td></tr>
 <tr><td class="c">Formatos</td><td>NIT de 14 y de 9 dígitos, DUI, NRC con y sin guion: aceptados; formatos incorrectos rechazados con su mensaje.</td></tr>

@@ -1,6 +1,7 @@
 """«Documentos recibidos» (ESP-017): lee el JSON de un DTE o de un evento de un proveedor, decide si se guarda y a qué se enlaza, y
 tiene los textos DTE-REC."""
 
+import base64
 import datetime
 import json
 import re
@@ -34,8 +35,9 @@ SERIE = "REC-"
 # (lo que no se hace, qué pasa en su lugar), para «Formato del MH»
 NO_SE_HACE = (
 	(
-		"Comprobar que el sello o la invalidación de un proveedor sean auténticos.",
-		"Se leen del archivo. «Consultar en el MH» abre la consulta pública con ese DTE.",
+		"Comprobar que la firma, el sello o la invalidación de un proveedor sean auténticos.",
+		"Los datos del archivo tienen que ser los de su copia firmada; el sello se lee del archivo. "
+		"«Consultar en el MH» abre la consulta pública con ese DTE.",
 	),
 	(
 		"Leer los datos del PDF de una factura del exterior o de un documento en papel.",
@@ -43,7 +45,7 @@ NO_SE_HACE = (
 	),
 )
 
-MAX_JSON = 2 * 1024 * 1024  # un DTE con 2,000 líneas no llega a 1 MB
+MAX_JSON = 10 * 1024 * 1024  # un DTE con 2,000 líneas y descripciones de 1,000 letras pasa de 5 MB
 
 DTE, EVENTO, DEL_EXTERIOR, EN_PAPEL = "DTE", "Evento", "Factura del exterior", "Documento en papel"
 CLASES = (DTE, EVENTO, DEL_EXTERIOR, EN_PAPEL)
@@ -75,6 +77,7 @@ ENLACE = {
 }
 SIN_NUMERO = "Sin número"
 SELLO = re.compile(r"[A-Z0-9]{40}")
+JWS = re.compile(r"[\w-]+\.([\w-]+)\.[\w-]+")
 MAX_TOTAL = Decimal(10) ** 11
 
 
@@ -101,20 +104,33 @@ class Leido(NamedTuple):
 	relacionado: str | None
 
 
+COPIAS_DISTINTAS = "DTE-REC-10: Los datos de este archivo no coinciden con los que firmó el proveedor. Pídele el JSON original."
+SIN_FIRMA = "DTE-REC-11: Este archivo no trae la firma del proveedor. Pídele el JSON completo."
+
+
 def leer(archivo, contenido):
-	"""(Leido, None), o (None, DTE-REC-01) si no es un DTE ni un evento de invalidación o de retorno."""
+	"""(Leido, None), o (None, error): DTE-REC-01 si no es un DTE ni un evento de invalidación o de retorno, DTE-REC-11 si no trae
+	su copia firmada y DTE-REC-10 si sus datos no son los de esa copia. Los datos salen de la copia firmada; el sello, que el MH pone
+	después de la firma, de fuera de ella."""
 	try:
-		return _leer(contenido), None
+		json_ = _abrir(contenido)
+		firmado = _firmado(json_)
+		leido = _leer(firmado or json_, _sello(json_))
 	except _NoEsUnDTE as e:
 		return None, f"DTE-REC-01: {archivo} no es un DTE: {e}. Pide al proveedor el archivo JSON del DTE."
+	if not firmado:
+		return None, SIN_FIRMA
+	# Lo que el sistema del proveedor agrega fuera de la firma, como «estado», no cuenta.
+	if any(campo not in json_ or json_[campo] != valor for campo, valor in firmado.items()):
+		return None, COPIAS_DISTINTAS
+	return leido, None
 
 
 class _NoEsUnDTE(Exception):
 	pass
 
 
-def _leer(contenido):
-	json_ = _abrir(contenido)
+def _leer(json_, sello):
 	ident, emisor = _seccion(json_, "identificacion"), _seccion(json_, "emisor")
 	codigo = _texto(ident.get("codigoGeneracion")).upper()
 	if not CODIGO_DE_GENERACION.fullmatch(codigo):
@@ -144,7 +160,7 @@ def _leer(contenido):
 		fecha=fecha,
 		hora=_hora(ident.get("horEmi") or ident.get("horAnula")),
 		ambiente=ambiente,
-		sello=_sello(json_),
+		sello=sello,
 		emisor=nit,
 		emisor_nombre=documento.texto(_texto(emisor.get("nombre")), 250),
 		receptores=receptores,
@@ -158,12 +174,29 @@ def _abrir(contenido):
 	if len(contenido) > MAX_JSON:
 		raise _NoEsUnDTE("es demasiado grande")
 	try:
-		json_ = json.loads(contenido.decode(CON_MARCA), parse_float=Decimal, parse_constant=_no_es_un_numero)
+		json_ = _cargar(contenido)
 	except ValueError, RecursionError, InvalidOperation:
 		raise _NoEsUnDTE("no es un archivo JSON válido") from None
 	if not isinstance(json_, dict):
 		raise _NoEsUnDTE("le falta el código de generación")
 	return json_
+
+
+def _firmado(json_):
+	"""El JSON que va dentro de «firmaElectronica», o None si no la trae o no se puede leer. No comprueba la firma: haría falta el
+	certificado del proveedor."""
+	jws = JWS.fullmatch(_texto(json_.get("firmaElectronica")))
+	if not jws:
+		return None
+	try:
+		firmado = _cargar(base64.urlsafe_b64decode(jws[1] + "=="))
+	except ValueError, RecursionError, InvalidOperation:
+		return None
+	return firmado if isinstance(firmado, dict) else None
+
+
+def _cargar(contenido):
+	return json.loads(contenido.decode(CON_MARCA), parse_float=Decimal, parse_constant=_no_es_un_numero)
 
 
 def _no_es_un_numero(_):

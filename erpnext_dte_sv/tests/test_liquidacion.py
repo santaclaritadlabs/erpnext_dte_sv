@@ -266,7 +266,9 @@ class TestLiquidacion(PruebaLiquidacion):
 
 	def test_solo_aparece_si_alguna_empresa_emite_el_comprobante(self):
 		def en_el_menu():
-			boot = frappe._dict(user=frappe._dict(can_read=[LIQUIDACION_A_MANDANTE, SI], name="x"))
+			boot = frappe._dict(
+				user=frappe._dict(can_read=[LIQUIDACION_A_MANDANTE, SI], name="x"), module_sidebars={}
+			)
 			eventos.menu(boot)
 			return boot.user.can_read
 

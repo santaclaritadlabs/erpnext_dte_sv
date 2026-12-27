@@ -332,6 +332,7 @@ def campos_de_erpnext():
 					"fieldname": "dte_no_sujeta",
 					"fieldtype": "Check",
 					"label": "Venta no sujeta",
+					"in_list_view": 1,
 					"default": "0",
 					"description": "Solo cuenta si esta plantilla no cobra IVA. Márcala si la venta no está sujeta al IVA: la "
 					"ley no la grava, por ejemplo la venta de un terreno o de un local, que no son bienes muebles (Ley del IVA, "
@@ -383,6 +384,7 @@ def campos_de_erpnext():
 					"Unidad de medida del MH",
 					"Unidad de medida MH",
 					description="La unidad del MH que equivale a esta. Se usa al emitir el DTE.",
+					in_list_view=1,
 				),
 			],
 		),
@@ -394,6 +396,7 @@ def campos_de_erpnext():
 					"Forma de pago del MH",
 					"Forma de pago MH",
 					description="La forma de pago del MH que equivale a este modo de pago.",
+					in_list_view=1,
 				),
 			],
 		),
@@ -402,6 +405,7 @@ def campos_de_erpnext():
 			[
 				{
 					**enlace("dte_tributo", "Tributo del MH", "Tributo MH"),
+					"in_list_view": 1,
 					"depends_on": "eval:doc.account_type=='Tax'",
 					"description": "El tributo del MH que se registra en esta cuenta. Por ejemplo, la cuenta de IVA débito "
 					"fiscal corresponde a 20.",

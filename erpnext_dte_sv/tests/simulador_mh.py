@@ -24,8 +24,12 @@ def rechazo(codigo, texto="ERROR CONTACTAR CON SOPORTE TÉCNICO"):
 	return {"status": "ERROR", "body": {"estado": "RECHAZADO", "codigoMsg": codigo, "descripcionMsg": texto}}
 
 
+def _identificacion(jws):
+	return json.loads(archivos.contenido_firmado(jws))["identificacion"]
+
+
 def codigo_de(jws):
-	return json.loads(archivos.contenido_firmado(jws))["identificacion"]["codigoGeneracion"]
+	return _identificacion(jws)["codigoGeneracion"]
 
 
 class SimuladorMH:
@@ -43,6 +47,8 @@ class SimuladorMH:
 		self.rechazo_recepcion, self.recibidos, self.cola = None, [], []
 		self.caido, self.perder, self.rechazar_evento, self.rechazar_lote = False, set(), None, False
 		self.consulta_caida, self.duplicados_en_lote, self.invalidos_en_lote = False, set(), set()
+		# El MH rechaza con 004 un número de control que ya usó otro DTE: {número: código que lo usó}.
+		self.numeros, self.numero_repetido_en_lote = {}, set()
 		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
 		# Invalidación: eventos sellados, DTE invalidados y un rechazo programado (código, texto).
 		self.invalidaciones, self.invalidados, self.rechazar_invalidacion = {}, set(), None
@@ -66,6 +72,23 @@ class SimuladorMH:
 			"codigoMsg": "001",
 			"descripcionMsg": "RECIBIDO",
 			"observaciones": [],
+		}
+
+	def _usa_numero_de_otro(self, jws):
+		ident = _identificacion(jws)
+		numero, codigo = ident.get("numeroControl"), ident["codigoGeneracion"]  # el retorno no lleva número
+		return bool(numero) and self.numeros.setdefault(numero, codigo) != codigo
+
+	def _repetido(self, codigo, campo):
+		return {
+			"estado": "RECHAZADO",
+			"codigoGeneracion": codigo,
+			"codigoMsg": "004",
+			"clasificaMsg": "11",
+			"descripcionMsg": f"[identificacion.{campo}] YA EXISTE UN REGISTRO CON ESE VALOR",
+			"observaciones": [],
+			"selloRecibido": None,
+			"fhProcesamiento": self._hora(),
 		}
 
 	def rechazar_recepcion(self, codigo, descripcion):
@@ -103,16 +126,9 @@ class SimuladorMH:
 					"observaciones": [],
 				}
 			if codigo in self.sellados:
-				return 400, {
-					"estado": "RECHAZADO",
-					"codigoGeneracion": codigo,
-					"codigoMsg": "004",
-					"clasificaMsg": "11",
-					"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-					"observaciones": [],
-					"selloRecibido": None,
-					"fhProcesamiento": self._hora(),
-				}
+				return 400, self._repetido(codigo, "codigoGeneracion")
+			if self._usa_numero_de_otro(cuerpo["documento"]):
+				return 400, self._repetido(codigo, "numeroControl")
 			self.sellados[codigo] = self._sello()
 			if ("recepcion", codigo) in self.perder:
 				self.perder.discard(("recepcion", codigo))
@@ -168,6 +184,9 @@ class SimuladorMH:
 		if ruta == regularizacion.RUTA_LOTE:
 			codigo_lote = str(uuid.uuid4()).upper()
 			self.lotes[codigo_lote] = [codigo_de(d) for d in cuerpo["documentos"]]
+			self.numero_repetido_en_lote |= {
+				codigo_de(d) for d in cuerpo["documentos"] if self._usa_numero_de_otro(d)
+			}
 			self.ultimo_lote = cuerpo
 			if "lote" in self.perder:  # el MH lo procesa, la respuesta se pierde
 				self.perder.discard("lote")
@@ -242,18 +261,10 @@ class SimuladorMH:
 		procesados, rechazados = [], []
 		for codigo in self.lotes[codigo_lote]:
 			if codigo in self.duplicados_en_lote:
-				rechazados.append(
-					{
-						"estado": "RECHAZADO",
-						"codigoGeneracion": codigo,
-						"codigoMsg": "004",
-						"clasificaMsg": "11",
-						"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO CON ESE VALOR",
-						"selloRecibido": None,
-						"fhProcesamiento": self._hora(),
-						"observaciones": [],
-					}
-				)
+				rechazados.append(self._repetido(codigo, "codigoGeneracion"))
+				continue
+			if codigo in self.numero_repetido_en_lote:
+				rechazados.append(self._repetido(codigo, "numeroControl"))
 				continue
 			if codigo in self.invalidos_en_lote:
 				rechazados.append(

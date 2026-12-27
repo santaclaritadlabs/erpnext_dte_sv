@@ -6,9 +6,9 @@ import datetime
 import frappe
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos
+from erpnext_dte_sv import __version__, datos
 from erpnext_dte_sv.reglas import contingencia as rc
-from erpnext_dte_sv.reglas import cre, factura, notas
+from erpnext_dte_sv.reglas import cre, factura, montos, notas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
@@ -17,6 +17,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	RETENCION,
 	SUJETO_EXCLUIDO,
 	VENTAS,
+	titulo,
 )
 from erpnext_dte_sv.reglas.estados import (
 	CONECTOR,
@@ -58,6 +59,21 @@ def escribir(nombre, **valores):
 		guardar_valor_ajustado(original)
 	if A_LA_VISTA & valores.keys():
 		datos.avisar_a_los_formularios("dte_actualizado", DT, nombre)
+
+
+def del_documento_firmado(dte, numero, documento):
+	"""Los campos del registro que salen del documento firmado. dte: tipo_dte y receptor."""
+	# El retorno lleva el receptor de la factura, que puede no tener nombre: queda el del cliente.
+	receptor = rd.receptor_de(documento)["nombre"] or dte.receptor
+	return {
+		"numero_control": numero,
+		"total_pagar": rd.total(documento["resumen"]),
+		**montos.del_documento(documento),
+		"receptor": receptor,
+		"version_conector": __version__,
+		"motivo_espera": None,
+		"titulo": titulo(dte.tipo_dte, numero, receptor),
+	}
 
 
 def _reflejar(nombre, valores):

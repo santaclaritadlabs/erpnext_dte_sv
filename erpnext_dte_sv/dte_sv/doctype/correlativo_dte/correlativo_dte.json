@@ -8,7 +8,9 @@
   "establecimiento",
   "ejercicio",
   "ultimo_numero",
-  "en_uso"
+  "en_uso",
+  "detenida",
+  "reanudada_desde"
  ],
  "fields": [
   {
@@ -45,7 +47,8 @@
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Último número usado",
-   "length": 20
+   "length": 20,
+   "read_only_depends_on": "en_uso"
   },
   {
    "fieldname": "en_uso",
@@ -54,10 +57,30 @@
    "read_only": 1,
    "default": "0",
    "description": "Lo marca el conector al asignar el primer número. Desde entonces el punto de partida ya no se corrige."
+  },
+  {
+   "default": "0",
+   "depends_on": "detenida",
+   "fieldname": "detenida",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Numeración detenida",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "reanudada_desde",
+   "fieldname": "reanudada_desde",
+   "fieldtype": "Int",
+   "label": "Reanudada después del número",
+   "length": 20,
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-24 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Correlativo DTE",

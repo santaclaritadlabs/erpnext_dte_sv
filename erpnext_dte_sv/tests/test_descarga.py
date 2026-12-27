@@ -17,7 +17,7 @@ from erpnext_dte_sv.reglas import descarga as reglas
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, administrador_dte, como, s3
 from erpnext_dte_sv.tests.utils_caja import usuario
-from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, dte
+from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, con_firma, dte
 
 DT = "Descarga DTE"
 
@@ -41,7 +41,7 @@ class CasoDeDescarga(PruebaFactura):
 	def recibido(self):
 		"""Un DTE de proveedor de este mes."""
 		json_ = dte(ident={"fecEmi": self.mes}, receptor={"nit": datos.nit(EMPRESA)})
-		r = recibidos.recibir(EMPRESA, "compra.json", json.dumps(json_).encode())
+		r = recibidos.recibir(EMPRESA, "compra.json", con_firma(json_))
 		frappe.db.commit()
 		return r["documento"]
 

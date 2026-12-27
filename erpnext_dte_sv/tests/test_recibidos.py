@@ -18,6 +18,7 @@ from erpnext_dte_sv.tests.utils_recibidos import (
 	OTRO,
 	PDF,
 	SELLO,
+	con_firma,
 	dte,
 	invalidacion,
 	pdf,
@@ -33,7 +34,7 @@ class CasoDeRecibidos(PruebaCompraConRenta):
 		self.clavo = self.proveedor("El Clavo", empresa=True)
 
 	def subir(self, contenido, compra=None, archivo="compra.json"):
-		contenido = contenido if isinstance(contenido, bytes) else json.dumps(contenido).encode()
+		contenido = contenido if isinstance(contenido, bytes) else con_firma(contenido)
 		return recibidos.recibir(EMPRESA, archivo, contenido, compra)
 
 	def guardado(self, contenido, **kw):
@@ -72,11 +73,13 @@ class TestSubir(CasoDeRecibidos):
 		)
 		self.assertEqual((d.contraparte_tipo, d.contraparte), ("Supplier", self.clavo.name))
 		self.assertEqual((d.empresa, d.ambiente, d.descargables), (EMPRESA, "Pruebas", "JSON"))
-		self.assertEqual(json.loads(archivos.entregar(d.name, f"{CODIGO}.json")), dte())
+		self.assertEqual(archivos.entregar(d.name, f"{CODIGO}.json"), con_firma(dte()))
 
 	def test_lo_que_no_se_guarda(self):
 		self.rechazado("DTE-REC-01", b"hola")
 		self.rechazado("DTE-REC-02", dte(receptor={"nit": NIT_2}))
+		self.rechazado("DTE-REC-10", con_firma(dte()).replace(b"100.0", b"900.0"))
+		self.rechazado("DTE-REC-11", json.dumps(dte()).encode())
 		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
 		self.rechazado("DTE-REC-05", dte())
 
@@ -111,7 +114,7 @@ class TestSubir(CasoDeRecibidos):
 		r = self.subir(dte())
 		self.assertEqual((r["situacion"], r["documento"]), ("otros_datos", d.name))
 		self.assertEqual(frappe.db.get_value(DT, d.name, "total"), 5)
-		contenido = json.dumps(dte()).encode()
+		contenido = con_firma(dte())
 		self.assertEqual(
 			recibidos.recibir(EMPRESA, "x.json", contenido, reemplazar=True)["situacion"], "guardado"
 		)
@@ -125,7 +128,7 @@ class TestSubir(CasoDeRecibidos):
 		evento = invalidacion()
 		evento["identificacion"]["codigoGeneracion"] = CODIGO
 		for otro in (sin_sello, evento):
-			r = recibidos.recibir(EMPRESA, "x.json", json.dumps(otro).encode(), reemplazar=True)
+			r = recibidos.recibir(EMPRESA, "x.json", con_firma(otro), reemplazar=True)
 			self.assertEqual((r["situacion"], r["texto"][:10]), ("rechazado", "DTE-REC-03"))
 		d.reload()
 		self.assertEqual((d.clase, d.total, d.estado), ("DTE", 100, "Con sello"))
@@ -135,7 +138,7 @@ class TestSubir(CasoDeRecibidos):
 		self.guardado(factura)
 		emisor(EMPRESA_2)
 		frappe.db.set_value("Company", EMPRESA_2, "tax_id", NIT_2)
-		r = recibidos.recibir(EMPRESA_2, "x.json", json.dumps(factura).encode())
+		r = recibidos.recibir(EMPRESA_2, "x.json", con_firma(factura))
 		self.assertEqual(r, {"situacion": "rechazado", "texto": reglas.EN_OTRA_EMPRESA, "documento": None})
 
 	def test_dos_personas_suben_el_mismo_a_la_vez(self):

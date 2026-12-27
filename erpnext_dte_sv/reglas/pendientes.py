@@ -7,10 +7,12 @@ from typing import NamedTuple
 from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazos, proteccion, recibidos
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
+from erpnext_dte_sv.reglas.correlativo import NUM_01
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 
 EMISOR = "Emisor DTE"
+CORRELATIVO = "Correlativo DTE"
 # Los que resuelve quien administra la conexión, no quien registró la venta.
 DEL_EMISOR = (
 	*dict.fromkeys(autenticacion.CODIGOS_MH.values()),
@@ -77,7 +79,8 @@ def _abrir(doctype):
 
 def del_dte(d, ahora):
 	"""El asunto de un DTE de un documento validado, o None. d: estado, motivo_espera, situacion, corregir_hasta, motivo (lo que
-	dijo el MH), receptor, documento_tipo y documento. Los detenidos por el emisor se juntan en del_emisor."""
+	dijo el MH), receptor, documento_tipo y documento. Los detenidos por el emisor se juntan en del_emisor, y los de una
+	numeración detenida, en de_la_numeracion."""
 	destino = (d["receptor"], d["documento_tipo"], d["documento"])
 	if d["estado"] == RECHAZADO:
 		hasta = d["corregir_hasta"]
@@ -95,7 +98,7 @@ def del_dte(d, ahora):
 def _detenido(motivo):
 	"""Un motivo con código DTE- lo resuelve una persona; los demás son esperas que terminan solas, como la de un MH que no
 	responde."""
-	return bool(motivo) and motivo.startswith("DTE-") and motivo != autenticacion.MH_02
+	return bool(motivo) and motivo.startswith("DTE-") and motivo not in (autenticacion.MH_02, NUM_01)
 
 
 def _sin_codigo(situacion):
@@ -114,6 +117,18 @@ def del_emisor(empresa, dtes):
 	cuantos = "1 DTE detenido" if len(esperan) == 1 else f"{len(esperan)} DTE detenidos"
 	return Asunto(
 		None, f"{cuantos}: {_sin_codigo(esperan[0]['situacion'])}", None, EMISOR, empresa, "Abrir emisor"
+	)
+
+
+def de_la_numeracion(serie):
+	"""Una serie que se detuvo para no repetir números. Lo resuelve el técnico."""
+	return Asunto(
+		None,
+		f"Numeración detenida: {serie}. No sale ningún DTE",
+		None,
+		CORRELATIVO,
+		serie,
+		"Abrir correlativo",
 	)
 
 

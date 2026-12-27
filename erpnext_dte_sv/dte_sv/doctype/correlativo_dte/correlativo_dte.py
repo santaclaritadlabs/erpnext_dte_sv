@@ -10,11 +10,15 @@ class CorrelativoDTE(Document):
 
 	El System Manager (técnico) solo lo crea a mano para fijar el punto de partida, antes de que el conector
 	lo use: si ya existe, el nombre se repite y no se guarda. Puede corregir ese punto de partida
-	mientras el conector no haya asignado números; después, el número solo lo cambia siguiente_numero().
+	mientras el conector no haya asignado números; después, el número solo lo cambian siguiente_numero() y
+	«Reanudar numeración».
 	"""
 
 	def autoname(self):
 		self.name = _nombre(self.empresa, self.establecimiento, self.ejercicio)
+
+	def onload(self):
+		self.set_onload("se_reanuda", bool(self.detenida) and datos.TECNICO in frappe.get_roles())
 
 	def validate(self):
 		numeracion = frappe.db.get_value("Emisor DTE", self.empresa, "numeracion")
@@ -37,6 +41,14 @@ def _nombre(empresa, establecimiento, ejercicio):
 	return f"{establecimiento or empresa}-{ejercicio}"
 
 
+def serie(empresa, establecimiento, fecha_emision):
+	"""(nombre del correlativo, establecimiento de la serie, ejercicio) de un DTE."""
+	ejercicio = reglas.ejercicio(fecha_emision)
+	numeracion = frappe.db.get_value("Emisor DTE", empresa, "numeracion")
+	establecimiento = reglas.establecimiento_de_la_serie(numeracion, establecimiento)
+	return _nombre(empresa, establecimiento, ejercicio), establecimiento, ejercicio
+
+
 def siguiente_numero(empresa, establecimiento, fecha_emision):
 	"""Asigna el siguiente número de la serie, dentro de la transacción de quien lo pide.
 
@@ -44,10 +56,7 @@ def siguiente_numero(empresa, establecimiento, fecha_emision):
 	si dos procesos lo piden a la vez, el segundo espera al primero. Si la transacción se
 	deshace, el número no se consume.
 	"""
-	ejercicio = reglas.ejercicio(fecha_emision)
-	numeracion = frappe.db.get_value("Emisor DTE", empresa, "numeracion")
-	establecimiento = reglas.establecimiento_de_la_serie(numeracion, establecimiento)
-	nombre = _nombre(empresa, establecimiento, ejercicio)
+	nombre, establecimiento, ejercicio = serie(empresa, establecimiento, fecha_emision)
 	# Crear la serie o sumar uno en una sola sentencia: toma el bloqueo exclusivo de la fila de una
 	# vez, así dos procesos nunca se bloquean entre sí (un SELECT ... FOR UPDATE previo sí podría).
 	# shortcut: sintaxis de MariaDB/MySQL, la única base de datos que el conector soporta por ahora.
