@@ -308,6 +308,9 @@ class PruebaDTE(ERPNextTestSuite):
 		super().setUpClass()
 		# La hora de El Salvador, como en un sitio configurado (ESP-005).
 		frappe.db.set_single_value("System Settings", "time_zone", "America/El_Salvador")
+		# ERPNext fecha sus tipos de cambio de prueba con la hora de la India, donde puede ser ya el día siguiente.
+		hoy = bitacora.ahora_sv().date()
+		frappe.db.set_value("Currency Exchange", {"date": [">", hoy]}, "date", hoy)
 		limpiar()
 		frappe.db.commit()
 
