@@ -108,13 +108,16 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.como_falla(VENTAS, "DTE-APROBAR-03", aprobacion.aprobar, s.name)
 		self.assertEqual(self.estado(s), reglas.ANULADA)
 		otra = self.pedir(si)
-		frappe.db.set_value("Customer", si.customer, "customer_name", "Otro Nombre")
-		frappe.db.set_value("Company", EMPRESA, "phone_no", "2222-1111")
-		frappe.clear_document_cache("Company", EMPRESA)
-		frappe.db.commit()
+		nombre = frappe.db.get_value("Customer", si.customer, "customer_name")
+		self.addCleanup(self.renombrar, si.customer, nombre)
+		self.renombrar(si.customer, "Otro Nombre")
 		self.como_falla(VENTAS, "DTE-APROBAR-03", frappe.get_doc(SI, si.name).submit)
 		self.assertEqual(self.estado(otra), reglas.ANULADA)
 		self.assertEqual(frappe.db.get_value(SI, si.name, "docstatus"), 0)
+
+	def renombrar(self, cliente, nombre):
+		frappe.db.set_value("Customer", cliente, "customer_name", nombre)
+		frappe.db.commit()
 
 	def test_se_aprueba_al_dia_siguiente(self):
 		"""Sin una fecha fijada, el documento toma la del día en que se aprueba; con una vieja, no se puede pedir."""
