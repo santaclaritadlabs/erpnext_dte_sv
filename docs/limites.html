@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Límites del conector · erpnext_dte_sv</title>
+<link rel="stylesheet" href="assets/estilo.css">
+<script src="assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="index.html">erpnext_dte_sv · Documentación</a> <span>/ Límites del conector</span></header>
+<main>
+<p class="overline">Antes de instalar</p>
+<h1>Límites del conector</h1>
+<p>Esta página dice qué operaciones no puede documentar una empresa solo con el conector, a quién le afecta cada una y qué pasa en ERPNext si se intenta. Conviene revisarla antes de instalarlo: el Ministerio de Hacienda (MH) exige transmitir todos los tipos de DTE y eventos que la empresa usa en su operación (Normativa de Cumplimiento, regla 2.2).</p>
+
+<h2 id="me-afecta">¿Le afecta a mi empresa?</h2>
+<table>
+<thead><tr><th>Si la empresa…</th><th>Lo que falta en el conector</th></tr></thead>
+<tbody>
+<tr><td>Es agente de percepción y liquida a comercios afiliados, por ejemplo un procesador de pagos con tarjeta.</td><td><a href="#dcle">Documento Contable de Liquidación (09)</a></td></tr>
+<tr><td>Vende con facturas de venta simplificada, o con comprobantes de control interno que el MH le autorizó.</td><td><a href="#operaciones-especiales">Evento de Operaciones Especiales (17)</a></td></tr>
+<tr><td>Cobra impuestos distintos del IVA, por ejemplo un hotel (turismo, 5 %) o una gasolinera (FOVIAL y COTRANS).</td><td><a href="#otros-tributos">Tributos distintos del IVA</a></td></tr>
+<tr><td>Vende productos con impuesto ad valorem o específico, por ejemplo cerveza, cigarrillos o bebidas gaseosas.</td><td><a href="#otros-tributos">El código informativo de ese impuesto</a></td></tr>
+<tr><td>Agrega al total cargos que no llevan impuesto, como una propina.</td><td><a href="#cargos">Cargos que no afectan la base imponible</a></td></tr>
+<tr><td>Ya emitía DTE con otro sistema y todavía puede recibir devoluciones de esas ventas.</td><td><a href="#otro-sistema">Ajustes a documentos de otro sistema</a></td></tr>
+<tr><td>Absorbió a otra empresa por fusión.</td><td><a href="#otras">Documentos de la empresa absorbida</a></td></tr>
+</tbody>
+</table>
+<p>Si ninguna fila describe a la empresa, conviene leer también <a href="#otras">Otras operaciones que no se hacen</a>: casi todas tienen otra forma de resolverse en ERPNext.</p>
+
+<h2 id="si-emite">Lo que sí emite</h2>
+<p>Factura (01), comprobante de crédito fiscal (03), nota de remisión (04), nota de crédito (05), nota de débito (06), comprobante de retención (07), comprobante de liquidación (08), factura de exportación (11), factura de sujeto excluido (14) y comprobante de donación (15), con los eventos de invalidación, contingencia y retorno (18). El comprobante de liquidación (08) y el documento contable de liquidación (09) son distintos: el primero lo da un comisionista a la empresa cuyos productos vende, y sí se emite.</p>
+
+<h2 id="dcle">Documento Contable de Liquidación (09)</h2>
+<p><strong>Qué es.</strong> Lo emite un agente de percepción a cada comercio afiliado. Ejemplo: un procesador de tarjetas liquida las ventas que un comercio cobró en el mes, le percibe el 2 % de IVA y le descuenta su comisión.</p>
+<p><strong>Qué no se puede hacer:</strong></p>
+<ul>
+<li>Emitir el documento 09, ni invalidarlo. «Tipos de DTE» del Emisor DTE no lo ofrece.</li>
+<li>Calcular la percepción del 2 % y la comisión de cada afiliado.</li>
+<li>Citar un documento 09 en una factura o en un crédito fiscal, como permite el Manual Funcional, sección XV.</li>
+</ul>
+<p><strong>A quién no le afecta.</strong> Al comercio que <em>recibe</em> el documento 09 de su procesador de tarjetas. Lo sube en «Documentos recibidos» y lo enlaza al asiento contable donde registró la liquidación (<a href="specs/administracion-dte.html#recibidos">ESP-017</a>).</p>
+<p><strong>Qué necesita quien lo emite.</strong> Otro programa que genere y transmita el documento 09. En ERPNext, la liquidación se registra con un asiento contable.</p>
+<p><strong>Requisito:</strong> <a href="01-requisitos/funcionales.html">RF-090</a>. <strong>Fuentes:</strong> Normativa, regla 4 y Anexo II; Manual Funcional, secciones V y XV. Lo que haría falta construir está en <a href="specs/terceros-y-liquidaciones.html#dcle">ESP-014</a>.</p>
+
+<h2 id="operaciones-especiales">Evento de Operaciones Especiales (17)</h2>
+<p><strong>Qué es.</strong> Un informe mensual al MH con las ventas que no se documentaron con DTE. Aplica en dos casos (Normativa, regla 13.4):</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué autoriza el MH</th><th>Plazo para informar</th></tr></thead>
+<tbody>
+<tr><td>Facturas de venta simplificada</td><td>La numeración correlativa de esas facturas.</td><td>Los primeros diez días hábiles del mes siguiente al de las facturas.</td></tr>
+<tr><td>Comprobantes de control interno</td><td>Por resolución, un sistema de control para operaciones determinadas (Código Tributario, art. 113). Las demás ventas siguen llevando DTE.</td><td>Los primeros diez días hábiles del mes siguiente al de las operaciones.</td></tr>
+</tbody>
+</table>
+<p><strong>Qué no se puede hacer:</strong></p>
+<ul>
+<li>Generar, transmitir o invalidar el evento, ni informar en él los documentos anulados.</li>
+<li>Marcar una venta de ERPNext como «factura simplificada» o «comprobante de control interno», ni llevar su numeración.</li>
+<li>Recibir un aviso del plazo de diez días hábiles.</li>
+</ul>
+<p><strong>Cuidado al registrar esas ventas.</strong> Con el Emisor DTE activo, una venta que se registra como factura de venta en ERPNext da un DTE. Si esa venta ya se documentó con una factura simplificada o un comprobante de control interno, quedaría informada dos veces al MH. Por eso no se registra como factura de venta: el contador define con qué asiento contable entra a ERPNext.</p>
+<p><strong>Qué necesita quien usa esos documentos.</strong> Otro programa que genere y transmita el evento cada mes. No hace falta si la empresa deja de usarlos y da una factura electrónica (01) en cada venta.</p>
+<p><strong>Requisito:</strong> <a href="01-requisitos/funcionales.html">RF-150</a>. <strong>Fuentes:</strong> Normativa, regla 13.4; Manual Funcional, sección IX.</p>
+
+<h2 id="otros-tributos">Tributos distintos del IVA</h2>
+<p>El conector solo calcula y envía el IVA: 13 % en las ventas locales y 0 % en las exportaciones. El catálogo de tributos del MH (CAT-015) tiene otros, y lo que pasa depende de su grupo (Manual Funcional, sección XIV):</p>
+<table>
+<thead><tr><th>Grupo</th><th>Ejemplos</th><th>Qué pasa en ERPNext</th></tr></thead>
+<tbody>
+<tr><td>Se suman al total de la venta</td><td>Turismo por alojamiento, 5 % (59); salida del país por vía aérea (71); FOVIAL (D1); COTRANS (C8).</td><td><span class="badge error">No se emite</span> Al agregar el tributo como fila de impuestos, la factura no se valida: DTE-JSON-01 dice que el total no coincide con el del DTE. En una exportación, el aviso es DTE-FEX-02.</td></tr>
+<tr><td>Van en una línea propia y llevan IVA</td><td>Impuesto especial al combustible (A8), industria de cemento (57), primera matrícula (90), ad valorem de armas y municiones (A6).</td><td><span class="badge error">No se emite</span> Un artículo de tipo 4, «Otros tributos por ítem», no deja validar la venta: DTE-JSON-01 nombra el artículo.</td></tr>
+<tr><td>Informativos: no cambian el total</td><td>Ad valorem de bebidas alcohólicas (C5), cigarrillos (C6) y cigarros (C7); fabricantes, importadores y distribuidores de cerveza, tabaco y bebidas gaseosas.</td><td><span class="badge warn">Se emite incompleto</span> La venta sale con su IVA, pero sin el código ni el monto informativo que pide el Manual. El precio sugerido de venta va en 0.00. El conector no avisa.</td></tr>
+</tbody>
+</table>
+<p>No hay que registrar uno de los dos primeros grupos como un artículo común para que la factura se valide: el MH lo recibiría como una venta, no como ese tributo.</p>
+<p><strong>Qué necesita la empresa.</strong> Para los dos primeros grupos, otro programa que emita esas ventas. Para el tercero, consultar con el contador antes de usar el conector.</p>
+
+<h2 id="cargos">Cargos que no afectan la base imponible</h2>
+<p>El MH permite sumar o restar al total a pagar un monto que no lleva impuesto, en el campo «Cargos/Abonos que no afectan la base imponible» (Manual Funcional, sección XII). El conector lo envía siempre en 0.00. Si ese monto se agrega como fila de cargos de la factura, por ejemplo una propina, la venta no se valida: DTE-JSON-01 dice que el total no coincide.</p>
+<p>Un cobro que no es parte de la venta se puede registrar aparte, fuera de la factura. Si corresponde, lo decide el contador.</p>
+
+<h2 id="otro-sistema">Ajustes a documentos de otro sistema</h2>
+<p>El conector solo ajusta o invalida los DTE que él emitió. Para una venta emitida con otro programa, en papel o desde el portal del MH:</p>
+<ul>
+<li>No emite notas de crédito ni de débito (DTE-NOTA-02), ni eventos de retorno (DTE-RET-01). La devolución no se valida en ERPNext.</li>
+<li>No la invalida.</li>
+</ul>
+<p>El ajuste se hace con el sistema que emitió el documento. Por eso conviene conservar el acceso a ese sistema mientras corran los plazos: las notas y los retornos se aceptan hasta tres meses después de la venta, y los retornos de medicamentos hasta dos años. Los saldos por cobrar y por pagar sí se cargan, como <a href="05-configuracion-erpnext/instalacion.html#saldos-iniciales">saldos iniciales</a>, y no dan un DTE.</p>
+
+<h2 id="otras">Otras operaciones que no se hacen</h2>
+<h3 id="otras-ventas">Ventas y sus ajustes</h3>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>Emitir con una empresa que lleva su contabilidad en otra moneda.</td><td>La factura no se valida (DTE-FE-02). Con la contabilidad en dólares, una factura en otra moneda sí se emite, convertida a dólares.</td></tr>
+<tr><td>Facturar una exportación desde la caja.</td><td>Se hace desde la factura de venta.</td></tr>
+<tr><td>Compra por cuenta de terceros en una exportación.</td><td>La exportación sale sin esa sección. No es para quien exporta lo que compró por encargo de otro.</td></tr>
+<tr><td>Vender por cuenta de un mandante del extranjero.</td><td>Solo se aceptan mandantes de El Salvador (DTE-TER-03).</td></tr>
+<tr><td>Una nota o un retorno que ajuste varios documentos a la vez.</td><td>Se emite uno por cada documento.</td></tr>
+<tr><td>Informar saldo a favor del cliente o número de pago electrónico.</td><td>Van en cero y vacío.</td></tr>
+<tr><td>Notas o invalidaciones de documentos de una empresa absorbida por fusión.</td><td>El campo «fusion» va siempre vacío. Hace falta otro programa.</td></tr>
+<tr><td>Emitir sin sello fuera de una contingencia (modelo diferido normal).</td><td>Se transmite al validar la venta. Ese modelo requiere autorización expresa del MH.</td></tr>
+</tbody>
+</table>
+
+<h3 id="otras-remision">Notas de remisión</h3>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>Juntar varias entregas en una nota, o declarar varios vehículos en ella.</td><td>Una entrega y una nota por cada una.</td></tr>
+<tr><td>Una nota para bienes que regresan: devoluciones, consignación o depósito.</td><td>El movimiento se registra en ERPNext y no da un DTE.</td></tr>
+<tr><td>Una nota de remisión con bienes de un mandante.</td><td>Sale sin la sección «Venta por cuenta de terceros».</td></tr>
+</tbody>
+</table>
+
+<h3 id="otras-compras">Compras y retenciones</h3>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>Un comprobante de retención mensual que junte varias compras.</td><td>Se emite uno por cada compra.</td></tr>
+<tr><td>Retención de IVA de los casos especiales (código C9).</td><td>Solo se hacen la del 1 % y la del 13 % a personas no inscritas.</td></tr>
+<tr><td>Nota de débito sobre un comprobante de retención.</td><td>El aumento se documenta con otro comprobante de retención.</td></tr>
+<tr><td>Factura de sujeto excluido a un proveedor que vende desde el exterior.</td><td>La compra se registra sin DTE. El IVA de servicios del exterior lo declara el contador.</td></tr>
+<tr><td>Retención de renta de sueldos, premios, dividendos y préstamos.</td><td>Se registra fuera de esta función (<a href="specs/retencion-renta.html">ESP-016</a>).</td></tr>
+</tbody>
+</table>
+
+<h3 id="otras-liquidacion-donacion">Liquidaciones y donaciones</h3>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>Contabilizar la comisión y el pago al mandante.</td><td>El comprobante de liquidación solo informa; los asientos los hace la empresa.</td></tr>
+<tr><td>Donaciones anónimas.</td><td>Todo comprobante lleva los datos del donante.</td></tr>
+<tr><td>Registrar los bienes donados como inventario o activo.</td><td>Lo hace la entidad y lo enlaza en la donación. El efectivo se contabiliza solo.</td></tr>
+</tbody>
+</table>
+
+<h3 id="otras-declaraciones">Declaraciones y verificación</h3>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en su lugar</th></tr></thead>
+<tbody>
+<tr><td>Generar los libros de IVA, los anexos o las declaraciones, o presentarlos.</td><td>«Resumen del período» da los montos sellados para cuadrarlos (<a href="specs/administracion-dte.html">ESP-017</a>).</td></tr>
+<tr><td>Comprobar que la firma y el sello de un proveedor sean auténticos.</td><td>«Consultar en el MH» abre la consulta pública, y una persona lo revisa.</td></tr>
+<tr><td>Presentar al MH el informe técnico de una contingencia de más de tres días.</td><td>Lo presenta la empresa.</td></tr>
+</tbody>
+</table>
+
+<h2 id="otro-programa">Si hace falta otro programa</h2>
+<p>El MH tiene dos plataformas (Normativa, regla 9.1): el Sistema de Transmisión, que usan este conector y otros programas, y el Sistema de Facturación, en el portal del MH. La Normativa no dice si una empresa puede usar las dos a la vez. Hay que confirmarlo con el MH antes de repartir los documentos entre ellas.</p>
+<p>Quien necesite una de estas operaciones en el conector puede escribir a <a href="mailto:opensource@santaclaritadlabs.com">opensource@santaclaritadlabs.com</a>.</p>
+
+<h2 id="en-erpnext">Dónde verlo en ERPNext</h2>
+<p>El Emisor DTE tiene la sección «Formato del MH», con el grupo «Lo que el conector no hace»: la lista completa de la versión instalada, campo por campo. Esa lista no incluye el Evento de Operaciones Especiales.</p>
+</main>
+</body>
+</html>

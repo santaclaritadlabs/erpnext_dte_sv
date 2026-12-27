@@ -8,17 +8,32 @@ La documentación técnica se lee en [santaclaritadlabs.github.io/erpnext_dte_sv
 
 ## Estado
 
-**Todavía no está listo para Producción.** Ya están construidas estas partes:
+**Todavía no está listo para Producción.** Ya emite estos documentos y eventos:
 
-- [App y configuración del emisor](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/app-y-configuracion.html): catálogos del MH, emisor por empresa, establecimientos, puntos de venta y correlativo del número de control.
-- [Firma y autenticación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/firma-y-autenticacion.html) ante el MH.
-- [Factura Electrónica (01)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/factura-punta-a-punta.html): emisión desde la factura de venta y el punto de venta, representación gráfica, entrega por correo y conservación.
-- [Reintentos y contingencia](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/reintentos-y-contingencia.html) cuando el MH no responde.
-- [Invalidación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/invalidacion.html) de la Factura Electrónica.
+- [Factura (01)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/factura-punta-a-punta.html), desde la factura de venta y el punto de venta.
+- [Crédito fiscal (03), notas de crédito (05) y de débito (06), y Evento de Retorno (18)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/credito-fiscal-notas-y-retorno.html).
+- [Nota de remisión (04)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/nota-de-remision.html).
+- [Comprobante de retención (07) y factura de sujeto excluido (14)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/sujeto-excluido-y-retencion.html).
+- [Comprobante de liquidación (08)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/terceros-y-liquidaciones.html), para ventas por cuenta de terceros.
+- [Factura de exportación (11)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/factura-exportacion.html).
+- [Comprobante de donación (15)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/comprobante-donacion.html).
+- [Invalidación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/invalidacion.html) y [contingencia](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/reintentos-y-contingencia.html).
 
-Los demás tipos de DTE todavía no se emiten. El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
+El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
 
 Versiones soportadas: ERPNext y Frappe v16.
+
+## Límites
+
+Una empresa que haga alguna de estas operaciones no puede documentarla solo con el conector:
+
+- **Liquidar a comercios afiliados como agente de percepción**, por ejemplo un procesador de pagos con tarjeta. No emite el [Documento Contable de Liquidación (09)](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#dcle).
+- **Vender con facturas de venta simplificada o comprobantes de control interno** autorizados por el MH. No transmite el [Evento de Operaciones Especiales (17)](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#operaciones-especiales), que las informa cada mes.
+- **Cobrar tributos distintos del IVA**, como el 5 % de turismo por alojamiento, FOVIAL o COTRANS. La [factura no se valida](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#otros-tributos).
+- **Sumar a la factura cargos que no llevan impuesto**, como una propina. La [factura no se valida](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#cargos).
+- **Ajustar o invalidar documentos emitidos con otro sistema.** Se hace [en el sistema que los emitió](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#otro-sistema).
+
+A quién le afecta cada límite, qué pasa en ERPNext y el resto de las operaciones que no se hacen están en [Límites del conector](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html).
 
 ## Instalación
 
