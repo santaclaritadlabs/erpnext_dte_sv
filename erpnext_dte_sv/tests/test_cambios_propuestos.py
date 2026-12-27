@@ -133,7 +133,8 @@ class TestCambiosPropuestos(PruebaCambios):
 		}
 		s = self.proponer(("Item Price", None, nuevo))
 		self.assertEqual(
-			{(f.registro, f.anterior or "") for f in s.cambios}, {("Precio de Producto · nuevo 1", "")}
+			{(f.registro, f.anterior or "") for f in s.cambios},
+			{(f"{frappe._('Item Price', 'es')} · nuevo 1", "")},
 		)
 		with como(PRECIOS):
 			aprobacion.aprobar(s.name)
