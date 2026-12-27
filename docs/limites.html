@@ -21,7 +21,7 @@
 <tr><td>Es agente de percepción y liquida a comercios afiliados, por ejemplo un procesador de pagos con tarjeta.</td><td><a href="#dcle">Documento Contable de Liquidación (09)</a></td></tr>
 <tr><td>Vende con facturas de venta simplificada, o con comprobantes de control interno que el MH le autorizó.</td><td><a href="#operaciones-especiales">Evento de Operaciones Especiales (17)</a></td></tr>
 <tr><td>Cobra impuestos distintos del IVA, por ejemplo un hotel (turismo, 5 %) o una gasolinera (FOVIAL y COTRANS).</td><td><a href="#otros-tributos">Tributos distintos del IVA</a></td></tr>
-<tr><td>Produce o importa bebidas alcohólicas, tabaco o bebidas gaseosas, o vende alcohol o tabaco por encima del precio sugerido impreso en el envase.</td><td><a href="#otros-tributos">El código informativo de ese impuesto</a></td></tr>
+<tr><td>Produce o importa bebidas alcohólicas, tabaco o bebidas gaseosas, o vende alcohol o tabaco por encima del precio sugerido impreso en el envase, como suele hacer un restaurante, bar u hotel.</td><td><a href="#otros-tributos">El código informativo de ese impuesto</a></td></tr>
 <tr><td>Agrega al total cargos que no llevan impuesto, como una propina.</td><td><a href="#cargos">Cargos que no afectan la base imponible</a></td></tr>
 <tr><td>Ya emitía DTE con otro sistema y todavía puede recibir devoluciones de esas ventas.</td><td><a href="#otro-sistema">Ajustes a documentos de otro sistema</a></td></tr>
 <tr><td>Absorbió a otra empresa por fusión.</td><td><a href="#otras">Documentos de la empresa absorbida</a></td></tr>
@@ -75,8 +75,9 @@
 </table>
 <p>No hay que registrar uno de los dos primeros grupos como un artículo común para que la factura se valide: el MH lo recibiría como una venta, no como ese tributo.</p>
 <p><strong>Qué necesita la empresa.</strong> Para los dos primeros grupos, otro programa que emita esas ventas. Para el tercero, consultar con el contador antes de usar el conector.</p>
-<h3 id="revendedores">Tiendas que revenden bebidas alcohólicas o tabaco</h3>
-<p>El impuesto ad valorem lo causan quien produce y quien importa. Una tienda que revende al precio sugerido impreso en el envase, o por debajo, no lo causa. Si vende por encima de ese precio, declara y paga el impuesto sobre la diferencia; de ahí los códigos C5, C6 y C7, «por diferencial de precios» (ley del alcohol y de las bebidas alcohólicas, art. 42-C; ley de impuestos sobre productos del tabaco, art. 2-A).</p>
+<h3 id="revendedores">Tiendas, restaurantes, bares y hoteles que venden bebidas alcohólicas o tabaco</h3>
+<p>El impuesto ad valorem lo causan quien produce y quien importa. Un negocio que revende al precio sugerido impreso en el envase, o por debajo, no lo causa. Si vende por encima de ese precio, declara y paga el impuesto sobre la diferencia; de ahí los códigos C5, C6 y C7, «por diferencial de precios» (ley del alcohol y de las bebidas alcohólicas, art. 42-C; ley de impuestos sobre productos del tabaco, art. 2-A).</p>
+<p>Ejemplo: un restaurante vende una botella de vino por encima del precio sugerido impreso en ella. Debe el 8 % sobre la diferencia y lo declara aparte, porque ese impuesto no se suma al total de la factura. El conector emite la factura sin el código C5 y no avisa. Para la bebida servida por copa o en cócteles, el restaurante debe consultar con su contador cómo se calcula la diferencia.</p>
 <p>El catálogo CAT-015 también tiene códigos para distribuidores y detallistas de bebidas, por ejemplo 31, 50, 78 y 85, y el MH no explica cuándo los usa quien no causa el impuesto. Esas empresas deben consultarlo con su contador.</p>
 
 <h2 id="cargos">Cargos que no afectan la base imponible</h2>
