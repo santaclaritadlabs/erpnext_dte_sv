@@ -132,7 +132,9 @@ class TestCambiosPropuestos(PruebaCambios):
 			"valid_from": "2030-01-01",
 		}
 		s = self.proponer(("Item Price", None, nuevo))
-		self.assertEqual({(f.registro, f.anterior or "") for f in s.cambios}, {("Nuevo 1", "")})
+		self.assertEqual(
+			{(f.registro, f.anterior or "") for f in s.cambios}, {("Precio de Producto · nuevo 1", "")}
+		)
 		with como(PRECIOS):
 			aprobacion.aprobar(s.name)
 		self.assertTrue(frappe.db.exists("Item Price", {"item_code": CON_PRECIO, "price_list_rate": 7}))

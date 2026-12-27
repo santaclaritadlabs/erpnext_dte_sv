@@ -4,7 +4,6 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "tipo",
   "registro",
   "campo",
   "anterior",
@@ -12,20 +11,12 @@
  ],
  "fields": [
   {
-   "fieldname": "tipo",
-   "fieldtype": "Data",
-   "label": "Qué",
-   "read_only": 1,
-   "in_list_view": 1,
-   "columns": 2
-  },
-  {
    "fieldname": "registro",
    "fieldtype": "Small Text",
    "label": "Registro",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 3
+   "columns": 4
   },
   {
    "fieldname": "campo",
@@ -41,7 +32,7 @@
    "label": "Antes",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 1
+   "columns": 2
   },
   {
    "fieldname": "nuevo",
@@ -53,7 +44,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-27 22:00:00.000000",
+ "modified": "2026-12-27 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Cambio Propuesto DTE",
