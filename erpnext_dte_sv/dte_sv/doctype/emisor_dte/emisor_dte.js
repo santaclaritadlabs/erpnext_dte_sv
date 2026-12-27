@@ -33,6 +33,9 @@ frappe.ui.form.on("Emisor DTE", {
 			"cuenta_renta_retenida"].forEach((campo) =>
 			frm.set_query(campo, () => ({ filters: { company: frm.doc.empresa, is_group: 0 } }))
 		);
+		frm.set_query("quien", "quien_aprueba", (_doc, dt, dn) => ({
+			filters: locals[dt][dn].tipo_de_quien === "Role" ? { disabled: 0 } : { enabled: 1, user_type: "System User" },
+		}));
 		frm.set_query("cuenta_renta_asumida", () => ({
 			filters: { company: frm.doc.empresa, is_group: 0, root_type: "Expense" },
 		}));
@@ -68,6 +71,9 @@ frappe.ui.form.on("Emisor DTE", {
 		});
 	},
 	refresh(frm) {
+		if (frm.doc.__onload?.que_se_aprueba) {
+			frm.fields_dict.quien_aprueba.grid.update_docfield_property("que", "options", frm.doc.__onload.que_se_aprueba);
+		}
 		frm.__antes = { ambiente: frm.doc.ambiente, activo: frm.doc.activo };
 		["Pruebas", "Producción"].forEach((ambiente) => {
 			const s = SUFIJO[ambiente];

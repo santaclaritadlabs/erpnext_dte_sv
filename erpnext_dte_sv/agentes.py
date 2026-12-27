@@ -26,9 +26,26 @@ def pide_aprobacion():
 		frappe.throw(reglas.PIDE_APROBACION)
 
 
+@contextlib.contextmanager
+def ensayando():
+	"""Las revisiones de antes de validar, sin validar: las corre el conector cuando un agente pide la aprobación."""
+	frappe.flags.dte_ensayo = True
+	try:
+		yield
+	finally:
+		frappe.flags.dte_ensayo = False
+
+
+def marcar(doc, method=None):
+	"""before_validate: el borrador que guarda un agente queda marcado, y la marca no se quita."""
+	if doc.doctype in reglas.MARCADOS:
+		antes = not doc.is_new() and frappe.db.get_value(doc.doctype, doc.name, reglas.MARCA)
+		doc.set(reglas.MARCA, 1 if antes or es_agente() else 0)
+
+
 def revisar_documento(doc, method=None, *args):
 	"""En cada evento de cualquier documento: detiene lo que un agente no puede hacer, sin importar por dónde lo intente."""
-	if not es_agente():
+	if not es_agente() or (method == "before_submit" and frappe.flags.dte_ensayo):
 		return
 	antes = doc.get_doc_before_save()
 	# db_set ya cambió el documento, pero no su docstatus.

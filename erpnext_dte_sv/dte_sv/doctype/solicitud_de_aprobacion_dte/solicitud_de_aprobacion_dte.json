@@ -1,0 +1,252 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 21:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "titulo",
+  "que",
+  "documento_tipo",
+  "documento",
+  "empresa",
+  "columna",
+  "estado",
+  "contraparte",
+  "total",
+  "vence",
+  "ambiente",
+  "tipo_dte",
+  "clase",
+  "seccion_quien",
+  "pedida_por",
+  "pedida_el",
+  "columna_quien",
+  "resuelta_por",
+  "resuelta_el",
+  "motivo",
+  "error_correo",
+  "seccion_datos",
+  "solicitud",
+  "seccion_huella",
+  "huella"
+ ],
+ "fields": [
+  {
+   "fieldname": "titulo",
+   "fieldtype": "Data",
+   "label": "Solicitud",
+   "read_only": 1,
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "que",
+   "fieldtype": "Select",
+   "label": "Qué se pide",
+   "read_only": 1,
+   "options": "Validar\nInvalidar\nCorregir la invalidación\nCorregir la nota de remisión\nActivar la cuenta bancaria",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Link",
+   "label": "Tipo de documento",
+   "read_only": 1,
+   "options": "DocType"
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "label": "Documento",
+   "read_only": 1,
+   "options": "documento_tipo",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "empresa",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "read_only": 1,
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "columna",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "label": "Estado",
+   "read_only": 1,
+   "options": "Pendiente\nAprobada\nRechazada\nAnulada",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "contraparte",
+   "fieldtype": "Data",
+   "label": "Cliente o proveedor",
+   "read_only": 1,
+   "depends_on": "contraparte"
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "read_only": 1,
+   "in_list_view": 1,
+   "depends_on": "total"
+  },
+  {
+   "fieldname": "vence",
+   "fieldtype": "Datetime",
+   "label": "Vence",
+   "read_only": 1,
+   "depends_on": "vence",
+   "description": "Hasta cuándo se puede invalidar."
+  },
+  {
+   "fieldname": "ambiente",
+   "fieldtype": "Data",
+   "label": "Ambiente",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tipo_dte",
+   "fieldtype": "Link",
+   "label": "Tipo de DTE",
+   "read_only": 1,
+   "options": "Tipo de documento MH",
+   "depends_on": "tipo_dte"
+  },
+  {
+   "fieldname": "clase",
+   "fieldtype": "Data",
+   "label": "Aprueba quien figure en",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_quien",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "pedida_por",
+   "fieldtype": "Link",
+   "label": "La pidió",
+   "read_only": 1,
+   "options": "User",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pedida_el",
+   "fieldtype": "Datetime",
+   "label": "Pedida el",
+   "read_only": 1
+  },
+  {
+   "fieldname": "columna_quien",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "resuelta_por",
+   "fieldtype": "Link",
+   "label": "La resolvió",
+   "read_only": 1,
+   "options": "User",
+   "depends_on": "resuelta_por"
+  },
+  {
+   "fieldname": "resuelta_el",
+   "fieldtype": "Datetime",
+   "label": "Resuelta el",
+   "read_only": 1,
+   "depends_on": "resuelta_el"
+  },
+  {
+   "fieldname": "motivo",
+   "fieldtype": "Small Text",
+   "label": "Motivo del rechazo",
+   "read_only": 1,
+   "depends_on": "motivo"
+  },
+  {
+   "fieldname": "error_correo",
+   "fieldtype": "Small Text",
+   "label": "Correo sin enviar",
+   "read_only": 1,
+   "depends_on": "error_correo"
+  },
+  {
+   "fieldname": "seccion_datos",
+   "fieldtype": "Section Break",
+   "label": "Datos de la invalidación",
+   "depends_on": "eval:doc.solicitud && doc.solicitud !== 'null'"
+  },
+  {
+   "fieldname": "solicitud",
+   "fieldtype": "JSON",
+   "label": "Datos",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seccion_huella",
+   "fieldtype": "Section Break",
+   "label": "Huella",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "huella",
+   "fieldtype": "Data",
+   "label": "Huella de lo que se vio",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Solicitud de Aprobacion DTE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Administrador DTE"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Desk User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Orange",
+   "title": "Pendiente"
+  },
+  {
+   "color": "Green",
+   "title": "Aprobada"
+  },
+  {
+   "color": "Red",
+   "title": "Rechazada"
+  },
+  {
+   "color": "Gray",
+   "title": "Anulada"
+  }
+ ],
+ "autoname": "format:SOL-{YYYY}-{#####}",
+ "title_field": "titulo",
+ "in_create": 1,
+ "search_fields": "titulo,documento"
+}

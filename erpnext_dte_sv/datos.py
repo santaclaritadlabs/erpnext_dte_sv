@@ -97,7 +97,7 @@ def tiene_cajas(empresa):
 	return bool(frappe.db.exists("POS Profile", {"company": empresa, "disabled": 0}))
 
 
-def _con_rol(rol):
+def con_rol(rol):
 	"""Usuarios habilitados con el rol, sin Administrator: no es una persona y nadie lee sus avisos."""
 	has_role = frappe.qb.DocType("Has Role")
 	user = frappe.qb.DocType("User")
@@ -115,18 +115,18 @@ def _con_rol(rol):
 
 
 def administradores():
-	return _con_rol(ROL)
+	return con_rol(ROL)
 
 
 def tecnicos():
-	return _con_rol(TECNICO)
+	return con_rol(TECNICO)
 
 
 CONTADOR = "Accounts Manager"
 
 
 def contadores():
-	return _con_rol(CONTADOR)
+	return con_rol(CONTADOR)
 
 
 def administradores_y_tecnicos():

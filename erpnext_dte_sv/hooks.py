@@ -1,7 +1,7 @@
 from pathlib import Path
 from zlib import crc32
 
-from erpnext_dte_sv.reglas import agentes, configuracion
+from erpnext_dte_sv.reglas import agentes, aprobacion, configuracion
 from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 
 app_name = "erpnext_dte_sv"
@@ -33,6 +33,7 @@ doctype_js = {
 			"public/js/corregir_nre.js",
 			"public/js/caja.js",
 			"public/js/documento_de_origen.js",
+			"public/js/aprobacion.js",
 			*(
 				["public/js/constancia_renta.js", "public/js/recibidos.js"]
 				if doctype == "Purchase Invoice"
@@ -41,9 +42,15 @@ doctype_js = {
 		]
 		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
-	configuracion.LIQUIDACION_A_MANDANTE: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
-	"DTE": ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
-	configuracion.DONACION_RECIBIDA: ["public/js/dte_acciones.js", "public/js/invalidacion.js"],
+	**{
+		doctype: [
+			"public/js/dte_acciones.js",
+			"public/js/invalidacion.js",
+			"public/js/corregir_nre.js",
+			"public/js/aprobacion.js",
+		]
+		for doctype in (configuracion.LIQUIDACION_A_MANDANTE, configuracion.DONACION_RECIBIDA, "DTE")
+	},
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
@@ -51,7 +58,16 @@ doctype_js = {
 	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
 	"Account": "public/js/cuenta.js",
 	"Item": "public/js/articulo.js",
-	"Payment Entry": ["public/js/marcar.js", "public/js/constancia_renta.js", "public/js/pago.js"],
+	"Payment Entry": [
+		"public/js/marcar.js",
+		"public/js/constancia_renta.js",
+		"public/js/pago.js",
+		"public/js/aprobacion.js",
+	],
+	**dict.fromkeys(
+		("Payment Request", "Payment Order", "Journal Entry", "Bank Account", "Stock Reconciliation"),
+		"public/js/aprobacion.js",
+	),
 	"Constancia de retencion de renta": "public/js/constancia_renta.js",
 	"Warehouse": "public/js/almacen.js",
 }
@@ -86,7 +102,13 @@ LIMITES_DEL_AGENTE = dict.fromkeys(
 )
 
 doc_events = {
-	"*": LIMITES_DEL_AGENTE,
+	"*": {
+		**LIMITES_DEL_AGENTE,
+		"before_validate": ["erpnext_dte_sv.agentes.marcar", LIMITES_DEL_AGENTE["before_validate"]],
+		"before_submit": [LIMITES_DEL_AGENTE["before_submit"], "erpnext_dte_sv.aprobacion.antes_de_validar"],
+		"on_trash": [LIMITES_DEL_AGENTE["on_trash"], "erpnext_dte_sv.aprobacion.al_borrar"],
+	},
+	"Bank Account": {"validate": "erpnext_dte_sv.aprobacion.antes_de_guardar_cuenta"},
 	"Email Queue": {"before_insert": "erpnext_dte_sv.agentes.revisar_correo"},
 	"Company": {
 		"validate": "erpnext_dte_sv.eventos.validar_empresa",
@@ -176,7 +198,13 @@ extend_doctype_class = {
 	"Serial and Batch Bundle": ["erpnext_dte_sv.reemplazo.PaqueteDeLotesYSeries"],
 }
 
-has_permission = dict.fromkeys(agentes.HERRAMIENTAS, "erpnext_dte_sv.agentes.puede_usar_herramienta")
+has_permission = {
+	**dict.fromkeys(agentes.HERRAMIENTAS, "erpnext_dte_sv.agentes.puede_usar_herramienta"),
+	aprobacion.SOLICITUD: "erpnext_dte_sv.aprobacion.puede_ver",
+}
+permission_query_conditions = {aprobacion.SOLICITUD: "erpnext_dte_sv.aprobacion.solo_las_suyas"}
+# La solicitud cuenta lo que se pidió aunque el borrador ya no exista.
+ignore_links_on_delete = [aprobacion.SOLICITUD]
 
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
 override_whitelisted_methods = {

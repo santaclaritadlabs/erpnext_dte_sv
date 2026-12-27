@@ -1,0 +1,106 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from erpnext_dte_sv.reglas import agentes
+from erpnext_dte_sv.reglas import aprobacion as r
+
+DOCTYPES = Path(__file__).parent.parent / "erpnext_dte_sv" / "dte_sv" / "doctype"
+
+
+def _opciones(doctype, campo):
+	campos = json.loads((DOCTYPES / doctype / f"{doctype}.json").read_text("utf-8"))["fields"]
+	return next(c["options"] for c in campos if c["fieldname"] == campo).split("\n")
+
+
+def test_las_listas_de_los_formularios_son_las_de_la_regla():
+	assert _opciones("quien_aprueba_dte", "que") == list(r.FILAS)
+	assert _opciones("quien_aprueba_dte", "tipo_de_quien") == [r.PERSONA, r.ROL]
+	assert _opciones("solicitud_de_aprobacion_dte", "que") == list(r.QUE)
+	estados = _opciones("solicitud_de_aprobacion_dte", "estado")
+	assert estados == [r.ESPERA, r.APROBADA, r.RECHAZADA, r.ANULADA]
+
+
+@pytest.mark.parametrize(
+	("que", "doctype", "tipo", "clase"),
+	[
+		(r.VALIDAR, "Sales Invoice", "03", "Comprobante de crédito fiscal"),
+		(r.VALIDAR, "Sales Invoice", "01", "Factura"),
+		(r.VALIDAR, "Sales Invoice", None, r.TODO),
+		(r.VALIDAR, "Purchase Invoice", None, r.COMPRAS),
+		(r.VALIDAR, "Purchase Invoice", "07", "Comprobante de retención"),
+		(r.VALIDAR, "Journal Entry", None, r.PAGOS),
+		(r.VALIDAR, "Stock Entry", None, r.INVENTARIO),
+		(r.VALIDAR, "Stock Entry", "04", "Nota de remisión"),
+		(r.ACTIVAR, "Bank Account", None, r.CUENTAS),
+		(r.INVALIDAR, "DTE", "01", r.INVALIDACIONES),
+		(r.CORREGIR_NOTA, "DTE", "04", r.INVALIDACIONES),
+	],
+)
+def test_la_fila_que_le_toca(que, doctype, tipo, clase):
+	assert r.clase(que, doctype, tipo) == clase
+	assert clase in r.FILAS
+
+
+def test_la_fila_mas_especifica_gana():
+	todo, ventas, suplente = (
+		{"que": q, "quien": p} for q, p in ((r.TODO, "a"), ("Factura", "b"), ("Factura", "c"))
+	)
+	assert r.filas_que_aplican([todo, ventas, suplente], "Factura") == [ventas, suplente]
+	assert r.filas_que_aplican([todo, ventas], r.PAGOS) == [todo]
+	assert r.filas_que_aplican([ventas], r.PAGOS) == []
+
+
+def test_se_ofrecen_los_tipos_que_el_emisor_emite():
+	assert r.opciones(["01"])[:3] == [r.TODO, "Factura", r.INVALIDACIONES]
+	assert r.opciones(r.DE_UN_DTE) == list(r.FILAS)
+
+
+def test_el_permiso_que_pide_cada_fila():
+	assert r.permisos(r.TODO) == []
+	assert r.permisos("Nota de remisión") == [("Delivery Note", "submit"), ("Stock Entry", "submit")]
+	assert r.permisos(r.CUENTAS) == [("Bank Account", "write")]
+	assert r.permisos(r.COMPRAS) == [("Purchase Invoice", "submit")]
+	assert ("Sales Invoice", "cancel") in r.permisos(r.INVALIDACIONES)
+	assert all(r.permisos(fila) for fila in r.FILAS if fila != r.TODO)
+
+
+def test_el_asunto():
+	ccf = "Comprobante de crédito fiscal electrónico"
+	assert (
+		r.asunto(r.VALIDAR, ccf, "Comercial Ejemplo", 113) == f"Aprobar {ccf} · Comercial Ejemplo · $113.00"
+	)
+	assert r.asunto(r.INVALIDAR, ccf, "Comercial Ejemplo", None) == f"Invalidar {ccf} · Comercial Ejemplo"
+	assert r.asunto(r.ACTIVAR, "Bank Account", "Proveedor", 0) == "Activar la cuenta bancaria · Proveedor"
+	assert len(r.asunto(r.VALIDAR, "x" * 200, None, None)) == 140
+
+
+def test_los_textos():
+	assert (
+		r.SIN_APROBADOR
+		== "[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor DTE, «Quién aprueba»."
+	)
+	assert r.msg_otro_aprueba(["Ana", "Luis"]) == (
+		"[DTE-APROBAR-02] Este documento lo hizo un agente. Lo aprueba Ana o Luis."
+	)
+	assert r.msg_otro_aprueba([]) == (
+		"[DTE-APROBAR-02] Este documento lo hizo un agente. Lo aprueba quien figure en Emisor DTE, «Quién aprueba»."
+	)
+	assert r.CAMBIO == (
+		"[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo."
+	)
+	assert r.msg_no_puede_aprobar("ana@example.com", "Factura") == (
+		"[DTE-APROBAR-05] ana@example.com no puede aprobar «Factura»: es un agente, está desactivado o le falta el permiso en ERPNext."
+	)
+	assert r.msg_ya_resuelta(r.ANULADA) == "Esta solicitud ya está anulada."
+
+
+def test_que_necesita_aprobacion():
+	def necesita(doctype, proposito=None, tipo=None):
+		return agentes.necesita_aprobacion(doctype, proposito, con_dte=tipo)
+
+	assert necesita("Sales Invoice") and necesita("Payment Entry")
+	assert not necesita("Delivery Note") and necesita("Delivery Note", tipo="04")
+	assert not necesita("Stock Entry", "Material Receipt") and necesita("Stock Entry", "Material Issue")
+	assert necesita("Stock Entry", "Material Transfer", "04")

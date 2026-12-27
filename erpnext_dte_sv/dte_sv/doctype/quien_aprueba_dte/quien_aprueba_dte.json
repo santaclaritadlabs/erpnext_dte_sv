@@ -1,0 +1,50 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 21:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "que",
+  "tipo_de_quien",
+  "quien"
+ ],
+ "fields": [
+  {
+   "fieldname": "que",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Qué",
+   "options": "Todo lo demás\nFactura\nComprobante de crédito fiscal\nNota de remisión\nNota de crédito\nNota de débito\nComprobante de retención\nComprobante de liquidación\nFactura de exportación\nFactura de sujeto excluido\nComprobante de donación\nEvento de Retorno\nInvalidaciones\nFacturas de compra\nPagos y asientos\nCuentas bancarias\nInventario",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tipo_de_quien",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Persona o rol",
+   "options": "User\nRole",
+   "default": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "quien",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Quién aprueba",
+   "options": "tipo_de_quien",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Quien Aprueba DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

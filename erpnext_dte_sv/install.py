@@ -9,6 +9,7 @@ from erpnext_dte_sv.campos import (
 	campos_de_erpnext,
 	campos_de_la_compra,
 	campos_de_la_renta,
+	campos_del_agente,
 	campos_del_reemplazo,
 )
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
@@ -42,6 +43,7 @@ def after_migrate():
 	create_custom_fields(campos_de_la_renta())
 	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
+	create_custom_fields(campos_del_agente())
 	renta_configuracion.cargar_convenios()
 	renta_configuracion.preparar()
 	anotar_version()
@@ -84,6 +86,7 @@ def _campos_de_la_app():
 		campos_de_la_compra(),
 		campos_de_la_renta(),
 		campos_del_reemplazo(),
+		campos_del_agente(),
 		*map(campos_de_documento, DOCTYPES_DE_ERPNEXT),
 	)
 	return [f"{dt}-{c['fieldname']}" for grupo in grupos for dt, campos in grupo.items() for c in campos]

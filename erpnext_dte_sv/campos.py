@@ -4,7 +4,8 @@ import json
 
 import frappe
 
-from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, campo_antes_de_la_seccion
+from erpnext_dte_sv.reglas.agentes import MARCA, MARCADOS
+from erpnext_dte_sv.reglas.configuracion import DEL_CONECTOR, SUJETO_EXCLUIDO, campo_antes_de_la_seccion
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
 from erpnext_dte_sv.reglas.renta import TIPOS_DEL_ARTICULO
@@ -445,6 +446,24 @@ def campos_de_erpnext():
 			depends_on="eval:doc.__dte_remision",
 			collapsible_depends_on="dte_cliente",
 		),
+	}
+
+
+def campos_del_agente():
+	"""La marca del borrador que hizo o cambió un agente de IA. Los documentos del conector ya la traen."""
+	return {
+		dt: [
+			{
+				"fieldname": MARCA,
+				"fieldtype": "Check",
+				"label": "Hecho por un agente",
+				"read_only": 1,
+				"no_copy": 1,
+				"in_standard_filter": 1,
+				"depends_on": MARCA,
+			}
+		]
+		for dt in sorted(MARCADOS - set(DEL_CONECTOR))
 	}
 
 

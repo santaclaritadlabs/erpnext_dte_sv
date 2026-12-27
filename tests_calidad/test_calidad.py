@@ -377,6 +377,7 @@ def test_cada_estado_de_un_documento_recibido_tiene_su_color():
 
 # Los métodos que un usuario con el rol «Agente DTE» puede usar: leen, o escriben algo que él puede hacer solo.
 METODOS_DE_UN_AGENTE = {
+	"aprobacion": {"del_documento", "hay_en_pruebas"},
 	"notas": {"de_la_factura", "nota_de_debito"},
 	"entrega": {"del_documento", "acciones_del_dte", "reenviar", "ajustes_cambiaron"},
 	"liquidacion": {"ofrece_el_mes_anterior"},

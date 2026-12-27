@@ -39,6 +39,7 @@
   "dte_numero_control",
   "dte_codigo_generacion",
   "dte_reemplaza_a",
+  "dte_de_agente",
   "amended_from"
  ],
  "fields": [
@@ -300,11 +301,20 @@
    "read_only": 1,
    "no_copy": 1,
    "print_hide": 1
+  },
+  {
+   "fieldname": "dte_de_agente",
+   "fieldtype": "Check",
+   "label": "Hecho por un agente",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "depends_on": "dte_de_agente"
   }
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-23 01:00:00.000000",
+ "modified": "2026-12-27 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Liquidacion a Mandante DTE",

@@ -163,14 +163,14 @@ main.ancho code{overflow-wrap:anywhere}
 <p>El conector sabe que un borrador lo hizo o lo cambió un agente por un campo de solo lectura, que pone al guardar, que no se quita y que no pasa a las copias ni a los documentos creados desde él.</p>
 
 <h3 id="aprobadores">Quién aprueba</h3>
-<p>El Emisor DTE tiene una tabla nueva, «Quién aprueba», con dos columnas: qué y quién. Quién es una persona, que es lo que ofrece una fila nueva, o un rol. Ejemplo:</p>
+<p>El Emisor DTE tiene una tabla nueva, «Quién aprueba», que dice qué y quién. Quién es una persona, que es lo que ofrece una fila nueva, o un rol. Ejemplo:</p>
 <table>
 <thead><tr><th>Qué</th><th>Quién aprueba</th></tr></thead>
 <tbody>
 <tr><td class="c">Todo lo demás</td><td>Gerente</td></tr>
 <tr><td class="c">Factura</td><td>Encargado de ventas</td></tr>
-<tr><td class="c">Comprobante de Crédito Fiscal</td><td>Contador</td></tr>
-<tr><td class="c">Nota de Remisión</td><td>Encargado de bodega</td></tr>
+<tr><td class="c">Comprobante de crédito fiscal</td><td>Contador</td></tr>
+<tr><td class="c">Nota de remisión</td><td>Encargado de bodega</td></tr>
 <tr><td class="c">Invalidaciones</td><td>Contador</td></tr>
 <tr><td class="c">Pagos y asientos</td><td>Gerente</td></tr>
 <tr><td class="c">Precios y descuentos</td><td>Rol Sales Master Manager (personas)</td></tr>
@@ -178,7 +178,7 @@ main.ancho code{overflow-wrap:anywhere}
 </table>
 
 <ul>
-<li>«Qué» ofrece los tipos de DTE activos del emisor, «Evento de Retorno», «Invalidaciones», «Facturas de compra», «Pagos y asientos», «Cuentas bancarias», «Precios y descuentos», «Datos de clientes, proveedores y artículos», «Inventario» y «Todo lo demás». La fila más específica gana. Una compra que lleva DTE (retención o sujeto excluido) usa la fila de ese DTE. Las cuentas bancarias, los precios y los datos de clientes, proveedores y artículos no pertenecen a una empresa: los aprueba quien figure en cualquiera de los emisores del sitio.</li>
+<li>«Qué» ofrece los tipos de DTE activos del emisor, «Evento de Retorno», «Invalidaciones», «Facturas de compra», «Pagos y asientos», «Cuentas bancarias», «Precios y descuentos», «Datos de clientes, proveedores y artículos», «Inventario» y «Todo lo demás». La fila más específica gana. Una compra que lleva DTE (retención o sujeto excluido) usa la fila de ese DTE. Corregir una invalidación o una nota de remisión usa la fila «Invalidaciones». Las cuentas bancarias, los precios y los datos de clientes, proveedores y artículos no pertenecen a una empresa: los aprueba quien figure en cualquiera de los emisores del sitio.</li>
 <li>Una empresa pequeña llena solo «Todo lo demás». Sin esa fila, el agente no puede pedir aprobaciones.</li>
 <li>Con dos filas para lo mismo, las dos personas reciben el correo y basta que una apruebe. Así hay un suplente. Con un rol, lo reciben todos sus usuarios activos que no son agentes.</li>
 <li>Al guardar, el conector revisa que cada persona, o al menos un usuario del rol, tenga en ERPNext el permiso de validar o cambiar esos documentos o, para invalidar, los que pide ESP-009, y que no sea un agente. Lo revisa otra vez al aprobar, por si la persona perdió el permiso o se desactivó. La aprobación no da permisos que la persona no tiene.</li>
@@ -258,6 +258,7 @@ main.ancho code{overflow-wrap:anywhere}
 <tr><td class="c">DTE-APROBAR-02</td><td>Aprueba o valida alguien que no es aprobador de ese documento.</td><td>«[DTE-APROBAR-02] Este documento lo hizo un agente. Lo aprueba {persona}.»</td></tr>
 <tr><td class="c">DTE-APROBAR-03</td><td>El documento cambió después de la solicitud.</td><td>«[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo.»</td></tr>
 <tr><td class="c">DTE-APROBAR-04</td><td>Una persona o la caja valida con un registro sin revisar.</td><td>«[DTE-APROBAR-04] {registro} lo creó un agente y nadie lo ha revisado. Ábrelo y márcalo como revisado.»</td></tr>
+<tr><td class="c">DTE-APROBAR-05</td><td>Se guarda en «Quién aprueba» a alguien que no puede aprobar eso.</td><td>«[DTE-APROBAR-05] {quién} no puede aprobar «{qué}»: es un agente, está desactivado o le falta el permiso en ERPNext.»</td></tr>
 </tbody>
 </table>
 
