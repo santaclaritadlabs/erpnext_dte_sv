@@ -1,7 +1,7 @@
 from pathlib import Path
 from zlib import crc32
 
-from erpnext_dte_sv.reglas import configuracion
+from erpnext_dte_sv.reglas import agentes, configuracion
 from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 
 app_name = "erpnext_dte_sv"
@@ -71,7 +71,23 @@ CONFIGURACION = {
 	"on_trash": "erpnext_dte_sv.bitacora.configuracion_borrada",
 }
 
+# Lo que un usuario con el rol «Agente DTE» no puede hacer (ESP-018), en todos los documentos.
+LIMITES_DEL_AGENTE = dict.fromkeys(
+	(
+		"before_validate",
+		"before_submit",
+		"before_cancel",
+		"before_update_after_submit",
+		"before_change",
+		"before_rename",
+		"on_trash",
+	),
+	"erpnext_dte_sv.agentes.revisar_documento",
+)
+
 doc_events = {
+	"*": LIMITES_DEL_AGENTE,
+	"Email Queue": {"before_insert": "erpnext_dte_sv.agentes.revisar_correo"},
 	"Company": {
 		"validate": "erpnext_dte_sv.eventos.validar_empresa",
 		"on_update": "erpnext_dte_sv.bitacora.empresa_guardada",
@@ -141,7 +157,10 @@ doc_events = {
 		"validate": "erpnext_dte_sv.traslados.validar_almacen",
 		"on_update": "erpnext_dte_sv.bitacora.maestro_guardado",
 	},
-	"User": {"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario"},
+	"User": {
+		"validate": "erpnext_dte_sv.agentes.revisar_roles",
+		"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario",
+	},
 	"File": {
 		"validate": "erpnext_dte_sv.archivos.proteger_archivo",
 		"on_trash": "erpnext_dte_sv.archivos.proteger_archivo",
@@ -157,9 +176,12 @@ extend_doctype_class = {
 	"Serial and Batch Bundle": ["erpnext_dte_sv.reemplazo.PaqueteDeLotesYSeries"],
 }
 
+has_permission = dict.fromkeys(agentes.HERRAMIENTAS, "erpnext_dte_sv.agentes.puede_usar_herramienta")
+
 # Nadie lee las credenciales del Emisor DTE, ni el System Manager (RF-018).
 override_whitelisted_methods = {
 	"frappe.client.get_password": "erpnext_dte_sv.conexion.get_password",
+	"frappe.core.doctype.sms_settings.sms_settings.send_sms": "erpnext_dte_sv.agentes.send_sms",
 	# La lista de ventas de un cierre de caja, sin las que ya tienen su reemplazo en el mismo turno.
 	"erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry.get_invoices": "erpnext_dte_sv.caja.facturas_del_turno",
 }

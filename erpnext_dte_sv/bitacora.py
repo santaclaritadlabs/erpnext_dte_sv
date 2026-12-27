@@ -12,12 +12,13 @@ import frappe
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.reglas import bitacora as reglas
+from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.correlativo import ZONA_SV
 
 DT = "Bitacora DTE"
 CABEZA = "Cabeza Bitacora DTE"
 SITIO = "Sitio"
-ROLES_VIGILADOS = datos.ROLES_DE_GESTION
+ROLES_VIGILADOS = (*datos.ROLES_DE_GESTION, ROL_DE_AGENTE)
 
 
 def ahora_sv():
@@ -315,7 +316,7 @@ def maestro_guardado(doc, method=None):
 
 
 def roles_del_usuario(doc, method=None):
-	"""Rol asignado o retirado: Administrador DTE y System Manager, en la cadena del sitio."""
+	"""Rol asignado o retirado: Administrador DTE, System Manager y Agente DTE, en la cadena del sitio."""
 	antes = doc.get_doc_before_save()
 	asignados, retirados = reglas.roles_cambiados(
 		[r.role for r in (antes.roles if antes else [])], [r.role for r in doc.roles], ROLES_VIGILADOS

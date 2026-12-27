@@ -6,7 +6,7 @@ from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return
 from frappe.contacts.doctype.address.address import get_address_display
 from frappe.utils import flt
 
-from erpnext_dte_sv import bitacora, datos, emision_validar, invalidacion, lectura
+from erpnext_dte_sv import agentes, bitacora, datos, emision_validar, invalidacion, lectura
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv import invalidacion_envio as envio
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -77,6 +77,7 @@ def datos_del_cuadro(nombre):
 def corregir(nombre, solicitud):
 	"""Confirma el cuadro: la devolución por la diferencia, los datos de la entrega, la nota nueva y la invalidación de la anterior,
 	que sale cuando la nueva tenga sello. Todo o nada. Devuelve los avisos de las facturas que cobraron de más."""
+	agentes.pide_aprobacion()
 	usuario = frappe.session.user
 	datos.error(invalidacion.por_que_no_corregir(nombre, usuario))
 	a = base.leer_dte(nombre)

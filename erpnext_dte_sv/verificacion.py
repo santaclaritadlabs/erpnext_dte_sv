@@ -3,7 +3,7 @@ externa. Diaria con las líneas nuevas, semanal completa y completa a pedido."""
 
 import frappe
 
-from erpnext_dte_sv import bitacora, conservacion, datos
+from erpnext_dte_sv import agentes, bitacora, conservacion, datos
 from erpnext_dte_sv.reglas import bitacora as reglas
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
@@ -39,6 +39,7 @@ def verificar_todo(empresa, usuario=None, completa=False):
 @frappe.whitelist(methods=["POST"])
 def verificar_bitacora(empresa):
 	"""Revisión completa en segundo plano; avisa a quien la pidió al terminar."""
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	frappe.enqueue(
 		"erpnext_dte_sv.verificacion.verificar_y_avisar",

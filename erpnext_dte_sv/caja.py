@@ -16,7 +16,7 @@ from frappe import _dict
 from frappe.model.document import Document
 from frappe.utils import flt, get_datetime, getdate, now, nowdate, strip_html
 
-from erpnext_dte_sv import datos, lectura, turnos
+from erpnext_dte_sv import agentes, datos, lectura, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, RECHAZADO, hora
 from erpnext_dte_sv.reglas import asociados, factura, fex
@@ -265,6 +265,7 @@ def corregir(doctype, name, turno, cambios):
 	"""Deshace lo pendiente en la transacción y registra juntas, en el turno abierto, la devolución de la venta y la venta
 	corregida con su DTE: las dos o ninguna. cambios: cliente, direccion, correo, telefono y lineas ({fila,
 	descripcion}). Devuelve el nombre de la venta corregida."""
+	agentes.solo_personas()
 	cambios = frappe.parse_json(cambios)
 	caja = _tomar_turno(turno)
 	frappe.db.get_value(

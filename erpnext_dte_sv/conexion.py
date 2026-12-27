@@ -28,7 +28,7 @@ from frappe.utils import (
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password, set_encrypted_password
 from requests.adapters import HTTPAdapter
 
-from erpnext_dte_sv import __version__, datos, llaves
+from erpnext_dte_sv import __version__, agentes, datos, llaves
 from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
@@ -366,6 +366,7 @@ def _revisar_acceso(empresa, ambiente, permiso):
 @frappe.whitelist(methods=["POST"])
 def probar_conexion(empresa, ambiente):
 	"""Corre en segundo plano (RNF-004); el resultado llega al formulario por realtime."""
+	agentes.solo_personas()
 	_revisar_acceso(empresa, ambiente, "read")
 	frappe.enqueue(
 		_probar_y_publicar, queue="short", empresa=empresa, ambiente=ambiente, usuario=frappe.session.user
@@ -418,6 +419,7 @@ def probar(empresa, ambiente):
 def cambiar_contrasena_api(empresa, ambiente, password):
 	"""Comprueba la contraseña nueva con el MH y la guarda solo si la acepta. Corre en segundo plano (RNF-004); mientras tanto
 	la contraseña espera cifrada, nunca en la cola. El parámetro se llama password para que Frappe lo oculte en sus registros."""
+	agentes.solo_personas()
 	_revisar_acceso(empresa, ambiente, "write")
 	if not password:
 		frappe.throw("Escribe la contraseña nueva.")
@@ -479,6 +481,7 @@ def _comprobar(empresa, ambiente):
 @frappe.whitelist(methods=["POST"])
 def autorizar_sitio(empresa):
 	"""Solo el técnico (System Manager): anota este sitio, borra los tokens y avisa a los administradores DTE."""
+	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
 	valores = {"sitio_autorizado": identidad_actual()}
@@ -495,6 +498,7 @@ def autorizar_sitio(empresa):
 def descartar_credenciales(empresa):
 	"""Solo el técnico, y solo si la llave con que se cifraron se perdió para siempre (DTE-LLAVE-04): borra
 	contraseña de la API, certificado y contraseña de la llave de los dos ambientes, y avisa a los dos roles."""
+	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
 	valores = {}

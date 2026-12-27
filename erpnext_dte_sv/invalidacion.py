@@ -10,6 +10,7 @@ from frappe.utils import cint, get_datetime, getdate
 
 from erpnext_dte_sv import (
 	__version__,
+	agentes,
 	bitacora,
 	conexion,
 	contingencia,
@@ -394,6 +395,7 @@ def invalidar(nombre, solicitud):
 	"""Confirma el cuadro: segundo ensayo de cancelación, registro DTE del evento en Pendiente con la fecha y hora de
 	ahora (D1) y, si hace falta, la factura de reemplazo o la copia de la liquidación. El envío sale en un trabajo aparte. Devuelve
 	el código del evento y, para abrirlo, el borrador creado con su aviso."""
+	agentes.pide_aprobacion()
 	error = por_que_no(nombre, frappe.session.user)
 	if error:
 		frappe.throw(error)
@@ -519,6 +521,7 @@ def cambiar_solicitud(codigo, s, **valores):
 def corregir(codigo, solicitud):
 	"""«Corregir la invalidación» de una rechazada: los datos nuevos y el mismo código de generación (NCT 10). La nueva
 	versión firmada se guarda como <código>-2.jws, y así."""
+	agentes.pide_aprobacion()
 	ev, a = _puede_gestionar(codigo, (RECHAZADO,))
 	if a.transmitir_invalidacion_hasta and ahora_sv() > get_datetime(a.transmitir_invalidacion_hasta):
 		frappe.throw(ri.msg_inv_03(get_datetime(a.transmitir_invalidacion_hasta)))
@@ -540,6 +543,7 @@ def corregir(codigo, solicitud):
 @frappe.whitelist()
 def confirmar_descarte(codigo):
 	"""La pregunta de «Descartar la invalidación», con el borrador que se va a borrar."""
+	agentes.solo_personas()
 	ev, _ = _puede_gestionar(codigo, (PENDIENTE, RECHAZADO))
 	return ri.confirmar_descarte(envio.borradores_de_reemplazo(ev))
 
@@ -548,6 +552,7 @@ def confirmar_descarte(codigo):
 def descartar(codigo):
 	"""«Descartar la invalidación» Pendiente o Rechazada: la factura vuelve a su estado normal. Una Transmitiendo no se
 	descarta: el MH puede haberla recibido."""
+	agentes.solo_personas()
 	ev, a = _puede_gestionar(codigo, (PENDIENTE, RECHAZADO))
 	if not base.se_descarta(ev, a):
 		frappe.throw(ri.msg_inv_01(correccion.NO_SE_DESCARTA))

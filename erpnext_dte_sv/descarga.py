@@ -16,7 +16,7 @@ from frappe.utils import add_to_date, get_first_day, get_last_day, getdate, now_
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.response import send_private_file
 
-from erpnext_dte_sv import archivos, bitacora, conservacion, datos, panel, registro
+from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos, panel, registro
 from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.reglas import archivo as reglas_archivo
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
@@ -86,6 +86,7 @@ def _del_periodo(t, p):
 @frappe.whitelist(methods=["POST"])
 def pedir(empresa, desde, hasta, ambiente=None, incluye=reglas.AMBOS):
 	"""Pide los archivos de esos meses completos. Devuelve el registro donde queda el resultado."""
+	agentes.solo_personas()
 	if incluye not in reglas.SENTIDOS:
 		frappe.throw("Elige emitidos, recibidos o los dos.")
 	p = _meses_completos(empresa, desde, hasta, ambiente, incluye)
@@ -96,6 +97,7 @@ def pedir(empresa, desde, hasta, ambiente=None, incluye=reglas.AMBOS):
 @frappe.whitelist(methods=["POST"])
 def repetir(nombre):
 	"""«Preparar otra vez»: una descarga nueva del mismo período."""
+	agentes.solo_personas()
 	d = _leer(nombre)
 	return pedir(d.empresa, d.desde, d.hasta, d.ambiente, d.incluye)
 
@@ -103,6 +105,7 @@ def repetir(nombre):
 @frappe.whitelist(methods=["POST"])
 def probar_respaldo(empresa, mes):
 	"""Pide leer ese mes completo de la copia externa, en el ambiente en uso."""
+	agentes.solo_personas()
 	p = _meses_completos(empresa, mes, mes)
 	if frappe.db.get_value(panel.EMISOR, empresa, "copia_externa") != reglas_archivo.S3:
 		frappe.throw("La empresa no tiene copia externa.")

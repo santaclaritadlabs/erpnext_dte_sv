@@ -13,6 +13,7 @@ from erpnext_dte_sv.campos import (
 )
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
 from erpnext_dte_sv.catalogos import sincronizar
+from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
@@ -21,14 +22,15 @@ TIPO_DE_PERSONA = {"Customer": "customer_type", "Supplier": "supplier_type"}
 
 
 def after_install():
-	if not frappe.db.exists("Role", ROL):
-		frappe.get_doc({"doctype": "Role", "role_name": ROL, "desk_access": 1}).insert(
-			ignore_permissions=True
-		)
 	after_migrate()
 
 
 def after_migrate():
+	for rol in (ROL, ROL_DE_AGENTE):
+		if not frappe.db.exists("Role", rol):
+			frappe.get_doc({"doctype": "Role", "role_name": rol, "desk_access": 1}).insert(
+				ignore_permissions=True
+			)
 	sincronizar()
 	con_domicilio = frappe.db.has_column("Supplier", "dte_domiciliado")
 	create_custom_fields(campos_de_erpnext())

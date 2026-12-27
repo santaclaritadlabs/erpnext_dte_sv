@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
-from erpnext_dte_sv import archivos, bitacora, datos, representacion
+from erpnext_dte_sv import agentes, archivos, bitacora, datos, lectura, representacion
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
@@ -24,13 +24,14 @@ from erpnext_dte_sv.registro import (
 	jws_vigente,
 )
 from erpnext_dte_sv.reglas import acciones
+from erpnext_dte_sv.reglas import agentes as reglas_del_agente
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, SIGLAS
-from erpnext_dte_sv.reglas.documento import CORREO
+from erpnext_dte_sv.reglas.documento import CORREO, receptor_de
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
 	"Enviado",
@@ -371,6 +372,7 @@ def respuesta_archivo(nombre, contenido, archivo):
 @frappe.whitelist()
 def imprimir(nombre):
 	"""PDF guardado del DTE, sin generarlo de nuevo. Sin correo de entrega, la anota como «Impresa». Hace commit."""
+	agentes.solo_personas()
 	_puede_entregar(nombre)
 	_procesado(nombre, contingencia=True)
 	sufijo = _sufijo(nombre)
@@ -426,13 +428,14 @@ def _acciones(dte):
 				"se_descarta": base.se_descarta(base.leer_evento(dte.name), a),
 			},
 		)
-	return acciones.del_dte(
+	aplican = acciones.del_dte(
 		dte.estado,
 		dte.motivo_espera,
 		es_evento=dte.clase == EVENTO,
 		es_administrador=es_administrador,
 		con_pdf=con_pdf,
 	)
+	return [a for a in aplican if a == acciones.REENVIAR] if agentes.es_agente() else aplican
 
 
 @frappe.whitelist()
@@ -465,20 +468,27 @@ def acciones_del_dte(nombre):
 
 @frappe.whitelist(methods=["POST"])
 def reenviar(nombre, correo=None):
-	"""Envía otra vez los mismos archivos guardados al correo de la factura o a otro que escribe la persona."""
+	"""Envía otra vez los mismos archivos guardados al correo de la factura o a otro que escribe la persona. Un agente, solo al que
+	está en el JSON emitido."""
 	_puede_entregar(nombre)
 	dte = frappe.db.get_value(DT, nombre, ["correo_receptor"], as_dict=True)
 	_procesado(nombre, contingencia=True)
+	if agentes.es_agente():
+		emitido = receptor_de(lectura.firmado_vigente(nombre)).get("correo")
+		datos.error(reglas_del_agente.error_de_reenvio(correo, emitido))
+		correo = emitido
 	correo = (correo or dte.correo_receptor or "").strip()
 	if not CORREO.match(correo):
 		frappe.throw("Escribe un correo válido para reenviar el DTE.")
-	enviar(nombre, correo)
+	with agentes.reenviando_un_dte():
+		enviar(nombre, correo)
 	return correo
 
 
 @frappe.whitelist(methods=["POST"])
 def regenerar(nombre, motivo):
 	"""NCT 11.3.1: corrige un error de la representación gráfica. Conserva la anterior como <código>-anterior-N.pdf. Hace commit."""
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	_procesado(nombre)
 	motivo = (motivo or "").strip()
@@ -534,6 +544,7 @@ def ajustes_cambiaron(nombre):
 @frappe.whitelist()
 def copia_con_ajustes_actuales(nombre):
 	"""Solo para imprimir: mismo contenido con los ajustes actuales del punto de venta. No se guarda ni se envía. Hace commit."""
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	_procesado(nombre)
 	if not _ajustes_cambiaron(nombre):
