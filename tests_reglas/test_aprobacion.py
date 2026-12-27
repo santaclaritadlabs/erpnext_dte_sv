@@ -1,25 +1,7 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from erpnext_dte_sv.reglas import agentes
 from erpnext_dte_sv.reglas import aprobacion as r
-
-DOCTYPES = Path(__file__).parent.parent / "erpnext_dte_sv" / "dte_sv" / "doctype"
-
-
-def _opciones(doctype, campo):
-	campos = json.loads((DOCTYPES / doctype / f"{doctype}.json").read_text("utf-8"))["fields"]
-	return next(c["options"] for c in campos if c["fieldname"] == campo).split("\n")
-
-
-def test_las_listas_de_los_formularios_son_las_de_la_regla():
-	assert _opciones("quien_aprueba_dte", "que") == list(r.FILAS)
-	assert _opciones("quien_aprueba_dte", "tipo_de_quien") == [r.PERSONA, r.ROL]
-	assert _opciones("solicitud_de_aprobacion_dte", "que") == list(r.QUE)
-	estados = _opciones("solicitud_de_aprobacion_dte", "estado")
-	assert estados == [r.ESPERA, r.APROBADA, r.RECHAZADA, r.ANULADA]
 
 
 @pytest.mark.parametrize(

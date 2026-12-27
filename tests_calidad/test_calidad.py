@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from erpnext_dte_sv.reglas import estados, recibidos
+from erpnext_dte_sv.reglas import aprobacion, estados, recibidos
 
 RAIZ = Path(__file__).parent.parent
 APP = RAIZ / "erpnext_dte_sv"
@@ -373,6 +373,21 @@ def test_cada_estado_de_un_documento_recibido_tiene_su_color():
 	assert {s["title"]: s["color"].lower() for s in doctype["states"]} == recibidos.COLOR
 	(estado,) = [c for c in doctype["fields"] if c["fieldname"] == "estado"]
 	assert set(estado["options"].split("\n")) - {""} == set(recibidos.COLOR)
+
+
+def _opciones(doctype, campo):
+	ruta = APP / "dte_sv" / "doctype" / doctype / f"{doctype}.json"
+	campos = json.loads(ruta.read_text("utf-8"))["fields"]
+	return next(c["options"] for c in campos if c["fieldname"] == campo).split("\n")
+
+
+def test_las_listas_de_las_aprobaciones_son_las_de_la_regla():
+	r = aprobacion
+	assert _opciones("quien_aprueba_dte", "que") == list(r.FILAS)
+	assert _opciones("quien_aprueba_dte", "tipo_de_quien") == [r.PERSONA, r.ROL]
+	assert _opciones("solicitud_de_aprobacion_dte", "que") == list(r.QUE)
+	estados_ = _opciones("solicitud_de_aprobacion_dte", "estado")
+	assert estados_ == [r.ESPERA, r.APROBADA, r.RECHAZADA, r.ANULADA]
 
 
 # Los métodos que un usuario con el rol «Agente DTE» puede usar: leen, o escriben algo que él puede hacer solo.
