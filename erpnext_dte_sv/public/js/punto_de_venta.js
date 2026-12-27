@@ -136,7 +136,30 @@
 		};
 		return true;
 	};
-	const listo = () => instalar() & instalar_tope();
+	// Un cliente que creó un agente y nadie ha revisado no se ofrece; los artículos los filtra el servidor.
+	const sin_los_nuevos = (carrito) => {
+		const df = carrito?.customer_field?.df;
+		if (!df || df.__dte) return;
+		const original = df.get_query;
+		df.__dte = true;
+		df.get_query = () => {
+			const consulta = original();
+			return { ...consulta, filters: { ...consulta.filters, dte_sin_revisar: 0 } };
+		};
+	};
+	const instalar_clientes = () => {
+		const Carrito = erpnext.PointOfSale && erpnext.PointOfSale.ItemCart;
+		if (!Carrito || Carrito.prototype.__dte) return !!Carrito;
+		const original = Carrito.prototype.make_customer_selector;
+		Carrito.prototype.__dte = true;
+		Carrito.prototype.make_customer_selector = function () {
+			original.call(this);
+			sin_los_nuevos(this);
+		};
+		sin_los_nuevos(window.cur_pos?.cart); // el carrito pudo armarse antes de instalar esto
+		return true;
+	};
+	const listo = () => instalar() & instalar_tope() & instalar_clientes();
 	if (!listo()) {
 		const t = setInterval(() => listo() && clearInterval(t), 300);
 	}

@@ -6,7 +6,7 @@ import json
 
 import frappe
 from frappe import _dict
-from frappe.utils import escape_html, get_url_to_form
+from frappe.utils import escape_html, get_link_to_form, get_url_to_form
 
 from erpnext_dte_sv import (
 	agentes,
@@ -18,6 +18,8 @@ from erpnext_dte_sv import (
 	emision_validar,
 	entrega,
 	invalidacion,
+	propuestas,
+	registros,
 	representacion,
 )
 from erpnext_dte_sv import invalidacion_base as base
@@ -32,6 +34,8 @@ SOBRE_UN_DTE = {
 	reglas.CORREGIR_INVALIDACION: invalidacion.corregir,
 	reglas.CORREGIR_NOTA: correccion.corregir,
 }
+# Una persona no los valida con un cliente, proveedor o artículo sin revisar; los demás, si dan un DTE.
+FACTURAS = ("Sales Invoice", "POS Invoice", "Purchase Invoice")
 TOTALES = ("grand_total", "paid_amount", "total_debit", "total")
 NOMBRES_DE_CONTRAPARTE = ("customer_name", "supplier_name", "party_name", "party")
 
@@ -44,7 +48,11 @@ def _tipo_dte(doc):
 
 
 def _asunto_de(que, doc):
-	"""Lo que la solicitud dice de un documento o de un DTE para reconocerla y para saber quién la aprueba."""
+	"""Lo que la solicitud dice de un documento, de un DTE o de unos cambios para reconocerla y para saber quién la aprueba."""
+	if que == reglas.GUARDAR:
+		clase, cambios = doc
+		titulo = reglas.asunto(que, None, f"{clase} ({len(cambios)})", None)
+		return _dict(clase=clase, ambiente=_ambiente(None), titulo=titulo)
 	if que in reglas.SOBRE_UN_DTE:
 		dte = base.leer_dte(doc.dte_invalidado if que == reglas.CORREGIR_INVALIDACION else doc.name)
 		tipo, empresa, contraparte, total = dte.tipo_dte, dte.empresa, dte.receptor, dte.total_pagar
@@ -63,7 +71,10 @@ def _asunto_de(que, doc):
 		clase=clase,
 		ambiente=_ambiente(empresa),
 		titulo=reglas.asunto(
-			que, NOMBRES[tipo] if tipo else frappe._(doc.doctype), contraparte, total and abs(total)
+			que,
+			NOMBRES[tipo] if tipo else frappe._(doc.doctype, lang="es"),
+			contraparte,
+			total and abs(total),
 		),
 	)
 
@@ -77,6 +88,8 @@ def _ambiente(empresa):
 def _aprobadores(que, doc, asunto):
 	"""Los de la tabla que además tienen ese permiso sobre ese documento."""
 	usuarios = aprobadores.de(asunto.clase, None if asunto.clase in reglas.SIN_EMPRESA else asunto.empresa)
+	if que == reglas.GUARDAR:
+		return [u for u in usuarios if propuestas.puede_guardarlos(u, doc[1])]
 	if que not in reglas.SOBRE_UN_DTE:
 		permiso = "write" if que == reglas.ACTIVAR else "submit"
 		return [u for u in usuarios if frappe.has_permission(doc.doctype, permiso, doc, user=u)]
@@ -90,12 +103,15 @@ def _aprobadores(que, doc, asunto):
 
 
 def _huella(que, doctype, name, solicitud):
-	"""El hash de lo que vio quien aprueba. solicitud: el JSON de los datos de una invalidación."""
-	doc = frappe.get_doc(doctype, name)
-	if que in reglas.SOBRE_UN_DTE:
-		visto = [doc.estado, solicitud]
+	"""El hash de lo que vio quien aprueba. solicitud: el JSON de los datos de una invalidación o de los cambios."""
+	if que == reglas.GUARDAR:
+		visto = [propuestas.anteriores(json.loads(solicitud)[1]), solicitud]
+	elif que in reglas.SOBRE_UN_DTE:
+		visto = [frappe.db.get_value(doctype, name, "estado"), solicitud]
 	else:
-		visto = [str(doc.modified), emision_validar.lo_que_dira(doc) if _tipo_dte(doc) else None]
+		doc = frappe.get_doc(doctype, name)
+		nuevos = [str(frappe.db.get_value(*r, "modified")) for r in registros.sin_revisar(doc)]
+		visto = [str(doc.modified), emision_validar.lo_que_dira(doc) if _tipo_dte(doc) else None, nuevos]
 	return hashlib.sha256(json.dumps(visto, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -115,26 +131,51 @@ def pedir(doctype, name, que=reglas.VALIDAR, solicitud=None):
 	personas = _aprobadores(que, doc, asunto)
 	if not personas:
 		frappe.throw(reglas.SIN_APROBADOR)
-	texto = json.dumps(_ensayar(que, doc, solicitud, personas[0]), ensure_ascii=False, sort_keys=True)
+	texto = _texto(_ensayar(que, doc, solicitud, personas[0]))
 	huella = _huella(que, doctype, name, texto)
 	frappe.db.get_value(doctype, name, "name", for_update=True)  # dos a la vez: una sola solicitud
-	previa = _pendiente(doctype, name)
-	if previa and (previa.que, previa.huella) == (que, huella):
-		return {"solicitud": previa.name, "estado": previa.estado}
-	if previa:
+	previa = _pendiente({"documento_tipo": doctype, "documento": name})
+	if previa and (previa.que, previa.huella) != (que, huella):
 		_resolver(previa, reglas.ANULADA)
+		previa = None
+	datos_ = {"que": que, "documento_tipo": doctype, "documento": name, "solicitud": texto, "huella": huella}
+	return _crear(previa, {**datos_, **asunto}, personas)
+
+
+@frappe.whitelist(methods=["POST"])
+def pedir_cambios(cambios):
+	"""Un agente propone precios, o datos de clientes, proveedores y artículos que ya existen. cambios: [{doctype, name, valores: {campo:
+	valor}}], sin name si es un registro nuevo. Todo va en una sola solicitud, que se aprueba o se rechaza completa."""
+	frappe.only_for(limites.ROL)
+	propuesta = propuestas.leer(cambios)
+	asunto = _asunto_de(reglas.GUARDAR, propuesta)
+	personas = _aprobadores(reglas.GUARDAR, propuesta, asunto)
+	if not personas:
+		frappe.throw(reglas.SIN_APROBADOR)
+	with base.deshacer(), base.como(personas[0]):
+		propuestas.aplicar(propuesta[1])
+	texto = _texto(propuesta)
+	huella = _huella(reglas.GUARDAR, None, None, texto)
+	previa = _pendiente({"huella": huella, "pedida_por": frappe.session.user})
+	datos_ = {"que": reglas.GUARDAR, "solicitud": texto, "huella": huella}
+	return _crear(previa, {**datos_, "cambios": propuestas.filas(propuesta[1]), **asunto}, personas)
+
+
+def _texto(solicitud):
+	return json.dumps(solicitud, ensure_ascii=False, sort_keys=True)
+
+
+def _crear(previa, datos_, personas):
+	"""La solicitud, con sus avisos. previa: la que ya espera por lo mismo, que no se repite."""
+	if previa:
+		return {"solicitud": previa.name, "estado": previa.estado}
 	s = frappe.get_doc(
 		{
 			"doctype": SOLICITUD,
-			"que": que,
-			"documento_tipo": doctype,
-			"documento": name,
 			"estado": reglas.ESPERA,
-			"solicitud": texto,
-			"huella": huella,
 			"pedida_por": frappe.session.user,
 			"pedida_el": ahora_sv(),
-			**asunto,
+			**datos_,
 		}
 	)
 	contingencia.como_conector(s.insert, ignore_permissions=True)
@@ -180,16 +221,18 @@ def _personas(que, doc):
 
 
 def _avisar(s, personas):
-	"""Un aviso en ERPNext y un correo con un solo enlace. El correo no aprueba: abre el documento después de iniciar sesión."""
+	"""Un aviso en ERPNext y un correo con un solo enlace. El correo no aprueba: abre el documento, o la solicitud si trae los cambios,
+	después de iniciar sesión."""
+	donde = (s.documento_tipo, s.documento) if s.documento else (SOLICITUD, s.name)
 	cuerpo = representacion.entorno.get_template("correo_aprobacion.html").render(
 		{
 			"pedida_por": s.pedida_por,
 			"titulo": s.titulo,
-			"url": get_url_to_form(s.documento_tipo, s.documento),
+			"url": get_url_to_form(*donde),
 		}
 	)
 	for persona in personas:
-		datos.notificar(persona, escape_html(s.titulo), "", s.documento_tipo, s.documento)
+		datos.notificar(persona, escape_html(s.titulo), "", *donde)
 		correo = frappe.db.get_value("User", persona, "email")
 		try:
 			entrega.encolar_correo(
@@ -212,13 +255,8 @@ def _detalle(s, **mas):
 	}
 
 
-def _pendiente(doctype, name):
-	nombre = frappe.db.get_value(
-		SOLICITUD,
-		{"documento_tipo": doctype, "documento": name, "estado": reglas.ESPERA},
-		"name",
-		for_update=True,
-	)
+def _pendiente(filtros):
+	nombre = frappe.db.get_value(SOLICITUD, {**filtros, "estado": reglas.ESPERA}, "name", for_update=True)
 	return nombre and frappe.get_doc(SOLICITUD, nombre)
 
 
@@ -267,8 +305,14 @@ def _para_resolver(nombre):
 	s = frappe.get_doc(SOLICITUD, nombre, for_update=True)
 	if s.estado != reglas.ESPERA:
 		frappe.throw(reglas.msg_ya_resuelta(s.estado))
-	_revisar_persona(s.que, frappe.get_doc(s.documento_tipo, s.documento))
+	_revisar_persona(s.que, _de_que_trata(s))
 	return s
+
+
+def _de_que_trata(s):
+	return (
+		json.loads(s.solicitud) if s.que == reglas.GUARDAR else frappe.get_doc(s.documento_tipo, s.documento)
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -283,6 +327,11 @@ def aprobar(nombre, solicitud=None):
 			s, reglas.APROBADA
 		)  # después: el ensayo de la cancelación olvida lo que la bitácora tuviera sin escribir
 		return salida
+	if s.que == reglas.GUARDAR:
+		_revisar_vigencia(s)
+		propuestas.aplicar(_de_que_trata(s)[1])
+		_resolver(s, reglas.APROBADA)
+		return None
 	doc = frappe.get_doc(s.documento_tipo, s.documento)
 	if s.que == reglas.ACTIVAR:
 		doc.disabled = 0
@@ -321,17 +370,31 @@ def rechazar(nombre, motivo):
 # --- Eventos de los documentos ---
 
 
+def _de(doc):
+	return _pendiente({"documento_tipo": doc.doctype, "documento": doc.name})
+
+
 def _aprobar_al_guardar(que, doc):
+	"""Si había una solicitud, que queda aprobada."""
 	_revisar_persona(que, doc)
-	if s := _pendiente(doc.doctype, doc.name):
+	if s := _de(doc):
 		_revisar_vigencia(s)
 		_resolver(s, reglas.APROBADA)
+	return bool(s)
 
 
 def antes_de_validar(doc, method=None):
-	"""before_submit: el borrador que hizo o cambió un agente solo lo valida su aprobador, y así da por aprobada la solicitud."""
-	if doc.get(limites.MARCA) and not agentes.es_agente() and not frappe.flags.dte_ensayo and _necesita(doc):
-		_aprobar_al_guardar(reglas.VALIDAR, doc)
+	"""before_submit: el borrador que hizo o cambió un agente solo lo valida su aprobador, y así da por aprobada la solicitud. Una factura
+	con un registro sin revisar no se valida, salvo que la solicitud lo cubra: entonces queda revisado."""
+	if agentes.es_agente() or frappe.flags.dte_ensayo:
+		return
+	pedida = doc.get(limites.MARCA) and _necesita(doc) and _aprobar_al_guardar(reglas.VALIDAR, doc)
+	if doc.doctype not in FACTURAS and not _tipo_dte(doc):
+		return
+	for doctype, nombre in registros.sin_revisar(doc):
+		if not pedida:
+			frappe.throw(reglas.msg_sin_revisar(get_link_to_form(doctype, nombre)))
+		registros.dar_por_revisado(doctype, nombre)
 
 
 def antes_de_guardar_cuenta(doc, method=None):
@@ -344,7 +407,7 @@ def antes_de_guardar_cuenta(doc, method=None):
 
 def al_borrar(doc, method=None):
 	"""on_trash: lo que esperaba aprobación ya no existe."""
-	if doc.doctype in limites.MARCADOS and (s := _pendiente(doc.doctype, doc.name)):
+	if doc.doctype in limites.MARCADOS and (s := _de(doc)):
 		_resolver(s, reglas.ANULADA)
 
 
@@ -404,6 +467,17 @@ def del_documento(doctype, name):
 		"aprueba": bool(aprueba),
 		"ajeno": bool(de_un_agente and not aprueba),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def puede_resolver(nombre):
+	"""Si el formulario de una solicitud de cambios ofrece «Aprobar» y «Rechazar». Las demás se resuelven en su documento."""
+	s = frappe.get_doc(SOLICITUD, nombre)
+	s.check_permission("read")
+	if (s.que, s.estado) != (reglas.GUARDAR, reglas.ESPERA) or agentes.es_agente():
+		return False
+	propuesta = _de_que_trata(s)
+	return frappe.session.user in _aprobadores(s.que, propuesta, _asunto_de(s.que, propuesta))
 
 
 @frappe.whitelist(methods=["POST"])

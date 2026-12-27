@@ -4,6 +4,7 @@ import contextlib
 
 import frappe
 from frappe.core.doctype.sms_settings import sms_settings
+from frappe.core.doctype.version.version import get_diff
 
 from erpnext_dte_sv.reglas import agentes as reglas
 
@@ -37,10 +38,16 @@ def ensayando():
 
 
 def marcar(doc, method=None):
-	"""before_validate: el borrador que guarda un agente queda marcado, y la marca no se quita."""
+	"""before_validate: el borrador que guarda un agente queda marcado, y el cliente, proveedor o artículo que crea, sin revisar. El agente
+	no quita ninguna de las dos marcas."""
 	if doc.doctype in reglas.MARCADOS:
 		antes = not doc.is_new() and frappe.db.get_value(doc.doctype, doc.name, reglas.MARCA)
 		doc.set(reglas.MARCA, 1 if antes or es_agente() else 0)
+	elif doc.doctype in reglas.LIBRES and es_agente():
+		doc.set(
+			reglas.SIN_REVISAR,
+			1 if doc.is_new() else frappe.db.get_value(doc.doctype, doc.name, reglas.SIN_REVISAR),
+		)
 
 
 def revisar_documento(doc, method=None, *args):
@@ -61,6 +68,7 @@ def revisar_documento(doc, method=None, *args):
 			"con_dte": bool(doc.get("dte")),
 			"publico": doc.doctype == reglas.ARCHIVO and not doc.is_private,
 			"cuenta_activa": doc.doctype == reglas.CUENTA_BANCARIA and _activa(doc, antes),
+			**(_ficha(doc, antes) if doc.doctype in reglas.FICHAS else {}),
 			"campos_directos": method == "before_change"
 			and validado
 			and any(doc.has_value_changed(campo) for campo in reglas.CAMPOS_DIRECTOS),
@@ -68,6 +76,39 @@ def revisar_documento(doc, method=None, *args):
 	)
 	if mensaje:
 		frappe.throw(mensaje)
+
+
+def _ficha(doc, antes):
+	if doc.doctype in reglas.DIRECCIONES:
+		revisada = _es_de_alguien_revisado(doc, antes)
+	else:
+		guardado = antes or doc
+		revisada = not guardado.is_new() and not guardado.get(reglas.SIN_REVISAR)
+	return {"revisada": revisada, "cambios": _cambios(antes, doc) if antes else [reglas.SIN_REVISAR]}
+
+
+def _cambios(antes, doc):
+	"""Los campos que cambian. ERPNext vuelve a guardar el contacto principal, sin cambiarlo, cada vez que se guarda su cliente."""
+	diferencia = get_diff(antes, doc) or {}
+	return {
+		fila[0]
+		for tipo in ("changed", "added", "removed", "row_changed")
+		for fila in diferencia.get(tipo, ())
+	}
+
+
+def _es_de_alguien_revisado(doc, antes):
+	"""Si la dirección o el contacto es, o era, de un cliente o proveedor ya revisado, o de algo que no es una persona nueva."""
+	duenos = {(fila.link_doctype, fila.link_name) for d in (doc, antes) if d for fila in d.links}
+	for doctype in ("Customer", "Supplier"):
+		principal = f"{doctype.lower()}_primary_{doc.doctype.lower()}"
+		duenos |= {(doctype, n) for n in frappe.get_all(doctype, filters={principal: doc.name}, pluck="name")}
+	return any(
+		not frappe.db.get_value(doctype, nombre, reglas.SIN_REVISAR)
+		if doctype in reglas.LIBRES
+		else doctype not in reglas.SIN_REVISION
+		for doctype, nombre in duenos
+	)
 
 
 def _activa(cuenta, antes):

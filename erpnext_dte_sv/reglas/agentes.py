@@ -85,7 +85,19 @@ CONFIGURACION = frozenset(
 		"Convenio de doble tributacion",
 	)
 )
-FICHAS = frozenset(("Customer", "Supplier", "Item", "Address", "Contact"))
+# Nacen «Sin revisar» si los crea un agente. Revisados, solo cambia por su cuenta estos campos, que no llegan a un DTE, a un precio ni a
+# una cuenta.
+SIN_REVISAR = "dte_sin_revisar"
+LIBRES = {
+	"Customer": ("customer_details", "website", "language", "image", "market_segment", "industry"),
+	"Supplier": ("supplier_details", "website", "language", "image"),
+	"Item": ("image", "safety_stock", "lead_time_days", "min_order_qty", "reorder_levels"),
+}
+CREA_EL_CONECTOR = ("Supplier", "Item")  # en ERPNext, los roles que los crean también cambian precios
+DIRECCIONES = ("Address", "Contact")
+FICHAS = frozenset((*LIBRES, *DIRECCIONES))
+# Una dirección de otro, por ejemplo la de la empresa, no la cambia.
+SIN_REVISION = ("Lead", "Opportunity", "Prospect")
 # Se revisan aunque ERPNext los guarde sin mirar los permisos del usuario.
 SIEMPRE = CON_APROBACION | PRECIOS | FICHAS | DE_CAJA | AUTOMATICOS | CONFIGURACION | {DTE}
 # Herramientas de ERPNext que cambian documentos validados, o mandan mensajes, sin guardar un documento que se pueda revisar.
@@ -96,8 +108,8 @@ CAMPOS_DIRECTOS = ("on_hold", "release_date", "clearance_date")
 
 def error(evento, d):
 	"""El mensaje que detiene al agente, o None. evento: el de Frappe. d: doctype, sin_permisos (ERPNext guarda sin mirar los
-	permisos), validado (no era un borrador), en_caja, proposito, con_dte, publico, cuenta_activa y
-	campos_directos (si cambia uno de CAMPOS_DIRECTOS)."""
+	permisos), validado (no era un borrador), en_caja, proposito, con_dte, publico, cuenta_activa, revisada (la ficha, o la de la
+	dirección), cambios (los campos que cambian en ella) y campos_directos (si cambia uno de CAMPOS_DIRECTOS)."""
 	doctype = d["doctype"]
 	if evento == "before_change":
 		return PIDE_APROBACION if doctype in CON_APROBACION and d["campos_directos"] else None
@@ -111,12 +123,14 @@ def error(evento, d):
 		return AUTOMATICO
 	if doctype == DTE or doctype in PRECIOS:
 		return PIDE_APROBACION
-	if doctype in CON_APROBACION:
-		return _con_aprobacion(evento, d)
-	if doctype in SIN_APROBACION:
-		return _sin_aprobacion(evento, d)
-	if doctype in SOLO_GUARDA:
-		return NO_PUEDE if d["publico"] and evento != "on_trash" else None
+	for grupo, regla in (
+		(CON_APROBACION, _con_aprobacion),
+		(SIN_APROBACION, _sin_aprobacion),
+		(FICHAS, _ficha),
+		(SOLO_GUARDA, _solo_guarda),
+	):
+		if doctype in grupo:
+			return regla(evento, d)
 	return NO_PUEDE
 
 
@@ -124,6 +138,18 @@ def necesita_aprobacion(doctype, proposito, *, con_dte):
 	"""Si validar ese documento de un agente espera a su aprobador. con_dte: si emite o ya tiene un DTE."""
 	otro_proposito = doctype == MOVIMIENTO and proposito not in PROPOSITOS_SIN_APROBACION
 	return doctype in CON_APROBACION or bool(con_dte) or otro_proposito
+
+
+def _solo_guarda(evento, d):
+	return NO_PUEDE if d["publico"] and evento != "on_trash" else None
+
+
+def _ficha(evento, d):
+	if not d["revisada"]:
+		return None
+	if evento == "on_trash":
+		return NO_PUEDE
+	return PIDE_APROBACION if set(d["cambios"]) - set(LIBRES.get(d["doctype"], ())) else None
 
 
 def _con_aprobacion(evento, d):
