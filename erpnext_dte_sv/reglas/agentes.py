@@ -19,6 +19,11 @@ CORREO_SIN_ENVIAR = (
 )
 COMPRA_PAGADA = "[DTE-AGENTE-08] Un agente no puede guardar una compra ya pagada. Guárdala sin el pago y pide el pago aparte."
 
+GUIA = (
+	"Antes de trabajar con facturas, compras, pagos, inventario, precios, clientes, proveedores o artículos, lee la guía "
+	"skill://erpnext_dte_sv/facturar-dte/SKILL.md con resources/read."
+)
+
 CUENTA_BANCARIA = "Bank Account"
 MOVIMIENTO = "Stock Entry"
 RECEPCION = "Purchase Receipt"

@@ -358,7 +358,7 @@ def avisar_anulacion(nombre):
 		entrega.encolar_correo(
 			c.empresa, c.correo, (DT, c.name), subject=asunto, message=_cuerpo(texto, adjunta=False)
 		)
-	except entrega.SinCuentaDeCorreo as e:
+	except entrega.CorreoQueNoSaldria as e:
 		_detener(c, reglas.ANULADA, str(e))
 
 
@@ -462,7 +462,7 @@ def _enviar(c, correo):
 			message=_cuerpo(texto, adjunta=True),
 			attachments=[adjunto],
 		)
-	except entrega.SinCuentaDeCorreo as e:
+	except entrega.CorreoQueNoSaldria as e:
 		_escribir(c.name, correo=correo)
 		_detener(c, reglas.ERROR_AL_ENVIAR, str(e))
 		return

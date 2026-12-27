@@ -16,3 +16,4 @@ erpnext_dte_sv.patches.descargables
 erpnext_dte_sv.patches.montos_del_dte
 erpnext_dte_sv.patches.activo_desde
 erpnext_dte_sv.patches.numeros_en_la_copia
+erpnext_dte_sv.patches.guia_del_agente

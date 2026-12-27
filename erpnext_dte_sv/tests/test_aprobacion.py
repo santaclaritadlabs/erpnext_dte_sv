@@ -194,6 +194,14 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.assertTrue(s.error_correo)
 		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": VENTAS, "document_name": si.name}))
 
+	def test_un_aprobador_dado_de_baja_de_los_correos_queda_dicho(self):
+		baja = frappe.get_doc({"doctype": "Email Unsubscribe", "email": VENTAS, "global_unsubscribe": 1})
+		baja.insert()
+		self.addCleanup(frappe.db.delete, "Email Unsubscribe", {"email": VENTAS})
+		si, s = self.pedida()
+		self.assertIn(f"{VENTAS} está dado de baja", s.error_correo)
+		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": VENTAS, "document_name": si.name}))
+
 	def test_varias_a_la_vez_solo_en_pruebas(self):
 		(_, una), (_, otra) = self.pedida(), self.pedida()
 		frappe.db.set_value(S, otra.name, "ambiente", "Producción")
