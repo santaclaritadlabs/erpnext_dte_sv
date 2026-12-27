@@ -1,6 +1,6 @@
 import pytest
 
-from erpnext_dte_sv.reglas import agentes
+from erpnext_dte_sv.reglas import agentes, documento
 from erpnext_dte_sv.reglas import aprobacion as r
 
 
@@ -86,3 +86,8 @@ def test_que_necesita_aprobacion():
 	assert not necesita("Delivery Note") and necesita("Delivery Note", tipo="04")
 	assert not necesita("Stock Entry", "Material Receipt") and necesita("Stock Entry", "Material Issue")
 	assert necesita("Stock Entry", "Material Transfer", "04")
+
+
+def test_lo_que_dice_el_dte_sin_su_numero():
+	copia = documento.compacto({"identificacion": {"numeroControl": "1"}, "resumen": {"totalPagar": 113}})
+	assert documento.sin_identificacion(copia) == {"resumen": {"totalPagar": 113}}
