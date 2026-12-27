@@ -4,7 +4,7 @@ import json
 
 import frappe
 
-from erpnext_dte_sv.reglas.agentes import LIBRES, MARCA, MARCADOS, SIN_REVISAR
+from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, LIBRES, MARCA, MARCADOS, SIN_REVISAR
 from erpnext_dte_sv.reglas.configuracion import DEL_CONECTOR, SUJETO_EXCLUIDO, campo_antes_de_la_seccion
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
 from erpnext_dte_sv.reglas.fex import ACTIVIDAD_MAXIMA, CONCEPTOS
@@ -452,32 +452,24 @@ def campos_de_erpnext():
 def campos_del_agente():
 	"""La marca del borrador que hizo o cambió un agente de IA, que los documentos del conector ya traen, y la del cliente, proveedor o
 	artículo que creó y nadie ha revisado."""
+	marcas = {
+		**dict.fromkeys(sorted(MARCADOS - set(DEL_CONECTOR)), (MARCA, "Hecho por un agente")),
+		**dict.fromkeys(LIBRES, (SIN_REVISAR, "Sin revisar")),
+	}
 	return {
 		dt: [
 			{
-				"fieldname": MARCA,
+				"fieldname": campo,
 				"fieldtype": "Check",
-				"label": "Hecho por un agente",
+				"label": rotulo,
 				"read_only": 1,
 				"no_copy": 1,
 				"in_standard_filter": 1,
-				"depends_on": MARCA,
+				"depends_on": campo,
+				"insert_after": "account_name" if dt == CUENTA_BANCARIA else "naming_series",
 			}
 		]
-		for dt in sorted(MARCADOS - set(DEL_CONECTOR))
-	} | {
-		dt: [
-			{
-				"fieldname": SIN_REVISAR,
-				"fieldtype": "Check",
-				"label": "Sin revisar",
-				"read_only": 1,
-				"no_copy": 1,
-				"in_standard_filter": 1,
-				"depends_on": SIN_REVISAR,
-			}
-		]
-		for dt in LIBRES
+		for dt, (campo, rotulo) in marcas.items()
 	}
 
 

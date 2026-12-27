@@ -108,14 +108,13 @@ def filas(cambios):
 	for i, c in enumerate(cambios, 1):
 		doc = _documento(c)
 		propuesto = _documento(c).update(c["valores"])
-		registro = _registro(doc) if c["name"] else f"Nuevo {i}"
+		registro = _registro(doc) if c["name"] else f"{_en_espanol(c['doctype'])} · nuevo {i}"
 		tamano, suyas = 0, []
 		for campo, nuevo in c["valores"].items():
 			antes = doc.get(campo) if c["name"] else None
 			tamano = max(tamano, reglas.variacion(antes, nuevo))
 			suyas.append(
 				{
-					"tipo": _en_espanol(c["doctype"]),
 					"registro": registro,
 					"campo": _en_espanol(doc.meta.get_label(campo)),
 					"anterior": _texto(doc, campo) if c["name"] else "",
@@ -135,7 +134,7 @@ def _registro(doc):
 	if doc.doctype == PRECIO:
 		partes = (doc.item_code, doc.price_list, doc.uom)
 	else:
-		partes = dict.fromkeys((doc.get_title(), doc.name))
+		partes = dict.fromkeys((_en_espanol(doc.doctype), doc.get_title(), doc.name))
 	return " · ".join(p for p in partes if p)
 
 
