@@ -102,6 +102,14 @@ def _aprobadores(que, doc, asunto):
 	]
 
 
+def _lo_que_dira(doc):
+	"""El contenido del DTE, si da uno, y el nombre de la ficha, que ERPNext vuelve a copiar al documento cuando se valida."""
+	if not _tipo_dte(doc):
+		return None
+	persona = datos.contraparte(doc)
+	return [emision_validar.lo_que_dira(doc), persona and persona.get_title()]
+
+
 def _huella(que, doctype, name, solicitud):
 	"""El hash de lo que vio quien aprueba. solicitud: el JSON de los datos de una invalidación o de los cambios."""
 	if que == reglas.GUARDAR:
@@ -111,7 +119,7 @@ def _huella(que, doctype, name, solicitud):
 	else:
 		doc = frappe.get_doc(doctype, name)
 		nuevos = [str(frappe.db.get_value(*r, "modified")) for r in registros.sin_revisar(doc)]
-		visto = [str(doc.modified), emision_validar.lo_que_dira(doc) if _tipo_dte(doc) else None, nuevos]
+		visto = [str(doc.modified), _lo_que_dira(doc), nuevos]
 	return hashlib.sha256(json.dumps(visto, sort_keys=True, default=str).encode()).hexdigest()
 
 
