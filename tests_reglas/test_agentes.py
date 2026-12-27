@@ -69,6 +69,7 @@ def test_un_movimiento_de_inventario_depende_de_su_proposito():
 		assert error(GUARDAR, "Stock Entry", proposito=proposito) is None
 		assert error(VALIDAR, "Stock Entry", proposito=proposito) == agentes.PIDE_APROBACION
 		assert error(CANCELAR, "Stock Entry", proposito=proposito) == agentes.PIDE_APROBACION
+		assert error(BORRAR, "Stock Entry", proposito=proposito) is None
 
 
 def test_una_entrega_con_su_dte_no_la_cancela_ni_la_cambia():
