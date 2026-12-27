@@ -274,8 +274,8 @@ class TestOperacionDelAgente(ComoAgente, PruebaRemision):
 		for doc in (compra, asiento, pago):
 			self.borrador(doc)
 			self.detenido("DTE-AGENTE-01", frappe.get_doc(doc.doctype, doc.name).submit)
-		# Ya validados por una persona, tampoco los cambia.
-		compra = frappe.get_doc(COMPRA, compra.name)
+		# Una compra que validó una persona tampoco la cambia.
+		compra = frappe.copy_doc(compra).insert()
 		compra.submit()
 		self.detenido("DTE-AGENTE-01", compra.block_invoice, hold_comment="x")
 		compra.reload()
