@@ -1,7 +1,5 @@
 """Los documentos recibidos en las pantallas que cierran el mes (ESP-017): Conciliación, Resumen del período, Por atender e Inicio."""
 
-import json
-
 import frappe
 from frappe.utils import add_months, get_first_day, get_last_day
 
@@ -12,7 +10,7 @@ from erpnext_dte_sv.reglas import conciliacion as reglas
 from erpnext_dte_sv.reglas import montos
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta
-from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, dte, invalidacion
+from erpnext_dte_sv.tests.utils_recibidos import CODIGO, PDF, con_firma, dte, invalidacion
 
 SI, ENERO = "Sales Invoice", ("2027-01-01", "2027-01-31")
 
@@ -62,7 +60,7 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 			resumen={"subTotalVentas": 180.0, "total": 203.4},
 			cuerpoDocumento=[{"ivaItem": 23.4}],
 		)
-		return recibidos.recibir(EMPRESA, "cle.json", json.dumps(json_).encode())["documento"]
+		return recibidos.recibir(EMPRESA, "cle.json", con_firma(json_))["documento"]
 
 	def test_la_compra_sin_su_documento_falta_hasta_que_se_sube(self):
 		lumen = self.proveedor("Lumen Software", "Germany", dte_domiciliado=0, tax_id=None)
@@ -72,10 +70,10 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 		self.compra(self.clavo, ("Asesoría sin tipo", 1, 100)).insert()  # un borrador
 		self.assertEqual(self.faltan(), {del_pais.name: reglas.SIN_DOCUMENTO, exterior.name: reglas.SIN_PDF})
 		recibidos.recibir_pdf(exterior.name, "factura.pdf", PDF)
-		recibidos.recibir(EMPRESA, "compra.json", json.dumps(dte()).encode(), del_pais.name)
+		recibidos.recibir(EMPRESA, "compra.json", con_firma(dte()), del_pais.name)
 		self.assertEqual(self.faltan(), {})
 		# Un DTE invalidado ya no respalda la compra.
-		recibidos.recibir(EMPRESA, "evento.json", json.dumps(invalidacion()).encode())
+		recibidos.recibir(EMPRESA, "evento.json", con_firma(invalidacion()))
 		self.assertEqual(self.faltan(), {del_pais.name: reglas.SIN_DOCUMENTO})
 
 	def test_lo_comprado_antes_de_activar_el_emisor_no_falta(self):
@@ -126,9 +124,9 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 		self.assertEqual(self.consignacion(), [(montos.CLE_RECIBIDO, 1, 203.4)])
 
 	def test_un_dte_sin_sello_se_atiende(self):
-		json_ = json.dumps(dte(selloRecibido=None)).encode()
+		json_ = con_firma(dte(selloRecibido=None))
 		nombre = recibidos.recibir(EMPRESA, "compra.json", json_)["documento"]
 		(asunto,) = [a for a in pendientes.asuntos(EMPRESA) if a.tipo == "Documento Recibido"]
 		self.assertEqual((asunto.nombre, asunto.vence), (nombre, None))
-		recibidos.recibir(EMPRESA, "compra.json", json.dumps(dte()).encode())
+		recibidos.recibir(EMPRESA, "compra.json", con_firma(dte()))
 		self.assertFalse([a for a in pendientes.asuntos(EMPRESA) if a.tipo == "Documento Recibido"])

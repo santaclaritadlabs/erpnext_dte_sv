@@ -1,6 +1,8 @@
 """Lo que entrega un proveedor, para las pruebas de Documentos recibidos y de las pantallas que los usan."""
 
+import base64
 import io
+import json
 
 from pypdf import PdfWriter
 
@@ -37,6 +39,13 @@ def dte(ident=None, **kw):
 		"selloRecibido": SELLO,
 		**kw,
 	}
+
+
+def con_firma(documento):
+	"""El archivo que entrega el proveedor: el documento con la copia firmada de sus datos."""
+	firmado = json.dumps({k: v for k, v in documento.items() if k != "selloRecibido"}).encode()
+	parte = base64.urlsafe_b64encode(firmado).decode().rstrip("=")
+	return json.dumps(documento | {"firmaElectronica": f"eyJhbGciOiJSUzUxMiJ9.{parte}.Zmlyb-Fk"}).encode()
 
 
 def invalidacion(nit=NIT_PROVEEDOR, **kw):

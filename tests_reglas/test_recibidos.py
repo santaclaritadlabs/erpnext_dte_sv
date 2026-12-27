@@ -1,5 +1,6 @@
 """Documentos recibidos (ESP-017): qué dice el JSON de un proveedor, si se guarda, a qué se enlaza y los textos DTE-REC."""
 
+import base64
 import datetime
 import json
 from decimal import Decimal
@@ -52,14 +53,24 @@ def invalidacion(**kw):
 	} | kw
 
 
+def jws(contenido):
+	return f"eyJhbGciOiJSUzUxMiJ9.{base64.urlsafe_b64encode(contenido).decode().rstrip('=')}.Zmlyb-Fk"
+
+
+def con_firma(documento, /, **fuera):
+	"""El archivo del proveedor: sus datos, la copia firmada de esos datos y lo que va fuera de la firma, como el sello."""
+	firmado = {k: v for k, v in documento.items() if k.lower() not in ("sellorecibido", "respuestamh")}
+	return documento | {"firmaElectronica": jws(json.dumps(firmado).encode())} | fuera
+
+
 def leer(contenido):
-	leido, error = rr.leer("compra.json", json.dumps(contenido).encode())
+	leido, error = rr.leer("compra.json", json.dumps(con_firma(contenido)).encode())
 	assert error is None
 	return leido
 
 
 def error_de(contenido):
-	contenido = contenido if isinstance(contenido, bytes) else json.dumps(contenido).encode()
+	contenido = contenido if isinstance(contenido, bytes) else json.dumps(con_firma(contenido)).encode()
 	leido, error = rr.leer("compra.json", contenido)
 	assert leido is None
 	return error
@@ -195,12 +206,88 @@ def test_dte_rec_01(contenido, motivo):
 
 
 def test_un_archivo_del_tamano_maximo_se_lee():
-	contenido = json.dumps(dte()).encode()
+	contenido = json.dumps(con_firma(dte())).encode()
 	assert rr.leer("x", contenido.ljust(rr.MAX_JSON))[1] is None
 
 
 def test_acepta_la_marca_de_utf_8():
-	assert rr.leer("x", b"\xef\xbb\xbf" + json.dumps(dte()).encode())[0].codigo == CODIGO
+	assert rr.leer("x", b"\xef\xbb\xbf" + json.dumps(con_firma(dte())).encode())[0].codigo == CODIGO
+
+
+def test_un_dte_de_2000_lineas_con_descripciones_largas_se_lee():
+	cuerpo = [{"numItem": n, "descripcion": "A" * 1000} for n in range(2000)]
+	assert leer(dte(cuerpoDocumento=cuerpo)).codigo == CODIGO
+
+
+DISTINTAS = "DTE-REC-10: Los datos de este archivo no coinciden con los que firmó el proveedor. Pídele el JSON original."
+SIN_FIRMA = "DTE-REC-11: Este archivo no trae la firma del proveedor. Pídele el JSON completo."
+
+
+def sin(documento, campo):
+	return {k: v for k, v in documento.items() if k != campo}
+
+
+@pytest.mark.parametrize(
+	"archivo",
+	[
+		con_firma(dte(), resumen={"montoTotalOperacion": 113, "totalPagar": 1130}),
+		con_firma(dte(), resumen={"montoTotalOperacion": 113, "totalPagar": 113.0, "totalIva": 13}),
+		con_firma(dte(), receptor={"nit": NIT}),
+		con_firma(dte(), emisor=None),
+		sin(con_firma(dte()), "receptor"),
+		sin(con_firma(dte(extension=None)), "extension"),
+		con_firma(invalidacion(), motivo={"tipoAnulacion": 1}),
+		con_firma(invalidacion(), documento={"codigoGeneracion": OTRO, "numDocumento": "06140101901011"}),
+	],
+)
+def test_dte_rec_10(archivo):
+	assert rr.leer("compra.json", json.dumps(archivo).encode()) == (None, DISTINTAS)
+
+
+@pytest.mark.parametrize(
+	"firma",
+	[
+		None,
+		"",
+		5,
+		{"firma": "a.b.c"},
+		"firma",
+		jws(b"{}"),
+		jws(b"[1]"),
+		jws(b"texto"),
+		jws(b"\xff\xfe"),
+		jws(b"[" * 200_000),
+		jws(json.dumps(dte()).encode()).rpartition(".")[0],
+		jws(json.dumps(dte()).encode()).rpartition(".")[0] + ".",
+		"." + jws(json.dumps(dte()).encode()).partition(".")[2],
+	],
+)
+def test_dte_rec_11(firma):
+	for documento in (dte(), invalidacion()):
+		archivo = json.dumps(con_firma(documento, firmaElectronica=firma)).encode()
+		assert rr.leer("compra.json", archivo) == (None, SIN_FIRMA)
+	assert rr.leer("compra.json", json.dumps(dte()).encode()) == (None, SIN_FIRMA)
+
+
+def test_lo_que_no_es_un_dte_lo_dice_aunque_no_traiga_firma():
+	assert rr.leer("compra.json", b"{}") == (None, FALTA.format("le falta el código de generación"))
+
+
+def test_lo_escrito_de_otra_forma_es_lo_mismo():
+	"""El orden, los ceros de más y lo que el sistema del proveedor agrega fuera de la firma no cambian los datos."""
+	documento = con_firma(dte(resumen={"totalPagar": 22.6}), estado="PROCESADO", observaciones=[])
+	contenido = json.dumps(dict(reversed(documento.items()))).replace("22.6", "22.60").encode()
+	leido, error = rr.leer("compra.json", contenido)
+	assert (error, leido.total, leido.sello) == (None, Decimal("22.60"), SELLO)
+
+
+def test_los_datos_salen_de_la_copia_firmada():
+	"""Un campo que la firma no cubre no cuenta como dato del DTE."""
+	archivo = con_firma(dte(ident={"tipoDte": "01"}, resumen={"totalPagar": 5}, receptor=None))
+	firmado = sin(sin(archivo, "firmaElectronica"), "resumen")
+	archivo["firmaElectronica"] = jws(json.dumps(sin(firmado, "selloRecibido")).encode())
+	leido, error = rr.leer("compra.json", json.dumps(archivo).encode())
+	assert (error, leido.total) == (None, 0)
 
 
 @pytest.mark.parametrize(
