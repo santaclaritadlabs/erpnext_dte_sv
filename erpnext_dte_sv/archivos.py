@@ -233,6 +233,14 @@ def entregar(nombre, archivo, como="imprimir"):
 def descargar(nombre, archivo):
 	"""Descarga de un archivo para quien puede leer su DTE o su constancia, con la revisión del hash. Queda en la
 	bitácora con quién la hizo. Hace commit."""
+	contenido = para_descargar(nombre, archivo)
+	frappe.local.response.filename = archivo
+	frappe.local.response.filecontent = contenido
+	frappe.local.response.type = "download"
+
+
+def para_descargar(nombre, archivo):
+	"""El contenido, con las revisiones y la anotación de una descarga. Hace commit."""
 	frappe.has_permission(doctype_de(nombre), "read", nombre, throw=True)
 	contenido = entregar(nombre, archivo, "descargar")
 	bitacora.anotar(
@@ -240,9 +248,7 @@ def descargar(nombre, archivo):
 		detalle={"archivo": archivo, "accion": "descargar"},
 	)
 	frappe.db.commit()
-	frappe.local.response.filename = archivo
-	frappe.local.response.filecontent = contenido
-	frappe.local.response.type = "download"
+	return contenido
 
 
 # --- Archivos del DTE inalterables (RNF-041, RNF-053) ---

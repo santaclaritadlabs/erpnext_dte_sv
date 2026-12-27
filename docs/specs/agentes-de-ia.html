@@ -275,7 +275,7 @@ main.ancho code{overflow-wrap:anywhere}
 <p>La guía orienta, no protege: un agente puede no seguirla. La protección es el rol.</p>
 
 <h2 id="json">Leer el JSON de un DTE</h2>
-<p>Por el MCP, la descarga de un archivo devuelve solo su nombre y su tamaño. Se agrega un método que devuelve el contenido del JSON conservado, para quien puede leer el DTE. Hace la misma revisión del hash que la descarga (ESP-007) y no genera nada de nuevo.</p>
+<p>Por el MCP, la descarga de un archivo devuelve solo su nombre y su tamaño. El método <code>entrega.leer_json</code> devuelve el contenido del JSON conservado, para quien puede leer el DTE. Hace la misma revisión del hash que la descarga (ESP-007) y no genera nada de nuevo.</p>
 
 <h2 id="bitacora">Bitácora</h2>
 <p>Lo que hace el agente queda con su usuario, como lo de cualquier persona. Además, asignar o quitar el rol «Agente DTE» se anota, igual que Administrador DTE y System Manager. Así se puede saber después si un usuario era un agente en una fecha.</p>
