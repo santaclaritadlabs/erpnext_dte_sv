@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "registro",
+  "campo",
+  "anterior",
+  "nuevo"
+ ],
+ "fields": [
+  {
+   "fieldname": "registro",
+   "fieldtype": "Small Text",
+   "label": "Registro",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "campo",
+   "fieldtype": "Data",
+   "label": "Campo",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "anterior",
+   "fieldtype": "Small Text",
+   "label": "Antes",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "nuevo",
+   "fieldtype": "Small Text",
+   "label": "Nuevo",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DTE SV",
+ "name": "Cambio Propuesto DTE",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1
+}

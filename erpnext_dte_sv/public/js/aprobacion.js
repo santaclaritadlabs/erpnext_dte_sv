@@ -13,7 +13,7 @@ erpnext_dte_sv.resolver_solicitud = function (frm, s) {
 		"Corregir la nota de remisión": () => erpnext_dte_sv.cuadro_corregir_nre(frm, frm.doc.name, { datos, enviar: aprobar }),
 	};
 	frm.page.set_primary_action(__("Aprobar"), cuadros[s.que] || (() =>
-		frappe.confirm(__("¿Aprobar este documento?"), () => aprobar().then(listo))));
+		frappe.confirm(s.que === "Guardar los cambios" ? __("¿Guardar estos cambios?") : __("¿Aprobar este documento?"), () => aprobar().then(listo))));
 	frm.add_custom_button(__("Rechazar"), () =>
 		frappe.prompt({ fieldname: "motivo", fieldtype: "Small Text", label: __("Motivo"), reqd: 1 },
 			(v) => frappe.xcall(`${APROBACION}.rechazar`, { nombre: s.name, motivo: v.motivo }).then(listo),

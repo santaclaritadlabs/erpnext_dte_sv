@@ -1,6 +1,6 @@
 {
  "actions": [],
- "creation": "2026-12-27 21:00:00.000000",
+ "creation": "2026-12-27 22:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -14,7 +14,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Qué",
-   "options": "Todo lo demás\nFactura\nComprobante de crédito fiscal\nNota de remisión\nNota de crédito\nNota de débito\nComprobante de retención\nComprobante de liquidación\nFactura de exportación\nFactura de sujeto excluido\nComprobante de donación\nEvento de Retorno\nInvalidaciones\nFacturas de compra\nPagos y asientos\nCuentas bancarias\nInventario",
+   "options": "Todo lo demás\nFactura\nComprobante de crédito fiscal\nNota de remisión\nNota de crédito\nNota de débito\nComprobante de retención\nComprobante de liquidación\nFactura de exportación\nFactura de sujeto excluido\nComprobante de donación\nEvento de Retorno\nInvalidaciones\nFacturas de compra\nPagos y asientos\nCuentas bancarias\nPrecios y descuentos\nDatos de clientes, proveedores y artículos\nInventario",
    "reqd": 1
   },
   {
@@ -36,7 +36,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-27 21:00:00.000000",
+ "modified": "2026-12-27 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Quien Aprueba DTE",

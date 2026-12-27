@@ -1,6 +1,8 @@
 """Qué se pide aprobar de lo que hace un agente, a quién y con qué textos (ESP-018)."""
 
-from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, MOVIMIENTO
+from math import inf
+
+from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, DIRECCIONES, FICHAS, MOVIMIENTO, PRECIOS
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, ORIGENES, TIPOS_SOPORTADOS
 
 SOLICITUD = "Solicitud de Aprobacion DTE"
@@ -10,8 +12,9 @@ INVALIDAR = "Invalidar"
 CORREGIR_INVALIDACION = "Corregir la invalidación"
 CORREGIR_NOTA = "Corregir la nota de remisión"
 ACTIVAR = "Activar la cuenta bancaria"
+GUARDAR = "Guardar los cambios"
 SOBRE_UN_DTE = (INVALIDAR, CORREGIR_INVALIDACION, CORREGIR_NOTA)
-QUE = (VALIDAR, *SOBRE_UN_DTE, ACTIVAR)
+QUE = (VALIDAR, *SOBRE_UN_DTE, ACTIVAR, GUARDAR)
 
 ESPERA, APROBADA, RECHAZADA, ANULADA = "Pendiente", "Aprobada", "Rechazada", "Anulada"
 
@@ -21,6 +24,8 @@ INVALIDACIONES = "Invalidaciones"
 COMPRAS = "Facturas de compra"
 PAGOS = "Pagos y asientos"
 CUENTAS = "Cuentas bancarias"
+DE_PRECIOS = "Precios y descuentos"
+DE_FICHAS = "Datos de clientes, proveedores y artículos"
 INVENTARIO = "Inventario"
 DE_UN_DTE = {
 	tipo: NOMBRES[tipo].removesuffix(" electrónica").removesuffix(" electrónico")
@@ -35,15 +40,33 @@ POR_DOCTYPE = {
 	CUENTA_BANCARIA: CUENTAS,
 	"Stock Reconciliation": INVENTARIO,
 	MOVIMIENTO: INVENTARIO,
+	**dict.fromkeys(sorted(PRECIOS), DE_PRECIOS),
+	**dict.fromkeys(sorted(FICHAS), DE_FICHAS),
 }
-FILAS = (TODO, *DE_UN_DTE.values(), INVALIDACIONES, COMPRAS, PAGOS, CUENTAS, INVENTARIO)
-SIN_EMPRESA = (CUENTAS,)  # los aprueba quien figure en cualquiera de los emisores del sitio
+FILAS = (
+	TODO,
+	*DE_UN_DTE.values(),
+	INVALIDACIONES,
+	COMPRAS,
+	PAGOS,
+	CUENTAS,
+	DE_PRECIOS,
+	DE_FICHAS,
+	INVENTARIO,
+)
+SIN_EMPRESA = (
+	CUENTAS,
+	DE_PRECIOS,
+	DE_FICHAS,
+)  # los aprueba quien figure en cualquiera de los emisores del sitio
 PERSONA, ROL = "User", "Role"
 
 SIN_APROBADOR = "[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor DTE, «Quién aprueba»."
 CAMBIO = "[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo."
 SIN_MOTIVO = "Escribe el motivo del rechazo."
 NO_HACE_FALTA = "Esto no necesita aprobación."
+SIN_CAMBIOS = "No hay ningún cambio que proponer."
+MEZCLA = "Pide en una solicitud los precios y en otra los datos de clientes, proveedores y artículos."
 UNA_POR_UNA = "En Producción se aprueba una por una."
 
 
@@ -54,6 +77,14 @@ def msg_otro_aprueba(personas):
 
 def msg_no_puede_aprobar(quien, que):
 	return f"[DTE-APROBAR-05] {quien} no puede aprobar «{que}»: es un agente, está desactivado o le falta el permiso en ERPNext."
+
+
+def msg_sin_revisar(registro):
+	return f"[DTE-APROBAR-04] {registro} lo creó un agente y nadie lo ha revisado. Ábrelo y márcalo como revisado."
+
+
+def msg_no_se_propone(que):
+	return f"«{que}» no se propone: lo cambia una persona."
 
 
 def msg_ya_resuelta(estado):
@@ -85,8 +116,29 @@ def permisos(clase_):
 		return [(doctype, "submit") for doctype, _, tipo in ORIGENES if tipo == de_un_dte[clase_]]
 	if clase_ == INVALIDACIONES:
 		return [(doctype, "cancel") for doctype in dict.fromkeys(doctype for doctype, *_ in ORIGENES)]
-	permiso = "write" if clase_ == CUENTAS else "submit"
-	return [(doctype, permiso) for doctype, suya in POR_DOCTYPE.items() if suya == clase_]
+	permiso = "write" if clase_ in SIN_EMPRESA else "submit"
+	return [
+		(doctype, permiso)
+		for doctype, suya in POR_DOCTYPE.items()
+		if suya == clase_ and doctype not in DIRECCIONES
+	]
+
+
+def clase_de_los_cambios(doctypes):
+	"""(la fila que les toca, None), o (None, por qué no se pueden pedir juntos)."""
+	if ajenos := [d for d in doctypes if d not in PRECIOS | FICHAS]:
+		return None, msg_no_se_propone(ajenos[0])
+	clases = {POR_DOCTYPE[d] for d in doctypes}
+	if len(clases) != 1:
+		return None, MEZCLA if clases else SIN_CAMBIOS
+	return clases.pop(), None
+
+
+def variacion(anterior, nuevo):
+	"""Cuánto cambia un número respecto al anterior. Lo que no se puede medir va primero: un texto, o un precio que no había."""
+	if not anterior or not all(isinstance(v, int | float) for v in (anterior, nuevo)):
+		return inf
+	return abs(nuevo - anterior) / abs(anterior)
 
 
 def asunto(que, nombre, contraparte, total):

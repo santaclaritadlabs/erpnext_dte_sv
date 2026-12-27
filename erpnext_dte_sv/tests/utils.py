@@ -9,7 +9,7 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import archivos, bitacora, conservacion, contingencia, emision, registro
+from erpnext_dte_sv import aprobacion, archivos, bitacora, conservacion, contingencia, emision, registro
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
@@ -225,6 +225,7 @@ def limpiar():
 	así que los datos de una prueba pueden quedar confirmados; cada clase empieza limpia."""
 	for dt in (
 		"Solicitud de Aprobacion DTE",
+		"Cambio Propuesto DTE",
 		"Quien Aprueba DTE",
 		"Responsable de Invalidacion DTE",
 		"Usuario Punto de Venta DTE",
@@ -1227,3 +1228,47 @@ class ComoAgente:
 	def borrador(self, doc):
 		with como(AGENTE):
 			return doc.insert()
+
+
+VENTAS, CONTADOR, GERENTE = "ventas.dte@example.com", "contador.dte@example.com", "gerente.dte@example.com"
+
+
+class PruebaAprobacion(ComoAgente):
+	def setUp(self):
+		super().setUp()
+		usuario_con_roles(VENTAS, "Accounts User", "Sales User")
+		usuario_con_roles(GERENTE, "Accounts User", "Accounts Manager", "Stock User", "Stock Manager")
+		usuario_con_roles(CONTADOR, "Accounts Manager", "Administrador DTE", "Stock Manager")
+		self.aprueban(
+			(aprobacion.reglas.TODO, GERENTE),
+			("Factura", VENTAS),
+			(aprobacion.reglas.INVALIDACIONES, CONTADOR),
+		)
+
+	def aprueban(self, *filas):
+		em = frappe.get_doc("Emisor DTE", EMPRESA)
+		em.set(
+			"quien_aprueba",
+			[{"que": f[0], "quien": f[1], "tipo_de_quien": f[2] if len(f) > 2 else "User"} for f in filas],
+		)
+		em.save()
+		frappe.db.commit()
+
+	def pedir(self, doc, **kw):
+		with como(AGENTE):
+			salida = aprobacion.pedir(doc.doctype, doc.name, **kw)
+		frappe.db.commit()
+		return frappe.get_doc(aprobacion.SOLICITUD, salida["solicitud"])
+
+	def pedida(self, **kw):
+		si = self.borrador(factura(**kw))
+		return si, self.pedir(si)
+
+	def como_falla(self, usuario, texto, funcion, *args, **kw):
+		"""La petición de esa persona termina con ese mensaje y se deshace, como en la web."""
+		with como(usuario):
+			self.assertError(texto, funcion, *args, **kw)
+			frappe.db.rollback()
+
+	def estado(self, s):
+		return frappe.db.get_value(aprobacion.SOLICITUD, s.name, "estado")

@@ -392,7 +392,8 @@ def test_las_listas_de_las_aprobaciones_son_las_de_la_regla():
 
 # Los métodos que un usuario con el rol «Agente DTE» puede usar: leen, o escriben algo que él puede hacer solo.
 METODOS_DE_UN_AGENTE = {
-	"aprobacion": {"del_documento", "hay_en_pruebas"},
+	"aprobacion": {"del_documento", "puede_resolver", "hay_en_pruebas"},
+	"registros": {"articulos_de_la_caja"},
 	"notas": {"de_la_factura", "nota_de_debito"},
 	"entrega": {"del_documento", "acciones_del_dte", "reenviar", "ajustes_cambiaron"},
 	"liquidacion": {"ofrece_el_mes_anterior"},

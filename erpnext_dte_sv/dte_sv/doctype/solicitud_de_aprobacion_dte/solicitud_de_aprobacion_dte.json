@@ -17,6 +17,8 @@
   "ambiente",
   "tipo_dte",
   "clase",
+  "seccion_cambios",
+  "cambios",
   "seccion_quien",
   "pedida_por",
   "pedida_el",
@@ -43,7 +45,7 @@
    "fieldtype": "Select",
    "label": "Qué se pide",
    "read_only": 1,
-   "options": "Validar\nInvalidar\nCorregir la invalidación\nCorregir la nota de remisión\nActivar la cuenta bancaria",
+   "options": "Validar\nInvalidar\nCorregir la invalidación\nCorregir la nota de remisión\nActivar la cuenta bancaria\nGuardar los cambios",
    "in_standard_filter": 1
   },
   {
@@ -51,7 +53,8 @@
    "fieldtype": "Link",
    "label": "Tipo de documento",
    "read_only": 1,
-   "options": "DocType"
+   "options": "DocType",
+   "depends_on": "documento_tipo"
   },
   {
    "fieldname": "documento",
@@ -59,7 +62,8 @@
    "label": "Documento",
    "read_only": 1,
    "options": "documento_tipo",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "depends_on": "documento"
   },
   {
    "fieldname": "empresa",
@@ -126,6 +130,18 @@
    "read_only": 1
   },
   {
+   "fieldname": "seccion_cambios",
+   "fieldtype": "Section Break",
+   "label": "Cambios",
+   "depends_on": "eval:doc.cambios?.length"
+  },
+  {
+   "fieldname": "cambios",
+   "fieldtype": "Table",
+   "options": "Cambio Propuesto DTE",
+   "read_only": 1
+  },
+  {
    "fieldname": "seccion_quien",
    "fieldtype": "Section Break"
   },
@@ -180,7 +196,7 @@
    "fieldname": "seccion_datos",
    "fieldtype": "Section Break",
    "label": "Datos de la invalidación",
-   "depends_on": "eval:doc.solicitud && doc.solicitud !== 'null'"
+   "depends_on": "eval:doc.solicitud && doc.solicitud !== 'null' && !doc.cambios?.length"
   },
   {
    "fieldname": "solicitud",
@@ -202,7 +218,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-27 21:00:00.000000",
+ "modified": "2026-12-27 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Solicitud de Aprobacion DTE",

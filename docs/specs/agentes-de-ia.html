@@ -112,9 +112,11 @@ main.ancho code{overflow-wrap:anywhere}
 <p>Un precio o un dato fiscal no tiene borrador en ERPNext: al guardarlo, ya vale. Por eso el agente no lo escribe. Manda la lista de cambios en una solicitud, y al aprobarla se guardan con el usuario del aprobador. Mientras espera, vale lo anterior.</p>
 <ul>
 <li><strong>Precios y descuentos:</strong> Item Price, Price List, Pricing Rule, Promotional Scheme y Coupon Code.</li>
-<li><strong>Datos de clientes, proveedores y artículos</strong> que ya existen: identificación, nombre, actividad, tipo de persona, gran contribuyente, dirección, correo, lista de precios, categoría y plantilla de impuestos, cuentas, tipo de ítem, unidad y mandante. También agregarles una dirección o un contacto. Los demás campos, por ejemplo una nota, el agente los cambia solo.</li>
+<li><strong>Datos de clientes, proveedores y artículos</strong> que ya existen: identificación, nombre, actividad, tipo de persona, gran contribuyente, dirección, correo, lista de precios, categoría y plantilla de impuestos, cuentas, tipo de ítem, unidad y mandante. También agregarles una dirección o un contacto. En un cliente, proveedor o artículo revisado, el agente cambia solo los campos que no llegan a un DTE, a un precio ni a una cuenta: los detalles, el sitio web, el idioma y la imagen, y en un artículo también las existencias mínimas, el reabastecimiento y el plazo de entrega. Cualquier otro campo necesita aprobación.</li>
 <li><strong>Una solicitud por pedido.</strong> Si le piden subir 5 % a 40 artículos, llega una sola, con el valor anterior y el nuevo de cada uno y los cambios más grandes primero. Se aprueba o se rechaza completa.</li>
 <li><strong>Si un valor anterior ya no es el mismo</strong> al aprobar, la solicitud se anula.</li>
+<li>Una solicitud lleva solo precios o solo datos de clientes, proveedores y artículos, porque cada grupo tiene su aprobador.</li>
+<li>El agente consulta los precios de una lista con <code>propuestas.precios</code>, si puede leer esa lista: los roles de ERPNext que venden o compran no leen Item Price.</li>
 <li>Las plantillas de impuestos, las cuentas contables, las formas de pago, los perfiles de caja y las categorías de retención no se proponen: los cambia una persona.</li>
 </ul>
 <p>El precio que el agente escribe en su propia cotización, pedido o factura no es un cambio de lista. Lo ve quien aprueba o quien factura.</p>
@@ -122,7 +124,7 @@ main.ancho code{overflow-wrap:anywhere}
 <h3 id="nuevos">Registros nuevos</h3>
 <p>El agente crea clientes, proveedores y artículos, con su dirección y su contacto. Para los proveedores y los artículos usa un método del conector, que aplica estas reglas, porque los roles de ERPNext que los crean también cambian precios. Todo cliente, proveedor o artículo que nazca en la sesión de un agente queda marcado «Sin revisar», aunque lo cree ERPNext, por ejemplo desde un Lead, y el agente los usa enseguida en sus documentos.</p>
 <ul>
-<li>La marca se quita cuando un aprobador aprueba un documento que los usa, o cuando una persona con permiso de cambiarlos presiona <strong>Marcar como revisado</strong> en su ficha.</li>
+<li>La marca se quita cuando un aprobador aprueba la solicitud de una factura, o de otro documento que da un DTE, que los usa, o cuando una persona con permiso de cambiarlos presiona <strong>Marcar como revisado</strong> en su ficha.</li>
 <li>Mientras esté marcado, la caja no lo ofrece y una persona no valida una factura con él (DTE-APROBAR-04). El agente lo puede cambiar.</li>
 <li>Ya revisado, sus datos fiscales siguen la regla de los <a href="#cambios">cambios propuestos</a>.</li>
 </ul>
@@ -189,7 +191,7 @@ main.ancho code{overflow-wrap:anywhere}
 <li>El agente deja el documento en borrador y pide la aprobación. Para invalidar, corregir una invalidación o corregir una nota de remisión, manda los mismos datos del cuadro que usa una persona, por ejemplo en «Invalidar DTE»: motivo, descripción, quién la solicita y el reemplazo.</li>
 <li>El conector hace las revisiones de guardar y las que hace antes de validar (<code>emision_validar.antes_de_validar</code>, que arma el contenido con una identificación de muestra), sin validar el documento. En una invalidación usa el ensayo de ESP-009. Si algo falta, el agente recibe el error y no se molesta a nadie.</li>
 <li>El aprobador recibe un aviso en ERPNext y un correo. Asunto de ejemplo: «Aprobar Comprobante de Crédito Fiscal · Comercial Ejemplo · $113.00». El correo trae un solo enlace, «Revisar documento».</li>
-<li>El enlace abre el documento en ERPNext, después de iniciar sesión. El aprobador ve los botones <strong>Aprobar</strong> y <strong>Rechazar</strong>. En una invalidación, «Aprobar» abre primero el cuadro con los datos del agente.</li>
+<li>El enlace abre el documento en ERPNext, después de iniciar sesión, o la solicitud si trae cambios propuestos. El aprobador ve los botones <strong>Aprobar</strong> y <strong>Rechazar</strong>. En una invalidación, «Aprobar» abre primero el cuadro con los datos del agente.</li>
 <li>Al aprobar, el documento se valida con el usuario del aprobador y, si lleva DTE, se transmite. La bitácora guarda quién lo pidió y quién lo aprobó.</li>
 <li>Al rechazar, la persona escribe el motivo. El agente lo lee, corrige y lo pide otra vez.</li>
 </ol>
@@ -211,8 +213,8 @@ main.ancho code{overflow-wrap:anywhere}
 <tr><td class="c">Qué se pide</td><td>Validar, invalidar, corregir una invalidación, corregir una nota de remisión, activar una cuenta bancaria o guardar cambios propuestos</td></tr>
 <tr><td class="c">Tipo de DTE, cliente o proveedor, total</td><td>Para reconocerla en la lista y en el correo</td></tr>
 <tr><td class="c">Datos de la invalidación</td><td>Los del cuadro de ESP-009</td></tr>
-<tr><td class="c">Cambios propuestos</td><td>Una fila por cambio: tipo, registro, campo, valor anterior y valor nuevo</td></tr>
-<tr><td class="c">Huella de lo que se vio</td><td>Con DTE: el hash del contenido que se va a emitir, sin fecha ni número, y la fecha del último cambio del documento. Sin DTE: la fecha del último cambio del documento. En una invalidación: el estado del DTE y los datos del cuadro. Si es otra al aprobar, no se aprueba.</td></tr>
+<tr><td class="c">Cambios propuestos</td><td>Una fila por cambio: registro, campo, valor anterior y valor nuevo</td></tr>
+<tr><td class="c">Huella de lo que se vio</td><td>Con DTE: el hash del contenido que se va a emitir, sin fecha ni número, y la fecha del último cambio del documento. Sin DTE: la fecha del último cambio del documento. En una invalidación: el estado del DTE y los datos del cuadro. En unos cambios propuestos: los valores anteriores y los nuevos. Si el documento usa un registro sin revisar, también la fecha del último cambio de ese registro. Si es otra al aprobar, no se aprueba.</td></tr>
 <tr><td class="c">Estado</td><td>Pendiente, Aprobada, Rechazada o Anulada</td></tr>
 <tr><td class="c">Quién la pidió, quién la resolvió, cuándo y motivo del rechazo</td><td>Solo lectura</td></tr>
 </tbody>
@@ -302,6 +304,7 @@ main.ancho code{overflow-wrap:anywhere}
 <li>La lista de lo permitido se aplica a lo que el agente guarda con sus permisos. Lo que ERPNext escribe como consecuencia, sin mirar permisos, sigue pasando: por ejemplo los movimientos de contabilidad de una entrada de inventario. Los documentos con aprobación, los tipos de los cambios propuestos (precios, clientes, proveedores, artículos, direcciones y contactos), la configuración y los usuarios se revisan siempre, aunque ERPNext los guarde sin mirar permisos.</li>
 <li>La conciliación de un pago se detiene porque cambia el Payment Entry o el Journal Entry ya validado; la desconciliación, porque guarda un Unreconcile Payment.</li>
 <li><code>aprobacion.py</code>, flujo: pedir, aprobar, rechazar y anular. Al aprobar llama a la validación de ERPNext, a <code>invalidacion.invalidar</code> o al guardado normal de cada registro propuesto, con los permisos del aprobador y sin repetir sus reglas.</li>
+<li><code>propuestas.py</code> lee, muestra y guarda los cambios propuestos. <code>registros.py</code> crea los proveedores y artículos del agente, quita la marca «Sin revisar» y filtra los artículos de la caja. <code>aprobadores.py</code> lee la tabla «Quién aprueba».</li>
 <li>Los correos del agente se revisan al crear el registro Email Queue, por donde pasa todo correo que sale de ERPNext. Los avisos a usuarios del escritorio siguen saliendo.</li>
 <li>Los botones los decide el servidor, en <code>entrega._acciones</code> y en las acciones de la constancia, con la misma regla.</li>
 <li>Una prueba de guarda falla si un método del conector que escribe o confirma la transacción no está en la tabla de métodos, sea por GET o por POST. Otra falla si un tipo que da un DTE no está en la lista de lo permitido con aprobación.</li>

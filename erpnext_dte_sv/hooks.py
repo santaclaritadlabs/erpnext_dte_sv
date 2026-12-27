@@ -54,10 +54,11 @@ doctype_js = {
 	"Emisor DTE": "public/js/dte_acciones.js",
 	"Contingencia DTE": "public/js/dte_acciones.js",
 	"Address": "public/js/direccion.js",
-	"Customer": ["public/js/persona.js", "public/js/cliente.js"],
-	"Supplier": ["public/js/persona.js", "public/js/proveedor.js"],
+	"Customer": ["public/js/persona.js", "public/js/cliente.js", "public/js/sin_revisar.js"],
+	"Supplier": ["public/js/persona.js", "public/js/proveedor.js", "public/js/sin_revisar.js"],
 	"Account": "public/js/cuenta.js",
-	"Item": "public/js/articulo.js",
+	"Item": ["public/js/articulo.js", "public/js/sin_revisar.js"],
+	aprobacion.SOLICITUD: "public/js/aprobacion.js",
 	"Payment Entry": [
 		"public/js/marcar.js",
 		"public/js/constancia_renta.js",
@@ -119,10 +120,12 @@ doc_events = {
 	"Customer": {
 		"validate": "erpnext_dte_sv.personas.validar_cliente",
 		"on_update": "erpnext_dte_sv.personas.al_guardar_cliente",
+		"onload": "erpnext_dte_sv.registros.al_abrir",
 	},
 	"Supplier": {
 		"validate": "erpnext_dte_sv.personas.validar_proveedor",
 		"on_update": "erpnext_dte_sv.personas.al_guardar_proveedor",
+		"onload": "erpnext_dte_sv.registros.al_abrir",
 	},
 	"Holiday List": {"on_update": "erpnext_dte_sv.asuetos.lista_guardada"},
 	"Address": {
@@ -130,7 +133,10 @@ doc_events = {
 		"on_update": "erpnext_dte_sv.personas.al_guardar_direccion",
 	},
 	"Tax Withholding Category": {"before_validate": "erpnext_dte_sv.renta_configuracion.reponer_categoria"},
-	"Item": {"validate": "erpnext_dte_sv.eventos.validar_item"},
+	"Item": {
+		"validate": "erpnext_dte_sv.eventos.validar_item",
+		"onload": "erpnext_dte_sv.registros.al_abrir",
+	},
 	"Item Tax Template": {"validate": "erpnext_dte_sv.eventos.validar_plantilla_de_impuestos"},
 	"POS Profile": {"validate": "erpnext_dte_sv.eventos.validar_perfil_de_caja"},
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
@@ -212,6 +218,8 @@ override_whitelisted_methods = {
 	"frappe.core.doctype.sms_settings.sms_settings.send_sms": "erpnext_dte_sv.agentes.send_sms",
 	# La lista de ventas de un cierre de caja, sin las que ya tienen su reemplazo en el mismo turno.
 	"erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry.get_invoices": "erpnext_dte_sv.caja.facturas_del_turno",
+	# Los artículos de la caja, sin los que creó un agente y nadie ha revisado.
+	"erpnext.selling.page.point_of_sale.point_of_sale.get_items": "erpnext_dte_sv.registros.articulos_de_la_caja",
 }
 
 # La leyenda «Documento interno» en toda impresión de ERPNext de una factura sujeta a DTE.

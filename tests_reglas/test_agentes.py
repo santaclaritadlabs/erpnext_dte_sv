@@ -19,8 +19,10 @@ def error(evento, doctype, **d):
 			"publico",
 			"cuenta_activa",
 			"campos_directos",
+			"revisada",
 		)
 	)
+	base["cambios"] = ()
 	return agentes.error(evento, {**base, "doctype": doctype, **d})
 
 
@@ -102,6 +104,25 @@ def test_automaticos():
 @pytest.mark.parametrize("doctype", ["DTE", "Item Price", "Pricing Rule", "Coupon Code"])
 def test_lo_que_se_transmite_y_los_precios_piden_aprobacion_siempre(doctype):
 	assert error(GUARDAR, doctype, sin_permisos=True) == agentes.PIDE_APROBACION
+
+
+@pytest.mark.parametrize("doctype", sorted(agentes.FICHAS))
+def test_una_ficha_sin_revisar_la_cambia_y_una_revisada_no(doctype):
+	assert error(GUARDAR, doctype, cambios=["tax_id"], sin_permisos=True) is None
+	assert error(BORRAR, doctype) is None
+	assert error(GUARDAR, doctype, revisada=True) is None
+	assert error(GUARDAR, doctype, revisada=True, cambios=["tax_id"], sin_permisos=True) == (
+		agentes.PIDE_APROBACION
+	)
+	assert error(BORRAR, doctype, revisada=True) == agentes.NO_PUEDE
+
+
+def test_los_campos_que_no_llegan_a_un_dte_los_cambia_solo():
+	assert error(GUARDAR, "Customer", revisada=True, cambios=["website", "customer_details"]) is None
+	assert error(GUARDAR, "Customer", revisada=True, cambios=["website", "tax_id"]) == agentes.PIDE_APROBACION
+	assert error(GUARDAR, "Item", revisada=True, cambios=["description"]) == agentes.PIDE_APROBACION
+	for campos in agentes.LIBRES.values():
+		assert not [c for c in campos if c.startswith("dte_")]
 
 
 def test_solo_guarda():

@@ -1,3 +1,5 @@
+from math import inf
+
 import pytest
 
 from erpnext_dte_sv.reglas import agentes, documento
@@ -16,6 +18,8 @@ from erpnext_dte_sv.reglas import aprobacion as r
 		(r.VALIDAR, "Stock Entry", None, r.INVENTARIO),
 		(r.VALIDAR, "Stock Entry", "04", "Nota de remisión"),
 		(r.ACTIVAR, "Bank Account", None, r.CUENTAS),
+		(r.GUARDAR, "Item Price", None, r.DE_PRECIOS),
+		(r.GUARDAR, "Contact", None, r.DE_FICHAS),
 		(r.INVALIDAR, "DTE", "01", r.INVALIDACIONES),
 		(r.CORREGIR_NOTA, "DTE", "04", r.INVALIDACIONES),
 	],
@@ -44,6 +48,8 @@ def test_el_permiso_que_pide_cada_fila():
 	assert r.permisos("Nota de remisión") == [("Delivery Note", "submit"), ("Stock Entry", "submit")]
 	assert r.permisos(r.CUENTAS) == [("Bank Account", "write")]
 	assert r.permisos(r.COMPRAS) == [("Purchase Invoice", "submit")]
+	assert ("Item Price", "write") in r.permisos(r.DE_PRECIOS)
+	assert r.permisos(r.DE_FICHAS) == [("Customer", "write"), ("Item", "write"), ("Supplier", "write")]
 	assert ("Sales Invoice", "cancel") in r.permisos(r.INVALIDACIONES)
 	assert all(r.permisos(fila) for fila in r.FILAS if fila != r.TODO)
 
@@ -75,7 +81,28 @@ def test_los_textos():
 	assert r.msg_no_puede_aprobar("ana@example.com", "Factura") == (
 		"[DTE-APROBAR-05] ana@example.com no puede aprobar «Factura»: es un agente, está desactivado o le falta el permiso en ERPNext."
 	)
+	assert r.msg_sin_revisar("Comercial Ejemplo") == (
+		"[DTE-APROBAR-04] Comercial Ejemplo lo creó un agente y nadie lo ha revisado. Ábrelo y márcalo como revisado."
+	)
+	assert r.msg_no_se_propone("Cuenta") == "«Cuenta» no se propone: lo cambia una persona."
 	assert r.msg_ya_resuelta(r.ANULADA) == "Esta solicitud ya está anulada."
+
+
+def test_una_solicitud_de_cambios_es_de_una_sola_clase():
+	assert r.clase_de_los_cambios(["Item Price", "Pricing Rule"]) == (r.DE_PRECIOS, None)
+	assert r.clase_de_los_cambios(["Customer", "Address"]) == (r.DE_FICHAS, None)
+	assert r.clase_de_los_cambios(["Customer", "Item Price"]) == (None, r.MEZCLA)
+	assert r.clase_de_los_cambios([]) == (None, r.SIN_CAMBIOS)
+	for ajeno in ("Bank Account", "User", "Sales Invoice"):
+		assert r.clase_de_los_cambios(["Customer", ajeno]) == (None, r.msg_no_se_propone(ajeno))
+
+
+def test_cuanto_cambia_un_precio():
+	assert r.variacion(100, 105) == r.variacion(-100, -95) == 0.05
+	assert r.variacion(100.0, 0) == 1
+	assert r.variacion(10, 30) == 2
+	for anterior, nuevo in ((0, 5), (None, 5), ("a", "b"), (5, "b")):
+		assert r.variacion(anterior, nuevo) == inf
 
 
 def test_que_necesita_aprobacion():
