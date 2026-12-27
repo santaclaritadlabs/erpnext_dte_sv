@@ -8,6 +8,7 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	agentes,
 	archivos,
 	asuetos,
 	bitacora,
@@ -482,6 +483,7 @@ def _corregida_vencida(nombre, inv, dte):
 
 @frappe.whitelist(methods=["POST"])
 def emitir_ahora(nombre):
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	dte = frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "documento_tipo"], as_dict=True)
 	if dte.estado != PENDIENTE:
@@ -498,6 +500,7 @@ def emitir_ahora(nombre):
 def consultar_en_el_mh(nombre):
 	"""RF-019: una sola consulta por código de generación; nunca reenvía ni inicia una contingencia. Si el MH lo tiene,
 	guarda el sello o el rechazo; en Contingencia, con las reglas de la consulta previa y del resultado del lote. Hace commit."""
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	dte = frappe.db.get_value(DT, nombre, ["estado", "empresa"], as_dict=True)
 	if dte.estado not in (TRANSMITIENDO, CONTINGENCIA):

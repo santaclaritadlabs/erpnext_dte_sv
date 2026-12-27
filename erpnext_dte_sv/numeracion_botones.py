@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import frappe
 from frappe.utils import cint, now_datetime
 
-from erpnext_dte_sv import archivos, bitacora, conservacion, datos
+from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos
 from erpnext_dte_sv.numeracion import CORRELATIVO
 from erpnext_dte_sv.registro import (
 	DT,
@@ -107,6 +107,7 @@ def comparar(nombre):
 def reanudar(nombre, ultimo):
 	"""La serie sigue después de ese número y salen los DTE que esperaban. Un DTE que en ERPNext seguía sin emitir toma el
 	documento firmado que ya se envió, en vez de firmarse otra vez con otro número. Hace commit."""
+	agentes.solo_personas()
 	en_la_copia, faltan = _comparar(_serie_detenida(nombre))
 	por_recuperar = [f for f in faltan if f.local]
 	for f in por_recuperar:

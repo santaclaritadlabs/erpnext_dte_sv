@@ -7,6 +7,7 @@ import frappe
 from frappe.utils import escape_html, formatdate, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	agentes,
 	archivos,
 	bitacora,
 	datos,
@@ -527,6 +528,8 @@ def _puede(c, permiso):
 
 
 def _acciones(c):
+	if agentes.es_agente():
+		return []
 	return reglas.acciones(c.estado, puede_firmar=_puede(c, "submit"), fallo=bool(c.error_de_entrega))
 
 
@@ -576,6 +579,7 @@ def _resumen(c):
 @frappe.whitelist(methods=["POST"])
 def generar(nombre):
 	"""Reintenta el PDF que no se pudo generar, sin esperar la revisión de cada 5 minutos."""
+	agentes.solo_personas()
 	c = _para(nombre, reglas.GENERAR)
 	_escribir(c.name, estado=reglas.POR_GENERAR, error_de_entrega=None)
 	_encolar(c.name)
@@ -584,6 +588,7 @@ def generar(nombre):
 @frappe.whitelist()
 def imprimir(nombre):
 	"""El PDF guardado. Abrirlo no dice que el proveedor lo recibió: eso lo marca una persona. Hace commit."""
+	agentes.solo_personas()
 	c = _para(nombre, reglas.IMPRIMIR)
 	archivo = c.archivo_vigente
 	contenido = archivos.entregar(c.name, archivo, "imprimir")
@@ -595,6 +600,7 @@ def imprimir(nombre):
 @frappe.whitelist(methods=["POST"])
 def marcar_entregada(nombre):
 	"""La que se le dio al proveedor en papel o por otro medio."""
+	agentes.solo_personas()
 	c = _para(nombre, reglas.ENTREGAR)
 	_escribir(c.name, estado=reglas.ENTREGADA, fecha_entrega=now_datetime(), error_de_entrega=None)
 	_anotar(c, "Entrega", {"medio": "marcada por una persona", "archivo": c.archivo_vigente})
@@ -602,6 +608,7 @@ def marcar_entregada(nombre):
 
 @frappe.whitelist(methods=["POST"])
 def reenviar(nombre, correo):
+	agentes.solo_personas()
 	c = _para(nombre, reglas.REENVIAR)
 	correo = (correo or "").strip()
 	if not documento.CORREO.match(correo):
@@ -613,6 +620,7 @@ def reenviar(nombre, correo):
 @frappe.whitelist(methods=["POST"])
 def adjuntar_firmada(nombre, archivo):
 	"""La constancia firmada a mano y escaneada: se guarda con su huella y se entrega. archivo: el file_url de lo que se subió."""
+	agentes.solo_personas()
 	c = _para(nombre, reglas.ADJUNTAR)
 	subido = frappe.db.get_value(
 		"File", {"file_url": archivo, "owner": frappe.session.user, "attached_to_name": ["is", "not set"]}

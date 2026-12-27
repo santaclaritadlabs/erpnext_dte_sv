@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
+	agentes,
 	archivos,
 	bitacora,
 	conexion,
@@ -43,6 +44,7 @@ def _solo_roles(nombre=None, empresa=None):
 @frappe.whitelist(methods=["POST"])
 def iniciar_contingencia(empresa, tipo, motivo=None, hasta=None):
 	"""Contingencia manual: la empresa sabe que no podrá transmitir aunque el conector no lo detecte."""
+	agentes.solo_personas()
 	_solo_roles()
 	frappe.has_permission(contingencia.EMISOR, "read", empresa, throw=True)
 	ambiente = frappe.db.get_value(contingencia.EMISOR, empresa, "ambiente")
@@ -58,6 +60,7 @@ def iniciar_contingencia(empresa, tipo, motivo=None, hasta=None):
 
 @frappe.whitelist(methods=["POST"])
 def terminar_contingencia(nombre):
+	agentes.solo_personas()
 	_solo_roles(nombre)
 	if frappe.db.get_value(contingencia.CT, nombre, ["como", "estado"]) != ("Manual", rc.ACTIVA):
 		frappe.throw("Solo se termina a mano una contingencia manual Activa.")
@@ -67,6 +70,7 @@ def terminar_contingencia(nombre):
 @frappe.whitelist(methods=["POST"])
 def cambiar_hasta(nombre, hasta=None):
 	"""Botón «Cambiar hasta» de una contingencia manual Activa. Hace commit."""
+	agentes.solo_personas()
 	_solo_roles(nombre)
 	c = frappe.db.get_value(contingencia.CT, nombre, ["como", "estado", "empresa", "hasta"], as_dict=True)
 	if (c.como, c.estado) != ("Manual", rc.ACTIVA):
@@ -112,6 +116,7 @@ def _adjuntar(url, nombre):
 @frappe.whitelist(methods=["POST"])
 def confirmar_informe(nombre, fecha, comprobante):
 	"""Botón que registra la presentación del informe técnico y reanuda la regularización. Hace commit."""
+	agentes.solo_personas()
 	_solo_roles(nombre)
 	c = frappe.db.get_value(contingencia.CT, nombre, ["estado", "empresa", "inicio"], as_dict=True)
 	if c.estado != rc.ESPERANDO_INFORME:
@@ -137,6 +142,7 @@ def confirmar_informe(nombre, fecha, comprobante):
 @frappe.whitelist(methods=["POST"])
 def enviar_evento_de_nuevo(evento):
 	"""El dato corregido entra en el evento, con el mismo código de generación (NCT 10, PMH-28). Hace commit."""
+	agentes.solo_personas()
 	ev = frappe.db.get_value(
 		DT,
 		evento,
@@ -194,6 +200,7 @@ def enviar_evento_de_nuevo(evento):
 @frappe.whitelist(methods=["POST"])
 def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
 	"""Botón que registra la prórroga concedida y reanuda la regularización. Hace commit."""
+	agentes.solo_personas()
 	_solo_roles(nombre)
 	c = frappe.db.get_value(contingencia.CT, nombre, ["estado", "empresa"], as_dict=True)
 	if c.estado != rc.DETENIDA:
@@ -244,6 +251,7 @@ def registrar_prorroga(nombre, fecha, referencia, nuevo_plazo, comprobante):
 @frappe.whitelist(methods=["POST"])
 def enviar_lotes_pendientes(nombre):
 	"""Botón que reanuda el envío de los lotes detenidos. Hace commit."""
+	agentes.solo_personas()
 	_solo_roles(nombre)
 	if not cint(frappe.db.get_value(contingencia.CT, nombre, "lotes_detenidos")):
 		frappe.throw("No hay lotes detenidos en esta contingencia.")

@@ -10,6 +10,7 @@ from frappe import _dict
 from frappe.utils import cint, get_datetime, getdate
 
 from erpnext_dte_sv import (
+	agentes,
 	bitacora,
 	compras,
 	datos,
@@ -334,6 +335,7 @@ def conserva_codigo(nombre, inv, ahora):
 def reutilizar(nombre, inv, anterior, **fecha):
 	"""El DTE rechazado pasa a la factura corregida, con su mismo código y número, y queda Pendiente. anterior: la factura que lo
 	tenía; None si es el mismo documento."""
+	agentes.pide_aprobacion()  # no crea un registro DTE: no lo ve la revisión de los documentos
 	anteriores = frappe.db.get_value(DT, nombre, "facturas_anteriores") or ""
 	escribir(
 		nombre,

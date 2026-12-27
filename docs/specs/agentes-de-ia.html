@@ -79,7 +79,7 @@ main.ancho code{overflow-wrap:anywhere}
 </ul>
 
 <h2 id="rol">El rol «Agente DTE»</h2>
-<p>El usuario del agente lleva este rol junto con los de ERPNext que necesita para su trabajo: Sales User, Purchase User, Stock User y, para preparar facturas, pagos y compras, Accounts User. Los otros roles dicen qué puede ver y preparar; «Agente DTE» decide qué puede guardar, exige la aprobación y pone los límites. Vale igual en Pruebas y en Producción, y por el MCP, por la API y en la pantalla.</p>
+<p>El usuario del agente lleva este rol junto con los de ERPNext que necesita para su trabajo: Sales User, Purchase User, Stock User y, para preparar facturas, pagos y compras, Accounts User. ERPNext pide además Stock Manager para preparar un ajuste de inventario (Stock Reconciliation). Los otros roles dicen qué puede ver y preparar; «Agente DTE» decide qué puede guardar, exige la aprobación y pone los límites. Vale igual en Pruebas y en Producción, y por el MCP, por la API y en la pantalla.</p>
 
 <h3 id="permitidos">Lista de lo permitido</h3>
 <p>El agente solo guarda, valida o cancela los tipos de documento de esta lista, aunque otro rol le permita más. Lo demás es de solo lectura. Así, un tipo nuevo de ERPNext o de otra app queda cerrado hasta que alguien lo agregue aquí.</p>

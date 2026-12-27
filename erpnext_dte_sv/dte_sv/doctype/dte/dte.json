@@ -819,6 +819,10 @@
    "role": "System Manager",
    "report": 1,
    "export": 1
+  },
+  {
+   "read": 1,
+   "role": "Agente DTE"
   }
  ],
  "sort_field": "creation",

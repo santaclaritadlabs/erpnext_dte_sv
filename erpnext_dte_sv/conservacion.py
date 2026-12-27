@@ -9,7 +9,7 @@ import random
 import frappe
 from frappe.utils import add_days, getdate, now_datetime
 
-from erpnext_dte_sv import archivos, bitacora, conexion, datos
+from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import correlativo
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
@@ -433,6 +433,7 @@ def _avisar_arch_02(empresa, nombre, archivo):
 
 @frappe.whitelist(methods=["POST"])
 def copiar_pendientes_ahora(empresa):
+	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
 		frappe.throw("La empresa no tiene copia externa.")
@@ -494,6 +495,7 @@ def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
 @frappe.whitelist(methods=["POST"])
 def probar_archivo(empresa, typed=None):
 	"""Escribe, lee, compara y lista un objeto de prueba; después intenta comprobar el bloqueo de 10 años."""
+	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
 	typed = json.loads(typed) if isinstance(typed, str) else (typed or {})
 	if datos.TECNICO not in frappe.get_roles():

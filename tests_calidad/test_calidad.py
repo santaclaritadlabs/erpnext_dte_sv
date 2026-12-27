@@ -373,3 +373,67 @@ def test_cada_estado_de_un_documento_recibido_tiene_su_color():
 	assert {s["title"]: s["color"].lower() for s in doctype["states"]} == recibidos.COLOR
 	(estado,) = [c for c in doctype["fields"] if c["fieldname"] == "estado"]
 	assert set(estado["options"].split("\n")) - {""} == set(recibidos.COLOR)
+
+
+# Los métodos que un usuario con el rol «Agente DTE» puede usar: leen, o escriben algo que él puede hacer solo.
+METODOS_DE_UN_AGENTE = {
+	"notas": {"de_la_factura", "nota_de_debito"},
+	"entrega": {"del_documento", "acciones_del_dte", "reenviar", "ajustes_cambiaron"},
+	"liquidacion": {"ofrece_el_mes_anterior"},
+	"renta_cobro": {"del_cobro"},
+	"renta_compra": {"del_pago"},
+	"descarga": {"meses", "detalle", "bajar_indice", "bajar_zip"},
+	"eventos": {
+		"con_mandantes",
+		"empresas_que_emiten",
+		"empresa_exporta",
+		"empresa_remite",
+		"valores_propuestos",
+		"borrador",
+		"tope_de_items",
+	},
+	"retencion": {"submit", "aviso_al_validar", "filas_propuestas"},
+	"caja": {"facturas_del_turno", "de_la_venta", "datos_del_cuadro"},
+	"conexion": {"get_password"},
+	"invalidacion": {"de_la_factura", "datos_del_cuadro", "facturas_de_reemplazo"},
+	"correccion": {"datos_del_cuadro"},
+	"recibidos": {"empresas", "subir", "agregar_pdf", "subir_pdf", "enlazar", "de_la_compra"},
+	"numeracion_botones": {"comparar"},
+	"personas": {
+		"propuestas",
+		"tipos_configurados",
+		"se_retiene_a_no_inscritos",
+		"se_calcula_la_renta",
+		"campos_por_tipo",
+	},
+	"archivos": {"descargar"},
+	"panel": {"por_atender", "inicio", "buscar"},
+	"conciliacion": {"cierre"},
+	"contingencia_botones": {"resumen_emisor", "resumen_contingencia"},
+	"constancia_renta": {"del_documento", "de_la_constancia"},
+	"relacionados": {"aviso_al_validar"},
+	"dte_sv.doctype.donacion_recibida_dte.donacion_recibida_dte": {"borrador"},
+	"dte_sv.doctype.emisor_dte.emisor_dte": {"tipos_propuestos", "tipos_soportados"},
+	"dte_sv.doctype.liquidacion_a_mandante_dte.liquidacion_a_mandante_dte": {"traer_documentos"},
+	"dte_sv.doctype.punto_de_venta_dte.punto_de_venta_dte": {"tipos_del_emisor"},
+}
+
+
+def test_cada_metodo_dice_si_lo_puede_usar_un_agente():
+	"""Un método nuevo empieza por agentes.solo_personas() o agentes.pide_aprobacion(), o se agrega a la lista."""
+	abiertos = {}
+	for ruta in ARCHIVOS:
+		for f in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
+			if not isinstance(f, ast.FunctionDef) or "frappe.whitelist" not in " ".join(
+				ast.unparse(d) for d in f.decorator_list
+			):
+				continue
+			llamadas = {ast.unparse(n.func) for n in ast.walk(f) if isinstance(n, ast.Call)}
+			if not llamadas & {
+				"agentes.solo_personas",
+				"agentes.pide_aprobacion",
+				"solo_personas",
+				"frappe.only_for",
+			}:
+				abiertos.setdefault(_nombre(ruta), set()).add(f.name)
+	assert abiertos == METODOS_DE_UN_AGENTE
