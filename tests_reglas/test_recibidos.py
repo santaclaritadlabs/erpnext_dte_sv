@@ -7,7 +7,8 @@ from decimal import Decimal
 
 import pytest
 
-from erpnext_dte_sv.reglas import estados
+from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import estados, respuesta
 from erpnext_dte_sv.reglas import recibidos as rr
 
 CODIGO, OTRO = "AAAAAAAA-1111-4222-8333-BBBBBBBBBBBB", "CCCCCCCC-1111-4222-8333-DDDDDDDDDDDD"
@@ -242,6 +243,30 @@ def sin(documento, campo):
 )
 def test_dte_rec_10(archivo):
 	assert rr.leer("compra.json", json.dumps(archivo).encode()) == (None, DISTINTAS)
+
+
+def con_un_dato_cambiado(valor):
+	"""Una copia por cada dato del documento, con solo ese dato cambiado."""
+	if isinstance(valor, dict):
+		return [valor | {k: otro} for k, v in valor.items() for otro in con_un_dato_cambiado(v)]
+	return ["otro"]
+
+
+@pytest.mark.parametrize("documento", [dte(), invalidacion()])
+def test_cambiar_cualquier_dato_firmado_da_dte_rec_10(documento):
+	firmado = sin(documento, "selloRecibido")
+	cambiados = con_un_dato_cambiado(firmado)
+	assert len(cambiados) > 10
+	for cambiado in cambiados:
+		archivo = json.dumps(con_firma(documento, **cambiado)).encode()
+		assert rr.leer("compra.json", archivo) == (None, DISTINTAS)
+
+
+def test_lee_el_archivo_que_arma_el_conector():
+	firmado = sin(dte(), "selloRecibido")
+	archivo = respuesta.archivo_dte(firmado, jws(json.dumps(firmado).encode()), SELLO)
+	leido, error = rr.leer("compra.json", rd.compacto(archivo))
+	assert (error, leido.codigo, leido.sello) == (None, CODIGO, SELLO)
 
 
 @pytest.mark.parametrize(
