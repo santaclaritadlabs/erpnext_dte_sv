@@ -1,0 +1,315 @@
+"""El visto bueno de una persona a lo que hace un agente (ESP-018)."""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.utils import add_days
+
+from erpnext_dte_sv import aprobacion, bitacora, emision
+from erpnext_dte_sv.reglas import aprobacion as reglas
+from erpnext_dte_sv.reglas.agentes import MARCA
+from erpnext_dte_sv.tests.simulador_mh import mh
+from erpnext_dte_sv.tests.utils import (
+	AGENTE,
+	EMPRESA,
+	SI,
+	SOLICITUD,
+	ComoAgente,
+	PruebaFactura,
+	PruebaRemision,
+	como,
+	factura,
+	usuario_con_roles,
+)
+
+VENTAS, CONTADOR, GERENTE = "ventas.dte@example.com", "contador.dte@example.com", "gerente.dte@example.com"
+S = reglas.SOLICITUD
+
+
+class PruebaAprobacion(ComoAgente):
+	def setUp(self):
+		super().setUp()
+		usuario_con_roles(VENTAS, "Accounts User", "Sales User")
+		usuario_con_roles(GERENTE, "Accounts User", "Accounts Manager", "Stock User", "Stock Manager")
+		usuario_con_roles(CONTADOR, "Accounts Manager", "Administrador DTE", "Stock Manager")
+		self.aprueban((reglas.TODO, GERENTE), ("Factura", VENTAS), (reglas.INVALIDACIONES, CONTADOR))
+
+	def aprueban(self, *filas):
+		em = frappe.get_doc("Emisor DTE", EMPRESA)
+		em.set(
+			"quien_aprueba",
+			[{"que": f[0], "quien": f[1], "tipo_de_quien": f[2] if len(f) > 2 else "User"} for f in filas],
+		)
+		em.save()
+		frappe.db.commit()
+
+	def pedir(self, doc, **kw):
+		with como(AGENTE):
+			salida = aprobacion.pedir(doc.doctype, doc.name, **kw)
+		frappe.db.commit()
+		return frappe.get_doc(S, salida["solicitud"])
+
+	def pedida(self, **kw):
+		si = self.borrador(factura(**kw))
+		return si, self.pedir(si)
+
+	def como_falla(self, usuario, texto, funcion, *args, **kw):
+		"""La petición de esa persona termina con ese mensaje y se deshace, como en la web."""
+		with como(usuario):
+			self.assertError(texto, funcion, *args, **kw)
+			frappe.db.rollback()
+
+	def estado(self, s):
+		return frappe.db.get_value(S, s.name, "estado")
+
+
+class TestAprobacion(PruebaAprobacion, PruebaFactura):
+	def test_se_pide_se_aprueba_y_sale_el_dte(self):
+		si, s = self.pedida()
+		self.assertEqual((s.estado, s.clase, s.ambiente), (reglas.ESPERA, "Factura", "Pruebas"))
+		self.assertEqual(frappe.db.get_value(SI, si.name, ["docstatus", MARCA]), (0, 1))
+		cola = frappe.get_doc("Email Queue", {"reference_doctype": S, "reference_name": s.name})
+		self.assertEqual(([r.recipient for r in cola.recipients], cola.status), ([VENTAS], "Not Sent"))
+		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": VENTAS, "document_name": si.name}))
+		self.assertFalse(frappe.db.count("DTE"))
+		with como(VENTAS):
+			self.assertTrue(aprobacion.del_documento(SI, si.name)["aprueba"])
+			aprobacion.aprobar(s.name)
+		si.reload()
+		dte = frappe.get_doc("DTE", si.dte)
+		self.assertEqual((si.docstatus, dte.validado_por), (1, VENTAS))
+		s.reload()
+		self.assertEqual((s.estado, s.resuelta_por, s.pedida_por), (reglas.APROBADA, VENTAS, AGENTE))
+		frappe.db.commit()
+		linea = frappe.parse_json(
+			frappe.get_last_doc("Bitacora DTE", {"tipo": "Aprobación resuelta"}).detalle
+		)
+		self.assertEqual((linea["pedida_por"], linea["estado"]), (AGENTE, reglas.APROBADA))
+		self.como_falla(VENTAS, "ya está aprobada", aprobacion.aprobar, s.name)
+		self.assertEqual(frappe.db.count("DTE"), 1)
+
+	def test_pedir_dos_veces_no_molesta_dos_veces(self):
+		si, s = self.pedida()
+		self.assertEqual(self.pedir(si).name, s.name)
+		self.assertEqual(
+			frappe.db.count("Email Queue", {"reference_doctype": S, "reference_name": s.name}), 1
+		)
+
+	def test_el_aprobador_valida_directo_y_los_demas_no(self):
+		si = self.borrador(factura())
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-02", frappe.get_doc(SI, si.name).submit)
+		with como(VENTAS):
+			frappe.get_doc(SI, si.name).submit()
+		_, s = self.pedida()
+		with como(VENTAS):  # con el botón de ERPNext también queda aprobada
+			frappe.get_doc(SI, s.documento).submit()
+		self.assertEqual(self.estado(s), reglas.APROBADA)
+
+	def test_la_marca_no_se_quita_ni_pasa_a_las_copias(self):
+		si = self.borrador(factura())
+		doc = frappe.get_doc(SI, si.name)
+		doc.set(MARCA, 0)
+		with como(GERENTE):
+			doc.save()
+		self.assertTrue(frappe.db.get_value(SI, si.name, MARCA))
+		self.assertFalse(frappe.copy_doc(doc).insert().get(MARCA))
+		de_una_persona = factura().insert()
+		with como(AGENTE):
+			frappe.get_doc(SI, de_una_persona.name).save()
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-02", frappe.get_doc(SI, de_una_persona.name).submit)
+
+	def test_no_aprueba_el_agente_ni_quien_no_es(self):
+		_, s = self.pedida()
+		self.detenido("DTE-AGENTE-03", aprobacion.aprobar, s.name)
+		self.detenido("DTE-AGENTE-03", aprobacion.rechazar, s.name, "x")
+		self.como_falla(GERENTE, "DTE-APROBAR-02", aprobacion.aprobar, s.name)
+		self.como_falla(GERENTE, "DTE-APROBAR-02", aprobacion.rechazar, s.name, "x")
+		self.assertEqual(self.estado(s), reglas.ESPERA)
+
+	def test_si_el_aprobador_perdio_el_permiso_no_aprueba(self):
+		_, s = self.pedida()
+		usuario_con_roles(VENTAS, "Sales User")
+		self.como_falla(VENTAS, "DTE-APROBAR-02", aprobacion.aprobar, s.name)
+
+	def test_si_el_documento_o_el_cliente_cambian_se_anula(self):
+		si, s = self.pedida()
+		with como(AGENTE):
+			doc = frappe.get_doc(SI, si.name)
+			doc.items[0].rate += 1
+			doc.save()
+		frappe.db.commit()
+		self.como_falla(VENTAS, "DTE-APROBAR-03", aprobacion.aprobar, s.name)
+		self.assertEqual(self.estado(s), reglas.ANULADA)
+		otra = self.pedir(si)
+		nombre = frappe.db.get_value("Customer", si.customer, "customer_name")
+		self.addCleanup(self.renombrar, si.customer, nombre)
+		self.renombrar(si.customer, "Otro Nombre")
+		self.como_falla(VENTAS, "DTE-APROBAR-03", frappe.get_doc(SI, si.name).submit)
+		self.assertEqual(self.estado(otra), reglas.ANULADA)
+		self.assertEqual(frappe.db.get_value(SI, si.name, "docstatus"), 0)
+
+	def renombrar(self, cliente, nombre):
+		frappe.db.set_value("Customer", cliente, "customer_name", nombre)
+		frappe.db.commit()
+
+	def test_se_aprueba_al_dia_siguiente(self):
+		"""Sin una fecha fijada, el documento toma la del día en que se aprueba; con una vieja, no se puede pedir."""
+		si = self.borrador(factura())
+		ayer = add_days(bitacora.ahora_sv().date(), -1)
+		frappe.db.set_value(
+			SI, si.name, {"posting_date": ayer, "set_posting_time": 0, "due_date": add_days(ayer, 30)}
+		)
+		s = self.pedir(si)
+		with como(VENTAS):
+			aprobacion.aprobar(s.name)
+		self.assertEqual(self.estado(s), reglas.APROBADA)
+		self.assertGreater(frappe.db.get_value(SI, si.name, "posting_date"), ayer)
+		vieja = self.borrador(factura())
+		frappe.db.set_value(SI, vieja.name, {"posting_date": add_days(ayer, -20), "set_posting_time": 1})
+		self.detenido("DTE-FECHA", aprobacion.pedir, SI, vieja.name)
+
+	def test_se_rechaza_con_motivo_y_se_pide_otra_vez(self):
+		si, s = self.pedida()
+		self.como_falla(VENTAS, "Escribe el motivo", aprobacion.rechazar, s.name, " ")
+		with como(VENTAS):
+			aprobacion.rechazar(s.name, "El precio no es")
+		with como(AGENTE):
+			visto = aprobacion.del_documento(SI, si.name)
+		self.assertEqual((visto["solicitud"].motivo, visto["aprueba"]), ("El precio no es", False))
+		self.assertNotEqual(self.pedir(si).name, s.name)
+
+	def test_borrar_el_borrador_anula_la_solicitud(self):
+		si, s = self.pedida()
+		with como(AGENTE):
+			frappe.get_doc(SI, si.name).delete(ignore_permissions=True)
+		self.assertEqual(self.estado(s), reglas.ANULADA)
+
+	def test_sin_aprobador_o_con_un_error_no_se_pide(self):
+		si = self.borrador(factura())
+		self.aprueban(("Factura de exportación", VENTAS))
+		self.detenido("DTE-APROBAR-01", aprobacion.pedir, SI, si.name)
+		self.aprueban((reglas.TODO, VENTAS))
+		frappe.db.set_value("Item", "_Test Item", "dte_tipo_item", None)
+		frappe.db.set_value("UOM", "_Test UOM", "dte_unidad_medida", None)
+		self.detenido("DTE-", aprobacion.pedir, SI, si.name)
+		self.assertFalse(frappe.db.count(S))
+		self.assertFalse(frappe.db.get_value(SI, si.name, "docstatus"))
+
+	def test_la_tabla_solo_admite_a_quien_puede_aprobar(self):
+		usuario_con_roles("solo.lee@example.com", "Sales User")
+		frappe.db.commit()
+		for fila in (
+			("Factura", AGENTE),
+			(reglas.PAGOS, "solo.lee@example.com"),
+			(reglas.INVALIDACIONES, GERENTE),
+			(reglas.TODO, "Agente DTE", "Role"),
+		):
+			self.assertError("DTE-APROBAR-05", self.aprueban, fila)
+			frappe.db.rollback()
+
+	def test_un_rol_le_llega_a_todos_sus_usuarios_menos_a_los_agentes(self):
+		self.aprueban((reglas.TODO, "Accounts User", "Role"))
+		_, s = self.pedida()
+		cola = frappe.get_all("Email Queue", {"reference_doctype": S, "reference_name": s.name}, pluck="name")
+		correos = frappe.get_all("Email Queue Recipient", {"parent": ["in", cola]}, pluck="recipient")
+		self.assertTrue({VENTAS, GERENTE} <= set(correos))
+		self.assertNotIn(AGENTE, correos)
+
+	def test_cada_quien_ve_las_suyas(self):
+		_, s = self.pedida()
+		for persona, ve in ((VENTAS, True), (GERENTE, False), (CONTADOR, True), (AGENTE, True)):
+			with como(persona):
+				self.assertEqual(bool(frappe.get_list(S)), ve, persona)
+				self.assertEqual(bool(frappe.has_permission(S, "read", s.name)), ve, persona)
+
+	def test_sin_cuenta_de_correo_queda_el_aviso_en_erpnext(self):
+		with patch("erpnext_dte_sv.entrega.tiene_cuenta_de_correo", return_value=False):
+			si, s = self.pedida()
+		self.assertTrue(s.error_correo)
+		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": VENTAS, "document_name": si.name}))
+
+	def test_varias_a_la_vez_solo_en_pruebas(self):
+		(_, una), (_, otra) = self.pedida(), self.pedida()
+		frappe.db.set_value(S, otra.name, "ambiente", "Producción")
+		frappe.db.commit()
+		with como(VENTAS):
+			self.assertTrue(aprobacion.hay_en_pruebas())
+			fallos = aprobacion.aprobar_varias([una.name, otra.name])
+		self.assertEqual([(f["solicitud"], f["error"]) for f in fallos], [(otra.name, reglas.UNA_POR_UNA)])
+		self.assertEqual((self.estado(una), self.estado(otra)), (reglas.APROBADA, reglas.ESPERA))
+
+	def test_una_invalidacion_la_aprueba_quien_administra_los_dte(self):
+		with mh():
+			si = self.validada()
+			emision.emitir(si.dte)
+			dte = frappe.get_doc("DTE", si.dte)
+			malo = {**SOLICITUD, "descripcion": ""}
+			self.detenido("", aprobacion.pedir, "DTE", dte.name, que=reglas.INVALIDAR, solicitud=malo)
+			s = self.pedir(dte, que=reglas.INVALIDAR, solicitud=SOLICITUD)
+			self.assertFalse(frappe.db.count("DTE", {"clase": "Evento de Invalidación"}))
+			self.assertTrue(s.vence)
+			# Que el cliente reciba su correo mientras tanto no cambia lo que se aprueba.
+			frappe.db.set_value("DTE", dte.name, "estado_entrega", "Enviada")
+			self.como_falla(VENTAS, "DTE-APROBAR-02", aprobacion.aprobar, s.name)
+			with como(CONTADOR):
+				evento = aprobacion.aprobar(s.name)["evento"]
+			frappe.db.commit()
+		self.assertEqual(self.estado(s), reglas.APROBADA)
+		self.assertEqual(frappe.db.get_value("DTE", evento, "validado_por"), CONTADOR)
+		self.assertTrue(frappe.db.exists("Bitacora DTE", {"tipo": "Aprobación resuelta"}))
+		self.assertTrue(frappe.db.exists("Bitacora DTE", {"tipo": "Invalidación solicitada"}))
+
+	def test_una_cuenta_bancaria_nace_desactivada_y_la_activa_su_aprobador(self):
+		if not frappe.db.exists("Bank", "Banco DTE"):
+			frappe.get_doc({"doctype": "Bank", "bank_name": "Banco DTE"}).insert()
+		self.aprueban((reglas.CUENTAS, CONTADOR))
+		cuenta = self.borrador(
+			frappe.get_doc(
+				{
+					"doctype": "Bank Account",
+					"account_name": f"Proveedor {frappe.generate_hash(length=6)}",
+					"bank": "Banco DTE",
+					"party_type": "Supplier",
+					"party": "_Test Supplier",
+					"disabled": 1,
+				}
+			)
+		)
+		s = self.pedir(cuenta, que=reglas.ACTIVAR)
+		doc = frappe.get_doc("Bank Account", cuenta.name)
+		doc.disabled = 0
+		self.como_falla(GERENTE, "DTE-APROBAR-02", doc.save)
+		with como(CONTADOR):
+			aprobacion.aprobar(s.name)
+		self.assertEqual(frappe.db.get_value("Bank Account", cuenta.name, "disabled"), 0)
+		self.assertEqual(self.estado(s), reglas.APROBADA)
+
+	def test_lo_que_no_necesita_aprobacion(self):
+		si = self.validada()
+		self.detenido(reglas.NO_HACE_FALTA, aprobacion.pedir, SI, si.name)
+		self.detenido(reglas.NO_HACE_FALTA, aprobacion.pedir, SI, si.name, que=reglas.INVALIDAR)
+
+
+class TestAprobacionDeUnaEntrega(PruebaAprobacion, PruebaRemision):
+	def test_la_nota_de_remision_tiene_su_aprobador(self):
+		self.aprueban((reglas.TODO, VENTAS), ("Nota de remisión", GERENTE))
+		dn = self.borrador(self.entrega())
+		s = self.pedir(dn)
+		self.assertEqual(s.clase, "Nota de remisión")
+		with como(GERENTE):
+			aprobacion.aprobar(s.name)
+		self.assertTrue(frappe.db.get_value("Delivery Note", dn.name, "dte"))
+
+	def test_se_corrige_una_nota_de_remision(self):
+		with mh():
+			dn = self.sellada()
+			datos = {k: v for k, v in SOLICITUD.items() if k != "motivo"}
+			datos["lineas"] = [{"fila": dn.items[0].name, "ahora": 38}]
+			s = self.pedir(frappe.get_doc("DTE", dn.dte), que=reglas.CORREGIR_NOTA, solicitud=datos)
+			self.assertEqual(frappe.db.count("DTE"), 1)
+			with como(CONTADOR):
+				aprobacion.aprobar(s.name)
+		self.assertEqual(self.estado(s), reglas.APROBADA)
+		self.assertGreater(frappe.db.count("DTE"), 1)

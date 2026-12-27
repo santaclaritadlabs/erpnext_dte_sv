@@ -35,6 +35,12 @@ erpnext_dte_sv.seccion_invalidacion = async function (frm, { doctype, name, dte,
 	}
 };
 
+// Lo que propuso un agente, con los datos de quien aprueba como quien la realiza, si ya están en «Responsables de invalidación».
+function inv_propuesta(datos, d) {
+	const propios = { realiza_nombre: d.realiza?.nombre, realiza_tipo: d.realiza?.tipo, realiza_numero: d.realiza?.numero };
+	return { ...datos, motivo: String(datos.motivo || ""), ...(d.realiza?.nombre ? propios : {}) };
+}
+
 function inv_personas(d) {
 	return [
 		{ fieldtype: "Section Break", label: __("Quién la solicita"),
@@ -56,7 +62,8 @@ function inv_personas(d) {
 }
 
 // El cuadro «Invalidar DTE»: motivo, descripción, reemplazo (crear o elegir), quién solicita y quién realiza.
-erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
+// aprobacion: {datos, enviar} cuando lo abre «Aprobar», con lo que propuso un agente.
+erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre, aprobacion) {
 	const d = await frappe.xcall(`${INV}.datos_del_cuadro`, { nombre });
 	const contraparte = frappe.utils.to_title_case(__(d.contraparte));
 	const resumen = [
@@ -102,7 +109,7 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 				return frappe.msgprint(__("Elige la factura de reemplazo."));
 			}
 			frappe.confirm(inv_esc(d.confirmacion), () =>
-				frappe.xcall(`${INV}.invalidar`, { nombre, solicitud: v }).then((r) => {
+				(aprobacion ? aprobacion.enviar(v) : frappe.xcall(`${INV}.invalidar`, { nombre, solicitud: v })).then((r) => {
 					cuadro.hide();
 					if (r.borrador) {
 						frappe.msgprint(inv_esc(r.aviso));
@@ -131,16 +138,19 @@ erpnext_dte_sv.cuadro_invalidar = async function (frm, nombre) {
 		cuadro.fields_dict.comparacion.$wrapper.html(html);
 	}
 	cuadro.show();
-	// Este DTE sobra porque la invalidación de la factura que reemplazaba se descartó: el reemplazo es ella.
-	if (d.reemplazo_propuesto) {
-		await cuadro.set_values({ motivo: d.con_reemplazo[0], reemplazo_modo: "elegir", otros_clientes: 1 });
+	const propuesta = aprobacion ? inv_propuesta(aprobacion.datos, d)
+		// Este DTE sobra porque la invalidación de la factura que reemplazaba se descartó: el reemplazo es ella.
+		: d.reemplazo_propuesto && { motivo: d.con_reemplazo[0], reemplazo_modo: "elegir", reemplazo: d.reemplazo_propuesto };
+	if (propuesta) {
+		const { reemplazo, ...demas } = propuesta;
+		await cuadro.set_values({ ...demas, otros_clientes: 1 });
 		await cargar();
-		await cuadro.set_value("reemplazo", d.reemplazo_propuesto);
+		if (reemplazo) await cuadro.set_value("reemplazo", reemplazo);
 	}
 };
 
 // «Corregir la invalidación» de una rechazada: mismos datos, mismo código de generación.
-erpnext_dte_sv.cuadro_corregir_invalidacion = function (frm) {
+erpnext_dte_sv.cuadro_corregir_invalidacion = function (frm, aprobacion) {
 	const e = frm.doc;
 	const cuadro = new frappe.ui.Dialog({
 		title: __("Corregir la invalidación"),
@@ -156,11 +166,12 @@ erpnext_dte_sv.cuadro_corregir_invalidacion = function (frm) {
 		],
 		primary_action_label: __("Enviar de nuevo"),
 		primary_action(v) {
-			frappe.xcall(`${INV}.corregir`, { codigo: e.name, solicitud: v }).then(() => {
+			(aprobacion ? aprobacion.enviar(v) : frappe.xcall(`${INV}.corregir`, { codigo: e.name, solicitud: v })).then(() => {
 				cuadro.hide();
 				frm.reload_doc();
 			});
 		},
 	});
 	cuadro.show();
+	if (aprobacion) cuadro.set_values({ ...aprobacion.datos, reemplazo: aprobacion.datos.reemplazo || e.factura_reemplazo });
 };

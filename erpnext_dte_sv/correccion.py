@@ -91,7 +91,7 @@ def corregir(nombre, solicitud):
 	devolucion = _devolver(entrega, lineas)
 	_guardar_datos(entrega, s)
 	nota = _nota(entrega.name, {l["fila"]: l["ahora"] for l in lineas})
-	if not previa and _contenido(nota.flags.dte_documento_validado) == _contenido(
+	if not previa and rd.sin_identificacion(nota.flags.dte_documento_validado) == rd.sin_identificacion(
 		frappe.db.get_value(DT, nombre, "documento_validado")
 	):
 		if not devolucion:
@@ -188,12 +188,6 @@ def _nota(entrega, cantidades):
 	nota.calculate_taxes_and_totals()
 	emision_validar.antes_de_validar(nota)
 	return nota
-
-
-def _contenido(copia):
-	documento = rd.leer(copia)
-	del documento["identificacion"]
-	return documento
 
 
 def _emitir(nota, rechazada):

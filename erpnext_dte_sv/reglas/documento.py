@@ -531,6 +531,13 @@ def _a_json(obj):
 	return obj
 
 
+def sin_identificacion(copia):
+	"""Lo que dice el DTE, sin el número, la fecha ni el código."""
+	documento = leer(copia)
+	del documento["identificacion"]
+	return documento
+
+
 def compacto(documento):
 	"""Los bytes exactos que se firman: JSON compacto en UTF-8 (ESP-006)."""
 	return json.dumps(_a_json(documento), ensure_ascii=False, separators=(",", ":")).encode()

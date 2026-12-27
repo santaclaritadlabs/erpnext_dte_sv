@@ -8,6 +8,7 @@ from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import (
+	aprobadores,
 	asuetos,
 	bitacora,
 	conexion,
@@ -18,7 +19,7 @@ from erpnext_dte_sv import (
 	renta_configuracion,
 	resumen,
 )
-from erpnext_dte_sv.reglas import archivo, cde, constancia_renta, firma, invalidacion, renta
+from erpnext_dte_sv.reglas import aprobacion, archivo, cde, constancia_renta, firma, invalidacion, renta
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import proteccion as prot
@@ -58,6 +59,7 @@ class EmisorDTE(Document):
 		)
 		self.set_onload("sitio_actual", conexion.identidad_actual())
 		self.set_onload("formato_mh", impresion.formato_mh_html(self.name))
+		self.set_onload("que_se_aprueba", aprobacion.opciones([r.tipo_documento for r in self.tipos_dte]))
 		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
 
 	def validate_higher_perm_levels(self):
@@ -158,6 +160,7 @@ class EmisorDTE(Document):
 				]
 			)
 		)
+		aprobadores.revisar_tabla(self)
 		self._avisos()
 		self._proteccion(antes)
 		self._credenciales(antes)

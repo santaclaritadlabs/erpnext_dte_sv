@@ -111,6 +111,8 @@
   "resumen_enviado",
   "seccion_invalidacion",
   "responsables_invalidacion",
+  "seccion_aprobacion",
+  "quien_aprueba",
   "seccion_bitacora",
   "verificar_dia",
   "bitacora_html",
@@ -926,6 +928,19 @@
    "description": "Las personas que invalidan DTE. Sus datos van en cada evento como quien lo realiza. El cuadro «Invalidar DTE» agrega la fila sola la primera vez."
   },
   {
+   "fieldname": "seccion_aprobacion",
+   "fieldtype": "Section Break",
+   "label": "Agentes de IA",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "quien_aprueba",
+   "fieldtype": "Table",
+   "label": "Quién aprueba",
+   "options": "Quien Aprueba DTE",
+   "description": "Quién da el visto bueno a lo que prepara un agente de IA."
+  },
+  {
    "fieldname": "seccion_bitacora",
    "fieldtype": "Section Break",
    "label": "Bitácora",
@@ -1075,7 +1090,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-24 15:00:00.000000",
+ "modified": "2026-12-27 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

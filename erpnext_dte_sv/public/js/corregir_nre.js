@@ -1,14 +1,15 @@
 // «Corregir NRE» en una nota de entrega (ESP-013). Qué se puede corregir lo decide el servidor (erpnext_dte_sv.correccion).
-erpnext_dte_sv.cuadro_corregir_nre = async function (frm, nombre) {
+erpnext_dte_sv.cuadro_corregir_nre = async function (frm, nombre, aprobacion) {
 	const d = await frappe.xcall("erpnext_dte_sv.correccion.datos_del_cuadro", { nombre });
 	const v = d.valores;
+	const pedidas = Object.fromEntries((aprobacion?.datos.lineas || []).map((l) => [l.fila, l.ahora]));
 	const cuadro = new frappe.ui.Dialog({
 		title: __("Corregir NRE"),
 		size: "large",
 		fields: [
 			{ fieldtype: "HTML", options: `<p>${inv_esc(__("El conector emite una nota nueva desde esta entrega y, cuando tenga sello, invalida la {0}. La entrega no se cancela.", [d.numero_control]))}</p>` },
 			{ fieldname: "lineas", fieldtype: "Table", label: __("Bienes que salieron"), cannot_add_rows: true, cannot_delete_rows: true,
-				in_place_edit: true, data: d.lineas.map((l) => ({ ...l })),
+				in_place_edit: true, data: d.lineas.map((l) => ({ ...l, ahora: pedidas[l.fila] ?? l.ahora })),
 				description: __("Baja la cantidad a lo que salió, o ponla en 0 para quitar la línea. La diferencia vuelve al almacén con una devolución. Lo que salió de más va en otra nota de entrega."),
 				fields: [
 					{ fieldname: "articulo", fieldtype: "Data", label: __("Artículo"), in_list_view: 1, read_only: 1, columns: 5 },
@@ -37,7 +38,7 @@ erpnext_dte_sv.cuadro_corregir_nre = async function (frm, nombre) {
 		primary_action(valores) {
 			const solicitud = { ...valores, lineas: valores.lineas.map((l) => ({ fila: l.fila, ahora: flt(l.ahora) })) };
 			for (const campo of ["transporter", "vehicle_no", "driver_name"]) solicitud[campo] = valores[campo] || ""; // el que se borró
-			frappe.xcall("erpnext_dte_sv.correccion.corregir", { nombre, solicitud }).then(({ avisos, sin_nota }) => {
+			(aprobacion ? aprobacion.enviar(solicitud) : frappe.xcall("erpnext_dte_sv.correccion.corregir", { nombre, solicitud })).then(({ avisos, sin_nota }) => {
 				cuadro.hide();
 				frm.reload_doc();
 				if (!avisos.length) return frappe.show_alert({ message: sin_nota || __("Nota corregida en cola"), indicator: "green" });
@@ -47,4 +48,8 @@ erpnext_dte_sv.cuadro_corregir_nre = async function (frm, nombre) {
 		},
 	});
 	cuadro.show();
+	if (aprobacion) {
+		const { lineas, ...demas } = inv_propuesta(aprobacion.datos, d);
+		cuadro.set_values(demas);
+	}
 };

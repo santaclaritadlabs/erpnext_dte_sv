@@ -147,25 +147,17 @@ def como(usuario):
 		local.session, local.role_permissions, local.user_perms, local.cache = guardado
 
 
-def ensayar_cancelacion(nombre, usuario):
-	"""None si ERPNext deja cancelar la factura del DTE con ese usuario; si no, su mensaje. ERPNext cancela de verdad
-	dentro de un punto de guardado que se deshace enseguida: no queda nada escrito. Los trabajos y avisos que la
-	cancelación dejó para después de confirmar se descartan, así que se llama sin nada pendiente en la transacción."""
-	doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"], as_dict=True)
-	otros = otros_vigentes(nombre, doc)
+@contextlib.contextmanager
+def deshacer():
+	"""Lo que el bloque escribe se deshace al salir, hasta un punto de guardado, y también los trabajos y avisos que dejó para
+	después de confirmar: se usa sin nada pendiente en la transacción."""
 	mensajes = len(frappe.local.message_log)
-	frappe.db.savepoint(ENSAYO)
+	punto = f"{ENSAYO}_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(punto)
 	try:
-		with como(usuario):
-			# Como estarán al cancelar de verdad: con su sello, y el otro DTE del documento también invalidado.
-			for codigo in (nombre, *(o.name for o in otros)):
-				escribir(codigo, estado=INVALIDADO)
-			reemplazo.cancelar(frappe.get_doc(doc.documento_tipo, doc.documento))
-		return None
-	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
-		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
+		yield
 	finally:
-		frappe.db.rollback(save_point=ENSAYO)
+		frappe.db.rollback(save_point=punto)
 		for callbacks in (
 			frappe.db.before_commit,
 			frappe.db.after_commit,
@@ -175,6 +167,23 @@ def ensayar_cancelacion(nombre, usuario):
 			callbacks.reset()
 		bitacora.olvidar()
 		del frappe.local.message_log[mensajes:]
+
+
+def ensayar_cancelacion(nombre, usuario):
+	"""None si ERPNext deja cancelar la factura del DTE con ese usuario; si no, su mensaje. ERPNext cancela de verdad
+	dentro de un punto de guardado que se deshace enseguida: no queda nada escrito."""
+	doc = frappe.db.get_value(DT, nombre, ["documento_tipo", "documento"], as_dict=True)
+	otros = otros_vigentes(nombre, doc)
+	try:
+		with deshacer(), como(usuario):
+			# Como estarán al cancelar de verdad: con su sello, y el otro DTE del documento también invalidado.
+			for codigo in (nombre, *(o.name for o in otros)):
+				escribir(codigo, estado=INVALIDADO)
+			reemplazo.cancelar(frappe.get_doc(doc.documento_tipo, doc.documento))
+		return None
+	except Exception as e:  # el mensaje de ERPNext es la respuesta del ensayo
+		return frappe.utils.strip_html(str(e)).strip() or type(e).__name__
+	finally:
 		if frappe.db.get_value(doc.documento_tipo, doc.documento, "docstatus") != 1:
 			frappe.log_error(
 				"Ensayo de cancelación", f"{doc.documento} no volvió a quedar validada", DT, nombre

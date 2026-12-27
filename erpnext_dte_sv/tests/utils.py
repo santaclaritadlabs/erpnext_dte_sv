@@ -10,6 +10,7 @@ from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import archivos, bitacora, conservacion, contingencia, emision, registro
+from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
@@ -223,6 +224,8 @@ def limpiar():
 	"""Borra la configuración DTE. Agregar o quitar campos de ERPNext hace un commit implícito (ALTER TABLE),
 	así que los datos de una prueba pueden quedar confirmados; cada clase empieza limpia."""
 	for dt in (
+		"Solicitud de Aprobacion DTE",
+		"Quien Aprueba DTE",
 		"Responsable de Invalidacion DTE",
 		"Usuario Punto de Venta DTE",
 		"Almacen de Establecimiento DTE",
@@ -1189,3 +1192,38 @@ def s3():
 			conservacion, "cliente", lambda empresa, typed=None, espera=None: (cliente, "dte-prueba")
 		):
 			yield cliente
+
+
+# --- Agentes de IA ---
+
+AGENTE = "agente.dte@example.com"
+DE_TRABAJO = ("Sales User", "Purchase User", "Stock User", "Accounts User")
+
+
+def usuario_con_roles(correo, *roles):
+	doc = frappe.get_doc("User", administrador_dte(correo))
+	doc.set("roles", [{"role": r} for r in roles])
+	doc.save()
+	return correo
+
+
+def agente(*roles):
+	return usuario_con_roles(AGENTE, ROL_DE_AGENTE, *(roles or DE_TRABAJO))
+
+
+class ComoAgente:
+	def setUp(self):
+		super().setUp()
+		agente()
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def detenido(self, texto, funcion, *args, **kw):
+		"""Con el usuario del agente, la llamada termina con ese mensaje y no deja nada escrito."""
+		frappe.db.savepoint("agente")
+		with como(AGENTE):
+			self.assertError(texto, funcion, *args, **kw)
+		frappe.db.rollback(save_point="agente")
+
+	def borrador(self, doc):
+		with como(AGENTE):
+			return doc.insert()

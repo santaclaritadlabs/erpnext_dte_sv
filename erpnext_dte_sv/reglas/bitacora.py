@@ -24,6 +24,8 @@ TIPOS = frozenset(
 		"Resumen diario",
 		"Copia externa",
 		"Generación",
+		"Aprobación pedida",
+		"Aprobación resuelta",
 		"Nota de remisión corregida",
 		"Firma",
 		"Transmisión",

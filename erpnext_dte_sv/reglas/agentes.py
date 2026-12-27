@@ -56,6 +56,9 @@ CON_APROBACION = frozenset(
 		*DEL_CONECTOR,
 	)
 )
+# La marca del borrador que hizo o cambió un agente: solo lo valida su aprobador.
+MARCA = "dte_de_agente"
+MARCADOS = CON_APROBACION | {"Delivery Note", MOVIMIENTO}
 SOLO_GUARDA = frozenset(("Lead", "Opportunity", "ToDo", "Comment", "Documento Recibido", ARCHIVO))
 # El rol que puede escribir uno de estos no va con «Agente DTE».
 PRECIOS_DE_LISTA = ("Item Price", "Price List", "Pricing Rule")
@@ -117,6 +120,12 @@ def error(evento, d):
 	return NO_PUEDE
 
 
+def necesita_aprobacion(doctype, proposito, *, con_dte):
+	"""Si validar ese documento de un agente espera a su aprobador. con_dte: si emite o ya tiene un DTE."""
+	otro_proposito = doctype == MOVIMIENTO and proposito not in PROPOSITOS_SIN_APROBACION
+	return doctype in CON_APROBACION or bool(con_dte) or otro_proposito
+
+
 def _con_aprobacion(evento, d):
 	if evento == "on_trash" and not d["validado"] and not d["cuenta_activa"]:
 		return None
@@ -128,8 +137,8 @@ def _sin_aprobacion(evento, d):
 	"""Lo que va al MH al validarlo se detiene al crear su registro DTE; aquí, lo que ya lo tiene."""
 	if evento in ("before_validate", "on_trash"):
 		return None
-	otro_proposito = d["doctype"] == MOVIMIENTO and d["proposito"] not in PROPOSITOS_SIN_APROBACION
-	return PIDE_APROBACION if d["con_dte"] or otro_proposito else None
+	necesita = necesita_aprobacion(d["doctype"], d["proposito"], con_dte=d["con_dte"])
+	return PIDE_APROBACION if necesita else None
 
 
 def error_de_roles(usuario, roles, cambian_precios):

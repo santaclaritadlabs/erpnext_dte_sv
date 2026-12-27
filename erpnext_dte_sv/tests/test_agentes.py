@@ -26,19 +26,20 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.reglas import agentes as reglas
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
+	AGENTE,
 	COMPRA,
+	DE_TRABAJO,
 	EMPRESA,
 	SI,
 	SOLICITUD,
+	ComoAgente,
 	PruebaFactura,
 	PruebaRemision,
 	administrador_dte,
+	agente,
 	como,
 	factura,
 )
-
-AGENTE = "agente.dte@example.com"
-DE_TRABAJO = ("Sales User", "Purchase User", "Stock User", "Accounts User")
 
 
 def pdf():
@@ -46,31 +47,6 @@ def pdf():
 	escritor.add_blank_page(100, 100)
 	escritor.write(salida)
 	return salida.getvalue()
-
-
-def agente(*roles):
-	doc = frappe.get_doc("User", administrador_dte(AGENTE))
-	doc.set("roles", [{"role": r} for r in (reglas.ROL, *(roles or DE_TRABAJO))])
-	doc.save()
-	return AGENTE
-
-
-class ComoAgente:
-	def setUp(self):
-		super().setUp()
-		agente()
-		self.addCleanup(frappe.set_user, "Administrator")
-
-	def detenido(self, texto, funcion, *args, **kw):
-		"""Con el usuario del agente, la llamada termina con ese mensaje y no deja nada escrito."""
-		frappe.db.savepoint("agente")
-		with como(AGENTE):
-			self.assertError(texto, funcion, *args, **kw)
-		frappe.db.rollback(save_point="agente")
-
-	def borrador(self, doc):
-		with como(AGENTE):
-			return doc.insert()
 
 
 class TestAgente(ComoAgente, PruebaFactura):
@@ -298,8 +274,8 @@ class TestOperacionDelAgente(ComoAgente, PruebaRemision):
 		for doc in (compra, asiento, pago):
 			self.borrador(doc)
 			self.detenido("DTE-AGENTE-01", frappe.get_doc(doc.doctype, doc.name).submit)
-		# Ya validados por una persona, tampoco los cambia.
-		compra = frappe.get_doc(COMPRA, compra.name)
+		# Una compra que validó una persona tampoco la cambia.
+		compra = frappe.copy_doc(compra).insert()
 		compra.submit()
 		self.detenido("DTE-AGENTE-01", compra.block_invoice, hold_comment="x")
 		compra.reload()

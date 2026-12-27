@@ -190,6 +190,16 @@ def personas_propuestas(dte, documento):
 	}
 
 
+def personas_del_cuadro(dte):
+	"""Las mismas, con los nombres de los campos del cuadro."""
+	propuestas = personas_propuestas(dte, lectura.firmado_vigente(dte.name))
+	return {
+		f"{quien}_{campo}": valor
+		for quien in ("solicita", "realiza")
+		for campo, valor in propuestas[quien].items()
+	}
+
+
 @frappe.whitelist(methods=["POST"])
 def datos_del_cuadro(nombre):
 	"""Los datos de solo lectura y las propuestas del cuadro, con el mismo control que el botón."""
