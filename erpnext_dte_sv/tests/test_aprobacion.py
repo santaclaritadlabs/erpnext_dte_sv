@@ -12,7 +12,6 @@ from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	AGENTE,
 	CONTADOR,
-	EMPRESA,
 	GERENTE,
 	SI,
 	SOLICITUD,
