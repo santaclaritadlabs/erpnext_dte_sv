@@ -57,7 +57,7 @@ def crear(doctype, valores):
 	if doctype not in reglas.CREA_EL_CONECTOR:
 		frappe.throw(reglas.NO_PUEDE)
 	frappe.has_permission(doctype, "read", throw=True)
-	doc = frappe.get_doc({**frappe.parse_json(valores), "doctype": doctype})
+	doc = frappe.get_doc({**frappe.parse_json(valores), "doctype": doctype, "docstatus": 0})
 	if doc.get("standard_rate"):  # ERPNext crearía con él un precio de lista
 		frappe.throw(reglas.PIDE_APROBACION)
 	return doc.insert(ignore_permissions=True).name

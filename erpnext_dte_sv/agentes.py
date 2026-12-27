@@ -64,9 +64,12 @@ def revisar_documento(doc, method=None, *args):
 			"sin_permisos": bool(doc.flags.ignore_permissions),
 			"validado": validado,
 			"en_caja": bool(doc.doctype == "Sales Invoice" and doc.is_pos),
+			"pagada": bool(doc.doctype == "Purchase Invoice" and doc.is_paid),
 			"proposito": doc.get("purpose"),
 			"con_dte": bool(doc.get("dte")),
+			"es_devolucion": bool(doc.get("is_return")),
 			"publico": doc.doctype == reglas.ARCHIVO and not doc.is_private,
+			"ajeno": doc.owner != frappe.session.user,
 			"cuenta_activa": doc.doctype == reglas.CUENTA_BANCARIA and _activa(doc, antes),
 			**(_ficha(doc, antes) if doc.doctype in reglas.FICHAS else {}),
 			"campos_directos": method == "before_change"
@@ -133,6 +136,16 @@ def revisar_roles(doc, method=None):
 	}
 	if mensaje := reglas.error_de_roles(doc.name, roles, cambian_precios):
 		frappe.throw(mensaje)
+
+
+def revisar_permiso(doc, method=None):
+	"""validate de Custom DocPerm: un rol que ya tiene un agente no gana el permiso de cambiar precios. ERPNext, si puede hacerlo quien
+	guarda un pedido, escribe el precio directo en la base."""
+	if doc.parent not in reglas.PRECIOS_DE_LISTA or not (doc.write or doc.create):
+		return
+	con_ese_rol = frappe.get_all("Has Role", filters={"parenttype": "User", "role": doc.role}, pluck="parent")
+	if any(es_agente(usuario) for usuario in con_ese_rol):
+		frappe.throw(reglas.ROLES_QUE_NO_VAN_JUNTOS)
 
 
 # --- Correos y mensajes ---

@@ -390,12 +390,21 @@ def test_las_listas_de_las_aprobaciones_son_las_de_la_regla():
 	assert estados_ == [r.ESPERA, r.APROBADA, r.RECHAZADA, r.ANULADA]
 
 
+def test_la_guia_del_agente_nombra_metodos_que_existen():
+	guia = (RAIZ / "skills" / "facturar-dte" / "SKILL.md").read_text("utf-8")
+	assert guia.startswith("---\nname: facturar-dte\ndescription: ")
+	metodos = re.findall(r"`erpnext_dte_sv\.(\w+)\.(\w+)`", guia)
+	assert metodos
+	for modulo, metodo in metodos:
+		assert f"\ndef {metodo}(" in (APP / f"{modulo}.py").read_text("utf-8"), metodo
+
+
 # Los métodos que un usuario con el rol «Agente DTE» puede usar: leen, o escriben algo que él puede hacer solo.
 METODOS_DE_UN_AGENTE = {
 	"aprobacion": {"del_documento", "puede_resolver", "hay_en_pruebas"},
 	"registros": {"articulos_de_la_caja"},
 	"notas": {"de_la_factura", "nota_de_debito"},
-	"entrega": {"del_documento", "acciones_del_dte", "reenviar", "ajustes_cambiaron"},
+	"entrega": {"del_documento", "acciones_del_dte", "reenviar", "ajustes_cambiaron", "leer_json"},
 	"liquidacion": {"ofrece_el_mes_anterior"},
 	"renta_cobro": {"del_cobro"},
 	"renta_compra": {"del_pago"},

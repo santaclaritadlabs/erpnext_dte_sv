@@ -51,6 +51,13 @@ def _sufijo(nombre):
 	return SIN_SELLO if frappe.db.get_value(DT, nombre, "estado") == CONTINGENCIA else ""
 
 
+@frappe.whitelist()
+def leer_json(nombre):
+	"""El JSON conservado de un DTE, para quien puede leerlo. Por el MCP, una descarga solo devuelve el nombre y el tamaño del archivo.
+	Hace commit."""
+	return frappe.parse_json(archivos.para_descargar(nombre, f"{nombre}{_sufijo(nombre)}.json").decode())
+
+
 def _pdf(nombre, sufijo=""):
 	return f"{nombre}{sufijo}.pdf"
 

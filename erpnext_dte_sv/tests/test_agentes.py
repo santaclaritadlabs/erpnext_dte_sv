@@ -95,6 +95,8 @@ class TestAgente(ComoAgente, PruebaFactura):
 			self.assertEqual(frappe.get_doc("DTE", si.dte).estado, "Procesado")
 			frappe.has_permission("DTE", "read", si.dte, throw=True)
 			self.assertEqual(entrega.acciones_del_dte(si.dte), ["reenviar"])
+			leido = entrega.leer_json(si.dte)
+		self.assertEqual(leido["identificacion"]["codigoGeneracion"], si.dte)
 		# Una persona lo mandó después a otro correo: el agente sigue usando el del JSON emitido.
 		entrega.reenviar(si.dte, "otro@example.com")
 		self.detenido("DTE-AGENTE-02", entrega.reenviar, si.dte, "otro@example.com")

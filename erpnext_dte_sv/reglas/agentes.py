@@ -17,9 +17,11 @@ AUTOMATICO = "[DTE-AGENTE-06] Un agente no puede programar documentos ni envíos
 CORREO_SIN_ENVIAR = (
 	"[DTE-AGENTE-07] Un agente no puede enviar correos desde ERPNext. Solo puede reenviar un DTE."
 )
+COMPRA_PAGADA = "[DTE-AGENTE-08] Un agente no puede guardar una compra ya pagada. Guárdala sin el pago y pide el pago aparte."
 
 CUENTA_BANCARIA = "Bank Account"
 MOVIMIENTO = "Stock Entry"
+RECEPCION = "Purchase Receipt"
 ARCHIVO = "File"
 DTE = "DTE"
 # Los guarda, los valida y los cancela sin aprobación. Un movimiento de inventario, solo con estos propósitos.
@@ -31,7 +33,7 @@ SIN_APROBACION = frozenset(
 		"Material Request",
 		"Supplier Quotation",
 		"Request for Quotation",
-		"Purchase Receipt",
+		RECEPCION,
 		"Pick List",
 		"Packing Slip",
 		"Delivery Note",
@@ -58,7 +60,7 @@ CON_APROBACION = frozenset(
 )
 # La marca del borrador que hizo o cambió un agente: solo lo valida su aprobador.
 MARCA = "dte_de_agente"
-MARCADOS = CON_APROBACION | {"Delivery Note", MOVIMIENTO}
+MARCADOS = CON_APROBACION | {"Delivery Note", MOVIMIENTO, RECEPCION}
 SOLO_GUARDA = frozenset(("Lead", "Opportunity", "ToDo", "Comment", "Documento Recibido", ARCHIVO))
 # El rol que puede escribir uno de estos no va con «Agente DTE».
 PRECIOS_DE_LISTA = ("Item Price", "Price List", "Pricing Rule")
@@ -108,7 +110,8 @@ CAMPOS_DIRECTOS = ("on_hold", "release_date", "clearance_date")
 
 def error(evento, d):
 	"""El mensaje que detiene al agente, o None. evento: el de Frappe. d: doctype, sin_permisos (ERPNext guarda sin mirar los
-	permisos), validado (no era un borrador), en_caja, proposito, con_dte, publico, cuenta_activa, revisada (la ficha, o la de la
+	permisos), validado (no era un borrador), en_caja, pagada (una compra), proposito, con_dte, es_devolucion, publico, ajeno (lo
+	creó otro usuario), cuenta_activa, revisada (la ficha, o la de la
 	dirección), cambios (los campos que cambian en ella) y campos_directos (si cambia uno de CAMPOS_DIRECTOS)."""
 	doctype = d["doctype"]
 	if evento == "before_change":
@@ -119,6 +122,8 @@ def error(evento, d):
 		return None
 	if doctype in DE_CAJA or d["en_caja"]:
 		return VENTA_DE_CAJA
+	if d["pagada"]:
+		return COMPRA_PAGADA
 	if doctype in AUTOMATICOS:
 		return AUTOMATICO
 	if doctype == DTE or doctype in PRECIOS:
@@ -134,14 +139,16 @@ def error(evento, d):
 	return NO_PUEDE
 
 
-def necesita_aprobacion(doctype, proposito, *, con_dte):
-	"""Si validar ese documento de un agente espera a su aprobador. con_dte: si emite o ya tiene un DTE."""
+def necesita_aprobacion(doctype, proposito, *, con_dte, es_devolucion):
+	"""Si validar ese documento de un agente espera a su aprobador. con_dte: si emite o ya tiene un DTE. La devolución de una recepción
+	saca existencias sin una venta."""
 	otro_proposito = doctype == MOVIMIENTO and proposito not in PROPOSITOS_SIN_APROBACION
-	return doctype in CON_APROBACION or bool(con_dte) or otro_proposito
+	al_proveedor = doctype == RECEPCION and bool(es_devolucion)
+	return doctype in CON_APROBACION or bool(con_dte) or otro_proposito or al_proveedor
 
 
 def _solo_guarda(evento, d):
-	return NO_PUEDE if d["publico"] and evento != "on_trash" else None
+	return NO_PUEDE if d["ajeno" if evento == "on_trash" else "publico"] else None
 
 
 def _ficha(evento, d):
@@ -163,7 +170,9 @@ def _sin_aprobacion(evento, d):
 	"""Lo que va al MH al validarlo se detiene al crear su registro DTE; aquí, lo que ya lo tiene."""
 	if evento in ("before_validate", "on_trash"):
 		return None
-	necesita = necesita_aprobacion(d["doctype"], d["proposito"], con_dte=d["con_dte"])
+	necesita = necesita_aprobacion(
+		d["doctype"], d["proposito"], con_dte=d["con_dte"], es_devolucion=d["es_devolucion"]
+	)
 	return PIDE_APROBACION if necesita else None
 
 

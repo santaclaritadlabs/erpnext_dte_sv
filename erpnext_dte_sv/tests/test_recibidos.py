@@ -8,7 +8,7 @@ from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import archivos, bitacora, conservacion, recibidos
 from erpnext_dte_sv.reglas import recibidos as reglas
-from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, como, emisor
+from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, agente, como, emisor
 from erpnext_dte_sv.tests.utils_caja import usuario
 from erpnext_dte_sv.tests.utils_recibidos import (
 	CODIGO,
@@ -233,6 +233,13 @@ class TestDesdeLaCompra(CasoDeRecibidos):
 		self.assertIsNone(self.en_la_compra(inv.name))
 		recibidos.enlazar(r["documento"], inv.name)
 		self.assertEqual(self.en_la_compra(inv.name), r["documento"])
+
+	def test_lo_que_llena_un_agente_espera_a_su_aprobador(self):
+		inv, d = self.compra_de(), self.guardado(dte())
+		with como(agente()):
+			recibidos.enlazar(d.name, inv.name)
+		self.assertTrue(frappe.db.get_value(COMPRA, inv.name, "bill_no"))
+		self.assertTrue(frappe.db.get_value(COMPRA, inv.name, "dte_de_agente"))
 
 	def test_no_se_enlaza_a_la_compra_de_otra_empresa_ni_un_evento(self):
 		inv = self.compra_de()

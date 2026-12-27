@@ -86,11 +86,11 @@ main.ancho code{overflow-wrap:anywhere}
 <table>
 <thead><tr><th>Qué puede hacer</th><th>Documentos</th></tr></thead>
 <tbody>
-<tr><td class="c">Guardar, validar y cancelar solo</td><td>Quotation, Sales Order, Purchase Order, Material Request, Supplier Quotation, Request for Quotation, Purchase Receipt, Pick List, Packing Slip, Delivery Note sin nota de remisión, y Stock Entry de entrada (Material Receipt) o de traslado (Material Transfer) sin nota de remisión</td></tr>
-<tr><td class="c">Guardar en borrador y pedir aprobación</td><td>Sales Invoice, Purchase Invoice, Payment Entry, Payment Request, Payment Order, Journal Entry, Bank Account, Stock Reconciliation, Stock Entry de otro propósito, Liquidación a mandante DTE, Donación recibida DTE, y los de la fila anterior si llevan DTE</td></tr>
+<tr><td class="c">Guardar, validar y cancelar solo</td><td>Quotation, Sales Order, Purchase Order, Material Request, Supplier Quotation, Request for Quotation, Purchase Receipt que no es una devolución, Pick List, Packing Slip, Delivery Note sin nota de remisión, y Stock Entry de entrada (Material Receipt) o de traslado (Material Transfer) sin nota de remisión</td></tr>
+<tr><td class="c">Guardar en borrador y pedir aprobación</td><td>Sales Invoice, Purchase Invoice, Payment Entry, Payment Request, Payment Order, Journal Entry, Bank Account, Stock Reconciliation, Stock Entry de otro propósito, Purchase Receipt de una devolución al proveedor, Liquidación a mandante DTE, Donación recibida DTE, y los de la fila anterior si llevan DTE</td></tr>
 <tr><td class="c">Crear, y cambiar con límites</td><td>Customer, Supplier, Item, Address y Contact (<a href="#nuevos">Registros nuevos</a>)</td></tr>
 <tr><td class="c">Lo que ERPNext guarda por los anteriores con los permisos del usuario</td><td>Serial and Batch Bundle y Stock Reservation Entry</td></tr>
-<tr><td class="c">Guardar</td><td>Lead, Opportunity, ToDo, Comment, Documento Recibido y archivos, siempre privados</td></tr>
+<tr><td class="c">Guardar</td><td>Lead, Opportunity, ToDo, Comment, Documento Recibido y archivos, siempre privados. Solo borra los que creó él</td></tr>
 </tbody>
 </table>
 
@@ -252,10 +252,11 @@ main.ancho code{overflow-wrap:anywhere}
 <tr><td class="c">DTE-AGENTE-01</td><td>El agente intenta guardar o validar algo que necesita aprobación.</td><td>«[DTE-AGENTE-01] Esto necesita el visto bueno de una persona. Pide la aprobación.»</td></tr>
 <tr><td class="c">DTE-AGENTE-02</td><td>El agente reenvía a otro correo.</td><td>«[DTE-AGENTE-02] Un agente solo puede reenviar el DTE al correo con que se emitió.»</td></tr>
 <tr><td class="c">DTE-AGENTE-03</td><td>El agente usa una acción o guarda un tipo de documento que no está en la lista de lo permitido.</td><td>«[DTE-AGENTE-03] Un agente no puede hacer esto. Pídelo a una persona.»</td></tr>
-<tr><td class="c">DTE-AGENTE-04</td><td>Se guarda un usuario con roles que no van juntos.</td><td>«[DTE-AGENTE-04] Un usuario con el rol Agente DTE no puede ser Administrator ni tener System Manager, Script Manager, Administrador DTE, Accounts Manager ni un rol que cambie precios.»</td></tr>
+<tr><td class="c">DTE-AGENTE-04</td><td>Se guarda un usuario con roles que no van juntos, o se le da a un rol de un agente el permiso de cambiar precios.</td><td>«[DTE-AGENTE-04] Un usuario con el rol Agente DTE no puede ser Administrator ni tener System Manager, Script Manager, Administrador DTE, Accounts Manager ni un rol que cambie precios.»</td></tr>
 <tr><td class="c">DTE-AGENTE-05</td><td>El agente crea o cambia una venta, una apertura o un cierre de caja.</td><td>«[DTE-AGENTE-05] Un agente no puede hacer ventas de caja.»</td></tr>
 <tr><td class="c">DTE-AGENTE-06</td><td>El agente crea o cambia una suscripción, su plan, una repetición o un envío automático.</td><td>«[DTE-AGENTE-06] Un agente no puede programar documentos ni envíos automáticos.»</td></tr>
 <tr><td class="c">DTE-AGENTE-07</td><td>Motivo de un correo del agente que quedó sin enviar.</td><td>«[DTE-AGENTE-07] Un agente no puede enviar correos desde ERPNext. Solo puede reenviar un DTE.»</td></tr>
+<tr><td class="c">DTE-AGENTE-08</td><td>El agente guarda una factura de compra marcada como pagada, que registraría el pago sin pasar por quien aprueba los pagos.</td><td>«[DTE-AGENTE-08] Un agente no puede guardar una compra ya pagada. Guárdala sin el pago y pide el pago aparte.»</td></tr>
 <tr><td class="c">DTE-APROBAR-01</td><td>No hay quien apruebe lo que se pide.</td><td>«[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor DTE, «Quién aprueba».»</td></tr>
 <tr><td class="c">DTE-APROBAR-02</td><td>Aprueba o valida alguien que no es aprobador de ese documento.</td><td>«[DTE-APROBAR-02] Este documento lo hizo un agente. Lo aprueba {persona}.»</td></tr>
 <tr><td class="c">DTE-APROBAR-03</td><td>El documento cambió después de la solicitud.</td><td>«[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo.»</td></tr>
@@ -275,7 +276,7 @@ main.ancho code{overflow-wrap:anywhere}
 <p>La guía orienta, no protege: un agente puede no seguirla. La protección es el rol.</p>
 
 <h2 id="json">Leer el JSON de un DTE</h2>
-<p>Por el MCP, la descarga de un archivo devuelve solo su nombre y su tamaño. Se agrega un método que devuelve el contenido del JSON conservado, para quien puede leer el DTE. Hace la misma revisión del hash que la descarga (ESP-007) y no genera nada de nuevo.</p>
+<p>Por el MCP, la descarga de un archivo devuelve solo su nombre y su tamaño. El método <code>entrega.leer_json</code> devuelve el contenido del JSON conservado, para quien puede leer el DTE. Hace la misma revisión del hash que la descarga (ESP-007) y no genera nada de nuevo.</p>
 
 <h2 id="bitacora">Bitácora</h2>
 <p>Lo que hace el agente queda con su usuario, como lo de cualquier persona. Además, asignar o quitar el rol «Agente DTE» se anota, igual que Administrador DTE y System Manager. Así se puede saber después si un usuario era un agente en una fecha.</p>
