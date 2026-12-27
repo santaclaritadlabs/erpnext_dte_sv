@@ -16,6 +16,9 @@ def error(evento, doctype, **d):
 			"en_caja",
 			"proposito",
 			"con_dte",
+			"pagada",
+			"es_devolucion",
+			"ajeno",
 			"publico",
 			"cuenta_activa",
 			"campos_directos",
@@ -44,6 +47,9 @@ def test_textos_de_los_mensajes():
 	)
 	assert agentes.CORREO_SIN_ENVIAR == (
 		"[DTE-AGENTE-07] Un agente no puede enviar correos desde ERPNext. Solo puede reenviar un DTE."
+	)
+	assert agentes.COMPRA_PAGADA == (
+		"[DTE-AGENTE-08] Un agente no puede guardar una compra ya pagada. Guárdala sin el pago y pide el pago aparte."
 	)
 
 
@@ -88,6 +94,24 @@ def test_lo_que_erpnext_cambia_sin_guardar_el_documento():
 	assert error(DIRECTO, "Purchase Invoice", campos_directos=True) == agentes.PIDE_APROBACION
 	assert error(DIRECTO, "Sales Invoice") is None
 	assert error(DIRECTO, "Sales Order", campos_directos=True) is None
+
+
+def test_una_devolucion_al_proveedor_espera_y_la_recepcion_no():
+	for evento in (VALIDAR, CANCELAR):
+		assert error(evento, "Purchase Receipt", es_devolucion=True) == agentes.PIDE_APROBACION
+	assert error(GUARDAR, "Purchase Receipt", es_devolucion=True) is None
+	assert error(VALIDAR, "Delivery Note", es_devolucion=True) is None
+
+
+def test_una_compra_no_lleva_el_pago():
+	for evento in (GUARDAR, VALIDAR):
+		assert error(evento, "Purchase Invoice", pagada=True) == agentes.COMPRA_PAGADA
+
+
+def test_no_borra_lo_de_otro():
+	assert error(BORRAR, "File", ajeno=True) == agentes.NO_PUEDE
+	assert error(BORRAR, "File", publico=True) is None
+	assert error(GUARDAR, "Documento Recibido", ajeno=True) is None
 
 
 def test_ventas_de_caja():

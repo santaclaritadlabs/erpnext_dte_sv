@@ -2,7 +2,7 @@
 
 from math import inf
 
-from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, DIRECCIONES, FICHAS, MOVIMIENTO, PRECIOS
+from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, DIRECCIONES, FICHAS, MOVIMIENTO, PRECIOS, RECEPCION
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, ORIGENES, TIPOS_SOPORTADOS
 
 SOLICITUD = "Solicitud de Aprobacion DTE"
@@ -40,6 +40,7 @@ POR_DOCTYPE = {
 	CUENTA_BANCARIA: CUENTAS,
 	"Stock Reconciliation": INVENTARIO,
 	MOVIMIENTO: INVENTARIO,
+	RECEPCION: INVENTARIO,
 	**dict.fromkeys(sorted(PRECIOS), DE_PRECIOS),
 	**dict.fromkeys(sorted(FICHAS), DE_FICHAS),
 }
@@ -65,6 +66,7 @@ SIN_APROBADOR = "[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor 
 CAMBIO = "[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo."
 SIN_MOTIVO = "Escribe el motivo del rechazo."
 NO_HACE_FALTA = "Esto no necesita aprobación."
+NO_ES_INVALIDACION = "Este DTE no es una invalidación."
 SIN_CAMBIOS = "No hay ningún cambio que proponer."
 MEZCLA = "Pide en una solicitud los precios y en otra los datos de clientes, proveedores y artículos."
 UNA_POR_UNA = "En Producción se aprueba una por una."

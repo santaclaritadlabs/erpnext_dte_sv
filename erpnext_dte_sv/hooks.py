@@ -66,7 +66,14 @@ doctype_js = {
 		"public/js/aprobacion.js",
 	],
 	**dict.fromkeys(
-		("Payment Request", "Payment Order", "Journal Entry", "Bank Account", "Stock Reconciliation"),
+		(
+			"Payment Request",
+			"Payment Order",
+			"Journal Entry",
+			"Bank Account",
+			"Stock Reconciliation",
+			"Purchase Receipt",
+		),
 		"public/js/aprobacion.js",
 	),
 	"Constancia de retencion de renta": "public/js/constancia_renta.js",
@@ -189,6 +196,7 @@ doc_events = {
 		"validate": "erpnext_dte_sv.agentes.revisar_roles",
 		"on_update": "erpnext_dte_sv.bitacora.roles_del_usuario",
 	},
+	"Custom DocPerm": {"validate": "erpnext_dte_sv.agentes.revisar_permiso"},
 	"File": {
 		"validate": "erpnext_dte_sv.archivos.proteger_archivo",
 		"on_trash": "erpnext_dte_sv.archivos.proteger_archivo",

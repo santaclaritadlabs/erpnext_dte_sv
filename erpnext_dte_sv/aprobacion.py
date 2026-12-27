@@ -11,6 +11,7 @@ from frappe.utils import escape_html, get_link_to_form, get_url_to_form
 from erpnext_dte_sv import (
 	agentes,
 	aprobadores,
+	archivos,
 	bitacora,
 	contingencia,
 	correccion,
@@ -24,6 +25,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
+from erpnext_dte_sv.registro import jws_vigente
 from erpnext_dte_sv.reglas import agentes as limites
 from erpnext_dte_sv.reglas import aprobacion as reglas
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, PRODUCCION, PRUEBAS
@@ -36,7 +38,8 @@ SOBRE_UN_DTE = {
 }
 # Una persona no los valida con un cliente, proveedor o artículo sin revisar; los demás, si dan un DTE.
 FACTURAS = ("Sales Invoice", "POS Invoice", "Purchase Invoice")
-TOTALES = ("grand_total", "paid_amount", "total_debit", "total")
+# Primero, en la moneda de la empresa.
+TOTALES = ("base_grand_total", "base_paid_amount", "grand_total", "total_debit", "total")
 NOMBRES_DE_CONTRAPARTE = ("customer_name", "supplier_name", "party_name", "party")
 
 
@@ -194,7 +197,11 @@ def _crear(previa, datos_, personas):
 
 def _se_puede_pedir(que, doc):
 	if que in reglas.SOBRE_UN_DTE:
+		if que == reglas.CORREGIR_INVALIDACION and not doc.get("dte_invalidado"):
+			frappe.throw(reglas.NO_ES_INVALIDACION)
 		return doc.doctype == "DTE"
+	if not doc.get(limites.MARCA):  # lo de una persona lo valida ella
+		return False
 	if que == reglas.ACTIVAR:
 		return doc.doctype == limites.CUENTA_BANCARIA and doc.disabled
 	return que == reglas.VALIDAR and doc.docstatus.is_draft() and _necesita(doc)
@@ -202,7 +209,7 @@ def _se_puede_pedir(que, doc):
 
 def _necesita(doc):
 	return doc.meta.is_submittable and limites.necesita_aprobacion(
-		doc.doctype, doc.get("purpose"), con_dte=_tipo_dte(doc)
+		doc.doctype, doc.get("purpose"), con_dte=_tipo_dte(doc), es_devolucion=doc.get("is_return")
 	)
 
 
@@ -223,9 +230,10 @@ def _ensayar(que, doc, solicitud, persona):
 
 
 def _personas(que, doc):
-	"""Quién la solicita y quién la realiza, como los propone el cuadro a la persona que aprueba."""
+	"""Quién la solicita y quién la realiza, como los propone el cuadro a la persona que aprueba. Vacío si el DTE no tiene su documento
+	firmado: la invalidación dice por qué no se puede."""
 	dte = base.leer_dte(doc.dte_invalidado if que == reglas.CORREGIR_INVALIDACION else doc.name)
-	return invalidacion.personas_del_cuadro(dte)
+	return invalidacion.personas_del_cuadro(dte) if archivos.existe(dte.name, jws_vigente(dte.name)) else {}
 
 
 def _avisar(s, personas):
@@ -304,7 +312,7 @@ def _con_quien_aprueba(s):
 	"""Los datos que mandó el agente. Quien realiza la invalidación es quien la aprueba, si sus datos ya están en el Emisor DTE."""
 	propuestas = _personas(s.que, frappe.get_doc(s.documento_tipo, s.documento))
 	propias = {campo: valor for campo, valor in propuestas.items() if campo.startswith("realiza_")}
-	return {**frappe.parse_json(s.solicitud), **(propias if propias["realiza_nombre"] else {})}
+	return {**frappe.parse_json(s.solicitud), **(propias if propias.get("realiza_nombre") else {})}
 
 
 def _para_resolver(nombre):

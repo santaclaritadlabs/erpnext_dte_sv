@@ -8,11 +8,12 @@ from frappe.utils import cint, cstr, escape_html, getdate
 from frappe.utils.pdf import pdf_contains_js
 from pypdf.errors import PyPdfError
 
-from erpnext_dte_sv import archivos, bitacora, compras, datos, renta_compra
+from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, renta_compra
 from erpnext_dte_sv.dte_sv.doctype.dte.dte import MSG, del_conector
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
 from erpnext_dte_sv.reglas import cre, representacion
 from erpnext_dte_sv.reglas import recibidos as reglas
+from erpnext_dte_sv.reglas.agentes import MARCA
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, LIQUIDACION
 
 DT = reglas.DOCTYPE
@@ -435,7 +436,8 @@ def enlazar(documento, compra):
 		}
 		vacios = {campo: v for campo, v in propuestos.items() if v and not inv.get(campo)}
 		if vacios:
-			inv.db_set(vacios)
+			# lo que llena un agente también lo ve el aprobador
+			inv.db_set({**vacios, **({MARCA: 1} if agentes.es_agente() else {})})
 
 
 def _enlazar(d, doc):

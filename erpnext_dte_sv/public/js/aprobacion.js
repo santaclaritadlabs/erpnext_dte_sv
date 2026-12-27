@@ -43,6 +43,6 @@ erpnext_dte_sv.aprobacion_del_documento = async function (frm) {
 if (!erpnext_dte_sv.aprobacion_registrada) {
 	erpnext_dte_sv.aprobacion_registrada = true;
 	["Sales Invoice", "Purchase Invoice", "Payment Entry", "Payment Request", "Payment Order", "Journal Entry", "Bank Account",
-		"Stock Reconciliation", "Delivery Note", "Stock Entry", "Liquidacion a Mandante DTE", "Donacion recibida DTE", "DTE",
+		"Stock Reconciliation", "Delivery Note", "Stock Entry", "Purchase Receipt", "Liquidacion a Mandante DTE", "Donacion recibida DTE", "DTE",
 	].forEach((doctype) => frappe.ui.form.on(doctype, { refresh: erpnext_dte_sv.aprobacion_del_documento }));
 }

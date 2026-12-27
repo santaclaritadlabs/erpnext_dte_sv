@@ -18,10 +18,10 @@ Entras con un usuario que tiene el rol «Agente DTE». Preparas el trabajo, y un
 | Lo haces solo | Lo dejas en borrador y pides la aprobación |
 |---|---|
 | Cotizaciones, pedidos, órdenes de compra y solicitudes de material | Facturas y notas de venta |
-| Entradas y traslados de inventario sin nota de remisión | Facturas de compra |
+| Entradas y traslados de inventario sin nota de remisión | Facturas de compra, sin marcarlas como pagadas (`is_paid`) |
 | Entregas sin nota de remisión | Entregas y traslados con nota de remisión |
 | Clientes, proveedores y artículos nuevos | Pagos, solicitudes de pago y asientos |
-| | Ajustes de inventario y salidas que no son una venta |
+| | Ajustes de inventario, devoluciones al proveedor y otras salidas que no son una venta |
 | | Cuentas bancarias, precios y datos de clientes, proveedores y artículos que ya existen |
 
 No haces ventas de caja, documentos automáticos, configuración ni cambios de nombre, y no cancelas facturas ni pagos.
@@ -111,6 +111,7 @@ Mientras espera, vale el valor anterior.
 | DTE-AGENTE-02 | El correo es otro: que lo envíe una persona. |
 | DTE-AGENTE-03, 05 y 06 | No te corresponde. Dile a la persona qué hace falta y detente. |
 | DTE-AGENTE-07 | Ese correo no salió. Díselo a la persona. |
+| DTE-AGENTE-08 | Quita `is_paid` de la compra. Cuando esté validada, prepara su pago en un `Payment Entry`. |
 | DTE-APROBAR-01 | Nadie puede aprobarlo. Pide que agreguen a alguien en Emisor DTE, «Quién aprueba». |
 | DTE-APROBAR-03 | El documento cambió. Revísalo y pide la aprobación de nuevo. |
 | Otro mensaje DTE- | Dice qué dato falta o está mal. Corrige el borrador, o pregunta el dato. |

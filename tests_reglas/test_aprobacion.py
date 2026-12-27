@@ -106,13 +106,14 @@ def test_cuanto_cambia_un_precio():
 
 
 def test_que_necesita_aprobacion():
-	def necesita(doctype, proposito=None, tipo=None):
-		return agentes.necesita_aprobacion(doctype, proposito, con_dte=tipo)
+	def necesita(doctype, proposito=None, tipo=None, es_devolucion=0):
+		return agentes.necesita_aprobacion(doctype, proposito, con_dte=tipo, es_devolucion=es_devolucion)
 
 	assert necesita("Sales Invoice") and necesita("Payment Entry")
 	assert not necesita("Delivery Note") and necesita("Delivery Note", tipo="04")
 	assert not necesita("Stock Entry", "Material Receipt") and necesita("Stock Entry", "Material Issue")
 	assert necesita("Stock Entry", "Material Transfer", "04")
+	assert not necesita("Purchase Receipt") and necesita("Purchase Receipt", es_devolucion=1)
 
 
 def test_lo_que_dice_el_dte_sin_su_numero():
