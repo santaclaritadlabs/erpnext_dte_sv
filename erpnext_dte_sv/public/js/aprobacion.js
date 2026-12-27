@@ -31,6 +31,10 @@ erpnext_dte_sv.aprobacion_del_documento = async function (frm) {
 	} else if (r.solicitud) {
 		frm.dashboard.add_comment(__("Rechazada: {0}", [e(r.solicitud.motivo)]), "red", true);
 	}
+	if (r.solicitud || r.ajeno) { // sobra el «Valide este documento para confirmar» de Frappe; los demás avisos se quedan
+		const sobra = __("Submit this document to confirm");
+		frm.layout.message.find(".form-message").filter((_, m) => $(m).text().trim() === sobra).remove();
+	}
 	if (r.espera && r.aprueba) erpnext_dte_sv.resolver_solicitud(frm, r.solicitud);
 	else if (r.ajeno && frm.doc.docstatus === 0 && !frm.is_dirty()) frm.page.clear_primary_action(); // lo valida su aprobador
 };
