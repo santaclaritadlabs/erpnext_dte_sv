@@ -20,7 +20,7 @@ td.r{white-space:nowrap;font-weight:500}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-001</p>
 <h1>Pruebas en el ambiente de pruebas del MH</h1>
-<p class="nota"><strong>Versión de trabajo 0.7.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega las pruebas de ESP-011 a ESP-015 (factura de exportación, sujeto excluido y retención, nota de remisión, terceros y liquidaciones, y comprobante de donación): PMH-48 a PMH-99, salvo PMH-79, 80 y 86, que no se usan, y PMH-91, que es de ESP-009, ejecutadas del 20 al 22 de diciembre de 2026 salvo las pendientes. También agrega PMH-91, de la versión 1.2 de ESP-009. La 0.7 agrega PMH-100, de la versión 1.1 de ESP-014. La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
+<p class="nota"><strong>Versión de trabajo 0.8.</strong> Las cinco pruebas imprescindibles se ejecutaron el 16 de diciembre de 2026 y dieron el resultado A. La 0.3 agrega las pruebas que pide la especificación de <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008): PMH-20 y PMH-22 a PMH-28 se ejecutaron el 18 de diciembre de 2026 y dieron el resultado A. El número PMH-21 no se usa. Las demás siguen pendientes. La 0.4 agrega las pruebas de la especificación de <a href="invalidacion.html">invalidación</a> (ESP-009), PMH-29 a PMH-35, y los resultados de PMH-10, 11, 12, 14, 15 y 16, todos del 19 de diciembre de 2026. La 0.5 agrega las pruebas de la especificación de <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010), PMH-36 a PMH-47, ejecutadas el 20 y el 22 de diciembre de 2026. PMH-38 queda en parte. La 0.6 agrega las pruebas de ESP-011 a ESP-015 (factura de exportación, sujeto excluido y retención, nota de remisión, terceros y liquidaciones, y comprobante de donación): PMH-48 a PMH-99, salvo PMH-79, 80 y 86, que no se usan, y PMH-91, que es de ESP-009, ejecutadas del 20 al 22 de diciembre de 2026 salvo las pendientes. También agrega PMH-91, de la versión 1.2 de ESP-009. La 0.7 agrega PMH-100, de la versión 1.1 de ESP-014. La 0.8 agrega PMH-101 a PMH-105, de <a href="propina-y-turismo.html">propina y turismo</a> (ESP-020). La columna <em>Estado</em> del resumen se actualiza a medida que se hacen.</p>
 
 <p class="lead">Varias reglas del conector dependen de cómo responde de verdad el Sistema de Transmisión del Ministerio de Hacienda (MH), en puntos que sus manuales no documentan o documentan de forma ambigua. Esta especificación dice qué hay que probar en el ambiente de pruebas, cómo, qué observar y, para cada resultado posible, qué regla se confirma o se ajusta y qué partes de la documentación cambian.</p>
 
@@ -151,6 +151,11 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td><a href="#pmh-84">PMH-84</a></td><td>CDE a un donante extranjero</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-85">PMH-85</a></td><td>Modelo diferido e invalidación del CDE</td><td>—</td><td>Comprobante de donación</td><td><span class="badge ok">Resultado A</span></td></tr>
 <tr><td><a href="#pmh-19">PMH-19</a></td><td>DTE de diciembre transmitido en enero</td><td>—</td><td>Ninguno (confirma RF-003); solo se ejecuta en el cambio de año</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-101">PMH-101</a></td><td>Factura y crédito fiscal con propina y otro cargo</td><td>—</td><td>Propina y turismo</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-102">PMH-102</a></td><td>Factura y crédito fiscal con turismo</td><td>—</td><td>Propina y turismo</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-103">PMH-103</a></td><td>Notas con turismo</td><td>—</td><td>Propina y turismo</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-104">PMH-104</a></td><td>Retorno con turismo y propina</td><td>—</td><td>Propina y turismo</td><td><span class="badge">Pendiente</span></td></tr>
+<tr><td><a href="#pmh-105">PMH-105</a></td><td>CLE con turismo</td><td>—</td><td>Propina y turismo</td><td><span class="badge">Pendiente</span></td></tr>
 </tbody>
 </table>
 
@@ -1111,6 +1116,44 @@ td.r{white-space:nowrap;font-weight:500}
 <tr><td class="r">C. El de enero rechazado</td><td>Se consulta al MH antes de construir la emisión, porque contradice el reinicio anual de la NCT 7.1.2.</td><td>RF-003, tras la respuesta del MH.</td></tr>
 </tbody>
 </table>
+</section>
+
+<h2 id="esp-020">Pruebas de la propina y el turismo (ESP-020)</h2>
+<p>Las pide la especificación de <a href="propina-y-turismo.html#verificar">propina, cargos sin impuesto y turismo</a> (ESP-020).</p>
+
+<section class="prueba" id="pmh-101">
+<h3>PMH-101 · Factura y crédito fiscal con propina y otro cargo</h3>
+<p><strong>Pasos.</strong> Una factura y un crédito fiscal con una línea gravada, una propina y otro cargo que no afecta la base imponible.</p>
+<p><strong>Qué se decide.</strong> Forma del ítem del cargo y del total a pagar (MF XII).</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
+</section>
+
+<section class="prueba" id="pmh-102">
+<h3>PMH-102 · Factura y crédito fiscal con turismo</h3>
+<p><strong>Pasos.</strong> Una factura y un crédito fiscal con dos noches de alojamiento con el tributo 59, una cena sin él y una propina.</p>
+<p><strong>Qué se decide.</strong> Que el MH acepta en la factura el 5 % sobre el precio sin IVA: el manual no trae un ejemplo (MF XIV).</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
+</section>
+
+<section class="prueba" id="pmh-103">
+<h3>PMH-103 · Notas con turismo</h3>
+<p><strong>Pasos.</strong> Una nota de crédito parcial con turismo y propina, y una nota de débito con turismo, sobre el crédito fiscal de PMH-102.</p>
+<p><strong>Qué se decide.</strong> Los tributos por ítem y en el resumen de una nota.</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
+</section>
+
+<section class="prueba" id="pmh-104">
+<h3>PMH-104 · Retorno con turismo y propina</h3>
+<p><strong>Pasos.</strong> Un Evento de Retorno parcial con turismo y propina, sobre la factura de PMH-102.</p>
+<p><strong>Qué se decide.</strong> Si el retorno admite el tributo 59: el manual lo nombra, su tabla de códigos no lo lista y el esquema lo admite.</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
+</section>
+
+<section class="prueba" id="pmh-105">
+<h3>PMH-105 · CLE con turismo</h3>
+<p><strong>Pasos.</strong> Un CLE con una factura y un crédito fiscal con turismo, vendidos por cuenta del mandante.</p>
+<p><strong>Qué se decide.</strong> Los tributos del renglón y del resumen (Anexo IV, campo 96).</p>
+<p><strong>Resultado observado.</strong> Sin correr.</p>
 </section>
 
 <h2>Lo que no se resuelve en el ambiente de pruebas</h2>

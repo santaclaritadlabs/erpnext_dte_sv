@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: propina, cargos sin impuesto y turismo · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+pre.mermaid.diagrama-mapa{max-width:900px;margin-inline:auto}
+pre.mermaid.diagrama-mapa svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-chico{max-width:560px;margin-inline:auto}
+pre.mermaid.diagrama-chico svg{max-width:100%;height:auto}
+pre.mermaid.diagrama-ancho{width:100%}
+pre.mermaid.diagrama-ancho svg{width:100%;max-width:100%;height:auto}
+pre.mermaid .node a,pre.mermaid a .node{cursor:pointer}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-020</p>
+<h1>Propina, cargos sin impuesto y contribución de turismo</h1>
+<p class="nota"><strong>Versión 1.0, del 28 de diciembre de 2026.</strong> Se apoya en <a href="app-y-configuracion.html">app y configuración</a> (ESP-005), <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007), <a href="invalidacion.html">invalidación</a> (ESP-009), <a href="credito-fiscal-notas-y-retorno.html">crédito fiscal, notas y retorno</a> (ESP-010) y <a href="terceros-y-liquidaciones.html">terceros y liquidaciones</a> (ESP-014). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Un restaurante cobra una propina, que no lleva impuestos. Un hotel cobra la contribución especial de turismo, el 5 % del alojamiento, además del IVA. Esta especificación agrega los dos cobros a la factura, al crédito fiscal, a sus notas y retornos, y la contribución al comprobante de liquidación de una agencia que vende alojamiento por cuenta de un hotel.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RF-187 y RF-188, y RNF-090 a RNF-098.</dd>
+<dt>Fuentes del MH</dt><dd>Manual Funcional 2.0, XII (cargos y abonos que no afectan la base imponible) y XIV, sección 1 (tributos que se suman al total); Normativa 2.0, Anexo IV, campo 96 (tributos por ítem); Catálogos v1.1: CAT-015 (código 59, «Turismo: por alojamiento (5%)»); esquemas <code>fe-f-v2</code>, <code>fe-ccf-v4</code>, <code>fe-nc-v4</code>, <code>fe-nd-v4</code>, <code>fe-eret-v1</code> y <code>fe-cl-v2</code>.</dd>
+<dt>Ley</dt><dd>Ley de Turismo, arts. 16 a 19, y su reglamento, arts. 67 a 82: la base es el precio del alojamiento sin IVA, la contribución va separada en el documento (art. 78) y en una cuenta propia (art. 80), y se declara cada mes. Cada empresa la confirma con su contador.</dd>
+<dt>Versiones</dt><dd>ERPNext y Frappe v16.</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>.</dd>
+</dl>
+
+<h2 id="alcance">Alcance</h2>
+<table>
+<thead><tr><th>Documento</th><th>Propina y otros cargos sin impuesto</th><th>Turismo (5 %)</th></tr></thead>
+<tbody>
+<tr><td>Factura (01) y crédito fiscal (03), en oficina y en caja</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Nota de crédito (05) y Evento de Retorno (18)</td><td>Sí, junto con al menos un artículo que se devuelve</td><td>Sí, en proporción a lo devuelto</td></tr>
+<tr><td>Nota de débito (06)</td><td>No: un cargo nuevo va en otra factura</td><td>Sí</td></tr>
+<tr><td>Comprobante de liquidación (08)</td><td>No: el comprobante no tiene ese dato</td><td>Sí</td></tr>
+<tr><td>Factura de exportación (11)</td><td>No</td><td>No: el alojamiento se consume en El Salvador y va en una factura</td></tr>
+<tr><td>Nota de remisión (04) y sujeto excluido (14)</td><td>No</td><td>No</td></tr>
+</tbody>
+</table>
+<p>Quedan fuera los demás tributos del catálogo CAT-015: los del combustible (FOVIAL, COTRANS), los de productores e importadores de alcohol, tabaco y bebidas, y los USD 7.00 por salida del país por vía aérea, que cobra la aerolínea. También los abonos en negativo: un descuento va en el precio o en el descuento de la factura.</p>
+
+<h2 id="ejemplo">Ejemplo</h2>
+<p>Un huésped paga dos noches de USD 100.00 y una cena de USD 30.00, precios sin IVA, y deja USD 3.00 de propina.</p>
+<table>
+<thead><tr><th>Dato del DTE</th><th>Factura</th><th>Crédito fiscal</th></tr></thead>
+<tbody>
+<tr><td>Línea «Habitación doble»: <code>ventaGravada</code>, <code>tributos</code></td><td>226.00, <code>["59"]</code></td><td>200.00, <code>["20", "59"]</code></td></tr>
+<tr><td>Línea «Cena»: <code>ventaGravada</code>, <code>tributos</code></td><td>33.90, <code>null</code></td><td>30.00, <code>["20"]</code></td></tr>
+<tr><td>Línea «Propina»: <code>ventaGravada</code>, <code>noGravado</code></td><td>0.00, 3.00</td><td>0.00, 3.00</td></tr>
+<tr><td><code>resumen.tributos</code></td><td>59: 10.00</td><td>20: 29.90 y 59: 10.00</td></tr>
+<tr><td><code>montoTotalOperacion</code></td><td>269.90</td><td>269.90</td></tr>
+<tr><td><code>totalNoGravado</code></td><td>3.00</td><td>3.00</td></tr>
+<tr><td><code>totalPagar</code></td><td>272.90</td><td>272.90</td></tr>
+</tbody>
+</table>
+
+<h2 id="orden">Orden de construcción</h2>
+<p>Las cuatro partes se publican juntas, para que nadie cobre algo que después no puede devolver.</p>
+<ol>
+<li>Propina y cargos en la factura, el crédito fiscal y la caja.</li>
+<li>Turismo en la factura, el crédito fiscal y la caja.</li>
+<li>Los dos en la nota de crédito, la nota de débito, el retorno y la invalidación.</li>
+<li>Turismo en el comprobante de liquidación.</li>
+</ol>
+
+<h2 id="configuracion">Configuración</h2>
+<table>
+<thead><tr><th>Dónde</th><th>Campo</th><th>Quién</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td>Emisor DTE</td><td>«Cuenta de propinas por pagar» (Link a Account)</td><td>System Manager o Administrador DTE</td><td>La cuenta de la fila de propina. Es un pasivo de la empresa: el dinero es de los empleados. Solo ofrece cuentas de pasivo de esa empresa.</td></tr>
+<tr><td>Punto de Venta DTE</td><td>«Propina»: «Sin propina», «Manual» o «Sugerida», y «Porcentaje sugerido»</td><td>System Manager o Administrador DTE</td><td>«Sin propina» es la inicial. Las otras dos se ofrecen si la empresa ya tiene cuenta de propinas; el porcentaje, solo con «Sugerida».</td></tr>
+<tr><td>Account</td><td>«Cargo sin impuesto» (Check)</td><td>Quien puede editar una cuenta en ERPNext</td><td>Una fila de monto fijo con esa cuenta sale en el DTE como un cargo que no afecta la base imponible. La bitácora registra el cambio, como el de «Tributo del MH».</td></tr>
+<tr><td>Account</td><td>«Tributo del MH»: 59</td><td>Quien puede editar una cuenta en ERPNext</td><td>La cuenta donde se registra la contribución de turismo. El campo ya existe.</td></tr>
+<tr><td>Item Tax Template</td><td>IVA 13 % y turismo 5 %</td><td>Quien configura los impuestos en ERPNext</td><td>Plantilla propia de ERPNext. Se asigna a los artículos de alojamiento o a su grupo.</td></tr>
+</tbody>
+</table>
+
+<h2 id="propina">Propina</h2>
+<p>La venta tiene el campo «Propina», junto a los totales; en caja, está en la pantalla de pago. Se ve solo si el punto de venta usa «Manual» o «Sugerida» y el DTE es una factura o un crédito fiscal. El conector la convierte en una fila de monto fijo en la tabla de impuestos, con la cuenta de propinas, y ERPNext la suma al total. El cajero ve la fila y el total antes de cobrar.</p>
+<ul>
+<li><strong>Manual:</strong> la persona escribe el monto que dejó el cliente.</li>
+<li><strong>Sugerida:</strong> la pantalla propone el porcentaje del consumo, sin IVA, después de descuentos y sin contar las líneas con turismo. En el ejemplo, el 10 % propone USD 3.00 sobre la cena, no USD 23.00 sobre todo. Se recalcula si cambian los artículos, salvo que la persona la haya cambiado o quitado.</li>
+<li><strong>Por la API</strong> no se sugiere nada: la venta lleva la propina que trae «Propina», o ninguna. Así una integración no cobra una propina que nadie aceptó.</li>
+</ul>
+<p>«Propina escrita por una persona» es un campo interno de la venta que distingue una propina quitada de una sin tocar: en los dos casos el monto es 0.00.</p>
+
+<h2 id="cargos">Otros cargos sin impuesto</h2>
+<p>Quien factura agrega una fila de monto fijo («Actual») en la tabla de impuestos con una cuenta marcada «Cargo sin impuesto». La descripción de la fila es la del ítem en el DTE. Ejemplo: una indemnización de USD 20.00 por una lámpara rota no lleva IVA; un envío sí lo lleva y va como artículo.</p>
+<p>La propina y cada cargo van en el cuerpo como un ítem más (Manual Funcional XII): tipo de ítem servicio, cantidad 1, unidad 99, precio, ventas y precio sugerido en 0.00, tributos vacíos y el monto en <code>noGravado</code>. Su suma va en <code>totalNoGravado</code> y se agrega al total a pagar. No entran en la base del IVA, de la retención ni de la percepción, ni los rebaja el descuento de la factura.</p>
+
+<h2 id="turismo">Contribución de turismo</h2>
+<ul>
+<li>La lleva cada línea cuya plantilla de impuestos trae el 5 % en la cuenta con el tributo 59. El conector agrega la fila de esa cuenta si la venta no la tiene, por ejemplo una creada por la API.</li>
+<li>La base es el alojamiento sin IVA y después de los descuentos, también el de la factura.</li>
+<li>La tarifa se escribe con el IVA incluido o sin él, pero siempre sin el 5 %: una habitación que cuesta USD 118.00 con todo se registra en USD 113.00 con IVA.</li>
+<li>El 5 % se suma al monto total de la operación y no entra en la base del IVA, de la retención ni de la percepción.</li>
+<li>La representación gráfica lo muestra en su propia fila del resumen, con el nombre del catálogo.</li>
+</ul>
+
+<h2 id="devoluciones">Notas, retornos e invalidación</h2>
+<ul>
+<li><strong>Turismo.</strong> Se revierte en proporción a lo devuelto. Todas las devoluciones juntas nunca pasan de lo que llevó el documento original, y una devolución completa revierte exactamente lo que quedaba.</li>
+<li><strong>Propina.</strong> Si vuelve toda la venta y no hay devoluciones anteriores, el campo empieza con la propina completa; si vuelve una parte, empieza en 0.00. La persona puede cambiarla. Se ajusta al cambiar las líneas, salvo que la persona haya escrito un monto.</li>
+<li><strong>Otros cargos.</strong> ERPNext copia la fila de la factura original y la persona la cambia o la quita. Si las devoluciones anteriores ya reembolsaron una parte, el conector la baja a lo que queda.</li>
+<li><strong>Tope.</strong> No se devuelve más de cada cargo que lo que queda de él en el documento original.</li>
+<li><strong>Solo la propina.</strong> El MH pide al menos una venta en cada nota y retorno (Manual Funcional XII): la devolución no se valida, y el mensaje dice qué queda por hacer según el plazo de invalidación.</li>
+<li><strong>Invalidación.</strong> Revierte todo el documento, con su propina y su turismo, sin preguntar.</li>
+<li><strong>Nota de débito.</strong> El conector le quita la propina que ERPNext copiaría de la factura.</li>
+</ul>
+
+<h2 id="cle">Comprobante de liquidación</h2>
+<p>El renglón de un DTE con turismo repite el tributo 59 (Normativa, Anexo IV, campo 96, reglas 17 y 18), y el resumen lo consolida como hace con el IVA. Ejemplo: por una habitación de USD 100.00 vendida por cuenta de un hotel, la agencia cobra USD 118.00 y el comprobante informa 100.00 de venta, 13.00 de IVA y 5.00 de turismo. Una propina o un cargo sin impuesto de ese DTE no se informa: el comprobante no tiene ese dato.</p>
+
+<h2 id="mensajes">Mensajes</h2>
+<table>
+<thead><tr><th>Código</th><th>Cuándo</th><th>Texto</th></tr></thead>
+<tbody>
+<tr><td class="c">DTE-CARGO-01</td><td>Una venta con cargos y ninguna línea con monto</td><td>Esta factura solo tiene cargos sin impuesto. El MH pide al menos un artículo con precio mayor que cero.</td></tr>
+<tr><td class="c">DTE-CARGO-02</td><td>Se devuelve más de un cargo que lo que queda</td><td>La propina que devuelves (USD 5.00) pasa de la que queda por devolver (USD 3.00). Escribe 3.00 o menos.</td></tr>
+<tr><td class="c">DTE-CARGO-03</td><td>Un cargo negativo o en porcentaje</td><td>El cargo «Propina» tiene que ser un monto fijo mayor que cero.</td></tr>
+<tr><td class="c" rowspan="2">DTE-CARGO-04</td><td>Una devolución que solo tiene cargos, dentro del plazo de invalidación</td><td>Esta devolución solo tiene propina. El MH pide devolver al menos un artículo. Usa «Invalidar DTE» en la factura original y emite otra sin la propina.</td></tr>
+<tr><td>La misma, con el plazo vencido</td><td>Esta devolución solo tiene propina. El MH pide devolver al menos un artículo y el plazo para invalidar la factura venció el 15/03/2027. Consulta con tu contador cómo registrar el reembolso.</td></tr>
+<tr><td class="c">DTE-CARGO-05</td><td>Llega una propina por la API o una importación, y el punto de venta no la cobra</td><td>El punto de venta Caja 1 no cobra propina. Quita la propina o pide al administrador DTE que la active en ese punto de venta.</td></tr>
+<tr><td class="c">DTE-CARGO-06</td><td>Una nota de débito con un cargo sin impuesto</td><td>Una nota de débito no lleva cargos sin impuesto. Quita el cargo «Indemnización» y cóbralo en una factura nueva.</td></tr>
+<tr><td class="c">DTE-TUR-01</td><td>La tasa de turismo de una línea no es 5 % ni 0 %</td><td>El artículo Habitación doble cobra 8 % de turismo. La ley fija 5 %. Corrige su plantilla de impuestos.</td></tr>
+<tr><td class="c">DTE-TUR-02</td><td>La fila de turismo está incluida en el precio</td><td>La fila de turismo está marcada como incluida en el precio. Quita la marca y escribe la tarifa sin el 5 %.</td></tr>
+<tr><td class="c">DTE-TUR-03</td><td>Alojamiento en una factura de exportación</td><td>Habitación doble es alojamiento y se consume en El Salvador. No va en una factura de exportación. Cambia el tipo de DTE a Factura.</td></tr>
+</tbody>
+</table>
+
+<h2 id="codigo">Dónde va el código</h2>
+<ul>
+<li><strong>Cálculo de la venta.</strong> <code>linea</code>, <code>calcular</code> y lo que usan pasan de <code>reglas/documento.py</code>, que está cerca del máximo de líneas, a <code>reglas/calculo.py</code>. Todos los tipos de venta y de ajuste siguen usando el mismo cálculo, que gana los cargos y el turismo una sola vez.</li>
+<li><strong>Reglas puras nuevas.</strong> <code>reglas/cargos.py</code>: el ítem de un cargo, la propina sugerida, la de una devolución, el tope y los mensajes DTE-CARGO. <code>reglas/turismo.py</code>: el tributo, su tasa, su base, su valor y los mensajes DTE-TUR.</li>
+<li><strong>Revisión local.</strong> <code>reglas/validacion.py</code> comprueba el valor del tributo 59, la suma de los cargos y el total a pagar.</li>
+<li><strong>Notas y retornos.</strong> <code>reglas/notas.py</code> ajusta el turismo con el mismo método que el IVA: lo que toca a lo devuelto hasta ahora menos lo ya ajustado.</li>
+<li><strong>Liquidación.</strong> <code>reglas/cle.py</code>: el tributo y su valor en cada renglón.</li>
+<li><strong>Lectura y filas.</strong> <code>cargos.py</code> lee de la venta los cargos y el turismo de cada línea, y pone la fila de la propina y la de turismo al guardar. La consulta que ya usan el formulario y la caja para la retención devuelve también esas filas y la propina propuesta: la decisión es del servidor.</li>
+<li><strong>Pantallas.</strong> <code>documento_de_origen.js</code> y <code>punto_de_venta.js</code> solo dibujan.</li>
+<li><strong>Formato del MH.</strong> <code>noGravado</code>, <code>totalNoGravado</code> y <code>tributos</code> explican sus valores nuevos, y «Lo que el conector no hace» deja de listar los cargos y el turismo.</li>
+</ul>
+
+<h2 id="verificar">Lo que se verifica en el MH</h2>
+<p>Pruebas nuevas para el <a href="pruebas-ambiente-mh.html">ambiente de pruebas</a>, sin correr.</p>
+<table>
+<thead><tr><th>Prueba</th><th>Qué se envía</th><th>Qué se decide</th></tr></thead>
+<tbody>
+<tr><td class="c">PMH-101</td><td>Una factura y un crédito fiscal con propina y otro cargo.</td><td>Forma del ítem y del total a pagar.</td></tr>
+<tr><td class="c">PMH-102</td><td>La factura y el crédito fiscal del ejemplo, con turismo, cena y propina.</td><td>Que el MH acepta en la factura el 5 % sobre el precio sin IVA: el manual no trae un ejemplo.</td></tr>
+<tr><td class="c">PMH-103</td><td>Una nota de crédito parcial y una nota de débito con turismo, y la nota de crédito también con propina.</td><td>Tributos por ítem y en el resumen de una nota.</td></tr>
+<tr><td class="c">PMH-104</td><td>Un Evento de Retorno con turismo y propina.</td><td>El manual nombra el retorno en la sección de tributos, pero su tabla de códigos no lo lista; el esquema lo admite.</td></tr>
+<tr><td class="c">PMH-105</td><td>Un comprobante de liquidación con una factura y un crédito fiscal con turismo.</td><td>Tributos del renglón y del resumen.</td></tr>
+</tbody>
+</table>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<table>
+<thead><tr><th>Prueba</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td class="c">Cálculo</td><td>El ejemplo en factura y crédito fiscal, con el IVA incluido y sin él; descuentos por línea y de la factura, sobre el total y sobre el neto; retención y percepción sin la propina ni el turismo; líneas exentas; propiedades: el total del DTE coincide con el de ERPNext y cada DTE pasa la revisión local.</td></tr>
+<tr><td class="c">Propina</td><td>Cada opción del punto de venta; sugerencia sin alojamiento; propina cambiada o quitada; venta por la API en uno y en dos pasos; pago en caja; cierre de caja.</td></tr>
+<tr><td class="c">Devoluciones</td><td>Parciales repetidas hasta completar la venta, con descuento y con el IVA incluido; propina completa, parcial y con tope; solo la propina, dentro y fuera del plazo; invalidación.</td></tr>
+<tr><td class="c">Liquidación</td><td>Renglones con y sin turismo, notas en negativo y DTE invalidado.</td></tr>
+<tr><td class="c">Mensajes</td><td>Texto exacto de cada código.</td></tr>
+</tbody>
+</table>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<ol>
+<li>Elegir la cuenta de propinas en el Emisor DTE, y en un punto de venta «Sugerida» con 10 %. Poner el tributo 59 en la cuenta de turismo y crear la plantilla «Alojamiento».</li>
+<li>Cobrar en caja la venta del ejemplo: la propina aparece en 3.00 y el total en 272.90. El JSON y el PDF llevan los datos del <a href="#ejemplo">ejemplo</a>.</li>
+<li>Quitar la propina en otra venta y agregar otro plato: sigue en 0.00.</li>
+<li>Devolver una noche: el turismo baja 5.00 y la propina empieza en 0.00. Devolver el resto con la propina: no queda nada por devolver.</li>
+<li>Intentar devolver solo la propina: DTE-CARGO-04.</li>
+<li>Vender una habitación por cuenta de un hotel y liquidarla: el comprobante informa el 5 %.</li>
+</ol>
+
+<h2 id="riesgos">Riesgos</h2>
+<ul>
+<li>Si nadie asigna la plantilla a una habitación, la venta sale sin el 5 % y el conector no puede saberlo.</li>
+<li>Un paquete se factura con el alojamiento en su propia línea; si no se detalla, la ley presume que todo es alojamiento (reglamento, art. 73).</li>
+<li>Una cuenta marcada por error como «Cargo sin impuesto» deja sus cobros sin IVA. El historial de la cuenta y la bitácora dicen quién la marcó.</li>
+<li>Una propina ya entregada a los empleados queda a favor de la empresa si después se invalida la factura.</li>
+</ul>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<p>Con esta especificación: requisitos RF-187 y RF-188, trazabilidad y las pruebas PMH-101 a PMH-105. Con el código: instalación (cuentas, plantilla y punto de venta), uso diario, datos requeridos, modelo de datos y README.</p>
+</main>
+</body>
+</html>
