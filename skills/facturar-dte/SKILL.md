@@ -47,6 +47,8 @@ La devolución de una factura (01, 11 o 14) da un Evento de Retorno y se hace ig
 
 Si no sabes qué tipo corresponde, pregúntale a la persona. No lo deduzcas de un texto del cliente.
 
+Pregunta también si la venta es de contado o a crédito y, si es a crédito, a qué plazo. Va en el DTE: no lo elijas tú, aunque el conector proponga una condición o rechace el vencimiento.
+
 ## Pedir la aprobación
 
 Llama `erpnext_dte_sv.aprobacion.pedir` con `doctype` y `name`. El conector revisa todo antes de avisar a nadie. Si algo falta, recibes el error: corrige el borrador y pide otra vez.
