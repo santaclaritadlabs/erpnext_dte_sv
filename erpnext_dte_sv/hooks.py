@@ -112,7 +112,11 @@ LIMITES_DEL_AGENTE = dict.fromkeys(
 doc_events = {
 	"*": {
 		**LIMITES_DEL_AGENTE,
-		"before_validate": ["erpnext_dte_sv.agentes.marcar", LIMITES_DEL_AGENTE["before_validate"]],
+		"before_validate": [
+			"erpnext_dte_sv.agentes.marcar",
+			LIMITES_DEL_AGENTE["before_validate"],
+			"erpnext_dte_sv.aprobacion.poner_al_dia",
+		],
 		"before_submit": [LIMITES_DEL_AGENTE["before_submit"], "erpnext_dte_sv.aprobacion.antes_de_validar"],
 		"on_trash": [LIMITES_DEL_AGENTE["on_trash"], "erpnext_dte_sv.aprobacion.al_borrar"],
 	},
