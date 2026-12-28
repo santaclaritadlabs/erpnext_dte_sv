@@ -3,7 +3,7 @@ armado del JSON y sus mensajes (ESP-014). El signo y los montos siguen los campo
 
 import datetime
 
-from erpnext_dte_sv.reglas import ccf, documento, montos, plazos
+from erpnext_dte_sv.reglas import ccf, documento, montos, plazos, turismo
 from erpnext_dte_sv.reglas.configuracion import (
 	AJUSTES,
 	EXPORTACION,
@@ -49,6 +49,7 @@ FIJOS = {
 	"tipoGeneracion": (GENERACION_ELECTRONICA, "Por renglón: un DTE electrónico."),
 	"apendice": documento.FIJOS["apendice"],
 }
+SOLO_EN_EL_RESUMEN = ("turismo", "ivaPerci")  # el esquema no los tiene en cada renglón
 MONTOS = ("ventaNoSuj", "ventaExenta", "ventaGravada", "exportaciones")
 
 
@@ -60,7 +61,7 @@ def _resta(tipo, *, invalidado):
 
 
 def renglon(d):
-	"""El renglón de un DTE. d: documento (su JSON), codigo, fecha (de emisión) e invalidado. Trae además ivaPerci, que el
+	"""El renglón de un DTE. d: documento (su JSON), codigo, fecha (de emisión) e invalidado. Trae además lo que el
 	comprobante solo lleva en el resumen."""
 	resumen = d["documento"]["resumen"]
 	tipo = documento.tipo(d["documento"])
@@ -86,24 +87,26 @@ def renglon(d):
 			"ventaGravada": montos.vendido(resumen, "Gravada"),
 			"exportaciones": CERO,
 		}
+	cobrados = [TRIBUTO_IVA] if valores["ventaGravada"] else []
+	if any(t["codigo"] == turismo.TRIBUTO for t in resumen.get("tributos") or []):
+		cobrados.append(turismo.TRIBUTO)
 	return {
 		"tipoDte": tipo,
 		"tipoGeneracion": FIJOS["tipoGeneracion"][0],
 		"numeroDocumento": d["codigo"],
 		"fechaEmision": str(d["fecha"]),
 		**{campo: con_signo(monto) for campo, monto in valores.items()},
-		"tributos": [TRIBUTO_EXPORTACION]
-		if exporta
-		else ([TRIBUTO_IVA] if valores["ventaGravada"] else None),
+		"tributos": [TRIBUTO_EXPORTACION] if exporta else cobrados or None,
 		"ivaItem": con_signo(montos.iva(resumen)),
 		"observaciones": OBSERVACION if d["invalidado"] else None,
+		"turismo": con_signo(montos.tributo(resumen, turismo.TRIBUTO)),
 		"ivaPerci": con_signo(resumen.get("ivaPerci") or CERO),
 	}
 
 
 def saldo(renglones):
-	"""Lo que suman los renglones, con su IVA y su percepción. Puede ser negativo; el comprobante no."""
-	return sum(l[campo] for l in renglones for campo in (*MONTOS, "ivaItem", "ivaPerci"))
+	"""Lo que suman los renglones, con sus tributos y su percepción. Puede ser negativo; el comprobante no."""
+	return sum(l[campo] for l in renglones for campo in (*MONTOS, "ivaItem", *SOLO_EN_EL_RESUMEN))
 
 
 def calcular(renglones):
@@ -119,6 +122,7 @@ def calcular(renglones):
 		{"codigo": codigo, "descripcion": nombre, "valor": valor}
 		for codigo, nombre, valor in (
 			(TRIBUTO_IVA, NOMBRE_IVA, max(CERO, suma("ivaItem"))),
+			(turismo.TRIBUTO, turismo.NOMBRE, max(CERO, suma("turismo"))),
 			(TRIBUTO_EXPORTACION, NOMBRE_TRIBUTO, CERO),
 		)
 		if codigo in codigos
@@ -171,7 +175,7 @@ def armar(d):
 		"emisor": d["emisor"],
 		"receptor": receptor(d["receptor"]),
 		"cuerpoDocumento": [
-			{"numItem": i, **{campo: valor for campo, valor in l.items() if campo != "ivaPerci"}}
+			{"numItem": i, **{campo: valor for campo, valor in l.items() if campo not in SOLO_EN_EL_RESUMEN}}
 			for i, l in enumerate(d["renglones"], 1)
 		],
 		"resumen": {

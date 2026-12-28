@@ -11,7 +11,7 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas import cde, cle, turismo
+from erpnext_dte_sv.reglas import cde, cle, montos, turismo
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	DONACION,
@@ -206,14 +206,10 @@ def _revisar_iva_aparte(documento, catalogos):
 		if (TRIBUTO_IVA in (c["tributos"] or [])) != (c["ventaGravada"] > 0)
 	]
 	r = documento["resumen"]
-	iva = _tributo(r, TRIBUTO_IVA)
+	iva = montos.tributo(r, TRIBUTO_IVA)
 	if not _cerca(iva, (r["totalGravada"] - r.get("descuGravada", CERO)) * TASA_IVA / 100):
 		p.append(("resumen.tributos", "el IVA no es el 13 % de las ventas gravadas menos su descuento"))
 	return p
-
-
-def _tributo(resumen, codigo):
-	return sum(t["valor"] for t in resumen["tributos"] or [] if t["codigo"] == codigo)
 
 
 def _revisar_turismo(documento, catalogos):
@@ -227,7 +223,7 @@ def _revisar_turismo(documento, catalogos):
 					1 - descuento
 				)
 	p = []
-	if not _cerca(_tributo(r, turismo.TRIBUTO), base * turismo.TASA / 100):
+	if not _cerca(montos.tributo(r, turismo.TRIBUTO), base * turismo.TASA / 100):
 		p.append(
 			("resumen.tributos", f"el turismo no es el {turismo.TASA} % del alojamiento menos su descuento")
 		)
@@ -457,7 +453,10 @@ def _revisar_retorno(documento, catalogos):
 def _revisar_liquidacion(documento, catalogos):
 	"""Los totales de un comprobante de liquidación son los de sus renglones, y su percepción, la de los DTE que liquida."""
 	r = documento["resumen"]
-	esperado = cle.calcular([{**c, "ivaPerci": CERO} for c in documento["cuerpoDocumento"]])
+	renglones = [{**c, **dict.fromkeys(cle.SOLO_EN_EL_RESUMEN, CERO)} for c in documento["cuerpoDocumento"]]
+	# El esquema no tiene el turismo de cada renglón: se toma el del resumen, que solo vale si algún renglón lleva el tributo.
+	renglones[0]["turismo"] = montos.tributo(r, turismo.TRIBUTO)
+	esperado = cle.calcular(renglones)
 	problemas = [
 		(f"resumen.{campo}", "no es la suma de los renglones")
 		for campo in (
@@ -471,7 +470,7 @@ def _revisar_liquidacion(documento, catalogos):
 		if r[campo] != esperado[campo]
 	]
 	if r["montoTotalOperacion"] != esperado["montoTotalOperacion"]:
-		problemas.append(("resumen.montoTotalOperacion", "no es la suma de operaciones más el IVA"))
+		problemas.append(("resumen.montoTotalOperacion", "no es la suma de operaciones más los tributos"))
 	if r["total"] != r["montoTotalOperacion"] + r["ivaPerci"]:
 		problemas.append(("resumen.total", "no es el monto total más el IVA percibido"))
 	return problemas

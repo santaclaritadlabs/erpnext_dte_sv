@@ -304,6 +304,11 @@ NO_SE_HACE = (
 		"La devolución no se valida (DTE-CARGO-04): el MH pide una venta mayor que cero. Se invalida la factura y se emite otra.",
 	),
 	(
+		(LIQUIDACION,),
+		"La propina y los cargos sin impuesto de las ventas que liquida.",
+		"El comprobante no tiene ese dato. La empresa los acuerda aparte con el mandante.",
+	),
+	(
 		VENTAS,
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",

@@ -28,10 +28,12 @@ from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
 	EMPRESA,
+	HABITACION,
 	LIBRO,
 	MANDANTE,
 	SI,
 	SOLICITUD,
+	PruebaHotel,
 	PruebaMandante,
 	administrador_dte,
 	avisos,
@@ -476,3 +478,31 @@ class TestAvisoDeLoQueFalta(PruebaLiquidacion):
 			with patch.object(cle, "toca_avisar", return_value=True):
 				liquidacion.avisar_lo_que_falta()
 			self.assertFalse(avisos("DTE-CLE-04"))
+
+
+class TestAgenciaQueVendeAlojamiento(PruebaHotel, PruebaLiquidacion):
+	def test_el_turismo_se_liquida_al_hotel(self):
+		"""Una noche de USD 100.00 en una factura y otra en un crédito fiscal, que después se devuelve."""
+		frappe.db.set_value("Item", HABITACION, "dte_mandante", MANDANTE)
+		with mh():
+			ventas = []
+			for tipo in ("01", "03"):
+				si = self.estadia(tipo)
+				si.items = si.items[:1]
+				si.items[0].qty = 1
+				ventas.append(self.emitida(self.validar(si)))
+			nota = self.emitida(self.validar(make_sales_return(ventas[1].name)))
+			doc = self.liquidar()
+			self.emitida(doc)
+		self.assertEqual(
+			[(f.dte, f.gravadas, f.iva, f.turismo, f.tributos) for f in doc.documentos],
+			[
+				(ventas[0].dte, 100, 13, 5, "20, 59"),
+				(ventas[1].dte, 100, 13, 5, "20, 59"),
+				(nota.dte, -100, -13, -5, "20, 59"),
+			],
+		)
+		self.assertEqual((doc.total_iva, doc.total_turismo, doc.total), (13, 5, 118))
+		resumen = self.firmado(doc.dte)["resumen"]
+		self.assertEqual([(t["codigo"], t["valor"]) for t in resumen["tributos"]], [("20", 13), ("59", 5)])
+		self.assertEqual(resumen["total"], 118)

@@ -23,7 +23,7 @@ FECHAS = st.dates(datetime.date(2026, 1, 1), datetime.date(2035, 12, 31))
 @st.composite
 def renglones(draw):
 	armar, _ = TIPOS[draw(st.sampled_from(["factura", "credito fiscal"]))]
-	return test_cle.renglon(armar(draw(ventas())), invalidado=False)
+	return test_cle.renglon(armar(draw(ventas(alojamiento=True))), invalidado=False)
 
 
 @given(st.lists(renglones(), min_size=1, max_size=5))
@@ -33,7 +33,7 @@ def test_toda_liquidacion_pasa_la_revision_del_mh_y_suma_sus_renglones(filas):
 	assert documento["resumen"]["total"] == cle.saldo(filas)
 
 
-@given(ventas(), st.sampled_from(["factura", "credito fiscal"]))
+@given(ventas(alojamiento=True), st.sampled_from(["factura", "credito fiscal"]))
 def test_un_dte_y_su_invalidacion_se_liquidan_en_cero(venta, tipo):
 	documento = TIPOS[tipo][0](venta)
 	filas = [test_cle.renglon(documento, invalidado=invalidado) for invalidado in (False, True)]
