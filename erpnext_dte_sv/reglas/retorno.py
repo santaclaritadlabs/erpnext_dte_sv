@@ -4,7 +4,7 @@ los depósitos de envases; la factura sigue vigente (NCT 13.3)."""
 
 import datetime
 
-from erpnext_dte_sv.reglas import calculo, documento, estados, fex, notas
+from erpnext_dte_sv.reglas import calculo, documento, estados, fex, notas, turismo
 from erpnext_dte_sv.reglas.configuracion import EXPORTACION, RETORNO, SUJETO_EXCLUIDO, VERSIONES
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
@@ -49,8 +49,8 @@ FIJOS = {
 	"codTributo": (None, "Por ítem: sin tributos especiales."),
 	"tributos": (
 		None,
-		f"Por ítem y en el resumen: vacío, porque el IVA va incluido en el precio; en una exportación, {fex.TRIBUTO_EXPORTACION} en "
-		"0.00.",
+		f"Por ítem y en el resumen: vacío, porque el IVA va incluido en el precio; el alojamiento lleva {turismo.TRIBUTO}, el "
+		f"{turismo.TASA} % de turismo; en una exportación, {fex.TRIBUTO_EXPORTACION} en 0.00.",
 	),
 	"seguro, flete": (
 		0,
@@ -96,7 +96,8 @@ def calcular(d):
 	tipo = documento.tipo(d["original"])
 	ventas = fex.a_tasa_cero if tipo == EXPORTACION else calculo.calcular
 	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
-	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
+	venta = {"lineas": lineas, "iva_incluido": iva_incluido, "cargos": d.get("cargos"), "total": d["total"]}
+	cuerpo, resumen = ventas(venta, con_iva=True)
 	notas.ajustar_totales(cuerpo, resumen, d)
 	resumen["montoTotalOperacion"] += sum(cargos.values())
 	for campo, total in cargos.items():
@@ -244,24 +245,34 @@ SECCION = {
 
 
 def montos(resumen):
-	"""(monto total, renta retenida) de la factura o de uno de sus retornos."""
-	return monto_total(resumen), resumen.get("reteRenta", CERO)
+	"""(monto total, renta retenida, turismo) de la factura o de uno de sus retornos."""
+	return (
+		monto_total(resumen),
+		resumen.get("reteRenta", CERO),
+		notas.tributo([resumen], turismo.TRIBUTO),
+	)
 
 
 def por_acreditar(factura, retornos):
-	"""(monto total, renta) que los retornos vigentes dejan por retornar. factura: su resumen; retornos: [(tipo, estado, resumen)]."""
+	"""(monto total, renta, turismo) que los retornos vigentes dejan por retornar. factura: su resumen; retornos: [(tipo, estado, resumen)]."""
 	return notas.lo_que_queda(factura, retornos, montos)
 
 
 def error_tope(factura, retorno, quedan):
-	"""DTE-RET-03: todos los retornos juntos no pasan del monto total de la factura (MF X, condición 4). retorno: su resumen."""
-	monto = retorno["montoTotalOperacion"]
-	if monto <= quedan[0]:
-		return None
-	return (
-		f"DTE-RET-03: Este retorno es por USD {miles(monto)} y a la factura {factura} le quedan USD {miles(quedan[0])} por "
-		"retornar. Reduce las cantidades o los precios del retorno."
-	)
+	"""DTE-RET-03: todos los retornos juntos no pasan del monto total de la factura (MF X, condición 4) ni de su turismo. retorno:
+	su resumen."""
+	monto, _, de_turismo = montos(retorno)
+	if monto > quedan[0]:
+		return (
+			f"DTE-RET-03: Este retorno es por USD {miles(monto)} y a la factura {factura} le quedan USD {miles(quedan[0])} por "
+			"retornar. Reduce las cantidades o los precios del retorno."
+		)
+	if de_turismo > quedan[2]:
+		return (
+			f"DTE-RET-03: Este retorno lleva USD {miles(de_turismo)} de turismo y a la factura {factura} le quedan USD "
+			f"{miles(quedan[2])} por retornar. Reduce las cantidades o los precios del alojamiento."
+		)
+	return None
 
 
 ORIGINAL_RECHAZADO = "DTE-RET-04"

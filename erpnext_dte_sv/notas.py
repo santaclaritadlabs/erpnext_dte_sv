@@ -7,9 +7,10 @@ from frappe import _dict
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import compras, datos, invalidacion_base, lectura
+from erpnext_dte_sv import cargos, compras, datos, invalidacion_base, lectura
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT, PROCESADO, de_documento
+from erpnext_dte_sv.reglas import cargos as reglas_de_cargos
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import factura, fex, nota_retencion, retorno, tipos
@@ -124,12 +125,26 @@ def por_acreditar(doc):
 	original = lectura.original(doc).name
 	# La corrección de una nota rechazada reutiliza su registro, que como rechazado ya no cuenta.
 	notas = _de(original, bloquear=True)
-	previas = [
+	return _por_acreditar(original, notas), _previas(notas)
+
+
+def _previas(notas):
+	"""Los JSON de los ajustes vigentes que rebajan el original."""
+	return [
 		rd.leer(n.documento_validado)
 		for n in notas
 		if n.tipo_dte != conf.NOTA_DEBITO and rn.tiene_efecto(n.estado)
 	]
-	return _por_acreditar(original, notas), previas
+
+
+def cargos_por_devolver(doc):
+	"""(los cargos sin impuesto que quedan por devolver de la factura original, si ya tiene devoluciones vigentes). Vacío si su factura no
+	tiene un DTE."""
+	original = lectura.original(doc)
+	if not original:
+		return {}, False
+	previas = _previas(_de(original.name))
+	return reglas_de_cargos.por_devolver(lectura.documento_original(doc), previas), bool(previas)
 
 
 def retencion_que_se_revierte(devolucion):
@@ -244,6 +259,7 @@ def nota_de_debito(source_name, target_doc=None):
 		nota.update(
 			{"update_stock": 0, "is_pos": 0, "discount_amount": 0, "additional_discount_percentage": 0}
 		)
+		cargos.quitar(nota)
 		nota.update({"payments": [], "advances": [], "payment_schedule": []})
 		dias = (getdate(origen.due_date) - getdate(origen.posting_date)).days
 		nota.due_date = add_days(

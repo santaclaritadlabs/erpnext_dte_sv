@@ -3,7 +3,7 @@
 import json
 
 from erpnext_dte_sv.campos import cadena, campo_mandante, enlace, vigentes
-from erpnext_dte_sv.reglas.cargos import PROPINA
+from erpnext_dte_sv.reglas.cargos import LLEVAN_CARGOS, PROPINA
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
 	ENTREGAS,
@@ -298,7 +298,7 @@ def _campos_de_la_propina(dt):
 	if not sale_de(FACTURA, dt, VENTA):
 		return []
 	ofrecida = (
-		f"doc.__dte_propina && [{', '.join(repr(t) for t in VENTAS_LOCALES)}].includes(doc.dte_tipo_dte)"
+		f"doc.__dte_propina && [{', '.join(repr(t) for t in LLEVAN_CARGOS)}].includes(doc.dte_tipo_dte)"
 	)
 	return [
 		{

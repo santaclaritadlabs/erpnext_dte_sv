@@ -222,7 +222,7 @@ def _revisar_turismo(documento, catalogos):
 	for c in documento["cuerpoDocumento"]:
 		if turismo.TRIBUTO in (c["tributos"] or []):
 			for clase in ("NoSuj", "Exenta", "Gravada"):
-				descuento = Decimal(r[f"descu{clase}"]) / (r[f"total{clase}"] or 1)
+				descuento = Decimal(r.get(f"descu{clase}", 0)) / (r[f"total{clase}"] or 1)
 				base += (c[f"venta{clase}"] - (c.get("ivaItem", CERO) if clase == "Gravada" else 0)) * (
 					1 - descuento
 				)

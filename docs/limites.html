@@ -87,6 +87,8 @@
 <tbody>
 <tr><td>Cobrar un cargo sin impuesto en los demás tipos de DTE, por ejemplo una propina en una exportación.</td><td>El campo «Propina» no se muestra, y una fila de cargo no deja validar la venta.</td></tr>
 <tr><td>Restar un abono sin impuesto del total a pagar.</td><td>La factura no se valida (DTE-CARGO-03). Un descuento de la venta se registra como descuento.</td></tr>
+<tr><td>Cobrar un cargo sin impuesto en una nota de débito.</td><td>«Crear» › «Nota de débito» no copia los cargos de la venta, y la nota no se valida si alguien agrega uno (DTE-CARGO-06). El cargo se cobra en una factura nueva.</td></tr>
+<tr><td>Devolver solo la propina, sin devolver ningún artículo.</td><td>La devolución no se valida (DTE-CARGO-04). Mientras dure el plazo, se <a href="05-configuracion-erpnext/uso.html#invalidar">invalida la factura</a> y se emite otra sin la propina. Después no hay un DTE para ese reembolso: el contador decide cómo registrarlo.</td></tr>
 <tr><td>Emitir una factura que solo cobra cargos sin impuesto.</td><td>La factura no se valida (DTE-CARGO-01): el MH exige una venta en cada DTE.</td></tr>
 </tbody>
 </table>

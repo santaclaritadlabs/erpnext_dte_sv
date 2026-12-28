@@ -9,6 +9,7 @@ import pytest
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, fex, retorno, validacion
 from erpnext_dte_sv.reglas import representacion as rg
+from tests_reglas.erpnext import con_total
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import EMISOR, IDENT, l
 from tests_reglas.test_fex import CATALOGOS, documento_fex, servicio
@@ -34,9 +35,7 @@ def er(lineas=None, **kw):
 			"identificacion": {campo: valor for campo, valor in IDENT.items() if campo != "numeroControl"},
 			"emisor": {**EMISOR, "codEstableMH": "M001", "codPuntoVentaMH": "P001"},
 			"original": kw.pop("original", None) or original(),
-			"lineas": lineas or [cafe()],
-			"iva_incluido": False,
-			**kw,
+			**con_total({"lineas": lineas or [cafe()], "iva_incluido": False, **kw}),
 		}
 	)
 
@@ -111,7 +110,7 @@ def test_la_devolucion_completa_no_pasa_por_un_centavo():
 	cargos = {"seguro": D(-1), "flete": D(-2)}
 	o = original()
 	o["resumen"]["totalGravada"] = D("32.60")
-	d = er(lineas, original=o, previas=[], total=D("32.61"), **cargos)
+	d = er(lineas, original=o, previas=[], **cargos)
 	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D("22.60"), D("10.01")]
 	assert d["resumen"]["montoTotalOperacion"] == D("35.60") and problemas(d) == []
 
@@ -123,8 +122,8 @@ def test_una_linea_no_sujeta_tambien_va_gravada_a_tasa_cero():
 
 def test_tope_con_seguro_y_flete():
 	fexe, uno = original()["resumen"], er(seguro=D("-0.80"), flete=D("-3.50"))["resumen"]
-	assert retorno.por_acreditar(fexe, []) == (50430, 0)
-	assert retorno.por_acreditar(fexe, [("18", estados.PROCESADO, uno)]) == (D("49925.70"), 0)
+	assert retorno.por_acreditar(fexe, []) == (50430, 0, 0)
+	assert retorno.por_acreditar(fexe, [("18", estados.PROCESADO, uno)]) == (D("49925.70"), 0, 0)
 
 
 def test_problemas_propios():

@@ -4,7 +4,7 @@ Lo propio de la nota de débito está en reglas/nde.py."""
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import calculo, documento, estados
+from erpnext_dte_sv.reglas import calculo, documento, estados, turismo
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
 from erpnext_dte_sv.reglas.configuracion import (
 	DEBITO,
@@ -52,7 +52,10 @@ FIJOS = {
 	"fusion": (None, "Sin fusión de empresas."),
 	"tipoGeneracion": (GENERACION_ELECTRONICA, "Documento relacionado: un crédito fiscal electrónico."),
 	"codTributo": (None, "Por ítem: solo lo lleva un ítem de tipo 4."),
-	"tributos": (TRIBUTO_IVA, "Por ítem gravado y en el resumen: el IVA va aparte del precio."),
+	"tributos": (
+		TRIBUTO_IVA,
+		f"Por ítem gravado y en el resumen: el IVA va aparte del precio. El alojamiento agrega {turismo.TRIBUTO}, el {turismo.TASA} % de turismo.",
+	),
 	"totalIva": (0, "Por ítem y en el resumen: el MH pide el IVA solo en tributos."),
 	"codigoRetencionMH": (None, "Resumen."),
 }
@@ -112,11 +115,14 @@ def _suma(filas, campos):
 def _quedan(resumen, previas):
 	"""(ventas ya con sus descuentos, IVA aparte) del resumen de un DTE, menos los de sus ajustes previos."""
 	ventas = _suma([resumen], TOTALES) - _suma([resumen], DESCUENTOS) - _suma(previas, TOTALES)
-	return ventas, _tributos([resumen]) - _tributos(previas)
+	return ventas, tributo([resumen], TRIBUTO_IVA) - tributo(previas, TRIBUTO_IVA)
 
 
-def _tributos(resumenes):
-	return sum(t["valor"] for resumen in resumenes for t in resumen.get("tributos") or [])
+def tributo(resumenes, codigo):
+	"""Lo que suman en esos resúmenes las filas de un tributo."""
+	return sum(
+		t["valor"] for resumen in resumenes for t in resumen.get("tributos") or [] if t["codigo"] == codigo
+	)
 
 
 def _total_de_erpnext(d, parte):
@@ -162,7 +168,41 @@ def ajustar_totales(cuerpo, resumen, d):
 	original y previas, los JSON de los demás ajustes vigentes; sin previas no hay tope y no hace nada."""
 	if d.get("previas") is None:
 		return
-	tributos = [t for t in resumen.get("tributos") or [] if t["codigo"] == TRIBUTO_IVA]
+	_ajustar_turismo(cuerpo, resumen, d)
+	_ajustar_ventas(cuerpo, resumen, d)
+	resumen["subTotalVentas"] = _ventas(resumen)
+	resumen["montoTotalOperacion"] = resumen["subTotalVentas"] + sum(
+		t["valor"] for t in resumen["tributos"] or []
+	)
+
+
+def _fila(resumen, codigo):
+	return next((t for t in resumen["tributos"] or [] if t["codigo"] == codigo), None)
+
+
+def _ajustar_turismo(cuerpo, resumen, d):
+	"""El turismo con el método del IVA: el que le toca a lo devuelto hasta ahora menos el ya ajustado, a no más de un centavo del 5 %
+	de sus líneas. Cede un centavo si con él las ventas no podrían cuadrar con lo que devolvió ERPNext."""
+	fila, original = _fila(resumen, turismo.TRIBUTO), d["original"]
+	if not fila:
+		return
+	previos = tributo([p["resumen"] for p in d["previas"]], turismo.TRIBUTO)
+	llevo = tributo([original["resumen"]], turismo.TRIBUTO)
+	exacto = turismo.base(cuerpo) * turismo.TASA / 100
+	if exacto - (llevo - previos) > DOS:
+		return  # No es por redondeo: el tope lo detiene.
+	alojado = turismo.base(original["cuerpoDocumento"]) * (1 - _parte_del_original(original))
+	devuelto = turismo.base([c for p in d["previas"] for c in p["cuerpoDocumento"]] + cuerpo)
+	meta = r(llevo * devuelto / alojado) - previos if alojado else CERO
+	iva = _suma(cuerpo, ["ventaGravada"]) * IVA if _fila(resumen, TRIBUTO_IVA) else CERO
+	menos, mas = calculo.holgura(_suma(cuerpo, VENTAS) + iva)
+	for desde, hasta in ((d["total"] - DOS - mas, d["total"] + DOS - menos), calculo.holgura(exacto)):
+		meta = calculo.entre(desde, meta, hasta)
+	fila["valor"] = max(min(meta, llevo - previos), CERO)
+
+
+def _ajustar_ventas(cuerpo, resumen, d):
+	iva_aparte = _fila(resumen, TRIBUTO_IVA)
 	resumenes = [p["resumen"] for p in d["previas"]]
 	original, todas = d["original"], [c for p in d["previas"] for c in p["cuerpoDocumento"]] + cuerpo
 	meta, meta_iva = _metas(original, todas, resumenes)
@@ -172,21 +212,22 @@ def ajustar_totales(cuerpo, resumen, d):
 		return  # No es por redondeo: error_tope lo detiene y muestra los montos sin ajustar.
 	total = r(meta + meta_iva)
 	# Cerca de lo que cobró ERPNext, sin alejarse de las líneas: con el IVA incluido y un descuento sobre el neto suma centavos de más.
-	for desde, hasta in (calculo.holgura(d["total"]), calculo.holgura(r(exacto))):
+	for desde, hasta in (
+		calculo.holgura(d["total"] - tributo([resumen], turismo.TRIBUTO)),
+		calculo.holgura(r(exacto)),
+	):
 		total = calculo.entre(desde, total, hasta)
 	total = min(total, quedan + queda_iva)
-	desde, hasta = calculo.holgura(_suma(cuerpo, ["ventaGravada"]) * IVA) if tributos else (CERO, CERO)
+	desde, hasta = calculo.holgura(_suma(cuerpo, ["ventaGravada"]) * IVA) if iva_aparte else (CERO, CERO)
 	hasta = min(hasta, queda_iva)
 	iva = calculo.entre(desde, r(meta_iva + (total - meta - meta_iva) / 2), hasta)
 	_repartir(min(total - iva, quedan), cuerpo, resumen)
-	if tributos:
+	if iva_aparte:
 		# Si el IVA no cuadra con el total gravado del resumen, ese centavo pasa de las ventas al IVA, o al revés, sin cambiar
 		# el total.
 		iva = _iva_que_cuadra(resumen, total, queda_iva)
 		_repartir(min(total - iva, quedan), cuerpo, resumen)
-		tributos[0]["valor"] = _iva_que_cuadra(resumen, total, queda_iva)
-	resumen["subTotalVentas"] = _ventas(resumen)
-	resumen["montoTotalOperacion"] = resumen["subTotalVentas"] + _tributos([resumen])
+		iva_aparte["valor"] = _iva_que_cuadra(resumen, total, queda_iva)
 
 
 def _iva_que_cuadra(resumen, total, queda_iva):
@@ -232,7 +273,12 @@ def calcular(d):
 	"""Cuerpo y resumen de la nota. d: lo que pide calculo.calcular, con los signos de ERPNext; agente_retencion y
 	percibe: si el crédito fiscal llevó retención o percepción; y original y previas: ver ajustar_totales. Si las llevó, la nota
 	aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
-	ventas = {"lineas": lineas_sin_signo(d), "iva_incluido": d["iva_incluido"]}
+	ventas = {
+		"lineas": lineas_sin_signo(d),
+		"iva_incluido": d["iva_incluido"],
+		"cargos": d.get("cargos"),
+		"total": d["total"],
+	}
 	cuerpo, resumen = calculo.calcular(ventas, con_iva=False)
 	ajustar_totales(cuerpo, resumen, d)
 	for c in cuerpo:
@@ -264,13 +310,15 @@ def armar_con(d, fijos, cuerpo, resumen):
 			**d,
 			"emisor": {campo: d["emisor"][campo] for campo in EMISOR},
 			"receptor": {campo: receptor[campo] for campo in RECEPTOR},
-			"relacionados": [ajustado] * len(cuerpo),
+			"relacionados": [ajustado] * sum(not c["noGravado"] for c in cuerpo),
 			"tercero": d["original"].get("ventaTercero"),
 		},
 		fijos,
 		cuerpo,
 		resumen,
 	)
+	for c in cuerpo:
+		c["numeroDocumento"] = ajustado.codigo  # también los cargos sin impuesto
 	nota["identificacion"] |= {"fusion": FIJOS["fusion"][0]}
 	nota["resumen"] = {campo: resumen[campo] for campo in RESUMEN}
 	del nota["otrosDocumentos"]
@@ -354,10 +402,11 @@ def error_plazo(factura, emision, fecha, hasta):
 
 
 def montos(resumen):
-	"""(ventas sin IVA ya con sus descuentos, IVA) del resumen de un crédito fiscal o de una nota."""
+	"""(ventas sin IVA ya con sus descuentos, IVA, turismo) del resumen de un crédito fiscal o de una nota."""
 	return (
 		Decimal(resumen.get("subTotal", resumen["subTotalVentas"])),
-		Decimal(sum(t["valor"] for t in resumen["tributos"] or [])),
+		tributo([resumen], TRIBUTO_IVA),
+		tributo([resumen], turismo.TRIBUTO),
 	)
 
 
@@ -367,7 +416,7 @@ def tiene_efecto(estado):
 
 
 def por_acreditar(credito_fiscal, notas):
-	"""(ventas, IVA) que las notas de crédito vigentes dejan sin acreditar. credito_fiscal: su resumen; notas: [(tipo,
+	"""(ventas, IVA, turismo) que las notas de crédito vigentes dejan sin acreditar. credito_fiscal: su resumen; notas: [(tipo,
 	estado, resumen)]."""
 	return lo_que_queda(credito_fiscal, [n for n in notas if n[0] == NOTA_CREDITO], montos)
 
@@ -382,14 +431,22 @@ def lo_que_queda(original, ajustes, montos_):
 def error_tope(factura, nota, quedan):
 	"""DTE-NOTA-04: todas las notas de crédito juntas no pasan de lo que documentó el crédito fiscal (RF-052). nota: su
 	resumen; quedan: por_acreditar sin contar esta nota."""
-	ventas, iva = montos(nota)
-	if ventas <= quedan[0] and iva <= quedan[1]:
+	acredita = montos(nota)
+	if all(monto <= quedan[i] for i, monto in enumerate(acredita)):
 		return None
+	con_turismo = bool(acredita[2])
 	return (
-		f"DTE-NOTA-04: Esta nota acredita USD {miles(ventas)} de ventas y USD {miles(iva)} de IVA, y al crédito fiscal de la "
-		f"factura {factura} le quedan por acreditar USD {miles(quedan[0])} de ventas y USD {miles(quedan[1])} de IVA. Reduce "
+		f"DTE-NOTA-04: Esta nota acredita {_en_palabras(acredita, con_turismo=con_turismo)}, y al crédito fiscal de la "
+		f"factura {factura} le quedan por acreditar {_en_palabras(quedan, con_turismo=con_turismo)}. Reduce "
 		"las cantidades o los precios de la nota."
 	)
+
+
+def _en_palabras(montos_, *, con_turismo):
+	ventas, iva, de_turismo = (f"USD {miles(monto)}" for monto in montos_)
+	if con_turismo:
+		return f"{ventas} de ventas, {iva} de IVA y {de_turismo} de turismo"
+	return f"{ventas} de ventas y {iva} de IVA"
 
 
 def se_ofrecen(c):

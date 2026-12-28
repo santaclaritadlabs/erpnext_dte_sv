@@ -31,6 +31,11 @@
 <h2 id="alojamiento">Cobrar alojamiento</h2>
 <p>Al agregar una habitación, la factura suma sola el 5 % de turismo, en su propia fila de impuestos. La tarifa se escribe sin ese 5 %. Una agencia del extranjero que paga la estadía recibe una factura, no una factura de exportación, porque el alojamiento se consume en El Salvador.</p>
 
+<h2 id="devolver-propina">Devolver una venta con propina o alojamiento</h2>
+<p>Al crear la devolución de toda la venta, el campo «Propina» trae la propina completa. Si se devuelve una parte, empieza en cero. En los dos casos se puede cambiar, hasta lo que falte por devolver. Ejemplo: de una cena de USD 50.00 con USD 5.00 de propina se devuelve un plato de USD 10.00; la propina a devolver empieza en 0.00, y quien atiende escribe el monto si el cliente también la recupera.</p>
+<p>Los otros cargos sin impuesto se copian de la factura, sin pasar de lo que falte por devolver; si no se reembolsan, se borra su fila. El 5 % de turismo vuelve solo, en proporción a las noches que se devuelven.</p>
+<p>Invalidar el DTE anula la venta entera, con su propina, sus cargos y su turismo.</p>
+
 <h2 id="si-el-mh-rechaza">Si el MH rechaza el DTE</h2>
 <p>El DTE queda <span class="badge error">Rechazado</span>, con el motivo del MH y una explicación de qué corregir, y la factura muestra hasta cuándo se puede corregir (24 horas). Se corrige el dato que causó el rechazo, se cancela la factura, se pulsa «Corregir» (Amend) y se valida la factura corregida: el conector la transmite con el mismo código de generación y el mismo número de control. Pasadas las 24 horas, el conector emite un DTE nuevo. Un DTE emitido en contingencia que el MH rechaza en su lote siempre se corrige con un DTE nuevo, con código y número nuevos. Si la venta es de una caja que ya cerró, se corrige como dice la sección siguiente.</p>
 

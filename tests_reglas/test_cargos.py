@@ -1,5 +1,6 @@
 """La propina y los cargos sin impuesto (ESP-020)."""
 
+import datetime
 from decimal import Decimal as D
 
 import pytest
@@ -204,3 +205,81 @@ def test_errores_de_la_venta():
 	assert cargos.error_propina_no_ofrecida("11", "Caja 1") == (
 		"DTE-CARGO-05: Un documento de tipo «Factura de exportación electrónica» no lleva propina. Quita la propina."
 	)
+
+
+# --- Devoluciones ---
+
+
+def con(*items):
+	"""Un DTE con esos cargos: (descripción, monto)."""
+	linea = {"descripcion": "Cena", "noGravado": D(0)}
+	return {"cuerpoDocumento": [linea, *({"descripcion": d, "noGravado": D(m)} for d, m in items)]}
+
+
+def test_lo_que_queda_por_devolver_de_cada_cargo():
+	original = con(("Propina", 3), ("Lámpara", 20), ("Lámpara", 5))
+	assert cargos.por_devolver(original, []) == {"Propina": 3, "Lámpara": 25}
+	previas = [con(("Lámpara", 10)), con(("Lámpara", 1), ("Propina", 3))]
+	assert cargos.por_devolver(original, previas) == {"Propina": 0, "Lámpara": 14}
+	assert cargos.por_devolver(con(), []) == {}
+
+
+def test_la_propina_que_se_propone_devolver():
+	quedan = {"Propina": D(3)}
+	assert cargos.propina_que_vuelve(quedan, vuelve_todo=True) == 3
+	assert cargos.propina_que_vuelve(quedan, vuelve_todo=False) == 0
+	assert cargos.propina_que_vuelve({}, vuelve_todo=True) == 0
+
+
+def test_los_cargos_copiados_bajan_a_lo_que_queda():
+	quedan = {"Lámpara": D(12), "Llave": D(0)}
+	assert cargos.rebajar([("Lámpara", D(10)), ("Lámpara", D(10)), ("Llave", D(5))], quedan) == [10, 2, 0]
+	larga = "x" * 2000  # el DTE la corta
+	assert cargos.rebajar([(larga, D(9))], {rd.texto(larga, rd.MAX_DESCRIPCION): D(1)}) == [1]
+	assert cargos.rebajar([("Lámpara", D(4)), ("Toalla", D(6))], quedan) == [4, 6]  # la agregó una persona
+
+
+def test_no_se_devuelve_mas_de_lo_que_queda():
+	quedan = {"Propina": D(3), "Lámpara": D(0)}
+	assert cargos.error_tope({"Propina": D(3)}, quedan) is None
+	assert cargos.error_tope({}, quedan) is None
+	assert cargos.error_tope({"Propina": D(5)}, quedan) == (
+		"DTE-CARGO-02: La propina que devuelves (USD 5.00) pasa de la que queda por devolver (USD 3.00). Escribe 3.00 o menos."
+	)
+	assert cargos.error_tope({"Propina": D(1), "Lámpara": D(20)}, quedan) == (
+		"DTE-CARGO-02: El cargo «Lámpara» que devuelves (USD 20.00) pasa de lo que queda por devolver (USD 0.00). Quita ese monto."
+	)
+	assert cargos.error_tope({"Toalla": D(1)}, quedan).endswith("(USD 0.00). Quita ese monto.")
+
+
+def test_una_devolucion_solo_de_cargos():
+	sin_ventas, propina = {"subTotalVentas": D(0)}, {"Propina": D(3)}
+	assert cargos.error_devolucion_sin_ventas({"subTotalVentas": D(1)}, propina, None) is None
+	assert cargos.error_devolucion_sin_ventas(sin_ventas, {}, None) is None
+	assert cargos.error_devolucion_sin_ventas(sin_ventas, propina, None) == (
+		"DTE-CARGO-04: Esta devolución solo tiene propina. El MH pide devolver al menos un artículo. Usa «Invalidar DTE» en la "
+		"factura original y emite otra sin la propina."
+	)
+	assert cargos.error_devolucion_sin_ventas(sin_ventas, propina, datetime.date(2027, 3, 15)) == (
+		"DTE-CARGO-04: Esta devolución solo tiene propina. El MH pide devolver al menos un artículo y el plazo para invalidar la "
+		"factura venció el 15/03/2027. Consulta con tu contador cómo registrar el reembolso."
+	)
+	assert cargos.error_devolucion_sin_ventas(sin_ventas, {**propina, "Lámpara": D(1)}, None) == (
+		"DTE-CARGO-04: Esta devolución solo tiene cargos sin impuesto. El MH pide devolver al menos un artículo. Usa «Invalidar DTE» "
+		"en la factura original y emite otra sin esos cargos."
+	)
+
+
+def test_los_cargos_de_una_nota():
+	assert cargos.error_monto_fijo("Lámpara", D(-1), fijo=True, devolucion=True) == (
+		"DTE-CARGO-03: En una devolución, el cargo «Lámpara» tiene que ser un monto fijo menor que cero."
+	)
+	assert cargos.error_en_nota_de_debito("Lámpara") == (
+		"DTE-CARGO-06: Una nota de débito no lleva cargos sin impuesto. Quita el cargo «Lámpara» y cóbralo en una factura nueva."
+	)
+
+
+def test_la_parte_del_descuento_que_vuelve():
+	"""El 10 % de 272.90, que incluye 3.00 de propina, sobre 269.90 de ventas: le tocan 11.93 de 118.00."""
+	assert cargos.descuento_que_vuelve(D("27.29"), D("269.90"), D(-118)) == D("-11.93")
+	assert cargos.descuento_que_vuelve(D(0), D(0), D(0)) == 0

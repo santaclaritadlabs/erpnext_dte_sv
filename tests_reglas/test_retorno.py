@@ -141,8 +141,8 @@ def test_los_retornos_parciales_suman_la_factura():
 	"""12.50 más IVA son 14.125: si cada retorno lo redondeara por su cuenta, el cuarto no cabría."""
 	venta = {"original": original, "regla": er, "montos": retorno.montos}
 	partes, falta = por_partes([1, 1, 1, 1], precio="12.50", iva_incluido=False, **venta)
-	assert [monto for monto, _ in partes] == [D("14.13"), D("14.12"), D("14.13"), D("14.12")]
-	assert falta == [0, 0]
+	assert [monto for monto, *_ in partes] == [D("14.13"), D("14.12"), D("14.13"), D("14.12")]
+	assert falta == [0, 0, 0]
 
 
 def test_la_devolucion_completa_no_pasa_por_un_centavo():
@@ -265,10 +265,10 @@ def test_error_plazo():
 def test_tope_de_los_retornos():
 	factura, uno = original()["resumen"], er()["resumen"]
 	otros = [("18", estados.PROCESADO, uno), ("18", estados.RECHAZADO, uno), ("18", estados.INVALIDADO, uno)]
-	assert retorno.por_acreditar(factura, []) == (D("113.00"), 0)
-	assert retorno.por_acreditar(factura, otros) == (D("56.50"), 0)
-	assert retorno.error_tope("SINV-1", uno, (D("56.50"),)) is None
-	assert retorno.error_tope("SINV-1", uno, (D("56.49"),)) == (
+	assert retorno.por_acreditar(factura, []) == (D("113.00"), 0, 0)
+	assert retorno.por_acreditar(factura, otros) == (D("56.50"), 0, 0)
+	assert retorno.error_tope("SINV-1", uno, (D("56.50"), 0, 0)) is None
+	assert retorno.error_tope("SINV-1", uno, (D("56.49"), 0, 0)) == (
 		"DTE-RET-03: Este retorno es por USD 56.50 y a la factura SINV-1 le quedan USD 56.49 por retornar. Reduce las "
 		"cantidades o los precios del retorno."
 	)
@@ -343,7 +343,7 @@ def test_devolver_un_bien_sin_renta():
 
 def test_la_renta_no_pasa_de_la_que_queda():
 	lineas = [vuelve(3, tasa_renta="0.10")]
-	d = er(lineas, original=bien_y_servicio(), iva_incluido=False, quedan=(D(500), D("12.50")))
+	d = er(lineas, original=bien_y_servicio(), iva_incluido=False, quedan=(D(500), D("12.50"), D(0)))
 	assert d["resumen"]["reteRenta"] == D("12.50")
 	# Sin renta en la factura, el retorno tampoco la lleva.
 	d = er(lineas, original=fsee([compra(3, 100, 300)]), iva_incluido=False)
@@ -353,8 +353,8 @@ def test_la_renta_no_pasa_de_la_que_queda():
 def test_lo_que_queda_de_una_compra():
 	original_ = bien_y_servicio()
 	uno = er([vuelve(1, tasa_renta="0.10")], original=original_, iva_incluido=False)["resumen"]
-	assert retorno.por_acreditar(original_["resumen"], []) == (500, 30)
-	assert retorno.por_acreditar(original_["resumen"], [("18", estados.PROCESADO, uno)]) == (400, 20)
+	assert retorno.por_acreditar(original_["resumen"], []) == (500, 30, 0)
+	assert retorno.por_acreditar(original_["resumen"], [("18", estados.PROCESADO, uno)]) == (400, 20, 0)
 
 
 def test_los_medicamentos_no_alargan_el_plazo_de_una_compra():

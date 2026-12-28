@@ -1,5 +1,5 @@
 """Contribución especial de turismo, el 5 % del alojamiento (ESP-020; Ley de Turismo, arts. 16 a 19): el tributo y los mensajes DTE-TUR.
-La base y el valor los calcula reglas/calculo.py."""
+El valor lo calcula reglas/calculo.py."""
 
 TRIBUTO = "59"  # CAT-015
 NOMBRE = "Turismo: por alojamiento (5%)"
@@ -29,4 +29,13 @@ def error_fila(descripcion):
 	return (
 		f"DTE-TUR-04: La fila de turismo «{descripcion}» va una sola vez y como porcentaje del neto («On Net Total»). Corrige la tabla de "
 		"impuestos."
+	)
+
+
+def base(cuerpo):
+	"""El alojamiento de las líneas de un DTE, sin IVA y antes del descuento de la factura."""
+	return sum(
+		c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"] - (c.get("ivaItem") or 0)
+		for c in cuerpo
+		if TRIBUTO in (c["tributos"] or [])
 	)
