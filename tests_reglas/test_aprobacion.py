@@ -84,6 +84,11 @@ def test_los_textos():
 	assert r.msg_sin_revisar("Comercial Ejemplo") == (
 		"[DTE-APROBAR-04] Comercial Ejemplo lo creó un agente y nadie lo ha revisado. Ábrelo y márcalo como revisado."
 	)
+	assert r.msg_pago_de_otros("ACC-PAY-1") == (
+		"[DTE-APROBAR-06] La factura y su pago ACC-PAY-1 los aprueban personas distintas. Pide primero la aprobación del pago y, cuando "
+		"esté validado, la de la factura."
+	)
+	assert r.con_su_pago("Factura") == "Factura y su pago"
 	assert r.msg_no_se_propone("Cuenta") == "«Cuenta» no se propone: lo cambia una persona."
 	assert r.msg_ya_resuelta(r.ANULADA) == "Esta solicitud ya está anulada."
 
@@ -119,3 +124,13 @@ def test_que_necesita_aprobacion():
 def test_lo_que_dice_el_dte_sin_su_numero():
 	copia = documento.compacto({"identificacion": {"numeroControl": "1"}, "resumen": {"totalPagar": 113}})
 	assert documento.sin_identificacion(copia) == {"resumen": {"totalPagar": 113}}
+
+
+def test_el_pago_que_se_registra_con_la_factura():
+	sirve = {"nombre": "ACC-PAY-1", "de_agente": 1, "mismos": True, "asignado": 100, "disponible": 100}
+	assert r.error_pago(sirve) is None
+	for malo in ({"de_agente": 0}, {"mismos": False}, {"asignado": 100.01}):
+		assert r.error_pago({**sirve, **malo}) == (
+			"[DTE-APROBAR-07] El pago ACC-PAY-1 no se puede registrar con esta factura. Tiene que ser un borrador hecho por un agente, "
+			"de la misma empresa y del mismo cliente o proveedor, y alcanzar para lo que la factura le aplica."
+		)

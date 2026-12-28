@@ -13,7 +13,8 @@ erpnext_dte_sv.resolver_solicitud = function (frm, s) {
 		"Corregir la nota de remisión": () => erpnext_dte_sv.cuadro_corregir_nre(frm, frm.doc.name, { datos, enviar: aprobar }),
 	};
 	frm.page.set_primary_action(__("Aprobar"), cuadros[s.que] || (() =>
-		frappe.confirm(s.que === "Guardar los cambios" ? __("¿Guardar estos cambios?") : __("¿Aprobar este documento?"), () => aprobar().then(listo))));
+		frappe.confirm(s.que === "Guardar los cambios" ? __("¿Guardar estos cambios?")
+			: s.pagos?.length ? __("¿Aprobar la factura y registrar su pago?") : __("¿Aprobar este documento?"), () => aprobar().then(listo))));
 	frm.add_custom_button(__("Rechazar"), () =>
 		frappe.prompt({ fieldname: "motivo", fieldtype: "Small Text", label: __("Motivo"), reqd: 1 },
 			(v) => frappe.xcall(`${APROBACION}.rechazar`, { nombre: s.name, motivo: v.motivo }).then(listo),
@@ -28,6 +29,8 @@ erpnext_dte_sv.aprobacion_del_documento = async function (frm) {
 	const e = (t) => frappe.utils.escape_html(t || "");
 	if (r.espera) {
 		frm.dashboard.add_comment(__("{0} pidió: {1}", [e(frappe.user.full_name(r.solicitud.pedida_por)), e(r.solicitud.que)]), "orange", true);
+		r.solicitud.pagos.forEach(([pago, modo, monto]) => frm.dashboard.add_comment(__("Al aprobar se registra también el pago {0}: {1}, {2}",
+			[frappe.utils.get_form_link("Payment Entry", pago, true), e(modo), format_currency(monto, frm.doc.currency)]), "orange", true));
 	} else if (r.solicitud) {
 		frm.dashboard.add_comment(__("Rechazada: {0}", [e(r.solicitud.motivo)]), "red", true);
 	}
