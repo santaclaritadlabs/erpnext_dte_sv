@@ -2,6 +2,7 @@
 // Para agregar una página nueva: créala en docs/ y añádela a NAV (rutas relativas a docs/).
 const NAV = [
   { titulo: "Inicio", href: "index.html" },
+  { titulo: "Límites del conector", href: "limites.html" },
   { titulo: "1. Requisitos", items: [
     { titulo: "Funcionales", href: "01-requisitos/funcionales.html" },
     { titulo: "No funcionales", href: "01-requisitos/no-funcionales.html" },

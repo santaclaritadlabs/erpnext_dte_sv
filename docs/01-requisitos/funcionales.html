@@ -26,7 +26,7 @@
 <li><strong>Entregar y conservar</strong> el archivo JSON y la representación gráfica de cada documento.</li>
 <li><strong>Mostrar el estado</strong> de cada documento en ERPNext (sellado, rechazado, pendiente de transmitir o en contingencia) y <strong>avisar de los plazos</strong> que le quedan, por ejemplo los días restantes para invalidarlo o para transmitirlo después de una contingencia.</li>
 </ul>
-<p>El conector soporta las operaciones que el MH de El Salvador habilita en el Sistema de Transmisión, excepto emitir sin sello fuera de una contingencia (modelo diferido normal, que solo se usa con autorización expresa del MH).</p>
+<p>Los requisitos cubren las operaciones que el MH de El Salvador habilita en el Sistema de Transmisión, excepto emitir sin sello fuera de una contingencia (modelo diferido normal, que solo se usa con autorización expresa del MH). El conector todavía no cumple todos: las operaciones que faltan y a quién le afectan están en <a href="../limites.html">Límites del conector</a>.</p>
 
 <dl class="meta">
 <dt>Fuentes</dt><dd>Normativa de Cumplimiento de los DTE v2.0 (25 may 2026), Manual Funcional del Sistema de Transmisión v2.0, Manual Tecnológico para la Integración del Sistema de Transmisión v2.0, esquemas JSON y catálogos oficiales del MH.</dd>
@@ -243,7 +243,7 @@ flowchart LR
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-090</td><td>Si el emisor es agente de percepción, emitir DCLE por las liquidaciones a sus afiliados. Especificado, pero no se construye por ahora (ver <a href="../specs/terceros-y-liquidaciones.html">ESP-014</a>, D5).</td><td>NCT 4; MF V</td><td><span class="badge">Según actividad</span></td></tr>
+<tr><td>RF-090</td><td>Si el emisor es agente de percepción, emitir DCLE por las liquidaciones a sus afiliados. Especificado, pero no se construye por ahora (ver <a href="../specs/terceros-y-liquidaciones.html">ESP-014</a>, D5, y <a href="../limites.html#dcle">Límites del conector</a>).</td><td>NCT 4; MF V</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
 
@@ -348,7 +348,7 @@ flowchart LR
 <table>
 <thead><tr><th>ID</th><th>Requisito</th><th>Fuente</th><th>Aplica a</th></tr></thead>
 <tbody>
-<tr><td>RF-150</td><td>Si el emisor tiene la autorización, generar el evento mensual con los documentos por rango o uno a uno (sin mezclar), máximo 2000 líneas, precios sin IVA, y los anulados en un evento aparte.</td><td>MF IX; NCT 13.4</td><td><span class="badge">Según actividad</span></td></tr>
+<tr><td>RF-150</td><td>Si el emisor tiene la autorización, generar el evento mensual con los documentos por rango o uno a uno (sin mezclar), máximo 2000 líneas, precios sin IVA, y los anulados en un evento aparte. No está construido (ver <a href="../limites.html#operaciones-especiales">Límites del conector</a>).</td><td>MF IX; NCT 13.4</td><td><span class="badge">Según actividad</span></td></tr>
 </tbody>
 </table>
 
