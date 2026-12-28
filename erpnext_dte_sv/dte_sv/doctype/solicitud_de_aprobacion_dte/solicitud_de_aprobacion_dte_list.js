@@ -1,6 +1,6 @@
 frappe.listview_settings["Solicitud de Aprobacion DTE"] = {
 	hide_name_column: true,
-	add_fields: ["estado", "ambiente"],
+	add_fields: ["estado", "ambiente", "empresa"],
 	get_indicator(d) {
 		const { color } = frappe.get_meta("Solicitud de Aprobacion DTE").states.find((s) => s.title === d.estado);
 		return [d.estado, color.toLowerCase(), `estado,=,${d.estado}`];

@@ -28,12 +28,14 @@ erpnext_dte_sv.aprobacion_del_documento = async function (frm) {
 	if (frm.doc.name !== nombre) return; // ya se abrió otro
 	const e = (t) => frappe.utils.escape_html(t || "");
 	if (r.espera) {
-		frm.dashboard.add_comment(__("{0} pidió: {1}", [e(frappe.user.full_name(r.solicitud.pedida_por)), e(r.solicitud.que)]), "orange", true);
+		const quien = e(frappe.user.full_name(r.solicitud.pedida_por));
+		frm.dashboard.add_comment(r.solicitud.que === "Validar" ? __("{0} pidió aprobar este documento", [quien])
+			: __("{0} pidió: {1}", [quien, e(r.solicitud.que)]), "orange", true);
 	} else if (r.solicitud) {
 		frm.dashboard.add_comment(__("Rechazada: {0}", [e(r.solicitud.motivo)]), "red", true);
 	}
-	r.pagos.forEach(([pago, modo, cuenta, monto]) => frm.dashboard.add_comment(__("Al aprobar se registra también el pago {0}: {1}, {2}, {3}",
-		[frappe.utils.get_form_link("Payment Entry", pago, true), e(modo), e(cuenta), format_currency(monto, frm.doc.currency)]), "orange", true));
+	r.pagos.forEach(([pago, modo, cuenta, monto]) => frm.dashboard.add_comment(__("Al aprobar se registra también el pago {0}: {1}, {2}, cuenta {3}",
+		[frappe.utils.get_form_link("Payment Entry", pago, true), format_currency(monto, frm.doc.currency), e(__(modo)), e(cuenta)]), "orange", true));
 	if (r.solicitud || r.ajeno) { // sobra el «Valide este documento para confirmar» de Frappe; los demás avisos se quedan
 		const sobra = __("Submit this document to confirm");
 		frm.layout.message.find(".form-message").filter((_, m) => $(m).text().trim() === sobra).remove();
