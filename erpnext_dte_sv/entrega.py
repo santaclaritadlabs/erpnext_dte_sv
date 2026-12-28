@@ -173,7 +173,7 @@ def enviar(nombre, correo):
 		cola = encolar_correo(
 			dte.empresa, correo, (DT, nombre), subject=asunto, message=cuerpo, attachments=adjuntos
 		)
-	except SinCuentaDeCorreo as e:  # el DTE sigue Procesado y el aviso dice qué falta
+	except CorreoQueNoSaldria as e:  # el DTE sigue Procesado y el aviso dice qué falta
 		escribir(nombre, correo_receptor=correo)
 		_fallo(frappe._dict(name=nombre, empresa=dte.empresa, correo_receptor=correo), str(e))
 		return
@@ -186,7 +186,7 @@ def enviar(nombre, correo):
 	)
 
 
-class SinCuentaDeCorreo(Exception):
+class CorreoQueNoSaldria(Exception):
 	"""El correo nunca saldría."""
 
 
@@ -205,7 +205,7 @@ def tiene_cuenta_de_correo(empresa):
 def encolar_correo(empresa, correo, referencia, **mensaje):
 	"""Pone en la cola un correo de la empresa sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola."""
 	if not tiene_cuenta_de_correo(empresa):
-		raise SinCuentaDeCorreo(
+		raise CorreoQueNoSaldria(
 			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión"
 		)
 	cola = frappe.sendmail(
@@ -217,7 +217,11 @@ def encolar_correo(empresa, correo, referencia, **mensaje):
 		now=False,
 		**mensaje,
 	)
-	return cola.name if cola else None
+	if not cola:  # Frappe no crea el correo a quien está dado de baja, ni avisa
+		raise CorreoQueNoSaldria(
+			f"{correo} está dado de baja de los correos de este sitio (Email Unsubscribe)"
+		)
+	return cola.name
 
 
 def resultado_del_correo(cola):

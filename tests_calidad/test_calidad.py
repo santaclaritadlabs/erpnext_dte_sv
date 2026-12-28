@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from erpnext_dte_sv.reglas import aprobacion, estados, recibidos
+from erpnext_dte_sv.reglas import agentes, aprobacion, estados, recibidos
 
 RAIZ = Path(__file__).parent.parent
 APP = RAIZ / "erpnext_dte_sv"
@@ -392,6 +392,7 @@ def test_las_listas_de_las_aprobaciones_son_las_de_la_regla():
 
 def test_la_guia_del_agente_nombra_metodos_que_existen():
 	guia = (RAIZ / "skills" / "facturar-dte" / "SKILL.md").read_text("utf-8")
+	assert "skill://erpnext_dte_sv/facturar-dte/SKILL.md" in agentes.GUIA
 	assert guia.startswith("---\nname: facturar-dte\ndescription: ")
 	metodos = re.findall(r"`erpnext_dte_sv\.(\w+)\.(\w+)`", guia)
 	assert metodos

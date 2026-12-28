@@ -14,6 +14,7 @@ from erpnext_dte_sv.campos import (
 )
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
 from erpnext_dte_sv.catalogos import sincronizar
+from erpnext_dte_sv.reglas.agentes import GUIA
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
@@ -24,6 +25,7 @@ TIPO_DE_PERSONA = {"Customer": "customer_type", "Supplier": "supplier_type"}
 
 def after_install():
 	after_migrate()
+	anunciar_guia()
 
 
 def after_migrate():
@@ -47,6 +49,21 @@ def after_migrate():
 	renta_configuracion.cargar_convenios()
 	renta_configuracion.preparar()
 	anotar_version()
+
+
+def _instrucciones():
+	"""Vacío si esta versión de Frappe no tiene el campo."""
+	if not frappe.get_meta("System Settings").has_field("agent_instructions"):
+		return ""
+	return frappe.db.get_single_value("System Settings", "agent_instructions") or ""
+
+
+def anunciar_guia():
+	"""Agrega la guía a las instrucciones que Frappe da a cada agente al conectarse: su MCP la publica, pero muchos clientes no la listan. Una
+	sola vez, para que el técnico la pueda quitar. Las versiones de Frappe sin MCP no tienen el campo."""
+	if frappe.get_meta("System Settings").has_field("agent_instructions") and GUIA not in _instrucciones():
+		texto = f"{_instrucciones()}\n\n{GUIA}".strip()
+		frappe.db.set_single_value("System Settings", "agent_instructions", texto)
 
 
 def domicilio_de_los_proveedores():
@@ -98,3 +115,6 @@ def before_uninstall():
 		frappe.delete_doc("Custom Field", nombre, ignore_permissions=True, ignore_missing=True)
 	for dt, campo in TIPO_DE_PERSONA.items():
 		frappe.db.delete("Property Setter", {"doc_type": dt, "field_name": campo, "property": "options"})
+	if GUIA in _instrucciones():
+		texto = _instrucciones().replace(GUIA, "").strip()
+		frappe.db.set_single_value("System Settings", "agent_instructions", texto)

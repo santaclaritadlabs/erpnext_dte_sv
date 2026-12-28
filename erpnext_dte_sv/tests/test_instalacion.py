@@ -2,9 +2,11 @@ import json
 import tempfile
 
 import frappe
+from frappe.mcp.protocol import server_instructions
 
 from erpnext_dte_sv import install
 from erpnext_dte_sv.catalogos import archivo_vigente, sincronizar
+from erpnext_dte_sv.reglas.agentes import GUIA
 from erpnext_dte_sv.tests.utils import PruebaDTE, direccion, mensaje
 
 CONTEOS = {
@@ -110,6 +112,14 @@ class TestInstalacion(PruebaDTE):
 		finally:
 			install.after_migrate()  # deja el sitio de pruebas como estaba
 		self.assertTrue(frappe.get_meta("Company").has_field("dte_nrc"))
+
+	def test_un_agente_recibe_su_guia_sin_perder_las_instrucciones_del_sitio(self):
+		self.addCleanup(frappe.db.rollback)
+		frappe.db.set_single_value("System Settings", "agent_instructions", "Usa español.")
+		install.anunciar_guia()
+		install.anunciar_guia()
+		self.assertEqual(server_instructions().split("Usa español.")[1].strip(), GUIA)
+		self.assertEqual(server_instructions().count(GUIA), 1)
 
 	def test_nadie_edita_un_catalogo(self):
 		doc = frappe.get_doc("Tipo de documento MH", "01")
