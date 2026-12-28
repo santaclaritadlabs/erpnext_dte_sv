@@ -174,7 +174,7 @@
    "totalGravada": 226.0,
    "totalIva": 24.41,
    "totalLetras": "TRESCIENTOS CUATRO 12/100 USD",
-   "totalNoGravado": 0,
+   "totalNoGravado": 0.0,
    "totalNoSuj": 50.0,
    "totalPagar": 304.12,
    "tributos": null
@@ -1417,7 +1417,7 @@
   ],
   [
    "resumen.totalPagar",
-   "no es el monto total más el IVA percibido menos el IVA y la renta retenidos"
+   "no es el monto total más el IVA percibido y los cargos sin impuesto, menos el IVA y la renta retenidos"
   ],
   [
    "resumen.pagos.0.codigo",

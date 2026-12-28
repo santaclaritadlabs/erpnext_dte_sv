@@ -159,7 +159,40 @@
 		sin_los_nuevos(window.cur_pos?.cart); // el carrito pudo armarse antes de instalar esto
 		return true;
 	};
-	const listo = () => instalar() & instalar_tope() & instalar_clientes();
+	// «Propina» en la pantalla de pago, antes de los medios de pago. El monto y si se ofrece los dice el formulario de la venta.
+	const mostrar_propina = (pago) => {
+		const frm = pago.events.get_frm();
+		pago.dte_propina?.remove();
+		if (!frm.__dte_con_propina) return;
+		pago.dte_propina = $(`<div class="dte-propina mb-4"></div>`).insertBefore(pago.$component.find(".payment-section"));
+		// ERPNext lleva las teclas de toda la página al medio de pago elegido.
+		pago.dte_propina.on("keydown", (e) => e.stopPropagation());
+		const control = frappe.ui.form.make_control({
+			df: {
+				...frm.get_field("dte_propina").df,
+				onchange: async function () {
+					if (flt(this.value) === flt(frm.doc.dte_propina)) return;
+					await frm.set_value("dte_propina", flt(this.value));
+					pago.update_totals_section(frm.doc);
+				},
+			},
+			parent: pago.dte_propina,
+			render_input: true,
+		});
+		control.set_value(frm.doc.dte_propina);
+	};
+	const instalar_propina = () => {
+		const Pago = erpnext.PointOfSale && erpnext.PointOfSale.Payment;
+		if (!Pago || Pago.prototype.__dte) return !!Pago;
+		const original = Pago.prototype.render_payment_section;
+		Pago.prototype.__dte = true;
+		Pago.prototype.render_payment_section = function () {
+			original.call(this);
+			mostrar_propina(this);
+		};
+		return true;
+	};
+	const listo = () => instalar() & instalar_tope() & instalar_clientes() & instalar_propina();
 	if (!listo()) {
 		const t = setInterval(() => listo() && clearInterval(t), 300);
 	}

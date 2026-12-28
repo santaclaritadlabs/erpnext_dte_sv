@@ -45,6 +45,8 @@
   "detalle_resolucion",
   "columna_donaciones",
   "cuenta_donaciones",
+  "seccion_propina",
+  "cuenta_propinas",
   "seccion_correlativo",
   "numeracion",
   "seccion_proteccion",
@@ -410,6 +412,19 @@
    "options": "Account",
    "permlevel": 1,
    "description": "La cuenta donde el conector registra las donaciones en efectivo."
+  },
+  {
+   "fieldname": "seccion_propina",
+   "fieldtype": "Section Break",
+   "label": "Propina",
+   "depends_on": "eval:(doc.tipos_dte || []).some((t) => [\"01\", \"03\"].includes(t.tipo_documento))"
+  },
+  {
+   "fieldname": "cuenta_propinas",
+   "fieldtype": "Link",
+   "label": "Cuenta de propinas por pagar",
+   "options": "Account",
+   "description": "La cuenta de pasivo donde queda la propina hasta que se entrega al personal. Cada punto de venta decide si la cobra."
   },
   {
    "fieldname": "seccion_correlativo",
@@ -1090,7 +1105,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-27 21:00:00.000000",
+ "modified": "2026-12-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

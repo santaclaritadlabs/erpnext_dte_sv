@@ -21,6 +21,7 @@ ACEPTADOS = {
 		"survived",
 	): 1,  # `>` en vez de `>=`: ningún color da un contraste de 4.5 exacto
 	(P + "bitacora.x_canonico", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
+	(P + "calculo.x__cargo", "survived"): 2,  # con precio cero, ni la tasa ni el IVA incluido cambian nada
 	(P + "contingencia.x_situacion_contingencia", "survived"): 1,  # `/` en vez de `//` dentro de int()
 	(P + "documento.x_cifra", "survived"): 1,  # max() sin el 0: el mínimo de decimales nunca es negativo
 	(P + "documento.x_compacto", "survived"): 1,  # ensure_ascii=None vale lo mismo que False

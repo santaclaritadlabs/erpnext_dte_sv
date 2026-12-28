@@ -15,6 +15,10 @@
   "activo",
   "seccion_impresion",
   "impresion_dte",
+  "seccion_propina",
+  "propina",
+  "columna_propina",
+  "porcentaje_propina",
   "seccion_ajustes",
   "margen_carta",
   "ancho_ticket",
@@ -113,6 +117,32 @@
    "description": "Tamaño de la representación gráfica de las facturas de este punto de venta. Ticket para la impresora térmica de 80 mm."
   },
   {
+   "fieldname": "seccion_propina",
+   "fieldtype": "Section Break",
+   "label": "Propina"
+  },
+  {
+   "fieldname": "propina",
+   "fieldtype": "Select",
+   "label": "Propina",
+   "options": "Sin propina\nManual\nSugerida",
+   "default": "Sin propina",
+   "description": "Manual: el cajero escribe el monto. Sugerida: la venta ya la trae calculada y el cajero la puede cambiar o quitar."
+  },
+  {
+   "fieldname": "columna_propina",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "porcentaje_propina",
+   "fieldtype": "Percent",
+   "label": "Porcentaje sugerido",
+   "default": "10",
+   "depends_on": "eval:doc.propina=='Sugerida'",
+   "mandatory_depends_on": "eval:doc.propina=='Sugerida'",
+   "description": "Sobre el consumo sin IVA, menos los descuentos."
+  },
+  {
    "fieldname": "seccion_ajustes",
    "fieldtype": "Section Break",
    "label": "Ajustes de impresión",
@@ -201,7 +231,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-20 23:59:00.000000",
+ "modified": "2026-12-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Punto de Venta DTE",

@@ -1,13 +1,14 @@
-"""Retención y percepción de IVA (RF-031): las filas que el conector pone en los impuestos de la factura de venta y de
-compra, con las mismas reglas del JSON."""
+"""Las filas que el conector pone en los impuestos de la factura de venta y de compra, con las mismas reglas del JSON: la retención y
+la percepción de IVA (RF-031) y la propina (ESP-020)."""
 
 import frappe
 from frappe.model.document import Document
 from frappe.utils import escape_html
 
-from erpnext_dte_sv import compras, datos, lectura, notas, renta_compra
+from erpnext_dte_sv import cargos, compras, datos, lectura, notas, renta_compra
 from erpnext_dte_sv.reglas import ccf, configuracion, cre, tipos
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas.cargos import PROPINA
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, SIN_RETENCION
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 
@@ -20,6 +21,7 @@ CUENTAS = {
 	PERCEPCION: "cuenta_iva_percibido",
 	cre.ROTULOS[cre.UNO]: "cuenta_iva_retenido_proveedores",
 	cre.ROTULOS[cre.TRECE]: "cuenta_iva_retenido_no_inscritos",
+	PROPINA: cargos.CUENTA,
 }
 # Las que faltan se avisan a los técnicos: (código, asunto, mensaje).
 SIN_CUENTA = {
@@ -52,10 +54,12 @@ def poner_filas(inv):
 		inv.set_taxes()
 		if inv.get("taxes"):
 			inv.calculate_taxes_and_totals()
+	if datos.es_venta(inv):
+		cargos.al_guardar(inv, _venta(inv))
 	montos = _montos_de_la_compra(inv) if es_compra else _montos(inv)
 	actuales = [t for t in inv.taxes if _es_del_conector(t)]
 	repetidas = _repetidas(inv, next(iter(montos))) if montos and es_compra else []
-	if [(t.description, lectura.D(t.tax_amount)) for t in actuales] == list(montos.items()) and not repetidas:
+	if [(t.description, datos.D(t.tax_amount)) for t in actuales] == list(montos.items()) and not repetidas:
 		return
 	if repetidas:
 		datos.aviso(cre.FILA_REPETIDA)
@@ -91,8 +95,8 @@ def quitar_filas(inv):
 def descontar_renta_del_pago(inv):
 	"""ERPNext llena la cantidad pagada con el total de la compra y después le resta la renta: la compra queda pagada de más
 	y no se puede validar. Una cantidad distinta de ese total la escribió una persona y no se toca."""
-	renta = sum(lectura.D(t.tax_amount) for t in inv.taxes if t.is_tax_withholding_account)
-	if renta and _pagada_completa(inv, lectura.D(inv.rounded_total or inv.grand_total) + renta):
+	renta = sum(datos.D(t.tax_amount) for t in inv.taxes if t.is_tax_withholding_account)
+	if renta and _pagada_completa(inv, datos.D(inv.rounded_total or inv.grand_total) + renta):
 		_volver_a_llenar_el_pago(inv)
 
 
@@ -109,8 +113,8 @@ def _pagada_completa(inv, total):
 		inv.get("is_paid")
 		and inv.cash_bank_account
 		and not inv.is_return
-		and lectura.D(inv.paid_amount)
-		and lectura.D(inv.paid_amount) == lectura.D(total) - lectura.D(inv.total_advance)
+		and datos.D(inv.paid_amount)
+		and datos.D(inv.paid_amount) == datos.D(total) - datos.D(inv.total_advance)
 	)
 
 
@@ -190,24 +194,33 @@ def avisar_ambos(inv):
 		datos.aviso(aviso and escape_html(aviso))
 
 
-def _calcular(inv):
-	"""(cuerpo, resumen, si la empresa percibe) de la factura; todo vacío si nadie retiene ni percibe."""
+def _venta(inv):
+	"""Lo que calcular de la factura necesita; None si todavía no tiene cliente, tipo de DTE o su fila de IVA."""
 	filas = lectura.filas_de_iva(inv)
 	if not (inv.customer and inv.dte_tipo_dte in tipos.REGLAS and len(filas) == 1):
-		return NADA
-	d = lectura.ventas(inv, filas[0])
-	if not (d["agente_retencion"] or d["percibe"]):
+		return None
+	return lectura.ventas(inv, filas[0])
+
+
+def _calcular(inv):
+	"""(cuerpo, resumen, si la empresa percibe) de la factura; todo vacío si nadie retiene ni percibe."""
+	d = _venta(inv)
+	if not (d and (d["agente_retencion"] or d["percibe"])):
 		return NADA
 	return *tipos.REGLAS[inv.dte_tipo_dte].calcular(d), d["percibe"]
 
 
 def _montos(inv):
-	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta y la percepción suma."""
+	"""{rótulo: monto} de las filas que le tocan a la factura: la retención resta; la percepción y la propina suman."""
 	if inv.dte_tipo_dte in SIN_RETENCION or inv.get("dte_operacion") == LIQUIDADA:
 		return {}
 	_, resumen, _ = _calcular(inv)
 	signo = -1 if inv.get("is_return") else 1  # ERPNext lleva una devolución en negativo
-	montos = {RETENCION: -resumen["ivaRete"], PERCEPCION: resumen.get("ivaPerci")}
+	montos = {
+		RETENCION: -resumen["ivaRete"],
+		PERCEPCION: resumen.get("ivaPerci"),
+		PROPINA: cargos.propina(inv),
+	}
 	return {rotulo: signo * monto for rotulo, monto in montos.items() if monto}
 
 
@@ -245,7 +258,11 @@ def filas_propuestas(doc):
 	if not es_compra:
 		inv.items = [it for it in inv.items if it.item_code]  # ERPNext abre la venta con una línea vacía
 	inv.run_method("set_missing_values")
+	if datos.es_venta(inv):
+		inv.taxes = [t for t in inv.taxes if not cargos.es_propina(t)]
 	inv.calculate_taxes_and_totals()
+	if datos.es_venta(inv):
+		cargos.proponer_propina(inv, _venta(inv))
 	poner_filas(inv)
 	# Un no inscrito no entrega un documento con que comparar el total.
 	del_uno = [t for t in inv.taxes if t.description == cre.ROTULOS[cre.UNO]]
@@ -257,6 +274,7 @@ def filas_propuestas(doc):
 		if retenido
 		else "",
 		"rotulos": list(CUENTAS),
+		"propina": inv.get("dte_propina"),
 		"filas": [
 			{campo: t.get(campo) for campo in CAMPOS_DE_LA_FILA if t.get(campo)}
 			for t in inv.taxes

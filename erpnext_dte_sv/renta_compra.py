@@ -6,7 +6,7 @@ from frappe import _dict
 from frappe.utils import cint, escape_html, get_link_to_form, getdate
 
 from erpnext_dte_sv import bitacora, datos, lectura, renta_configuracion
-from erpnext_dte_sv.lectura import D
+from erpnext_dte_sv.datos import D
 from erpnext_dte_sv.reglas import clientes, formatos, renta
 from erpnext_dte_sv.reglas import renta_compra as rc
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO

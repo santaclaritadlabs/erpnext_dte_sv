@@ -186,7 +186,10 @@ doc_events = {
 	"Convenio de doble tributacion": CONFIGURACION,
 	"UOM": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Mode of Payment": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
-	"Account": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
+	"Account": {
+		"validate": "erpnext_dte_sv.cargos.validar_cuenta",
+		"on_update": "erpnext_dte_sv.bitacora.maestro_guardado",
+	},
 	"POS Settings": {"on_update": "erpnext_dte_sv.bitacora.maestro_guardado"},
 	"Warehouse": {
 		"validate": "erpnext_dte_sv.traslados.validar_almacen",

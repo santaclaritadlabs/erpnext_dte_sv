@@ -62,6 +62,22 @@ def linea(l, *, iva_incluido, con_iva):
 	return item
 
 
+def _cargo(c, num, *, con_iva):
+	"""El ítem de un cargo que no afecta la base imponible (Manual Funcional, XII). c: {descripcion, monto}."""
+	vacio = {
+		"cantidad": 1,
+		"tipo": SERVICIO,
+		"precio": 0,
+		"descuento": 0,
+		"importe": 0,
+		"tasa": 0,
+	}
+	item = linea(
+		{**vacio, "num": num, "descripcion": c["descripcion"]}, iva_incluido=con_iva, con_iva=con_iva
+	)
+	return item | {"noGravado": r(c["monto"])}
+
+
 def _repartir_descuento(d, ventas, *, con_iva):
 	"""(no sujeta, exenta, gravada) del descuento adicional de la factura, en proporción a las ventas y como las reparte
 	ERPNext: con el IVA si el descuento es sobre el total, sin él si es sobre el neto. ventas: sumas sin redondear."""
@@ -81,7 +97,8 @@ def _repartir_descuento(d, ventas, *, con_iva):
 
 def calcular(d, *, con_iva):
 	"""Cuerpo y resumen sin pagos, retención ni percepción. d: lineas, iva_incluido, y el descuento adicional de la
-	factura: descuento, descuento_con_iva (si es sobre el total) y porcentaje. con_iva: ver linea()."""
+	factura: descuento, descuento_con_iva (si es sobre el total) y porcentaje; y cargos, los que no llevan impuestos: [{descripcion,
+	monto}]. con_iva: ver linea()."""
 	cuerpo = [
 		linea({**l, "num": i}, iva_incluido=d["iva_incluido"], con_iva=con_iva)
 		for i, l in enumerate(d["lineas"], 1)
@@ -123,7 +140,9 @@ def calcular(d, *, con_iva):
 			iva = r((tot["ventaGravada"] - gravada) * TASA_IVA / 100)
 			resumen["tributos"] = [{"codigo": TRIBUTO_IVA, "descripcion": NOMBRE_IVA, "valor": iva}]
 			resumen["montoTotalOperacion"] += iva
-	return cuerpo, resumen
+	cargos = [_cargo(c, num, con_iva=con_iva) for num, c in enumerate(d.get("cargos") or [], len(cuerpo) + 1)]
+	resumen["totalNoGravado"] = r(sum(c["noGravado"] for c in cargos))
+	return cuerpo + cargos, resumen
 
 
 def base_de_retencion(resumen):

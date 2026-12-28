@@ -100,9 +100,15 @@ class TestInstalacion(PruebaDTE):
 			install.after_migrate()
 			for dt in ("Sales Invoice", "POS Invoice"):
 				declarados = [c["fieldname"] for c in install.campos_de_documento(dt)[dt]]
+				propina = [campo for campo in declarados if campo.startswith("dte_propina")]
+				en_la_seccion = [campo for campo in declarados if campo not in propina]
 				del_formulario = [d.fieldname for d in frappe.get_meta(dt, cached=False).fields]
-				i = del_formulario.index("dte_seccion")
-				self.assertEqual(del_formulario[i : i + len(declarados)], declarados, dt)
+				for antes, campos in (
+					("dte_seccion", en_la_seccion[1:]),
+					("total_taxes_and_charges", propina),
+				):
+					i = del_formulario.index(antes) + 1
+					self.assertEqual(del_formulario[i : i + len(campos)], campos, dt)
 
 	def test_desinstalar_quita_los_campos_agregados(self):
 		try:

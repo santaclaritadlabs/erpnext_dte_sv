@@ -293,7 +293,7 @@ def maestro_guardado(doc, method=None):
 	campos = {
 		"UOM": ("dte_unidad_medida",),
 		"Mode of Payment": ("dte_forma_pago",),
-		"Account": ("dte_tributo", "dte_concepto_exportacion"),
+		"Account": ("dte_tributo", "dte_concepto_exportacion", "dte_cargo_sin_impuesto"),
 		"POS Settings": ("invoice_type",),
 		"Warehouse": ("dte_cliente", "dte_titulo"),
 	}[doc.doctype]

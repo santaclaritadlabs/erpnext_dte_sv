@@ -41,9 +41,11 @@ def seccion(por_linea):
 
 
 def citar(cuerpo, por_linea):
-	"""Cada línea del cuerpo lleva el código de su documento (Anexo IV, campo 80, regla 2)."""
+	"""Cada línea del cuerpo lleva el código de su documento (Anexo IV, campo 80, regla 2). Los cargos sin impuesto, que van después de
+	las líneas, no salen de un documento."""
 	if por_linea:
-		for item, d in zip(cuerpo, por_linea, strict=True):
+		lineas = (c for c in cuerpo if not c.get("noGravado"))
+		for item, d in zip(lineas, por_linea, strict=True):
 			item["numeroDocumento"] = d and d.codigo
 
 

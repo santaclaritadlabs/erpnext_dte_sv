@@ -10,6 +10,11 @@ frappe.ui.form.on("Punto de Venta DTE", {
 				empresa: frm.doc.empresa,
 			})
 			.then((tipos) => (frm.__tipos_del_emisor = tipos));
+		// Cobrar propina se ofrece cuando la empresa ya tiene su cuenta.
+		frappe.db.get_value("Emisor DTE", frm.doc.empresa, "cuenta_propinas").then(({ message }) => {
+			const df = frappe.meta.get_docfield(frm.doctype, "propina");
+			frm.set_df_property("propina", "options", message?.cuenta_propinas ? df.options : df.default);
+		});
 	},
 	refresh(frm) {
 		frm.trigger("empresa");

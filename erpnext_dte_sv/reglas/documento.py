@@ -39,8 +39,11 @@ FIJOS = {
 	"apendice": (None, "Sin apéndice."),
 	"numeroDocumento": (None, "Por ítem: sin documento relacionado; con él, su código."),
 	"psv": (0, "Por ítem: sin precio sugerido de venta."),
-	"noGravado": (0, "Por ítem: sin cargos que no afectan la base."),
-	"totalNoGravado": (0, "Resumen: sin cargos que no afectan la base."),
+	"noGravado": (
+		0,
+		"Por ítem: 0.00 en un artículo; la propina y cada cargo sin impuesto llevan ahí su monto.",
+	),
+	"totalNoGravado": (0, "Resumen: la suma de la propina y los cargos sin impuesto; 0.00 sin ellos."),
 	"saldoFavor": (0, "Resumen: sin saldo a favor."),
 	"numPagoElectronico": (None, "Resumen."),
 	"observaciones": (None, "Resumen."),
@@ -373,7 +376,8 @@ def armar(d, fijos, cuerpo, resumen):
 		resumen["montoTotalOperacion"]
 		+ resumen.get("ivaPerci", CERO)
 		- resumen.get("ivaRete", CERO)
-		- resumen.get("reteRenta", CERO),
+		- resumen.get("reteRenta", CERO)
+		+ resumen["totalNoGravado"],
 	)
 	cerrar_resumen(d, resumen)
 	fijo = {campo: valor for campo, (valor, _) in fijos.items()}
