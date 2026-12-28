@@ -53,8 +53,8 @@ Antes de crear un documento, reúne los datos de su fila. Búscalos en este orde
 
 | Operación | Datos mínimos |
 |---|---|
-| Cotización o pedido | Cliente, artículos, cantidades, precios, condición de pago y, en la cotización, hasta cuándo vale |
-| Factura (01) | Cliente, artículos, cantidades, precios y condición de pago. Desde USD 25,000, o si el cliente retiene IVA, también su NIT o DUI |
+| Cotización o pedido | Cliente, artículos, cantidades, precios y si llevan el IVA incluido, condición de pago y, en la cotización, hasta cuándo vale |
+| Factura (01) | Cliente, artículos, cantidades, precios y si llevan el IVA incluido, y condición de pago. Desde USD 25,000, o si el cliente retiene IVA, también su NIT o DUI |
 | Crédito fiscal (03) | Lo de la factura, más el NIT, el NRC, la actividad económica y la dirección con distrito del cliente |
 | Exportación (11) | Lo de la factura, más el documento de identificación, el tipo de persona, la actividad, el país y la dirección del cliente. Con bienes, también el recinto fiscal, el régimen y el Incoterm |
 | Nota de remisión (04) | Quién recibe, con su documento de identificación y su actividad económica, artículos, cantidades, almacén de salida, destino y a qué título se entregan los bienes |
@@ -73,7 +73,13 @@ Es si la operación es de contado o a crédito y, a crédito, a qué plazo. Va e
 - Cuando prepares una cotización, déjala escrita en ella.
 - Al crear la factura desde un pedido, ERPNext puede no copiarla. Comprueba que `payment_terms_template` o `due_date` digan lo acordado.
 - A crédito, el vencimiento es posterior a hoy.
-- De contado, el conector acepta la factura solo si ya está cobrada, o pagada si es la 14. Prepara primero un `Payment Entry` por el total y pide su aprobación. Cuando esté validado, crea la factura con ese pago en `advances` (`reference_type`, `reference_name`, `advance_amount` y `allocated_amount`) y comprueba que `outstanding_amount` quede en 0. Si todavía no se paga, díselo a la persona: no la pases a crédito por tu cuenta.
+- De contado, la factura va con su pago. Deja en borrador un `Payment Entry` por el total exacto, sin `references`, `deductions` ni `taxes`, y ponlo en la factura, en `advances` (`reference_type`, `reference_name`, `advance_amount` y `allocated_amount`). Comprueba que `outstanding_amount` quede en 0 y pide solo la aprobación de la factura: al aprobarla se registran los dos. Si todavía no se paga, díselo a la persona: no la pases a crédito por tu cuenta.
+
+### Precio e IVA
+
+- Un precio lleva el IVA incluido o no lo lleva. Tómalo de la instrucción o de la plantilla de impuestos con que se vende ese artículo a ese tipo de cliente: `included_in_print_rate` en 1 es incluido. Si no queda claro, pregúntalo.
+- Pon esa plantilla en `taxes_and_charges` desde la cotización o el pedido, para que el total no cambie al facturar.
+- Cuando digas un precio o un total, di si lleva el IVA incluido.
 
 ## Pedir la aprobación
 
@@ -142,4 +148,6 @@ Mientras espera, vale el valor anterior.
 | DTE-AGENTE-08 | Quita `is_paid` de la compra. Cuando esté validada, prepara su pago en un `Payment Entry`. |
 | DTE-APROBAR-01 | Nadie puede aprobarlo. Pide que agreguen a alguien en Emisor DTE, «Quién aprueba». |
 | DTE-APROBAR-03 | El documento cambió. Revísalo y pide la aprobación de nuevo. |
+| DTE-APROBAR-06 | Pide primero la aprobación del pago. Cuando esté validado, pide la de la factura. |
+| DTE-APROBAR-07 | Corrige el pago o lo que la factura le aplica en `advances`. |
 | Otro mensaje DTE- | Dice qué dato falta o está mal. Corrige el borrador, o pregunta el dato. |

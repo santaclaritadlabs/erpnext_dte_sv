@@ -20,6 +20,7 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaAprobacion,
 	PruebaFactura,
 	PruebaRemision,
+	PruebaSujetoExcluido,
 	como,
 	factura,
 	usuario_con_roles,
@@ -60,10 +61,115 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 			frappe.db.count("Email Queue", {"reference_doctype": S, "reference_name": s.name}), 1
 		)
 
-	def test_una_venta_de_contado_se_cobra_primero(self):
-		"""El camino de la guía: el agente prepara el cobro y, cuando está validado, la factura."""
-		cuentas = {"company": EMPRESA, "account_currency": "INR"}
-		nombres = frappe.get_all("Account", cuentas, pluck="name")
+	def test_una_venta_de_contado_se_aprueba_una_vez(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		self.assertEqual((si.dte_condicion_operacion, si.outstanding_amount), ("1", 0))
+		s = self.pedir(si)
+		self.assertIn(" y su pago · ", s.titulo)
+		self.assertEqual(frappe.db.count(S, {"estado": reglas.ESPERA}), 1)
+		self.assertEqual((pago.reload().docstatus, frappe.db.count("DTE")), (0, 0))
+		with como(GERENTE):
+			visto = aprobacion.del_documento(SI, si.name)
+			self.assertEqual(visto["pagos"], [(pago.name, "Cash", "Cash - _TC", si.grand_total)])
+			aprobacion.aprobar(s.name)
+		self.assertTrue(si.reload().dte)
+		self.assertEqual((si.status, self.estado(s)), ("Paid", reglas.APROBADA))
+		self.assertEqual((pago.reload().docstatus, pago.unallocated_amount), (1, 0))
+
+	def test_si_la_factura_falla_su_pago_no_se_registra(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		s = self.pedir(si)
+		with patch(
+			"erpnext_dte_sv.eventos.al_validar_documento", side_effect=frappe.ValidationError("falla")
+		):
+			self.como_falla(GERENTE, "falla", aprobacion.aprobar, s.name)
+		self.assertEqual((pago.reload().docstatus, si.reload().docstatus), (0, 0))
+		self.assertEqual(self.estado(s), reglas.ESPERA)
+		self.assertFalse(frappe.db.count("GL Entry", {"voucher_no": pago.name}))
+
+	def test_si_el_pago_cambia_hay_que_pedirla_de_nuevo(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		s = self.pedir(si)
+		with como(AGENTE):
+			pago.reload().update({"remarks": "Otro", "custom_remarks": 1})
+			pago.save()
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-03", aprobacion.aprobar, s.name)
+		self.assertEqual((self.estado(s), pago.reload().docstatus), (reglas.ANULADA, 0))
+
+	def test_con_la_factura_solo_va_un_pago_exacto_y_de_ella(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		for campo, valor in (
+			("paid_amount", 5000),
+			("unallocated_amount", 5000),
+			("payment_type", "Pay"),
+			("party", "_Test Customer 1"),
+			("company", "_Test Company 1"),
+			(MARCA, 0),
+		):
+			antes = pago.get(campo)
+			frappe.db.set_value(pago.doctype, pago.name, campo, valor)
+			self.detenido("DTE-APROBAR-07", aprobacion.pedir, SI, si.name)
+			frappe.db.set_value(pago.doctype, pago.name, campo, antes)
+		with como(AGENTE):  # entra un centavo a caja y el resto va a un gasto
+			pago.reload().update({"paid_amount": 0.01, "received_amount": 0.01})
+			pago.append(
+				"deductions",
+				{
+					"account": "_Test Write Off - _TC",
+					"cost_center": "_Test Cost Center - _TC",
+					"amount": 99.99,
+				},
+			)
+			pago.save()
+		self.assertEqual(pago.unallocated_amount, 100)
+		self.detenido("DTE-APROBAR-07", aprobacion.pedir, SI, si.name)
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-07", frappe.get_doc(SI, si.name).submit)
+
+	def test_sin_solicitud_tambien_se_ve_el_pago(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		with como(GERENTE):
+			self.assertEqual([p[0] for p in aprobacion.del_documento(SI, si.name)["pagos"]], [pago.name])
+
+	def test_el_mismo_pago_en_dos_facturas_sale_en_una(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		_, una = self.de_contado()
+		otra = frappe.copy_doc(una)
+		otra.update({"set_posting_time": 1, "due_date": una.due_date, "advances": una.advances})
+		otra = self.borrador(otra)
+		primera, segunda = self.pedir(una), self.pedir(otra)
+		with como(GERENTE):
+			aprobacion.aprobar(primera.name)
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-03", aprobacion.aprobar, segunda.name)
+		self.assertEqual((otra.reload().docstatus, frappe.db.count("DTE")), (0, 1))
+
+	def test_si_el_pago_lo_aprueba_otra_persona_se_pide_primero(self):
+		pago, si = self.de_contado()
+		self.detenido("DTE-APROBAR-06", aprobacion.pedir, SI, si.name)
+		s = self.pedir(pago)
+		with como(GERENTE):
+			aprobacion.aprobar(s.name)
+		self.assertEqual((self.estado(s), pago.reload().docstatus), (reglas.APROBADA, 1))
+		s = self.pedir(si)
+		with como(VENTAS):
+			aprobacion.aprobar(s.name)
+		self.assertEqual((si.reload().status, pago.reload().unallocated_amount), ("Paid", 0))
+
+	def test_de_contado_y_sin_pago_no_se_pide(self):
+		si = factura()
+		si.dte_condicion_operacion = "1"
+		self.detenido("DTE-FE-05", aprobacion.pedir, SI, self.borrador(si).name)
+
+	def de_contado(self):
+		"""El camino de la guía: el agente deja en borrador el pago y la factura que lo aplica."""
+		nombres = frappe.get_all("Account", {"company": EMPRESA, "account_currency": "INR"}, pluck="name")
 		self.moneda(nombres, "USD")
 		self.addCleanup(self.moneda, nombres, "INR")
 		hoy = bitacora.ahora_sv().date()
@@ -71,11 +177,6 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		cliente = frappe.get_doc(
 			{"doctype": "Customer", "customer_name": frappe.generate_hash(), "default_currency": "USD"}
 		).insert()
-		venta = {"customer": cliente.name, "currency": "USD", "conversion_rate": 1}
-		sin_cobro = factura(**venta)
-		sin_cobro.dte_condicion_operacion = "1"
-		sin_cobro = self.borrador(sin_cobro)
-		self.detenido("DTE-FE-05", aprobacion.pedir, SI, sin_cobro.name)
 		pago = self.borrador(
 			frappe.get_doc(
 				{
@@ -86,37 +187,27 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 					"party": cliente.name,
 					"posting_date": hoy,
 					"mode_of_payment": "Cash",
-					"paid_from": sin_cobro.debit_to,
+					"paid_from": "Debtors - _TC",
 					"paid_to": "Cash - _TC",
-					"paid_amount": sin_cobro.grand_total,
-					"received_amount": sin_cobro.grand_total,
+					"paid_amount": 100,
+					"received_amount": 100,
 					"source_exchange_rate": 1,
 					"target_exchange_rate": 1,
 				}
 			)
 		)
-		s = self.pedir(pago)
-		with como(GERENTE):
-			aprobacion.aprobar(s.name)
-		self.assertEqual((self.estado(s), pago.reload().docstatus), (reglas.APROBADA, 1))
-		si = factura(**venta)
+		si = factura(customer=cliente.name, currency="USD", conversion_rate=1)
 		si.due_date = hoy
 		si.append(
 			"advances",
 			{
 				"reference_type": pago.doctype,
 				"reference_name": pago.name,
-				"advance_amount": pago.paid_amount,
-				"allocated_amount": pago.paid_amount,
+				"advance_amount": 100,
+				"allocated_amount": 100,
 			},
 		)
-		si = self.borrador(si)
-		self.assertEqual((si.dte_condicion_operacion, si.outstanding_amount), ("1", 0))
-		s = self.pedir(si)
-		with como(VENTAS):
-			aprobacion.aprobar(s.name)
-		self.assertTrue(si.reload().dte)
-		self.assertEqual((si.status, pago.reload().unallocated_amount), ("Paid", 0))
+		return pago, self.borrador(si)
 
 	def moneda(self, cuentas, moneda):
 		frappe.db.set_value("Account", {"name": ["in", cuentas]}, "account_currency", moneda)
@@ -349,3 +440,42 @@ class TestAprobacionDeUnaEntrega(PruebaAprobacion, PruebaRemision):
 				aprobacion.aprobar(s.name)
 		self.assertEqual(self.estado(s), reglas.APROBADA)
 		self.assertGreater(frappe.db.count("DTE"), 1)
+
+
+class TestCompraDeContado(PruebaAprobacion, PruebaSujetoExcluido):
+	def test_la_compra_a_un_sujeto_excluido_se_aprueba_con_su_pago(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		hoy = bitacora.ahora_sv().date()
+		pago = self.borrador(
+			frappe.get_doc(
+				{
+					"doctype": "Payment Entry",
+					"payment_type": "Pay",
+					"company": EMPRESA,
+					"party_type": "Supplier",
+					"party": self.proveedor.name,
+					"posting_date": hoy,
+					"mode_of_payment": "Cash",
+					"paid_from": "Cash - _TC",
+					"paid_to": "Creditors - _TC",
+					"paid_amount": 300,
+					"received_amount": 300,
+					"source_exchange_rate": 1,
+					"target_exchange_rate": 1,
+				}
+			)
+		)
+		fila = {
+			"reference_type": pago.doctype,
+			"reference_name": pago.name,
+			"advance_amount": 300,
+			"allocated_amount": 300,
+		}
+		compra = self.borrador(
+			self.compra(is_paid=0, paid_amount=0, base_paid_amount=0, due_date=hoy, advances=[fila])
+		)
+		s = self.pedir(compra)
+		with como(GERENTE):
+			aprobacion.aprobar(s.name)
+		self.assertTrue(compra.reload().dte)
+		self.assertEqual((compra.status, pago.reload().docstatus), ("Paid", 1))

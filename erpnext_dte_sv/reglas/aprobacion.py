@@ -85,6 +85,30 @@ def msg_sin_revisar(registro):
 	return f"[DTE-APROBAR-04] {registro} lo creó un agente y nadie lo ha revisado. Ábrelo y márcalo como revisado."
 
 
+def msg_pago_de_otros(pago):
+	return (
+		f"[DTE-APROBAR-06] La factura y su pago {pago} los aprueban personas distintas. Pide primero la aprobación del pago y, cuando "
+		"esté validado, la de la factura."
+	)
+
+
+def error_pago(p):
+	"""DTE-APROBAR-07: quien aprueba la factura ve un solo monto, así que el pago que va con ella es por ese monto y nada más. p:
+	nombre, de_agente, mismos (la empresa y el cliente o proveedor de la factura), sentido (cobra una venta o paga una compra), filas
+	(cuántas referencias, deducciones e impuestos tiene) y montos (el asignado y los del pago)."""
+	if p["de_agente"] and p["mismos"] and p["sentido"] and not p["filas"] and len(set(p["montos"])) == 1:
+		return None
+	return (
+		f"[DTE-APROBAR-07] El pago {p['nombre']} no se puede registrar con esta factura. Tiene que ser un borrador hecho por un agente, "
+		"de la misma empresa y del mismo cliente o proveedor, por el monto exacto que la factura le aplica, y sin otras facturas, "
+		"deducciones ni impuestos. Si necesita algo de eso, pide primero la aprobación del pago."
+	)
+
+
+def con_su_pago(nombre):
+	return f"{nombre} y su pago"
+
+
 def msg_no_se_propone(que):
 	return f"«{que}» no se propone: lo cambia una persona."
 
