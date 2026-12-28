@@ -29,16 +29,16 @@ erpnext_dte_sv.aprobacion_del_documento = async function (frm) {
 	const e = (t) => frappe.utils.escape_html(t || "");
 	if (r.espera) {
 		frm.dashboard.add_comment(__("{0} pidió: {1}", [e(frappe.user.full_name(r.solicitud.pedida_por)), e(r.solicitud.que)]), "orange", true);
-		r.solicitud.pagos.forEach(([pago, modo, monto]) => frm.dashboard.add_comment(__("Al aprobar se registra también el pago {0}: {1}, {2}",
-			[frappe.utils.get_form_link("Payment Entry", pago, true), e(modo), format_currency(monto, frm.doc.currency)]), "orange", true));
 	} else if (r.solicitud) {
 		frm.dashboard.add_comment(__("Rechazada: {0}", [e(r.solicitud.motivo)]), "red", true);
 	}
+	r.pagos.forEach(([pago, modo, cuenta, monto]) => frm.dashboard.add_comment(__("Al aprobar se registra también el pago {0}: {1}, {2}, {3}",
+		[frappe.utils.get_form_link("Payment Entry", pago, true), e(modo), e(cuenta), format_currency(monto, frm.doc.currency)]), "orange", true));
 	if (r.solicitud || r.ajeno) { // sobra el «Valide este documento para confirmar» de Frappe; los demás avisos se quedan
 		const sobra = __("Submit this document to confirm");
 		frm.layout.message.find(".form-message").filter((_, m) => $(m).text().trim() === sobra).remove();
 	}
-	if (r.espera && r.aprueba) erpnext_dte_sv.resolver_solicitud(frm, r.solicitud);
+	if (r.espera && r.aprueba) erpnext_dte_sv.resolver_solicitud(frm, { ...r.solicitud, pagos: r.pagos });
 	else if (r.ajeno && frm.doc.docstatus === 0 && !frm.is_dirty()) frm.page.clear_primary_action(); // lo valida su aprobador
 };
 

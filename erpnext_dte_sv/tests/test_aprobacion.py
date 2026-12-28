@@ -71,7 +71,7 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.assertEqual((pago.reload().docstatus, frappe.db.count("DTE")), (0, 0))
 		with como(GERENTE):
 			visto = aprobacion.del_documento(SI, si.name)
-			self.assertEqual(visto["solicitud"].pagos, [[pago.name, "Cash", si.grand_total]])
+			self.assertEqual(visto["pagos"], [(pago.name, "Cash", "Cash - _TC", si.grand_total)])
 			aprobacion.aprobar(s.name)
 		self.assertTrue(si.reload().dte)
 		self.assertEqual((si.status, self.estado(s)), ("Paid", reglas.APROBADA))
@@ -100,14 +100,55 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.como_falla(GERENTE, "DTE-APROBAR-03", aprobacion.aprobar, s.name)
 		self.assertEqual((self.estado(s), pago.reload().docstatus), (reglas.ANULADA, 0))
 
-	def test_un_pago_que_no_alcanza_o_es_de_otro_no_va_con_la_factura(self):
+	def test_con_la_factura_solo_va_un_pago_exacto_y_de_ella(self):
 		self.aprueban((reglas.TODO, GERENTE))
 		pago, si = self.de_contado()
-		for campo, valor in (("unallocated_amount", 1), ("party", "_Test Customer 1"), (MARCA, 0)):
+		for campo, valor in (
+			("paid_amount", 5000),
+			("unallocated_amount", 5000),
+			("payment_type", "Pay"),
+			("party", "_Test Customer 1"),
+			("company", "_Test Company 1"),
+			(MARCA, 0),
+		):
 			antes = pago.get(campo)
 			frappe.db.set_value(pago.doctype, pago.name, campo, valor)
 			self.detenido("DTE-APROBAR-07", aprobacion.pedir, SI, si.name)
 			frappe.db.set_value(pago.doctype, pago.name, campo, antes)
+		with como(AGENTE):  # entra un centavo a caja y el resto va a un gasto
+			pago.reload().update({"paid_amount": 0.01, "received_amount": 0.01})
+			pago.append(
+				"deductions",
+				{
+					"account": "_Test Write Off - _TC",
+					"cost_center": "_Test Cost Center - _TC",
+					"amount": 99.99,
+				},
+			)
+			pago.save()
+		self.assertEqual(pago.unallocated_amount, 100)
+		self.detenido("DTE-APROBAR-07", aprobacion.pedir, SI, si.name)
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-07", frappe.get_doc(SI, si.name).submit)
+
+	def test_sin_solicitud_tambien_se_ve_el_pago(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		with como(GERENTE):
+			self.assertEqual([p[0] for p in aprobacion.del_documento(SI, si.name)["pagos"]], [pago.name])
+
+	def test_el_mismo_pago_en_dos_facturas_sale_en_una(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		_, una = self.de_contado()
+		otra = frappe.copy_doc(una)
+		otra.update({"set_posting_time": 1, "due_date": una.due_date, "advances": una.advances})
+		otra = self.borrador(otra)
+		primera, segunda = self.pedir(una), self.pedir(otra)
+		with como(GERENTE):
+			aprobacion.aprobar(primera.name)
+		frappe.db.commit()
+		self.como_falla(GERENTE, "DTE-APROBAR-03", aprobacion.aprobar, segunda.name)
+		self.assertEqual((otra.reload().docstatus, frappe.db.count("DTE")), (0, 1))
 
 	def test_si_el_pago_lo_aprueba_otra_persona_se_pide_primero(self):
 		pago, si = self.de_contado()

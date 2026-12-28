@@ -127,10 +127,24 @@ def test_lo_que_dice_el_dte_sin_su_numero():
 
 
 def test_el_pago_que_se_registra_con_la_factura():
-	sirve = {"nombre": "ACC-PAY-1", "de_agente": 1, "mismos": True, "asignado": 100, "disponible": 100}
+	sirve = {
+		"nombre": "ACC-PAY-1",
+		"de_agente": 1,
+		"mismos": True,
+		"sentido": True,
+		"filas": 0,
+		"montos": [100, 100],
+	}
 	assert r.error_pago(sirve) is None
-	for malo in ({"de_agente": 0}, {"mismos": False}, {"asignado": 100.01}):
+	for malo in (
+		{"de_agente": 0},
+		{"mismos": False},
+		{"sentido": False},
+		{"filas": 1},
+		{"montos": [100, 100.01]},
+	):
 		assert r.error_pago({**sirve, **malo}) == (
 			"[DTE-APROBAR-07] El pago ACC-PAY-1 no se puede registrar con esta factura. Tiene que ser un borrador hecho por un agente, "
-			"de la misma empresa y del mismo cliente o proveedor, y alcanzar para lo que la factura le aplica."
+			"de la misma empresa y del mismo cliente o proveedor, por el monto exacto que la factura le aplica, y sin otras facturas, "
+			"deducciones ni impuestos. Si necesita algo de eso, pide primero la aprobación del pago."
 		)

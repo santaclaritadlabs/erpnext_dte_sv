@@ -73,7 +73,7 @@ Es si la operación es de contado o a crédito y, a crédito, a qué plazo. Va e
 - Cuando prepares una cotización, déjala escrita en ella.
 - Al crear la factura desde un pedido, ERPNext puede no copiarla. Comprueba que `payment_terms_template` o `due_date` digan lo acordado.
 - A crédito, el vencimiento es posterior a hoy.
-- De contado, la factura va con su pago. Deja en borrador un `Payment Entry` por el total y ponlo en la factura, en `advances` (`reference_type`, `reference_name`, `advance_amount` y `allocated_amount`). Comprueba que `outstanding_amount` quede en 0 y pide solo la aprobación de la factura: al aprobarla se registran los dos. Si todavía no se paga, díselo a la persona: no la pases a crédito por tu cuenta.
+- De contado, la factura va con su pago. Deja en borrador un `Payment Entry` por el total exacto, sin `references`, `deductions` ni `taxes`, y ponlo en la factura, en `advances` (`reference_type`, `reference_name`, `advance_amount` y `allocated_amount`). Comprueba que `outstanding_amount` quede en 0 y pide solo la aprobación de la factura: al aprobarla se registran los dos. Si todavía no se paga, díselo a la persona: no la pases a crédito por tu cuenta.
 
 ### Precio e IVA
 

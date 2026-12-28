@@ -93,13 +93,15 @@ def msg_pago_de_otros(pago):
 
 
 def error_pago(p):
-	"""DTE-APROBAR-07: el pago en borrador que se registra con la factura. p: nombre, de_agente, mismos (la empresa y el cliente o
-	proveedor de la factura), asignado y disponible."""
-	if p["de_agente"] and p["mismos"] and p["asignado"] <= p["disponible"]:
+	"""DTE-APROBAR-07: quien aprueba la factura ve un solo monto, así que el pago que va con ella es por ese monto y nada más. p:
+	nombre, de_agente, mismos (la empresa y el cliente o proveedor de la factura), sentido (cobra una venta o paga una compra), filas
+	(cuántas referencias, deducciones e impuestos tiene) y montos (el asignado y los del pago)."""
+	if p["de_agente"] and p["mismos"] and p["sentido"] and not p["filas"] and len(set(p["montos"])) == 1:
 		return None
 	return (
 		f"[DTE-APROBAR-07] El pago {p['nombre']} no se puede registrar con esta factura. Tiene que ser un borrador hecho por un agente, "
-		"de la misma empresa y del mismo cliente o proveedor, y alcanzar para lo que la factura le aplica."
+		"de la misma empresa y del mismo cliente o proveedor, por el monto exacto que la factura le aplica, y sin otras facturas, "
+		"deducciones ni impuestos. Si necesita algo de eso, pide primero la aprobación del pago."
 	)
 
 

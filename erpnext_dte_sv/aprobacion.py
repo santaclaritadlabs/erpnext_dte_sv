@@ -58,20 +58,32 @@ def _revisar_pagos(doc):
 	"""Los pagos de _pagos, si sirven para la factura."""
 	pagos = _pagos(doc)
 	for p in pagos:
-		asignado = sum(D(a.allocated_amount) for a in doc.advances if a.reference_name == p.name)
+		filas = [a for a in doc.advances if (a.reference_type, a.reference_name) == (PAGO, p.name)]
 		parte = doc.get(frappe.scrub(p.party_type or ""))
+		aplicados = [D(m) for a in filas for m in (a.advance_amount, a.allocated_amount)]
 		datos.error(
 			reglas.error_pago(
 				{
 					"nombre": p.name,
 					"de_agente": p.get(limites.MARCA),
 					"mismos": (p.company, p.party) == (doc.company, parte),
-					"asignado": asignado,
-					"disponible": D(p.unallocated_amount),
+					"sentido": p.payment_type == ("Pay" if datos.es_compra(doc) else "Receive"),
+					"filas": sum(len(p.get(t) or []) for t in ("references", "deductions", "taxes"))
+					+ len(filas)
+					- 1,
+					"montos": [*aplicados, D(p.paid_amount), D(p.received_amount), D(p.unallocated_amount)],
 				}
 			)
 		)
 	return pagos
+
+
+def _pagos_a_la_vista(doc):
+	"""[(pago, forma, cuenta donde entra o de donde sale el dinero, monto)], para el aviso del formulario."""
+	return [
+		(p.name, p.mode_of_payment, p.paid_from if p.payment_type == "Pay" else p.paid_to, p.paid_amount)
+		for p in _pagos(doc)
+	]
 
 
 def _tipo_dte(doc):
@@ -179,10 +191,10 @@ def pedir(doctype, name, que=reglas.VALIDAR, solicitud=None):
 	doc.check_permission("read" if que in reglas.SOBRE_UN_DTE else "write")
 	if not _se_puede_pedir(que, doc):
 		frappe.throw(reglas.NO_HACE_FALTA)
+	pagos = _revisar_pagos(doc)
 	asunto = _asunto_de(que, doc)
 	personas = _aprobadores(que, doc, asunto)
 	if not personas:
-		pagos = _pagos(doc)
 		frappe.throw(reglas.msg_pago_de_otros(pagos[0].name) if pagos else reglas.SIN_APROBADOR)
 	texto = _texto(_ensayar(que, doc, solicitud, personas[0]))
 	huella = _huella(que, doctype, name, texto)
@@ -259,7 +271,7 @@ def _ensayar(que, doc, solicitud, persona):
 	"""Revisa lo que se pide sin dejar nada escrito, para no molestar a nadie con algo que fallaría. Devuelve los datos de la
 	invalidación, completos."""
 	if que not in reglas.SOBRE_UN_DTE:
-		for pago in _revisar_pagos(doc):
+		for pago in _pagos(doc):
 			_ensayar(que, pago, None, persona)
 		with base.deshacer(), agentes.ensayando():
 			copia = frappe.get_doc(doc.doctype, doc.name)
@@ -506,7 +518,7 @@ def solo_las_suyas(user=None):
 
 @frappe.whitelist(methods=["POST"])
 def del_documento(doctype, name):
-	"""Lo que muestra el formulario: la solicitud pendiente, o la última si se rechazó, y si esta persona la resuelve o puede validar el
+	"""Lo que muestra el formulario: la solicitud pendiente, o la última si se rechazó, los pagos que se registran con ella y si esta persona la resuelve o puede validar el
 	borrador de un agente."""
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
@@ -526,11 +538,10 @@ def del_documento(doctype, name):
 		and not agentes.es_agente()
 		and frappe.session.user in _aprobadores(que, doc, _asunto_de(que, doc))
 	)
-	if espera:
-		s.pagos = [[p.name, p.mode_of_payment, p.paid_amount] for p in _pagos(doc)]
 	return {
 		"solicitud": s,
 		"espera": espera,
+		"pagos": _pagos_a_la_vista(doc) if de_un_agente else [],
 		"aprueba": bool(aprueba),
 		"ajeno": bool(de_un_agente and not aprueba),
 	}
