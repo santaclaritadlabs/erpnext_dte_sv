@@ -113,8 +113,9 @@ def _lo_que_dira(doc):
 	return [emision_validar.lo_que_dira(doc), persona and persona.get_title()]
 
 
-def _huella(que, doctype, name, solicitud):
-	"""El hash de lo que vio quien aprueba. solicitud: el JSON de los datos de una invalidación o de los cambios."""
+def _huella(que, doctype, name, solicitud, modificado=None):
+	"""El hash de lo que vio quien aprueba. solicitud: el JSON de los datos de una invalidación o de los cambios. modificado: cuándo
+	cambió el documento, si ya se está guardando."""
 	if que == reglas.GUARDAR:
 		visto = [propuestas.anteriores(json.loads(solicitud)[1]), solicitud]
 	elif que in reglas.SOBRE_UN_DTE:
@@ -122,7 +123,7 @@ def _huella(que, doctype, name, solicitud):
 	else:
 		doc = frappe.get_doc(doctype, name)
 		nuevos = [str(frappe.db.get_value(*r, "modified")) for r in registros.sin_revisar(doc)]
-		visto = [str(doc.modified), _lo_que_dira(doc), nuevos]
+		visto = [str(modificado or doc.modified), _lo_que_dira(doc), nuevos]
 	return hashlib.sha256(json.dumps(visto, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -289,9 +290,9 @@ def _resolver(s, estado, motivo=None):
 	bitacora.anotar("Aprobación resuelta", s.empresa, detalle=_detalle(s, estado=estado, motivo=motivo))
 
 
-def _revisar_vigencia(s):
+def _revisar_vigencia(s, modificado=None):
 	"""Lo que se aprueba es lo que se vio. Si cambió, la solicitud queda anulada después de deshacer lo demás. Hace commit entonces."""
-	if _huella(s.que, s.documento_tipo, s.documento, s.solicitud) == s.huella:
+	if _huella(s.que, s.documento_tipo, s.documento, s.solicitud, modificado) == s.huella:
 		return
 
 	def anular():
@@ -394,7 +395,8 @@ def _aprobar_al_guardar(que, doc):
 	"""Si había una solicitud, que queda aprobada."""
 	_revisar_persona(que, doc)
 	if s := _de(doc):
-		_revisar_vigencia(s)
+		# Un pago escribe su estado, y con él la fecha de cambio, antes de llegar aquí.
+		_revisar_vigencia(s, doc.get_doc_before_save().modified)
 		_resolver(s, reglas.APROBADA)
 	return bool(s)
 

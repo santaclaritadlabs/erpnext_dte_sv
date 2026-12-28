@@ -12,6 +12,7 @@ from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	AGENTE,
 	CONTADOR,
+	EMPRESA,
 	GERENTE,
 	SI,
 	SOLICITUD,
@@ -58,6 +59,69 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.assertEqual(
 			frappe.db.count("Email Queue", {"reference_doctype": S, "reference_name": s.name}), 1
 		)
+
+	def test_una_venta_de_contado_se_cobra_primero(self):
+		"""El camino de la guía: el agente prepara el cobro y, cuando está validado, la factura."""
+		cuentas = {"company": EMPRESA, "account_currency": "INR"}
+		nombres = frappe.get_all("Account", cuentas, pluck="name")
+		self.moneda(nombres, "USD")
+		self.addCleanup(self.moneda, nombres, "INR")
+		hoy = bitacora.ahora_sv().date()
+		# Uno propio: ERPNext fija la moneda de un cliente con su primer pago.
+		cliente = frappe.get_doc(
+			{"doctype": "Customer", "customer_name": frappe.generate_hash(), "default_currency": "USD"}
+		).insert()
+		venta = {"customer": cliente.name, "currency": "USD", "conversion_rate": 1}
+		sin_cobro = factura(**venta)
+		sin_cobro.dte_condicion_operacion = "1"
+		sin_cobro = self.borrador(sin_cobro)
+		self.detenido("DTE-FE-05", aprobacion.pedir, SI, sin_cobro.name)
+		pago = self.borrador(
+			frappe.get_doc(
+				{
+					"doctype": "Payment Entry",
+					"payment_type": "Receive",
+					"company": EMPRESA,
+					"party_type": "Customer",
+					"party": cliente.name,
+					"posting_date": hoy,
+					"mode_of_payment": "Cash",
+					"paid_from": sin_cobro.debit_to,
+					"paid_to": "Cash - _TC",
+					"paid_amount": sin_cobro.grand_total,
+					"received_amount": sin_cobro.grand_total,
+					"source_exchange_rate": 1,
+					"target_exchange_rate": 1,
+				}
+			)
+		)
+		s = self.pedir(pago)
+		with como(GERENTE):
+			aprobacion.aprobar(s.name)
+		self.assertEqual((self.estado(s), pago.reload().docstatus), (reglas.APROBADA, 1))
+		si = factura(**venta)
+		si.due_date = hoy
+		si.append(
+			"advances",
+			{
+				"reference_type": pago.doctype,
+				"reference_name": pago.name,
+				"advance_amount": pago.paid_amount,
+				"allocated_amount": pago.paid_amount,
+			},
+		)
+		si = self.borrador(si)
+		self.assertEqual((si.dte_condicion_operacion, si.outstanding_amount), ("1", 0))
+		s = self.pedir(si)
+		with como(VENTAS):
+			aprobacion.aprobar(s.name)
+		self.assertTrue(si.reload().dte)
+		self.assertEqual((si.status, pago.reload().unallocated_amount), ("Paid", 0))
+
+	def moneda(self, cuentas, moneda):
+		frappe.db.set_value("Account", {"name": ["in", cuentas]}, "account_currency", moneda)
+		frappe.db.commit()
+		frappe.clear_cache(doctype="Account")
 
 	def test_el_aprobador_valida_directo_y_los_demas_no(self):
 		si = self.borrador(factura())
