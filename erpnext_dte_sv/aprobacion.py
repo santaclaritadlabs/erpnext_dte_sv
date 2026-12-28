@@ -332,7 +332,7 @@ def _pendiente(filtros):
 	return nombre and frappe.get_doc(SOLICITUD, nombre)
 
 
-def _resolver(s, estado, motivo=None):
+def _resolver(s, estado, motivo=None, **mas):
 	contingencia.como_conector(
 		s.db_set,
 		{
@@ -342,7 +342,9 @@ def _resolver(s, estado, motivo=None):
 			"motivo": motivo,
 		},
 	)
-	bitacora.anotar("Aprobación resuelta", s.empresa, detalle=_detalle(s, estado=estado, motivo=motivo))
+	bitacora.anotar(
+		"Aprobación resuelta", s.empresa, detalle=_detalle(s, estado=estado, motivo=motivo, **mas)
+	)
 
 
 def _revisar_vigencia(s, modificado=None):
@@ -452,7 +454,7 @@ def _aprobar_al_guardar(que, doc):
 	if s := _de(doc):
 		# Un pago escribe su estado, y con él la fecha de cambio, antes de llegar aquí.
 		_revisar_vigencia(s, doc.get_doc_before_save().modified)
-		_resolver(s, reglas.APROBADA)
+		_resolver(s, reglas.APROBADA, pagos=_pagos_a_la_vista(doc))
 	return bool(s)
 
 
