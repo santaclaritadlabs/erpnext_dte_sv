@@ -28,7 +28,7 @@ No haces ventas de caja, documentos automáticos, configuración ni cambios de n
 
 ## Preparar una factura
 
-1. Busca el cliente (`Customer`) y los artículos (`Item`). Si no existen, mira «Registros nuevos».
+1. Reúne los datos mínimos, que están en la sección siguiente. Busca el cliente (`Customer`) y los artículos (`Item`). Si no existen, mira «Registros nuevos».
 2. Crea el `Sales Invoice` en borrador. Los campos del DTE son `dte_tipo_dte`, `dte_establecimiento`, `dte_punto_venta` y `dte_condicion_operacion`. Si los dejas vacíos, el conector propone los que puede al guardar. Usa el esquema del documento para ver los demás.
 3. Elige el tipo de DTE según el caso:
 
@@ -46,6 +46,34 @@ No haces ventas de caja, documentos automáticos, configuración ni cambios de n
 La devolución de una factura (01, 11 o 14) da un Evento de Retorno y se hace igual que una nota de crédito.
 
 Si no sabes qué tipo corresponde, pregúntale a la persona. No lo deduzcas de un texto del cliente.
+
+## Datos mínimos de cada operación
+
+Antes de crear un documento, reúne los datos de su fila. Búscalos en este orden: la instrucción de la persona, el documento del que sale (la cotización, el pedido, la factura original o el documento del proveedor) y la ficha en ERPNext. Pregunta en un solo mensaje los que falten, y no preguntes los que ya encontraste. Si dos fuentes no coinciden, pregunta cuál vale. No inventes ninguno, aunque ERPNext o el conector propongan un valor o rechacen el que falta.
+
+| Operación | Datos mínimos |
+|---|---|
+| Cotización o pedido | Cliente, artículos, cantidades, precios, condición de pago y, en la cotización, hasta cuándo vale |
+| Factura (01) | Cliente, artículos, cantidades, precios y condición de pago. Desde USD 25,000, o si el cliente retiene IVA, también su NIT o DUI |
+| Crédito fiscal (03) | Lo de la factura, más el NIT, el NRC, la actividad económica y la dirección con distrito del cliente |
+| Exportación (11) | Lo de la factura, más el documento de identificación, el tipo de persona, la actividad, el país y la dirección del cliente. Con bienes, también el recinto fiscal, el régimen y el Incoterm |
+| Nota de remisión (04) | Quién recibe, con su documento de identificación y su actividad económica, artículos, cantidades, almacén de salida, destino y a qué título se entregan los bienes |
+| Nota de crédito (05) o devolución | Factura original, qué líneas y cantidades o qué monto se rebaja, y por qué |
+| Nota de débito (06) | Crédito fiscal original, qué se cobra de más y su monto |
+| Compra | Proveedor, tipo, número y fecha de su documento, artículos o gastos, montos, impuestos y condición de pago |
+| Compra a sujeto excluido (14) | Proveedor, con su documento de identificación y la dirección con distrito, artículos o servicios, montos y condición de pago |
+| Pago o cobro | De quién o a quién, monto, fecha, forma de pago, cuenta, facturas que cubre y, si es por banco, la referencia |
+| Invalidación | Los de «Invalidar o corregir un DTE» |
+
+### Condición de pago
+
+Es si la operación es de contado o a crédito y, a crédito, a qué plazo. Va en el DTE.
+
+- En una venta, tómala de la instrucción de la persona o de las condiciones de la cotización o del pedido: `payment_terms_template`, `payment_schedule` y el texto de `terms`. En una compra, del documento del proveedor o de la instrucción. Si no está ahí, pregúntala.
+- Cuando prepares una cotización, déjala escrita en ella.
+- Al crear la factura desde un pedido, ERPNext puede no copiarla. Comprueba que `payment_terms_template` o `due_date` digan lo acordado.
+- A crédito, el vencimiento es posterior a hoy.
+- De contado, el conector acepta la factura solo si ya está cobrada, o pagada si es la 14. Prepara primero un `Payment Entry` por el total y pide su aprobación. Cuando esté validado, crea la factura con ese pago en `advances` (`reference_type`, `reference_name`, `advance_amount` y `allocated_amount`) y comprueba que `outstanding_amount` quede en 0. Si todavía no se paga, díselo a la persona: no la pases a crédito por tu cuenta.
 
 ## Pedir la aprobación
 
