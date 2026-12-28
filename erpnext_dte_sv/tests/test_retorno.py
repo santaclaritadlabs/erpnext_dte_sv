@@ -18,12 +18,22 @@ from erpnext_dte_sv import (
 	invalidacion_envio,
 	notas,
 	regularizacion,
+	retencion,
 )
 from erpnext_dte_sv.eventos import valores_propuestos
 from erpnext_dte_sv.patches import retornar_hasta
 from erpnext_dte_sv.personas import tipos_configurados
 from erpnext_dte_sv.tests.simulador_mh import codigo_de, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, SI, SOLICITUD, PruebaContingencia, avisos, factura
+from erpnext_dte_sv.tests.utils import (
+	CLIENTE,
+	EMPRESA,
+	SI,
+	SOLICITUD,
+	PruebaContingencia,
+	PruebaCreditoFiscal,
+	avisos,
+	factura,
+)
 
 
 def estado(dte):
@@ -263,3 +273,24 @@ class TestInvalidarUnRetorno(PruebaRetorno):
 		self.assertEqual((estado(nota.dte), estado(si.dte)), ("Invalidado", "Procesado"))
 		self.assertEqual(frappe.db.get_value(SI, nota.name, "docstatus"), 2)
 		self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 113)
+
+
+class TestRetornoConRetencion(PruebaCreditoFiscal):
+	def test_devolver_a_un_agente_de_retencion(self):
+		"""Dos de USD 100.00 más IVA, con 2.00 retenidos: por una vuelven 113.00 menos 1.00."""
+		self.habilitar("18")
+		self.cuenta("cuenta_iva_retenido", "Asset")
+		frappe.db.set_value("Customer", CLIENTE, "dte_gran_contribuyente", 1)
+		with mh():
+			si = self.borrador()
+			si.dte_tipo_dte = "01"
+			si.items[0].update({"rate": 100, "qty": 2})
+			self.validar(si)
+			emision.emitir(si.dte)
+			nota = make_sales_return(si.name)
+			nota.items[0].qty = -1
+			self.validar(nota)
+			emision.emitir(nota.dte)
+		self.assertEqual((si.grand_total, nota.dte_tipo_dte, nota.grand_total), (224, "18", -112))
+		self.assertEqual([t.tax_amount for t in nota.taxes if t.description == retencion.RETENCION], [1])
+		self.assertEqual(frappe.db.get_value("DTE", nota.dte, ["estado", "total_pagar"]), ("Procesado", 112))

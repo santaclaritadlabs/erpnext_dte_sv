@@ -227,6 +227,8 @@ def _calcular(inv):
 	d = _venta(inv)
 	if not (d and (d["agente_retencion"] or d["percibe"])):
 		return NADA
+	if inv.dte_tipo_dte == configuracion.RETORNO:
+		d["original"] = lectura.documento_original(inv)
 	return *tipos.REGLAS[inv.dte_tipo_dte].calcular(d), d["percibe"]
 
 
