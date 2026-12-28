@@ -2,7 +2,7 @@
 (ESP-013). Sus líneas y su IVA son los del crédito fiscal; no lleva condición, pagos, retención ni percepción. Lo que comparte
 con los demás tipos está en reglas/documento.py."""
 
-from erpnext_dte_sv.reglas import documento, relacionados
+from erpnext_dte_sv.reglas import calculo, documento, relacionados
 from erpnext_dte_sv.reglas.configuracion import REMISION, VERSIONES
 from erpnext_dte_sv.reglas.documento import TRIBUTO_IVA, texto
 
@@ -35,7 +35,7 @@ TRANSPORTE = {
 	"driver_name": ("conductor", "Conductor"),
 }
 MAX_VALOR = 150
-# Lo que documento.calcular trae y el esquema de la NRE no tiene, porque no se cobra.
+# Lo que calculo.calcular trae y el esquema de la NRE no tiene, porque no se cobra.
 SIN_COBRO_POR_ITEM = ("psv", "noGravado")
 RESUMEN = (
 	"totalNoSuj",
@@ -56,8 +56,8 @@ RESUMEN = (
 
 
 def calcular(d):
-	"""Cuerpo y resumen de las líneas de una entrega, con el IVA aparte. d: lo que pide documento.calcular."""
-	cuerpo, resumen = documento.calcular(d, con_iva=False)
+	"""Cuerpo y resumen de las líneas de una entrega, con el IVA aparte. d: lo que pide calculo.calcular."""
+	cuerpo, resumen = calculo.calcular(d, con_iva=False)
 	for item in cuerpo:
 		for campo in SIN_COBRO_POR_ITEM:
 			del item[campo]

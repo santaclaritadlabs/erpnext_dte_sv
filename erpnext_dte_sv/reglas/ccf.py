@@ -3,7 +3,7 @@ sus revisiones al validar (ESP-010). Lo que comparte con los demás tipos está 
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import documento
+from erpnext_dte_sv.reglas import calculo, documento
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, TRIBUTO_IVA, r
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
@@ -23,10 +23,10 @@ BIEN, AMBOS = 1, 3  # CAT-011
 
 
 def calcular(d):
-	"""Cuerpo y resumen con el IVA aparte, y con su retención y su percepción. d: lo que pide documento.calcular, más
+	"""Cuerpo y resumen con el IVA aparte, y con su retención y su percepción. d: lo que pide calculo.calcular, más
 	agente_retencion (el cliente retiene) y percibe (la empresa percibe)."""
-	cuerpo, resumen = documento.calcular(d, con_iva=False)
-	resumen["ivaRete"] = documento.retencion(resumen, d.get("agente_retencion"))
+	cuerpo, resumen = calculo.calcular(d, con_iva=False)
+	resumen["ivaRete"] = calculo.retencion(resumen, d.get("agente_retencion"))
 	resumen["ivaPerci"] = percepcion(cuerpo, resumen, d.get("percibe"))
 	return cuerpo, resumen
 

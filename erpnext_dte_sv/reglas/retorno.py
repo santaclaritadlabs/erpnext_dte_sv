@@ -4,7 +4,7 @@ los depósitos de envases; la factura sigue vigente (NCT 13.3)."""
 
 import datetime
 
-from erpnext_dte_sv.reglas import documento, estados, fex, notas
+from erpnext_dte_sv.reglas import calculo, documento, estados, fex, notas
 from erpnext_dte_sv.reglas.configuracion import EXPORTACION, RETORNO, SUJETO_EXCLUIDO, VERSIONES
 from erpnext_dte_sv.reglas.documento import (
 	CERO,
@@ -87,14 +87,14 @@ EN_CERO = ("totalNoOnerosas",)
 
 
 def calcular(d):
-	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide documento.calcular, con los signos de
+	"""Cuerpo y resumen del retorno, con el IVA incluido como la factura. d: lo que pide calculo.calcular, con los signos de
 	ERPNext; original: el JSON del DTE que se retorna: una exportación va a tasa cero, con su seguro y su flete;
 	agente_retencion: si la factura llevó retención (sin mínimo de USD 100, como en las notas); tasa_renta, en cada línea de
 	una compra: la que se le retuvo; previas: ver notas.ajustar_totales; y quedan: por_acreditar sin contar este retorno, None si no se
 	revisa."""
 	lineas, iva_incluido = notas.lineas_sin_signo(d), d["iva_incluido"]
 	tipo = documento.tipo(d["original"])
-	ventas = fex.a_tasa_cero if tipo == EXPORTACION else documento.calcular
+	ventas = fex.a_tasa_cero if tipo == EXPORTACION else calculo.calcular
 	cargos = {campo: -r(d.get(campo) or 0) for campo in CARGOS}
 	cuerpo, resumen = ventas({"lineas": lineas, "iva_incluido": iva_incluido}, con_iva=True)
 	notas.ajustar_totales(cuerpo, resumen, d)
@@ -103,7 +103,7 @@ def calcular(d):
 		resumen[CARGOS[campo]] = total
 		_repartir_cargo(cuerpo, campo, total)
 	tasa = TASA_RETENCION if d.get("agente_retencion") else CERO
-	resumen["ivaRete"] = r(documento.base_de_retencion(resumen) * tasa)
+	resumen["ivaRete"] = r(calculo.base_de_retencion(resumen) * tasa)
 	_repartir(cuerpo, "ivaRete", resumen["ivaRete"], [c["ventaGravada"] for c in cuerpo])
 	resumen["totalCompraExcluidos"] = resumen["reteRenta"] = CERO
 	for c in cuerpo:

@@ -4,7 +4,7 @@ reglas/documento.py."""
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import documento, renta
+from erpnext_dte_sv.reglas import calculo, documento, renta
 from erpnext_dte_sv.reglas.configuracion import SUJETO_EXCLUIDO, VERSIONES
 from erpnext_dte_sv.reglas.documento import DOS, miles, r
 from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
@@ -68,7 +68,7 @@ FORMA_DEL_IVA_RETENIDO, REFERENCIA_DEL_IVA_RETENIDO = "99", "IVA retenido 13 %"
 def calcular(d):
 	"""Cuerpo y resumen sin pagos. d: lineas, descuento de la compra y renta, la de la operación que calculó ERPNext. Un sujeto
 	excluido no cobra IVA: sus líneas llegan con tasa cero, y la compra va en una sola columna."""
-	cuerpo, venta = documento.calcular(d, con_iva=True)
+	cuerpo, venta = calculo.calcular(d, con_iva=True)
 	return [{campo: c[campo] for campo in ITEM} | {"compra": c["ventaExenta"]} for c in cuerpo], {
 		"totalCompra": venta["totalExenta"],
 		"descu": venta["descuExenta"],

@@ -4,7 +4,7 @@ Lo propio de la nota de débito está en reglas/nde.py."""
 
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
-from erpnext_dte_sv.reglas import documento, estados
+from erpnext_dte_sv.reglas import calculo, documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
 from erpnext_dte_sv.reglas.configuracion import (
 	DEBITO,
@@ -125,7 +125,7 @@ def _total_de_erpnext(d, parte):
 
 
 def _suma_de_erpnext(d, *, con_iva):
-	gravada = documento.factor(iva_incluido=d["iva_incluido"], con_iva=con_iva)
+	gravada = calculo.factor(iva_incluido=d["iva_incluido"], con_iva=con_iva)
 	return abs(sum(l["importe"] * (gravada if l["tasa"] == documento.TASA_IVA else 1) for l in d["lineas"]))
 
 
@@ -246,11 +246,11 @@ def _repartir(ventas, cuerpo, resumen):
 
 
 def calcular(d):
-	"""Cuerpo y resumen de la nota. d: lo que pide documento.calcular, con los signos de ERPNext; agente_retencion y
+	"""Cuerpo y resumen de la nota. d: lo que pide calculo.calcular, con los signos de ERPNext; agente_retencion y
 	percibe: si el crédito fiscal llevó retención o percepción; y original y previas: ver ajustar_totales. Si las llevó, la nota
 	aplica el 1 % sin mínimo de USD 100 (art. 162, inciso 11, y art. 163, inciso 8, del Código Tributario)."""
 	ventas = {"lineas": lineas_sin_signo(d), "iva_incluido": d["iva_incluido"]}
-	cuerpo, resumen = documento.calcular(ventas, con_iva=False)
+	cuerpo, resumen = calculo.calcular(ventas, con_iva=False)
 	ajustar_totales(cuerpo, resumen, d)
 	for c in cuerpo:
 		del c["psv"]

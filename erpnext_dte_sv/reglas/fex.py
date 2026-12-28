@@ -3,7 +3,7 @@ revisiones al validar (ESP-011). Lo que comparte con los demás tipos está en r
 
 import json
 
-from erpnext_dte_sv.reglas import asociados, catalogos, documento
+from erpnext_dte_sv.reglas import asociados, calculo, catalogos, documento
 from erpnext_dte_sv.reglas.configuracion import EXPORTACION, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, SERVICIO, msg_json_01, r, texto
 from erpnext_dte_sv.reglas.formatos import NOMBRES, PERSONA_JURIDICA, PERSONA_NATURAL
@@ -72,10 +72,10 @@ def tipo_de_regimen(regimen):
 
 
 def a_tasa_cero(d, *, con_iva):
-	"""Lo que da documento.calcular, con todo como venta gravada a tasa cero y su tributo."""
-	# Sin IVA, documento.calcular da los mismos montos como venta exenta.
+	"""Lo que da calculo.calcular, con todo como venta gravada a tasa cero y su tributo."""
+	# Sin IVA, calculo.calcular da los mismos montos como venta exenta.
 	lineas = [{**l, "tasa": CERO, "no_sujeta": False} for l in d["lineas"]]
-	cuerpo, resumen = documento.calcular({**d, "lineas": lineas}, con_iva=con_iva)
+	cuerpo, resumen = calculo.calcular({**d, "lineas": lineas}, con_iva=con_iva)
 	for c in cuerpo:
 		c |= {"ventaGravada": c["ventaExenta"], "ventaExenta": CERO, "tributos": [TRIBUTO_EXPORTACION]}
 	tributo = {"codigo": TRIBUTO_EXPORTACION, "descripcion": NOMBRE_TRIBUTO, "valor": r(TASA_EXPORTACION)}
@@ -88,7 +88,7 @@ def a_tasa_cero(d, *, con_iva):
 
 
 def calcular(d):
-	"""Cuerpo y resumen de la exportación. d: lo que pide documento.calcular, más seguro y flete."""
+	"""Cuerpo y resumen de la exportación. d: lo que pide calculo.calcular, más seguro y flete."""
 	cuerpo, ventas = a_tasa_cero(d, con_iva=False)
 	for c in cuerpo:
 		del c["ventaNoSuj"], c["ventaExenta"], c["psv"]
