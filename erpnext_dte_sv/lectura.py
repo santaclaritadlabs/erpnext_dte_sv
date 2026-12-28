@@ -312,6 +312,9 @@ def _revisar_cuantas_lineas(inv):
 
 def lineas(inv, iva):
 	_revisar_cuantas_lineas(inv)
+	con_turismo = base.es_venta(inv)  # una entrega no lo cobra
+	if con_turismo:
+		cargos.revisar_filas_de_turismo(inv)
 	resultado = []
 	for it in inv.items:
 		linea, tasa = _linea(it), tasa_de_linea(it, iva)
@@ -326,7 +329,14 @@ def lineas(inv, iva):
 		no_sujeta = it.item_tax_template and frappe.db.get_value(
 			"Item Tax Template", it.item_tax_template, "dte_no_sujeta"
 		)
-		resultado.append({**linea, "tasa": tasa, "no_sujeta": bool(no_sujeta)})
+		resultado.append(
+			{
+				**linea,
+				"tasa": tasa,
+				"no_sujeta": bool(no_sujeta),
+				"turismo": con_turismo and cargos.lleva_turismo(inv, it),
+			}
+		)
 	return resultado
 
 
@@ -532,6 +542,7 @@ def ventas(inv, iva):
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
 		"cargos": cargos.de(inv),
+		"total": cargos.total_sin_filas_fijas(inv),
 		**_quien_retiene(inv),
 	}
 
@@ -556,6 +567,7 @@ def compra(inv):
 		"lineas": [{**_linea(it), "tasa": D(0), "tasa_renta": _tasa_de_renta(it)} for it in inv.items],
 		"iva_incluido": False,
 		"descuento": D(inv.base_discount_amount),
+		"total": cargos.total_sin_filas_fijas(inv),
 		"renta": renta(inv)["operacion"],
 	}
 

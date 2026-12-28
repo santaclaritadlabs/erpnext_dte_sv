@@ -757,6 +757,81 @@ class PruebaRemision(PruebaCreditoFiscal):
 		return dn
 
 
+HABITACION, CENA = "Habitación doble", "Cena"
+PLANTILLA = "Alojamiento - _TC"
+
+
+class PruebaHotel(PruebaCreditoFiscal):
+	"""Un hotel: una habitación con su plantilla de IVA 13 % y turismo 5 %, y una cena."""
+
+	def setUp(self):
+		super().setUp()
+		self.turismo = frappe.get_doc(
+			{
+				"doctype": "Account",
+				"account_name": "Turismo por pagar",
+				"parent_account": "Duties and Taxes - _TC",
+				"company": EMPRESA,
+				"account_type": "Tax",
+				"account_currency": "USD",
+				"dte_tributo": "59",
+			}
+		).insert()
+		self.plantilla = self.plantilla_de_turismo("Alojamiento", 5)
+		for codigo in (HABITACION, CENA):
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": codigo,
+					"item_group": "_Test Item Group",
+					"stock_uom": "Nos",
+					"is_stock_item": 0,
+					"dte_tipo_item": "2",
+					"taxes": [{"item_tax_template": self.plantilla}] if codigo == HABITACION else [],
+				}
+			).insert()
+		self.addCleanup(self._cerrar_hotel)
+		frappe.db.commit()
+
+	def plantilla_de_turismo(self, titulo, tasa):
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "Item Tax Template",
+					"title": titulo,
+					"company": EMPRESA,
+					"taxes": [
+						{"tax_type": datos_mh(), "tax_rate": 13},
+						{"tax_type": self.turismo.name, "tax_rate": tasa},
+					],
+				}
+			)
+			.insert()
+			.name
+		)
+
+	def _cerrar_hotel(self):
+		for codigo in (HABITACION, CENA):
+			frappe.delete_doc("Item", codigo, force=True)
+		for plantilla in frappe.get_all(
+			"Item Tax Template Detail", {"tax_type": self.turismo.name}, pluck="parent"
+		):
+			frappe.delete_doc("Item Tax Template", plantilla, force=True)
+		frappe.delete_doc("Account", self.turismo.name, force=True)
+		frappe.db.commit()
+
+	def estadia(self, tipo="03", **kw):
+		"""Dos noches de USD 100.00 y una cena de USD 30.00, sin IVA, como llegan por la API: sin la fila de turismo."""
+		si = self.borrador(**kw)
+		si.dte_tipo_dte = tipo
+		fijos = {"uom": "Nos", "conversion_factor": 1, "income_account": si.items[0].income_account}
+		fijos["cost_center"] = si.items[0].cost_center
+		si.items = []
+		si.append("items", {**fijos, "item_code": HABITACION, "qty": 2, "rate": 100})
+		si.append("items", {**fijos, "item_code": CENA, "qty": 1, "rate": 30})
+		return si
+
+
 MANDANTE, LIBRO = "Editorial Cuscatlán", "Libro DTE"
 
 

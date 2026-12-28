@@ -274,7 +274,7 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS_LOCALES,
-		"Ítems de tipo 4 («otros tributos») y tributos distintos del IVA.",
+		"Ítems de tipo 4 («otros tributos») y tributos distintos del IVA y del 5 % de turismo por alojamiento.",
 		"La factura no se valida, con un mensaje que dice por qué.",
 	),
 	(

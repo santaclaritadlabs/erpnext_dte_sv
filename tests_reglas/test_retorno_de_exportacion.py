@@ -111,7 +111,7 @@ def test_la_devolucion_completa_no_pasa_por_un_centavo():
 	cargos = {"seguro": D(-1), "flete": D(-2)}
 	o = original()
 	o["resumen"]["totalGravada"] = D("32.60")
-	d = er(lineas, original=o, previas=[], **cargos)
+	d = er(lineas, original=o, previas=[], total=D("32.61"), **cargos)
 	assert [c["ventaGravada"] for c in d["cuerpoDocumento"]] == [D("22.60"), D("10.01")]
 	assert d["resumen"]["montoTotalOperacion"] == D("35.60") and problemas(d) == []
 

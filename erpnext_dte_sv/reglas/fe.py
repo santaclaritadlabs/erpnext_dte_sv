@@ -3,7 +3,7 @@
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import calculo, documento
+from erpnext_dte_sv.reglas import calculo, documento, turismo
 from erpnext_dte_sv.reglas.configuracion import FACTURA, VERSIONES
 from erpnext_dte_sv.reglas.documento import miles
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
@@ -14,7 +14,10 @@ FIJOS = {
 	"tipoDte": (FACTURA, "Factura."),
 	**documento.FIJOS,
 	"codTributo": (None, "Por ítem: el IVA va incluido en el precio."),
-	"tributos": (None, "Por ítem y en el resumen: el IVA va incluido en el precio."),
+	"tributos": (
+		None,
+		f"Por ítem y en el resumen: el IVA va incluido en el precio. El alojamiento lleva el {turismo.TRIBUTO}, turismo {turismo.TASA} %.",
+	),
 }
 UMBRAL_IDENTIFICACION = Decimal(25000)  # Código Tributario art. 119-G, Decreto 94 de 2024
 

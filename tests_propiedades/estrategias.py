@@ -7,6 +7,7 @@ from hypothesis import assume
 from hypothesis import strategies as st
 
 from erpnext_dte_sv.reglas.documento import r
+from tests_reglas.erpnext import al_par, como_en_erpnext, total_de_la_factura, turismo
 from tests_reglas.test_fe import l
 
 
@@ -37,12 +38,13 @@ def lineas(draw, tasas=(13, 0), tipos=(1, 2, 3), no_sujetas=True, cantidades=can
 
 
 @st.composite
-def ventas(draw, *, iva_incluido=None, **de_linea):
+def ventas(draw, *, iva_incluido=None, alojamiento=False, **de_linea):
 	"""Lo que calcular de una venta pide: sus líneas, si traen el IVA y el descuento adicional de la factura. Alguna línea puede
 	ir gratis, pero la venta suma al menos un dólar."""
+	filas = draw(st.lists(lineas(**de_linea), min_size=1, max_size=6))
 	venta = con_descuento(
 		{
-			"lineas": draw(st.lists(lineas(**de_linea), min_size=1, max_size=6)),
+			"lineas": [{**f, "turismo": alojamiento and draw(st.booleans())} for f in filas],
 			"iva_incluido": draw(st.booleans()) if iva_incluido is None else iva_incluido,
 			"descuento_con_iva": draw(st.booleans()),
 			"porcentaje": draw(descuentos_de_factura),
@@ -61,27 +63,14 @@ def con_cargos(venta):
 
 
 def con_descuento(venta):
-	"""La venta con el monto de su descuento adicional, que ERPNext calcula del porcentaje y redondea a centavos."""
+	"""La venta con el monto de su descuento adicional, que ERPNext calcula del porcentaje y redondea a centavos, y con su total."""
 	total = sum(
-		como_en_erpnext(f, venta["iva_incluido"], con_iva=venta["descuento_con_iva"]) for f in venta["lineas"]
+		como_en_erpnext(f, venta["iva_incluido"], con_iva=venta["descuento_con_iva"])
+		+ (turismo(f, venta["iva_incluido"]) if venta["descuento_con_iva"] else 0)
+		for f in venta["lineas"]
 	)
-	return venta | {"descuento": r(total * venta["porcentaje"] / 100)}
-
-
-def como_en_erpnext(linea, incluido, *, con_iva):
-	"""El importe de una línea con su IVA o sin él, sin usar el código que se prueba."""
-	if linea["tasa"] == 0 or incluido == con_iva:
-		return linea["importe"]
-	return linea["importe"] * D("1.13") if con_iva else linea["importe"] / D("1.13")
-
-
-def total_de_la_factura(venta):
-	"""El total con IVA que da ERPNext, sin redondear: las líneas y el IVA, menos el descuento adicional."""
-	con_iva = sum(como_en_erpnext(fila, venta["iva_incluido"], con_iva=True) for fila in venta["lineas"])
-	if venta["descuento_con_iva"]:
-		return con_iva - venta["descuento"]
-	neto = sum(como_en_erpnext(fila, venta["iva_incluido"], con_iva=False) for fila in venta["lineas"])
-	return con_iva * (1 - venta["descuento"] / neto) if neto else con_iva
+	venta = venta | {"descuento": al_par(total * venta["porcentaje"] / 100)}
+	return venta | {"total": abs(total_de_la_factura(venta))}
 
 
 def devolver(venta, unidades=None):

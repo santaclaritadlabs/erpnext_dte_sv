@@ -20,7 +20,7 @@
 <tbody>
 <tr><td>Es agente de percepción y liquida a comercios afiliados, por ejemplo un procesador de pagos con tarjeta.</td><td><a href="#dcle">Documento Contable de Liquidación (09)</a></td></tr>
 <tr><td>Vende con facturas de venta simplificada, o con comprobantes de control interno que el MH le autorizó.</td><td><a href="#operaciones-especiales">Evento de Operaciones Especiales (17)</a></td></tr>
-<tr><td>Cobra impuestos distintos del IVA, por ejemplo un hotel (turismo, 5 %) o una gasolinera (FOVIAL y COTRANS).</td><td><a href="#otros-tributos">Tributos distintos del IVA</a></td></tr>
+<tr><td>Cobra impuestos distintos del IVA y del 5 % de turismo por alojamiento, por ejemplo una gasolinera (FOVIAL y COTRANS).</td><td><a href="#otros-tributos">Tributos distintos del IVA y del turismo</a></td></tr>
 <tr><td>Produce o importa bebidas alcohólicas, tabaco o bebidas gaseosas, o vende alcohol o tabaco por encima del precio sugerido impreso en el envase, como suele hacer un restaurante, bar u hotel.</td><td><a href="#otros-tributos">El código informativo de ese impuesto</a></td></tr>
 <tr><td>Agrega al total de una exportación cargos que no llevan impuesto, o descuenta del total a pagar un abono que no es un descuento de la venta.</td><td><a href="#cargos">Cargos que no afectan la base imponible</a></td></tr>
 <tr><td>Ya emitía DTE con otro sistema y todavía puede recibir devoluciones de esas ventas.</td><td><a href="#otro-sistema">Ajustes a documentos de otro sistema</a></td></tr>
@@ -63,12 +63,12 @@
 <p><strong>Qué necesita quien usa esos documentos.</strong> Otro programa que genere y transmita el evento cada mes. No hace falta si la empresa deja de usarlos y da una factura electrónica (01) en cada venta.</p>
 <p><strong>Requisito:</strong> <a href="01-requisitos/funcionales.html">RF-150</a>. <strong>Fuentes:</strong> Normativa, regla 13.4; Manual Funcional, sección IX.</p>
 
-<h2 id="otros-tributos">Tributos distintos del IVA</h2>
-<p>El conector solo calcula y envía el IVA: 13 % en las ventas locales y 0 % en las exportaciones. El catálogo de tributos del MH (CAT-015) tiene otros, y lo que pasa depende de su grupo (Manual Funcional, sección XIV):</p>
+<h2 id="otros-tributos">Tributos distintos del IVA y del turismo</h2>
+<p>El conector calcula y envía el IVA, 13 % en las ventas locales y 0 % en las exportaciones, y <a href="05-configuracion-erpnext/instalacion.html#turismo">el 5 % de turismo por alojamiento</a> (59). El catálogo de tributos del MH (CAT-015) tiene otros, y lo que pasa depende de su grupo (Manual Funcional, sección XIV):</p>
 <table>
 <thead><tr><th>Grupo</th><th>Ejemplos</th><th>Qué pasa en ERPNext</th></tr></thead>
 <tbody>
-<tr><td>Se suman al total de la venta</td><td>Turismo por alojamiento, 5 % (59); salida del país por vía aérea (71); FOVIAL (D1); COTRANS (C8).</td><td><span class="badge error">No se emite</span> Al agregar el tributo como fila de impuestos, la factura no se valida: DTE-JSON-01 dice que el total no coincide con el del DTE. En una exportación, el aviso es DTE-FEX-02.</td></tr>
+<tr><td>Se suman al total de la venta</td><td>Salida del país por vía aérea (71); FOVIAL (D1); COTRANS (C8).</td><td><span class="badge error">No se emite</span> Al agregar el tributo como fila de impuestos, la factura no se valida: DTE-JSON-01 dice que el total no coincide con el del DTE. En una exportación, el aviso es DTE-FEX-02.</td></tr>
 <tr><td>Van en una línea propia y llevan IVA</td><td>Impuesto especial al combustible (A8), industria de cemento (57), primera matrícula (90), ad valorem de armas y municiones (A6).</td><td><span class="badge error">No se emite</span> Un artículo de tipo 4, «Otros tributos por ítem», no deja validar la venta: DTE-JSON-01 nombra el artículo.</td></tr>
 <tr><td>Informativos: no cambian el total</td><td>Ad valorem de bebidas alcohólicas (C5), cigarrillos (C6) y cigarros (C7); fabricantes, importadores y distribuidores de cerveza, tabaco y bebidas gaseosas.</td><td><span class="badge warn">Se emite incompleto</span> La venta sale con su IVA, pero sin el código ni el monto informativo que pide el Manual. El precio sugerido de venta va en 0.00. El conector no avisa.</td></tr>
 </tbody>

@@ -29,7 +29,7 @@ Una empresa que haga alguna de estas operaciones no puede documentarla solo con 
 
 - **Liquidar a comercios afiliados como agente de percepción**, por ejemplo un procesador de pagos con tarjeta. No emite el [Documento Contable de Liquidación (09)](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#dcle).
 - **Vender con facturas de venta simplificada o comprobantes de control interno** autorizados por el MH. No transmite el [Evento de Operaciones Especiales (17)](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#operaciones-especiales), que las informa cada mes.
-- **Cobrar tributos distintos del IVA**, como el 5 % de turismo por alojamiento, FOVIAL o COTRANS. La [factura no se valida](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#otros-tributos).
+- **Cobrar tributos distintos del IVA y del 5 % de turismo por alojamiento**, como FOVIAL o COTRANS. La [factura no se valida](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#otros-tributos).
 - **Ajustar o invalidar documentos emitidos con otro sistema.** Se hace [en el sistema que los emitió](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html#otro-sistema).
 
 A quién le afecta cada límite, qué pasa en ERPNext y el resto de las operaciones que no se hacen están en [Límites del conector](https://santaclaritadlabs.github.io/erpnext_dte_sv/limites.html).

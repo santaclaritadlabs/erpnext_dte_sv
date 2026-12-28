@@ -253,7 +253,7 @@ def test_revision_del_iva_aparte():
 	d["resumen"]["tributos"][0]["valor"] = D(25)
 	assert validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS) == [
 		("resumen.tributos", "el IVA no es el 13 % de las ventas gravadas menos su descuento"),
-		("resumen.montoTotalOperacion", "no es el subtotal más el IVA"),
+		("resumen.montoTotalOperacion", "no es el subtotal más los tributos"),
 	]
 	sin_tributo = ("solo una línea gravada lleva el tributo 20, y siempre lo lleva",)
 	d = documento_ccf(

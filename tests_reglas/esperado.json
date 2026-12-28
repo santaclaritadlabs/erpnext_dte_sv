@@ -1444,6 +1444,10 @@
    "no es el IVA de las líneas menos el del descuento de la factura"
   ],
   [
+   "resumen.montoTotalOperacion",
+   "no es el subtotal más los tributos"
+  ],
+  [
    "receptor.numDocumento",
    "desde USD 25,000 hace falta el NIT o DUI del cliente"
   ]

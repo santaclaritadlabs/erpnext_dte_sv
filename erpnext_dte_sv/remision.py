@@ -56,7 +56,7 @@ def _al_costo(transferencia):
 		)
 		for it in transferencia.items
 	]
-	lineas = lectura.lineas(SimpleNamespace(items=filas), None)
+	lineas = lectura.lineas(SimpleNamespace(doctype=transferencia.doctype, items=filas), None)
 	return {"lineas": [{**l, "no_sujeta": True} for l in lineas], "iva_incluido": False}
 
 

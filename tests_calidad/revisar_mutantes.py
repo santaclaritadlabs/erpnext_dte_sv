@@ -48,6 +48,10 @@ ACEPTADOS = {
 		"survived",
 	): 3,  # zip() sin strict: el cuerpo tiene una línea por cada línea
 	(P + "retorno.x__repartir", "survived"): 3,  # lo mismo: una base por línea
+	(
+		P + "validacion.x__revisar_turismo",
+		"survived",
+	): 1,  # `or 2`: sin ventas de esa clase, el descuento es cero
 	(P + "validacion.x_etiqueta", "timeout"): 3,  # el ciclo no termina: la prueba lo detecta por tiempo
 }
 

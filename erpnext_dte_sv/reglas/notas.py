@@ -2,7 +2,7 @@
 la factura con sus notas (ESP-010). La nota ajusta un crédito fiscal: su cliente, su retención y su percepción salen de él.
 Lo propio de la nota de débito está en reglas/nde.py."""
 
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import Decimal
 
 from erpnext_dte_sv.reglas import calculo, documento, estados
 from erpnext_dte_sv.reglas.ccf import BIEN, TASA_PERCEPCION
@@ -121,24 +121,13 @@ def _tributos(resumenes):
 
 def _total_de_erpnext(d, parte):
 	"""El total sin signo del documento de ERPNext, con IVA. parte: la que rebaja el descuento de la factura."""
-	return _suma_de_erpnext(d, con_iva=True) * (1 - parte)
-
-
-def _suma_de_erpnext(d, *, con_iva):
-	gravada = calculo.factor(iva_incluido=d["iva_incluido"], con_iva=con_iva)
-	return abs(sum(l["importe"] * (gravada if l["tasa"] == documento.TASA_IVA else 1) for l in d["lineas"]))
-
-
-def _parte_del_descuento(d):
-	"""Qué parte de cada línea rebaja el descuento de la factura, que ERPNext reparte en la misma proporción."""
-	total = _suma_de_erpnext(d, con_iva=d.get("descuento_con_iva", True))
-	return abs(Decimal(d.get("descuento") or 0)) / total if total else CERO
+	return calculo.suma_de_erpnext(d, con_iva=True) * (1 - parte)
 
 
 def _parte_de_las_lineas(d):
 	"""La parte del descuento que llevan las líneas. ERPNext la redondea en cada devolución, y varias juntas pasarían del
 	original: vale la que rebajó el original si da el mismo total salvo esos redondeos. Si alguien cambió el descuento, vale el suyo."""
-	parte = _parte_del_descuento(d)
+	parte = calculo.parte_del_descuento(d)
 	if d.get("previas") is None:
 		return parte
 	del_original = _parte_del_original(d["original"])
@@ -167,15 +156,6 @@ def _cantidad(l):
 	return abs(l["cantidad"]) or Decimal(1)
 
 
-def _holgura(exacto):
-	"""Los centavos que están a no más de uno de exacto: es la holgura del MH (NCT 7.3) y la de error_cuadre."""
-	return (exacto - DOS).quantize(DOS, ROUND_CEILING), (exacto + DOS).quantize(DOS, ROUND_FLOOR)
-
-
-def _entre(desde, meta, hasta):
-	return max(desde, min(meta, hasta))
-
-
 def ajustar_totales(cuerpo, resumen, d):
 	"""Pone en el resumen los totales que, sumados a los de las previas, dan el redondeo de lo ajustado hasta ahora. Si cada
 	ajuste redondeara por su cuenta, varios parciales pasarían del original. Las líneas no cambian. d: lo que pide calcular, con
@@ -187,14 +167,17 @@ def ajustar_totales(cuerpo, resumen, d):
 	original, todas = d["original"], [c for p in d["previas"] for c in p["cuerpoDocumento"]] + cuerpo
 	meta, meta_iva = _metas(original, todas, resumenes)
 	quedan, queda_iva = _quedan(original["resumen"], resumenes)
-	exacto = _total_de_erpnext(d, _parte_del_descuento(d))
+	exacto = _total_de_erpnext(d, calculo.parte_del_descuento(d))
 	if exacto - quedan - queda_iva > 3 * DOS:
 		return  # No es por redondeo: error_tope lo detiene y muestra los montos sin ajustar.
-	desde, hasta = _holgura(r(exacto))
-	total = min(_entre(desde, r(meta + meta_iva), hasta), quedan + queda_iva)
-	desde, hasta = _holgura(_suma(cuerpo, ["ventaGravada"]) * IVA) if tributos else (CERO, CERO)
+	total = r(meta + meta_iva)
+	# Cerca de lo que cobró ERPNext, sin alejarse de las líneas: con el IVA incluido y un descuento sobre el neto suma centavos de más.
+	for desde, hasta in (calculo.holgura(d["total"]), calculo.holgura(r(exacto))):
+		total = calculo.entre(desde, total, hasta)
+	total = min(total, quedan + queda_iva)
+	desde, hasta = calculo.holgura(_suma(cuerpo, ["ventaGravada"]) * IVA) if tributos else (CERO, CERO)
 	hasta = min(hasta, queda_iva)
-	iva = _entre(desde, r(meta_iva + (total - meta - meta_iva) / 2), hasta)
+	iva = calculo.entre(desde, r(meta_iva + (total - meta - meta_iva) / 2), hasta)
 	_repartir(min(total - iva, quedan), cuerpo, resumen)
 	if tributos:
 		# Si el IVA no cuadra con el total gravado del resumen, ese centavo pasa de las ventas al IVA, o al revés, sin cambiar
@@ -208,8 +191,8 @@ def ajustar_totales(cuerpo, resumen, d):
 
 def _iva_que_cuadra(resumen, total, queda_iva):
 	"""Lo que falta para el total, a no más de un centavo del 13 % del total gravado del resumen: así lo compara el MH."""
-	desde, hasta = _holgura(resumen["totalGravada"] * IVA)
-	return _entre(desde, total - _ventas(resumen), min(hasta, queda_iva))
+	desde, hasta = calculo.holgura(resumen["totalGravada"] * IVA)
+	return calculo.entre(desde, total - _ventas(resumen), min(hasta, queda_iva))
 
 
 def _metas(original, todas, resumenes):
@@ -241,8 +224,8 @@ def _repartir(ventas, cuerpo, resumen):
 	for campos, (total, *_), _ in COLUMNAS:
 		exacto = _suma(cuerpo, campos)
 		if exacto:
-			desde, hasta = _holgura(exacto)
-			resumen[total] = _entre(desde, resumen[total] + ventas - _ventas(resumen), hasta)
+			desde, hasta = calculo.holgura(exacto)
+			resumen[total] = calculo.entre(desde, resumen[total] + ventas - _ventas(resumen), hasta)
 
 
 def calcular(d):

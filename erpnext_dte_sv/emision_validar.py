@@ -26,8 +26,8 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
 from erpnext_dte_sv.reglas import caja as rcj
+from erpnext_dte_sv.reglas import calculo, cre, factura, fse, tipos, validacion
 from erpnext_dte_sv.reglas import cargos as reglas_de_cargos
-from erpnext_dte_sv.reglas import cre, factura, fse, tipos, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import (
@@ -70,7 +70,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	cargos.revisar_propina(inv)
 	datos.error(reglas_de_cargos.error_sin_ventas(resumen))
 	datos.error(reglas_de_cargos.error_descuento_mayor(resumen))
-	if descuento := rd.descuento_sobre_el_total(d, resumen):
+	if descuento := calculo.descuento_sobre_el_total(d, resumen):
 		# Antes que el formato: en una venta de caja tampoco cuadran los pagos, y ese error no dice qué corregir.
 		total = _total_de_la_factura(inv, resumen)
 		datos.error(rd.error_descuento_sobre_el_neto(rd.total(resumen), total, descuento))
