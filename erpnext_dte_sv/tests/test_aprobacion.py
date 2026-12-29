@@ -270,6 +270,15 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		usuario_con_roles(VENTAS, "Sales User")
 		self.como_falla(VENTAS, "DTE-APROBAR-02", aprobacion.aprobar, s.name)
 
+	def test_quien_no_lee_los_articulos_no_aprueba(self):
+		_, s = self.pedida()
+		usuario_con_roles(VENTAS, "Accounts Manager")
+		self.como_falla(VENTAS, "DTE-APROBAR-02", aprobacion.aprobar, s.name)
+		self.aprueban((reglas.TODO, GERENTE))
+		usuario_con_roles(GERENTE, "Accounts Manager")
+		_, si = self.de_contado()
+		self.detenido("DTE-APROBAR-01", aprobacion.pedir, SI, si.name)
+
 	def test_si_el_documento_o_el_cliente_cambian_se_anula(self):
 		si, s = self.pedida()
 		with como(AGENTE):
