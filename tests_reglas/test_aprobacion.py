@@ -156,5 +156,5 @@ def test_huella_del_mismo_monto():
 	iguales = [{"monto": m, "hoy": date(2026, 12, 28)} for m in (0, 0.0, -0.0, Decimal("0"), Decimal("0.00"))]
 	assert len({r.huella(v) for v in iguales}) == 1
 	assert r.huella([{"a": 1, "b": 2}]) == r.huella([{"b": Decimal("2.0"), "a": 1.0}])
-	distintos = [0, 0.01, "0", "0.0", None, True, [0], date(2026, 12, 28), 1, 1.00000001]
+	distintos = [0, 0.01, "0", "0.0", None, True, [0], date(2026, 12, 28), date(2026, 12, 29), 1, 1.00000001]
 	assert len({r.huella(v) for v in distintos}) == len(distintos)

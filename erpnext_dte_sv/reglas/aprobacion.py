@@ -81,9 +81,7 @@ def huella(visto):
 	def numero(texto):
 		return float(texto) or 0.0  # -0.0 también es cero
 
-	texto = json.dumps(
-		visto, sort_keys=True, default=lambda v: float(v) if isinstance(v, Decimal) else str(v)
-	)
+	texto = json.dumps(visto, default=lambda v: float(v) if isinstance(v, Decimal) else str(v))
 	iguales = json.loads(texto, parse_int=numero, parse_float=numero)
 	return hashlib.sha256(json.dumps(iguales, sort_keys=True).encode()).hexdigest()
 
