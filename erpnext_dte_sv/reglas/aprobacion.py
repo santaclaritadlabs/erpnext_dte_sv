@@ -62,7 +62,7 @@ SIN_EMPRESA = (
 )  # los aprueba quien figure en cualquiera de los emisores del sitio
 PERSONA, ROL = "User", "Role"
 
-SIN_APROBADOR = "[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor DTE, «Quién aprueba»."
+SIN_APROBADOR = "[DTE-APROBAR-01] Nadie puede aprobar esto. Agrega en Emisor DTE, «Quién aprueba», a alguien que en ERPNext pueda validarlo y leer sus artículos."
 CAMBIO = "[DTE-APROBAR-03] El documento o sus datos cambiaron después de pedir la aprobación. Hay que pedirla de nuevo."
 SIN_MOTIVO = "Escribe el motivo del rechazo."
 NO_HACE_FALTA = "Esto no necesita aprobación."

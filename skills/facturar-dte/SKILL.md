@@ -146,7 +146,7 @@ Mientras espera, vale el valor anterior.
 | DTE-AGENTE-03, 05 y 06 | No te corresponde. Dile a la persona qué hace falta y detente. |
 | DTE-AGENTE-07 | Ese correo no salió. Díselo a la persona. |
 | DTE-AGENTE-08 | Quita `is_paid` de la compra. Cuando esté validada, prepara su pago en un `Payment Entry`. |
-| DTE-APROBAR-01 | Nadie puede aprobarlo. Pide que agreguen a alguien en Emisor DTE, «Quién aprueba». |
+| DTE-APROBAR-01 | Nadie puede aprobarlo. Pide que agreguen a alguien en Emisor DTE, «Quién aprueba», o que le den el permiso que le falta en ERPNext: validar el documento y leer sus artículos (Accounts Manager no los lee; Accounts User sí). |
 | DTE-APROBAR-03 | El documento cambió. Revísalo y pide la aprobación de nuevo. |
 | DTE-APROBAR-06 | Pide primero la aprobación del pago. Cuando esté validado, pide la de la factura. |
 | DTE-APROBAR-07 | Corrige el pago o lo que la factura le aplica en `advances`. |

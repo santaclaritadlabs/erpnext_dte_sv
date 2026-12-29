@@ -135,13 +135,9 @@ def _aprobadores(que, doc, asunto):
 	if que == reglas.GUARDAR:
 		return [u for u in usuarios if propuestas.puede_guardarlos(u, doc[1])]
 	if que not in reglas.SOBRE_UN_DTE:
-		permiso = "write" if que == reglas.ACTIVAR else "submit"
 		de_sus_pagos = [_aprobadores(que, p, _asunto_de(que, p)) for p in _pagos(doc)]
 		return [
-			u
-			for u in usuarios
-			if frappe.has_permission(doc.doctype, permiso, doc, user=u)
-			and all(u in otros for otros in de_sus_pagos)
+			u for u in usuarios if _puede_hacerlo(que, doc, u) and all(u in otros for otros in de_sus_pagos)
 		]
 	dte = base.leer_dte(doc.dte_invalidado if que == reglas.CORREGIR_INVALIDACION else doc.name)
 	return [
@@ -150,6 +146,14 @@ def _aprobadores(que, doc, asunto):
 		if base.es_administrador(u)
 		and frappe.has_permission(dte.documento_tipo, "cancel", dte.documento, user=u)
 	]
+
+
+def _puede_hacerlo(que, doc, usuario):
+	"""ERPNext lee los artículos al validar: quien solo tiene Accounts Manager puede validar la factura, pero no leerlos."""
+	permiso = "write" if que == reglas.ACTIVAR else "submit"
+	return frappe.has_permission(doc.doctype, permiso, doc, user=usuario) and (
+		not doc.get("items") or frappe.has_permission("Item", "read", user=usuario)
+	)
 
 
 def _lo_que_dira(doc):
@@ -195,7 +199,9 @@ def pedir(doctype, name, que=reglas.VALIDAR, solicitud=None):
 	asunto = _asunto_de(que, doc)
 	personas = _aprobadores(que, doc, asunto)
 	if not personas:
-		frappe.throw(reglas.msg_pago_de_otros(pagos[0].name) if pagos else reglas.SIN_APROBADOR)
+		de_la_factura = aprobadores.de(asunto.clase, asunto.empresa) if pagos else []
+		solo_el_pago = any(_puede_hacerlo(que, doc, u) for u in de_la_factura)
+		frappe.throw(reglas.msg_pago_de_otros(pagos[0].name) if solo_el_pago else reglas.SIN_APROBADOR)
 	texto = _texto(_ensayar(que, doc, solicitud, personas[0]))
 	huella = _huella(que, doctype, name, texto)
 	frappe.db.get_value(doctype, name, "name", for_update=True)  # dos a la vez: una sola solicitud

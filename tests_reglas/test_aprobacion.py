@@ -67,7 +67,7 @@ def test_el_asunto():
 def test_los_textos():
 	assert (
 		r.SIN_APROBADOR
-		== "[DTE-APROBAR-01] Falta quien apruebe esto. Agrégala en Emisor DTE, «Quién aprueba»."
+		== "[DTE-APROBAR-01] Nadie puede aprobar esto. Agrega en Emisor DTE, «Quién aprueba», a alguien que en ERPNext pueda validarlo y leer sus artículos."
 	)
 	assert r.msg_otro_aprueba(["Ana", "Luis"]) == (
 		"[DTE-APROBAR-02] Este documento lo hizo un agente. Lo aprueba Ana o Luis."
