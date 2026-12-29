@@ -81,6 +81,20 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		linea = next(d for d in map(frappe.parse_json, resueltas) if d["solicitud"] == s.name)
 		self.assertEqual(linea["pagos"], [[pago.name, "Cash", "Cash - _TC", si.grand_total]])
 
+	def test_de_contado_tambien_se_aprueba_al_dia_siguiente(self):
+		self.aprueban((reglas.TODO, GERENTE))
+		pago, si = self.de_contado()
+		hoy = bitacora.ahora_sv().date()
+		ayer = add_days(hoy, -1)
+		frappe.db.set_value(SI, si.name, {"posting_date": ayer, "due_date": ayer, "set_posting_time": 0})
+		frappe.db.set_value("Payment Schedule", {"parent": si.name}, "due_date", ayer)
+		s = self.pedir(si)
+		with como(GERENTE):
+			aprobacion.aprobar(s.name)
+		si.reload()
+		self.assertEqual((si.posting_date, si.due_date, si.dte_condicion_operacion), (hoy, hoy, "1"))
+		self.assertEqual((si.status, pago.reload().docstatus), ("Paid", 1))
+
 	def test_si_la_factura_falla_su_pago_no_se_registra(self):
 		self.aprueban((reglas.TODO, GERENTE))
 		pago, si = self.de_contado()

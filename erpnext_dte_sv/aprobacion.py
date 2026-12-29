@@ -6,7 +6,7 @@ import json
 
 import frappe
 from frappe import _dict
-from frappe.utils import escape_html, get_link_to_form, get_url_to_form
+from frappe.utils import escape_html, get_link_to_form, get_url_to_form, getdate
 
 from erpnext_dte_sv import (
 	agentes,
@@ -456,6 +456,16 @@ def _aprobar_al_guardar(que, doc):
 		_revisar_vigencia(s, doc.get_doc_before_save().modified)
 		_resolver(s, reglas.APROBADA, pagos=_pagos_a_la_vista(doc))
 	return bool(s)
+
+
+def poner_al_dia(doc, method=None):
+	"""before_validate: ERPNext le pone a un borrador la fecha del día en que se aprueba, pero no mueve su vencimiento. El de una factura
+	de contado se mueve con ella; un plazo acordado no se toca."""
+	if doc.doctype not in FACTURAS or not doc.get(limites.MARCA) or doc.get("set_posting_time"):
+		return
+	if doc.get("due_date") and getdate(doc.due_date) == getdate(doc.posting_date) < getdate():
+		doc.due_date = doc.posting_date = getdate()
+		doc.payment_schedule = []
 
 
 def antes_de_validar(doc, method=None):
