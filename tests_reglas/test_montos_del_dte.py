@@ -58,6 +58,18 @@ def test_credito_fiscal_y_su_nota():
 	assert copiados(documento_ccf(agente_retencion=True))["iva_retenido"] > 0
 
 
+def test_el_turismo_y_la_propina_van_aparte_de_la_venta():
+	noche, propina = l(100, turismo=True, tipo=2), [{"descripcion": "Propina", "monto": D(3)}]
+	venta = {"gravado": 100, "iva": 13, "turismo": 5}
+	for d in (
+		doc([noche], iva_incluido=False, cargos=propina),
+		documento_ccf([noche], cargos=propina),
+	):
+		assert copiados(d) == venta | {"cargos": 3}
+	# El comprobante de liquidación no informa la propina.
+	assert copiados(liquidacion(renglon(d))) == {"otro": 100, "iva": 13, "turismo": 5}
+
+
 def test_una_exportacion_y_su_retorno_llevan_su_seguro_y_su_flete():
 	venta, retorno = documento_fex(), er_de_exportacion(seguro=D("-0.80"), flete=D("-3.50"))
 	assert copiados(venta) == {"exportacion": venta["resumen"]["montoTotalOperacion"]}
@@ -169,6 +181,28 @@ def test_ventas_a_consumidor_final_de_enero():
 		("IVA de las dos", D("1232.40")),
 		("Exportaciones", 0),
 	)
+
+
+def test_el_turismo_de_las_ventas_propias():
+	"""La agencia no declara el del hotel. Lo devuelto e invalidado se resta, y el total no lo incluye."""
+	valores = con(gravado=100, iva=13, turismo=5, cargos=3)
+	filas, cifras = montos.resumen(
+		[
+			movimiento("01", 4, valores=con(gravado=400, iva=52, turismo=20, cargos=12)),
+			movimiento("18", valores=valores),
+			movimiento("03", 2, valores=con(gravado=200, iva=26, turismo=10)),
+			movimiento("03", evento=("A", None), valores=con(gravado=100, iva=13, turismo=5)),
+			movimiento("01", con_mandante=True, valores=valores),
+		],
+		0,
+	)
+	assert [
+		(f["monto_turismo"], f["monto_cargos"], f["total"]) for f in filas if f["documento"] == "Total"
+	] == [
+		(5, None, 113),
+		(15, 9, 339),
+	]
+	assert cifras[-1] == ("Turismo", 20)
 
 
 def test_el_total_de_lo_que_se_anula_entre_si_es_cero_y_no_vacio():

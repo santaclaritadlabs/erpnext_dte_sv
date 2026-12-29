@@ -42,6 +42,8 @@
   "monto_otro",
   "columna_montos",
   "monto_iva",
+  "monto_turismo",
+  "monto_cargos",
   "monto_iva_percibido",
   "monto_iva_retenido",
   "monto_renta_retenida",
@@ -376,6 +378,20 @@
    "fieldname": "monto_iva",
    "fieldtype": "Currency",
    "label": "IVA",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_turismo",
+   "fieldtype": "Currency",
+   "label": "Turismo",
+   "options": "USD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monto_cargos",
+   "fieldtype": "Currency",
+   "label": "Propina y otros cargos",
    "options": "USD",
    "read_only": 1
   },
@@ -802,7 +818,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 15:00:00.000000",
+ "modified": "2026-12-28 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

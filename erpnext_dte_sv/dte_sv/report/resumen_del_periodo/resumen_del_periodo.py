@@ -18,6 +18,8 @@ MONTOS = (
 	("monto_otro", "Otro valor"),
 	("monto_iva", "IVA"),
 	("total", "Total"),
+	("monto_turismo", "Turismo"),
+	("monto_cargos", "Propina y otros cargos"),
 	("monto_iva_percibido", "IVA percibido"),
 	("monto_iva_retenido", "IVA retenido"),
 	("monto_renta_retenida", "Renta retenida"),
