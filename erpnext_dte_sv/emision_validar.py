@@ -68,8 +68,7 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	documento = reglas.armar({**d, "quedan": quedan, "previas": previas})
 	resumen = documento["resumen"]
 	cargos.revisar_propina(inv)
-	datos.error(reglas_de_cargos.error_sin_ventas(resumen))
-	datos.error(reglas_de_cargos.error_descuento_mayor(resumen))
+	_revisar_cargos(inv, documento, d["original"] if con_tope else None, previas)
 	if descuento := calculo.descuento_sobre_el_total(d, resumen):
 		# Antes que el formato: en una venta de caja tampoco cuadran los pagos, y ese error no dice qué corregir.
 		total = _total_de_la_factura(inv, resumen)
@@ -87,6 +86,22 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 	if quedan:
 		datos.error(reglas.error_tope(inv.return_against, documento["resumen"], quedan))
 	return contenido
+
+
+def _revisar_cargos(inv, documento, original, previas):
+	"""DTE-CARGO-01 en una venta; DTE-CARGO-04 y 02 en una devolución. original y previas: los JSON que rebaja la devolución."""
+	resumen = documento["resumen"]
+	if original is None:
+		datos.error(reglas_de_cargos.error_sin_ventas(resumen))
+		datos.error(reglas_de_cargos.error_descuento_mayor(resumen))
+		return
+	devueltos = reglas_de_cargos.por_descripcion([documento])
+	if not devueltos:
+		return
+	hasta = frappe.db.get_value(DT, lectura.original(inv).name, "invalidar_hasta")
+	vencio = getdate(hasta) if hasta and get_datetime(hasta) < ahora_sv() else None
+	datos.error(reglas_de_cargos.error_devolucion_sin_ventas(resumen, devueltos, vencio))
+	datos.error(reglas_de_cargos.error_tope(devueltos, reglas_de_cargos.por_devolver(original, previas)))
 
 
 def _total_de_la_factura(inv, resumen):

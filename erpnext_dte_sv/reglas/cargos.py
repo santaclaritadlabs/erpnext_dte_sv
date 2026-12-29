@@ -4,11 +4,11 @@ los mensajes DTE-CARGO. El ítem de cada cargo lo arma reglas/calculo.py."""
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import turismo
-from erpnext_dte_sv.reglas.configuracion import NOMBRES, VENTAS_LOCALES
-from erpnext_dte_sv.reglas.documento import CERO, miles, r
+from erpnext_dte_sv.reglas.configuracion import NOMBRES, NOTA_CREDITO, RETORNO, VENTAS_LOCALES
+from erpnext_dte_sv.reglas.documento import CERO, MAX_DESCRIPCION, fecha_sv, miles, r, texto
 
 PROPINA = "Propina"  # la descripción de su fila y de su ítem
-LLEVAN_CARGOS = VENTAS_LOCALES
+LLEVAN_CARGOS = (*VENTAS_LOCALES, NOTA_CREDITO, RETORNO)
 SIN_PROPINA, MANUAL, SUGERIDA = "Sin propina", "Manual", "Sugerida"  # «Propina» del punto de venta
 
 
@@ -35,6 +35,49 @@ def quedo_escrita(*, es_nueva, escrita, propina, propuesta):
 	"""Si el monto lo decidió una persona o un sistema, y ya no se vuelve a sugerir. Una venta que llega sin la propina que la pantalla
 	habría sugerido viene de la API: quien la creó no la cobró."""
 	return bool(escrita or (es_nueva and propuesta and not propina))
+
+
+# --- Devoluciones ---
+
+
+def por_descripcion(documentos):
+	"""{descripción: monto} de los cargos sin impuesto de esos DTE."""
+	montos = {}
+	for documento in documentos:
+		for c in documento["cuerpoDocumento"]:
+			if c["noGravado"]:
+				montos[c["descripcion"]] = montos.get(c["descripcion"], CERO) + c["noGravado"]
+	return montos
+
+
+def por_devolver(original, previas):
+	"""{descripción: monto} de los cargos del DTE original que sus devoluciones vigentes no han reembolsado. Los dos son JSON."""
+	devueltos = por_descripcion(previas)
+	return {
+		descripcion: monto - devueltos.get(descripcion, CERO)
+		for descripcion, monto in por_descripcion([original]).items()
+	}
+
+
+def propina_que_vuelve(quedan, *, vuelve_todo):
+	"""La que se propone en una devolución: completa si vuelve toda la venta de una vez, y ninguna si vuelve una parte."""
+	return quedan.get(PROPINA, CERO) if vuelve_todo else CERO
+
+
+def descuento_que_vuelve(descuento, vendido, vuelve):
+	"""La parte del descuento de una venta que le toca a su devolución. vendido y vuelve: lo que suman las líneas de cada una antes del
+	descuento."""
+	return r(descuento * vuelve / vendido) if vendido else CERO
+
+
+def rebajar(copiados, quedan):
+	"""Los montos de las filas que ERPNext copió de la factura, sin pasar de lo que queda. copiados: [(descripción, monto)]."""
+	restan, montos = dict(quedan), []
+	for descripcion, monto in copiados:
+		clave = texto(descripcion, MAX_DESCRIPCION)
+		montos.append(min(monto, restan.get(clave, monto)))
+		restan[clave] = restan.get(clave, monto) - montos[-1]
+	return montos
 
 
 # --- Revisiones (mensajes DTE-CARGO) ---
@@ -79,10 +122,51 @@ def error_sin_ventas(resumen):
 	return "DTE-CARGO-01: Esta factura solo tiene cargos sin impuesto. El MH pide al menos un artículo con precio mayor que cero."
 
 
-def error_monto_fijo(descripcion, monto, *, fijo):
-	"""DTE-CARGO-03."""
+def error_devolucion_sin_ventas(resumen, cargos, vencio):
+	"""DTE-CARGO-04. cargos: las descripciones de los que devuelve; vencio: el día en que terminó el plazo para invalidar el documento
+	original, o None si todavía se puede."""
+	if not cargos or resumen["subTotalVentas"]:
+		return None
+	que, sin = (
+		("propina", "la propina") if set(cargos) == {PROPINA} else ("cargos sin impuesto", "esos cargos")
+	)
+	inicio = f"DTE-CARGO-04: Esta devolución solo tiene {que}. El MH pide devolver al menos un artículo"
+	if not vencio:
+		return f"{inicio}. Usa «Invalidar DTE» en la factura original y emite otra sin {sin}."
+	return (
+		f"{inicio} y el plazo para invalidar la factura venció el {fecha_sv(vencio)}. Consulta con tu contador cómo registrar el "
+		"reembolso."
+	)
+
+
+def error_tope(devueltos, quedan):
+	"""DTE-CARGO-02. devueltos: los cargos de la devolución; quedan: por_devolver sin contarla."""
+	for descripcion, monto in devueltos.items():
+		queda = max(quedan.get(descripcion, CERO), CERO)
+		if monto <= queda:
+			continue
+		que, resto = (
+			("La propina", "la que") if descripcion == PROPINA else (f"El cargo «{descripcion}»", "lo que")
+		)
+		que_hacer = f"Escribe {miles(queda)} o menos" if queda else "Quita ese monto"
+		return (
+			f"DTE-CARGO-02: {que} que devuelves (USD {miles(monto)}) pasa de {resto} queda por devolver (USD {miles(queda)}). "
+			f"{que_hacer}."
+		)
+	return None
+
+
+def error_en_nota_de_debito(descripcion):
+	"""DTE-CARGO-06."""
+	return f"DTE-CARGO-06: Una nota de débito no lleva cargos sin impuesto. Quita el cargo «{descripcion}» y cóbralo en una factura nueva."
+
+
+def error_monto_fijo(descripcion, monto, *, fijo, devolucion=False):
+	"""DTE-CARGO-03. monto: sin el signo de una devolución."""
 	if fijo and monto >= 0:
 		return None
+	if devolucion:
+		return f"DTE-CARGO-03: En una devolución, el cargo «{descripcion}» tiene que ser un monto fijo menor que cero."
 	return f"DTE-CARGO-03: El cargo «{descripcion}» tiene que ser un monto fijo mayor que cero."
 
 

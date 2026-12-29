@@ -71,8 +71,8 @@ def test_el_total_es_el_de_la_factura_de_erpnext(armar, venta, retiene, percibe)
 ENTERAS = {"cantidades": st.integers(1, 12).map(D)}
 de_bienes_enteros = ventas(**DE_BIENES, **ENTERAS)
 AJUSTES = {
-	"nota de credito": (credito_fiscal, test_notas.nota, notas, ventas(**ENTERAS)),
-	"retorno de factura": (factura, test_retorno.er, retorno, ventas(**ENTERAS)),
+	"nota de credito": (credito_fiscal, test_notas.nota, notas, ventas(alojamiento=True, **ENTERAS)),
+	"retorno de factura": (factura, test_retorno.er, retorno, ventas(alojamiento=True, **ENTERAS)),
 	"retorno de exportacion": (exportacion, test_retorno.er, retorno, de_bienes_enteros),
 }
 
@@ -99,8 +99,7 @@ def pasa_por_centavos(reglas, nota, quedan, de_erpnext):
 	centavos."""
 	excesos = [abs(nota["montoTotalOperacion"] - de_erpnext)]
 	if reglas is notas:
-		venta, iva = notas.montos(nota)
-		excesos += [venta - quedan[0], iva - quedan[1]]
+		excesos += [monto - queda for monto, queda in zip(notas.montos(nota), quedan, strict=True)]
 	else:
 		excesos.append(nota["montoTotalOperacion"] - quedan[0])
 	return max(excesos) <= D("0.02")

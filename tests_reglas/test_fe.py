@@ -7,6 +7,7 @@ import pytest
 
 from erpnext_dte_sv.reglas import calculo, fe
 from erpnext_dte_sv.reglas import documento as rd
+from tests_reglas.erpnext import con_total
 
 EMISOR = {
 	"nit": "06140101901011",
@@ -52,11 +53,9 @@ def doc(lineas, condicion="1", **kw):
 			"identificacion": IDENT,
 			"emisor": copy.deepcopy(EMISOR),
 			"receptor": receptor,
-			"lineas": lineas,
-			"iva_incluido": True,
 			"condicion": condicion,
 			"cobros": [("01", D("113.00"), None)],
-			**kw,
+			**con_total({"lineas": lineas, "iva_incluido": True, **kw}),
 		}
 	)
 

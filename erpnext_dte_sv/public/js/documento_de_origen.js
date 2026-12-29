@@ -343,7 +343,14 @@ function dte_retencion_ya(frm) {
 			const del_conector = (t) => t.charge_type === "Actual" && r.rotulos.includes(t.description);
 			const actuales = (frm.doc.taxes || []).filter(del_conector);
 			const clave = (filas) => filas.map((t) => `${t.description} ${flt(t.tax_amount, 2)}`).join();
-			if (clave(actuales) === clave(r.filas)) return;
+			// En una devolución con propina, ERPNext calcularía el descuento de la venta también sobre ella.
+			const rebaja = flt(r.porcentaje_de_descuento);
+			const cambia = frm.doc.is_return && Math.abs(rebaja - flt(frm.doc.additional_discount_percentage)) > 1e-6;
+			if (cambia) {
+				frm.doc.additional_discount_percentage = rebaja;
+				frm.refresh_field("additional_discount_percentage");
+			}
+			if (!cambia && clave(actuales) === clave(r.filas)) return;
 			actuales.forEach((t) => frm.get_field("taxes").grid.grid_rows_by_docname[t.name]?.remove());
 			frm.doc.taxes = (frm.doc.taxes || []).filter((t) => !actuales.includes(t));
 			r.filas.forEach((fila) => frm.add_child("taxes", { charge_type: "Actual", ...fila }));

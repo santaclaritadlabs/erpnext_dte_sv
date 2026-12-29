@@ -31,6 +31,7 @@ from erpnext_dte_sv.reglas import correlativo as corr
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import panel as rp
 from erpnext_dte_sv.reglas import traslados as rt
+from erpnext_dte_sv.reglas.cargos import PROPINA
 
 # --- Registros maestros ---
 
@@ -265,10 +266,17 @@ def valores_propuestos(
 		**siempre,
 		"tipo_fijo": condicion not in conf.PRIMERAS or datos.es_entrega(doc),
 		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and datos.es_venta(doc),
-		"con_propina": condicion == conf.VENTA and cargos.se_ofrece(company, propuestos["dte_punto_venta"]),
+		"con_propina": _con_propina(doc, condicion, propuestos["dte_punto_venta"]),
 		**propuestos,
 		**_del_original(doc),
 	}
+
+
+def _con_propina(doc, condicion, punto_de_venta):
+	if condicion == conf.DEVOLUCION and datos.es_venta(doc):
+		quedan, _ = notas.cargos_por_devolver(doc)
+		return bool(quedan.get(PROPINA))
+	return condicion == conf.VENTA and cargos.se_ofrece(doc.company, punto_de_venta)
 
 
 def _renta_del_proveedor(doc):

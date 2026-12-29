@@ -4,9 +4,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from erpnext_dte_sv.reglas import calculo, cargos, turismo, validacion
+from erpnext_dte_sv.reglas import calculo, cargos, nde, notas, resumenes, retorno, turismo, validacion
 from erpnext_dte_sv.reglas import documento as rd
-from tests_reglas import test_ccf, test_fe
+from tests_reglas import test_ccf, test_fe, test_notas, test_retorno
 from tests_reglas.test_fe import l
 
 A_CREDITO = {"condicion": "2", "saldo": D(1), "dias": 30}
@@ -199,3 +199,122 @@ def test_el_turismo_se_mueve_un_centavo_para_cuadrar_con_erpnext():
 		D("20.88"),
 	)
 	assert revisar(d) == []
+
+
+# --- Notas y retornos ---
+
+
+def vuelve(noches=0, cenas=0):
+	lineas = [
+		l(-100 * noches, cantidad=-noches, precio=100, turismo=True, tipo=2),
+		l(-30 * cenas, cantidad=-cenas, precio=30, tipo=2),
+	]
+	return {"lineas": [x for x in lineas if x["cantidad"]], "iva_incluido": False}
+
+
+@pytest.mark.parametrize(
+	("armar", "ajustar", "reglas"),
+	[(credito_fiscal, test_notas.nota, notas), (factura, test_retorno.er, retorno)],
+)
+def test_se_revierte_en_proporcion_y_nunca_pasa(armar, ajustar, reglas):
+	"""El ejemplo de la especificación en dos devoluciones: una noche, y después lo demás con la propina."""
+	original = rd.leer(rd.compacto(armar([HABITACION, CENA], cargos=[PROPINA])))
+	una = ajustar(original=original, previas=[], **vuelve(noches=1))
+	assert una["resumen"]["tributos"][-1] == {**FILA, "valor": 5}
+	assert montos(una) == (118, 0, 118) and revisar(una) == []
+	quedan = reglas.por_acreditar(original["resumen"], [("05", "Procesado", una["resumen"])])
+	resto = ajustar(original=original, previas=[una], cargos=[PROPINA], **vuelve(noches=1, cenas=1))
+	assert resto["resumen"]["tributos"][-1]["valor"] == 5
+	assert montos(resto) == (D("151.90"), 3, D("154.90")) and revisar(resto) == []
+	assert {c.get("numeroDocumento", c.get("codigoGeneracion")) for c in resto["cuerpoDocumento"]} == {
+		original["identificacion"]["codigoGeneracion"]
+	}
+	assert reglas.error_tope("F-1", resto["resumen"], quedan) is None
+	de_mas = ajustar(original=original, previas=[una], **vuelve(noches=2))["resumen"]
+	assert de_mas["tributos"][-1]["valor"] == 10  # sin ajustar, para que el mensaje diga lo que se intentó
+	assert reglas.error_tope("F-1", de_mas, quedan)
+
+
+def test_el_tope_del_turismo():
+	nota = {"subTotalVentas": D(100), "tributos": [{"codigo": "20", "valor": D(13)}, {**FILA, "valor": D(5)}]}
+	assert notas.error_tope("F-1", nota, (D(200), D(26), D(5))) is None
+	assert notas.error_tope("F-1", nota, (D(200), D(26), D("4.99"))) == (
+		"DTE-NOTA-04: Esta nota acredita USD 100.00 de ventas, USD 13.00 de IVA y USD 5.00 de turismo, y al crédito fiscal de la "
+		"factura F-1 le quedan por acreditar USD 200.00 de ventas, USD 26.00 de IVA y USD 4.99 de turismo. Reduce las cantidades o "
+		"los precios de la nota."
+	)
+	retornado = {"montoTotalOperacion": D(118), "tributos": [{**FILA, "valor": D(5)}]}
+	assert retorno.error_tope("F-1", retornado, (D(200), D(0), D(5))) is None
+	assert retorno.error_tope("F-1", retornado, (D(200), D(0), D("4.99"))) == (
+		"DTE-RET-03: Este retorno lleva USD 5.00 de turismo y a la factura F-1 le quedan USD 4.99 por retornar. Reduce las "
+		"cantidades o los precios del alojamiento."
+	)
+	assert "es por USD 118.00" in retorno.error_tope("F-1", retornado, (D(100), D(0), D("4.99")))
+
+
+def test_las_devoluciones_por_noche_suman_el_turismo_de_la_factura():
+	"""El 5 % de 33.30 es 1.665: si cada nota lo redondeara por su cuenta, tres sumarían 5.01 y la factura cobró 5.00."""
+	original = rd.leer(
+		rd.compacto(credito_fiscal([l("99.90", cantidad=3, precio="33.30", turismo=True, tipo=2)]))
+	)
+	previas = []
+	for _ in range(3):
+		noche = l("-33.30", cantidad=-1, precio="33.30", turismo=True, tipo=2)
+		previas.append(
+			test_notas.nota(original=original, previas=previas, lineas=[noche], iva_incluido=False)
+		)
+	assert [notas.montos(p["resumen"])[2] for p in previas] == [D("1.67"), D("1.66"), D("1.67")]
+	assert notas.montos(original["resumen"])[2] == D("5.00")
+	assert [revisar(p) for p in previas] == [[], [], []]
+
+
+def noche(precio, **kw):
+	return l(-D(precio), cantidad=-1, precio=precio, turismo=True, tipo=2, **kw)
+
+
+def test_el_turismo_que_vuelve_lleva_su_descuento():
+	sobre_el_neto = {"descuento_con_iva": False, "porcentaje": D(10)}
+	tres = l("99.90", cantidad=3, precio="33.30", turismo=True, tipo=2)
+	original = rd.leer(rd.compacto(credito_fiscal([tres], descuento=D("9.99"), **sobre_el_neto)))
+	una = test_notas.nota(
+		[noche("33.30")], original=original, previas=[], descuento=D("-3.33"), **sobre_el_neto
+	)
+	assert notas.montos(una["resumen"])[2] == D("1.50")
+	# Sobre el total, el descuento se reparte también al turismo: 23.60 es el 10 % de 236.00.
+	d = test_notas.nota([noche(200)], descuento=D("-23.60"), descuento_con_iva=True)
+	assert notas.montos(d["resumen"]) == (180, D("23.40"), 9)
+
+
+def test_el_turismo_no_pasa_por_un_centavo():
+	original = rd.leer(rd.compacto(credito_fiscal([l(100, tasa=0, turismo=True)])))
+	una = test_notas.nota([noche(50, tasa=0)], original=original, previas=[])
+	otra = test_notas.nota([noche("50.20", tasa=0)], original=original, previas=[una])
+	assert [notas.montos(n["resumen"])[2] for n in (una, otra)] == [D("2.50"), D("2.50")]
+	sin_turismo = rd.leer(rd.compacto(credito_fiscal([CENA])))
+	assert notas.montos(test_notas.nota([noche("0.10")], original=sin_turismo, previas=[])["resumen"])[2] == 0
+
+
+def test_el_turismo_que_vuelve_cede_un_centavo_al_total():
+	"""A cinco de seis unidades les tocan 0.28, y con 0.28 el retorno sumaría 6.47 cuando ERPNext devolvió 6.45."""
+	sobre_el_total = {"descuento_con_iva": True, "iva_incluido": False}
+	seis = l("6.72", cantidad=6, precio="1.12", turismo=True)
+	venta = test_fe.doc([l("0.28"), seis], descuento=D("0.18"), **sobre_el_total)
+	cinco = l("-5.60", cantidad=-5, precio="1.12", turismo=True)
+	d = test_retorno.er(
+		[cinco], original=rd.leer(rd.compacto(venta)), previas=[], descuento=D("-0.15"), **sobre_el_total
+	)
+	assert (d["resumen"]["tributos"][-1]["valor"], d["resumen"]["montoTotalOperacion"]) == (
+		D("0.27"),
+		D("6.46"),
+	)
+
+
+def test_la_nota_de_debito_cobra_el_turismo():
+	d = test_notas.nota([l(50, turismo=True)], nde)
+	assert [t["valor"] for t in d["resumen"]["tributos"]] == [D("6.50"), D("2.50")]
+	assert montos(d) == (59, 0, 59) and revisar(d) == []
+
+
+def test_el_retorno_muestra_el_turismo():
+	r = test_retorno.er([l(-113, turismo=True)])["resumen"]
+	assert (turismo.NOMBRE, "5.00") in resumenes.resumen_del_retorno(r)

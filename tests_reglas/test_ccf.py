@@ -22,6 +22,7 @@ from erpnext_dte_sv.reglas import (
 	validacion,
 )
 from erpnext_dte_sv.reglas import documento as rd
+from tests_reglas.erpnext import con_total
 from tests_reglas.test_fe import EMISOR, IDENT, calcular, l, linea
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
 
@@ -48,12 +49,10 @@ def documento_ccf(lineas=None, **kw):
 			"identificacion": {**IDENT, "numeroControl": "DTE-03-M001P001-000000000000210"},
 			"emisor": EMISOR,
 			"receptor": receptor(),
-			"lineas": lineas or [l(**SILLAS)],
-			"iva_incluido": False,
 			"condicion": "2",
 			"saldo": D(224),
 			"dias": 30,
-			**kw,
+			**con_total({"lineas": lineas or [l(**SILLAS)], "iva_incluido": False, **kw}),
 		}
 	)
 

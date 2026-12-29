@@ -41,7 +41,7 @@ def es_fila_de_retencion(t):
 
 def _preparar_venta(inv):
 	"""Lo que las filas del conector necesitan: los impuestos de la venta con su fila de turismo, y la propina. Una entrega solo usa lo
-	primero."""
+	primero. Devuelve lo que da cargos.descontar_la_devolucion."""
 	if not inv.get("taxes"):
 		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
 		inv.set_taxes()
@@ -50,7 +50,13 @@ def _preparar_venta(inv):
 	if datos.es_venta(inv):
 		if cargos.poner_fila_de_turismo(inv):
 			inv.calculate_taxes_and_totals()
+		if datos.condicion(inv) == configuracion.DEVOLUCION:
+			quedan, hay_previas = notas.cargos_por_devolver(inv)
+			if cargos.al_guardar_devolucion(inv, quedan, hay_previas=hay_previas):
+				inv.calculate_taxes_and_totals()
+			return cargos.descontar_la_devolucion(inv, quedan)
 		cargos.al_guardar(inv, _venta(inv))
+	return None
 
 
 def _es_del_conector(t):
@@ -63,8 +69,13 @@ def poner_filas(inv):
 	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	es_compra = datos.es_compra(inv)
-	if not es_compra:
-		_preparar_venta(inv)
+	descuento = None if es_compra else _preparar_venta(inv)
+	_cambiar_filas(inv, es_compra=es_compra)
+	if descuento is not None:
+		cargos.dejar_en_porcentaje(inv, descuento)
+
+
+def _cambiar_filas(inv, *, es_compra):
 	montos = _montos_de_la_compra(inv) if es_compra else _montos(inv)
 	actuales = [t for t in inv.taxes if _es_del_conector(t)]
 	repetidas = _repetidas(inv, next(iter(montos))) if montos and es_compra else []
@@ -271,7 +282,11 @@ def filas_propuestas(doc):
 		inv.taxes = [t for t in inv.taxes if not cargos.es_propina(t)]
 	inv.calculate_taxes_and_totals()
 	if datos.es_venta(inv):
-		cargos.proponer_propina(inv, _venta(inv))
+		if datos.condicion(inv) != configuracion.DEVOLUCION:
+			cargos.proponer_propina(inv, _venta(inv))
+		else:
+			quedan, hay_previas = notas.cargos_por_devolver(inv)
+			cargos.proponer_propina_de_devolucion(inv, quedan, hay_previas=hay_previas)
 	poner_filas(inv)
 	# Un no inscrito no entrega un documento con que comparar el total.
 	del_uno = [t for t in inv.taxes if t.description == cre.ROTULOS[cre.UNO]]
@@ -284,6 +299,7 @@ def filas_propuestas(doc):
 		else "",
 		"rotulos": list(CUENTAS),
 		"propina": inv.get("dte_propina"),
+		"porcentaje_de_descuento": inv.get("additional_discount_percentage"),
 		"filas": [
 			{campo: t.get(campo) for campo in CAMPOS_DE_LA_FILA if t.get(campo)}
 			for t in inv.taxes

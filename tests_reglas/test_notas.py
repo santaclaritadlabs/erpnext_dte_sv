@@ -135,7 +135,7 @@ def test_la_retencion_de_la_linea_conserva_sus_decimales():
 
 
 def test_una_devolucion_en_cero_no_falla_al_calcular():
-	_, resumen = notas.calcular({"lineas": [l(0, cantidad=0)], "iva_incluido": False})
+	_, resumen = notas.calcular({"lineas": [l(0, cantidad=0)], "iva_incluido": False, "total": D(0)})
 	assert resumen["totalPagar"] == 0
 
 
@@ -250,7 +250,7 @@ def test_plazo_de_tres_meses():
 
 def test_tope_de_las_notas():
 	ccf = original(descuento=D("22.60"))["resumen"]
-	assert notas.montos(ccf) == (D("180.00"), D("23.40"))  # las ventas, ya con el descuento de la factura
+	assert notas.montos(ccf) == (D("180.00"), D("23.40"), 0)  # las ventas, ya con el descuento de la factura
 	una = nota()["resumen"]
 	otras = [
 		("05", estados.PROCESADO, una),
@@ -260,15 +260,15 @@ def test_tope_de_las_notas():
 		("05", estados.DESCARTADO, una),
 		("06", estados.PROCESADO, una),  # una nota de débito no cambia lo que se puede acreditar
 	]
-	assert notas.por_acreditar(ccf, []) == (D("180.00"), D("23.40"))
-	assert notas.por_acreditar(ccf, otras) == (D("100.00"), D("13.00"))
-	assert notas.error_tope("SINV-1", una, (D("40.00"), D("5.20"))) is None
+	assert notas.por_acreditar(ccf, []) == (D("180.00"), D("23.40"), 0)
+	assert notas.por_acreditar(ccf, otras) == (D("100.00"), D("13.00"), 0)
+	assert notas.error_tope("SINV-1", una, (D("40.00"), D("5.20"), 0)) is None
 	mensaje = (
 		"DTE-NOTA-04: Esta nota acredita USD 40.00 de ventas y USD 5.20 de IVA, y al crédito fiscal de la factura SINV-1 le "
 		"quedan por acreditar USD {} de ventas y USD {} de IVA. Reduce las cantidades o los precios de la nota."
 	)
-	assert notas.error_tope("SINV-1", una, (D("39.99"), D("5.20"))) == mensaje.format("39.99", "5.20")
-	assert notas.error_tope("SINV-1", una, (D("40.00"), D("5.19"))) == mensaje.format("40.00", "5.19")
+	assert notas.error_tope("SINV-1", una, (D("39.99"), D("5.20"), 0)) == mensaje.format("39.99", "5.20")
+	assert notas.error_tope("SINV-1", una, (D("40.00"), D("5.19"), 0)) == mensaje.format("40.00", "5.19")
 
 
 def test_la_devolucion_completa_no_pasa_por_un_centavo():
@@ -309,16 +309,16 @@ def por_partes(cantidades, regla=nota, montos=notas.montos, **venta):
 def test_las_devoluciones_parciales_suman_el_credito_fiscal():
 	"""El 13 % de 12.50 es 1.625: si cada nota lo redondeara por su cuenta, la cuarta no cabría."""
 	partes, falta = por_partes([1, 1, 1, 1], original=original, precio="12.50", iva_incluido=False)
-	assert [iva for _, iva in partes] == [D("1.63"), D("1.62"), D("1.63"), D("1.62")]
-	assert falta == [0, 0]
+	assert [iva for _, iva, _ in partes] == [D("1.63"), D("1.62"), D("1.63"), D("1.62")]
+	assert falta == [0, 0, 0]
 
 
 @pytest.mark.parametrize("precio", ["3.50", "12.50", "0.03", "7.77", "19.99"])
 @pytest.mark.parametrize("cantidades", [[1] * 9, [4, 1, 3], [2, 5, 5]])
 def test_con_el_iva_incluido_las_notas_tambien_suman_el_credito_fiscal(precio, cantidades):
 	partes, falta = por_partes(cantidades, original=original, precio=precio, iva_incluido=True)
-	assert falta == [0, 0]
-	for n, (ventas, iva) in zip(cantidades, partes, strict=True):
+	assert falta == [0, 0, 0]
+	for n, (ventas, iva, _) in zip(cantidades, partes, strict=True):
 		assert abs(ventas + iva - n * D(precio)) <= rd.DOS  # si no, DTE-JSON-01
 
 
@@ -331,7 +331,7 @@ def test_con_el_iva_incluido_las_notas_tambien_suman_el_credito_fiscal(precio, c
 )
 def test_el_centavo_del_total_se_reparte_entre_ventas_e_iva(precio, cantidades, esperado):
 	partes, _ = por_partes(cantidades, original=original, precio=precio, iva_incluido=True)
-	assert partes == [(D(ventas), D(iva)) for ventas, iva in esperado]
+	assert partes == [(D(ventas), D(iva), 0) for ventas, iva in esperado]
 
 
 def test_devolver_una_parte_con_iva_incluido_y_descuento():
@@ -339,16 +339,16 @@ def test_devolver_una_parte_con_iva_incluido_y_descuento():
 	centavo del 13 %: el centavo pasa al IVA."""
 	venta = {"iva_incluido": True, "descuento_con_iva": False, "porcentaje": D("3.21")}
 	o = original(lineas=[l("35.42", cantidad=11, precio="3.22")], descuento=D("1.01"), **venta)
-	assert notas.montos(o["resumen"]) == (D("30.34"), D("3.94"))
+	assert notas.montos(o["resumen"]) == (D("30.34"), D("3.94"), 0)
 	siete = nota(
 		[l("-22.54", cantidad=-7, precio="3.22")], original=o, previas=[], descuento=D("-0.64"), **venta
 	)
-	assert notas.montos(siete["resumen"]) == (D("19.30"), D("2.51")) and problemas(siete) == []
+	assert notas.montos(siete["resumen"]) == (D("19.30"), D("2.51"), 0) and problemas(siete) == []
 	assert siete["resumen"]["montoTotalOperacion"] == D("21.81")
 	resto = nota(
 		[l("-12.88", cantidad=-4, precio="3.22")], original=o, previas=[siete], descuento=D("-0.37"), **venta
 	)
-	assert notas.montos(resto["resumen"]) == (D("11.04"), D("1.43")) and problemas(resto) == []
+	assert notas.montos(resto["resumen"]) == (D("11.04"), D("1.43"), 0) and problemas(resto) == []
 
 
 @pytest.mark.parametrize(
@@ -360,7 +360,7 @@ def test_el_centavo_pasa_de_las_ventas_al_iva_o_al_reves(precio, descuento, su_d
 	p, venta = D(precio), {"descuento_con_iva": False, "porcentaje": D(5)}
 	o = original(lineas=[l(3 * p, cantidad=3, precio=p)], descuento=D(descuento), **venta)
 	d = nota([l(-2 * p, cantidad=-2, precio=p)], original=o, previas=[], descuento=-D(su_descuento), **venta)
-	assert notas.montos(d["resumen"]) == tuple(map(D, esperado)) and problemas(d) == []
+	assert notas.montos(d["resumen"]) == (*map(D, esperado), 0) and problemas(d) == []
 
 
 def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
@@ -370,7 +370,7 @@ def test_las_lineas_de_la_nota_no_cambian_por_el_centavo():
 	d = nota([l(-50, precio=50, tasa=0), l(-50, precio=50)], original=o, previas=[])
 	assert [c["ventaExenta"] + c["ventaGravada"] for c in d["cuerpoDocumento"]] == [50, 50]
 	assert (d["resumen"]["totalExenta"], d["resumen"]["totalGravada"]) == (D("49.99"), D("49.99"))
-	assert notas.montos(d["resumen"]) == (D("99.98"), D("6.49")) and problemas(d) == []
+	assert notas.montos(d["resumen"]) == (D("99.98"), D("6.49"), 0) and problemas(d) == []
 	assert d["resumen"]["montoTotalOperacion"] == D("106.47")
 
 
@@ -380,15 +380,18 @@ def test_las_notas_se_reparten_los_centavos_que_faltan():
 	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("99.99"), D("12.99")
 	una = nota([l(-50, precio=50)], original=o, previas=[])
 	otra = nota([l(-50, precio=50)], original=o, previas=[una])
-	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [(D("49.99"), D("6.50")), (50, D("6.49"))]
+	assert [notas.montos(n["resumen"]) for n in (una, otra)] == [
+		(D("49.99"), D("6.50"), 0),
+		(50, D("6.49"), 0),
+	]
 
 
 def test_fuera_de_la_holgura_la_nota_no_se_valida():
 	o = original(lineas=[l(50, precio=50)])
 	o["resumen"]["totalGravada"], o["resumen"]["tributos"][0]["valor"] = D("49.98"), D("6.49")
 	r = nota([l(-50, precio=50)], original=o, previas=[])["resumen"]
-	assert notas.montos(r) == (D("49.99"), D("6.49"))
-	assert notas.error_tope("SINV-1", r, (D("49.98"), D("6.49")))
+	assert notas.montos(r) == (D("49.99"), D("6.49"), 0)
+	assert notas.error_tope("SINV-1", r, (D("49.98"), D("6.49"), 0))
 
 
 def test_sin_saldo_la_nota_muestra_sus_montos_sin_ajustar():
@@ -396,7 +399,7 @@ def test_sin_saldo_la_nota_muestra_sus_montos_sin_ajustar():
 	casos = (("50.02", "50.01", "6.50"), ("50.03", "50.03", "6.50"), ("60", "60", "7.80"))
 	for cuanto, ventas, iva in casos:
 		r = nota([l(-D(cuanto), precio=D(cuanto))], original=o, previas=[])["resumen"]
-		assert notas.montos(r) == (D(ventas), D(iva))
+		assert notas.montos(r) == (D(ventas), D(iva), 0)
 		assert notas.error_tope("SINV-1", r, notas.montos(o["resumen"]))
 
 
@@ -405,7 +408,7 @@ def test_la_nota_no_pasa_de_un_centavo_sobre_sus_lineas():
 	o = original(lineas=[l("56.51", precio="56.51")], iva_incluido=True)
 	o["resumen"]["totalGravada"] = D("50.03")
 	r = nota([l("-56.51", precio="56.51")], original=o, previas=[], iva_incluido=True)["resumen"]
-	assert notas.montos(r) == (D("50.01"), D("6.50"))
+	assert notas.montos(r) == (D("50.01"), D("6.50"), 0)
 
 
 def test_un_descuento_cambiado_a_mano_no_sigue_al_original():
@@ -427,8 +430,10 @@ def test_el_porcentaje_de_descuento_se_reparte_sin_redondear():
 		previas.append(nota([l("-12.30", precio="12.30")], original=o, previas=previas, **una))
 	assert previas[0]["cuerpoDocumento"][0]["ventaGravada"] == D("11.685")
 	partes = [notas.montos(n["resumen"]) for n in previas]
-	assert [ventas for ventas, _ in partes] == [D("11.69"), D("11.68"), D("11.69"), D("11.68")]
-	assert tuple(map(sum, zip(*partes, strict=True))) == notas.montos(o["resumen"]) == (D("46.74"), D("6.08"))
+	assert [ventas for ventas, *_ in partes] == [D("11.69"), D("11.68"), D("11.69"), D("11.68")]
+	assert (
+		tuple(map(sum, zip(*partes, strict=True))) == notas.montos(o["resumen"]) == (D("46.74"), D("6.08"), 0)
+	)
 
 
 def test_un_descuento_cambiado_a_mano_no_sigue_el_porcentaje():
@@ -441,7 +446,7 @@ def test_un_descuento_cambiado_a_mano_no_sigue_el_porcentaje():
 def test_el_iva_cede_justo_un_centavo():
 	o = original(lineas=[l(50, precio=50)])
 	o["resumen"]["tributos"][0]["valor"] = D("6.49")
-	assert notas.montos(nota([l(-50, precio=50)], original=o, previas=[])["resumen"]) == (50, D("6.49"))
+	assert notas.montos(nota([l(-50, precio=50)], original=o, previas=[])["resumen"]) == (50, D("6.49"), 0)
 
 
 def test_el_centavo_que_sobra_entre_dos_columnas():
@@ -457,7 +462,7 @@ def test_el_centavo_que_sobra_entre_dos_columnas():
 
 def test_montos_sin_iva():
 	exenta = nota([l(-50, cantidad=-1, precio=50, tasa=0)])["resumen"]
-	assert notas.montos(exenta) == (D("50.00"), 0)
+	assert notas.montos(exenta) == (D("50.00"), 0, 0)
 
 
 @pytest.mark.parametrize(
@@ -471,8 +476,8 @@ def test_montos_sin_iva():
 		({"en_invalidacion": True}, []),
 		({"hoy": datetime.date(2027, 3, 19)}, ["05", "06"]),
 		({"hoy": datetime.date(2027, 3, 20)}, []),
-		({"quedan": (D(0), D(0))}, ["06"]),
-		({"quedan": (D("0.01"), D(0))}, ["05", "06"]),
+		({"quedan": (D(0), D(0), 0)}, ["06"]),
+		({"quedan": (D("0.01"), D(0), 0)}, ["05", "06"]),
 		({"habilitadas": ["18"], "quedan": (D("0.01"),)}, ["18"]),
 		({"habilitadas": ["18"], "quedan": (D(0),)}, []),
 	],
@@ -485,7 +490,7 @@ def test_notas_que_se_ofrecen(cambio, ofrece):
 		"en_invalidacion": False,
 		"limite": datetime.date(2027, 3, 19),
 		"hoy": FECHA,
-		"quedan": (D(100), D(13)),
+		"quedan": (D(100), D(13), 0),
 	}
 	assert notas.se_ofrecen({**c, **cambio}) == ofrece
 

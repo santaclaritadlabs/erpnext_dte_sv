@@ -294,6 +294,16 @@ NO_SE_HACE = (
 		"(DTE-CARGO-03).",
 	),
 	(
+		(NOTA_DEBITO,),
+		"Cargos sin impuesto, como la propina.",
+		"«Crear» › «Nota de débito» no los copia, y la nota no se valida con uno (DTE-CARGO-06). Se cobran en una factura nueva.",
+	),
+	(
+		(NOTA_CREDITO, RETORNO),
+		"Devolver solo la propina u otro cargo sin impuesto, sin ningún artículo.",
+		"La devolución no se valida (DTE-CARGO-04): el MH pide una venta mayor que cero. Se invalida la factura y se emite otra.",
+	),
+	(
 		VENTAS,
 		"Saldo a favor y número de pago electrónico.",
 		"saldoFavor va en 0.00 y numPagoElectronico vacío (null).",
