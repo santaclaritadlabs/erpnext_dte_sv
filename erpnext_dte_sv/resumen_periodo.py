@@ -17,7 +17,7 @@ from erpnext_dte_sv.registro import (
 	RECHAZADO,
 	TRANSMITIENDO,
 )
-from erpnext_dte_sv.reglas import documento, montos
+from erpnext_dte_sv.reglas import documento, montos, turismo
 from erpnext_dte_sv.reglas.consignacion import LIQUIDADA
 
 CON_SELLO = (PROCESADO, INVALIDADO)
@@ -173,13 +173,24 @@ def _liquidado_con_cle(p):
 def _liquidado_sin_cle(p):
 	t, liquidadas = _liquidadas(p)
 	_, enlace, con_cle = recibidos.cle_de_las_ventas()
-	return (
+	del_periodo = (
+		liquidadas & t.posting_date.between(p.desde, p.hasta) & t.name.notin(con_cle.select(enlace.documento))
+	)
+	cuantos, valor, impuestos = (
 		frappe.qb.from_(t)
 		.select(Count("*"), Sum(t.base_net_total), Sum(t.base_total_taxes_and_charges))
-		.where(
-			liquidadas
-			& t.posting_date.between(p.desde, p.hasta)
-			& t.name.notin(con_cle.select(enlace.documento))
-		)
+		.where(del_periodo)
 		.run()[0]
 	)
+	fila, cuenta = frappe.qb.DocType("Sales Taxes and Charges"), frappe.qb.DocType("Account")
+	((no_es_iva,),) = (
+		frappe.qb.from_(t)
+		.join(fila)
+		.on((fila.parent == t.name) & (fila.parenttype == "Sales Invoice"))
+		.join(cuenta)
+		.on(cuenta.name == fila.account_head)
+		.select(Sum(fila.base_tax_amount_after_discount_amount))
+		.where(del_periodo & ((cuenta.dte_tributo == turismo.TRIBUTO) | (cuenta.dte_cargo_sin_impuesto == 1)))
+		.run()
+	)
+	return cuantos, valor, (impuestos or 0) - (no_es_iva or 0)
