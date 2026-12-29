@@ -76,6 +76,10 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 		self.assertTrue(si.reload().dte)
 		self.assertEqual((si.status, self.estado(s)), ("Paid", reglas.APROBADA))
 		self.assertEqual((pago.reload().docstatus, pago.unallocated_amount), (1, 0))
+		frappe.db.commit()
+		resueltas = frappe.get_all("Bitacora DTE", {"tipo": "Aprobación resuelta"}, pluck="detalle")
+		linea = next(d for d in map(frappe.parse_json, resueltas) if d["solicitud"] == s.name)
+		self.assertEqual(linea["pagos"], [[pago.name, "Cash", "Cash - _TC", si.grand_total]])
 
 	def test_si_la_factura_falla_su_pago_no_se_registra(self):
 		self.aprueban((reglas.TODO, GERENTE))
