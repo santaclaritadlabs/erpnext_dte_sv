@@ -1,5 +1,8 @@
 """Qué se pide aprobar de lo que hace un agente, a quién y con qué textos (ESP-018)."""
 
+import hashlib
+import json
+from decimal import Decimal
 from math import inf
 
 from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, DIRECCIONES, FICHAS, MOVIMIENTO, PRECIOS, RECEPCION
@@ -70,6 +73,17 @@ NO_ES_INVALIDACION = "Este DTE no es una invalidación."
 SIN_CAMBIOS = "No hay ningún cambio que proponer."
 MEZCLA = "Pide en una solicitud los precios y en otra los datos de clientes, proveedores y artículos."
 UNA_POR_UNA = "En Producción se aprueba una por una."
+
+
+def huella(visto):
+	"""El hash de unos valores. Un mismo monto da la misma huella aunque otra versión del conector lo escriba distinto: 0, 0.0 o 0.00."""
+
+	def numero(texto):
+		return float(texto) or 0.0  # -0.0 también es cero
+
+	texto = json.dumps(visto, default=lambda v: float(v) if isinstance(v, Decimal) else str(v))
+	iguales = json.loads(texto, parse_int=numero, parse_float=numero)
+	return hashlib.sha256(json.dumps(iguales, sort_keys=True).encode()).hexdigest()
 
 
 def msg_otro_aprueba(personas):

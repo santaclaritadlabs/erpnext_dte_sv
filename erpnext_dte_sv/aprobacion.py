@@ -1,7 +1,6 @@
 """El visto bueno de una persona a lo que hace un agente (ESP-018): pedirlo, darlo o negarlo. Al aprobar corre la validación de
 ERPNext o la invalidación de siempre, con los permisos de quien aprueba. Las decisiones están en reglas/aprobacion.py."""
 
-import hashlib
 import json
 
 import frappe
@@ -180,7 +179,7 @@ def _huella(que, doctype, name, solicitud, modificado=None):
 			nuevos,
 			*(str(p.modified) for p in _pagos(doc)),
 		]
-	return hashlib.sha256(json.dumps(visto, sort_keys=True, default=str).encode()).hexdigest()
+	return reglas.huella(visto)
 
 
 # --- Pedir ---

@@ -1,3 +1,5 @@
+from datetime import date
+from decimal import Decimal
 from math import inf
 
 import pytest
@@ -148,3 +150,11 @@ def test_el_pago_que_se_registra_con_la_factura():
 			"de la misma empresa y del mismo cliente o proveedor, por el monto exacto que la factura le aplica, y sin otras facturas, "
 			"deducciones ni impuestos. Si necesita algo de eso, pide primero la aprobación del pago."
 		)
+
+
+def test_huella_del_mismo_monto():
+	iguales = [{"monto": m, "hoy": date(2026, 12, 28)} for m in (0, 0.0, -0.0, Decimal("0"), Decimal("0.00"))]
+	assert len({r.huella(v) for v in iguales}) == 1
+	assert r.huella([{"a": 1, "b": 2}]) == r.huella([{"b": Decimal("2.0"), "a": 1.0}])
+	distintos = [0, 0.01, "0", "0.0", None, True, [0], date(2026, 12, 28), date(2026, 12, 29), 1, 1.00000001]
+	assert len({r.huella(v) for v in distintos}) == len(distintos)
