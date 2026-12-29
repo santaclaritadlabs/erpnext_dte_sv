@@ -289,8 +289,9 @@ NO_SE_HACE = (
 	),
 	(
 		VENTAS_LOCALES,
-		"Precio sugerido de venta y cargos o abonos que no afectan la base imponible.",
-		"psv y noGravado van en 0.00 en cada línea, y totalNoGravado en 0.00.",
+		"Precio sugerido de venta y abonos que no afectan la base imponible.",
+		"psv va en 0.00 en cada línea. Un abono se registra como descuento, porque un cargo sin impuesto negativo no se valida "
+		"(DTE-CARGO-03).",
 	),
 	(
 		VENTAS,

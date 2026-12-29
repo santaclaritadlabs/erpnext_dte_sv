@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, notas, retorno, validacion
-from tests_propiedades.estrategias import devolver, total_de_la_factura, ventas
+from tests_propiedades.estrategias import con_cargos, devolver, total_de_la_factura, ventas
 from tests_reglas import test_ccf, test_fe, test_fex, test_fse, test_notas, test_retorno
 
 CATALOGOS = test_fex.CATALOGOS | {"formas_pago": {"01", "05", "13"}}
@@ -43,8 +43,8 @@ def compra_a_excluido(venta, **kw):
 DE_BIENES = {"iva_incluido": False, "tasas": (0,), "tipos": (1,), "no_sujetas": False}
 de_bienes = ventas(**DE_BIENES)
 TIPOS = {
-	"factura": (factura, ventas()),
-	"credito fiscal": (credito_fiscal, ventas()),
+	"factura": (factura, con_cargos(ventas())),
+	"credito fiscal": (credito_fiscal, con_cargos(ventas())),
 	"exportacion": (exportacion, de_bienes),
 	"sujeto excluido": (compra_a_excluido, de_bienes),
 }
@@ -58,11 +58,13 @@ def test_toda_venta_pasa_la_revision_del_mh(armar, de_que, data):
 
 
 @pytest.mark.parametrize("armar", [factura, credito_fiscal])
-@given(venta=ventas(), retiene=st.booleans(), percibe=st.booleans())
+@given(venta=con_cargos(ventas()), retiene=st.booleans(), percibe=st.booleans())
 def test_el_total_es_el_de_la_factura_de_erpnext(armar, venta, retiene, percibe):
 	"""Con más de un centavo de diferencia, error_cuadre no deja validar la factura."""
 	r = armar(venta, agente_retencion=retiene, percibe=percibe)["resumen"]
 	assert rd.error_cuadre(r["montoTotalOperacion"], rd.r(total_de_la_factura(venta))) is None
+	cargos = sum(c["monto"] for c in venta["cargos"])
+	assert r["totalPagar"] == r["montoTotalOperacion"] + r.get("ivaPerci", 0) - r["ivaRete"] + cargos
 
 
 ENTERAS = {"cantidades": st.integers(1, 12).map(D)}

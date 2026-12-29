@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import cint, getdate
 
 from erpnext_dte_sv import asuetos, bitacora, datos, renta_compra, renta_configuracion
-from erpnext_dte_sv.lectura import D
+from erpnext_dte_sv.datos import D
 from erpnext_dte_sv.reglas import renta
 from erpnext_dte_sv.reglas import renta_cobro as reglas
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA

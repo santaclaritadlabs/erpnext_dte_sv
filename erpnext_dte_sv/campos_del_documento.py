@@ -3,10 +3,12 @@
 import json
 
 from erpnext_dte_sv.campos import cadena, campo_mandante, enlace, vigentes
+from erpnext_dte_sv.reglas.cargos import PROPINA
 from erpnext_dte_sv.reglas.configuracion import (
 	CONTRAPARTE,
 	ENTREGAS,
 	EXPORTACION,
+	FACTURA,
 	LIQUIDACION_A_MANDANTE,
 	RETENCION,
 	TRANSFERENCIA,
@@ -291,6 +293,35 @@ def _sin_dte_si_es_liquidada(campos):
 	return [{**c, "depends_on": f"eval:!({ES_LIQUIDADA})"} if c["fieldtype"] == "Link" else c for c in campos]
 
 
+def _campos_de_la_propina(dt):
+	"""Junto a los totales (ESP-020). La marca __dte_propina la pone el formulario con lo que dice el servidor (cargos.se_ofrece)."""
+	if not sale_de(FACTURA, dt, VENTA):
+		return []
+	ofrecida = (
+		f"doc.__dte_propina && [{', '.join(repr(t) for t in VENTAS_LOCALES)}].includes(doc.dte_tipo_dte)"
+	)
+	return [
+		{
+			"fieldname": "dte_propina",
+			"fieldtype": "Currency",
+			"label": PROPINA,
+			"options": "currency",
+			"non_negative": 1,
+			"no_copy": 1,
+			"insert_after": "total_taxes_and_charges",
+			"depends_on": f"eval:({ofrecida}) || doc.dte_propina",
+		},
+		{
+			"fieldname": "dte_propina_escrita",
+			"fieldtype": "Check",
+			"label": "Propina escrita por una persona",
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": "dte_propina",
+		},
+	]
+
+
 def campos_de_documento(dt):
 	"""Sección del documento de origen. Se muestra solo si el emisor activo emite desde ese documento."""
 	es_entrega = dt in ENTREGAS
@@ -362,4 +393,5 @@ def campos_de_documento(dt):
 			# Abierta mientras falte un valor o haya un aviso; plegada cuando están todos.
 			collapsible_depends_on=f"eval:doc.dte_nota || !({completos})",
 		)
+		+ _campos_de_la_propina(dt)
 	}

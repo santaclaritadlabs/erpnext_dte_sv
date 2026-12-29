@@ -2,6 +2,8 @@ import frappe
 from frappe.model.document import Document
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.cargos import cuenta_de_propinas
+from erpnext_dte_sv.reglas import cargos
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.formatos import error_codigo_punto_venta
@@ -46,6 +48,14 @@ class PuntodeVentaDTE(Document):
 				),
 			)
 		)
+		datos.error(
+			cargos.error_sin_cuenta(
+				self.propina,
+				self.empresa,
+				con_cuenta=cuenta_de_propinas(self.empresa),
+			)
+		)
+		datos.error(cargos.error_porcentaje(self.propina, self.porcentaje_propina))
 		tipos = [r.tipo_documento for r in self.tipos_dte]
 		del_emisor = datos.tipos(self.empresa)
 		for tipo in tipos:

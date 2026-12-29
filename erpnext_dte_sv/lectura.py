@@ -2,13 +2,13 @@
 cuando falta un dato maestro, devuelve el mensaje DTE-JSON-01 que dice dónde completarlo."""
 
 import json
-from decimal import Decimal
 
 import frappe
-from frappe.utils import cstr, getdate, strip_html
+from frappe.utils import getdate, strip_html
 
-from erpnext_dte_sv import archivos, compras, relacionados
+from erpnext_dte_sv import archivos, cargos, compras, relacionados
 from erpnext_dte_sv import datos as base
+from erpnext_dte_sv.datos import D
 from erpnext_dte_sv.registro import DT, jws_vigente
 from erpnext_dte_sv.reglas import (
 	asociados,
@@ -45,10 +45,6 @@ class FaltaDato(frappe.ValidationError):
 
 def falta(texto):
 	frappe.throw(rd.msg_json_01(texto), FaltaDato, title="Facturación electrónica (MH)")
-
-
-def D(valor):
-	return Decimal(cstr(valor or 0))
 
 
 def _codigo(doctype, nombre):
@@ -535,6 +531,7 @@ def ventas(inv, iva):
 		"descuento": D(inv.base_discount_amount),
 		"descuento_con_iva": inv.apply_discount_on == "Grand Total",
 		"porcentaje": D(inv.additional_discount_percentage),
+		"cargos": cargos.de(inv),
 		**_quien_retiene(inv),
 	}
 

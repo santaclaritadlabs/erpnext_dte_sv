@@ -42,6 +42,9 @@ frappe.ui.form.on("Emisor DTE", {
 		frm.set_query("cuenta_renta_clientes", () => ({
 			filters: { company: frm.doc.empresa, is_group: 0, root_type: "Asset" },
 		}));
+		frm.set_query("cuenta_propinas", () => ({
+			filters: { company: frm.doc.empresa, is_group: 0, root_type: "Liability" },
+		}));
 		frm.set_query("cuenta_donaciones", () => ({
 			filters: { company: frm.doc.empresa, is_group: 0, root_type: "Income" },
 		}));

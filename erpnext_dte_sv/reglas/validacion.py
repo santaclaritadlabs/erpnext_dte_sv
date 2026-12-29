@@ -257,9 +257,11 @@ def _revisar_totales(documento, catalogos):
 				r["montoTotalOperacion"]
 				+ r.get("ivaPerci", CERO)
 				- r.get("ivaRete", CERO)
-				- r.get("reteRenta", CERO),
-				"no es el monto total más el IVA percibido menos el IVA y la renta retenidos",
+				- r.get("reteRenta", CERO)
+				+ r.get("totalNoGravado", CERO),
+				"no es el monto total más el IVA percibido y los cargos sin impuesto, menos el IVA y la renta retenidos",
 			),
+			("totalNoGravado", suma("noGravado"), "no es la suma de las líneas"),
 		)
 		if campo in r and not _cerca(r[campo], calculado)
 	]

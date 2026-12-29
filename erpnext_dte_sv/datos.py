@@ -1,7 +1,10 @@
 """Lecturas de la base de datos que usan los controladores y los hooks. Sin decisiones."""
 
+from decimal import Decimal
+
 import frappe
 from frappe.contacts.doctype.address.address import get_default_address
+from frappe.utils import cstr
 
 from erpnext_dte_sv import compras, traslados
 from erpnext_dte_sv.reglas import clientes, configuracion, cre, estados, factura, nota_retencion, proveedores
@@ -23,6 +26,11 @@ CAMPOS_DEL_ORIGINAL = [
 	"documento",
 	"retornar_hasta",
 ]
+
+
+def D(valor):
+	"""El Decimal de un número de ERPNext, sin los decimales de más del float."""
+	return Decimal(cstr(valor or 0))
 
 
 def nit(empresa):

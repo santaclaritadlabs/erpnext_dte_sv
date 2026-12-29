@@ -16,6 +16,7 @@ import pytest
 from erpnext_dte_sv.reglas import (
 	archivo,
 	bitacora,
+	calculo,
 	configuracion,
 	estados,
 	factura,
@@ -514,7 +515,7 @@ def test_calcular_con_ventas_en_cero_y_descuento():
 
 def test_base_y_condicion_en_bordes():
 	_, r = calcular([l(226)], True, descuento=D(13))
-	assert rd.base_de_retencion(r) == D("188.50")
+	assert calculo.base_de_retencion(r) == D("188.50")
 	assert rd.condicion_propuesta(D(100), D("0.5")) == rd.OTRO
 	assert rd.pagos(rd.CONTADO, [("01", D(1), "R" * 60)], 0, 0)[0]["referencia"] == "R" * 50
 

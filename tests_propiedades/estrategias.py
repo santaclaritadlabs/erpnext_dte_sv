@@ -52,6 +52,14 @@ def ventas(draw, *, iva_incluido=None, **de_linea):
 	return venta
 
 
+def con_cargos(venta):
+	"""La venta con su propina y otros cargos sin impuesto."""
+	cargos = st.lists(
+		st.integers(1, 100000).map(lambda n: {"descripcion": "Propina", "monto": D(n) / 100}), max_size=3
+	)
+	return st.builds(lambda v, c: v | {"cargos": c}, venta, cargos)
+
+
 def con_descuento(venta):
 	"""La venta con el monto de su descuento adicional, que ERPNext calcula del porcentaje y redondea a centavos."""
 	total = sum(

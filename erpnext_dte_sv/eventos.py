@@ -7,6 +7,7 @@ from frappe.utils import cint, escape_html, getdate
 
 from erpnext_dte_sv import (
 	caja,
+	cargos,
 	compras,
 	consignacion,
 	constancia_renta,
@@ -264,6 +265,7 @@ def valores_propuestos(
 		**siempre,
 		"tipo_fijo": condicion not in conf.PRIMERAS or datos.es_entrega(doc),
 		"con_mandantes": datos.emite(company, conf.LIQUIDACION) and datos.es_venta(doc),
+		"con_propina": condicion == conf.VENTA and cargos.se_ofrece(company, propuestos["dte_punto_venta"]),
 		**propuestos,
 		**_del_original(doc),
 	}

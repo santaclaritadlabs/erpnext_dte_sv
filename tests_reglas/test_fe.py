@@ -5,8 +5,8 @@ from decimal import Decimal as D
 
 import pytest
 
+from erpnext_dte_sv.reglas import calculo, fe
 from erpnext_dte_sv.reglas import documento as rd
-from erpnext_dte_sv.reglas import fe
 
 EMISOR = {
 	"nit": "06140101901011",
@@ -62,11 +62,11 @@ def doc(lineas, condicion="1", **kw):
 
 
 def linea(datos, iva_incluido=True, con_iva=True):
-	return rd.linea({"num": 1, **datos}, iva_incluido=iva_incluido, con_iva=con_iva)
+	return calculo.linea({"num": 1, **datos}, iva_incluido=iva_incluido, con_iva=con_iva)
 
 
 def calcular(lineas, iva_incluido=True, con_iva=True, **descuento):
-	return rd.calcular({"lineas": lineas, "iva_incluido": iva_incluido, **descuento}, con_iva=con_iva)
+	return calculo.calcular({"lineas": lineas, "iva_incluido": iva_incluido, **descuento}, con_iva=con_iva)
 
 
 def test_r_redondea_mitad_hacia_arriba():
@@ -159,11 +159,11 @@ def test_calcular_suma_descuentos_de_lineas():
 
 def test_retencion_solo_agente_y_desde_100():
 	_, r = calcular([l(113)], True)
-	assert rd.base_de_retencion(r) == D("100.00")
-	assert rd.retencion(r, True) == D("1.00")
-	assert rd.retencion(r, False) == 0
+	assert calculo.base_de_retencion(r) == D("100.00")
+	assert calculo.retencion(r, True) == D("1.00")
+	assert calculo.retencion(r, False) == 0
 	_, poco = calcular([l("112.99")], True)
-	assert rd.retencion(poco, True) == 0
+	assert calculo.retencion(poco, True) == 0
 
 
 def test_condicion_propuesta():

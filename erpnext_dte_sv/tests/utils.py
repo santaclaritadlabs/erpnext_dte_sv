@@ -9,7 +9,16 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
-from erpnext_dte_sv import aprobacion, archivos, bitacora, conservacion, contingencia, emision, registro
+from erpnext_dte_sv import (
+	aprobacion,
+	archivos,
+	bitacora,
+	conservacion,
+	contingencia,
+	emision,
+	registro,
+	retencion,
+)
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
@@ -54,6 +63,24 @@ def datos_mh(empresa=EMPRESA):
 	abbr = frappe.get_cached_value("Company", empresa, "abbr")
 	frappe.db.set_value("Account", f"{IVA} - {abbr}", "dte_tributo", "20")
 	return f"{IVA} - {abbr}"
+
+
+def cobrar_propina(pdv, modo, porcentaje=10):
+	"""La empresa con su cuenta de propinas y el punto de venta con ese modo. Devuelve la cuenta."""
+	cuenta = frappe.db.get_value(
+		"Account", {"company": EMPRESA, "is_group": 0, "root_type": "Liability", "account_type": ""}
+	)
+	frappe.db.set_value("Account", cuenta, "account_currency", "USD")
+	frappe.clear_document_cache("Account", cuenta)
+	frappe.db.set_value("Emisor DTE", EMPRESA, "cuenta_propinas", cuenta)
+	pdv.reload()
+	pdv.update({"propina": modo, "porcentaje_propina": porcentaje}).save()
+	return cuenta
+
+
+def en_pantalla(si):
+	"""Lo que la pantalla recibe del servidor antes de guardar."""
+	return retencion.filas_propuestas(json.dumps(si.as_dict(), default=str))
 
 
 def emisor(empresa=EMPRESA, tipos=("01",), **kw):

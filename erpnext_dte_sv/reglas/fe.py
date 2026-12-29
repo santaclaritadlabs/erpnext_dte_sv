@@ -3,7 +3,7 @@
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import documento
+from erpnext_dte_sv.reglas import calculo, documento
 from erpnext_dte_sv.reglas.configuracion import FACTURA, VERSIONES
 from erpnext_dte_sv.reglas.documento import miles
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
@@ -20,9 +20,9 @@ UMBRAL_IDENTIFICACION = Decimal(25000)  # Código Tributario art. 119-G, Decreto
 
 
 def calcular(d):
-	"""Cuerpo y resumen con el IVA incluido y con su retención. d: lo que pide documento.calcular, más agente_retencion."""
-	cuerpo, resumen = documento.calcular(d, con_iva=True)
-	resumen["ivaRete"] = documento.retencion(resumen, d.get("agente_retencion"))
+	"""Cuerpo y resumen con el IVA incluido y con su retención. d: lo que pide calculo.calcular, más agente_retencion."""
+	cuerpo, resumen = calculo.calcular(d, con_iva=True)
+	resumen["ivaRete"] = calculo.retencion(resumen, d.get("agente_retencion"))
 	return cuerpo, resumen
 
 

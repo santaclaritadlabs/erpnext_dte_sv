@@ -419,6 +419,14 @@ def campos_de_erpnext():
 					"depends_on": "eval:doc.__dte_exporta",
 					"description": "Si esta cuenta registra el seguro o el flete que se cobra al cliente en una exportación.",
 				},
+				{
+					"fieldname": "dte_cargo_sin_impuesto",
+					"fieldtype": "Check",
+					"label": "Cargo sin impuesto",
+					"depends_on": "eval:!doc.is_group && !doc.dte_tributo",
+					"description": "Lo que se cobra en esta cuenta va en el DTE sin IVA, aparte de los artículos. Por ejemplo, la "
+					"indemnización por un daño.",
+				},
 			],
 		),
 		# La marca __dte_remision la pone el formulario con lo que dice el servidor.

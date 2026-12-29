@@ -271,7 +271,7 @@ def test_revision_del_iva_aparte():
 	(problema,) = validacion.reglas(rd.leer(rd.compacto(d)), CATALOGOS)
 	assert problema == (
 		"resumen.totalPagar",
-		"no es el monto total más el IVA percibido menos el IVA y la renta retenidos",
+		"no es el monto total más el IVA percibido y los cargos sin impuesto, menos el IVA y la renta retenidos",
 	)
 
 

@@ -22,7 +22,7 @@
 <tr><td>Vende con facturas de venta simplificada, o con comprobantes de control interno que el MH le autorizó.</td><td><a href="#operaciones-especiales">Evento de Operaciones Especiales (17)</a></td></tr>
 <tr><td>Cobra impuestos distintos del IVA, por ejemplo un hotel (turismo, 5 %) o una gasolinera (FOVIAL y COTRANS).</td><td><a href="#otros-tributos">Tributos distintos del IVA</a></td></tr>
 <tr><td>Produce o importa bebidas alcohólicas, tabaco o bebidas gaseosas, o vende alcohol o tabaco por encima del precio sugerido impreso en el envase, como suele hacer un restaurante, bar u hotel.</td><td><a href="#otros-tributos">El código informativo de ese impuesto</a></td></tr>
-<tr><td>Agrega al total cargos que no llevan impuesto, como una propina.</td><td><a href="#cargos">Cargos que no afectan la base imponible</a></td></tr>
+<tr><td>Agrega al total de una exportación cargos que no llevan impuesto, o descuenta del total a pagar un abono que no es un descuento de la venta.</td><td><a href="#cargos">Cargos que no afectan la base imponible</a></td></tr>
 <tr><td>Ya emitía DTE con otro sistema y todavía puede recibir devoluciones de esas ventas.</td><td><a href="#otro-sistema">Ajustes a documentos de otro sistema</a></td></tr>
 <tr><td>Absorbió a otra empresa por fusión.</td><td><a href="#otras">Documentos de la empresa absorbida</a></td></tr>
 </tbody>
@@ -81,8 +81,15 @@
 <p>El catálogo CAT-015 también tiene códigos para distribuidores y detallistas de bebidas, por ejemplo 31, 50, 78 y 85, y el MH no explica cuándo los usa quien no causa el impuesto. Esas empresas deben consultarlo con su contador.</p>
 
 <h2 id="cargos">Cargos que no afectan la base imponible</h2>
-<p>El MH permite sumar o restar al total a pagar un monto que no lleva impuesto, en el campo «Cargos/Abonos que no afectan la base imponible» (Manual Funcional, sección XII). El conector lo envía siempre en 0.00. Si ese monto se agrega como fila de cargos de la factura, por ejemplo una propina, la venta no se valida: DTE-JSON-01 dice que el total no coincide.</p>
-<p>Un cobro que no es parte de la venta se puede registrar aparte, fuera de la factura. Si corresponde, lo decide el contador.</p>
+<p>El conector cobra <a href="05-configuracion-erpnext/instalacion.html#propina">la propina y otros cargos sin impuesto</a> en la factura (01) y el crédito fiscal (03), en el campo «Cargos/Abonos que no afectan la base imponible» (Manual Funcional, sección XII). No hace lo siguiente:</p>
+<table>
+<thead><tr><th>No se hace</th><th>Qué pasa en ERPNext</th></tr></thead>
+<tbody>
+<tr><td>Cobrar un cargo sin impuesto en los demás tipos de DTE, por ejemplo una propina en una exportación.</td><td>El campo «Propina» no se muestra, y una fila de cargo no deja validar la venta.</td></tr>
+<tr><td>Restar un abono sin impuesto del total a pagar.</td><td>La factura no se valida (DTE-CARGO-03). Un descuento de la venta se registra como descuento.</td></tr>
+<tr><td>Emitir una factura que solo cobra cargos sin impuesto.</td><td>La factura no se valida (DTE-CARGO-01): el MH exige una venta en cada DTE.</td></tr>
+</tbody>
+</table>
 
 <h2 id="otro-sistema">Ajustes a documentos de otro sistema</h2>
 <p>El conector solo ajusta o invalida los DTE que él emitió. Para una venta emitida con otro programa, en papel o desde el portal del MH:</p>

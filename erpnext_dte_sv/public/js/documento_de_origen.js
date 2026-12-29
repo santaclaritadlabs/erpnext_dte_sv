@@ -49,6 +49,9 @@ function dte_proponer(frm, sobrescribir = []) {
 			dte_marcar(frm, "__dte_aplica", v.aplica);
 			if (v.saldo_inicial) dte_situacion(frm, v.saldo_inicial);
 			dte_marcar(frm, "__dte_con_mandantes", v.con_mandantes);
+			dte_marcar(frm, "__dte_propina", v.con_propina);
+			frm.__dte_con_propina = v.con_propina; // al guardar, la marca del documento se pierde y la caja ya abrió el pago
+			frm.refresh_field("dte_propina");
 			frm.__dte_habilitados = v.habilitados || [];
 			frm.__dte_asociados = v.documentos_asociados || [];
 			if (dte_es_transferencia(frm)) {
@@ -259,6 +262,7 @@ const dte_eventos = {
 	dte_tipo_dte(frm) {
 		frm.refresh_field("dte_seccion_asociados");
 		frm.refresh_field("dte_liquidacion");
+		frm.refresh_field("dte_propina");
 		dte_borrador(frm);
 		dte_retencion(frm); // la percepción es solo del crédito fiscal
 		return dte_mostrar(frm);
@@ -276,7 +280,14 @@ const dte_eventos = {
 		dte_proponer(frm);
 	},
 	dte_regimen: (frm) => dte_borrador(frm),
-	dte_punto_venta: (frm) => (frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm)),
+	dte_punto_venta(frm) {
+		dte_retencion(frm); // cada punto de venta dice si cobra propina
+		return frm.__dte_poniendo ? dte_mostrar(frm) : dte_proponer(frm);
+	},
+	dte_propina(frm) {
+		frm.doc.dte_propina_escrita = 1; // desde aquí ya no se sugiere
+		return dte_retencion_ya(frm); // la caja espera el total nuevo
+	},
 };
 
 frappe.ui.form.on("Sales Invoice", dte_eventos);
@@ -303,7 +314,7 @@ frappe.ui.form.on("Purchase Invoice Item", {
 	items_remove: dte_retencion,
 });
 
-// --- Retención y percepción de IVA del 1 %: las mismas reglas del servidor, para ver el total antes de cobrar ---
+// --- Retención y percepción de IVA del 1 % y propina: las mismas reglas del servidor, para ver el total antes de cobrar ---
 function dte_retencion(frm) {
 	frm = frm.doc ? frm : cur_frm;
 	if (!frm || frm.doc.docstatus !== 0 || !dte_con_filas(frm)) return;
@@ -325,6 +336,10 @@ function dte_retencion_ya(frm) {
 		.then((r) => {
 			if (!r) return;
 			if (dte_es_compra(frm)) frm.set_df_property("grand_total", "description", r.total_al_proveedor);
+			if (frm.fields_dict.dte_propina) {
+				frm.doc.dte_propina = r.propina;
+				frm.refresh_field("dte_propina");
+			}
 			const del_conector = (t) => t.charge_type === "Actual" && r.rotulos.includes(t.description);
 			const actuales = (frm.doc.taxes || []).filter(del_conector);
 			const clave = (filas) => filas.map((t) => `${t.description} ${flt(t.tax_amount, 2)}`).join();

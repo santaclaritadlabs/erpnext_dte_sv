@@ -11,6 +11,7 @@ from erpnext_dte_sv import (
 	aprobadores,
 	asuetos,
 	bitacora,
+	cargos,
 	conexion,
 	conservacion,
 	datos,
@@ -174,6 +175,7 @@ class EmisorDTE(Document):
 					"calcular la retención de renta",
 				)
 			)
+		cargos.revisar_cuenta_de_propinas(self.empresa, self.cuenta_propinas)
 		self._validar_ajustes(antes)
 
 	def _validar_ajustes(self, antes):
