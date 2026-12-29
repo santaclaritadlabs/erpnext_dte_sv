@@ -24,6 +24,7 @@
   "total_exportacion",
   "columna_totales",
   "total_iva",
+  "total_turismo",
   "iva_percibido",
   "total",
   "seccion_observaciones",
@@ -185,6 +186,15 @@
    "no_copy": 1
   },
   {
+   "fieldname": "total_turismo",
+   "fieldtype": "Currency",
+   "label": "Turismo",
+   "options": "Company:company:default_currency",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "total_turismo"
+  },
+  {
    "fieldname": "iva_percibido",
    "fieldtype": "Currency",
    "label": "IVA percibido",
@@ -314,7 +324,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-27 21:00:00.000000",
+ "modified": "2026-12-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Liquidacion a Mandante DTE",

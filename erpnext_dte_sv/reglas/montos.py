@@ -74,10 +74,14 @@ def vendido(resumen, clase):
 	return valor - (resumen.get("totalIva") or CERO) if clase == "Gravada" else valor
 
 
+def tributo(resumen, codigo):
+	"""El valor de ese tributo, de los que el resumen lista aparte."""
+	return sum(t["valor"] for t in resumen.get("tributos") or [] if t["codigo"] == codigo)
+
+
 def iva(resumen):
 	"""La factura y su retorno lo llevan dentro de la venta; el crédito fiscal y sus notas, aparte."""
-	aparte = sum(t["valor"] for t in resumen.get("tributos") or [] if t["codigo"] == TRIBUTO_IVA)
-	return (resumen.get("totalIva") or CERO) + aparte
+	return (resumen.get("totalIva") or CERO) + tributo(resumen, TRIBUTO_IVA)
 
 
 def del_documento(json):

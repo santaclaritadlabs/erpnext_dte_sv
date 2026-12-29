@@ -10,7 +10,7 @@ from erpnext_dte_sv import asuetos, datos, emision_validar, lectura
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, INVALIDADO, PROCESADO
-from erpnext_dte_sv.reglas import cle, plazos, tercero, validacion
+from erpnext_dte_sv.reglas import cle, montos, plazos, tercero, turismo, validacion
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION, LIQUIDACION_A_MANDANTE
 from erpnext_dte_sv.reglas.representacion import TIPOS_DTE
@@ -22,6 +22,7 @@ COLUMNAS = {  # campo de la fila: campo del renglón del DTE
 	"gravadas": "ventaGravada",
 	"exportacion": "exportaciones",
 	"iva": "ivaItem",
+	"turismo": "turismo",
 }
 TOTALES = {
 	"total_no_sujetas": "totalNoSuj",
@@ -166,7 +167,8 @@ def completar(doc):
 		)
 	resumen = cle.calcular(renglones)
 	doc.update({campo: resumen[del_dte] for campo, del_dte in TOTALES.items()})
-	doc.total_iva = resumen["montoTotalOperacion"] - resumen["subTotalVentas"]
+	doc.total_iva = montos.tributo(resumen, rd.TRIBUTO_IVA)
+	doc.total_turismo = montos.tributo(resumen, turismo.TRIBUTO)
 	if codigos:
 		doc.dte_condicion_operacion = cle.condicion(doc.dte_condicion_operacion, resumen["total"])
 	return renglones

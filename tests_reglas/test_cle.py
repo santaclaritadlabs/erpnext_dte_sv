@@ -22,6 +22,7 @@ from tests_reglas.test_retorno_de_exportacion import er as er_de_exportacion
 CODIGO = "0B3D2C1A-0000-4000-8000-0000000000AB"
 FECHA = datetime.date(2027, 1, 29)
 IVA = {"codigo": "20", "descripcion": "Impuesto al Valor Agregado 13%"}
+TURISMO = {"codigo": "59", "descripcion": "Turismo: por alojamiento (5%)"}
 C3 = {"codigo": "C3", "descripcion": fex.NOMBRE_TRIBUTO, "valor": 0}
 
 
@@ -77,6 +78,7 @@ def test_renglon_de_una_factura():
 		"tributos": ["20"],
 		"ivaItem": D("13.00"),
 		"observaciones": None,
+		"turismo": 0,
 		"ivaPerci": 0,
 	}
 
@@ -240,10 +242,66 @@ def test_revision_de_los_totales(cambio, ruta, problema):
 def test_revision_del_monto_total_y_de_la_percepcion():
 	d = liquidacion()
 	d["resumen"].update(montoTotalOperacion=D(100), total=D(100))
-	assert problemas(d) == [("resumen.montoTotalOperacion", "no es la suma de operaciones más el IVA")]
+	assert problemas(d) == [("resumen.montoTotalOperacion", "no es la suma de operaciones más los tributos")]
 	d = liquidacion(renglon(documento_ccf(percibe=True)))
 	d["resumen"]["total"] = D(226)
 	assert problemas(d) == [("resumen.total", "no es el monto total más el IVA percibido")]
+
+
+def noche(precio=100, **kw):
+	return l(precio, turismo=True, tipo=2, **kw)
+
+
+def test_el_turismo_que_una_agencia_cobra_por_un_hotel():
+	"""El ejemplo de la especificación: 100.00 más 13.00 de IVA y 5.00 de turismo. La propina del DTE no se informa."""
+	propina = [{"descripcion": "Propina", "monto": D(3)}]
+	for documento in (
+		doc([noche()], iva_incluido=False, cargos=propina),
+		documento_ccf([noche()], cargos=propina),
+	):
+		fila = renglon(documento)
+		assert (fila["tributos"], fila["ventaGravada"], fila["ivaItem"], fila["turismo"]) == (
+			["20", "59"],
+			100,
+			13,
+			5,
+		)
+		d = liquidacion(fila)
+		assert "turismo" not in d["cuerpoDocumento"][0]
+		assert d["resumen"]["tributos"] == [{**IVA, "valor": 13}, {**TURISMO, "valor": 5}]
+		assert (d["resumen"]["montoTotalOperacion"], d["resumen"]["total"]) == (118, 118)
+		assert cle.saldo([fila]) == 118
+		assert problemas(d) == []
+
+
+def test_el_turismo_que_resta():
+	estadia = renglon(documento_ccf([noche(200)]))
+	original = rd.leer(rd.compacto(documento_ccf([noche(200)])))
+	devuelta = renglon(
+		nota([l(-100, cantidad=-1, precio=100, turismo=True, tipo=2)], original=original, previas=[])
+	)
+	assert devuelta["turismo"] == -5
+	d = liquidacion(estadia, devuelta)
+	assert (d["resumen"]["tributos"][1]["valor"], d["resumen"]["total"]) == (5, 118)
+	assert problemas(d) == []
+	exenta = documento_ccf([noche(tasa=0)])
+	assert renglon(exenta)["tributos"] == ["59"]
+	d = liquidacion(renglon(documento_ccf()), renglon(exenta, invalidado=True))
+	assert d["resumen"]["tributos"] == [{**IVA, "valor": 26}, {**TURISMO, "valor": 0}]
+	assert problemas(d) == []
+
+
+def test_la_revision_del_turismo():
+	d = liquidacion()
+	d["resumen"]["tributos"].append({**TURISMO, "valor": D(5)})
+	d["resumen"].update(montoTotalOperacion=D(118), total=D(118))
+	assert problemas(d) == [
+		("resumen.tributos", "no es la suma de los renglones"),
+		("resumen.montoTotalOperacion", "no es la suma de operaciones más los tributos"),
+	]
+	d = liquidacion(renglon(documento_ccf([noche()])))
+	d["resumen"].update(montoTotalOperacion=D(113), total=D(113))
+	assert problemas(d) == [("resumen.montoTotalOperacion", "no es la suma de operaciones más los tributos")]
 
 
 def test_nombres_de_los_campos_propios():
