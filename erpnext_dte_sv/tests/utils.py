@@ -23,6 +23,7 @@ from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
 
 EMPRESA = "_Test Company"
+CUENTA_DE_LA_EMPRESA = "Clientes DTE Prueba"
 EMPRESA_2 = "_Test Company 1"
 NIT = "0614-010190-101-1"
 SI, PI = "Sales Invoice", "POS Invoice"
@@ -579,6 +580,26 @@ def limpiar_con_bitacora():
 	limpiar()
 
 
+def _cuenta_de_correo(nombre, correo, **mas):
+	frappe.get_doc(
+		{
+			"doctype": "Email Account",
+			"email_account_name": nombre,
+			"email_id": correo,
+			"enable_outgoing": 1,
+			"smtp_server": "localhost",
+			"no_smtp_authentication": 1,
+			"awaiting_password": 0,
+			**mas,
+		}
+	).insert(ignore_permissions=True)
+
+
+def cuenta_de_la_empresa():
+	"""Una cuenta de correo solo de la empresa, junto a la predeterminada del sitio. La borra el setUp de PruebaFactura."""
+	_cuenta_de_correo(CUENTA_DE_LA_EMPRESA, "clientes@example.com", company=EMPRESA)
+
+
 class PruebaFactura(Prueba):
 	def setUp(self):
 		limpiar_con_bitacora()
@@ -588,21 +609,11 @@ class PruebaFactura(Prueba):
 		self.pdv = punto_de_venta(self.est)
 		datos_mh()
 		if not frappe.db.exists("Email Account", "Facturas DTE Prueba"):
-			frappe.get_doc(
-				{
-					"doctype": "Email Account",
-					"email_account_name": "Facturas DTE Prueba",
-					"email_id": "facturas@example.com",
-					"enable_outgoing": 1,
-					"default_outgoing": 1,
-					"smtp_server": "localhost",
-					"no_smtp_authentication": 1,
-					"awaiting_password": 0,
-				}
-			).insert(ignore_permissions=True)
+			_cuenta_de_correo("Facturas DTE Prueba", "facturas@example.com", default_outgoing=1)
 		frappe.db.set_value(
 			"Email Account", "Facturas DTE Prueba", {"enable_outgoing": 1, "default_outgoing": 1}
 		)
+		frappe.db.delete("Email Account", {"name": CUENTA_DE_LA_EMPRESA})
 
 	def tearDown(self):
 		limpiar_con_bitacora()

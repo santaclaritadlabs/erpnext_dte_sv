@@ -314,7 +314,7 @@ def _avisar(s, personas):
 		correo = frappe.db.get_value("User", persona, "email")
 		try:
 			entrega.encolar_correo(
-				s.empresa or "", correo, (SOLICITUD, s.name), subject=s.titulo, message=cuerpo
+				s.empresa or "", correo, (SOLICITUD, s.name), interno=True, subject=s.titulo, message=cuerpo
 			)
 		except entrega.CorreoQueNoSaldria as e:  # el aviso queda en ERPNext y la solicitud dice qué falta
 			contingencia.como_conector(s.db_set, "error_correo", str(e))

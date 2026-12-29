@@ -6,7 +6,7 @@ import datetime
 import frappe
 from markupsafe import escape
 
-from erpnext_dte_sv import bitacora, datos, verificacion
+from erpnext_dte_sv import bitacora, datos, entrega, verificacion
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
 from erpnext_dte_sv.registro import DT, EVENTO, EVENTO_DE_RETORNO
 from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
@@ -19,12 +19,6 @@ CIERRE = (
 	"cambiaron después de esta fecha: el hash de este correo debe coincidir con el que muestra el sistema para este día en "
 	'"Verificar bitácora". Si no coincide, informe a la gerencia.'
 )
-
-
-def _cuenta(empresa):
-	return (
-		frappe.db.get_value("Email Account", {"company": empresa, "enable_outgoing": 1}, "email_id") or None
-	)
 
 
 def contenido(empresa, dia, verificacion):
@@ -81,7 +75,7 @@ def enviar_resumenes():
 		try:
 			frappe.sendmail(
 				recipients=correos,
-				sender=_cuenta(e.name),
+				sender=entrega.cuenta_interna(e.name),
 				subject=asunto,
 				message=cuerpo,
 				now=True,
@@ -139,7 +133,7 @@ def destinatarios_cambiados(doc):
 	if correos:
 		frappe.sendmail(
 			recipients=correos,
-			sender=_cuenta(doc.empresa),
+			sender=entrega.cuenta_interna(doc.empresa),
 			subject=f"Cambio en el resumen de integridad DTE – {nombre}",
 			message=f"<p>{escape(texto)}</p>",
 			add_unsubscribe_link=0,

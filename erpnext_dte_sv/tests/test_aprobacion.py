@@ -12,6 +12,7 @@ from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	AGENTE,
 	CONTADOR,
+	CUENTA_DE_LA_EMPRESA,
 	EMPRESA,
 	GERENTE,
 	SI,
@@ -22,6 +23,7 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaRemision,
 	PruebaSujetoExcluido,
 	como,
+	cuenta_de_la_empresa,
 	factura,
 	usuario_con_roles,
 )
@@ -369,6 +371,14 @@ class TestAprobacion(PruebaAprobacion, PruebaFactura):
 			with como(persona):
 				self.assertEqual(bool(frappe.get_list(S)), ve, persona)
 				self.assertEqual(bool(frappe.has_permission(S, "read", s.name)), ve, persona)
+
+	def test_la_solicitud_sale_por_la_cuenta_predeterminada_o_si_no_hay_por_la_de_la_empresa(self):
+		cuenta_de_la_empresa()
+		for hay, cuenta in ((1, "Facturas DTE Prueba"), (0, CUENTA_DE_LA_EMPRESA)):
+			frappe.db.set_value("Email Account", "Facturas DTE Prueba", "default_outgoing", hay)
+			_, s = self.pedida()
+			colas = {"reference_doctype": S, "reference_name": s.name}
+			self.assertEqual(set(frappe.get_all("Email Queue", colas, pluck="email_account")), {cuenta})
 
 	def test_sin_cuenta_de_correo_queda_el_aviso_en_erpnext(self):
 		with patch("erpnext_dte_sv.entrega.tiene_cuenta_de_correo", return_value=False):
