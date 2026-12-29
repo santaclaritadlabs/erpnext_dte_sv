@@ -23,8 +23,10 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import fe
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import (
+	CUENTA_DE_LA_EMPRESA,
 	EMPRESA,
 	PruebaFactura,
+	cuenta_de_la_empresa,
 	datos_mh,
 	factura,
 	mensaje,
@@ -283,11 +285,11 @@ class TestPuntaAPunta(PruebaFactura):
 		mediodia, enviados = bitacora.ahora_sv().replace(hour=12), []
 		with (
 			patch.object(resumen, "ahora_sv", return_value=mediodia),
-			patch.object(resumen, "_cuenta", return_value=None),
 			patch.object(resumen.frappe, "sendmail", lambda **kw: enviados.append(kw)),
 		):
 			resumen.enviar_resumenes()
 		self.assertIn("Resumen de integridad DTE", enviados[0]["subject"])
+		self.assertEqual(enviados[0]["sender"], "facturas@example.com")
 		self.assertIn("Verificación de la bitácora", enviados[0]["message"])
 		ayer = mediodia.date() - datetime.timedelta(days=1)
 		self.assertEqual(frappe.db.get_value("Emisor DTE", EMPRESA, "resumen_enviado"), ayer)
@@ -308,6 +310,15 @@ class TestPuntaAPunta(PruebaFactura):
 		self.assertEqual(
 			frappe.db.get_value("DTE", si.dte, ["estado", "estado_entrega"]), ("Procesado", "Error al enviar")
 		)
+
+	def test_el_dte_sale_por_la_cuenta_de_la_empresa_aunque_haya_predeterminada(self):
+		cuenta_de_la_empresa()
+		si = self.validada()
+		with mh():
+			emision.emitir(si.dte)
+		entrega.generar_y_entregar(si.dte)
+		cola = frappe.db.get_value("DTE", si.dte, "correo_cola")
+		self.assertEqual(frappe.db.get_value("Email Queue", cola, "email_account"), CUENTA_DE_LA_EMPRESA)
 
 	def test_nit_fijo_cuando_la_empresa_ya_emitio(self):
 		si = self.validada()

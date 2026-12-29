@@ -194,23 +194,27 @@ def _cuenta_de_la_empresa(empresa):
 	return frappe.db.get_value("Email Account", {"company": empresa, "enable_outgoing": 1}, "email_id")
 
 
+def cuenta_interna(empresa):
+	"""Desde dónde salen los correos a personas de la empresa: la cuenta predeterminada del sitio o, si no hay, la de la empresa."""
+	predeterminada = {"enable_outgoing": 1, "default_outgoing": 1}
+	return frappe.db.get_value("Email Account", predeterminada, "email_id") or _cuenta_de_la_empresa(empresa)
+
+
 def tiene_cuenta_de_correo(empresa):
 	"""Si hay desde dónde enviar: una cuenta de salida de la empresa o la predeterminada del sitio."""
-	return bool(
-		_cuenta_de_la_empresa(empresa)
-		or frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1})
-	)
+	return bool(cuenta_interna(empresa))
 
 
-def encolar_correo(empresa, correo, referencia, **mensaje):
-	"""Pone en la cola un correo de la empresa sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola."""
+def encolar_correo(empresa, correo, referencia, *, interno=False, **mensaje):
+	"""Pone en la cola un correo sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola. Sale por la cuenta de la
+	empresa; si es interno, por la predeterminada."""
 	if not tiene_cuenta_de_correo(empresa):
 		raise CorreoQueNoSaldria(
 			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión"
 		)
 	cola = frappe.sendmail(
 		recipients=[correo],
-		sender=_cuenta_de_la_empresa(empresa) or None,
+		sender=cuenta_interna(empresa) if interno else _cuenta_de_la_empresa(empresa),
 		reference_doctype=referencia[0],
 		reference_name=referencia[1],
 		add_unsubscribe_link=0,
