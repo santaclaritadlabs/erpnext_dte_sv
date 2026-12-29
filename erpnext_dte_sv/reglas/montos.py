@@ -1,7 +1,7 @@
 """Los montos de un DTE que se copian al registro al firmarlo, y cómo suman en el «Resumen del período» (ESP-017). Salen del JSON
 que se firma, siempre en positivo: el signo lo da el grupo."""
 
-from erpnext_dte_sv.reglas import documento
+from erpnext_dte_sv.reglas import documento, turismo
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	DONACION,
@@ -20,7 +20,14 @@ from erpnext_dte_sv.reglas.documento import CERO, TRIBUTO_IVA
 
 # Los campos del registro DTE. Los cinco primeros son el valor sin IVA.
 VALORES = ("monto_gravado", "monto_exento", "monto_no_sujeto", "monto_exportacion", "monto_otro")
-APARTE = ("monto_iva_percibido", "monto_iva_retenido", "monto_renta_retenida")
+# Se muestran solo si hay. Ni el turismo ni los cargos son valor de la venta ni IVA.
+APARTE = (
+	"monto_turismo",
+	"monto_cargos",
+	"monto_iva_percibido",
+	"monto_iva_retenido",
+	"monto_renta_retenida",
+)
 CAMPOS = (*VALORES, "monto_iva", *APARTE)
 
 CONTRIBUYENTES, CONSUMIDOR = "Ventas a contribuyentes", "Ventas a consumidor final"
@@ -99,6 +106,7 @@ def del_documento(json):
 		propios = {
 			"monto_otro": resumen["subTotalVentas"],
 			"monto_iva": sum(c["ivaItem"] for c in json["cuerpoDocumento"]),
+			"monto_turismo": tributo(resumen, turismo.TRIBUTO),
 			"monto_iva_percibido": resumen["ivaPerci"],
 		}
 	elif tipo == DONACION:
@@ -124,6 +132,8 @@ def _de_una_venta(resumen):
 		"monto_no_sujeto": vendido(resumen, "NoSuj"),
 		"monto_otro": resumen.get("totalCompraExcluidos") or CERO,
 		"monto_iva": iva(resumen),
+		"monto_turismo": tributo(resumen, turismo.TRIBUTO),
+		"monto_cargos": resumen.get("totalNoGravado") or CERO,
 		"monto_iva_percibido": resumen.get("ivaPerci") or CERO,
 		"monto_iva_retenido": resumen.get("ivaRete") or CERO,
 		"monto_renta_retenida": resumen.get("reteRenta") or CERO,
@@ -238,11 +248,13 @@ def _invalidados(linea):
 def _cifras(totales):
 	de = {g: totales.get(g) or _vacia() for g in VENTAS_PROPIAS}
 	con_iva = {g: _valor(t) + t["monto_iva"] for g, t in de.items()}
+	de_turismo = de[CONTRIBUYENTES]["monto_turismo"] + de[CONSUMIDOR]["monto_turismo"]
 	return (
 		("Contribuyentes, con IVA", con_iva[CONTRIBUYENTES]),
 		("Consumidor final, con IVA", con_iva[CONSUMIDOR]),
 		("IVA de las dos", de[CONTRIBUYENTES]["monto_iva"] + de[CONSUMIDOR]["monto_iva"]),
 		(EXPORTACIONES, con_iva[EXPORTACIONES]),
+		*([("Turismo", de_turismo)] if de_turismo else []),
 	)
 
 

@@ -7,10 +7,13 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from erpnext.controllers.sales_and_purchase_return import make_return_doc
 
 from erpnext_dte_sv import archivos, emision, invalidacion, invalidacion_envio, notas
+from erpnext_dte_sv.dte_sv.report.resumen_del_periodo import resumen_del_periodo
 from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.reglas import montos
 from erpnext_dte_sv.reglas.cargos import PROPINA
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
+	EMPRESA,
 	PI,
 	SI,
 	SOLICITUD,
@@ -72,6 +75,24 @@ class TestDevolverCargos(PruebaHotel):
 				self.assertEqual(filas_de_propina(resto), [(self.cuenta_propinas, -3)])
 				self.assertEqual(notas.cargos_por_devolver(resto), ({PROPINA: 0}, True))
 				self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 0)
+
+	def test_el_resumen_del_periodo_muestra_el_turismo_y_la_propina(self):
+		with mh():
+			si = self.vendida()
+			una = make_sales_return(si.name)
+			una.items = una.items[:1]
+			una.items[0].qty = -1
+			self.emitida(una)
+		dia = frappe.db.get_value("DTE", si.dte, "fecha_emision")
+		columnas, filas, *_, cifras = resumen_del_periodo.execute(
+			{"empresa": EMPRESA, "desde": dia, "hasta": dia}
+		)
+		self.assertEqual((filas[-1]["monto_turismo"], filas[-1]["monto_cargos"]), (5, 3))
+		self.assertEqual((cifras[-1]["label"], cifras[-1]["value"]), ("Turismo", 5))
+		self.assertEqual(
+			[c["label"] for c in columnas if c["fieldname"] in montos.APARTE and not c["hidden"]],
+			["Turismo", "Propina y otros cargos"],
+		)
 
 	def test_devolver_noches_de_medio_centavo(self):
 		"""92.50 sin IVA: ERPNext cobra 109.14 por una noche y 218.30 por dos."""
