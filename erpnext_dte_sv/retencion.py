@@ -39,6 +39,20 @@ def es_fila_de_retencion(t):
 	return t.charge_type == "Actual" and t.description == RETENCION
 
 
+def _preparar_venta(inv):
+	"""Lo que las filas del conector necesitan: los impuestos de la venta con su fila de turismo, y la propina. Una entrega solo usa lo
+	primero."""
+	if not inv.get("taxes"):
+		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
+		inv.set_taxes()
+		if inv.get("taxes"):
+			inv.calculate_taxes_and_totals()
+	if datos.es_venta(inv):
+		if cargos.poner_fila_de_turismo(inv):
+			inv.calculate_taxes_and_totals()
+		cargos.al_guardar(inv, _venta(inv))
+
+
 def _es_del_conector(t):
 	return t.charge_type == "Actual" and t.description in CUENTAS
 
@@ -49,13 +63,8 @@ def poner_filas(inv):
 	if inv.docstatus != 0 and not (inv.docstatus == 1 and inv.is_new()):
 		return
 	es_compra = datos.es_compra(inv)
-	if not es_compra and not inv.get("taxes"):
-		# Factura creada por la API sin impuestos: carga la plantilla, como hace el formulario.
-		inv.set_taxes()
-		if inv.get("taxes"):
-			inv.calculate_taxes_and_totals()
-	if datos.es_venta(inv):
-		cargos.al_guardar(inv, _venta(inv))
+	if not es_compra:
+		_preparar_venta(inv)
 	montos = _montos_de_la_compra(inv) if es_compra else _montos(inv)
 	actuales = [t for t in inv.taxes if _es_del_conector(t)]
 	repetidas = _repetidas(inv, next(iter(montos))) if montos and es_compra else []

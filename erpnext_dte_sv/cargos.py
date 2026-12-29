@@ -1,5 +1,7 @@
-"""La propina y los cargos sin impuesto de una venta (ESP-020): sus filas en la tabla de impuestos y lo que la pantalla propone. Las
-decisiones están en reglas/cargos.py."""
+"""La propina, los cargos sin impuesto y el turismo de una venta (ESP-020): sus filas en la tabla de impuestos y lo que la pantalla
+propone. Las decisiones están en reglas/cargos.py y reglas/turismo.py."""
+
+import json
 
 import frappe
 from frappe import _dict
@@ -7,12 +9,23 @@ from frappe.utils import cstr, strip_html
 
 from erpnext_dte_sv import datos
 from erpnext_dte_sv.datos import D
-from erpnext_dte_sv.reglas import calculo
+from erpnext_dte_sv.reglas import calculo, cre, turismo
 from erpnext_dte_sv.reglas import cargos as reglas
-from erpnext_dte_sv.reglas.configuracion import VENTA, VENTAS_LOCALES
+from erpnext_dte_sv.reglas.configuracion import EXPORTACION, VENTA, VENTAS_LOCALES
 from erpnext_dte_sv.reglas.documento import CERO, r
 
 CUENTA = "cuenta_propinas"  # del Emisor DTE
+
+
+def total_sin_filas_fijas(inv):
+	"""Lo que ERPNext cobra por las líneas con su IVA y su turismo, sin signo: el total sin la propina, los cargos ni la retención, que
+	una compra deduce."""
+	fijas = sum(
+		D(t.base_tax_amount) * (-1 if t.get("add_deduct_tax") == "Deduct" else 1)
+		for t in inv.get("taxes") or []
+		if t.charge_type == "Actual"
+	)
+	return abs(D(inv.base_grand_total) - fijas)
 
 
 def cuenta_de_propinas(empresa):
@@ -136,3 +149,59 @@ def es_propina(t):
 
 def propina(inv):
 	return r(D(inv.get("dte_propina") or 0))
+
+
+# --- Turismo ---
+
+
+def _es_turismo(cuenta):
+	return frappe.get_cached_value("Account", cuenta, "dte_tributo") == turismo.TRIBUTO
+
+
+def _tasas_del_articulo(it):
+	"""{cuenta: tasa} de la plantilla de impuestos de la línea."""
+	return json.loads(it.item_tax_rate or "{}")
+
+
+def lleva_turismo(inv, it):
+	"""Si la línea cobra el 5 % por alojamiento: lo dice su plantilla o, si no nombra la cuenta, la fila de la factura."""
+	filas = {t.account_head: t.rate for t in inv.get("taxes") or [] if _es_turismo(t.account_head)}
+	del_articulo = {c: tasa for c, tasa in _tasas_del_articulo(it).items() if _es_turismo(c)}
+	tasa = sum(D(t) for t in (filas | del_articulo).values() if t != cre.NO_APLICA)
+	datos.error(turismo.error_tasa(it.item_code, tasa))
+	if tasa and inv.dte_tipo_dte == EXPORTACION:
+		datos.error(turismo.error_exportacion(it.item_code))
+	return bool(tasa)
+
+
+def poner_fila_de_turismo(inv):
+	"""ERPNext solo cobra la tasa de la plantilla de un artículo si la factura tiene la fila de esa cuenta: agrega la que falte, como
+	hace su formulario. Devuelve si cambió la factura."""
+	con_fila = {t.account_head for t in inv.taxes}
+	de_los_articulos = dict.fromkeys(c for it in inv.items for c in _tasas_del_articulo(it) if _es_turismo(c))
+	faltan = [c for c in de_los_articulos if c not in con_fila]
+	for cuenta in faltan:
+		inv.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": cuenta,
+				"rate": 0,
+				"description": frappe.get_cached_value("Account", cuenta, "account_name"),
+				"cost_center": inv.get("cost_center"),
+				"set_by_item_tax_template": 1,
+			},
+		)
+	return bool(faltan)
+
+
+def revisar_filas_de_turismo(inv):
+	vistas = set()
+	for t in inv.get("taxes") or []:
+		if not _es_turismo(t.account_head):
+			continue
+		if t.included_in_print_rate:
+			datos.error(turismo.INCLUIDA)
+		if t.charge_type != "On Net Total" or t.account_head in vistas:
+			datos.error(turismo.error_fila(strip_html(cstr(t.description))))
+		vistas.add(t.account_head)

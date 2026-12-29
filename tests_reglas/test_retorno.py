@@ -11,6 +11,7 @@ from erpnext_dte_sv.reglas import estados, factura, notas, resumenes, retorno, t
 from erpnext_dte_sv.reglas import evento_de_invalidacion as rei
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import representacion as rg
+from tests_reglas.erpnext import con_total
 from tests_reglas.test_bitacora_archivo_representacion import nombres
 from tests_reglas.test_fe import EMISOR, IDENT, doc, l
 from tests_reglas.test_fse import compra, documento_fse
@@ -34,9 +35,7 @@ def er(lineas=None, **kw):
 			"identificacion": SIN_NUMERO,
 			"emisor": {**EMISOR, "codEstableMH": "M001", "codPuntoVentaMH": "P002"},
 			"original": kw.pop("original", None) or original(),
-			"lineas": lineas or [l("-56.50", cantidad=-1)],
-			"iva_incluido": True,
-			**kw,
+			**con_total({"lineas": lineas or [l("-56.50", cantidad=-1)], "iva_incluido": True, **kw}),
 		}
 	)
 

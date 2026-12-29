@@ -11,7 +11,7 @@ from pathlib import Path
 
 import jsonschema
 
-from erpnext_dte_sv.reglas import cde, cle
+from erpnext_dte_sv.reglas import cde, cle, turismo
 from erpnext_dte_sv.reglas.configuracion import (
 	CREDITO_FISCAL,
 	DONACION,
@@ -203,14 +203,37 @@ def _revisar_iva_aparte(documento, catalogos):
 	p = [
 		(f"cuerpoDocumento.{i}.tributos", "solo una línea gravada lleva el tributo 20, y siempre lo lleva")
 		for i, c in enumerate(documento["cuerpoDocumento"])
-		if (c["tributos"] == [TRIBUTO_IVA]) != (c["ventaGravada"] > 0)
+		if (TRIBUTO_IVA in (c["tributos"] or [])) != (c["ventaGravada"] > 0)
 	]
 	r = documento["resumen"]
-	iva = sum(t["valor"] for t in r["tributos"] or [])
+	iva = _tributo(r, TRIBUTO_IVA)
 	if not _cerca(iva, (r["totalGravada"] - r.get("descuGravada", CERO)) * TASA_IVA / 100):
 		p.append(("resumen.tributos", "el IVA no es el 13 % de las ventas gravadas menos su descuento"))
-	if not _cerca(r["montoTotalOperacion"], r.get("subTotal", r["subTotalVentas"]) + iva):
-		p.append(("resumen.montoTotalOperacion", "no es el subtotal más el IVA"))
+	return p
+
+
+def _tributo(resumen, codigo):
+	return sum(t["valor"] for t in resumen["tributos"] or [] if t["codigo"] == codigo)
+
+
+def _revisar_turismo(documento, catalogos):
+	"""El 5 % del alojamiento sin IVA y con su parte de los descuentos de la factura, sumado al monto total con los demás tributos."""
+	r, base = documento["resumen"], CERO
+	for c in documento["cuerpoDocumento"]:
+		if turismo.TRIBUTO in (c["tributos"] or []):
+			for clase in ("NoSuj", "Exenta", "Gravada"):
+				descuento = Decimal(r[f"descu{clase}"]) / (r[f"total{clase}"] or 1)
+				base += (c[f"venta{clase}"] - (c.get("ivaItem", CERO) if clase == "Gravada" else 0)) * (
+					1 - descuento
+				)
+	p = []
+	if not _cerca(_tributo(r, turismo.TRIBUTO), base * turismo.TASA / 100):
+		p.append(
+			("resumen.tributos", f"el turismo no es el {turismo.TASA} % del alojamiento menos su descuento")
+		)
+	tributos = sum(t["valor"] for t in r["tributos"] or [])
+	if not _cerca(r["montoTotalOperacion"], r.get("subTotal", r["subTotalVentas"]) + tributos):
+		p.append(("resumen.montoTotalOperacion", "no es el subtotal más los tributos"))
 	return p
 
 
@@ -427,7 +450,8 @@ def _revisar_retorno(documento, catalogos):
 		if not _cerca(r[total], sum(c[campo] for c in documento["cuerpoDocumento"]))
 	]
 	exporta = documento["documentoRelacionado"][0]["tipoDocumento"] == EXPORTACION
-	return p + (_revisar_exportacion if exporta else _revisar_iva_incluido)(documento, catalogos)
+	propias = (_revisar_exportacion,) if exporta else (_revisar_iva_incluido, _revisar_turismo)
+	return p + [problema for revision in propias for problema in revision(documento, catalogos)]
 
 
 def _revisar_liquidacion(documento, catalogos):
@@ -490,17 +514,18 @@ def _revisar_donacion(documento, catalogos):
 # Las revisiones de cada tipo de DTE, en el orden en que se muestran sus problemas.
 COMUNES = (_revisar_textos, _revisar_emisor_y_receptor, _revisar_lineas, _revisar_totales, _revisar_pagos)
 REVISIONES = {
-	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_identificacion_del_cliente),
-	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte),
+	FACTURA: (*COMUNES, _revisar_iva_incluido, _revisar_turismo, _revisar_identificacion_del_cliente),
+	CREDITO_FISCAL: (*COMUNES, _revisar_iva_aparte, _revisar_turismo),
 	REMISION: (
 		_revisar_textos,
 		_revisar_emisor_y_receptor,
 		_revisar_lineas,
 		_revisar_totales,
 		_revisar_iva_aparte,
+		_revisar_turismo,
 	),
-	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
-	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_ajuste),
+	NOTA_CREDITO: (*COMUNES, _revisar_iva_aparte, _revisar_turismo, _revisar_ajuste),
+	NOTA_DEBITO: (*COMUNES, _revisar_iva_aparte, _revisar_turismo, _revisar_ajuste),
 	LIQUIDACION: (_revisar_textos, _revisar_emisor_y_receptor, _revisar_liquidacion),
 	EXPORTACION: (*COMUNES, _revisar_exportacion),
 	SUJETO_EXCLUIDO: (

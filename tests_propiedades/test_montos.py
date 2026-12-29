@@ -8,8 +8,9 @@ from hypothesis import strategies as st
 
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, notas, retorno, validacion
-from tests_propiedades.estrategias import con_cargos, devolver, total_de_la_factura, ventas
+from tests_propiedades.estrategias import con_cargos, devolver, ventas
 from tests_reglas import test_ccf, test_fe, test_fex, test_fse, test_notas, test_retorno
+from tests_reglas.erpnext import total_de_la_factura
 
 CATALOGOS = test_fex.CATALOGOS | {"formas_pago": {"01", "05", "13"}}
 A_CREDITO = {"condicion": "2", "saldo": D(1), "dias": 30}
@@ -43,8 +44,8 @@ def compra_a_excluido(venta, **kw):
 DE_BIENES = {"iva_incluido": False, "tasas": (0,), "tipos": (1,), "no_sujetas": False}
 de_bienes = ventas(**DE_BIENES)
 TIPOS = {
-	"factura": (factura, con_cargos(ventas())),
-	"credito fiscal": (credito_fiscal, con_cargos(ventas())),
+	"factura": (factura, con_cargos(ventas(alojamiento=True))),
+	"credito fiscal": (credito_fiscal, con_cargos(ventas(alojamiento=True))),
 	"exportacion": (exportacion, de_bienes),
 	"sujeto excluido": (compra_a_excluido, de_bienes),
 }
@@ -58,11 +59,11 @@ def test_toda_venta_pasa_la_revision_del_mh(armar, de_que, data):
 
 
 @pytest.mark.parametrize("armar", [factura, credito_fiscal])
-@given(venta=con_cargos(ventas()), retiene=st.booleans(), percibe=st.booleans())
+@given(venta=con_cargos(ventas(alojamiento=True)), retiene=st.booleans(), percibe=st.booleans())
 def test_el_total_es_el_de_la_factura_de_erpnext(armar, venta, retiene, percibe):
 	"""Con más de un centavo de diferencia, error_cuadre no deja validar la factura."""
 	r = armar(venta, agente_retencion=retiene, percibe=percibe)["resumen"]
-	assert rd.error_cuadre(r["montoTotalOperacion"], rd.r(total_de_la_factura(venta))) is None
+	assert rd.error_cuadre(r["montoTotalOperacion"], total_de_la_factura(venta)) is None
 	cargos = sum(c["monto"] for c in venta["cargos"])
 	assert r["totalPagar"] == r["montoTotalOperacion"] + r.get("ivaPerci", 0) - r["ivaRete"] + cargos
 
@@ -87,8 +88,7 @@ def test_devolver_todo_siempre_se_acepta(armar, nota, reglas, de_que, data):
 	documento = nota(original=original, previas=[], quedan=quedan, **devolucion)
 	assert reglas.error_tope("FAC-1", documento["resumen"], quedan) is None
 	assert (
-		rd.error_cuadre(documento["resumen"]["montoTotalOperacion"], -rd.r(total_de_la_factura(devolucion)))
-		is None
+		rd.error_cuadre(documento["resumen"]["montoTotalOperacion"], -total_de_la_factura(devolucion)) is None
 	)
 	assert problemas(documento) == []
 
@@ -123,7 +123,7 @@ def test_devolver_por_partes_llega_hasta_la_ultima_unidad(armar, nota, reglas, d
 		)
 		devolucion = devolver(venta, vuelven)
 		documento = nota(original=original, previas=previas, quedan=quedan, **devolucion)
-		resumen, de_erpnext = documento["resumen"], -rd.r(total_de_la_factura(devolucion))
+		resumen, de_erpnext = documento["resumen"], -total_de_la_factura(devolucion)
 		errores = [
 			reglas.error_tope("FAC-1", resumen, quedan),
 			rd.error_cuadre(resumen["montoTotalOperacion"], de_erpnext),

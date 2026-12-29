@@ -3,7 +3,7 @@ sus revisiones al validar (ESP-010). Lo que comparte con los demás tipos está 
 
 from decimal import Decimal
 
-from erpnext_dte_sv.reglas import calculo, documento
+from erpnext_dte_sv.reglas import calculo, documento, turismo
 from erpnext_dte_sv.reglas.configuracion import CREDITO_FISCAL, VERSIONES
 from erpnext_dte_sv.reglas.documento import CERO, TRIBUTO_IVA, r
 from erpnext_dte_sv.reglas.formatos import TIPO_DUI, TIPO_NIT
@@ -14,7 +14,11 @@ FIJOS = {
 	"tipoDte": (CREDITO_FISCAL, "Comprobante de crédito fiscal."),
 	**documento.FIJOS,
 	"codTributo": (None, "Por ítem: solo lo lleva un ítem de tipo 4."),
-	"tributos": (TRIBUTO_IVA, "Por ítem gravado y en el resumen: el IVA va aparte del precio."),
+	"tributos": (
+		TRIBUTO_IVA,
+		f"Por ítem gravado y en el resumen: el IVA va aparte del precio. El alojamiento lleva además el {turismo.TRIBUTO}, turismo "
+		f"{turismo.TASA} %.",
+	),
 	"nombreComercial": (None, "Receptor: ERPNext no guarda el nombre comercial del cliente."),
 }
 UMBRAL_PERCEPCION = Decimal(100)  # Código Tributario art. 163, inciso 2

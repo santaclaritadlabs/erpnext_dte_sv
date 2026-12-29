@@ -169,6 +169,15 @@
 <li><strong>Descuentos:</strong> si la factura lleva un descuento en porcentaje sobre el total («Grand Total»), ERPNext calcula ese porcentaje también sobre la propina y los cargos. Ejemplo: 10 % sobre una cuenta de USD 100.00 con USD 10.00 de propina da USD 11.00 de descuento. Con «Apply Additional Discount On» en «Net Total», el descuento sale solo de los artículos; en la caja, esa opción está en el perfil de punto de venta.</li>
 </ul>
 
+<h3 id="turismo">Turismo: 5 % por alojamiento</h3>
+<p>Un hotel, hostal o casa de alojamiento cobra, además del IVA, la contribución especial de turismo: el 5 % del alojamiento (Ley de Turismo, arts. 16 a 19). Se configura una vez, con las plantillas de impuestos de ERPNext:</p>
+<ol>
+<li>Crear la cuenta de pasivo donde se registra la contribución y, en su campo «Tributo del MH», elegir «59 · Turismo: por alojamiento (5%)».</li>
+<li>Crear una plantilla de impuestos de artículo (Item Tax Template), por ejemplo «Alojamiento», con la cuenta de IVA al 13 % y la de turismo al 5 %.</li>
+<li>Asignar la plantilla a cada habitación o al grupo de artículos de las habitaciones. La comida, el lavado y lo demás no la llevan.</li>
+</ol>
+<p>Quien factura no hace nada más: al agregar la habitación, la factura cobra el 5 % sobre el precio sin IVA y después de los descuentos. La tarifa se escribe con el IVA incluido o sin él, pero siempre sin el 5 %. Ejemplo: una habitación que cuesta USD 118.00 con todo se registra en USD 113.00 con IVA. Si una habitación queda sin la plantilla, la venta sale sin el 5 % y el conector no puede saberlo.</p>
+
 <h3 id="credito-fiscal">Crédito fiscal</h3>
 <p>Para emitir crédito fiscal, el técnico elige en el Emisor DTE la «Lista de asuetos del MH» y agrega «03 · Comprobante de crédito fiscal» en «Tipos de DTE». Quien factura elige «Tipo de DTE» en la factura de venta o en la de punto de venta; el «Tipo de DTE habitual» del cliente lo propone. El cliente necesita NIT, NRC, actividad económica y una dirección con departamento, municipio y distrito; sin alguno de ellos la factura no se valida (DTE-CCF-01).</p>
 <p>En la tabla «Documentos asociados» de la factura se puede anotar un documento que respalda la venta, como la orden de compra del cliente; sale en el DTE y en su representación gráfica. La opción «Médico» aparece solo si la actividad económica de la empresa es de salud (división 86).</p>
@@ -417,6 +426,10 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-CARGO-05</td><td>Al guardar, por la API o una importación, una propina en un documento o un punto de venta que no la cobra.</td><td>Quitar la propina, o un administrador DTE la activa en el Punto de Venta DTE.</td></tr>
 <tr><td>DTE-CARGO-07</td><td>Al validar una factura con una fila de la cuenta de propinas que no es la del campo «Propina».</td><td>Quitar esa fila, escribir el monto en «Propina» y guardar la factura antes de validarla.</td></tr>
 <tr><td>DTE-CARGO-08</td><td>Al validar una factura cuyo descuento pasa de lo vendido, porque el porcentaje se calculó también sobre la propina o los cargos.</td><td>Bajar el descuento.</td></tr>
+<tr><td>DTE-TUR-01</td><td>Al guardar una factura con un artículo cuya plantilla de impuestos trae una tasa de turismo distinta del 5 %.</td><td>Corregir la plantilla del artículo: 5 % en alojamiento, 0 % o sin la cuenta en lo demás.</td></tr>
+<tr><td>DTE-TUR-02</td><td>Al guardar una factura con la fila de turismo marcada como incluida en el precio.</td><td>Quitar la marca en la fila y escribir la tarifa sin el 5 %.</td></tr>
+<tr><td>DTE-TUR-03</td><td>Al guardar una factura de exportación con alojamiento.</td><td>Cambiar el tipo de DTE a Factura: el alojamiento se consume en El Salvador.</td></tr>
+<tr><td>DTE-TUR-04</td><td>Al guardar una factura con la fila de turismo repetida, de monto fijo o calculada sobre otra cosa que el neto.</td><td>Dejar una sola fila de esa cuenta, de tipo «On Net Total».</td></tr>
 <tr><td>DTE-SALDO-01</td><td>Al validar una factura de saldo inicial que usa una cuenta que no es la temporal de apertura, mueve inventario o tiene filas de impuestos; al validarla sin el rol Accounts Manager, Administrador DTE o System Manager; o al cambiar «Es una entrada de apertura» después de validarla.</td><td>Quien carga los saldos corrige lo que dice el mensaje. Una operación nueva va en una factura normal, que emite su DTE.</td></tr>
 <tr><td>DTE-FE-01 a 08 (el 03 está retirado), DTE-FECHA-01, DTE-JSON-01</td><td>Al validar una factura con datos que el DTE no admite: receptor sin identificar desde USD 25,000, moneda distinta de USD, pagos que no cuadran, ajuste (write-off), plazo de más de 999 días, agente de retención sin NIT ni DUI, fecha distinta de hoy o un dato que no pasa el esquema del MH.</td><td>Quien factura corrige lo que dice el mensaje.</td></tr>
 <tr><td>DTE-CCF-01</td><td>Al validar un crédito fiscal a un cliente sin NIT, NRC, actividad económica o dirección con distrito.</td><td>Quien factura llena en el cliente lo que dice el mensaje, o cambia el tipo de DTE a Factura.</td></tr>

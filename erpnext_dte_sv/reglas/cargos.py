@@ -3,6 +3,7 @@ los mensajes DTE-CARGO. El ítem de cada cargo lo arma reglas/calculo.py."""
 
 from decimal import Decimal
 
+from erpnext_dte_sv.reglas import turismo
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, VENTAS_LOCALES
 from erpnext_dte_sv.reglas.documento import CERO, miles, r
 
@@ -17,12 +18,16 @@ def se_ofrece(modo, *, con_cuenta):
 
 
 def sugerida(cuerpo, resumen, porcentaje):
-	"""La propina que se propone: el porcentaje del consumo sin IVA y con su parte del descuento de la factura. cuerpo y resumen: los
+	"""La propina que se propone: el porcentaje del consumo, sin el alojamiento ni el IVA y con su parte del descuento de la factura. cuerpo y resumen: los
 	de la venta con el IVA aparte."""
 	vendido = resumen["subTotalVentas"]
 	if not vendido:
 		return CERO
-	consumo = sum(c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"] for c in cuerpo)
+	consumo = sum(
+		c["ventaNoSuj"] + c["ventaExenta"] + c["ventaGravada"]
+		for c in cuerpo
+		if turismo.TRIBUTO not in (c["tributos"] or [])
+	)
 	return r(consumo * resumen["subTotal"] / vendido * Decimal(porcentaje or 0) / 100)
 
 

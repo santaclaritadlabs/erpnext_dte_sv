@@ -544,15 +544,6 @@ def error_tasa_de_linea(articulo, tasa):
 DE_MAS_EN_ERPNEXT = Decimal("0.05")
 
 
-def descuento_sobre_el_total(d, resumen):
-	"""El descuento con IVA, y con el signo de ERPNext, que da el total del DTE; None si ERPNext no puede haber sumado de más. d:
-	lo que pide calcular."""
-	if not d.get("iva_incluido") or d["descuento_con_iva"] or not d["descuento"]:
-		return None
-	total = sum(l["importe"] for l in d["lineas"])
-	return total - monto_total(resumen).copy_sign(total)
-
-
 def _no_coincide(total_dte, total_factura):
 	return (
 		f"DTE-JSON-01: El total a pagar del DTE (USD {miles(total_dte)}) no coincide con el total del documento (USD "
@@ -561,7 +552,7 @@ def _no_coincide(total_dte, total_factura):
 
 
 def error_descuento_sobre_el_neto(total_dte, total_factura, descuento):
-	"""descuento: el de descuento_sobre_el_total."""
+	"""descuento: el de calculo.descuento_sobre_el_total."""
 	if not DOS < total_factura - total_dte <= DE_MAS_EN_ERPNEXT + DOS:
 		return None
 	return (

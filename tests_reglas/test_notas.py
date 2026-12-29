@@ -8,6 +8,7 @@ import pytest
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import estados, nde, notas, validacion
+from tests_reglas.erpnext import con_total
 from tests_reglas.test_ccf import documento_ccf
 from tests_reglas.test_fe import EMISOR, IDENT, l
 from tests_reglas.test_validacion_y_respuesta import CATALOGOS
@@ -30,9 +31,7 @@ def nota(lineas=None, regla=notas, **kw):
 			"identificacion": {**IDENT, "numeroControl": f"DTE-{tipo}-M001P001-000000000000007"},
 			"emisor": EMISOR,
 			"original": credito_fiscal,
-			"lineas": lineas or [l(-40, cantidad=-2, precio=20)],
-			"iva_incluido": False,
-			**kw,
+			**con_total({"lineas": lineas or [l(-40, cantidad=-2, precio=20)], "iva_incluido": False, **kw}),
 		}
 	)
 

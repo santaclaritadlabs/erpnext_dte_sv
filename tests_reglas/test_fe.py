@@ -468,12 +468,12 @@ def test_el_descuento_sobre_el_total_que_da_el_mismo_dte():
 	venta = {"iva_incluido": True, "descuento": D("0.31"), "descuento_con_iva": False}
 	venta["lineas"] = [l("3.00", precio="3.00"), l("2.00", precio="2.00")]
 	resumen = {"montoTotalOperacion": D("4.65")}
-	assert rd.descuento_sobre_el_total(venta, resumen) == D("0.35")
+	assert calculo.descuento_sobre_el_total(venta, resumen) == D("0.35")
 	devolucion = {"lineas": [l("-5.00", precio="5.00")], "descuento": D("-0.31")}
-	assert rd.descuento_sobre_el_total(venta | devolucion, resumen) == D("-0.35")
+	assert calculo.descuento_sobre_el_total(venta | devolucion, resumen) == D("-0.35")
 	for otra in ({"iva_incluido": False}, {"descuento_con_iva": True}, {"descuento": D(0)}):
-		assert rd.descuento_sobre_el_total(venta | otra, resumen) is None
-	assert rd.descuento_sobre_el_total({}, resumen) is None
+		assert calculo.descuento_sobre_el_total(venta | otra, resumen) is None
+	assert calculo.descuento_sobre_el_total({}, resumen) is None
 
 
 def test_dentro_de_tolerancia():
