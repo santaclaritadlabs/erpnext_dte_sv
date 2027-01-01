@@ -8,6 +8,12 @@ frappe.ui.form.on("DTE", {
 		if (d.documento) frm.add_custom_button(`Ver ${__(d.documento_tipo).toLowerCase()}`, () => frappe.set_route("Form", d.documento_tipo, d.documento));
 		const onload = d.__onload || {};
 		if (onload.dte_reemplazo) frm.add_custom_button("Ver DTE de reemplazo", () => frappe.set_route("Form", "DTE", onload.dte_reemplazo));
+		if (onload.se_marca_invalidado) {
+			frm.add_custom_button("Consultar en el MH", () => window.open(onload.se_marca_invalidado, "_blank", "noopener"));
+			frm.add_custom_button("Marcar como invalidado", () => frappe.confirm(
+				`¿La consulta pública del MH muestra «Invalidado» el DTE ${frappe.utils.escape_html(d.numero_control || d.name)}?${d.documento ? " Su factura se cancela." : ""}`,
+				() => frappe.xcall("erpnext_dte_sv.invalidados.marcar", { nombre: d.name }).then(() => frm.reload_doc())));
+		}
 		frm.add_custom_button("Ver bitácora", () => frappe.set_route("List", "Bitacora DTE", "List", { dte: d.name }));
 		erpnext_dte_sv.copiar_y_descargar(frm, ["numero_control", "codigo_generacion", "sello"]);
 		if (d.estado === "Contingencia" && d.etapa_contingencia) frm.dashboard.set_headline(

@@ -1,33 +1,38 @@
 """Las series en el Emisor DTE, con su punto de partida, y los botones «Detener numeración» y «Reanudar numeración»:
-qué DTE tiene la nube y no ERPNext, y desde qué número se sigue."""
+qué DTE tiene la nube y no ERPNext, desde qué número se sigue y la recuperación de los que faltan."""
 
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import frappe
-from frappe.utils import cint, getdate, now_datetime
+from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos
+from erpnext_dte_sv import (
+	agentes,
+	archivos,
+	bitacora,
+	conservacion,
+	constancia_renta,
+	datos,
+	originales,
+	originales_nube,
+	renta_configuracion,
+)
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
 	Serie,
 	usado_con_la_otra_numeracion,
 )
 from erpnext_dte_sv.numeracion import CORRELATIVO
 from erpnext_dte_sv.numeracion import detener as detener_serie
-from erpnext_dte_sv.registro import (
-	DT,
-	PENDIENTE,
-	TRANSMITIENDO,
-	del_documento_firmado,
-	encolar_emision,
-	escribir,
-)
+from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas import archivo
 from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.reglas.bitacora import NUMERACION_REANUDADA
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, CENTRALIZADO, PRODUCCION, PRUEBAS
-from erpnext_dte_sv.transmision import encolar_reintentos
+from erpnext_dte_sv.reglas.constancia_renta import numero_de
 
 LECTURAS_A_LA_VEZ = 16
 
@@ -153,9 +158,9 @@ def _serie_detenida(nombre, *, bloquear=False):
 
 
 def _comparar(c):
-	"""Lo que dice la nube: ultimo (el mayor número, 0 si no tiene ninguno), faltan (los DTE que ERPNext no tiene) y sin_nube (por qué
-	no se pudo leer, o None). Cada DTE que falta: numero, codigo, clave, firmado, sellado, documento, y local si ERPNext lo tiene todavía sin
-	emitir."""
+	"""Lo que dice la nube: ultimo (el mayor número, 0 si no tiene ninguno), faltan (los DTE por recuperar) y sin_nube (por qué no se pudo
+	leer, o None). Cada DTE que falta: numero, codigo, clave, firmado, sellado, documento, y local si ERPNext lo tiene todavía sin
+	terminar."""
 	if not frappe.db.get_value("Emisor DTE", c.empresa, "copia_nube"):
 		return SimpleNamespace(ultimo=0, faltan=[], sin_nube=reglas.SIN_NUBE)
 	try:
@@ -179,10 +184,10 @@ def _leer_nube(c):
 			DT, {"empresa": c.empresa}, ["name", "estado", "numero_control", "documento_tipo", "documento"]
 		)
 	}
-	faltan = [
+	posibles = [
 		SimpleNamespace(numero=numero, codigo=codigo, mes=mes, local=locales.get(codigo))
 		for numero, mes, codigo in copiados
-		if codigo not in locales or reglas.sin_emitir(locales[codigo].estado, locales[codigo].numero_control)
+		if codigo not in locales or reglas.falta_en_erpnext(**_como_esta(locales[codigo]), sellado=True)
 	]
 
 	def leer(f):
@@ -190,10 +195,15 @@ def _leer_nube(c):
 		return conservacion.firmado_copiado(s3, bucket, meses, f.codigo)
 
 	with ThreadPoolExecutor(LECTURAS_A_LA_VEZ) as hilos:
-		for f, (clave, firmado, sellado) in zip(faltan, hilos.map(leer, faltan), strict=True):
+		for f, (clave, firmado, sellado) in zip(posibles, hilos.map(leer, posibles), strict=True):
 			f.clave, f.firmado, f.sellado = clave, firmado, sellado
 			f.documento = rd.leer(archivos.contenido_firmado(firmado)) if firmado else None
+	faltan = [f for f in posibles if reglas.falta_en_erpnext(**_como_esta(f.local), sellado=f.sellado)]
 	return max((numero for numero, _, _ in copiados), default=0), faltan
+
+
+def _como_esta(local):
+	return {c: local and local[c] for c in ("estado", "numero_control")}
 
 
 def _a_la_vista(f):
@@ -211,93 +221,171 @@ def _a_la_vista(f):
 	return fila
 
 
+def _de_la_serie(c):
+	"""Los filtros de los DTE que llevan un número de la serie."""
+	filtros = {
+		"empresa": c.empresa,
+		"ambiente": c.ambiente,
+		"fecha_emision": ["between", [f"{c.ejercicio}-01-01", f"{c.ejercicio}-12-31"]],
+	}
+	return filtros | ({"establecimiento": c.establecimiento} if c.establecimiento else {})
+
+
+def _ultimo_en_erpnext(c):
+	"""El mayor entre el de la serie y los de «Subir DTE»."""
+	subidos = frappe.get_all(
+		DT, {**_de_la_serie(c), "recuperado": 1, "numero_control": ["is", "set"]}, pluck="numero_control"
+	)
+	return max(c.ultimo_numero, *map(reglas.consecutivo, subidos), 0)
+
+
+def _ultima_constancia(c):
+	"""La última constancia de renta del año en ERPNext: "" si no hay ninguna y None si la empresa no retiene renta."""
+	if not renta_configuracion.calcula(c.empresa):
+		return None
+	ultima = constancia_renta.ultima_del_ano(c.ejercicio)
+	return numero_de(c.ejercicio, ultima) if ultima else ""
+
+
 @frappe.whitelist(methods=["POST"])
 def comparar(nombre):
 	"""Lo que muestra el cuadro."""
 	c = _serie_detenida(nombre)
 	nube = _comparar(c)
+	en_erpnext = _ultimo_en_erpnext(c)
 	return {
 		"faltan": [_a_la_vista(f) for f in nube.faltan],
-		"en_erpnext": c.ultimo_numero,
+		"en_erpnext": en_erpnext,
 		"en_la_nube": nube.ultimo,
 		"sin_nube": nube.sin_nube,
-		"minimo": max(c.ultimo_numero, nube.ultimo),
+		"minimo": max(en_erpnext, nube.ultimo),
+		"margen": reglas.MARGEN,
+		"constancia": _ultima_constancia(c),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def reanudar(nombre, ultimo, sin_nube=0):
-	"""sin_nube: el cuadro ya mostró que la nube no se pudo leer. La serie sigue después de ese número y salen los DTE que esperaban. Un DTE que en ERPNext seguía sin emitir toma el
-	documento firmado que ya se envió, en vez de firmarse otra vez con otro número. Hace commit."""
+def reanudar(nombre, ultimo, margen=0, sin_nube=0, perdido=None):
+	"""La serie sigue después del último número usado y del margen. Lo que la nube tiene y ERPNext no, se recupera en segundo plano, y los DTE sin
+	terminar no salen hasta que el MH diga si los tiene. sin_nube: el cuadro ya mostró que la nube no se pudo leer. perdido: lo que se sabe del
+	respaldo restaurado, {hora_respaldo, hora_dano, constancia}: las horas, vacías si no se restauró ninguno, y la última constancia de renta
+	usada. Hace commit."""
 	agentes.solo_personas()
+	perdido = frappe.parse_json(perdido) or {}
+	respaldo, dano = (
+		get_datetime(perdido[c]) if perdido.get(c) else None for c in ("hora_respaldo", "hora_dano")
+	)
+	datos.error(reglas.error_horas(respaldo, dano, now_datetime()))
+	# Sin horas quedan las de la restauración anterior: la serie se pudo detener por un 004.
+	horas = {"hora_respaldo": respaldo, "hora_dano": dano} if dano else {}
 	nube = _comparar(_serie_detenida(nombre))
 	if nube.sin_nube and not cint(sin_nube):
 		frappe.throw(nube.sin_nube)
-	por_recuperar = [f for f in nube.faltan if f.local]
-	for f in por_recuperar:
-		if not f.firmado:
-			frappe.throw(reglas.msg_sin_firmado(f.numero, f.codigo, f.local.documento))
 	frappe.db.commit()  # lo que sigue lee la base como está ahora, no como estaba antes de leer la copia externa
 	# Primero los DTE y después la serie, en el mismo orden que la emisión: al revés se bloquearían entre sí.
-	for f in por_recuperar:
-		frappe.db.get_value(DT, f.codigo, "name", for_update=True)
+	originales.por_comprobar(_de_la_serie(_serie_detenida(nombre)))
+	originales.por_comprobar({"name": ["in", [f.codigo for f in nube.faltan if f.local] or [""]]})
 	c = _serie_detenida(nombre, bloquear=True)
-	ultimo = cint(ultimo)
-	datos.error(reglas.error_al_reanudar(ultimo, max(c.ultimo_numero, nube.ultimo)))
-	for f in por_recuperar:
-		_recuperar(f)
+	ultimo, margen = cint(ultimo), cint(margen)
+	datos.error(reglas.error_al_reanudar(ultimo, max(_ultimo_en_erpnext(c), nube.ultimo), margen))
+	if perdido.get("constancia"):
+		constancia_renta.continuar_desde(perdido["constancia"], c.ejercicio)
+	desde = ultimo + margen
 	frappe.db.set_value(
-		CORRELATIVO, nombre, {"ultimo_numero": ultimo, "reanudada_desde": ultimo, "detenida": 0}
+		CORRELATIVO,
+		nombre,
+		{
+			"ultimo_numero": desde,
+			"reanudada_desde": desde,
+			"ultimo_encontrado": ultimo,
+			"margen": margen,
+			"detenida": 0,
+			**horas,
+		},
 	)
+	dias = conservacion.anotar_dias_perdidos(c.empresa, respaldo, dano) if horas else None
 	bitacora.anotar(
 		NUMERACION_REANUDADA,
 		c.empresa,
 		detalle={
 			"correlativo": nombre,
-			"ultimo_numero": [c.ultimo_numero, ultimo],
+			"ultimo_numero": [c.ultimo_numero, desde],
+			"ultimo_encontrado": ultimo,
+			"margen": margen,
+			"dias_con_otra_bitacora_en_la_nube": dias,
+			"ultima_constancia": perdido.get("constancia"),
+			**{campo: str(hora) for campo, hora in horas.items()},
 			"en_la_nube": nube.sin_nube or nube.ultimo,
-			"faltan": [[f.numero, f.codigo] for f in nube.faltan if not f.local],
-			"recuperados": [f.codigo for f in por_recuperar],
+			"por_recuperar": [[f.numero, f.codigo] for f in nube.faltan],
 		},
 	)
 	frappe.get_doc(CORRELATIVO, nombre).add_comment(
 		"Info",
 		frappe.render_template(
 			"erpnext_dte_sv/plantillas/numeracion_reanudada.html",
-			{"ultimo": ultimo, "faltan": [_a_la_vista(f) for f in nube.faltan if not f.local]},
+			{"ultimo": ultimo, "margen": margen, "faltan": [_a_la_vista(f) for f in nube.faltan]},
 		),
 	)
 	frappe.db.commit()
-	for codigo in frappe.get_all(
-		DT,
-		{"empresa": c.empresa, "ambiente": c.ambiente, "estado": PENDIENTE, "motivo_espera": reglas.NUM_01},
-		pluck="name",
-	):
-		encolar_emision(codigo)
+	frappe.enqueue(
+		"erpnext_dte_sv.numeracion_botones.recuperar",
+		queue="long",
+		job_id=f"dte-recuperar-{nombre}",
+		nombre=nombre,
+		desde=c.reanudada_desde,
+		sin_nube=bool(nube.sin_nube),
+	)
 
 
-def _recuperar(f):
-	"""El DTE salió después del respaldo: guarda el mismo documento firmado y lo consulta en el MH."""
-	dte = frappe.db.get_value(
-		DT,
-		f.codigo,
-		["empresa", "tipo_dte", "receptor", "estado", "numero_control"],
-		as_dict=True,
-		for_update=True,
-	)
-	if not reglas.sin_emitir(dte.estado, dte.numero_control):
-		return
-	jws = f"{f.codigo}.jws"
-	archivos.guardar(f.codigo, jws, f.firmado.encode())
-	frappe.db.set_value(
-		"DTE Archivo", {"parent": f.codigo, "nombre": jws}, "clave", f.clave, update_modified=False
-	)
-	escribir(
-		f.codigo,
-		estado=TRANSMITIENDO,
-		envios=1,
-		ultimo_envio=now_datetime(),
-		situacion="Ya se había enviado al MH: el conector lo consulta.",
-		**del_documento_firmado(dte, f.documento["identificacion"]["numeroControl"], f.documento),
-	)
-	frappe.db.after_commit.add(lambda: encolar_reintentos(f.codigo))
+def recuperar(nombre, desde, *, sin_nube):
+	"""Después de reanudar: guarda los DTE de la nube que ERPNext no tiene y le pregunta al MH por los que quedaron sin terminar. desde: el
+	número hasta el que la nube ya se había comparado. Hace commit."""
+	campos = ["name", "empresa", "establecimiento", "ejercicio", "ambiente", "hora_respaldo", "hora_dano"]
+	c = frappe.db.get_value(CORRELATIVO, nombre, campos, as_dict=True)
+	c.reanudada_desde = desde
+	nube = SimpleNamespace(faltan=[], sin_nube=None) if sin_nube else _comparar(c)
+	cuantos, sin_recuperar = Counter(), []
+	for i, f in enumerate(nube.faltan, 1):
+		frappe.publish_progress(
+			100 * i / len(nube.faltan), title="Recuperando DTE", description=f"{i} de {len(nube.faltan)}"
+		)
+		situacion = _de_la_nube(f, c.empresa)
+		cuantos[situacion] += 1
+		if situacion == ro.NO_SE_GUARDO:
+			sin_recuperar.append(str(f.numero))
+	invalidaciones = []
+	if not (sin_nube or nube.sin_nube):
+		retornos, invalidaciones, fallidos = originales_nube.recuperar(
+			c.empresa, c.ambiente, c.hora_respaldo, c.hora_dano
+		)
+		cuantos.update(retornos)
+		sin_recuperar += fallidos
+	originales.revisar_por_comprobar()
+	if sin_recuperar or cuantos or ro.RECUPERADO in invalidaciones or nube.sin_nube:
+		datos.avisar(
+			[frappe.session.user],
+			f"Recuperación de DTE: {nombre}",
+			nube.sin_nube
+			or ro.msg_resumen(
+				cuantos[ro.RECUPERADO],
+				cuantos[ro.POR_COMPROBAR],
+				sin_recuperar,
+				invalidaciones=invalidaciones.count(ro.RECUPERADO),
+			),
+			CORRELATIVO,
+			nombre,
+		)
+	frappe.db.commit()
+
+
+def _de_la_nube(f, empresa):
+	"""Qué pasó con un DTE de la nube. Uno que falla no detiene a los demás. Hace commit."""
+	if not f.firmado:
+		return ro.NO_SE_GUARDO
+	try:
+		return originales.recuperar(ro.de_firmado(f.firmado), empresa, f.clave)
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(f"DTE {f.codigo}: no se pudo recuperar de la nube")
+		frappe.db.commit()
+		return ro.NO_SE_GUARDO

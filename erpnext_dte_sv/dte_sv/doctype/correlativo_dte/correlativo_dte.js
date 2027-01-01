@@ -19,7 +19,8 @@ function dte_detener_numeracion(frm) {
 	});
 }
 
-async function dte_reanudar_numeracion(frm) {
+// escrito: las horas que la persona ya puso, al volver de «Subir DTE».
+async function dte_reanudar_numeracion(frm, escrito = {}) {
 	const nombre = frm.doc.name;
 	const r = await frappe.xcall(`${DTE_NUMERACION}.comparar`, { nombre }, "POST", { freeze: true });
 	const e = (t) => frappe.utils.escape_html(String(t ?? ""));
@@ -30,35 +31,51 @@ async function dte_reanudar_numeracion(frm) {
 		<td class="text-right">${f.total === undefined ? "" : format_currency(f.total, "USD")}</td>
 		<td>${f.sellado ? __("Sí") : __("No")}</td><td>${en_erpnext(f)}</td></tr>`);
 	const titulos = [__("Número de control"), __("Fecha"), __("Receptor"), __("Total"), __("Sello del MH"), __("En ERPNext")];
+	const siguiente = () => {
+		const { ultimo, margen } = cuadro.get_values(true);
+		cuadro.fields_dict.siguiente.$wrapper.html(`<p>${__("El siguiente DTE lleva el número {0}", [`<b>${cint(ultimo) + cint(margen) + 1}</b>`])}</p>`);
+	};
 	const cuadro = new frappe.ui.Dialog({
 		title: __("Reanudar numeración"),
 		size: filas.length ? "extra-large" : "",
 		fields: [
+			{ fieldtype: "Datetime", fieldname: "hora_respaldo", default: escrito.hora_respaldo, label: __("Hora del respaldo") },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Datetime", fieldname: "hora_dano", default: escrito.hora_dano, label: __("Hora del daño") },
+			{ fieldtype: "Section Break" },
 			{ fieldtype: "HTML", fieldname: "faltan", hidden: !filas.length },
 			{ fieldtype: "HTML", fieldname: "numeros" },
-			{ fieldtype: "Int", fieldname: "ultimo", reqd: 1, default: r.minimo, label: __("Último número usado"),
+			{ fieldtype: "Section Break" },
+			{ fieldtype: "Int", fieldname: "ultimo", reqd: 1, default: r.minimo, label: __("Último número usado"), onchange: siguiente,
 				description: __("¿Hay una factura con un número mayor que {0}?", [r.minimo]) },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Int", fieldname: "margen", default: r.margen, label: __("Margen de seguridad"), onchange: siguiente },
+			{ fieldtype: "Section Break" },
+			{ fieldtype: "HTML", fieldname: "siguiente" },
+			{ fieldtype: "Data", fieldname: "constancia", hidden: r.constancia === null, default: r.constancia, label: __("Última constancia de renta usada"),
+				placeholder: `RENTA-${frm.doc.ejercicio}-00012` },
 		],
 		primary_action_label: __("Reanudar"),
-		async primary_action({ ultimo }) {
-			const saltados = ultimo - r.minimo;
-			if (saltados > 0 && !(await dte_confirmar_salto(r.minimo + 1, ultimo, saltados))) return;
-			await frappe.xcall(`${DTE_NUMERACION}.reanudar`, { nombre, ultimo, sin_nube: r.sin_nube ? 1 : 0 }, "POST", { freeze: true });
+		async primary_action({ ultimo, margen, hora_respaldo, hora_dano, constancia }) {
+			await frappe.xcall(`${DTE_NUMERACION}.reanudar`, {
+				nombre, ultimo, margen: margen || 0, sin_nube: r.sin_nube ? 1 : 0, perdido: { hora_respaldo, hora_dano, constancia },
+			}, "POST", { freeze: true });
 			cuadro.hide();
-			frappe.show_alert({ message: __("El siguiente DTE lleva el número {0}", [ultimo + 1]), indicator: "green" });
 			frm.reload_doc();
 		},
+		secondary_action_label: __("Subir DTE"),
+		secondary_action() {
+			const { hora_respaldo, hora_dano } = cuadro.get_values(true);
+			cuadro.hide();
+			erpnext_dte_sv.subir_dte(() => dte_reanudar_numeracion(frm, { hora_respaldo, hora_dano }));
+		},
 	});
-	cuadro.fields_dict.faltan.$wrapper.html(`<h5>${__("DTE emitidos después del respaldo")}</h5>
+	cuadro.fields_dict.faltan.$wrapper.html(`<h5>${__("DTE por recuperar de la nube")}</h5>
 		<div class="table-responsive" style="max-height: 50vh"><table class="table table-bordered">
 		<tr>${titulos.map((t) => `<th>${t}</th>`).join("")}</tr>${filas.join("")}</table></div>`);
 	cuadro.fields_dict.numeros.$wrapper.html(`<table class="table table-bordered">
 		<tr><th>${__("Último número en ERPNext")}</th><td>${r.en_erpnext}</td></tr>
 		<tr><th>${__("Último número en la nube")}</th><td>${r.sin_nube ? e(r.sin_nube) : r.en_la_nube || __("Ninguno")}</td></tr></table>`);
+	siguiente();
 	cuadro.show();
-}
-
-function dte_confirmar_salto(desde, hasta, saltados) {
-	const texto = __("Se saltan {0} números, del {1} al {2}. El siguiente DTE lleva el {3}.", [saltados, desde, hasta, hasta + 1]);
-	return new Promise((listo) => frappe.confirm(texto, () => listo(true), () => listo(false)));
 }

@@ -95,13 +95,14 @@ function dte_proponer(frm, sobrescribir = []) {
 }
 
 // «La empresa asume la renta» se toma del proveedor al elegirlo; después manda la persona. La renta se calcula al guardar.
-function dte_renta(frm, { calcula, asume }) {
+function dte_renta(frm, { calcula, asume, constancia_entregada }) {
 	dte_marcar(frm, "__dte_calcula_renta", calcula);
+	dte_marcar(frm, "__dte_constancia_entregada", constancia_entregada);
 	if (calcula && frm.doc.supplier && frm.doc.dte_asume_de !== frm.doc.supplier && !frm.doc.is_return) {
 		frm.doc.dte_asume_de = frm.doc.supplier;
 		frm.doc.dte_asume_renta = asume;
 	}
-	frm.refresh_field("dte_asume_renta");
+	["dte_asume_renta", "dte_constancia_entregada"].forEach((c) => frm.refresh_field(c));
 }
 
 // La venta liquidada solo se ofrece si el cliente tiene un almacén en consignación. Devuelve true si cambió la operación, que

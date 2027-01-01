@@ -1,7 +1,6 @@
 """Archivos del DTE (NCT 12, RNF-040 a RNF-046) y de la constancia de retención de renta (Código Tributario, art. 147): guardarlos
 con su hash y entregarlos solo si no cambiaron. Nadie los borra ni los cambia."""
 
-import base64
 import hashlib
 import json
 from contextlib import contextmanager
@@ -12,7 +11,7 @@ from frappe import _dict
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import constancia_renta, descarga, recibidos
+from erpnext_dte_sv.reglas import constancia_renta, descarga, firma, recibidos
 
 DT = "DTE"
 CONSTANCIA = "Constancia de retencion de renta"
@@ -37,9 +36,7 @@ def del_conector():
 
 
 def contenido_firmado(jws):
-	"""El JSON que va dentro del documento firmado (la parte central del JWS)."""
-	parte = jws.split(".")[1]
-	return base64.urlsafe_b64decode(parte + "=" * (-len(parte) % 4))
+	return firma.contenido(jws)
 
 
 def doctype_de(nombre):
@@ -96,8 +93,9 @@ def _encolar_copias(nombre, doctype, opciones):
 		)
 
 
-def guardar(nombre, archivo, contenido):
-	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. Devuelve el hash."""
+def guardar(nombre, archivo, contenido, *, original=None):
+	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. original: cómo se llamaba el que subió la persona. Devuelve el
+	hash."""
 	h = sha256(contenido)
 	doctype, opciones = doctype_de(nombre), _opciones_de_copia(empresa_de(nombre))
 	en_la_nube = reglas.AL_SELLAR if doctype == DT else reglas.PENDIENTE
@@ -118,6 +116,7 @@ def guardar(nombre, archivo, contenido):
 			"archivos",
 			{
 				"nombre": archivo,
+				"nombre_original": recibidos.nombre_original(original),
 				"archivo": f.file_url,
 				"sha256": h,
 				"copia": en_la_nube if opciones.copia_nube else reglas.SIN_COPIA,
@@ -193,10 +192,10 @@ def renombrar_anterior(nombre, archivo, sufijo):
 	_poner_descargables(nombre)
 
 
-def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo):
+def guardar_conservando_el_anterior(nombre, archivo, contenido, sufijo, *, original=None):
 	"""Guarda el archivo; si ya había uno con ese nombre, el anterior se conserva con el sufijo. Devuelve el hash."""
 	renombrar_anterior(nombre, archivo, sufijo)
-	return guardar(nombre, archivo, contenido)
+	return guardar(nombre, archivo, contenido, original=original)
 
 
 def _en_la_bitacora(nombre):

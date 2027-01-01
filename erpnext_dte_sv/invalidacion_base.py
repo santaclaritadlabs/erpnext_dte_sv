@@ -94,7 +94,10 @@ def leer_dte(nombre):
 def es_correccion(ev, a):
 	"""Si la invalidación es la de «Corregir NRE»: el reemplazo sale del mismo documento, que no se cancela. a: el DTE que se
 	invalida."""
-	return (ev.reemplazo_tipo, ev.factura_reemplazo) == (a.documento_tipo, a.documento)
+	return bool(ev.factura_reemplazo) and (ev.reemplazo_tipo, ev.factura_reemplazo) == (
+		a.documento_tipo,
+		a.documento,
+	)
 
 
 def se_descarta(ev, a):

@@ -1,13 +1,15 @@
 """ESP-022: lo que se registra otra vez después de perder datos se une al DTE que el MH ya selló, sin emitir otro."""
 
+import json
+
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 
-from erpnext_dte_sv import emision, recuperacion
+from erpnext_dte_sv import emision, pendientes, recuperacion, registro
 from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, RETORNO
 from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.utils import EMPRESA, SI, PruebaCreditoFiscal, datos_mh
+from erpnext_dte_sv.tests.utils import EMPRESA, SI, PruebaCreditoFiscal, administrador_dte, como, datos_mh
 
 
 class TestUnirAUnDTERecuperado(PruebaCreditoFiscal):
@@ -125,3 +127,61 @@ class TestUnirAUnDTERecuperado(PruebaCreditoFiscal):
 				nueva = self.validar(self.copia_recuperada(nota, codigo))
 				self.assertEqual((nueva.dte, nueva.dte_estado), (codigo, "Procesado"))
 				self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 0)
+
+	def asuntos(self):
+		return [(a.nombre, a.accion) for a in pendientes.asuntos(EMPRESA) if "falta" in a.problema]
+
+	def test_registrar_venta_y_despues_su_devolucion(self):
+		si = self.sellada()
+		with mh():
+			nota = self.validar(make_sales_return(si.name))
+			emision.emitir(nota.dte)
+		(de_la_nota,) = self.perder(nota, dias=3)
+		(de_la_venta,) = self.perder(si, dias=5)
+		# La devolución espera a su factura: con ella falta, no se ofrece ni se puede registrar.
+		self.assertEqual(self.asuntos(), [(de_la_venta, "Registrar venta")])
+		self.assertError("Registra primero esa factura", recuperacion.registrar, de_la_nota)
+
+		nueva = recuperacion.registrar(de_la_venta)
+		self.assertEqual(
+			(nueva.doctype, nueva.customer, nueva.set_posting_time, nueva.dte_recuperado),
+			(SI, si.customer, 1, de_la_venta),
+		)
+		self.assertEqual(nueva.posting_date, frappe.db.get_value(DT, de_la_venta, "fecha_emision"))
+		nueva = self.copia_recuperada(si, de_la_venta, dias=5).insert()
+		self.assertEqual(self.asuntos(), [(nueva.name, "Abrir factura")])
+		nueva.submit()
+		frappe.db.commit()
+
+		self.assertEqual(self.asuntos(), [(de_la_nota, "Registrar devolución")])
+		devolucion = recuperacion.registrar(de_la_nota)
+		self.assertEqual((devolucion.return_against, devolucion.items[0].qty), (nueva.name, -si.items[0].qty))
+		self.assertEqual(self.validar(devolucion).dte, de_la_nota)
+		self.assertEqual(self.asuntos(), [])
+
+		self.assertError("ya está unido a", recuperacion.registrar, de_la_venta)
+
+	def test_una_devolucion_cuyo_dte_original_tampoco_esta(self):
+		si = self.sellada()
+		with mh():
+			nota = self.validar(make_sales_return(si.name))
+			emision.emitir(nota.dte)
+		(codigo,) = self.perder(nota)
+		documento = frappe.db.get_value(DT, codigo, "documento_validado")
+		frappe.db.set_value(DT, codigo, "documento_validado", documento.replace(si.dte, "OTRO"))
+		self.assertEqual(self.asuntos(), [(codigo, "Abrir DTE")])
+
+	def test_el_cliente_sin_documento_se_busca_por_su_nombre(self):
+		si = self.sellada(fiscal=False)
+		(codigo,) = self.perder(si)
+		documento = json.loads(frappe.db.get_value(DT, codigo, "documento_validado"))
+		documento["receptor"] |= {"tipoDocumento": None, "numDocumento": None}
+		registro.escribir(codigo, documento_validado=json.dumps(documento))
+		self.assertEqual(recuperacion.registrar(codigo).customer, si.customer)
+		registro.escribir(codigo, receptor="Nadie con ese nombre")
+		self.assertIsNone(recuperacion.registrar(codigo).customer)
+
+	def test_solo_registra_quien_puede_crear_el_documento(self):
+		(codigo,) = self.perder(self.sellada(fiscal=False))
+		with como(administrador_dte()):
+			self.assertRaises(frappe.PermissionError, recuperacion.registrar, codigo)
