@@ -13,6 +13,8 @@ CONOCIDO = {
 	"cuenta_de_iva": "IVA - E",
 	"plantilla_sin_iva": "Exento - E",
 	"original": "FC-1",
+	"mueve_existencias": 1,
+	"retencion": None,
 }
 JSON = {
 	"cuerpoDocumento": [
@@ -135,11 +137,11 @@ def test_el_proveedor():
 
 def test_el_pago_de_una_compra():
 	factura = {
-		"doctype": "D",
+		"doctype": "Purchase Invoice",
 		"name": "N",
 		"company": "E",
-		"supplier": "P",
-		"credit_to": "C",
+		"persona": "P",
+		"cuenta": "C",
 		"outstanding_amount": 5,
 	}
 	assert reglas.pago(factura) == {
@@ -156,11 +158,88 @@ def test_el_pago_de_una_compra():
 		"target_exchange_rate": 1,
 		"reference_no": FALTA,
 		"reference_date": Igual("posting_date"),
-		"references.reference_doctype": "D",
+		"references.reference_doctype": "Purchase Invoice",
 		"references.reference_name": "N",
 		"references.outstanding_amount": 5,
 		"references.allocated_amount": Igual("paid_amount"),
 	}
+
+
+def test_hacia_donde_va_el_dinero():
+	"""Una venta se cobra y su devolución se paga; al revés en una compra. Lo que se aplica va en negativo en las devoluciones."""
+	factura = {"name": "N", "company": "E", "persona": "P", "cuenta": "C"}
+	for doctype, saldo, tipo, cuenta, signo in (
+		("Sales Invoice", 5, "Receive", "paid_from", ""),
+		("Sales Invoice", -5, "Pay", "paid_to", "-"),
+		("Purchase Invoice", -5, "Receive", "paid_from", "-"),
+	):
+		pago = reglas.pago(factura | {"doctype": doctype, "outstanding_amount": saldo})
+		assert (pago["payment_type"], pago[cuenta]) == (tipo, "C")
+		assert pago["references.allocated_amount"] == Igual("paid_amount", signo)
+		assert pago["party_type"] == ("Customer" if doctype == "Sales Invoice" else "Supplier")
+
+
+PROPIO = {"name": "COD", "fecha_emision": "2026-12-30"}
+DEL_PROPIO = {
+	"supplier": "P",
+	"company": "E",
+	"set_posting_time": 1,
+	"posting_date": "2026-12-30",
+	"posting_time": "10:00:00",
+	"dte_recuperado": "COD",
+	"update_stock": 1,
+}
+
+
+def test_la_compra_a_un_sujeto_excluido_y_su_devolucion():
+	linea = {"codigo": "A-1", "descripcion": "Uno", "cantidad": Decimal(2), "compra": 10}
+	json_ = {
+		"identificacion": {"horEmi": "10:00:00"},
+		"cuerpoDocumento": [linea, linea | {"codigo": None}],
+		"resumen": {"descu": 3},
+	}
+	esperado = {"items.description": "Uno", "items.qty": 2, "items.rate": 5}
+	assert reglas.compra_propia(json_, PROPIO | {"tipo_dte": "14"}, CONOCIDO) == [
+		{
+			**DEL_PROPIO,
+			"apply_discount_on": "Net Total",
+			"discount_amount": 3,
+			**esperado,
+			"items.item_code": "A-1",
+		},
+		{**esperado, "items.item_code": FALTA},
+	]
+	sin_nada = CONOCIDO | {"original": None, "proveedor": None}
+	primera = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "18"}, sin_nada)[0]
+	assert (primera["is_return"], primera["return_against"], primera["supplier"]) == (1, FALTA, FALTA)
+	assert (primera["items.qty"], primera["discount_amount"]) == (-2, -3)
+
+
+def test_la_compra_de_la_que_solo_quedo_el_comprobante_de_retencion():
+	linea = {"numeroDocumento": "15", "fechaEmision": "2026-12-29", "tipoDte": "03", "montoSujetoGrav": 100}
+	json_ = {"identificacion": {"horEmi": "10:00:00"}, "cuerpoDocumento": [linea], "resumen": {}}
+	(fila,) = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "07"}, CONOCIDO)
+	assert fila == {
+		**DEL_PROPIO,
+		"bill_no": "15",
+		"bill_date": "2026-12-29",
+		"dte_documento_proveedor": "Comprobante de crédito fiscal",
+		"items.item_code": FALTA,
+		"items.description": FALTA,
+		"items.qty": 1,
+		"items.rate": 100,
+		"taxes.category": "Total",
+		"taxes.add_deduct_tax": "Add",
+		"taxes.charge_type": "On Net Total",
+		"taxes.account_head": "IVA - E",
+		"taxes.rate": 13,
+		"taxes.description": "IVA",
+	}
+
+
+def test_la_compra_con_su_comprobante_de_retencion():
+	assert "dte_recuperado" not in reglas.compra(JSON, RECIBIDO, CONOCIDO)[0]
+	assert reglas.compra(JSON, RECIBIDO, CONOCIDO | {"retencion": "CRE"})[0]["dte_recuperado"] == "CRE"
 
 
 def test_las_columnas_salen_aunque_no_haya_filas():

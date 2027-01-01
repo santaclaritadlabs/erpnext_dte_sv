@@ -32,6 +32,10 @@ def test_los_textos():
 	assert carga.SIN_REVISION == (
 		"DTE-CARGA-08: La carga tiene errores o cambió después de la última revisión. Pulsa «Revisar» otra vez."
 	)
+	assert carga.CHOQUE == (
+		"DTE-CARGA-12: Otra persona guardaba lo mismo en ese momento, por ejemplo una venta nueva. Pulsa «Revisar» otra vez, mejor fuera "
+		"del horario de venta."
+	)
 	assert carga.EN_CURSO == "DTE-CARGA-09: Esta carga ya se está revisando o validando."
 	assert carga.msg_sin_referencia("P-1") == (
 		"Sin referencia, y P-1 es igual: del mismo día y por el mismo monto. Comprueba que sean dos pagos."

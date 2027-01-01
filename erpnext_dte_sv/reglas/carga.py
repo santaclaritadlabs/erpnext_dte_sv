@@ -40,6 +40,10 @@ CON_RENTA = (
 SIN_REVISION = (
 	"DTE-CARGA-08: La carga tiene errores o cambió después de la última revisión. Pulsa «Revisar» otra vez."
 )
+CHOQUE = (
+	"DTE-CARGA-12: Otra persona guardaba lo mismo en ese momento, por ejemplo una venta nueva. Pulsa «Revisar» otra vez, mejor fuera del "
+	"horario de venta."
+)
 EN_CURSO = "DTE-CARGA-09: Esta carga ya se está revisando o validando."
 
 

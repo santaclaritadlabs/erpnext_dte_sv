@@ -12,7 +12,6 @@ from openpyxl import load_workbook
 from erpnext_dte_sv import carga, carga_excel, emision, notas, registro
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.test_carga import excel
 from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
 	COMPRA,
@@ -23,6 +22,7 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaNoInscritos,
 	PruebaRetencion,
 )
+from erpnext_dte_sv.tests.utils_carga import excel
 
 CENTRO = "_Test Cost Center - _TC"
 # Lo que la empresa de prueba no tiene configurado y una empresa real sí.
@@ -158,7 +158,10 @@ class TestVentas(ConCargas, PruebaCreditoFiscal):
 
 	def test_la_nota_de_credito_la_de_debito_y_el_retorno(self):
 		self.habilitar("05", "06", "18")
-		antes = {"set_posting_time": 1, "posting_time": "08:00:00"}  # la devolución no cae en el mismo segundo
+		antes = {
+			"set_posting_time": 1,
+			"posting_time": "08:00:00",
+		}  # la devolución no cae en el mismo segundo
 		credito = self.sellada(self.borrador().update(antes))
 		debito = notas.nota_de_debito(credito.name)
 		debito.items[0].update({"qty": 1, "rate": 5})
@@ -187,6 +190,39 @@ class TestVentas(ConCargas, PruebaCreditoFiscal):
 		carga.revisar(nombre)
 		(d,) = carga.estado(nombre)["documentos"]
 		self.assertIn("DTE-NUM-03", d["resultado"])
+
+	def _con_choques(self, cuantos):
+		"""Como si alguien guardara lo mismo mientras se valida, esa cantidad de veces."""
+		choques, original = [frappe.QueryDeadlockError] * cuantos, carga._validar_uno
+
+		def validar(d):
+			if choques:
+				raise choques.pop()
+			return original(d)
+
+		return patch.object(carga, "_validar_uno", validar)
+
+	def test_otra_persona_guarda_a_la_vez(self):
+		self.perder(self.sellada(self.borrador()))
+		nombre = carga.crear("v.xlsx", excel(reglas.VENTAS, *self.completar(reglas.VENTAS)))
+		for choques, hacer, resultado in (
+			(2, carga.revisar, reglas.CHOQUE),
+			(1, carga.revisar, "Lista"),
+			(2, carga.validar_carga, reglas.CHOQUE),
+			(0, carga.revisar, "Lista"),
+			(1, carga.validar_carga, "Validado"),
+		):
+			with self.subTest(choques=choques, hacer=hacer.__name__), self._con_choques(choques):
+				hacer(nombre)
+				(d,) = carga.estado(nombre)["documentos"]
+				self.assertEqual(d["resultado"], resultado)
+
+	def test_lo_que_suman_sus_dte(self):
+		for _ in range(2):
+			self.perder(self.sellada(self.borrador()))
+		nombre = carga.crear("v.xlsx", excel(reglas.VENTAS, *self.completar(reglas.VENTAS)))
+		por_validar = carga.estado(nombre)["por_validar"]
+		self.assertEqual(por_validar["dte"], {"cuantos": 2, "total": por_validar["total"]})
 
 	def test_el_cliente_que_falta(self):
 		si = self.sellada(self.borrador())
