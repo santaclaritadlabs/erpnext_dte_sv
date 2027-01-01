@@ -181,6 +181,7 @@ def test_hacia_donde_va_el_dinero():
 	):
 		pago = reglas.pago(factura | {"doctype": doctype, "outstanding_amount": saldo})
 		assert (pago["payment_type"], pago[cuenta]) == (tipo, "C")
+		assert pago["paid_to" if cuenta == "paid_from" else "paid_from"] is FALTA
 		assert pago["references.allocated_amount"] == Igual("paid_amount", signo)
 		assert pago["party_type"] == ("Customer" if doctype == "Sales Invoice" else "Supplier")
 
