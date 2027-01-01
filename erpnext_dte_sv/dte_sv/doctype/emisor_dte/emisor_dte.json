@@ -91,7 +91,8 @@
   "columna_firma",
   "firma_imagen",
   "seccion_archivo",
-  "copia_externa",
+  "copia_nube",
+  "copia_correo",
   "aviso_sin_copia",
   "acepto_riesgo_copia",
   "riesgo_copia_aceptado",
@@ -108,6 +109,16 @@
   "ultimo_error",
   "bitacora_externa",
   "archivo_probado",
+  "seccion_correo_respaldo",
+  "correo_respaldo",
+  "error_correo_respaldo",
+  "columna_correo_respaldo",
+  "respaldar_contingencia",
+  "aviso_contingencia",
+  "respaldar_constancias",
+  "respaldar_pdf",
+  "fallos_correo_respaldo",
+  "correo_probado",
   "seccion_resumen",
   "resumen_diario",
   "destinatarios_resumen",
@@ -777,24 +788,30 @@
    "permlevel": 1
   },
   {
-   "fieldname": "copia_externa",
-   "fieldtype": "Select",
-   "label": "Copia externa de los DTE",
-   "options": "\nAlmacenamiento compatible con S3\nSin copia externa",
-   "description": "Dónde se copia cada archivo de los DTE, además de este servidor. La empresa decide si contrata un almacenamiento.",
+   "fieldname": "copia_nube",
+   "fieldtype": "Check",
+   "label": "Copiar los DTE en la nube (almacenamiento compatible con S3)",
+   "default": "0",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "copia_correo",
+   "fieldtype": "Check",
+   "label": "Copiar los DTE en un correo de respaldo",
+   "default": "0",
    "permlevel": 1
   },
   {
    "fieldname": "aviso_sin_copia",
    "fieldtype": "HTML",
-   "depends_on": "eval:doc.copia_externa!='Almacenamiento compatible con S3'",
+   "depends_on": "eval:!doc.copia_nube && !doc.copia_correo",
    "permlevel": 1
   },
   {
    "fieldname": "acepto_riesgo_copia",
    "fieldtype": "Check",
    "label": "Acepto este riesgo",
-   "depends_on": "eval:doc.copia_externa=='Sin copia externa'",
+   "depends_on": "eval:!doc.copia_nube && !doc.copia_correo",
    "description": "Márquela solo si quien decide en la empresa aceptó por escrito conservar los DTE sin copia externa.",
    "permlevel": 1
   },
@@ -802,7 +819,7 @@
    "fieldname": "riesgo_copia_aceptado",
    "fieldtype": "Data",
    "label": "Aceptación del riesgo (copia externa)",
-   "depends_on": "riesgo_copia_aceptado",
+   "depends_on": "eval:doc.riesgo_copia_aceptado && !doc.copia_nube && !doc.copia_correo",
    "read_only": 1,
    "permlevel": 1
   },
@@ -810,7 +827,7 @@
    "fieldname": "s3_endpoint",
    "fieldtype": "Data",
    "label": "Dirección del servicio (endpoint)",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "description": "Por ejemplo https://<cuenta>.r2.cloudflarestorage.com o https://s3.us-east-1.amazonaws.com.",
    "permlevel": 1
   },
@@ -818,28 +835,28 @@
    "fieldname": "s3_region",
    "fieldtype": "Data",
    "label": "Región",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "permlevel": 1
   },
   {
    "fieldname": "s3_bucket",
    "fieldtype": "Data",
    "label": "Nombre del contenedor (bucket)",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "permlevel": 1
   },
   {
    "fieldname": "s3_id",
    "fieldtype": "Data",
    "label": "Identificador de la credencial",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "permlevel": 1
   },
   {
    "fieldname": "s3_secreto",
    "fieldtype": "Password",
    "label": "Secreto de la credencial",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "description": "Se guarda cifrado; nadie lo puede leer después.",
    "permlevel": 1
   },
@@ -852,7 +869,7 @@
    "fieldname": "bloqueo_10_anos",
    "fieldtype": "Small Text",
    "label": "Bloqueo de 10 años",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "read_only": 1,
    "permlevel": 1
   },
@@ -860,7 +877,7 @@
    "fieldname": "copias_pendientes",
    "fieldtype": "Int",
    "label": "Copias pendientes",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "read_only": 1,
    "permlevel": 1
   },
@@ -868,7 +885,7 @@
    "fieldname": "copias_error",
    "fieldtype": "Int",
    "label": "Copias en error",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "read_only": 1,
    "permlevel": 1
   },
@@ -876,15 +893,15 @@
    "fieldname": "ultima_copia",
    "fieldtype": "Datetime",
    "label": "Última copia exitosa",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3'",
+   "depends_on": "eval:doc.copia_nube",
    "read_only": 1,
    "permlevel": 1
   },
   {
    "fieldname": "ultimo_error",
    "fieldtype": "Small Text",
-   "label": "Último error",
-   "depends_on": "eval:doc.copia_externa=='Almacenamiento compatible con S3' && doc.ultimo_error",
+   "label": "Último error de la nube",
+   "depends_on": "eval:doc.copia_nube && doc.ultimo_error",
    "read_only": 1,
    "permlevel": 1
   },
@@ -901,6 +918,78 @@
    "fieldname": "archivo_probado",
    "fieldtype": "Data",
    "label": "Prueba del archivo",
+   "hidden": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "seccion_correo_respaldo",
+   "fieldtype": "Section Break",
+   "label": "Correo de respaldo",
+   "depends_on": "eval:doc.copia_correo",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "correo_respaldo",
+   "fieldtype": "Data",
+   "options": "Email",
+   "label": "Dirección del buzón",
+   "mandatory_depends_on": "eval:doc.copia_correo",
+   "description": "Un buzón de la empresa solo para esto: quien lo abre ve datos de los clientes.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "error_correo_respaldo",
+   "fieldtype": "Small Text",
+   "label": "Último error del correo",
+   "depends_on": "error_correo_respaldo",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "columna_correo_respaldo",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "respaldar_contingencia",
+   "fieldtype": "Check",
+   "label": "Enviar los DTE en contingencia antes del sello",
+   "default": "1",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "aviso_contingencia",
+   "fieldtype": "HTML",
+   "depends_on": "eval:!doc.respaldar_contingencia",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "respaldar_constancias",
+   "fieldtype": "Check",
+   "label": "Enviar las constancias de retención de renta",
+   "default": "0",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "respaldar_pdf",
+   "fieldtype": "Check",
+   "label": "Adjuntar también el PDF",
+   "default": "0",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "fallos_correo_respaldo",
+   "fieldtype": "Int",
+   "label": "Fallos seguidos del correo de respaldo",
+   "hidden": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "correo_probado",
+   "fieldtype": "Data",
+   "label": "Dirección probada",
    "hidden": 1,
    "read_only": 1,
    "permlevel": 1
@@ -1111,7 +1200,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-31 18:30:00.000000",
+ "modified": "2027-01-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

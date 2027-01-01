@@ -720,12 +720,6 @@ def campo_antes_de_la_seccion(campos):
 	return pestana[secciones[-1] - 1][0] if secciones else pestana[-1][0]
 
 
-MSG_EMISOR_07 = (
-	"DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento "
-	"probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo»."
-)
-
-
 def error_destinatarios_del_resumen(activo, filas):
 	"""Con la casilla marcada hace falta al menos un destinatario con correo."""
 	if activo and not any(f.get("correo") for f in filas):

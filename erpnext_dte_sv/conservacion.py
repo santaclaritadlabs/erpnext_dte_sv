@@ -96,17 +96,40 @@ def subir(s3, bucket, clave, contenido, h):
 	return accion
 
 
+def marcar_los_que_se_copian(nombres):
+	"""Los archivos que esperaban el sello pasan a Pendiente si su DTE ya lo tiene o se emitió en contingencia."""
+	esperan = frappe.get_all(
+		"DTE Archivo",
+		filters={"parenttype": archivos.DT, "parent": ["in", nombres], "copia": reglas.AL_SELLAR},
+		pluck="parent",
+		distinct=True,
+	)
+	for dte in frappe.get_all(
+		archivos.DT, {"name": ["in", esperan or [""]], "estado": ["in", reglas.SE_COPIAN]}, pluck="name"
+	):
+		frappe.db.set_value(
+			"DTE Archivo",
+			{"parent": dte, "parenttype": archivos.DT, "copia": reglas.AL_SELLAR},
+			"copia",
+			reglas.PENDIENTE,
+			update_modified=False,
+		)
+		frappe.db.set_value(archivos.DT, dte, "copia_externa", reglas.PENDIENTE, update_modified=False)
+
+
 def copiar(nombre=None, empresa=None):
 	"""Copia los archivos Pendientes o en Error de un DTE (o de todos los DTE de la empresa), del más antiguo al
 	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión. Hace commit."""
 	if nombre:
 		empresa = archivos.empresa_de(nombre)
-	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
+	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
 		return
 	nit = datos.nit(empresa)
+	nombres = [nombre] if nombre else _nombres(empresa)
+	marcar_los_que_se_copian(nombres)
 	filtros = {
 		"parenttype": ["in", archivos.CON_ARCHIVOS],
-		"parent": ["in", [nombre] if nombre else _nombres(empresa)],
+		"parent": ["in", nombres],
 		"copia": ["in", [reglas.PENDIENTE, reglas.ERROR]],
 	}
 	filas = frappe.get_all(
@@ -174,6 +197,8 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 		if resultado == reglas.COPIADO and f.nombre == f"{f.parent}.jws":
 			_copiar_numero(s3, bucket, nit, f.parent)
+		if resultado == reglas.COPIADO and f.nombre == f"{f.parent}.json":
+			_marcar_invalidado(s3, bucket, nit, f.parent, clave)
 	except Exception as e:
 		frappe.db.rollback()
 		return reglas.ERROR, clave, (codigo_error(e), str(e)[:300])
@@ -215,6 +240,14 @@ def _copiar_numero(s3, bucket, nit, nombre):
 		b"",
 		archivos.sha256(b""),
 	)
+
+
+def _marcar_invalidado(s3, bucket, nit, nombre, clave):
+	"""Con el evento de invalidación sellado, deja en la copia una marca con el código del DTE que invalidó."""
+	evento = frappe.db.get_value(archivos.DT, nombre, ["dte_invalidado", "ambiente"], as_dict=True)
+	if evento and evento.dte_invalidado:
+		marca = reglas.ruta_invalidado(nit, AMBIENTES[evento.ambiente], evento.dte_invalidado)
+		subir(s3, bucket, marca, clave.encode(), archivos.sha256(clave.encode()))
 
 
 def numeros_copiados(s3, bucket, carpeta, despues_de):
@@ -366,7 +399,7 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 def comparar_bitacora(empresa, completa=False):
 	"""Compara con su copia externa los días copiados que todavía no se compararon (o todos, si es completa).
 	Devuelve las claves distintas."""
-	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
+	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
 		return []
 	estado = _bitacora_externa(empresa)
 	nit = datos.nit(empresa)
@@ -411,8 +444,8 @@ def _avisar_arch_02(empresa, nombre, archivo):
 def copiar_pendientes_ahora(empresa):
 	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
-	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
-		frappe.throw("La empresa no tiene copia externa.")
+	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
+		frappe.throw("La empresa no tiene copia en la nube.")
 	from frappe.utils.background_jobs import is_job_enqueued
 
 	if is_job_enqueued(f"dte-copia-{empresa}"):
@@ -424,7 +457,7 @@ def copiar_pendientes_ahora(empresa):
 def reintentar_copias():
 	"""Cada hora: reintenta lo pendiente o en error; a las 24 horas en error, DTE-ARCH-01. Hace commit."""
 	limite = now_datetime() - reglas.AVISO_ARCH_01
-	for empresa in frappe.get_all(EMISOR, filters={"copia_externa": reglas.S3}, pluck="name"):
+	for empresa in frappe.get_all(EMISOR, filters={"copia_nube": 1}, pluck="name"):
 		copiar(empresa=empresa)
 		viejos = frappe.db.count(
 			"DTE Archivo",
@@ -443,24 +476,25 @@ def reintentar_copias():
 
 
 def cambio_de_opcion(empresa, antes, despues, almacenamiento_cambiado):
-	"""Sin → S3 y cambio de almacenamiento: todo a Pendiente. S3 → Sin: todo a «Sin copia externa»."""
+	"""antes y despues: si la empresa copia en la nube. Al empezar, o al cambiar de almacenamiento, se copia todo lo que se copia; al
+	dejarla, todo queda «Sin copia externa»."""
+	if not (antes or despues) or (antes and despues and not almacenamiento_cambiado):
+		return 0
 	nombres = _nombres(empresa)
 	if nombres == [""]:
 		return 0
-	if despues == reglas.S3 and (antes != reglas.S3 or almacenamiento_cambiado):
-		nuevo = reglas.PENDIENTE
-	elif despues != reglas.S3 and antes == reglas.S3:
-		nuevo = reglas.SIN_COPIA
-	else:
-		return 0
-	frappe.db.sql(
-		"update `tabDTE Archivo` set copia = %s, copia_error = null, intentos_desde = null "
-		"where parenttype in %s and parent in %s",
-		(nuevo, archivos.CON_ARCHIVOS, nombres),
-	)
 	for dt in archivos.CON_ARCHIVOS:
+		nuevo = reglas.SIN_COPIA
+		if despues:
+			nuevo = reglas.AL_SELLAR if dt == archivos.DT else reglas.PENDIENTE
+		frappe.db.sql(
+			"update `tabDTE Archivo` set copia = if(nombre like %s, %s, %s), copia_error = null, intentos_desde = null "
+			"where parenttype = %s and parent in %s",
+			(f"%-{reglas.SUFIJO_RECHAZADO}-%", reglas.SIN_COPIA, nuevo, dt, nombres),
+		)
 		frappe.db.sql(f"update `tab{dt}` set copia_externa = %s where name in %s", (nuevo, nombres))
-	if nuevo == reglas.PENDIENTE:
+	if despues:
+		marcar_los_que_se_copian(nombres)
 		frappe.db.after_commit.add(lambda: archivos.encolar_copia(empresa=empresa))
 	return len(nombres)
 
@@ -579,7 +613,7 @@ def _muestra_copiada(tamano=20):
 			limit=1,
 		)[0]
 		empresa = archivos.empresa_de(f.parent)
-		if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3:
+		if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
 			continue
 		try:
 			s3, bucket = cliente(empresa)

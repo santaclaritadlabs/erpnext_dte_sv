@@ -4,10 +4,17 @@ import datetime
 import re
 
 from erpnext_dte_sv.reglas.constancia_renta import es_constancia
+from erpnext_dte_sv.reglas.documento import CORREO
+from erpnext_dte_sv.reglas.estados import CONTINGENCIA, INVALIDADO, PROCESADO
 
 SIN_COPIA = "Sin copia externa"
-S3 = "Almacenamiento compatible con S3"
-PENDIENTE, COPIADO, ERROR = "Pendiente", "Copiado", "Error"
+# Cómo va un archivo hacia la nube. «Al recibir el sello»: todavía no se copia.
+AL_SELLAR, PENDIENTE, COPIADO, ERROR = "Al recibir el sello", "Pendiente", "Copiado", "Error"
+# Y hacia el correo de respaldo, que usa también PENDIENTE y ERROR.
+EN_COLA, ENVIADO = "En la cola", "Enviado"
+SE_COPIAN = (PROCESADO, INVALIDADO, CONTINGENCIA)  # los DTE que salen del servidor
+SUFIJO_RECHAZADO = "rechazado"  # sufijo del firmado que el MH rechazó y que otro reemplazó: no se copia
+FALLOS_PARA_AVISAR = 3
 AVISO_SIN_COPIA = (
 	"Sin archivo externo: los DTE y la bitácora solo están en este servidor y en sus copias de respaldo. "
 	"Si el servidor se pierde, o alguien con acceso a la base de datos los altera, solo queda lo que tengan esas copias. "
@@ -74,6 +81,87 @@ def firmado_vigente(codigo, claves):
 		if clave.endswith(".jws") and f"{codigo}-rechazado-" not in clave
 	]
 	return [clave for _, clave in sorted(firmados, reverse=True)]
+
+
+def ruta_invalidado(nit, ambiente, codigo):
+	"""La marca de un DTE invalidado: su contenido es la ruta del evento. El MH no dice, al consultar un DTE, si se invalidó."""
+	return f"{nit}/{ambiente}/invalidados/{codigo}"
+
+
+def va_por_correo(nombre, archivo, opciones):
+	"""Si ese archivo, al guardarse, sale hacia el correo de respaldo. opciones: las casillas del Emisor DTE. nombre: el de un DTE,
+	un evento o una constancia."""
+	if not opciones.get("copia_correo"):
+		return False
+	if es_constancia(nombre):
+		return bool(opciones.get("respaldar_constancias"))
+	return archivo == f"{nombre}.json" or (
+		archivo == f"{nombre}-sin-sello.json" and bool(opciones.get("respaldar_contingencia"))
+	)
+
+
+def asunto_del_respaldo(documento, *, con_sello):
+	"""documento: «DTE-01-M001P001-000000000000101» o, sin número de control, qué es y su código."""
+	return f"Respaldo{'' if con_sello else ' SIN SELLO'}: {documento}"
+
+
+AVISO_CONTINGENCIA_SIN_CORREO = (
+	"Riesgo: las ventas en contingencia quedan sin copia por correo hasta que el MH las selle. Si la contingencia dura 5 horas, "
+	"son las ventas de esas 5 horas."
+)
+# Qué le pasó al correo y qué revisar, según lo que respondió el servidor de correo.
+ERRORES_DE_CORREO = (
+	(
+		r"authentication|username and password|\b53[045]\b",
+		"El servidor de correo no aceptó la contraseña. Escriba la contraseña vigente en la cuenta de correo de ERPNext.",
+	),
+	(
+		r"quota|mailbox full|over ?limit|\b[45]52\b",
+		"El buzón está lleno, o la cuenta llegó a su límite de mensajes del día. Libere espacio o use otra cuenta.",
+	),
+	(
+		r"recipient|user unknown|no such user|\b55[0134]\b",
+		"El buzón no recibió el mensaje. Revise que la dirección del correo de respaldo esté bien escrita y exista.",
+	),
+	(
+		r"time[d ]*out|refused|unreachable|resolution|name or service|disconnected|gaierror",
+		"El servidor de correo no respondió. Revise la conexión a internet del servidor.",
+	),
+)
+
+
+def explicar_error_de_correo(error):
+	return next(
+		(texto for patron, texto in ERRORES_DE_CORREO if re.search(patron, error, re.IGNORECASE)),
+		"El correo no salió. Revise la cuenta de correo de ERPNext y pulse «Probar correo».",
+	)
+
+
+def error_correo_de_respaldo(activo, correo):
+	if activo and not CORREO.match(correo or ""):
+		return "Escribe la dirección del buzón de respaldo."
+	return None
+
+
+MSG_EMISOR_07 = (
+	"DTE-EMISOR-07: Antes de pasar a Producción elige dónde se copian los DTE, en la nube o en un correo de respaldo, y prueba cada "
+	"copia con su botón: «Probar archivo» o «Probar correo». Sin ninguna copia, marca «Acepto este riesgo»."
+)
+
+
+def error_sin_probar(elegidas, probadas, *, acepta_el_riesgo):
+	"""elegidas y probadas: (nube, correo)."""
+	if not any(elegidas):
+		return None if acepta_el_riesgo else MSG_EMISOR_07
+	return MSG_EMISOR_07 if any(e and not p for e, p in zip(elegidas, probadas, strict=True)) else None
+
+
+def msg_arch_04(cantidad, empresa, explicacion):
+	"""explicacion: qué pasó y qué revisar."""
+	return (
+		f"DTE-ARCH-04: {cantidad} documentos de {empresa} no tienen su copia en el correo de respaldo. {explicacion} "
+		"El conector vuelve a intentarlo cada hora."
+	)
 
 
 def ruta_bitacora(nit, dia, de_sitio=False):

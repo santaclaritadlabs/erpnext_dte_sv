@@ -259,11 +259,13 @@ scheduler_events = {
 			"erpnext_dte_sv.contingencia.revisar",
 			"erpnext_dte_sv.invalidacion_revision.revisar",
 			"erpnext_dte_sv.constancia_renta.revisar",
+			"erpnext_dte_sv.respaldo_correo.revisar",
 		],
 		"0 6 1 12 *": ["erpnext_dte_sv.asuetos.avisar_ano_siguiente"],
 	},
 	"hourly": [
 		"erpnext_dte_sv.conservacion.reintentar_copias",
+		"erpnext_dte_sv.respaldo_correo.reintentar",
 		"erpnext_dte_sv.descarga.limpiar",
 		"erpnext_dte_sv.resumen.enviar_resumenes",
 	],

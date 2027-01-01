@@ -4,8 +4,8 @@ import datetime
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, estados
 from erpnext_dte_sv.reglas import estado_del_conector as rec
+from erpnext_dte_sv.reglas import estados
 from erpnext_dte_sv.reglas.estado_del_conector import Fila
 
 T, F, D = datetime.datetime, datetime.date, datetime.timedelta
@@ -106,26 +106,34 @@ def test_bitacora():
 		assert rec.bitacora(*con_diferencias, AHORA) == fila("Con diferencias", "red", bien)
 
 
-def test_copia_externa():
-	assert rec.copia_externa(archivo.SIN_COPIA, 3, 3, None) == Fila(
-		"Copia externa", "Sin copia externa", "gray"
-	)
-	fila = lambda *resto: Fila("Copia externa", *resto)  # noqa: E731
+def test_copia_en_la_nube():
+	fila = lambda *resto: Fila("Copia en la nube", *resto)  # noqa: E731
+	assert rec.copia_en_la_nube(0, 3, 3, None) == fila("No se usa", "gray")
 	ultima = " · Última copia: 02/02/2027 08:30"
-	assert rec.copia_externa(archivo.S3, 0, 0, ANTES) == fila("Al día", "green", "Pendientes: 0" + ultima)
-	assert rec.copia_externa(archivo.S3, 2, 0, ANTES) == fila("Pendiente", "gray", "Pendientes: 2" + ultima)
-	assert rec.copia_externa(archivo.S3, 2, 1, ANTES) == fila(
+	assert rec.copia_en_la_nube(1, 0, 0, ANTES) == fila("Al día", "green", "Pendientes: 0" + ultima)
+	assert rec.copia_en_la_nube(1, 2, 0, ANTES) == fila("Pendiente", "gray", "Pendientes: 2" + ultima)
+	assert rec.copia_en_la_nube(1, 2, 1, ANTES) == fila(
 		"1 archivo con error", "red", "Pendientes: 2" + ultima
 	)
-	assert rec.copia_externa(archivo.S3, 2, 4, ANTES).situacion == "4 archivos con error"
+	assert rec.copia_en_la_nube(1, 2, 4, ANTES).situacion == "4 archivos con error"
+
+
+def test_correo_de_respaldo():
+	fila = lambda *resto: Fila("Correo de respaldo", *resto)  # noqa: E731
+	assert rec.correo_de_respaldo(0, None, 2, "e") == fila("No se usa", "gray")
+	assert rec.correo_de_respaldo(1, "b@x.com", 0, None) == fila("Al día", "green", "b@x.com")
+	assert rec.correo_de_respaldo(1, "b@x.com", 2, "El buzón está lleno") == fila(
+		"2 sin copia", "red", "El buzón está lleno"
+	)
+	assert rec.correo_de_respaldo(1, "b@x.com", 1, None) == fila("1 sin copia", "red", "")
 
 
 def test_prueba_del_respaldo():
 	hoy = AHORA.date()
 	fila = lambda *resto: Fila("Prueba del respaldo", *resto)  # noqa: E731
 
-	def ver(ultima=None, opcion=archivo.S3, *, hay_dte=True):
-		return rec.respaldo(opcion, ultima, hoy, hay_dte=hay_dte)
+	def ver(ultima=None, en_la_nube=1, *, hay_dte=True):
+		return rec.respaldo(en_la_nube, ultima, hoy, hay_dte=hay_dte)
 
 	def prueba(estado, fecha=hoy, diferencias=0):
 		return {
@@ -136,7 +144,7 @@ def test_prueba_del_respaldo():
 			"fecha": fecha,
 		}
 
-	assert ver(opcion=archivo.SIN_COPIA) == fila("Sin copia externa", "gray")
+	assert ver(en_la_nube=0) == fila("No se usa", "gray")
 	assert ver(hay_dte=False) == fila("Todavía no hay DTE", "gray")
 	assert ver() == fila("Nunca se ha hecho", "orange", "", "Probar respaldo")
 	resto = ("Enero de 2027 · 02/02/2027", "Probar respaldo", ("Descarga DTE", "P1"))

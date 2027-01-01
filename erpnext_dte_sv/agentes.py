@@ -152,8 +152,8 @@ def revisar_permiso(doc, method=None):
 
 
 @contextlib.contextmanager
-def reenviando_un_dte():
-	"""El único correo que sale de la sesión de un agente hacia afuera."""
+def enviando_un_dte():
+	"""Los únicos correos que salen de la sesión de un agente hacia afuera: el DTE a su receptor y su copia al buzón de respaldo."""
 	frappe.flags.dte_reenvio = True
 	try:
 		yield

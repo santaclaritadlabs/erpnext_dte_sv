@@ -4,7 +4,7 @@ vence lo decide reglas/pendientes.py. Lo usan Inicio, Por atender y su reporte."
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
-from erpnext_dte_sv import asuetos, contingencia, datos, liquidacion, relacionados
+from erpnext_dte_sv import asuetos, contingencia, datos, liquidacion, relacionados, respaldo_correo
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.invalidacion_base import EN_CURSO
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, PENDIENTE, RECHAZADO
@@ -32,6 +32,7 @@ def asuntos(empresa):
 				reglas.CORRELATIVO, {"empresa": empresa, "detenida": 1}, pluck="name", order_by="name"
 			)
 		),
+		_correo_de_respaldo(empresa),
 		*_contingencias(empresa, ambiente, ahora),
 		*_invalidaciones(empresa, ambiente),
 		*_entregas(empresa),
@@ -39,6 +40,15 @@ def asuntos(empresa):
 		*_recibidos_sin_sello(empresa, ambiente),
 	]
 	return reglas.ordenar([a for a in juntos if a], ahora)
+
+
+def _correo_de_respaldo(empresa):
+	em = frappe.db.get_value("Emisor DTE", empresa, ["copia_correo", "fallos_correo_respaldo"], as_dict=True)
+	if not em.copia_correo or not em.fallos_correo_respaldo:
+		return None
+	return reglas.del_correo_de_respaldo(
+		empresa, respaldo_correo.sin_copia(empresa), em.fallos_correo_respaldo
+	)
 
 
 def _validados(dtes):

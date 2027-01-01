@@ -91,10 +91,11 @@ frappe.ui.form.on("Emisor DTE", {
 		});
 		const onload = frm.doc.__onload || {};
 		if (frm.fields_dict.formato_mh && onload.formato_mh) frm.fields_dict.formato_mh.$wrapper.html(onload.formato_mh);
-		if (frm.fields_dict.aviso_sin_copia && onload.aviso_sin_copia) {
-			frm.fields_dict.aviso_sin_copia.$wrapper.html(
-				`<div class="alert alert-warning">${frappe.utils.escape_html(onload.aviso_sin_copia)}</div>`);
-		}
+		["aviso_sin_copia", "aviso_contingencia"].forEach((campo) => {
+			if (!frm.fields_dict[campo] || !onload[campo]) return;
+			frm.fields_dict[campo].$wrapper.html(
+				`<div class="alert alert-warning">${frappe.utils.escape_html(onload[campo])}</div>`);
+		});
 		const aviso = frm.doc.__onload && frm.doc.__onload.aviso_vencimiento;
 		if (aviso) frm.dashboard.set_headline_alert(frappe.utils.escape_html(aviso), "orange");
 		if (frm.is_new()) return;
@@ -347,13 +348,17 @@ function dte_parte_c(frm) {
 	frm.add_custom_button("Verificar bitácora", () =>
 		frappe.xcall("erpnext_dte_sv.verificacion.verificar_bitacora", { empresa: frm.doc.name }).then((texto) =>
 			frappe.show_alert({ message: texto, indicator: "blue" }, 8)), "Archivo y bitácora");
-	if (frm.doc.copia_externa === "Almacenamiento compatible con S3") {
+	const probar = (titulo, metodo, datos) => frappe.xcall(metodo, { empresa: frm.doc.name, ...datos })
+		.then((r) => frappe.msgprint({ title: titulo, message: frappe.utils.escape_html(r.texto), indicator: r.ok ? "green" : "red" }));
+	if (tecnico && frm.doc.copia_correo) {
+		frm.add_custom_button("Probar correo", () =>
+			probar("Probar correo", "erpnext_dte_sv.respaldo_correo.probar", { correo: frm.doc.correo_respaldo }), "Archivo y bitácora");
+	}
+	if (frm.doc.copia_nube) {
 		frm.add_custom_button("Probar archivo", () => {
 			const typed = tecnico ? { s3_endpoint: frm.doc.s3_endpoint, s3_region: frm.doc.s3_region,
 				s3_bucket: frm.doc.s3_bucket, s3_id: frm.doc.s3_id, s3_secreto: frm.doc.s3_secreto } : {};
-			frappe.xcall("erpnext_dte_sv.conservacion.probar_archivo", { empresa: frm.doc.name, typed })
-				.then((r) => frappe.msgprint({ title: "Probar archivo", message: frappe.utils.escape_html(r.texto),
-					indicator: r.ok ? "green" : "red" }));
+			probar("Probar archivo", "erpnext_dte_sv.conservacion.probar_archivo", { typed });
 		}, "Archivo y bitácora");
 		if (tecnico) {
 			frm.add_custom_button("Copiar pendientes ahora", () =>
