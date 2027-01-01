@@ -112,7 +112,7 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 			self.assertEqual(
 				r,
 				{"faltan": [], "en_erpnext": 2, "en_la_nube": 0, "sin_nube": reglas.SIN_NUBE, "minimo": 2}
-				| {"margen": reglas.MARGEN},
+				| {"margen": reglas.MARGEN, "constancia": None},
 			)
 			self.assertError(reglas.SIN_NUBE, numeracion_botones.reanudar, self.serie, 3)
 			frappe.db.rollback()
