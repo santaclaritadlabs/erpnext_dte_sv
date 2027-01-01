@@ -138,7 +138,7 @@ def explicar_error_de_correo(error):
 
 
 def error_correo_de_respaldo(activo, correo):
-	if activo and not CORREO.match(correo or ""):
+	if activo and not (correo and CORREO.match(correo)):
 		return "Escribe la dirección del buzón de respaldo."
 	return None
 

@@ -93,3 +93,12 @@ def test_para_pasar_a_produccion_cada_copia_esta_probada_o_se_acepta_el_riesgo(
 ):
 	error = archivo.error_sin_probar(elegidas, probadas, acepta_el_riesgo=acepta)
 	assert error == (None if pasa else archivo.MSG_EMISOR_07)
+
+
+def test_cada_copia_elegida_trae_su_prueba():
+	with pytest.raises(ValueError):
+		archivo.error_sin_probar((1, 1), (True,), acepta_el_riesgo=0)
+
+
+def test_el_error_de_correo_se_reconoce_en_mayusculas():
+	assert archivo.explicar_error_de_correo("AUTHENTICATION FAILED") == archivo.ERRORES_DE_CORREO[0][1]

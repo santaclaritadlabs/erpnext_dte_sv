@@ -137,9 +137,8 @@ def del_correo_de_respaldo(empresa, sin_copia, fallos):
 	"""El correo de respaldo dejó de salir, o None. Un fallo suelto se reintenta solo. sin_copia: cuántos documentos."""
 	if not sin_copia or fallos < FALLOS_PARA_AVISAR:
 		return None
-	cuantos = "1 DTE" if sin_copia == 1 else f"{sin_copia} DTE"
 	return Asunto(
-		None, f"{cuantos} sin copia en el correo de respaldo", None, EMISOR, empresa, "Abrir emisor"
+		None, f"{sin_copia} DTE sin copia en el correo de respaldo", None, EMISOR, empresa, "Abrir emisor"
 	)
 
 
