@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: respaldo de los DTE · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+<style>
+/* Página ancha: las tablas ocupan todo el ancho de la ventana. */
+body.con-menu main.ancho,main.ancho,main.ancho>*{max-width:none}
+td.c{white-space:nowrap;font-weight:500}
+td small,th small{color:var(--sc-muted,inherit)}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main class="ancho">
+<p class="overline">Especificaciones · ESP-021</p>
+<h1>Respaldo de los DTE</h1>
+<p class="nota"><strong>Versión 1.0, del 1 de enero de 2027.</strong> Se apoya en <a href="app-y-configuracion.html">app y configuración</a> (ESP-005), <a href="factura-punta-a-punta.html">factura de punta a punta</a> (ESP-007), <a href="reintentos-y-contingencia.html">reintentos y contingencia</a> (ESP-008) y <a href="administracion-dte.html">Administración DTE</a> (ESP-017). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Un respaldo de la base de datos no tiene las ventas que se hicieron después de él. Esta especificación define qué copias de los DTE se guardan fuera del servidor y cómo se restaura un respaldo sin repetir números de control.</p>
+
+<dl class="meta">
+<dt>Requisitos</dt><dd>RNF-007, RNF-042, RNF-043, RNF-045 y RNF-053.</dd>
+<dt>Fuentes del MH</dt><dd>Normativa 2.0: 7.1.2 (número de control), 11 (entrega al receptor) y 12 (conservación); Anexo I, 6.1 (copia de respaldo); Catálogos v1.1: CAT-005 (tipo de contingencia).</dd>
+<dt>Terminado cuando</dt><dd>Se cumple la <a href="#aceptacion">prueba de aceptación</a>.</dd>
+</dl>
+
+<h2 id="riesgo">El riesgo</h2>
+<p>Un respaldo devuelve ERPNext al último número que tenía cuando se hizo la copia. Si nadie compara la numeración antes de volver a facturar, los números se repiten:</p>
+<ol>
+<li>La venta de Ana sale con el número 101 y el MH la sella.</li>
+<li>El disco se daña y se restaura el respaldo, que llega hasta el 100. ERPNext no sabe que el 101 ya se usó.</li>
+<li>La venta de Luis sale también con el 101. Si es del mismo tipo y punto de venta, el MH la rechaza con el código 004 y la numeración se detiene.</li>
+</ol>
+<p><strong>Hay un caso que el MH no detecta.</strong> El número de control incluye el tipo y el punto de venta. Si Ana recibió una factura (<code>DTE-01-…101</code>) y Luis un crédito fiscal (<code>DTE-03-…101</code>), los números completos son distintos. El MH sella los dos, y el 101 queda usado dos veces en la misma serie, aunque la Normativa pide una sola para todos los tipos (NCT 7.1.2). Comprobado en el ambiente de pruebas el 31 de diciembre de 2026: el MH selló una factura y un crédito fiscal con el mismo consecutivo, y solo rechazó (004) otra factura con el número idéntico.</p>
+
+<h2 id="copias">Copias externas de los DTE</h2>
+<p>En la sección «Archivo de conservación» del Emisor DTE, la lista «Copia externa de los DTE» pasa a ser dos casillas independientes. La empresa marca una, las dos o ninguna. Se recomienda la nube, porque guarda los DTE que se necesitan para recuperar ventas y muestra el último número al comparar la numeración.</p>
+<table>
+<thead>
+<tr>
+  <th>Copia</th>
+  <th>Cuándo se hace</th>
+  <th>Qué guarda</th>
+  <th>Qué necesita la empresa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Nube: almacenamiento compatible con S3</td>
+  <td>Cuando el MH sella. En contingencia, dos veces: al emitir, sin sello, y cuando llega el sello</td>
+  <td>Los DTE y los eventos, con sus archivos, y la bitácora</td>
+  <td>Contratar el almacenamiento</td>
+</tr>
+<tr>
+  <td>Correo de respaldo, enviado por SMTP</td>
+  <td>Cuando el MH sella. En contingencia, también al emitir, si esa opción está marcada</td>
+  <td>El JSON con firma y sello de cada DTE y evento, el mismo archivo que recibe el cliente</td>
+  <td>Una dirección de la empresa, con cualquier proveedor</td>
+</tr>
+</tbody>
+</table>
+<p>Reglas para las dos copias:</p>
+<ul>
+<li><strong>La venta no espera la copia.</strong> El conector firma, envía al MH y después copia en segundo plano.</li>
+<li><strong>Si una copia falla, se reintenta cada hora.</strong> Un fallo de la copia nunca detiene la facturación.</li>
+<li><strong>No se copian</strong> los DTE rechazados ni los firmados que todavía no tienen sello, salvo los de contingencia. Lo que una versión anterior ya copió no se borra.</li>
+<li><strong>Prueba.</strong> Cada copia tiene su botón para probarla antes de usarla.</li>
+<li><strong>Ninguna casilla marcada.</strong> El técnico marca «Acepto este riesgo» antes de pasar a Producción.</li>
+<li><strong>Al actualizar el conector,</strong> cada empresa conserva lo que ya eligió.</li>
+</ul>
+
+<h3 id="nube">En la nube</h3>
+<ul>
+<li><strong>Contingencia.</strong> Los DTE sin sello se copian siempre. No hay una opción para copiar solo los sellados, porque una contingencia de varias horas dejaría esas ventas sin copia. Si el MH rechaza después uno de ellos, su copia sin sello queda en la nube.</li>
+<li><strong>Invalidaciones.</strong> Cuando el MH sella un evento de invalidación, el conector copia el evento y una marca con el código del DTE que invalida. Al actualizar, los eventos ya copiados también dejan su marca.</li>
+</ul>
+
+<h3 id="correo">Por correo</h3>
+<ul>
+<li><strong>Qué copia siempre.</strong> Los DTE sellados de todos los tipos y los eventos de invalidación y de retorno sellados. Incluye los DTE de clientes sin correo, los que se entregan impresos y los que el MH sella más tarde.</li>
+<li><strong>Qué copia si se marca.</strong> Tres opciones: los DTE en contingencia antes del sello, las constancias de retención de renta y el PDF además del JSON.</li>
+<li><strong>Opción de contingencia.</strong> Viene marcada. El asunto dice «SIN SELLO». Al desmarcarla, la pantalla muestra el riesgo: una contingencia de 5 horas deja sin copia por correo las ventas de esas horas.</li>
+<li><strong>Asunto.</strong> Lleva el número de control, por ejemplo «Respaldo: DTE-01-M001P001-000000000000101».</li>
+<li><strong>Cantidad de correos.</strong> Es un mensaje por documento, aparte del que recibe el cliente, y cuenta como correo enviado. Con dos mensajes por venta, un proveedor que permite 2,000 al día alcanza para unas 1,000 ventas diarias. Con más ventas, la cuenta de correo de ERPNext usa un servicio de envío.</li>
+<li><strong>Confirmación.</strong> Solo se sabe que el servidor de correo aceptó el mensaje, no que llegó al buzón.</li>
+<li><strong>Aviso de falla.</strong> Tras tres fallos seguidos, el técnico recibe un aviso que dice qué revisar, sin términos técnicos, y «Por atender» muestra cuántos DTE no tienen copia.</li>
+<li><strong>Entrega al cliente.</strong> No cambia. La Normativa (regla 11) pide entregar al receptor, y el buzón de la empresa no cuenta como entrega. Quien no tiene correo sigue recibiendo el DTE impreso.</li>
+</ul>
+
+<h2 id="contingencia">Copias en contingencia</h2>
+<p>En contingencia el cliente recibe el DTE antes del sello, por eso se copia al emitirlo. Una sola regla cubre todos los casos: intentar la copia al emitir, reintentar si falla y copiar otra vez con el sello. El conector no necesita saber la causa: la copia sale siempre que el servidor tenga internet.</p>
+<table>
+<thead>
+<tr>
+  <th>Qué pasa</th>
+  <th>Tipo de contingencia (CAT-005)</th>
+  <th>¿Se puede facturar?</th>
+  <th>¿Sale la copia al emitir?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>El MH no responde o está muy lento</td>
+  <td>1</td>
+  <td>Sí</td>
+  <td><strong>Sí</strong></td>
+</tr>
+<tr>
+  <td>El MH anuncia un mantenimiento</td>
+  <td>1</td>
+  <td>Sí</td>
+  <td><strong>Sí</strong></td>
+</tr>
+<tr>
+  <td>Falla solo la conexión entre el servidor y el MH</td>
+  <td>1</td>
+  <td>Sí</td>
+  <td><strong>Sí</strong></td>
+</tr>
+<tr>
+  <td>El servidor de ERPNext se daña o se apaga</td>
+  <td>2</td>
+  <td>No</td>
+  <td>No hay DTE nuevos</td>
+</tr>
+<tr>
+  <td>Se cae el internet del local, con el servidor en el local</td>
+  <td>3</td>
+  <td>Sí, por la red local</td>
+  <td><strong>No</strong>, hasta que vuelva el internet</td>
+</tr>
+<tr>
+  <td>Se va la luz en el local, con el servidor ahí, con batería y sin internet</td>
+  <td>4</td>
+  <td>Sí, mientras dure la batería</td>
+  <td><strong>No</strong>, hasta que vuelva el internet</td>
+</tr>
+<tr>
+  <td>Otra causa</td>
+  <td>5</td>
+  <td>Depende de la causa</td>
+  <td>Sí, si el servidor tiene internet</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Tipo.</strong> Cuando el conector inicia la contingencia solo, siempre usa el tipo 1, porque no puede distinguir la causa. Los demás tipos los elige una persona con «Iniciar contingencia», antes de vender (<a href="reintentos-y-contingencia.html">ESP-008</a>).</li>
+<li><strong>Facturar sin internet</strong> solo es posible con el servidor en el local. ERPNext se abre con su dirección de la red local, porque una dirección de internet normalmente no abre sin conexión. El DTE se entrega impreso. La llave de firma no puede depender de un servicio de llaves externo: sin internet, el DTE quedaría Pendiente.</li>
+<li><strong>Servidor en la nube</strong> (Frappe Cloud o un VPS). Si falla el internet o la luz del local, se puede facturar con otra conexión, como la del celular. El DTE se envía y se sella como siempre, sin contingencia. Si falla el internet del servidor, nadie puede entrar y no hay DTE nuevos.</li>
+<li><strong>No son contingencia:</strong> que el MH rechace las credenciales o que la llave de firma no esté disponible. El DTE queda Pendiente y no se copia.</li>
+<li><strong>Tipos sin contingencia.</strong> Algunos DTE no la admiten, como el comprobante de liquidación. Esperan a que el MH responda y se copian con el sello.</li>
+</ul>
+
+<h2 id="falta">Qué puede faltar en las copias</h2>
+<p>Estos DTE gastaron un número y pueden no estar en la nube ni en el buzón:</p>
+<table>
+<thead>
+<tr>
+  <th>DTE</th>
+  <th>Por qué no está en la copia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>En camino al MH</td>
+  <td>Todavía no tenía sello</td>
+</tr>
+<tr>
+  <td>En contingencia</td>
+  <td>El servidor no tenía internet, la copia falló, o la empresa solo usa el correo y desmarcó esa opción. Pueden ser todas las ventas de varias horas</td>
+</tr>
+<tr>
+  <td>Rechazado</td>
+  <td>No se copia</td>
+</tr>
+<tr>
+  <td>Sellado, sin copiar todavía</td>
+  <td>La copia falló o esperaba su turno, y el disco se perdió antes</td>
+</tr>
+</tbody>
+</table>
+<p>Si la empresa no tiene ninguna copia, las ventas perdidas solo se recuperan con el JSON que recibió cada cliente.</p>
+
+<h2 id="protocolo">Protocolo de restauración</h2>
+
+<h3 id="hace-falta">Primero, comprobar si hace falta restaurar</h3>
+<table>
+<thead>
+<tr>
+  <th>Qué pasó</th>
+  <th>Qué queda en ERPNext</th>
+  <th>Qué se hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>El servidor se cayó, pero la base de datos está completa</td>
+  <td>Todas las facturas. Un DTE que iba en camino al MH sigue en Transmitiendo, con su número</td>
+  <td>No se restaura nada. Cuando el servidor vuelve, el conector consulta ese DTE en el MH y guarda el sello; si el MH no lo tiene, envía el mismo archivo</td>
+</tr>
+<tr>
+  <td>La base de datos se perdió y se restaura un respaldo</td>
+  <td>Solo lo que había al hacer el respaldo. Las facturas posteriores desaparecen completas</td>
+  <td>Se sigue el protocolo</td>
+</tr>
+</tbody>
+</table>
+
+<h3 id="pasos">Los seis pasos</h3>
+<p>Son los mismos para todas las empresas, con nube o sin ella. Ejemplo: el respaldo llega hasta el 100, la nube tiene hasta el 120 y la última factura impresa lleva el 122.</p>
+<ol>
+<li><strong>No facturar.</strong> Nadie factura hasta terminar el paso 4.</li>
+<li><strong>Restaurar</strong> el respaldo con las tareas programadas apagadas, para que ningún DTE Pendiente salga solo. ERPNext vuelve al 100.</li>
+<li><strong>Detener la numeración.</strong> El técnico pulsa «Detener numeración», un botón del Correlativo DTE que solo ve el técnico. Si la empresa numera por establecimiento, lo pulsa en la serie de cada uno.</li>
+<li><strong>Comparar y reanudar la numeración.</strong> El técnico pulsa «Reanudar numeración». El cuadro muestra el último número de ERPNext, 100, y el de la nube, 120, y pregunta «¿Hay una factura con un número mayor que 120?». El técnico revisa también la última factura impresa, los correos enviados a clientes y el buzón de respaldo, y encuentra la 122. Como se estaba facturando cuando se dañó el disco, deja un margen y escribe 130.</li>
+<li><strong>Recuperar y volver a facturar.</strong> El técnico enciende las tareas programadas y recupera los DTE que faltan. La siguiente venta lleva el 131.</li>
+<li><strong>Investigar los números sin explicación.</strong> Es un trabajo manual del técnico y el contador. Revisan, en este orden: los respaldos, la nube, el buzón de respaldo y los correos a clientes, la caja y los pagos del momento del daño, y el portal del MH. Si el DTE no aparece, piden apoyo al soporte del MH con el NIT, el número de control y la hora aproximada.</li>
+</ol>
+
+<h3 id="reglas">Reglas de la numeración</h3>
+<ul>
+<li><strong>El número de la nube es una sugerencia y un mínimo.</strong> Puede estar atrasado, por los DTE que faltan en las copias. El técnico puede escribir uno mayor, nunca uno menor.</li>
+<li><strong>El margen deja números saltados.</strong> En el ejemplo, del 123 al 130. Es preferible un salto explicado que un número repetido.</li>
+<li><strong>Sin nube, o si no responde en ese momento,</strong> el cuadro lo dice y el técnico escribe el número. Si la empresa usa la nube, conviene esperar a que responda. Sin ella, un DTE que el respaldo tiene Pendiente, pero que el MH ya selló, se firma otra vez con otro número, y el MH lo rechaza porque ya lo tiene.</li>
+<li><strong>DTE rechazados.</strong> El margen evita usar sus números en otra venta. Mientras la factura siga en ERPNext, corregirla dentro de 24 horas conserva su número.</li>
+<li><strong>Invalidaciones.</strong> No gastan número, así que comparar los números no muestra las que faltan.</li>
+<li><strong>Respaldo del año anterior.</strong> La serie de este año no está en el respaldo, así que no hay un Correlativo DTE donde pulsar. Por eso «Detener numeración» también está junto a cada serie en la sección «Correlativo» del Emisor DTE.</li>
+</ul>
+
+<h2 id="limites">Riesgos y límites</h2>
+<ul>
+<li><strong>Saltarse el protocolo.</strong> ERPNext no sabe que fue restaurado. Si el técnico se salta el protocolo, los números pueden repetirse sin aviso, aunque la empresa use la nube. Solo queda una señal: el rechazo 004, que detiene la numeración. Si la venta es de otro tipo de DTE o de otro punto de venta, el número no es idéntico y nadie lo nota.</li>
+<li><strong>Perder datos de ERPNext.</strong> El conector no lo evita: lo que se registró después del último respaldo se pierde. Eso se cubre con los respaldos de la base de datos: con uno cada hora se pierde como máximo una hora. El que iba en camino al MH queda para la investigación del paso 6.</li>
+<li><strong>Servidor en el local y sin internet.</strong> Si el disco se daña antes de que vuelva la conexión, esas ventas no tienen copia externa. Solo lo cubre un respaldo en otro equipo del local o en una memoria USB.</li>
+<li><strong>Buzón de respaldo.</strong> Cualquiera con acceso puede leer datos de clientes o borrar mensajes: no tienen el bloqueo de 10 años que se puede configurar en la nube. Conviene un buzón solo para esto.</li>
+</ul>
+
+<h2 id="orden">Orden de construcción</h2>
+<table>
+<thead>
+<tr>
+  <th>Parte</th>
+  <th>Contenido</th>
+  <th>Por qué en ese orden</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td>«Detener numeración», cambio de «Reanudar numeración», y quitar la comparación con la nube que se hacía antes de dar cada número</td>
+  <td>El protocolo reemplaza a la comparación, así que van juntos</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td>Copiar a la nube solo los DTE sellados y los de contingencia; casillas de copia externa y correo de respaldo</td>
+  <td>La nube y el correo deciden con la misma regla qué DTE copian</td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="codigo">Dónde va el código</h2>
+<p>Los textos y decisiones de la numeración van en <code>reglas/correlativo.py</code>; los botones, en <code>numeracion_botones.py</code>; qué DTE se copian, en <code>reglas/archivo.py</code>; la copia a la nube, en <code>conservacion.py</code>; la copia por correo, en un módulo nuevo.</p>
+
+<h2 id="pruebas">Pruebas automáticas</h2>
+<ul>
+<li><strong>Copia en la nube.</strong> Se copian un DTE sellado y uno en contingencia; no se copian uno rechazado ni uno en camino. Emitir un DTE no consulta la nube, y con la nube caída la venta sale sin esperar.</li>
+<li><strong>Contingencia.</strong> El DTE se copia sin sello y otra vez con sello. Sin internet en el servidor, la copia sale cuando vuelve la conexión.</li>
+<li><strong>Casillas.</strong> Cada combinación copia lo que dice su tabla, y sin ninguna se pide aceptar el riesgo.</li>
+<li><strong>Correo.</strong> Cada DTE sellado se copia también si el PDF falla, si el cliente no tiene correo o si el sello llega por lote. Con el servidor de correo caído, la clave vencida o el buzón lleno, se reintenta y se avisa.</li>
+<li><strong>Tipos distintos.</strong> Se pierde la factura 101 y, después del protocolo, el crédito fiscal siguiente no recibe el 101.</li>
+<li><strong>Protocolo de restauración.</strong> Con la nube en 120, el cuadro acepta 120, 122 y 130, y rechaza 119. También sin nube, con la nube caída y con un respaldo del año anterior.</li>
+<li><strong>Sin restaurar.</strong> Un DTE en camino cuando se cae el servidor recibe su sello al volver.</li>
+</ul>
+
+<h2 id="aceptacion">Prueba de aceptación</h2>
+<ol>
+<li>Seguir el protocolo completo con un respaldo real y un almacenamiento real.</li>
+<li>Comprobar que, con las tareas programadas apagadas, ningún DTE Pendiente del respaldo sale solo.</li>
+<li>Enviar el correo de respaldo con una cuenta real de ERPNext y abrirlo en el buzón.</li>
+</ol>
+
+<h2 id="documentacion">Documentación que se actualiza</h2>
+<table>
+<thead>
+<tr>
+  <th>Documento</th>
+  <th>Qué cambia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="app-y-configuracion.html#numeracion-atrasada">App y configuración</a> (ESP-005)</td>
+  <td>La numeración se detiene con «Detener numeración» o con un rechazo 004. «Reanudar numeración» acepta un número mayor que el de la nube. Se elimina el mensaje DTE-NUM-02</td>
+</tr>
+<tr>
+  <td><a href="factura-punta-a-punta.html#conservacion">Factura de punta a punta</a> (ESP-007)</td>
+  <td>Qué DTE se copian afuera y cuándo. Los datos de un DTE solo se envían al MH, al correo del receptor y a las copias externas que elija la empresa, nunca a otros servicios: un DTE también contiene información del emisor, que debe conservarlo</td>
+</tr>
+<tr>
+  <td><a href="administracion-dte.html">Administración DTE</a> (ESP-017)</td>
+  <td>«Probar respaldo» no cuenta como faltantes los DTE que no se copian</td>
+</tr>
+<tr>
+  <td><a href="../01-requisitos/no-funcionales.html">RNF-042</a></td>
+  <td>La copia externa ya no incluye los rechazados ni los firmados sin transmitir</td>
+</tr>
+<tr>
+  <td><a href="../01-requisitos/no-funcionales.html">RNF-053</a></td>
+  <td>Permite enviar los datos a las copias externas que elija la empresa</td>
+</tr>
+<tr>
+  <td><a href="../05-configuracion-erpnext/instalacion.html">Instalación</a></td>
+  <td>«Después de restaurar un respaldo» pasa a ser este protocolo</td>
+</tr>
+</tbody>
+</table>
+<p>Estos documentos cambian junto con el código de cada parte.</p>
+</main>
+</body>
+</html>
