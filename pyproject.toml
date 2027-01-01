@@ -111,6 +111,8 @@ typing-modules = ["frappe.types.DF"]
 # registro.py reexporta los estados de reglas/estados.py para los módulos que escriben el DTE.
 "erpnext_dte_sv/registro.py" = ["F401"]
 "erpnext_dte_sv/llaves.py" = ["BLE001"]
+# Un PDF de un proveedor puede venir mal hecho de mil maneras: si no se lee, la persona escoge su DTE.
+"erpnext_dte_sv/lectura_pdf.py" = ["BLE001"]
 # El ensayo de cancelación y la cancelación guardan el mensaje de ERPNext, sea cual sea su excepción.
 "erpnext_dte_sv/invalidacion_base.py" = ["BLE001"]
 "erpnext_dte_sv/invalidacion_envio.py" = ["BLE001"]

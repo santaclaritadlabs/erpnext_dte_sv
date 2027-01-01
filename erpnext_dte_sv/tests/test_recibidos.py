@@ -9,7 +9,7 @@ from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import archivos, bitacora, conservacion, recibidos
 from erpnext_dte_sv.reglas import recibidos as reglas
-from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, agente, como, emisor, s3
+from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, agente, como, emisor, s3
 from erpnext_dte_sv.tests.utils_caja import usuario
 from erpnext_dte_sv.tests.utils_recibidos import (
 	CODIGO,
@@ -19,6 +19,7 @@ from erpnext_dte_sv.tests.utils_recibidos import (
 	OTRO,
 	PDF,
 	SELLO,
+	CasoDeRecibidos,
 	con_firma,
 	dte,
 	invalidacion,
@@ -28,34 +29,6 @@ from erpnext_dte_sv.tests.utils_recibidos import (
 DT, COMPRA = reglas.DOCTYPE, "Purchase Invoice"
 ADMINISTRADOR = "admin.recibidos@example.com"
 CUENTAS, CAJERO = "cuentas.recibidos@example.com", "cajero.recibidos@example.com"
-
-
-class CasoDeRecibidos(PruebaCompraConRenta):
-	def setUp(self):
-		super().setUp()
-		self.clavo = self.proveedor("El Clavo", empresa=True)
-
-	def subir(self, contenido, compra=None, archivo="compra.json"):
-		contenido = contenido if isinstance(contenido, bytes) else con_firma(contenido)
-		return recibidos.recibir(EMPRESA, archivo, contenido, compra)
-
-	def guardado(self, contenido, **kw):
-		r = self.subir(contenido, **kw)
-		self.assertEqual(r["situacion"], "guardado", r)
-		return frappe.get_doc(DT, r["documento"])
-
-	def rechazado(self, codigo, contenido, **kw):
-		cuantos = frappe.db.count(DT)
-		r = self.subir(contenido, **kw)
-		self.assertEqual((r["situacion"], r["documento"]), ("rechazado", None))
-		self.assertTrue(r["texto"].startswith(codigo), r["texto"])
-		self.assertEqual(frappe.db.count(DT), cuantos)
-
-	def compra_de(self, proveedor=None, **kw):
-		return self.compra(proveedor or self.clavo, ("Asesoría sin tipo", 1, 100), **kw).insert()
-
-	def en_la_compra(self, compra):
-		return frappe.db.get_value(COMPRA, compra, "dte_documento_recibido")
 
 
 class TestSubir(CasoDeRecibidos):
