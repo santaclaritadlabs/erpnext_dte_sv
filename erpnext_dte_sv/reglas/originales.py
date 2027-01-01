@@ -54,7 +54,7 @@ def de_firmado(jws):
 		raise ValueError
 	establecimiento, punto_de_venta = rd.codigos_mh(documento)
 	rd.total(documento["resumen"])
-	rd.receptor_de(documento).get("nombre")
+	dict(rd.receptor_de(documento))
 	return Original(
 		codigo=codigo,
 		tipo=tipo,

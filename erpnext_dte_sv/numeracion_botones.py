@@ -251,8 +251,12 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 	{hora_respaldo, hora_dano}, vacías si no se restauró un respaldo. Hace commit."""
 	agentes.solo_personas()
 	horas = frappe.parse_json(horas) or {}
-	horas = {c: get_datetime(horas[c]) if horas.get(c) else None for c in ("hora_respaldo", "hora_dano")}
-	datos.error(reglas.error_horas(*horas.values(), now_datetime()))
+	respaldo, dano = (
+		get_datetime(horas[c]) if horas.get(c) else None for c in ("hora_respaldo", "hora_dano")
+	)
+	datos.error(reglas.error_horas(respaldo, dano, now_datetime()))
+	# Sin horas quedan las de la restauración anterior: la serie se pudo detener por un 004.
+	horas = {"hora_respaldo": respaldo, "hora_dano": dano} if dano else {}
 	nube = _comparar(_serie_detenida(nombre))
 	if nube.sin_nube and not cint(sin_nube):
 		frappe.throw(nube.sin_nube)
@@ -284,7 +288,7 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 			"ultimo_numero": [c.ultimo_numero, desde],
 			"ultimo_encontrado": ultimo,
 			"margen": margen,
-			**{c: str(hora) for c, hora in horas.items() if hora},
+			**{campo: str(hora) for campo, hora in horas.items()},
 			"en_la_nube": nube.sin_nube or nube.ultimo,
 			"por_recuperar": [[f.numero, f.codigo] for f in nube.faltan],
 		},

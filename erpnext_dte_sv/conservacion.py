@@ -297,10 +297,10 @@ def _clave_de_otro_archivo(nombre, fila, clave):
 
 
 def _de_antes_del_dano(f):
-	"""Si el archivo distinto de la copia es el que había antes de restaurar un respaldo: el número de un documento recibido o de una
-	constancia se repite, y el PDF y la respuesta del MH de un DTE recuperado se generan otra vez. El JSON con su sello nunca cambia."""
+	"""Si el archivo distinto de la copia es el que había antes de restaurar un respaldo: el PDF de un documento recibido o de una
+	constancia lleva un número que se repite, y el PDF y la respuesta del MH de un DTE recuperado se generan otra vez. Un JSON nunca cambia."""
 	if archivos.doctype_de(f.parent) != archivos.DT:
-		return True
+		return f.nombre.endswith(".pdf")
 	return f.nombre != f"{f.parent}.json" and frappe.db.get_value(archivos.DT, f.parent, "recuperado")
 
 

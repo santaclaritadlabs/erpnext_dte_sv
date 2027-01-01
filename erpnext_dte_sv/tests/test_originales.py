@@ -22,8 +22,8 @@ from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.tests import sintetico
 from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.test_numeracion import CORRELATIVO, TrasRestaurar
 from erpnext_dte_sv.tests.utils import EMPRESA, avisos, como, s3, usuario_con_roles
+from erpnext_dte_sv.tests.utils_recuperacion import CORRELATIVO, TrasRestaurar
 
 DT = "DTE"
 

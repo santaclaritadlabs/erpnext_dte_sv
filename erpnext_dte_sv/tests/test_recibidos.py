@@ -9,7 +9,7 @@ from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import archivos, bitacora, conservacion, recibidos
 from erpnext_dte_sv.reglas import recibidos as reglas
-from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, agente, como, emisor
+from erpnext_dte_sv.tests.utils import EMPRESA, EMPRESA_2, PruebaCompraConRenta, agente, como, emisor, s3
 from erpnext_dte_sv.tests.utils_caja import usuario
 from erpnext_dte_sv.tests.utils_recibidos import (
 	CODIGO,
@@ -562,3 +562,19 @@ class TestPermisosYConservacion(CasoDeRecibidos):
 			self.assertEqual(conservacion.clave_de(NIT, nombre, archivo), clave)
 		bitacora.escribir()
 		self.assertEqual(archivos.hash_en_bitacora(papel, f"{papel}.pdf"), archivos.sha256(PDF))
+
+	def test_un_numero_que_se_repite_tras_restaurar_no_pisa_el_pdf_anterior(self):
+		with s3() as cliente:
+			inv = self.compra_de(bill_date="2026-02-03")
+			papel = recibidos.recibir_pdf(inv.name, "recibo.pdf", PDF)["documento"]
+			clave = conservacion.clave_de(NIT, papel, f"{papel}.pdf")
+			cliente.put_object(Bucket="dte-prueba", Key=clave, Body=b"el de antes del dano")
+			with patch.object(frappe.db, "commit"):  # lo que esta clase crea se deshace al final
+				conservacion.copiar(papel)
+			filtro = {"parent": papel, "nombre": f"{papel}.pdf"}
+			self.assertEqual(
+				frappe.db.get_value("DTE Archivo", filtro, ["copia", "clave"]),
+				("Copiado", clave.replace(".pdf", "-2.pdf")),
+			)
+			anterior = cliente.get_object(Bucket="dte-prueba", Key=clave)["Body"].read()
+			self.assertEqual(anterior, b"el de antes del dano")
