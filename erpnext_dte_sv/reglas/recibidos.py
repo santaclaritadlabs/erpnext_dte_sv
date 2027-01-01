@@ -457,6 +457,7 @@ def el_de_la_compra(recibidos):
 # --- El documento del proveedor en la factura de compra ---
 
 ADJUNTAR_DTE, ADJUNTAR_PAPEL, ADJUNTAR_DEL_EXTERIOR = "dte", "papel", "exterior"
+AGREGAR_PDF = "agregar_pdf"
 
 
 def la_emite_la_empresa(excluido, domiciliado, tipo_dte):
@@ -464,10 +465,18 @@ def la_emite_la_empresa(excluido, domiciliado, tipo_dte):
 	return bool(excluido and domiciliado) or tipo_dte == SUJETO_EXCLUIDO
 
 
+def tiene_pdf(descargables):
+	"""descargables: lo que ofrece la lista de un registro, «JSON, PDF»."""
+	return bool(descargables) and "PDF" in descargables
+
+
 def botones(compra):
-	"""Lo que ofrece la compra. compra: es_nuestro (la empresa emite su DTE), domiciliado, y clase, la del documento vigente que ya tiene."""
-	if compra["es_nuestro"] or compra["clase"] == DTE:
+	"""Lo que ofrece la compra. compra: es_nuestro (la empresa emite su DTE), domiciliado, y clase y con_pdf, los del documento vigente
+	que ya tiene."""
+	if compra["es_nuestro"]:
 		return ()
+	if compra["clase"] == DTE:
+		return () if compra["con_pdf"] else (AGREGAR_PDF,)
 	if not compra["domiciliado"]:
 		return () if compra["clase"] else (ADJUNTAR_DEL_EXTERIOR,)
 	return (ADJUNTAR_DTE,) if compra["clase"] else (ADJUNTAR_DTE, ADJUNTAR_PAPEL)

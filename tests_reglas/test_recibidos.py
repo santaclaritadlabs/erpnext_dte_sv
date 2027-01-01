@@ -566,14 +566,28 @@ def test_el_de_la_compra():
 	[
 		({}, ("dte", "papel")),
 		({"clase": rr.EN_PAPEL}, ("dte",)),
-		({"clase": rr.DTE}, ()),
+		({"clase": rr.DTE}, ("agregar_pdf",)),
+		({"clase": rr.DTE, "con_pdf": True}, ()),
 		({"es_nuestro": True}, ()),
 		({"domiciliado": False}, ("exterior",)),
 		({"domiciliado": False, "clase": rr.DEL_EXTERIOR}, ()),
 	],
 )
 def test_botones(compra, esperado):
-	assert rr.botones({"es_nuestro": False, "domiciliado": True, "clase": None} | compra) == esperado
+	assert (
+		rr.botones({"es_nuestro": False, "domiciliado": True, "clase": None, "con_pdf": False} | compra)
+		== esperado
+	)
+
+
+def test_tiene_pdf():
+	assert [rr.tiene_pdf(d) for d in ("JSON, PDF", "PDF", "JSON", "", None)] == [
+		True,
+		True,
+		False,
+		False,
+		False,
+	]
 
 
 def test_datos_de_la_compra():

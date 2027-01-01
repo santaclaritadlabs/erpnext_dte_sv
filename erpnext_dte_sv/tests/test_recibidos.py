@@ -1,5 +1,6 @@
 """«Documentos recibidos» (ESP-017): qué se guarda, a qué se enlaza y qué no puede cambiar nadie."""
 
+import io
 import json
 from unittest.mock import patch
 
@@ -25,6 +26,7 @@ from erpnext_dte_sv.tests.utils_recibidos import (
 )
 
 DT, COMPRA = reglas.DOCTYPE, "Purchase Invoice"
+ADMINISTRADOR = "admin.recibidos@example.com"
 CUENTAS, CAJERO = "cuentas.recibidos@example.com", "cajero.recibidos@example.com"
 
 
@@ -215,9 +217,91 @@ class TestDesdeLaCompra(CasoDeRecibidos):
 			(d.name, CODIGO, "2027-01-12", "Comprobante de crédito fiscal"),
 		)
 		self.assertEqual((d.enlazados, d.enlaces[0].documento), (inv.name, inv.name))
-		self.assertEqual(recibidos.de_la_compra(inv.name)["botones"], ())
+		self.assertEqual(recibidos.de_la_compra(inv.name)["botones"], ("agregar_pdf",))
 		inv.submit()
 		self.assertEqual(self.en_la_compra(inv.name), d.name)
+
+	def con_pdf(self, compra, json_=None, el_pdf=PDF, **kw):
+		json_ = json_ or con_firma(dte())
+		return recibidos.recibir_con_pdf(compra, ("dte.json", json_), ("factura.pdf", el_pdf), **kw)
+
+	def test_se_suben_el_json_y_el_pdf_juntos(self):
+		inv = self.compra_de()
+		r = self.con_pdf(inv.name)
+		self.assertEqual(
+			r, {"situacion": "guardado", "texto": None, "documento": self.en_la_compra(inv.name)}
+		)
+		self.assertEqual(frappe.db.get_value(DT, r["documento"], "descargables"), "JSON, PDF")
+		de_la_compra = recibidos.de_la_compra(inv.name)
+		self.assertEqual((de_la_compra["botones"], de_la_compra["documento"]), ((), r["documento"]))
+
+	def test_si_uno_de_los_dos_no_sirve_no_se_guarda_ninguno(self):
+		inv, cuantos = self.compra_de(), frappe.db.count(DT)
+		for json_, el_pdf, codigo in (
+			(None, b"no", "DTE-REC-08"),
+			(PDF, PDF, "DTE-REC-01"),
+			(PDF, con_firma(dte()), "DTE-REC-08"),
+		):
+			r = self.con_pdf(inv.name, json_, el_pdf)
+			self.assertEqual((r["situacion"], r["texto"][:10]), ("rechazado", codigo))
+		self.assertEqual(frappe.db.count(DT), cuantos)
+
+	def test_subirlos_otra_vez_no_repite_y_otro_pdf_conserva_el_anterior(self):
+		inv, archivo = self.compra_de(), f"{CODIGO}.pdf"
+		nombre = self.con_pdf(inv.name)["documento"]
+		self.assertEqual(self.con_pdf(inv.name)["documento"], nombre)
+		self.assertEqual([a.nombre for a in frappe.get_doc(DT, nombre).archivos], [f"{CODIGO}.json", archivo])
+		self.con_pdf(inv.name, el_pdf=pdf("corregido"))
+		bitacora.escribir()
+		self.assertEqual(archivos.entregar(nombre, archivo), pdf("corregido"))
+		self.assertEqual(archivos.entregar(nombre, f"{CODIGO}-anterior-1.pdf"), PDF)
+
+	def test_el_pdf_de_otra_compra_no_cambia_si_la_persona_no_ha_contestado(self):
+		inv, otra = self.compra_de(), self.compra_de()
+		nombre = self.con_pdf(inv.name)["documento"]
+		self.assertEqual(self.con_pdf(otra.name, el_pdf=pdf("otro"))["situacion"], "preguntar")
+		bitacora.escribir()
+		self.assertEqual(archivos.entregar(nombre, f"{CODIGO}.pdf"), PDF)
+
+	def test_quien_no_puede_con_la_compra_o_con_su_empresa_no_sube_nada(self):
+		emisor(EMPRESA_2)
+		usuario(CUENTAS, ["Accounts User"])
+		inv, cuantos = self.compra_de(), frappe.db.count(DT)
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": CUENTAS, "allow": "Company", "for_value": EMPRESA_2}
+		).insert()
+		with como(CUENTAS):
+			self.assertRaises(frappe.PermissionError, self.con_pdf, inv.name)
+		inv.submit()
+		inv.cancel()
+		self.assertRaisesRegex(frappe.ValidationError, "no puede recibir", self.con_pdf, inv.name)
+		self.assertEqual(frappe.db.count(DT), cuantos)
+
+	def test_quien_administra_los_dte_agrega_el_pdf_sin_poder_cambiar_la_compra(self):
+		usuario(ADMINISTRADOR, ["Administrador DTE"])
+		inv = self.compra_de()
+		d = self.guardado(dte(), compra=inv.name)
+		with como(ADMINISTRADOR):
+			r = recibidos.de_la_compra(inv.name)
+		self.assertEqual((r["botones"], r["documento"]), ([], d.name))
+
+	def test_desde_la_compra_el_pdf_es_obligatorio(self):
+		inv, cuantos = self.compra_de(), frappe.db.count(DT)
+		archivo = frappe._dict(filename="dte.json", stream=io.BytesIO(con_firma(dte())))
+		with (
+			patch.object(frappe.local, "request", frappe._dict(files={"file": archivo}), create=True),
+			self.assertRaisesRegex(frappe.ValidationError, "Falta el PDF"),
+		):
+			recibidos.subir(EMPRESA, compra=inv.name)
+		self.assertEqual(frappe.db.count(DT), cuantos)
+
+	def test_el_pdf_espera_a_que_se_acepte_el_reemplazo(self):
+		d, inv = self.guardado(dte()), self.compra_de()
+		con_otro_total = con_firma(dte(resumen={"totalPagar": 131}))
+		self.assertEqual(self.con_pdf(inv.name, con_otro_total)["situacion"], "otros_datos")
+		self.assertEqual(frappe.db.get_value(DT, d.name, "descargables"), "JSON")
+		self.assertEqual(self.con_pdf(inv.name, con_otro_total, reemplazar=True)["situacion"], "preguntar")
+		self.assertEqual(frappe.db.get_value(DT, d.name, ["total", "descargables"]), (131, "JSON, PDF"))
 
 	def test_no_pisa_lo_que_la_persona_escribio(self):
 		inv = self.compra_de(bill_no="15", bill_date="2027-01-10")

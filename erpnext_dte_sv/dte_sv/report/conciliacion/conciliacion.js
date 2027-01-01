@@ -24,7 +24,7 @@
 			if (!datos) return original(valor, fila, columna, datos);
 			if (columna.fieldname === ACCION) {
 				if (!valor) return "";
-				const [que, con] = valor.startsWith("Subir") ? ["sube", { doctype: datos.doctype, documento: datos.documento, accion: valor }] : ["abre", datos.abre];
+				const [que, con] = /^(Subir|Agregar) /.test(valor) ? ["sube", { doctype: datos.doctype, documento: datos.documento, accion: valor }] : ["abre", datos.abre];
 				return `<button type="button" class="btn btn-default btn-xs" data-${que}="${frappe.utils.escape_html(JSON.stringify(con))}">${valor}</button>`;
 			}
 			if (columna.fieldname === "situacion") return `<span class="indicator-pill ${datos.color}">${valor}</span>`;

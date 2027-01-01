@@ -71,6 +71,8 @@ class TestRecibidosEnElCierre(PruebaCompraConRenta):
 		self.assertEqual(self.faltan(), {del_pais.name: reglas.SIN_DOCUMENTO, exterior.name: reglas.SIN_PDF})
 		recibidos.recibir_pdf(exterior.name, "factura.pdf", PDF)
 		recibidos.recibir(EMPRESA, "compra.json", con_firma(dte()), del_pais.name)
+		self.assertEqual(self.faltan(), {del_pais.name: reglas.SIN_PDF_DEL_DTE})
+		recibidos.recibir(EMPRESA, f"{CODIGO}.pdf", PDF)
 		self.assertEqual(self.faltan(), {})
 		# Un DTE invalidado ya no respalda la compra.
 		recibidos.recibir(EMPRESA, "evento.json", con_firma(invalidacion()))
