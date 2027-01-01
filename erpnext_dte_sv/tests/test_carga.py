@@ -2,12 +2,14 @@
 
 import io
 import json
+import unittest
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import add_days, getdate
 from openpyxl import load_workbook
 
-from erpnext_dte_sv import carga, carga_excel, recibidos
+from erpnext_dte_sv import bitacora, carga, carga_excel, recibidos
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta, como, usuario_con_roles
 from erpnext_dte_sv.tests.utils_carga import excel
@@ -52,6 +54,7 @@ class PruebaCarga(PruebaCompraConRenta):
 
 	def fila(self, numero="F-1", precio=100, **kw):
 		return {
+			"Recuperada": "R",
 			"supplier": self.clavo.name,
 			"company": EMPRESA,
 			"currency": "USD",
@@ -190,6 +193,91 @@ class TestRevisarYValidar(PruebaCarga):
 		self.assertTrue(self.resultados(nombre)[0].startswith("DTE-CARGA-07"), self.resultados(nombre))
 
 
+class TestComprasNuevas(PruebaCarga):
+	"""Las filas sin R: compras que nadie había registrado antes del daño."""
+
+	def setUp(self):
+		super().setUp()
+		self.hoy = bitacora.ahora_sv().date()
+		self.addCleanup(frappe.db.set_value, "Company", EMPRESA, "accounts_frozen_till_date", None)
+
+	def nueva(self, numero, **kw):
+		return self.fila(numero, Recuperada=None, due_date=None, **kw)
+
+	def creadas(self, nombre):
+		numeros = frappe.get_all(
+			"Data Import Log", {"data_import": nombre, "success": 1}, pluck="docname", order_by="log_index"
+		)
+		return [frappe.get_doc(COMPRA, n) for n in numeros]
+
+	def test_quedan_fuera_de_la_carga_con_la_fecha_de_hoy_o_la_que_se_escribio(self):
+		with patch.object(carga, "dia_del_dano", lambda _: getdate("2026-12-30")):
+			nombre, (con_r,) = self.subir(
+				self.fila("F-1", bill_date="2026-12-30"),
+				self.nueva("F-2", bill_date="2026-12-30"),
+				self.nueva("F-3", bill_date="2026-12-31", posting_date="2027-01-01"),
+			)
+			estado = carga.estado(nombre)
+		_, hoy, escrita = self.creadas(nombre)
+		self.assertEqual(str(frappe.db.get_value(COMPRA, con_r, "posting_date")), "2026-12-30")
+		self.assertEqual([c.dte_carga or None for c in (hoy, escrita)], [None, None])
+		self.assertEqual([c.posting_date for c in (hoy, escrita)], [self.hoy, getdate("2027-01-01")])
+		self.assertEqual(
+			estado["sin_r"],
+			{
+				"texto": "2 compras quedaron sin R, fuera de la carga; 1 es del día del daño o de antes.",
+				"compras": unittest.mock.ANY,
+			},
+		)
+		self.assertEqual(set(estado["sin_r"]["compras"]), {hoy.name, escrita.name})
+		self.assertEqual([d["nombre"] for d in estado["documentos"]], [con_r])
+		hoy.submit()  # se valida como cualquier otra, sin la carga
+		self.assertIn("1 compra quedó", carga.estado(nombre)["sin_r"]["texto"])
+
+	def test_tampoco_entra_dos_veces(self):
+		nombre, _ = self.subir(self.nueva("F-1"))
+		(compra,) = self.creadas(nombre)
+		repetida, _ = self.subir(self.nueva("F-1"))
+		self.assertEqual(self.creadas(repetida), [])
+		a_mano = self.compra(self.clavo, ("Asesoría sin tipo", 1, 5), bill_no="F-1").insert()
+		self.assertError(f"DTE-CARGA-05: La factura F-1 de El Clavo ya está en {a_mano.name}", compra.submit)
+
+	def test_la_que_tiene_un_dte_de_la_empresa_lleva_la_r(self):
+		compra = self.compra(self.clavo, ("Asesoría sin tipo", 1, 5), dte_recuperado="X")
+		with patch.object(carga, "_que_lo_crea", lambda _: "Carga"):
+			self.assertError("DTE-CARGA-13", carga.antes_de_guardar, compra)
+
+	def test_en_un_mes_cerrado_solo_entra_la_recuperada(self):
+		nombre, _ = self.subir(self.fila("F-1"), self.nueva("F-2"))
+		_, nueva = self.creadas(nombre)
+		nueva.update({"posting_date": "2026-12-30", "due_date": None}).save()
+		frappe.db.set_value(
+			"Company",
+			EMPRESA,
+			{
+				"accounts_frozen_till_date": "2026-12-31",
+				"role_allowed_for_frozen_entries": "Accounts User",
+			},
+		)
+		(mes,) = carga.estado(nombre)["meses"]
+		self.assertTrue(mes["cerrado"])
+		with como(CONTADOR):  # con el rol autorizado
+			self.assertError("DTE-CIERRE-02: Diciembre de 2026", nueva.submit)
+			carga.revisar(nombre)
+		self.assertEqual(self.resultados(nombre), [SIN_COMPARAR])
+
+	def test_una_fecha_futura_se_rechaza_siempre(self):
+		manana = add_days(self.hoy, 1)
+		nombre, _ = self.subir(self.fila("F-1", posting_date=str(manana), due_date=str(add_days(manana, 30))))
+		carga.revisar(nombre)
+		self.assertIn("DTE-FECHA-03", self.resultados(nombre)[0])
+
+	def test_avisa_si_la_fecha_contable_es_anterior_a_la_del_proveedor(self):
+		nombre, _ = self.subir(self.fila("F-1", bill_date="2026-12-31"))
+		carga.revisar(nombre)
+		self.assertIn("es anterior a la del documento", self.resultados(nombre)[0])
+
+
 class TestRepetidos(PruebaCarga):
 	def test_la_misma_compra_no_entra_dos_veces(self):
 		_, (compra,) = self.subir(self.fila())
@@ -299,6 +387,7 @@ class TestComprasDeUnDTE(PruebaCarga):
 			"conversion_rate": 1,
 			"credit_to": "Creditors - _TC",
 			"update_stock": 0,
+			"Recuperada": "R",
 			**kw,
 		}
 		return filas
@@ -324,6 +413,43 @@ class TestComprasDeUnDTE(PruebaCarga):
 			(pago["references.reference_name"], pago["references.outstanding_amount"]), (compra, 133)
 		)
 		self.assertEqual(pago["posting_date"], None)
+
+	def test_los_totales_de_cada_mes(self):
+		"""Las validadas y los borradores de la carga, no los demás borradores; la nota de crédito resta y el IVA al costo no cuenta."""
+		iva = {"category": "Total", "add_deduct_tax": "Add", "charge_type": "On Net Total", "rate": 13}
+		iva |= {"account_head": self.IVA, "description": "IVA"}
+		frappe.db.set_value("Account", self.IVA, "dte_tributo", "20")
+
+		def compra(monto, dia, categoria="Total", validar=True):
+			doc = self.compra(
+				self.clavo, ("Asesoría sin tipo", 1, monto), set_posting_time=1, posting_date=dia
+			)
+			doc.update({"due_date": None, "disable_rounded_total": 1, "taxes": []})
+			doc.append("taxes", iva | {"category": categoria})
+			doc.insert()
+			return doc.submit() if validar else doc
+
+		def diciembre():
+			return carga.compras.totales(EMPRESA, getdate("2026-12-01"), getdate("2026-12-31"), nombre)
+
+		self.recibir()
+		nombre, _ = self.subir(*self.completar(self.descargar()))
+		antes = diciembre()
+		compra(200, "2026-12-15")
+		compra(300, "2026-12-15", validar=False)
+		compra(400, "2027-01-01")
+		devuelta = frappe.copy_doc(compra(100, "2026-12-15"))
+		devuelta.update({"is_return": 1, "posting_date": "2026-12-16", "set_posting_time": 1})
+		devuelta.items[0].qty = -1
+		devuelta.insert().reload()
+		devuelta.submit()
+		ahora = diciembre()
+		self.assertEqual(ahora["registradas"] - antes["registradas"], 3)
+		self.assertAlmostEqual(ahora["total"] - antes["total"], 226)
+		self.assertAlmostEqual(ahora["credito"] - antes["credito"], 26)
+		(mes,) = carga.estado(nombre)["meses"]
+		self.assertEqual((mes["mes"], mes["de_la_carga"], mes["cerrado"]), ("Diciembre de 2026", 1, False))
+		self.assertEqual(mes["credito"], ahora["credito"])
 
 	def test_lo_que_no_es_igual_al_dte(self):
 		self.recibir()

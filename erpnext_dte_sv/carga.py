@@ -11,7 +11,7 @@ from frappe.utils.background_jobs import is_job_enqueued
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, recibidos, registro
+from erpnext_dte_sv import agentes, archivos, bitacora, cierre, compras, datos, recibidos, registro
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.reglas import carga_compra as rcompra
 from erpnext_dte_sv.reglas import cre
@@ -23,6 +23,7 @@ COMPRA, PAGO = reglas.COMPRA, reglas.PAGO
 # Además del técnico, que ve todos los Data Import, estos roles ven las cargas.
 VEN_LAS_CARGAS = (datos.ROL, "Accounts User")
 HORAS_DEL_TRABAJO = 6
+CORRELATIVO = "Correlativo DTE"
 DE_LA_FACTURA = (
 	"posting_time",
 	"base_grand_total",
@@ -64,6 +65,10 @@ def antes_de_guardar(doc, method=None):
 	"""Un documento es de una carga si lo crea su Data Import, y lo sigue siendo siempre."""
 	antes = doc.get_doc_before_save()
 	suya = antes.get(CAMPO) if antes else _que_lo_crea(doc)
+	if doc.doctype == COMPRA:
+		if suya and not antes and not _es_recuperada(doc):
+			suya = None
+		doc.set(reglas.CAMPO_RECUPERADA, None)
 	if doc.get(CAMPO) and doc.get(CAMPO) != suya:
 		frappe.throw(reglas.MARCA)
 	doc.set(CAMPO, suya)
@@ -73,6 +78,46 @@ def _que_lo_crea(doc):
 	origen = doc.flags.updater_reference or {}
 	nombre = origen.get("docname") if origen.get("doctype") == IMPORTACION else None
 	return nombre if nombre and frappe.db.get_value(IMPORTACION, nombre, CAMPO) else None
+
+
+def _es_recuperada(compra):
+	"""Si la fila del Excel lleva la R. Sin ella es una compra nueva: entra como un borrador normal, con la fecha contable de hoy."""
+	if compra.get(reglas.CAMPO_RECUPERADA) == reglas.R:
+		return True
+	if compra.get("dte_recuperado"):
+		frappe.throw(reglas.SIN_LA_R)
+	escrita, ahora = getdate(compra.posting_date), bitacora.ahora_sv()
+	compra.posting_date = reglas.fecha_contable(
+		escrita, compra.bill_date and getdate(compra.bill_date), ahora.date()
+	)
+	if compra.posting_date != escrita:
+		compra.posting_time = ahora.time()
+	return False
+
+
+def _del_excel(doc):
+	"""Si lo creó «Subir Excel», también sin R."""
+	suyo = bool(doc.get(CAMPO) or _que_lo_crea(doc))
+	if suyo or doc.doctype != COMPRA:
+		return suyo
+	origen = frappe.get_all("Data Import Log", {"docname": doc.name, "success": 1}, pluck="data_import")
+	return bool(origen and frappe.db.exists(IMPORTACION, {"name": ["in", origen], CAMPO: 1}))
+
+
+def dia_del_dano(empresa):
+	"""El del daño más reciente que el técnico anotó al reanudar la numeración, o None."""
+	# shortcut: la hora del daño la agrega la reanudación de la numeración; quitar esta condición cuando esté en main.
+	if not frappe.db.has_column(CORRELATIVO, "hora_dano"):
+		return None
+	suyas = {"empresa": empresa, "ambiente": frappe.db.get_value(recibidos.EMISOR, empresa, "ambiente")}
+	ultima = frappe.get_all(
+		CORRELATIVO,
+		{**suyas, "hora_dano": ["is", "set"]},
+		pluck="hora_dano",
+		order_by="hora_dano desc",
+		limit=1,
+	)
+	return getdate(ultima[0]) if ultima else None
 
 
 def puede_ver(doc, ptype=None, user=None, debug=False):
@@ -88,8 +133,8 @@ def solo_las_cargas(user=None):
 
 
 def validar(doc, method=None):
-	"""validate de una compra y de un pago: en una carga, nada entra dos veces. Cuenta también los borradores."""
-	if not doc.get(CAMPO):
+	"""validate de una compra y de un pago: nada de un Excel entra dos veces. Cuenta también los borradores."""
+	if not _del_excel(doc):
 		return
 	buscar = {COMPRA: _compra_repetida, PAGO: _pago_repetido}.get(doc.doctype)
 	if repetida := _dte_repetido(doc) or (buscar and buscar(doc)):
@@ -164,6 +209,10 @@ def antes_de_validar(doc, method=None):
 		frappe.throw(reglas.CON_RENTA)
 	if doc.doctype == COMPRA:
 		_revisar_compra(doc)
+		contable, del_proveedor = getdate(doc.posting_date), doc.bill_date and getdate(doc.bill_date)
+		if del_proveedor and contable < del_proveedor:
+			anterior = reglas.msg_fecha_anterior(contable, del_proveedor)
+			doc.flags.dte_avisos = [*(doc.flags.dte_avisos or []), anterior]
 
 
 def _su_dte(compra):
@@ -420,7 +469,10 @@ def estado(carga):
 	revision, documentos = _revision(carga), _documentos(carga)
 	borradores = [d for d in documentos if d.docstatus == 0]
 	en_curso = is_job_enqueued(_trabajo(carga))
+	de_compra = doc.reference_doctype == COMPRA
 	return {
+		"sin_r": _sin_r(carga) if de_compra else None,
+		"meses": _por_mes(carga, documentos) if de_compra else [],
 		"documentos": sorted(
 			(_en_pantalla(d, revision.get(d.name)) for d in documentos),
 			key=lambda d: reglas.PRIMERO.index(d["color"]),
@@ -440,6 +492,40 @@ def estado(carga):
 		and frappe.has_permission(doc.reference_doctype, "submit")
 		and _se_puede_validar(carga),
 	}
+
+
+def _sin_r(carga):
+	"""Las compras de este Excel que quedaron fuera de la carga y nadie ha validado, por si alguien borró una R por error."""
+	creadas = frappe.get_all("Data Import Log", {"data_import": carga, "success": 1}, pluck="docname")
+	nuevas = frappe.get_all(
+		COMPRA,
+		{"name": ["in", creadas or [""]], "docstatus": 0, CAMPO: ["is", "not set"]},
+		["name", "company", "posting_date", "bill_date"],
+	)
+	if not nuevas:
+		return None
+	dano = dia_del_dano(nuevas[0].company)
+	del_dano = [c for c in nuevas if dano and (c.bill_date or c.posting_date) <= dano]
+	return {"texto": reglas.msg_sin_r(len(nuevas), len(del_dano)), "compras": [c.name for c in nuevas]}
+
+
+def _por_mes(carga, documentos):
+	"""Por cada mes contable de la carga, lo que suman sus compras y las que ya estaban validadas, para compararlo con la declaración."""
+	vigentes = [d for d in documentos if d.docstatus < 2]
+	resultado = []
+	for desde, hasta, mes in reglas.meses({d.posting_date for d in vigentes}):
+		suyas = [d for d in vigentes if desde <= d.posting_date <= hasta]
+		resultado.append(
+			{
+				"mes": mes.capitalize(),
+				"desde": str(desde),
+				"hasta": str(hasta),
+				"de_la_carga": len(suyas),
+				"cerrado": any(cierre.esta_cerrado(d) for d in {d.posting_date: d for d in suyas}.values()),
+				**compras.totales(suyas[0].company, desde, hasta, carga),
+			}
+		)
+	return resultado
 
 
 def _suman_sus_dte(borradores):

@@ -5,7 +5,7 @@ from itertools import zip_longest
 from typing import NamedTuple
 
 from erpnext_dte_sv.reglas import cre
-from erpnext_dte_sv.reglas.carga import COMPRAS, PAGOS, VENTA
+from erpnext_dte_sv.reglas.carga import COMPRAS, PAGOS, RECUPERADA, VENTA, R, r_de
 from erpnext_dte_sv.reglas.carga_compra import monto
 from erpnext_dte_sv.reglas.configuracion import NOTA_CREDITO, RETENCION, RETORNO
 from erpnext_dte_sv.reglas.documento import TASA_IVA, TRIBUTO_IVA
@@ -20,6 +20,12 @@ class Igual(NamedTuple):
 
 	columna: str
 	signo: str = ""
+
+
+class PorRevisar(NamedTuple):
+	"""Una celda que ya va llena, pero con color, porque la persona tiene que mirarla."""
+
+	valor: object
 
 
 def filas(cabecera, *tablas):
@@ -89,7 +95,7 @@ def _impuestos(resumen, cuenta_de_iva):
 def compra(json_, recibido, conocido):
 	"""Las filas de la compra o de la devolución de un DTE de proveedor. recibido: su Documento Recibido. conocido: lo que ya está en ERPNext: empresa,
 	proveedor, articulos {código del proveedor: artículo}, cuenta_de_iva, plantilla_sin_iva, y original, la compra que ajusta una nota de
-	crédito; cada uno, None si no está; mueve_existencias, si esa compra las movió (1 sin ella); y retencion, el código del comprobante de retención recuperado de esa compra, o None."""
+	crédito; cada uno, None si no está; mueve_existencias, si esa compra las movió (1 sin ella); dia_del_dano, o None; y retencion, el código del comprobante de retención recuperado de esa compra, o None."""
 	tipo, resumen = recibido["tipo_dte"], json_.get("resumen") or {}
 	es_nota = tipo == NOTA_CREDITO
 	documento = next((nombre for nombre, t in cre.TIPOS.items() if t == tipo), cre.OTRO)
@@ -97,13 +103,17 @@ def compra(json_, recibido, conocido):
 		"supplier": conocido["proveedor"] or FALTA,
 		"company": conocido["empresa"],
 		"set_posting_time": 1,
-		"posting_date": recibido["fecha_emision"],
+		"posting_date": PorRevisar(recibido["fecha_emision"]),
 		"posting_time": recibido["hora"],
 		"bill_no": recibido["codigo"],
 		"bill_date": recibido["fecha_emision"],
 		"dte_documento_proveedor": documento,
 		"update_stock": conocido["mueve_existencias"],  # una devolución, solo si su compra las movió
 	}
+	# El comprobante de retención lo emitió la empresa al registrarla.
+	cabecera[RECUPERADA] = (
+		R if conocido["retencion"] else r_de(recibido["fecha_emision"], conocido["dia_del_dano"])
+	)
 	if conocido["retencion"]:
 		cabecera["dte_recuperado"] = conocido["retencion"]
 	if es_nota:
@@ -136,6 +146,7 @@ def compra_propia(json_, dte, conocido):
 		"posting_date": dte["fecha_emision"],
 		"posting_time": json_["identificacion"]["horEmi"],
 		"dte_recuperado": dte["name"],
+		RECUPERADA: R,  # su DTE lo emitió la empresa al registrarla
 		"update_stock": conocido["mueve_existencias"],  # una devolución, solo si su compra las movió
 	}
 	if tipo == RETENCION:
@@ -222,6 +233,7 @@ def pago(factura):
 # Las columnas que el Excel lleva siempre: ahí se agrega a mano lo que nunca tuvo un DTE.
 SIEMPRE = {
 	COMPRAS: (
+		RECUPERADA,
 		"supplier",
 		"company",
 		"set_posting_time",

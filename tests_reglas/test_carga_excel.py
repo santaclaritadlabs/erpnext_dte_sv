@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import carga_excel as reglas
-from erpnext_dte_sv.reglas.carga_excel import FALTA, Igual
+from erpnext_dte_sv.reglas.carga_excel import FALTA, Igual, PorRevisar
 
 RECIBIDO = {"tipo_dte": "03", "codigo": "COD", "fecha_emision": "2026-12-30", "hora": "10:00:00"}
 CONOCIDO = {
@@ -14,6 +14,7 @@ CONOCIDO = {
 	"plantilla_sin_iva": "Exento - E",
 	"original": "FC-1",
 	"mueve_existencias": 1,
+	"dia_del_dano": None,
 	"retencion": None,
 }
 JSON = {
@@ -41,12 +42,13 @@ CABECERA = {
 	"supplier": "P",
 	"company": "E",
 	"set_posting_time": 1,
-	"posting_date": "2026-12-30",
+	"posting_date": PorRevisar("2026-12-30"),
 	"posting_time": "10:00:00",
 	"bill_no": "COD",
 	"bill_date": "2026-12-30",
 	"dte_documento_proveedor": "Comprobante de crédito fiscal",
 	"update_stock": 1,
+	"Recuperada": None,
 }
 
 
@@ -194,6 +196,7 @@ DEL_PROPIO = {
 	"posting_date": "2026-12-30",
 	"posting_time": "10:00:00",
 	"dte_recuperado": "COD",
+	"Recuperada": "R",
 	"update_stock": 1,
 }
 
@@ -250,12 +253,19 @@ def test_la_compra_de_la_que_solo_quedo_el_comprobante_de_retencion():
 
 def test_la_compra_con_su_comprobante_de_retencion():
 	assert "dte_recuperado" not in reglas.compra(JSON, RECIBIDO, CONOCIDO)[0]
-	assert reglas.compra(JSON, RECIBIDO, CONOCIDO | {"retencion": "CRE"})[0]["dte_recuperado"] == "CRE"
+	con_ella = reglas.compra(JSON, RECIBIDO, CONOCIDO | {"retencion": "CRE"})[0]
+	assert (con_ella["dte_recuperado"], con_ella["Recuperada"]) == ("CRE", "R")
+
+
+def test_trae_la_r_si_no_es_posterior_al_dano():
+	for dano, esperada in (("2026-12-29", None), ("2026-12-30", "R"), ("2026-12-31", "R")):
+		fila = reglas.compra(JSON, RECIBIDO, CONOCIDO | {"dia_del_dano": dano})[0]
+		assert fila["Recuperada"] == esperada
 
 
 def test_las_columnas_salen_aunque_no_haya_filas():
 	assert reglas.columnas("Proveedores", []) == []
 	assert reglas.columnas("Proveedores", [{"a": 1}, {"b": 1, "a": 2}]) == ["a", "b"]
-	assert reglas.columnas("Compras", [{"is_return": 1}])[0] == "supplier"
+	assert reglas.columnas("Compras", [{"is_return": 1}])[:2] == ["Recuperada", "supplier"]
 	assert reglas.columnas("Compras", [{"is_return": 1}])[-1] == "is_return"
 	assert "references.allocated_amount" in reglas.columnas("Pagos", [])

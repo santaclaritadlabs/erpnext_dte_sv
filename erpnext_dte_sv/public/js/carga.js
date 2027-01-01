@@ -15,6 +15,12 @@
 		<thead><tr>${["Documento", "Fecha", "Cliente o proveedor", "Total", "Resultado"].map((t) => `<th>${t}</th>`).join("")}</tr></thead>
 		<tbody>${documentos.map(fila).join("")}</tbody></table></div>`;
 
+	const sin_r = (r) => (r ? `<p><span class="indicator orange"></span>${e(r.texto)} <a href="#" data-lista="sin_r">Ver</a></p>` : "");
+
+	const mes = (m, n) => `<p>${e(m.mes)}: ${m.de_la_carga} de la carga y ${m.registradas} ya registradas, ${dinero(m.total)}, crédito fiscal ${dinero(m.credito)}${m.cerrado
+		? `. <span class="indicator orange"></span>Mes cerrado: <a href="#" data-lista="${n}">revisa que estas compras ya estaban registradas</a>`
+		: ""}</p>`;
+
 	async function pedir(frm, metodo) {
 		await frappe.xcall(METODO + metodo, { carga: frm.doc.name });
 		await dibujar(frm);
@@ -26,13 +32,21 @@
 		if (frm.doc.name !== nombre) return;
 		frm.page.main.find(".dte-carga").remove();
 		frm.clear_custom_buttons();
-		if (!r.documentos.length) return;
+		if (!r.documentos.length && !r.sin_r) return;
 		const { cuantos, total, iva, dte } = r.por_validar;
 		const resumen = `${cuantos === 1 ? "1 borrador" : `${cuantos} borradores`} por ${dinero(total)}${iva ? `, con ${dinero(iva)} de impuestos` : ""}`;
 		const suman = dte.cuantos ? `. ${dte.cuantos === 1 ? "Su DTE suma" : `Sus ${dte.cuantos} DTE suman`} ${dinero(dte.total)}` : "";
+		const borradores = cuantos ? `<p>${resumen}${suman}</p>` : "";
 		// El asistente de Data Import oculta el formulario: la carga va encima de él.
-		$(`<div class="dte-carga frappe-card p-4 mb-4">${cuantos ? `<p>${resumen}${suman}</p>` : ""}${r.en_curso ? `<p class="text-muted">Trabajando…</p>` : ""}${tabla(r.documentos)}</div>`)
-			.prependTo(frm.page.main);
+		$(`<div class="dte-carga frappe-card p-4 mb-4">${sin_r(r.sin_r)}${borradores}${r.meses.map(mes).join("")}${r.en_curso ? `<p class="text-muted">Trabajando…</p>` : ""}${r.documentos.length ? tabla(r.documentos) : ""}</div>`)
+			.prependTo(frm.page.main)
+			.on("click", "a[data-lista]", (evento) => {
+				evento.preventDefault();
+				const m = r.meses[evento.target.dataset.lista];
+				frappe.set_route("List", "Purchase Invoice", m
+					? { dte_carga: nombre, posting_date: ["between", [m.desde, m.hasta]] }
+					: { name: ["in", r.sin_r.compras] });
+			});
 		clearTimeout(frm.dte_espera);
 		if (r.en_curso) frm.dte_espera = setTimeout(() => frm.doc.name === nombre && dibujar(frm), CADA);
 		if (r.revisar) frm.add_custom_button("Revisar", () => pedir(frm, "revisar"));

@@ -5,7 +5,9 @@ import json
 from decimal import Decimal
 
 import frappe
-from frappe.utils import cstr
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Count, Sum
+from frappe.utils import cstr, flt
 
 from erpnext_dte_sv.reglas import cre
 from erpnext_dte_sv.reglas import documento as rd
@@ -161,3 +163,31 @@ def cuenta_de_iva(empresa):
 	)
 	filas = plantilla and _filas_de_iva(frappe.get_doc("Purchase Taxes and Charges Template", plantilla))
 	return filas[0][0] if filas else None
+
+
+def totales(empresa, desde, hasta, carga):
+	"""{registradas, total, credito} de las compras de la empresa con fecha contable en esos días: las validadas y los borradores de esa carga.
+	registradas: cuántas no son de ella. Una devolución resta. El IVA que va al costo no da crédito."""
+	c, t, cuenta = (
+		frappe.qb.DocType(dt) for dt in ("Purchase Invoice", "Purchase Taxes and Charges", "Account")
+	)
+	de_la_carga = c.dte_carga == carga
+	entran = (
+		(c.company == empresa)
+		& c.posting_date[desde:hasta]
+		& ((c.docstatus == 1) | ((c.docstatus == 0) & de_la_carga))
+	)
+	((total, todas),) = frappe.qb.from_(c).select(Sum(c.base_grand_total), Count("*")).where(entran).run()
+	((suyas,),) = frappe.qb.from_(c).select(Count("*")).where(entran & de_la_carga).run()
+	monto = t.base_tax_amount_after_discount_amount
+	((credito,),) = (
+		frappe.qb.from_(c)
+		.join(t)
+		.on((t.parent == c.name) & (t.parenttype == "Purchase Invoice"))
+		.join(cuenta)
+		.on((cuenta.name == t.account_head) & (cuenta.dte_tributo == rd.TRIBUTO_IVA))
+		.select(Sum(Case().when(t.add_deduct_tax == "Deduct", -monto).else_(monto)))
+		.where(entran & (t.category != "Valuation"))
+		.run()
+	)
+	return {"registradas": todas - suyas, "total": flt(total, 2), "credito": flt(credito, 2)}
