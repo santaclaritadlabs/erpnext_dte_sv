@@ -41,7 +41,7 @@ flowchart TB
 <h3>2. El técnico sube los DTE de los proveedores</h3>
 <p>Cada proveedor envió su DTE en dos archivos: un JSON, que tiene los datos, y un PDF, que es para leerlo. El técnico los toma de la nube, o del correo donde llegaron, y los sube a la pantalla <strong>«Documentos recibidos»</strong>.</p>
 <p>Antes de guardar, esa pantalla muestra con qué JSON quedó unido cada PDF, y ahí se corrige si alguno está equivocado (<a href="administracion-dte.html">ESP-017</a>).</p>
-<p>El Excel de compras sale de esos JSON. Si falta el de una compra, esa compra no entra hasta encontrarlo.</p>
+<p>El Excel de compras sale de esos JSON. Si falta el de una compra que sí tuvo DTE, esa compra no entra hasta encontrarlo.</p>
 <h3>3. Quien registra las ventas y las compras completa el Excel</h3>
 <p>El técnico lo descarga en «Por atender», con el botón <strong>«Descargar Excel»</strong>. Ahí están todos, también los de compras: uno por cada tipo de documento, con las celdas que faltan resaltadas.</p>
 <table>
@@ -60,13 +60,13 @@ flowchart TB
 </tr>
 <tr>
 <td>Compras con DTE del proveedor</td>
-<td>Proveedor, fecha, cantidades, precios e impuestos</td>
-<td>Qué producto o gasto es cada línea. Si se le retuvo renta al proveedor, también el número de la constancia que se le entregó</td>
+<td>Proveedor, fechas, cantidades, precios, impuestos y la columna «Recuperada»</td>
+<td>Qué producto o gasto es cada línea, y la fecha contable si la compra se declaró en otro mes. Si lleva R y se le retuvo renta al proveedor, también el número de la constancia que ya se le entregó</td>
 </tr>
 <tr>
 <td>Compras que nunca tuvieron DTE, como una factura del exterior</td>
 <td>Nada</td>
-<td>Todo, leyendo el documento</td>
+<td>Todo, leyendo el documento, y la R si ya estaba registrada</td>
 </tr>
 <tr>
 <td>Pagos</td>
@@ -76,15 +76,41 @@ flowchart TB
 </tbody>
 </table>
 <p>Las cuentas contables no se piden: ERPNext usa las que la empresa ya configuró.</p>
+<p><strong>La columna «Recuperada»</strong> está en los Excel de compras y de notas de proveedores. Una R significa «ya estaba registrada antes del daño». Hace falta porque entre los DTE de los proveedores puede haber compras nuevas, que nadie había registrado, y esas no son una recuperación. Si se perdió una sola compra, también se carga con el Excel, con una sola fila.</p>
+<p>El conector escribe la R cuando la fecha del DTE no es posterior al daño, que el técnico anotó al reanudar la numeración (ESP-022). Quien completa el Excel la borra si la compra es nueva. Ejemplo: el daño fue el 1 de enero y una factura del 30 de diciembre todavía no se había registrado. Trae una R, y hay que borrarla.</p>
+<p><strong>Cada compra lleva dos fechas.</strong> La fecha del proveedor es la de su DTE y no se cambia. La fecha contable decide en qué mes cuenta la compra; viene resaltada y con la misma fecha del proveedor. Si la compra se declaró en otro mes, se copia la fecha del libro de compras. Ejemplo: una factura del 30 de noviembre que se declaró en diciembre lleva una fecha contable de diciembre.</p>
 <h3>4. El técnico sube el Excel</h3>
 <p>Lo hace en «Por atender», con el botón «Subir Excel». Las facturas quedan como <strong>borradores</strong>: se pueden ver y corregir, pero todavía no cuentan en la contabilidad ni en el inventario. Lo que entró con un mismo Excel es una <strong>carga</strong>.</p>
+<p>En las compras, la R decide qué entra en la carga:</p>
+<table>
+<thead>
+<tr>
+<th>Compra</th>
+<th>Qué pasa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Con R</td>
+<td>Entra en la carga con la fecha contable del Excel. Queda marcada como recuperada y se puede filtrar en la lista de compras. No genera otra constancia de renta</td>
+</tr>
+<tr>
+<td>Sin R</td>
+<td>Queda como un borrador normal, fuera de la carga. Lo valida quien registra las compras, como cualquier otra, y genera su constancia si se retuvo renta</td>
+</tr>
+</tbody>
+</table>
+<p>Una compra sin R toma como fecha contable la de hoy. Si la persona escribió otra, se respeta. Para dejar la misma fecha del proveedor, se cambia en el borrador, porque en el Excel el conector no distingue si se dejó a propósito.</p>
+<p>Al terminar de subir, la pantalla avisa cuántas compras quedaron sin R y cuántas de ellas son del día del daño o de antes, por si alguien borró una R por error. Ejemplo: «3 compras quedaron sin R, fuera de la carga; 2 son del día del daño o de antes». El aviso abre la lista de esas compras. Si fue un error, se borra ese borrador y se sube otra vez la compra con su R.</p>
 <h3>5. Quien registra las ventas y las compras revisa la carga</h3>
 <p>Pulsa <strong>«Revisar»</strong>. El conector prueba la carga completa sin guardarla y muestra los errores. La persona corrige esos borradores en ERPNext y revisa otra vez. Si una factura no se puede resolver ese día, borra su borrador para no detener a las demás; su DTE vuelve a «Por atender».</p>
 <h3>6. El Administrador DTE valida</h3>
 <p>Es el rol de ERPNext de quien lleva la facturación electrónica, normalmente el contador. Mira cuántas facturas trae la carga, cuánto suman con su IVA y cuánto suman sus DTE. Las compras sin DTE las compara con el documento, porque el conector no tiene con qué compararlas y solo dice «Lista, sin DTE para comparar».</p>
+<p>En las compras, la pantalla muestra además, por cada mes contable, el total y el crédito fiscal, que es el IVA que la empresa descuenta. Suma las compras de la carga y las que ese mes ya tenía validadas, para poder compararlas con la declaración antes de validar. Ejemplo: «Diciembre: 30 de la carga y 610 ya registradas, $90,400.00, crédito fiscal $10,400.00»; si la declaración de diciembre dice $10,439.00, falta una compra o quedó en otro mes.</p>
 <p>Después pulsa <strong>«Validar carga»</strong>, que deja las facturas en firme. El botón aparece solo para este rol, y solo si la última revisión no tuvo errores. ERPNext guarda quién subió la carga y quién la validó.</p>
 <h3>7. El Administrador DTE compara los totales</h3>
 <p>Comprueba que «Por atender» quedó sin DTE pendientes; si falta una factura, su DTE aparece ahí. Después compara las ventas del mes con el reporte «Resumen del período», que suma los DTE sellados, y con la declaración si ya se presentó. Si no cuadran, el reporte «Conciliación» ayuda a encontrar la factura que sobra o que no coincide con su DTE.</p>
+<p>Las compras se comparan igual con la declaración: el total y el crédito fiscal de cada mes. Si también se perdió el asiento con que se liquidó el IVA o la renta de un mes, el contador lo registra otra vez a mano, porque no sale de ningún DTE.</p>
 <h3>En qué orden se cargan los Excel</h3>
 <p>Cada grupo usa datos del anterior, así que se valida antes de subir el siguiente:</p>
 <ol type="1">
@@ -174,6 +200,12 @@ flowchart TB
 </tr>
 </tbody>
 </table>
+<p>Las compras tienen dos reglas más, que valen para todas, también las que se escriben a mano:</p>
+<ul>
+<li><strong>En un mes cerrado solo entran compras recuperadas</strong>, y solo las registra la persona con el rol autorizado. Una compra nueva con fecha de ese mes cambiaría lo que ya se declaró. Son recuperadas las que llevan R y las que están unidas a un DTE recuperado de la empresa, como la compra a alguien no inscrito en el IVA. Para cualquier otro caso, el contador abre el mes.</li>
+<li><strong>La fecha contable no puede ser futura</strong>, porque la compra contaría en un mes que no ha llegado. Ejemplo: hoy es 5 de enero y alguien escribe 15 de diciembre de 2027 en vez de 2026.</li>
+</ul>
+<p>Estas dos reglas son controles del conector, no exigencias de la ley.</p>
 <h2 id="corregir">Cómo se corrige un error</h2>
 <p><strong>Antes de validar</strong>, se corrige o se borra el borrador.</p>
 <p><strong>Si solo está mal una cuenta contable</strong>, se cambia en la factura validada y ERPNext corrige los asientos. El DTE no cambia.</p>
@@ -226,6 +258,9 @@ flowchart TB
 <p><strong>Definiciones</strong></p>
 <ul>
 <li><strong>Qué es una carga de recuperación.</strong> «Subir Excel» crea el Data Import con una marca de solo lectura. El servidor copia su nombre al campo de solo lectura «Carga de recuperación» de cada documento que crea. Nadie puede poner esa marca ni ese campo a mano, por formulario, API o importación, y el conector impide borrar un Data Import marcado.</li>
+<li><strong>Columna «Recuperada».</strong> Vale en las compras y en las notas de proveedores. Solo acepta R o vacío. Se escribe sola si la fecha del DTE es igual o anterior al día del daño guardado en «Reanudar numeración»; si hay varias series, cuenta el daño más reciente. El servidor pone «Carga de recuperación» solo a las filas con R. Una compra con DTE propio recuperado (sujeto excluido o comprobante de retención) siempre lleva R, porque su DTE lo emitió la empresa al registrarla; si se borra, la fila se rechaza. Una fila sin R que trae número de constancia también se rechaza, porque una compra nueva todavía no tiene constancia.</li>
+<li><strong>Fecha contable sin R.</strong> El Excel trae en posting_date la fecha del DTE (bill_date). Si la fila no lleva R y las dos siguen iguales, el servidor pone la de hoy en El Salvador; si son distintas, respeta la escrita. Es también la fecha de entrada al inventario.</li>
+<li><strong>Compra recuperada.</strong> Es la que tiene «Carga de recuperación» o «DTE recuperado». Solo ella se valida en un período cerrado, con cualquiera de los tres cierres de ERPNext; las demás se rechazan, aunque el usuario tenga el rol exento. Los saldos iniciales y las copias corregidas de una compra cancelada no son recuperadas: necesitan el mes abierto. Las dos reglas se comprueban al validar, no al guardar el borrador. Mensajes: «DTE-CIERRE-02: &lt;mes&gt; está cerrado y solo admite compras recuperadas. Usa una fecha de un mes abierto o pide al contador que lo abra.» y «DTE-FECHA-03: La fecha contable &lt;fecha&gt; es futura. Escribe la de hoy o una anterior.»</li>
 <li><strong>Qué DTE entran.</strong> Los sellados y vigentes sin factura. «Descargar Excel» y el contador excluyen los «Por comprobar» y los invalidados, y «Revisar» y «Validar carga» los rechazan, por si el estado cambió después de descargar.</li>
 <li><strong>Comparación de una compra con DTE del proveedor.</strong> DTE-NUM-03 no sirve, porque arma DTE propios. Una regla nueva compara el JSON recibido con la compra. Bloquean: tipo, proveedor (NIT), fecha del documento, total (los mismos totales que acepta hoy DTE-REC-06) y, si el JSON los trae, IVA retenido y percibido. El crédito fiscal distinto avisa. Los montos gravado, exento y no sujeto también avisan, porque dependen de cómo se registró el gasto.</li>
 <li><strong>Compra que se recarga con constancia.</strong> Si el número ya existe, es del mismo proveedor y su compra está cancelada por «Deshacer carga», la constancia se une a la compra nueva. Con el mismo monto sujeto y retenido no cambia. Con otro monto sigue el reemplazo que ya hace el conector, con número nuevo y aviso. Si la compra a la que está unida sigue vigente, se rechaza.</li>
@@ -252,6 +287,8 @@ flowchart TB
 <li>Un DTE que pasa a invalidado después de descargar el Excel. Una compra con constancia deshecha y recargada, con el mismo monto y con otro. Poner a mano la marca de carga y borrar su Data Import: se rechaza. Dos cobros en efectivo iguales de clientes distintos: se aceptan. Un usuario sin el rol y un mes cerrado entre la revisión y la validación. Deshacer, llamando directo al servidor, una venta real y una que entró por un Data Import común: las dos se rechazan. Una venta recuperada una por una sí se deshace, y su DTE vuelve a «Por atender». Deshacer una selección en la que una factura falla: no se cancela ninguna.</li>
 <li>1,000 facturas, con el tiempo medido en un servidor de 4 GB.</li>
 <li>Cambiar la cuenta de una venta y de una compra, cargadas y normales: con el período abierto, la contabilidad cambia; con cada uno de los tres cierres, se rechaza con DTE-CIERRE-01 y la factura conserva su cuenta.</li>
+<li>Un Excel con compras con R y sin R: las primeras entran en la carga con su fecha; las otras quedan fuera, con la fecha de hoy o con la que se escribió, y el aviso las cuenta. «Validar carga» y «Deshacer carga» no tocan las que no llevan R. Una compra sin R genera su constancia; una con R conserva la original.</li>
+<li>En un mes cerrado, con el rol autorizado: se rechazan una compra escrita a mano y una sin R, y se aceptan una con R y una unida a su DTE recuperado. Una fecha futura se rechaza siempre, comparada con el día de El Salvador y no con el del servidor. Los totales por mes coinciden con la suma de las compras.</li>
 </ul>
 </main>
 </body>
