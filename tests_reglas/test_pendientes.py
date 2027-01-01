@@ -319,6 +319,7 @@ def test_un_dte_recuperado_sin_su_documento():
 		"SINV-1",
 		"Abrir factura",
 	)
+	assert rp.del_recuperado(d, borrador=("Delivery Note", "DN-1")).accion == "Abrir entrega"
 	retorno = {**d, "tipo_dte": "18", "numero_control": None, "receptor": None}
 	assert rp.del_recuperado(retorno)[1] == "Evento de Retorno: falta su devolución"
 	assert rp.del_recuperado(retorno, falta_el_original=True) == rp.Asunto(
