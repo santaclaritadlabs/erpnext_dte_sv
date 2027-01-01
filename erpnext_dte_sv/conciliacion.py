@@ -222,7 +222,7 @@ def _que_no_tienen(doctype, sin_dte, emisor):
 
 
 def _sin_recibido(doctype, documentos, emisor):
-	"""Las filas de las compras sin el documento de su proveedor y de las ventas en consignación liquidadas sin su CLE."""
+	"""Las filas de las compras sin el documento de su proveedor o sin su PDF y de las ventas en consignación liquidadas sin su CLE."""
 	if doctype not in FALTA_RECIBIDO or not documentos:
 		return []
 	faltan = FALTA_RECIBIDO[doctype](list(documentos))
@@ -244,14 +244,19 @@ def _compras_sin_documento(nombres):
 			"supplier.dte_sujeto_excluido as excluido",
 			"supplier.dte_domiciliado as domiciliado",
 			"dte_documento_recibido.estado as recibido",
+			"dte_documento_recibido.descargables as archivos",
 		],
 	)
-	return {
-		c.name: reglas.que_recibido_falta(domiciliado=c.domiciliado)
+	faltan = {
+		c.name: reglas.que_recibido_falta(
+			domiciliado=c.domiciliado,
+			tiene=c.recibido not in (None, reglas_recibidos.INVALIDADO),
+			con_pdf=reglas_recibidos.tiene_pdf(c.archivos),
+		)
 		for c in compras
-		if c.recibido in (None, reglas_recibidos.INVALIDADO)
-		and not reglas_recibidos.la_emite_la_empresa(c.excluido, c.domiciliado, c.dte_tipo_dte)
+		if not reglas_recibidos.la_emite_la_empresa(c.excluido, c.domiciliado, c.dte_tipo_dte)
 	}
+	return {nombre: situacion for nombre, situacion in faltan.items() if situacion}
 
 
 def _ventas_sin_cle(nombres):

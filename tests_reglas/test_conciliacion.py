@@ -152,6 +152,7 @@ def test_reemplazada():
 		(rc.SIN_DOCUMENTO, "Purchase Invoice", "Subir documento"),
 		(rc.SIN_CLE, "Sales Invoice", "Subir documento"),
 		(rc.SIN_PDF, "Purchase Invoice", "Subir PDF"),
+		(rc.SIN_PDF_DEL_DTE, "Purchase Invoice", "Agregar PDF"),
 	],
 )
 def test_el_boton_de_cada_situacion(situacion, doctype, boton):
@@ -160,7 +161,7 @@ def test_el_boton_de_cada_situacion(situacion, doctype, boton):
 
 def test_que_se_muestra():
 	por_omision = [s for s in rc.ORDEN if rc.se_muestra(s, tambien_sin_dte=False)]
-	recibidos = [rc.SIN_DOCUMENTO, rc.SIN_CLE, rc.SIN_PDF]
+	recibidos = [rc.SIN_DOCUMENTO, rc.SIN_CLE, rc.SIN_PDF, rc.SIN_PDF_DEL_DTE]
 	assert por_omision == [rc.FALTA, rc.RECHAZO, rc.DTE_VIGENTE, rc.DTE_INVALIDADO, *recibidos, rc.CAMINO]
 	assert [s for s in rc.ORDEN if rc.se_muestra(s, tambien_sin_dte=True)] == [*por_omision, rc.NO_LLEVA]
 
@@ -215,11 +216,17 @@ def test_como_van_los_recibidos(situaciones, texto, color):
 
 
 def test_que_recibido_falta():
-	situaciones = [rc.que_recibido_falta(domiciliado=1), rc.que_recibido_falta(domiciliado=0)]
-	assert situaciones == [rc.SIN_DOCUMENTO, rc.SIN_PDF]
+	situaciones = [
+		rc.que_recibido_falta(domiciliado=1, tiene=False, con_pdf=False),
+		rc.que_recibido_falta(domiciliado=0, tiene=False, con_pdf=False),
+		rc.que_recibido_falta(domiciliado=1, tiene=True, con_pdf=False),
+	]
+	assert situaciones == [rc.SIN_DOCUMENTO, rc.SIN_PDF, rc.SIN_PDF_DEL_DTE]
+	assert rc.que_recibido_falta(domiciliado=1, tiene=True, con_pdf=True) is None
 	assert [(s.texto, rc.MOTIVO_DEL_RECIBIDO[s]) for s in situaciones] == [
 		("Sin documento", "El proveedor no lo ha entregado"),
 		("Falta el PDF", "Factura del exterior sin su archivo"),
+		("Falta el PDF", "Solo está el JSON del proveedor"),
 	]
 
 

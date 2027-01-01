@@ -4,6 +4,7 @@ proveedor, y lo enlaza a su compra o a su venta. Las decisiones y los textos est
 from decimal import Decimal
 
 import frappe
+from frappe import _dict
 from frappe.utils import cint, cstr, escape_html, getdate
 from frappe.utils.pdf import pdf_contains_js
 from pypdf.errors import PyPdfError
@@ -60,19 +61,37 @@ def _respuesta(situacion, texto=None, documento=None):
 	return {"situacion": situacion, "texto": texto, "documento": documento}
 
 
-def _del_pedido():
-	"""(nombre, contenido) del archivo que trae el pedido."""
-	archivo = frappe.request.files.get("file") if frappe.request else None
+def _del_pedido(campo="file"):
+	"""(nombre, contenido) del archivo que trae el pedido en ese campo."""
+	archivo = frappe.request.files.get(campo) if frappe.request else None
 	if not archivo:
-		frappe.throw("Falta el archivo.")
+		frappe.throw("Falta el PDF." if campo == "pdf" else "Falta el archivo.")
 	return archivo.filename, archivo.stream.read()
 
 
 @frappe.whitelist(methods=["POST"])
 def subir(empresa, compra=None, reemplazar=False):
-	"""Un archivo de un proveedor: el JSON de un DTE o de un evento, o el PDF con su código de generación en el nombre. Con compra, lo
-	enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}. reemplazar: la persona ya vio que está guardado con otros datos."""
-	return recibir(empresa, *_del_pedido(), compra=compra, reemplazar=bool(cint(reemplazar)))
+	"""Un archivo de un proveedor: el JSON de un DTE o de un evento, o el PDF con su código de generación en el nombre. Con compra, el
+	pedido trae el JSON y además su PDF, y los enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}. reemplazar: la persona
+	ya vio que está guardado con otros datos."""
+	reemplazar = bool(cint(reemplazar))
+	if compra:
+		return recibir_con_pdf(compra, _del_pedido(), _del_pedido("pdf"), reemplazar=reemplazar)
+	return recibir(empresa, *_del_pedido(), reemplazar=reemplazar)
+
+
+def recibir_con_pdf(compra, json_, pdf, *, reemplazar=False):
+	"""El DTE de una compra con sus dos archivos, cada uno (nombre, contenido). Si uno no sirve, no guarda ninguno."""
+	inv = _revisar_compra(compra)
+	if not _se_abre(pdf[1]):
+		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(pdf[0]))
+	_, error = reglas.leer(*json_)
+	if error:
+		return _respuesta(RECHAZADO, error)
+	respuesta = recibir(inv.company, *json_, compra=compra, reemplazar=reemplazar)
+	if respuesta["situacion"] not in (OTROS_DATOS, RECHAZADO):
+		_guardar_pdf(respuesta["documento"], pdf[1])
+	return respuesta
 
 
 def recibir(empresa, archivo, contenido, compra=None, *, reemplazar=False):
@@ -316,7 +335,7 @@ def recibir_pdf(compra, archivo, contenido, *, confirmado=False):
 	if not _se_abre(contenido):
 		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
 	clase = {reglas.ADJUNTAR_PAPEL: reglas.EN_PAPEL, reglas.ADJUNTAR_DEL_EXTERIOR: reglas.DEL_EXTERIOR}
-	clase = next((clase[b] for b in _botones(inv) if b in clase), None)
+	clase = next((clase[b] for b in _botones(inv, _vigente(inv)) if b in clase), None)
 	if not clase:
 		return _respuesta(RECHAZADO, reglas.msg_ya_tiene(compra))
 	if not confirmado and (otra := _otra_compra_con(inv.company, archivos.sha256(contenido))):
@@ -454,7 +473,10 @@ def _enlazados_a(doctype, nombre):
 	filtros = {"documento_tipo": doctype, "documento": nombre, "parenttype": DT}
 	recibidos = frappe.get_all(ENLACE, filtros, pluck="parent")
 	return frappe.get_all(
-		DT, {"name": ["in", recibidos or [""]]}, ["name", "clase", "estado"], order_by="creation desc"
+		DT,
+		{"name": ["in", recibidos or [""]]},
+		["name", "clase", "estado", "descargables"],
+		order_by="creation desc",
 	)
 
 
@@ -575,29 +597,35 @@ def cle_de_las_ventas():
 
 @frappe.whitelist()
 def de_la_compra(compra):
-	"""Lo que la compra ofrece para adjuntar el documento de su proveedor, y los PDF que ya tiene adjuntos."""
+	"""Lo que la compra ofrece para adjuntar el documento de su proveedor, los PDF que ya tiene adjuntos y su documento recibido."""
 	inv = frappe.get_doc(COMPRA, compra)
 	if inv.docstatus == 2 or not inv.has_permission("write") or not _puede(inv.company):
-		return {"botones": [], "pdf": []}
+		return {"botones": [], "pdf": [], "documento": None}
+	actual = _vigente(inv)
 	filtros = {"attached_to_doctype": COMPRA, "attached_to_name": compra, "file_name": ["like", "%.pdf"]}
 	return {
-		"botones": _botones(inv),
+		"botones": _botones(inv, actual),
+		"documento": actual.name,
 		"pdf": frappe.get_all("File", filtros, ["name", "file_name"], order_by="creation desc"),
 	}
 
 
-def _botones(inv):
+def _vigente(inv):
+	"""El documento recibido que vale en la compra, o uno vacío."""
+	recibidos = {r.name: r for r in _enlazados_a(COMPRA, inv.name) if r.estado != reglas.INVALIDADO}
+	return recibidos.get(reglas.el_de_la_compra(list(recibidos.values()))) or _dict()
+
+
+def _botones(inv, actual):
 	excluido, domiciliado = frappe.db.get_value(
 		"Supplier", inv.supplier, ["dte_sujeto_excluido", "dte_domiciliado"]
-	)
-	actual = reglas.el_de_la_compra(
-		[r for r in _enlazados_a(COMPRA, inv.name) if r.estado != reglas.INVALIDADO]
 	)
 	return reglas.botones(
 		{
 			"es_nuestro": reglas.la_emite_la_empresa(excluido, domiciliado, inv.dte_tipo_dte),
 			"domiciliado": bool(domiciliado),
-			"clase": actual and frappe.db.get_value(DT, actual, "clase"),
+			"clase": actual.clase,
+			"con_pdf": reglas.tiene_pdf(actual.descargables),
 		}
 	)
 

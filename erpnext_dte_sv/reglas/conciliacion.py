@@ -28,7 +28,7 @@ FALTAN_RECIBIDOS = "Falta el documento recibido"
 APARTE = (NO_COINCIDEN, FALTAN_RECIBIDOS)  # cada una con su número, fuera de esa suma
 SALDOS_INICIALES = "Saldos iniciales, sin DTE"
 DOCUMENTO, DTE = "documento", "dte"
-SUBIR, SUBIR_PDF = "Subir documento", "Subir PDF"
+SUBIR, SUBIR_PDF, AGREGAR_PDF = "Subir documento", "Subir PDF", "Agregar PDF"
 
 SELLADO = Situacion("Con sello", estados.VERDE, CON_SELLO)
 CAMINO = Situacion("En camino", estados.AZUL, EN_CAMINO)
@@ -39,10 +39,12 @@ DTE_INVALIDADO = Situacion("No coinciden", estados.NARANJA, NO_COINCIDEN, DOCUME
 SIN_DOCUMENTO = Situacion("Sin documento", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR)
 SIN_CLE = Situacion("Falta el CLE", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR)
 SIN_PDF = Situacion("Falta el PDF", estados.NARANJA, FALTAN_RECIBIDOS, SUBIR_PDF)
+SIN_PDF_DEL_DTE = Situacion("Falta el PDF", estados.NARANJA, FALTAN_RECIBIDOS, AGREGAR_PDF)
 MOTIVO_DEL_RECIBIDO = {
 	SIN_DOCUMENTO: "El proveedor no lo ha entregado",
 	SIN_CLE: "Venta en consignación sin su comprobante de liquidación",
 	SIN_PDF: "Factura del exterior sin su archivo",
+	SIN_PDF_DEL_DTE: "Solo está el JSON del proveedor",
 }
 NO_LLEVA = Situacion("No lleva DTE", estados.GRIS)
 # Lo que hay que resolver primero va arriba.
@@ -172,7 +174,7 @@ def reemplazada_por(documento):
 
 def accion(situacion, doctype):
 	"""El texto del botón, o None si no hay nada que hacer."""
-	if situacion.abre in (None, SUBIR, SUBIR_PDF):
+	if situacion.abre in (None, SUBIR, SUBIR_PDF, AGREGAR_PDF):
 		return situacion.abre
 	return "Abrir DTE" if situacion.abre == DTE else f"Abrir {en_corto(doctype)}"
 
@@ -220,8 +222,10 @@ def como_va(situaciones):
 	return "Completa", estados.VERDE
 
 
-def que_recibido_falta(*, domiciliado):
-	"""La situación de una compra sin el documento de su proveedor."""
+def que_recibido_falta(*, domiciliado, tiene, con_pdf):
+	"""La situación de una compra a la que le falta algo de su proveedor, o None. tiene: si ya está su documento; con_pdf: si trae PDF."""
+	if tiene:
+		return None if con_pdf else SIN_PDF_DEL_DTE
 	return SIN_DOCUMENTO if domiciliado else SIN_PDF
 
 

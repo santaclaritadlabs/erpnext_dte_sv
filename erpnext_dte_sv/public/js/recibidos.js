@@ -15,9 +15,11 @@ erpnext_dte_sv.recibidos = (() => {
 		falta_compra: ["Falta su compra", "orange"],
 	};
 
-	async function enviar(metodo, archivo, valores) {
+	// pdf: el que acompaña a un JSON.
+	async function enviar(metodo, archivo, { pdf, ...valores }) {
 		const cuerpo = new FormData();
 		if (archivo) cuerpo.append("file", archivo, archivo.name);
+		if (pdf) cuerpo.append("pdf", pdf, pdf.name);
 		Object.entries(valores).filter(([, v]) => v).forEach(([k, v]) => cuerpo.append(k, v));
 		const r = await fetch(`/api/method/${METODO}${metodo}`, {
 			method: "POST", body: cuerpo, headers: { Accept: "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token },
@@ -38,15 +40,17 @@ erpnext_dte_sv.recibidos = (() => {
 		return { situacion: "ya_estaba", documento: r.documento };
 	}
 
-	// Un cuadro con su selector de archivos. al_enviar recibe los archivos, los demás valores y cómo decir su avance en el botón.
-	function cuadro({ titulo, acepta, multiple, campos = [], al_enviar }) {
+	// Un cuadro con sus selectores de archivos. pide: los que hay que elegir; si es más de uno, cada uno con su rótulo. al_enviar recibe
+	// los archivos en ese orden, los demás valores y cómo decir su avance en el botón.
+	function cuadro({ titulo, acepta, multiple, pide = [{ rotulo: "Archivo", acepta }], campos = [], al_enviar }) {
 		const dialogo = new frappe.ui.Dialog({
 			title: titulo,
 			fields: [...campos, { fieldname: "selector", fieldtype: "HTML", depends_on: `eval:!doc.adjunto || doc.adjunto === "${OTRO}"` }],
 			primary_action_label: "Subir",
 			async primary_action({ selector, ...valores }) {
-				const archivos = [...$archivos[0].files];
-				if (!archivos.length && (!valores.adjunto || valores.adjunto === OTRO)) return $archivos.trigger("focus");
+				const vacio = selectores.find(({ $archivo, opcional }) => !opcional && !$archivo[0].files.length);
+				if (vacio && (!valores.adjunto || valores.adjunto === OTRO)) return vacio.$archivo.trigger("focus");
+				const archivos = multiple ? [...selectores[0].$archivo[0].files] : selectores.map(({ $archivo }) => $archivo[0].files[0]);
 				dialogo.disable_primary_action();
 				try {
 					await al_enviar(archivos, valores, (texto) => dialogo.get_primary_btn().text(texto));
@@ -56,8 +60,12 @@ erpnext_dte_sv.recibidos = (() => {
 				}
 			},
 		});
-		const $archivos = $(`<input type="file" class="form-control" style="height: auto" aria-label="Archivo" accept="${acepta}" ${multiple ? "multiple" : ""}>`)
-			.appendTo(dialogo.fields_dict.selector.$wrapper);
+		const selectores = pide.map(({ rotulo, acepta, opcional }) => {
+			const $grupo = $(`<label class="form-group" style="display: block">${pide.length > 1 ? `<span class="control-label ${opcional ? "" : "reqd"}">${rotulo}</span>` : ""}
+				<input type="file" class="form-control" style="height: auto" aria-label="${rotulo}" accept="${acepta}" ${multiple ? "multiple" : ""} ${opcional ? "" : "required"}></label>`)
+				.appendTo(dialogo.fields_dict.selector.$wrapper);
+			return { opcional, $archivo: $grupo.find("input") };
+		});
 		dialogo.show();
 		return dialogo;
 	}
@@ -156,20 +164,21 @@ erpnext_dte_sv.recibidos = (() => {
 	const con_sello = (frm) => cuadro({ titulo: "Subir con sello", acepta: ".json",
 		al_enviar: ([archivo]) => subir(archivo, { empresa: frm.doc.empresa }).then(y_despues(recargar(frm))) });
 
-	const agregar_pdf = (frm) => cuadro({ titulo: "Agregar PDF", acepta: ".pdf",
-		al_enviar: ([archivo]) => enviar("agregar_pdf", archivo, { documento: frm.docname }).then(y_despues(recargar(frm))) });
+	const el_pdf = (titulo, documento, al_terminar) => cuadro({ titulo, acepta: ".pdf",
+		al_enviar: ([archivo]) => enviar("agregar_pdf", archivo, { documento }).then(y_despues(al_terminar)) });
 
-	// con_pdf: si también se acepta un PDF, que la persona dice qué es.
-	function adjuntar_dte({ titulo, empresa, compra, con_pdf, al_terminar }) {
+	const agregar_pdf = (frm) => el_pdf("Agregar PDF", frm.docname, recargar(frm));
+
+	// o_papel: si también se acepta un PDF sin su JSON, que la persona dice qué es.
+	function adjuntar_dte({ titulo, empresa, compra, o_papel, al_terminar }) {
 		cuadro({
-			titulo, acepta: con_pdf ? ".json,.pdf" : ".json",
-			async al_enviar([archivo]) {
-				const r = await subir(archivo, { empresa, compra });
-				if (r.situacion === "falta_compra") {
-					if (!con_pdf) return decir({ situacion: "rechazado", texto: "Sube el archivo JSON del DTE." });
-					const del_pdf = await elegir_compra(archivo, empresa, compra);
+			titulo, pide: [{ rotulo: "JSON", acepta: ".json", opcional: o_papel }, { rotulo: "PDF", acepta: ".pdf" }],
+			async al_enviar([json, pdf]) {
+				if (!json) {
+					const del_pdf = await elegir_compra(pdf, empresa, compra);
 					return del_pdf.situacion !== "falta_compra" && y_despues(al_terminar)(del_pdf);
 				}
+				const r = await subir(json, { empresa, compra, pdf });
 				if (r.situacion !== "preguntar") return y_despues(al_terminar)(r);
 				if (await confirmar(r.texto)) await frappe.xcall(`${METODO}enlazar`, { documento: r.documento, compra });
 				al_terminar();
@@ -196,20 +205,22 @@ erpnext_dte_sv.recibidos = (() => {
 			// El comprobante de liquidación se enlaza solo, por el código que lleva la venta.
 			return cuadro({ titulo, acepta: ".json", al_enviar: ([archivo]) => subir(archivo, { empresa }).then(y_despues(al_terminar)) });
 		}
-		if (accion === "Subir documento") return adjuntar_dte({ titulo, empresa, compra: documento, con_pdf: true, al_terminar });
-		const { pdf } = await frappe.xcall(`${METODO}de_la_compra`, { compra: documento });
+		if (accion === "Subir documento") return adjuntar_dte({ titulo, empresa, compra: documento, o_papel: true, al_terminar });
+		const { pdf, documento: recibido } = await frappe.xcall(`${METODO}de_la_compra`, { compra: documento });
+		if (accion === "Agregar PDF") return el_pdf(titulo, recibido, al_terminar);
 		adjuntar_pdf(documento, titulo, pdf, al_terminar);
 	}
 
 	async function botones_de_la_compra(frm) {
 		if (frm.is_new() || frm.doc.docstatus === 2) return;
 		const compra = frm.docname;
-		const { botones, pdf } = await frappe.xcall(`${METODO}de_la_compra`, { compra });
+		const { botones, pdf, documento } = await frappe.xcall(`${METODO}de_la_compra`, { compra });
 		if (frm.docname !== compra) return;
 		const acciones = {
 			dte: ["DTE del proveedor", "Adjuntar DTE del proveedor", () => adjuntar_dte({ titulo: "Adjuntar DTE del proveedor", empresa: frm.doc.company, compra, al_terminar: recargar(frm) })],
 			papel: ["Documento en papel", "Adjuntar documento en papel", () => adjuntar_pdf(compra, "Adjuntar documento en papel", pdf, recargar(frm))],
 			exterior: ["Factura del exterior", "Adjuntar factura del exterior", () => adjuntar_pdf(compra, "Adjuntar factura del exterior", pdf, recargar(frm))],
+			agregar_pdf: ["PDF del proveedor", "Agregar PDF del proveedor", () => el_pdf("Agregar PDF del proveedor", documento, recargar(frm))],
 		};
 		botones.forEach((b) => {
 			const [corto, completo, accion] = acciones[b];
