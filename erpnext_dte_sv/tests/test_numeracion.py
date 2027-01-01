@@ -60,7 +60,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 
 	@property
 	def serie(self):
-		return f"{EMPRESA}-{emision.ahora_sv().year}"
+		return f"{EMPRESA}-{emision.ahora_sv().year}-Pruebas"
 
 	def dte(self, si, *campos):
 		return frappe.db.get_value(DT, si.dte, campos or ["estado", "motivo_espera", "numero_control"])
@@ -223,7 +223,12 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 		with s3(), mh(sin_esperas=True):
 			self.emitida()
 			self.restaurar(0, [self.emitida()])
-			serie = {"doctype": CORRELATIVO, "empresa": EMPRESA, "ejercicio": emision.ahora_sv().year}
+			serie = {
+				"doctype": CORRELATIVO,
+				"empresa": EMPRESA,
+				"ejercicio": emision.ahora_sv().year,
+				"ambiente": "Pruebas",
+			}
 			frappe.get_doc({**serie, "ultimo_numero": 1}).insert()  # el punto de partida fijado a mano
 			frappe.db.commit()
 			emision.emitir(self.validada().dte)

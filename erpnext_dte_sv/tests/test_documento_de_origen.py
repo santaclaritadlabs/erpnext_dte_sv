@@ -182,7 +182,7 @@ class TestInactivosYBorrado(PruebaDTE):
 		)
 		otro = establecimiento(codigo="S001")
 		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", "Uno por establecimiento")
-		siguiente_numero(EMPRESA, otro.name, frappe.utils.getdate())
+		siguiente_numero(EMPRESA, otro.name, "Producción", frappe.utils.getdate())
 		self.assertMensaje(
 			"El establecimiento S001 lo usan 1 correlativos. Desactívalo en lugar de borrarlo.", otro.delete
 		)

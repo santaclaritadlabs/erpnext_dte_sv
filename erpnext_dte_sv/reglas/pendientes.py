@@ -124,7 +124,7 @@ def de_la_numeracion(serie):
 	"""Una serie que se detuvo para no repetir números. Lo resuelve el técnico."""
 	return Asunto(
 		None,
-		f"Numeración detenida: {serie}. No sale ningún DTE",
+		f"Numeración detenida: {serie}. No sale ningún DTE de esta serie",
 		None,
 		CORRELATIVO,
 		serie,

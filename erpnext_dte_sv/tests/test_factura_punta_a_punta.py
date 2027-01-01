@@ -28,6 +28,7 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaFactura,
 	cuenta_de_la_empresa,
 	datos_mh,
+	establecimiento,
 	factura,
 	mensaje,
 	s3,
@@ -298,6 +299,41 @@ class TestPuntaAPunta(PruebaFactura):
 				"Bitacora DTE", {"cadena": EMPRESA, "tipo": "Resumen diario", "resultado": "Correcto"}
 			)
 		)
+
+	def test_resumen_diario_con_los_numeros_de_cada_serie(self):
+		dia = datetime.date(2026, 3, 4)
+		otro = establecimiento(codigo="S001").name
+		numeros = (
+			("DTE-03-M001P001-000000000000198", "Producción", self.est.name),
+			("DTE-01-M001P001-000000000000199", "Producción", self.est.name),
+			("DTE-01-S001P001-000000000000200", "Producción", otro),
+			("DTE-01-M001P001-000000000000007", "Pruebas", self.est.name),
+		)
+		for n, (numero, ambiente, est) in enumerate(numeros):
+			frappe.get_doc(
+				{
+					"doctype": "DTE",
+					"name": f"RESUMEN-{n}",
+					"codigo_generacion": f"RESUMEN-{n}",
+					"clase": "Documento",
+					"empresa": EMPRESA,
+					"fecha_emision": dia,
+					"numero_control": numero,
+					"ambiente": ambiente,
+					"establecimiento": est,
+				}
+			).db_insert()
+		ccf, fe, fe_s001, prueba = (numero for numero, *_ in numeros)
+		rotulo = "Primer y último número de control"
+		_, cuerpo = resumen.contenido(EMPRESA, dia, {})
+		self.assertIn(f"{rotulo}, Producción</td><td><b>{ccf} · {fe_s001}</b>", cuerpo)
+		self.assertIn(f"{rotulo}, Pruebas</td><td><b>{prueba} · {prueba}</b>", cuerpo)
+		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", "Uno por establecimiento")
+		_, cuerpo = resumen.contenido(EMPRESA, dia, {})
+		self.assertIn(f"{rotulo}, Producción, M001</td><td><b>{ccf} · {fe}</b>", cuerpo)
+		self.assertIn(f"{rotulo}, Producción, S001</td><td><b>{fe_s001} · {fe_s001}</b>", cuerpo)
+		_, cuerpo = resumen.contenido(EMPRESA, dia - datetime.timedelta(days=1), {})
+		self.assertIn(f"{rotulo}</td><td><b>— · —</b>", cuerpo)
 
 	def test_sin_cuenta_de_correo_saliente(self):
 		si = self.validada()

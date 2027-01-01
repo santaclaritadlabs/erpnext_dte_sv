@@ -26,7 +26,7 @@ def test_mensajes_exactos():
 	)
 	assert pendientes.de_la_numeracion("ACME-2027") == pendientes.Asunto(
 		None,
-		"Numeración detenida: ACME-2027. No sale ningún DTE",
+		"Numeración detenida: ACME-2027. No sale ningún DTE de esta serie",
 		None,
 		"Correlativo DTE",
 		"ACME-2027",

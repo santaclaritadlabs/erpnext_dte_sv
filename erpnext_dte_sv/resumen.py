@@ -8,8 +8,9 @@ from markupsafe import escape
 
 from erpnext_dte_sv import bitacora, datos, entrega, verificacion
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
-from erpnext_dte_sv.registro import DT, EVENTO, EVENTO_DE_RETORNO
+from erpnext_dte_sv.registro import DOCUMENTO, DT, EVENTO, EVENTO_DE_RETORNO
 from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
+from erpnext_dte_sv.reglas import correlativo
 from erpnext_dte_sv.reglas.estados import CONECTOR, ESTADOS
 
 EMISOR = "Emisor DTE"
@@ -38,12 +39,7 @@ def contenido(empresa, dia, verificacion):
 	for clase, rotulo in ((EVENTO, "Eventos de contingencia"), (EVENTO_DE_RETORNO, "Eventos de retorno")):
 		eventos = frappe.db.count(DT, {"empresa": empresa, "fecha_emision": dia, "clase": clase})
 		filas.append((f"{rotulo} del día", str(eventos)))
-	numeros = frappe.db.sql(
-		"select min(numero_control), max(numero_control) from `tabDTE` where empresa=%s and "
-		"fecha_emision=%s and numero_control is not null and clase='Documento'",
-		(empresa, dia),
-	)[0]
-	filas.append(("Primer y último número de control", f"{numeros[0] or '—'} · {numeros[1] or '—'}"))
+	filas += _primeros_y_ultimos(empresa, dia)
 	rotas = [f"{c}: desde la línea {n}" for c, n in verificacion.items() if n]
 	filas.append(("Verificación de la bitácora", "; ".join(rotas) if rotas else "Correcta"))
 	asunto = f"Resumen de integridad DTE – {nombre} – {dia.strftime('%d/%m/%Y')}"
@@ -53,6 +49,25 @@ def contenido(empresa, dia, verificacion):
 		+ f"</table><p>{escape(CIERRE)}</p>"
 	)
 	return asunto, cuerpo
+
+
+def _primeros_y_ultimos(empresa, dia):
+	"""Una fila por cada serie que dio números ese día."""
+	rotulo = "Primer y último número de control"
+	numeracion = frappe.db.get_value(EMISOR, empresa, "numeracion")
+	dtes = frappe.get_all(
+		DT,
+		{"empresa": empresa, "fecha_emision": dia, "clase": DOCUMENTO, "numero_control": ["is", "set"]},
+		["ambiente", "establecimiento.codigo_mh", "numero_control"],
+	)
+	extremos = correlativo.extremos(
+		((d.ambiente, correlativo.establecimiento_de_la_serie(numeracion, d.codigo_mh)), d.numero_control)
+		for d in dtes
+	)
+	return [
+		(f"{rotulo}, {', '.join(filter(None, serie))}", f"{primero} · {ultimo}")
+		for serie, primero, ultimo in extremos
+	] or [(rotulo, "— · —")]
 
 
 def enviar_resumenes():
