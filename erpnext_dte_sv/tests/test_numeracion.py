@@ -27,7 +27,9 @@ from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, credenciales, s3
 CORRELATIVO = "Correlativo DTE"
 
 
-class TestNumeracionTrasRestaurar(PruebaFactura):
+class TrasRestaurar(PruebaFactura):
+	"""Un sitio que vuelve a un respaldo."""
+
 	def setUp(self):
 		super().setUp()
 		frappe.db.delete("Comment", {"reference_doctype": CORRELATIVO})
@@ -69,6 +71,13 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 		numeracion_botones.detener(EMPRESA, "", "Pruebas")
 		frappe.db.commit()  # como al terminar la petición
 
+	def reanudar(self, falso, ultimo, **kw):
+		"""Reanuda y corre el trabajo en segundo plano."""
+		falso.cola.clear()
+		numeracion_botones.reanudar(self.serie, ultimo, **kw)
+		[trabajo] = [kw for (metodo, *_), kw in falso.cola if metodo.endswith("numeracion_botones.recuperar")]
+		numeracion_botones.recuperar(**{c: trabajo[c] for c in ("nombre", "desde", "sin_nube")})
+
 	def dte(self, si, *campos):
 		return frappe.db.get_value(DT, si.dte, campos or ["estado", "motivo_espera", "numero_control"])
 
@@ -78,6 +87,21 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 	def numero(self, si):
 		return reglas.consecutivo(self.dte(si, "numero_control"))
 
+	def sin_original(self, si):
+		"""El MH lo selló con otro archivo: no toma ese sello, no se vuelve a enviar, no se cancela y queda en «Por atender»."""
+		self.assertEqual(self.dte(si, "estado", "motivo_espera", "sello"), ("Pendiente", reglas.NUM_04, None))
+		asuntos = [a for a in pendientes.asuntos(EMPRESA) if a.nombre == si.name]
+		self.assertEqual(
+			[a.problema for a in asuntos],
+			["DTE detenido: El MH ya lo selló con otro archivo. Falta el JSON original."],
+		)
+		self.assertError(reglas.SITUACION_SIN_ORIGINAL, emision.emitir_ahora, si.dte)
+		self.assertError("DTE-NUM-04", frappe.get_doc("Sales Invoice", si.name).cancel)
+		self.assertFalse(entrega.del_documento("Sales Invoice", si.name)[0].se_cancela)
+		frappe.db.rollback()
+
+
+class TestNumeracionTrasRestaurar(TrasRestaurar):
 	def test_detiene_muestra_lo_que_falta_recupera_y_reanuda(self):
 		with s3(), mh(sin_esperas=True) as falso:
 			self.emitida()
@@ -115,15 +139,13 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 
 			self.assertError("debe estar entre 3 y", numeracion_botones.reanudar, self.serie, 2)
 			frappe.db.rollback()
-			falso.cola.clear()
-			numeracion_botones.reanudar(self.serie, 10)  # el 3 de la nube, más un margen
+			self.reanudar(falso, 3, margen=7)
 			self.assertEqual(self.correlativo(), (10, 0))
 			self.assertIn(nueva.dte, [kw.get("nombre") for _, kw in falso.cola])
 			self.assertError("ya se reanudó", numeracion_botones.reanudar, self.serie, 11)
 			frappe.db.rollback()
 
 			# La que se había enviado conserva el documento que selló el MH; la nueva sigue la serie.
-			contingencia.reintentar(pendiente.dte)
 			self.assertEqual((self.dte(pendiente)[0], self.numero(pendiente)), ("Procesado", 2))
 			self.assertEqual(archivos.leer(pendiente.dte, f"{pendiente.dte}.jws"), firmado)
 			conservacion.copiar(pendiente.dte)
@@ -143,18 +165,18 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			self.assertIn("$ 100.00", comentario[0])
 
 	def test_un_respaldo_del_ano_anterior_no_tiene_la_serie(self):
-		with s3(), mh(sin_esperas=True):
+		with s3(), mh(sin_esperas=True) as falso:
 			self.restaurar(0, [self.emitida()])
 			self.detener()
 			nueva = self.validada()
 			emision.emitir(nueva.dte)
 			self.assertEqual((self.dte(nueva)[0], self.correlativo()), ("Pendiente", (0, 1)))
-			numeracion_botones.reanudar(self.serie, 1)
+			self.reanudar(falso, 1)
 			emision.emitir(nueva.dte)
 			self.assertEqual(self.numero(nueva), 2)
 
 	def test_sin_copia_externa_se_detiene_con_el_rechazo_del_mh(self):
-		with mh(sin_esperas=True):
+		with mh(sin_esperas=True) as falso:
 			self.emitida(copiar=False)
 			self.restaurar(1, [self.emitida(copiar=False), self.emitida(copiar=False)])
 			repetida, siguiente = self.validada(), self.validada()
@@ -165,11 +187,12 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			r = numeracion_botones.comparar(self.serie)
 			self.assertEqual(
 				r,
-				{"faltan": [], "en_erpnext": 2, "en_la_nube": 0, "sin_nube": reglas.SIN_NUBE, "minimo": 2},
+				{"faltan": [], "en_erpnext": 2, "en_la_nube": 0, "sin_nube": reglas.SIN_NUBE, "minimo": 2}
+				| {"margen": reglas.MARGEN},
 			)
 			self.assertError(reglas.SIN_NUBE, numeracion_botones.reanudar, self.serie, 3)
 			frappe.db.rollback()
-			numeracion_botones.reanudar(self.serie, 3, sin_nube=1)
+			self.reanudar(falso, 3, sin_nube=1)
 			emision.emitir(siguiente.dte)
 			self.assertEqual((self.dte(siguiente)[0], self.numero(siguiente)), ("Procesado", 4))
 
@@ -235,8 +258,8 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			self.detener()
 			self.assertEqual(numeracion_botones.comparar(self.serie)["en_la_nube"], 2)
 
-	def test_no_reanuda_si_falta_el_firmado_de_un_pendiente(self):
-		with s3() as cliente, mh(sin_esperas=True):
+	def test_pide_el_original_de_un_pendiente_que_no_esta_en_la_nube(self):
+		with s3() as cliente, mh(sin_esperas=True) as falso:
 			self.emitida()
 			pendiente = self.emitida()
 			self.restaurar(1, [], [pendiente])
@@ -244,9 +267,9 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 				if o["Key"].endswith(f"{pendiente.dte}.jws"):
 					cliente.delete_object(Bucket="dte-prueba", Key=o["Key"])
 			self.detener()
-			self.assertError("no tiene el documento firmado", numeracion_botones.reanudar, self.serie, 2)
-			frappe.db.rollback()
-			self.assertEqual((self.dte(pendiente)[0], self.correlativo()), ("Pendiente", (1, 1)))
+			self.reanudar(falso, 2)
+			self.assertEqual(self.correlativo(), (2, 0))
+			self.sin_original(pendiente)
 
 	def test_una_serie_detenida_no_se_corrige_guardando_el_registro(self):
 		with s3(), mh(sin_esperas=True):
@@ -294,19 +317,6 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			self.assertError("debe estar entre 2 y", numeracion_botones.reanudar, self.serie, 1, sin_nube=1)
 			frappe.db.rollback()
 
-	def sin_original(self, si):
-		"""El MH lo selló con otro archivo: no toma ese sello, no se vuelve a enviar, no se cancela y queda en «Por atender»."""
-		self.assertEqual(self.dte(si, "estado", "motivo_espera", "sello"), ("Pendiente", reglas.NUM_04, None))
-		asuntos = [a for a in pendientes.asuntos(EMPRESA) if a.nombre == si.name]
-		self.assertEqual(
-			[a.problema for a in asuntos],
-			["DTE detenido: El MH ya lo selló con otro archivo. Falta el JSON original."],
-		)
-		self.assertError(reglas.SITUACION_SIN_ORIGINAL, emision.emitir_ahora, si.dte)
-		self.assertError("DTE-NUM-04", frappe.get_doc("Sales Invoice", si.name).cancel)
-		self.assertFalse(entrega.del_documento("Sales Invoice", si.name)[0].se_cancela)
-		frappe.db.rollback()
-
 	def test_no_guarda_el_sello_de_otro_archivo(self):
 		"""Carla: su DTE salió con el 2 después del respaldo, que lo recuerda sin número."""
 		with mh(sin_esperas=True) as falso:
@@ -314,9 +324,8 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			carla = self.emitida(copiar=False)
 			self.restaurar(1, [], [carla])
 			self.detener()
-			numeracion_botones.reanudar(self.serie, 30, sin_nube=1)
-			emision.emitir(carla.dte)
-			self.assertEqual(self.numero(carla), 31)
+			self.reanudar(falso, 30, sin_nube=1)
+			self.assertEqual(self.dte(carla, "numero_control"), None)
 			self.sin_original(carla)
 			enviados = len(falso.recibidos)
 			emision.emitir(carla.dte)

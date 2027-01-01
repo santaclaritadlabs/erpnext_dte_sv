@@ -50,6 +50,16 @@ def detener_por_repetido(codigo):
 		detener(s)
 
 
+def detener_si_va_atrasada(codigo):
+	"""Apareció un DTE con un número que la serie de este año todavía no ha dado: lo repetiría."""
+	s, dte = _serie_de(codigo)
+	if not dte.numero_control or s.ejercicio != getdate().year:
+		return
+	ultimo = frappe.db.get_value(CORRELATIVO, s.nombre, "ultimo_numero") or 0
+	if reglas.consecutivo(dte.numero_control) > ultimo:
+		detener(s)
+
+
 def detener(s, usuario=CONECTOR):
 	"""Marca la serie y avisa una sola vez. usuario: quien la detuvo. Un respaldo del año anterior no tiene la serie de este: la crea en cero."""
 	frappe.db.sql(

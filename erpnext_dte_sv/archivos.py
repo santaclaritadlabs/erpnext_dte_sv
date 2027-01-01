@@ -1,7 +1,6 @@
 """Archivos del DTE (NCT 12, RNF-040 a RNF-046) y de la constancia de retención de renta (Código Tributario, art. 147): guardarlos
 con su hash y entregarlos solo si no cambiaron. Nadie los borra ni los cambia."""
 
-import base64
 import hashlib
 import json
 from contextlib import contextmanager
@@ -12,7 +11,7 @@ from frappe import _dict
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import constancia_renta, descarga, recibidos
+from erpnext_dte_sv.reglas import constancia_renta, descarga, firma, recibidos
 
 DT = "DTE"
 CONSTANCIA = "Constancia de retencion de renta"
@@ -37,9 +36,7 @@ def del_conector():
 
 
 def contenido_firmado(jws):
-	"""El JSON que va dentro del documento firmado (la parte central del JWS)."""
-	parte = jws.split(".")[1]
-	return base64.urlsafe_b64decode(parte + "=" * (-len(parte) % 4))
+	return firma.contenido(jws)
 
 
 def doctype_de(nombre):

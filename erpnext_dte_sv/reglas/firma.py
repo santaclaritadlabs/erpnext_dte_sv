@@ -160,6 +160,12 @@ def firmar(privada, contenido):
 	return (entrada + b"." + _b64url(firma)).decode()
 
 
+def contenido(jws):
+	"""El JSON que va dentro del documento firmado (la parte central del JWS)."""
+	parte = jws.split(".")[1]
+	return base64.urlsafe_b64decode(parte + "=" * (-len(parte) % 4))
+
+
 def verificar(publica, jws):
 	"""True si el JWS lo firmó la llave de esa llave pública, con el encabezado del MH."""
 	try:

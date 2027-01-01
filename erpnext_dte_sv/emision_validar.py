@@ -295,7 +295,7 @@ def _revisar_retencion(inv):
 	return avisos
 
 
-def _ajustes(punto_de_venta):
+def ajustes_de_impresion(punto_de_venta):
 	"""Tamaño y ajustes de impresión del punto de venta, que se copian al DTE."""
 	campos = ("impresion_dte", "margen_carta", "ancho_ticket", "letra_ticket", "qr_ticket", "corte_ticket")
 	pdv = (
@@ -528,7 +528,7 @@ def crear(inv, ahora, copia=None, espera_a=None, *, principal=True):
 				"situacion": "Pendiente de transmitir.",
 				"titulo": titulo(inv.dte_tipo_dte, PENDIENTE, receptor),
 				"documento_validado": copia,
-				**_ajustes(inv.dte_punto_venta),
+				**ajustes_de_impresion(inv.dte_punto_venta),
 			}
 		).insert(ignore_permissions=True)
 	finally:
