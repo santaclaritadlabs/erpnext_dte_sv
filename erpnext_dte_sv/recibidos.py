@@ -6,13 +6,11 @@ from decimal import Decimal
 import frappe
 from frappe import _dict
 from frappe.utils import cint, cstr, escape_html, getdate
-from frappe.utils.pdf import pdf_contains_js
-from pypdf.errors import PyPdfError
 
-from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, renta_compra
+from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, lectura_pdf, renta_compra
 from erpnext_dte_sv.dte_sv.doctype.dte.dte import MSG, del_conector
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
-from erpnext_dte_sv.reglas import cre, representacion
+from erpnext_dte_sv.reglas import cre, representacion, union_pdf
 from erpnext_dte_sv.reglas import recibidos as reglas
 from erpnext_dte_sv.reglas.agentes import MARCA
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, LIQUIDACION
@@ -23,13 +21,14 @@ EMISOR = "Emisor DTE"
 COMPRA, VENTA = reglas.COMPRA, reglas.VENTA
 EDITABLES = ("contraparte", "enlaces")
 EN_LA_COMPRA = "dte_documento_recibido"
-GUARDADO, YA_ESTABA, OTROS_DATOS, RECHAZADO, PREGUNTAR, FALTA_COMPRA = (
+GUARDADO, YA_ESTABA, OTROS_DATOS, RECHAZADO, PREGUNTAR, FALTA_COMPRA, OTRO_DTE = (
 	"guardado",
 	"ya_estaba",
 	"otros_datos",
 	"rechazado",
 	"preguntar",
 	"falta_compra",
+	"otro_dte",
 )
 
 
@@ -43,7 +42,7 @@ def _puede(empresa):
 	)
 
 
-def _revisar_acceso(empresa):
+def revisar_acceso(empresa):
 	if not _puede(empresa):
 		frappe.throw("No tiene acceso a los documentos recibidos de esa empresa.", frappe.PermissionError)
 
@@ -57,11 +56,11 @@ def empresas():
 # --- Subir ---
 
 
-def _respuesta(situacion, texto=None, documento=None):
+def respuesta_de(situacion, texto=None, documento=None):
 	return {"situacion": situacion, "texto": texto, "documento": documento}
 
 
-def _del_pedido(campo="file"):
+def del_pedido(campo="file"):
 	"""(nombre, contenido) del archivo que trae el pedido en ese campo."""
 	archivo = frappe.request.files.get(campo) if frappe.request else None
 	if not archivo:
@@ -70,31 +69,39 @@ def _del_pedido(campo="file"):
 
 
 @frappe.whitelist(methods=["POST"])
-def subir(empresa, compra=None, reemplazar=False):
+def subir(empresa, compra=None, reemplazar=False, confirmado=False):
 	"""Un archivo de un proveedor: el JSON de un DTE o de un evento, o el PDF con su código de generación en el nombre. Con compra, el
 	pedido trae el JSON y además su PDF, y los enlaza a ella. Devuelve qué pasó: {situacion, texto, documento}. reemplazar: la persona
-	ya vio que está guardado con otros datos."""
+	ya vio que está guardado con otros datos. confirmado: ya vio que el PDF dice ser de otro DTE."""
 	reemplazar = bool(cint(reemplazar))
 	if compra:
-		return recibir_con_pdf(compra, _del_pedido(), _del_pedido("pdf"), reemplazar=reemplazar)
-	return recibir(empresa, *_del_pedido(), reemplazar=reemplazar)
+		return recibir_con_pdf(
+			compra,
+			del_pedido(),
+			del_pedido("pdf"),
+			reemplazar=reemplazar,
+			confirmado=bool(cint(confirmado)),
+		)
+	return recibir(empresa, *del_pedido(), reemplazar=reemplazar)
 
 
-def recibir_con_pdf(compra, json_, pdf, *, reemplazar=False):
+def recibir_con_pdf(compra, json_, pdf, *, reemplazar=False, confirmado=False):
 	"""El DTE de una compra con sus dos archivos, cada uno (nombre, contenido). Si uno no sirve, no guarda ninguno."""
 	inv = _revisar_compra(compra)
-	if not _se_abre(pdf[1]):
-		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(pdf[0]))
-	_, error = reglas.leer(*json_)
+	if not lectura_pdf.se_abre(pdf[1]):
+		return respuesta_de(RECHAZADO, reglas.msg_no_es_pdf(pdf[0]))
+	leido, error = reglas.leer(*json_)
 	if error:
-		return _respuesta(RECHAZADO, error)
+		return respuesta_de(RECHAZADO, error)
+	if not confirmado and (pregunta := _pregunta_de_otro(pdf, leido.codigo, leido.numero)):
+		return respuesta_de(OTRO_DTE, pregunta)
 	respuesta = recibir(inv.company, *json_, compra=compra, reemplazar=reemplazar)
 	documento, situacion = respuesta["documento"], respuesta["situacion"]
 	if situacion in (OTROS_DATOS, RECHAZADO):
 		return respuesta
 	# Mientras la persona no contesta, el PDF que el DTE ya tenía sigue valiendo.
 	if situacion != PREGUNTAR or reemplazar or not _con_pdf(documento):
-		_guardar_pdf(documento, pdf[1])
+		guardar_pdf(documento, *pdf)
 	return respuesta
 
 
@@ -104,34 +111,46 @@ def _con_pdf(documento):
 
 def recibir(empresa, archivo, contenido, compra=None, *, reemplazar=False):
 	"""Lo que hace subir() con el contenido. Deshace la transacción si otra persona subió el mismo DTE a la vez."""
-	_revisar_acceso(empresa)
+	revisar_acceso(empresa)
 	if compra:
 		_revisar_compra(compra, empresa)
 	if reglas.es_pdf(contenido):
-		if not _se_abre(contenido):
-			return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+		if not lectura_pdf.se_abre(contenido):
+			return respuesta_de(RECHAZADO, reglas.msg_no_es_pdf(archivo))
 		return _pdf_de_un_dte(empresa, archivo, contenido)
-	leido, error = reglas.leer(archivo, contenido)
+	leido, de_quien, error = leer_para(empresa, archivo, contenido)
 	if error:
-		return _respuesta(RECHAZADO, error)
-	de_quien = _para_quien(leido, empresa)
-	if not de_quien:
-		return _respuesta(RECHAZADO, reglas.msg_de_otro(empresa))
-	error = reglas.error_de_ambiente(
-		leido.ambiente, frappe.db.get_value(EMISOR, de_quien, "ambiente")
-	) or _error_del_evento(leido, de_quien)
-	if error:
-		return _respuesta(RECHAZADO, error)
+		return respuesta_de(RECHAZADO, error)
 	try:
-		respuesta = _guardar(leido, de_quien, contenido, reemplazar=reemplazar)
+		respuesta = _guardar(leido, de_quien, (archivo, contenido), reemplazar=reemplazar)
 	except frappe.UniqueValidationError, frappe.DuplicateEntryError:
 		frappe.db.rollback()
-		respuesta = _guardar(leido, de_quien, contenido, reemplazar=reemplazar)
+		respuesta = _guardar(leido, de_quien, (archivo, contenido), reemplazar=reemplazar)
 	if not compra or leido.clase != reglas.DTE or respuesta["situacion"] in (OTROS_DATOS, RECHAZADO):
 		return respuesta
 	if de_quien != empresa:
 		return respuesta | {"texto": reglas.msg_en_otra_empresa(de_quien)}
 	return _a_la_compra(respuesta, compra)
+
+
+def leer_para(empresa, archivo, contenido):
+	"""(Leido, la empresa que lo recibe, None), o (None, None, error) si el JSON no se puede guardar."""
+	leido, error = reglas.leer(archivo, contenido)
+	if error:
+		return None, None, error
+	de_quien = _para_quien(leido, empresa)
+	if not de_quien:
+		return None, None, reglas.msg_de_otro(empresa)
+	error = reglas.error_de_ambiente(
+		leido.ambiente, frappe.db.get_value(EMISOR, de_quien, "ambiente")
+	) or _error_del_evento(leido, de_quien)
+	return (None, None, error) if error else (leido, de_quien, None)
+
+
+def _pregunta_de_otro(pdf, codigo, numero):
+	"""La pregunta si el PDF (nombre, contenido) dice ser de otro DTE, o None."""
+	del_pdf = lectura_pdf.leer(pdf[1])
+	return union_pdf.es_de_otro(del_pdf, codigo, numero) and union_pdf.msg_de_otro(pdf[0], del_pdf, codigo)
 
 
 def _para_quien(leido, empresa):
@@ -151,8 +170,10 @@ def _error_del_evento(leido, empresa):
 	return reglas.EVENTO_DE_OTRO if emisor and emisor != leido.emisor else None
 
 
-def _guardar(leido, empresa, contenido, *, reemplazar):
-	"""El registro del DTE o del evento con su JSON, o el que ya estaba. Si ese tiene otros datos, solo cambia con reemplazar."""
+def _guardar(leido, empresa, subido, *, reemplazar):
+	"""El registro del DTE o del evento con su JSON, o el que ya estaba. Si ese tiene otros datos, solo cambia con reemplazar. subido:
+	(nombre que traía el archivo, contenido)."""
+	original, contenido = subido
 	archivo = f"{leido.codigo}.json"
 	guardado = frappe.db.get_value(
 		DT,
@@ -172,12 +193,12 @@ def _guardar(leido, empresa, contenido, *, reemplazar):
 		for_update=True,
 	)
 	if guardado and guardado.empresa != empresa:
-		return _respuesta(RECHAZADO, reglas.EN_OTRA_EMPRESA)
+		return respuesta_de(RECHAZADO, reglas.EN_OTRA_EMPRESA)
 	if guardado and (error := reglas.error_al_reemplazar(leido, guardado)):
-		return _respuesta(RECHAZADO, error)
+		return respuesta_de(RECHAZADO, error)
 	igual = guardado and reglas.es_el_mismo(leido, guardado)
 	if guardado and not igual and not reemplazar:
-		return _respuesta(OTROS_DATOS, reglas.msg_otros_datos(leido, guardado), guardado.name)
+		return respuesta_de(OTROS_DATOS, reglas.msg_otros_datos(leido, guardado), guardado.name)
 	if not guardado:
 		d = _crear(
 			{
@@ -186,21 +207,25 @@ def _guardar(leido, empresa, contenido, *, reemplazar):
 				"enlaces": _que_lo_nombran(leido, empresa),
 			}
 		)
-		_anotar(d, "guardado", {archivo: archivos.guardar(d.name, archivo, contenido)})
+		anotar(d, "guardado", {archivo: archivos.guardar(d.name, archivo, contenido, original=original)})
 	elif not igual:
 		d = frappe.get_doc(DT, guardado.name)
-		h = archivos.guardar_conservando_el_anterior(d.name, archivo, contenido, "anterior")
+		h = archivos.guardar_conservando_el_anterior(
+			d.name, archivo, contenido, "anterior", original=original
+		)
 		_cambiar(d.name, **_datos(leido))
-		_anotar(d, "reemplazado con otros datos", {archivo: h})
+		anotar(d, "reemplazado con otros datos", {archivo: h})
 	elif leido.sello and not guardado.sello:
 		d = frappe.get_doc(DT, guardado.name)
-		h = archivos.guardar_conservando_el_anterior(d.name, archivo, contenido, "sin-sello")
+		h = archivos.guardar_conservando_el_anterior(
+			d.name, archivo, contenido, "sin-sello", original=original
+		)
 		_cambiar(d.name, sello=leido.sello, estado=reglas.estado_de(leido.sello))
-		_anotar(d, "completado con su sello", {archivo: h})
+		anotar(d, "completado con su sello", {archivo: h})
 	else:
-		return _respuesta(YA_ESTABA, reglas.msg_ya_esta(getdate(guardado.creation)), guardado.name)
+		return respuesta_de(YA_ESTABA, reglas.msg_ya_esta(getdate(guardado.creation)), guardado.name)
 	_unir(leido, empresa)
-	return _respuesta(GUARDADO, None if leido.sello else reglas.SIN_SU_SELLO, d.name)
+	return respuesta_de(GUARDADO, None if leido.sello else reglas.SIN_SU_SELLO, d.name)
 
 
 def _datos(leido):
@@ -287,41 +312,41 @@ def _unir(leido, empresa):
 		_cambiar(dte.name, estado=estado)
 
 
-def _se_abre(contenido):
-	"""Si es un PDF que se puede leer: Frappe no guarda uno dañado."""
-	try:
-		pdf_contains_js(contenido)
-	except PyPdfError:
-		return False
-	return reglas.es_pdf(contenido)
-
-
 def _pdf_de_un_dte(empresa, archivo, contenido):
 	"""El PDF que lleva en su nombre el código de un documento guardado se une a él. De otro hace falta saber su compra."""
 	codigo = reglas.codigo_en(archivo)
-	d = codigo and frappe.db.get_value(DT, {"codigo": codigo, "empresa": empresa})
-	return _guardar_pdf(d, contenido) if d else _respuesta(FALTA_COMPRA)
+	d = codigo and frappe.db.get_value(
+		DT, {"codigo": codigo, "empresa": empresa}, ["name", "numero"], as_dict=True
+	)
+	if not d:
+		return respuesta_de(FALTA_COMPRA)
+	if pregunta := _pregunta_de_otro((archivo, contenido), codigo, d.numero):
+		return respuesta_de(OTRO_DTE, pregunta, d.name)
+	return guardar_pdf(d.name, archivo, contenido)
 
 
 @frappe.whitelist(methods=["POST"])
-def agregar_pdf(documento):
-	"""El PDF de un DTE o de un evento que ya está guardado."""
+def agregar_pdf(documento, confirmado=False):
+	"""El PDF de un DTE o de un evento que ya está guardado. confirmado: la persona ya vio que dice ser de otro."""
 	d = frappe.get_doc(DT, documento)
 	d.check_permission("write")
-	archivo, contenido = _del_pedido()
-	if not _se_abre(contenido):
-		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
-	return _guardar_pdf(documento, contenido)
+	archivo, contenido = del_pedido()
+	if not lectura_pdf.se_abre(contenido):
+		return respuesta_de(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+	if not cint(confirmado) and (pregunta := _pregunta_de_otro((archivo, contenido), d.codigo, d.numero)):
+		return respuesta_de(OTRO_DTE, pregunta, documento)
+	return guardar_pdf(documento, archivo, contenido)
 
 
-def _guardar_pdf(nombre, contenido):
+def guardar_pdf(nombre, original, contenido):
+	"""El PDF del documento recibido, con el nombre que traía. El que ya tenía se conserva."""
 	d = frappe.get_doc(DT, nombre)
 	archivo = f"{d.codigo or d.name}.pdf"
 	if any(a.nombre == archivo and a.sha256 == archivos.sha256(contenido) for a in d.archivos):
-		return _respuesta(YA_ESTABA, reglas.PDF_YA_ESTA, nombre)
-	h = archivos.guardar_conservando_el_anterior(nombre, archivo, contenido, "anterior")
-	_anotar(d, "PDF guardado", {archivo: h})
-	return _respuesta(GUARDADO, None, nombre)
+		return respuesta_de(YA_ESTABA, reglas.PDF_YA_ESTA, nombre)
+	h = archivos.guardar_conservando_el_anterior(nombre, archivo, contenido, "anterior", original=original)
+	anotar(d, "PDF guardado", {archivo: h})
+	return respuesta_de(GUARDADO, None, nombre)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -333,21 +358,21 @@ def subir_pdf(compra, archivo=None, confirmado=False):
 		if (f.attached_to_doctype, f.attached_to_name) != (COMPRA, compra):
 			frappe.throw("Ese archivo no está adjunto a la compra.", frappe.PermissionError)
 		return recibir_pdf(compra, f.file_name, f.get_content(encodings=[]), confirmado=cint(confirmado))
-	return recibir_pdf(compra, *_del_pedido(), confirmado=cint(confirmado))
+	return recibir_pdf(compra, *del_pedido(), confirmado=cint(confirmado))
 
 
 def recibir_pdf(compra, archivo, contenido, *, confirmado=False):
 	"""Lo que hace subir_pdf() con el contenido."""
 	inv = _revisar_compra(compra)
 	contenido = contenido.encode() if isinstance(contenido, str) else contenido
-	if not _se_abre(contenido):
-		return _respuesta(RECHAZADO, reglas.msg_no_es_pdf(archivo))
+	if not lectura_pdf.se_abre(contenido):
+		return respuesta_de(RECHAZADO, reglas.msg_no_es_pdf(archivo))
 	clase = {reglas.ADJUNTAR_PAPEL: reglas.EN_PAPEL, reglas.ADJUNTAR_DEL_EXTERIOR: reglas.DEL_EXTERIOR}
 	clase = next((clase[b] for b in _botones(inv, _vigente(inv)) if b in clase), None)
 	if not clase:
-		return _respuesta(RECHAZADO, reglas.msg_ya_tiene(compra))
+		return respuesta_de(RECHAZADO, reglas.msg_ya_tiene(compra))
 	if not confirmado and (otra := _otra_compra_con(inv.company, archivos.sha256(contenido))):
-		return _respuesta(PREGUNTAR, reglas.msg_repetido("PDF", otra))
+		return respuesta_de(PREGUNTAR, reglas.msg_repetido("PDF", otra))
 	d = _crear(
 		{
 			"empresa": inv.company,
@@ -358,8 +383,9 @@ def recibir_pdf(compra, archivo, contenido, *, confirmado=False):
 			"enlaces": [{"documento_tipo": COMPRA, "documento": compra}],
 		}
 	)
-	_anotar(d, "guardado", {f"{d.name}.pdf": archivos.guardar(d.name, f"{d.name}.pdf", contenido)})
-	return _respuesta(GUARDADO, None, d.name)
+	h = archivos.guardar(d.name, f"{d.name}.pdf", contenido, original=archivo)
+	anotar(d, "guardado", {f"{d.name}.pdf": h})
+	return respuesta_de(GUARDADO, None, d.name)
 
 
 def _otra_compra_con(empresa, h):
@@ -377,7 +403,7 @@ def _otra_compra_con(empresa, h):
 	)
 
 
-def _anotar(d, accion, hashes=None, cambios=None):
+def anotar(d, accion, hashes=None, cambios=None):
 	bitacora.anotar(
 		bitacora_reglas.DOCUMENTO_RECIBIDO,
 		d.empresa,
@@ -396,7 +422,7 @@ def _anotar(d, accion, hashes=None, cambios=None):
 def _revisar_compra(compra, empresa=None):
 	inv = frappe.get_doc(COMPRA, compra)
 	inv.check_permission("write")
-	_revisar_acceso(inv.company)
+	revisar_acceso(inv.company)
 	if inv.docstatus == 2 or (empresa and inv.company != empresa):
 		frappe.throw("Esa compra no puede recibir el documento.")
 	return inv
@@ -435,7 +461,7 @@ def _a_la_compra(respuesta, compra):
 		texto = reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=True)
 		return respuesta | {"situacion": PREGUNTAR, "texto": texto}
 	enlazar(d.name, compra)
-	return respuesta if respuesta["situacion"] == GUARDADO else _respuesta(GUARDADO, None, d.name)
+	return respuesta if respuesta["situacion"] == GUARDADO else respuesta_de(GUARDADO, None, d.name)
 
 
 def _otra_compra_del_dte(d, compra):
@@ -568,7 +594,7 @@ def al_guardar(d):
 		if cstr(antes.get(c)) != cstr(d.get(c))
 	}
 	if cambios:
-		_anotar(d, "cambiado", cambios=cambios)
+		anotar(d, "cambiado", cambios=cambios)
 
 
 def para_el_registro(d):
@@ -576,13 +602,14 @@ def para_el_registro(d):
 	invalidacion = d.estado == reglas.INVALIDADO and frappe.db.get_value(
 		DT, {"relacionado": d.name, "tipo": reglas.INVALIDACION}, ["name", "owner"], as_dict=True
 	)
+	puede_cambiar = d.clase not in reglas.SIN_DTE and d.has_permission("write")
+	con_pdf = reglas.tiene_pdf(d.descargables)
 	ident = {"ambiente": AMBIENTES.get(d.ambiente), "codigoGeneracion": d.codigo, "fecEmi": d.fecha_emision}
 	return {
 		"se_enlaza_a": reglas.se_enlaza_a(d.clase, d.tipo_dte),
 		"consulta": representacion.url_consulta(ident) if d.clase == reglas.DTE else None,
-		"agregar_pdf": d.clase not in reglas.SIN_DTE
-		and not any(a.nombre == f"{d.codigo}.pdf" for a in d.archivos)
-		and d.has_permission("write"),
+		"agregar_pdf": puede_cambiar and not con_pdf,
+		"pasar_pdf": puede_cambiar and con_pdf,
 		"invalidado": invalidacion and reglas.msg_invalidado(frappe.utils.get_fullname(invalidacion.owner)),
 		"evento": invalidacion and invalidacion.name,
 	}
