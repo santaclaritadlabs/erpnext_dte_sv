@@ -73,6 +73,8 @@ jobs:
         if: matrix.parte == '1/2'
         working-directory: /home/runner/frappe-bench
         run: |
+          # La copia se migra al cargarla; el original también, para que los campos queden en el mismo lugar.
+          bench --site test_site migrate
           bench --site test_site dte-copiar-configuracion --con-productos
           respaldos="$PWD/sites/test_site/private/backups"
           bench new-site --db-root-password root --admin-password admin copia_site
