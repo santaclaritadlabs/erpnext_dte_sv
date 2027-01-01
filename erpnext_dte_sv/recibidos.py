@@ -89,9 +89,17 @@ def recibir_con_pdf(compra, json_, pdf, *, reemplazar=False):
 	if error:
 		return _respuesta(RECHAZADO, error)
 	respuesta = recibir(inv.company, *json_, compra=compra, reemplazar=reemplazar)
-	if respuesta["situacion"] not in (OTROS_DATOS, RECHAZADO):
-		_guardar_pdf(respuesta["documento"], pdf[1])
+	documento, situacion = respuesta["documento"], respuesta["situacion"]
+	if situacion in (OTROS_DATOS, RECHAZADO):
+		return respuesta
+	# Mientras la persona no contesta, el PDF que el DTE ya tenía sigue valiendo.
+	if situacion != PREGUNTAR or reemplazar or not _con_pdf(documento):
+		_guardar_pdf(documento, pdf[1])
 	return respuesta
+
+
+def _con_pdf(documento):
+	return reglas.tiene_pdf(frappe.db.get_value(DT, documento, "descargables"))
 
 
 def recibir(empresa, archivo, contenido, compra=None, *, reemplazar=False):
@@ -599,9 +607,10 @@ def cle_de_las_ventas():
 def de_la_compra(compra):
 	"""Lo que la compra ofrece para adjuntar el documento de su proveedor, los PDF que ya tiene adjuntos y su documento recibido."""
 	inv = frappe.get_doc(COMPRA, compra)
-	if inv.docstatus == 2 or not inv.has_permission("write") or not _puede(inv.company):
-		return {"botones": [], "pdf": [], "documento": None}
-	actual = _vigente(inv)
+	puede = _puede(inv.company)
+	actual = _vigente(inv) if puede else _dict()
+	if inv.docstatus == 2 or not puede or not inv.has_permission("write"):
+		return {"botones": [], "pdf": [], "documento": actual.name}
 	filtros = {"attached_to_doctype": COMPRA, "attached_to_name": compra, "file_name": ["like", "%.pdf"]}
 	return {
 		"botones": _botones(inv, actual),

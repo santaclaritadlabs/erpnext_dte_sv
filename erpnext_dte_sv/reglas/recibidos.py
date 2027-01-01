@@ -467,7 +467,7 @@ def la_emite_la_empresa(excluido, domiciliado, tipo_dte):
 
 def tiene_pdf(descargables):
 	"""descargables: lo que ofrece la lista de un registro, «JSON, PDF»."""
-	return "PDF" in (descargables or "")
+	return bool(descargables) and "PDF" in descargables
 
 
 def botones(compra):
