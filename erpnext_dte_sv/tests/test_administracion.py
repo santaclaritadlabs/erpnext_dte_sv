@@ -235,7 +235,7 @@ class TestAdministracion(PruebaContingencia):
 		filas = {f["dato"]: f for f in estado_del_conector.execute({"empresa": EMPRESA})[1]}
 		self.assertEqual(filas["Certificado"]["situacion"], "Vigente")
 		self.assertEqual(filas["Cola"]["situacion"], "Vacía")
-		self.assertEqual(filas["Copia externa"]["situacion"], "Sin copia externa")
+		self.assertEqual(filas["Copia en la nube"]["situacion"], "No se usa")
 		self.assertEqual(filas["Bitácora"]["situacion"], "Falta la verificación completa")
 		si = self.validada()
 		self.assertEqual(self._fila("Cola").situacion, "1 DTE")

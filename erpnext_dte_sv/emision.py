@@ -48,6 +48,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.archivo import SUFIJO_RECHAZADO
 from erpnext_dte_sv.reglas.configuracion import (
 	AMBIENTES,
 	LIQUIDACION,
@@ -291,7 +292,7 @@ def _armar_firmar_y_guardar(nombre, usuario):
 	jws = f"{nombre}.jws"
 	envios = cint(dte.envios)
 	if envios:  # corrección: el firmado rechazado se conserva con otro nombre
-		archivos.renombrar_anterior(nombre, jws, "rechazado")
+		archivos.renombrar_anterior(nombre, jws, SUFIJO_RECHAZADO)
 	h = archivos.guardar(nombre, jws, firmado.encode())
 	comunes = del_documento_firmado(dte, numero, documento)
 	bitacora.anotar(

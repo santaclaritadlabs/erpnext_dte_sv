@@ -283,3 +283,19 @@ def test_un_dte_recibido_sin_sello():
 		"REC-2027-00001",
 		"Subir archivo",
 	)
+
+
+def test_el_correo_de_respaldo_solo_pide_atencion_tras_tres_fallos_seguidos():
+	assert rp.del_correo_de_respaldo("E", 5, 2, en_la_cola=False) is None
+	assert rp.del_correo_de_respaldo("E", 0, 3, en_la_cola=False) is None
+	assert rp.del_correo_de_respaldo("E", 1, 3, en_la_cola=False) == rp.Asunto(
+		None, "1 DTE sin copia en el correo de respaldo", None, "Emisor DTE", "E", "Abrir emisor"
+	)
+	assert (
+		rp.del_correo_de_respaldo("E", 5, 4, en_la_cola=False).problema
+		== "5 DTE sin copia en el correo de respaldo"
+	)
+	assert (
+		rp.del_correo_de_respaldo("E", 5, 0, en_la_cola=True).problema
+		== "5 DTE sin copia en el correo de respaldo"
+	)

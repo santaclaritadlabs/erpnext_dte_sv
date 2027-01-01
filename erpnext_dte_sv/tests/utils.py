@@ -107,7 +107,6 @@ def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 			"empresa": empresa,
 			"tipos_dte": [{"tipo_documento": t} for t in tipos],
 			"acepto_riesgo": 1,
-			"copia_externa": "Sin copia externa",
 			"acepto_riesgo_copia": 1,
 			**kw,
 		}
@@ -1297,7 +1296,7 @@ def s3():
 			"Emisor DTE",
 			EMPRESA,
 			{
-				"copia_externa": "Almacenamiento compatible con S3",
+				"copia_nube": 1,
 				"s3_bucket": "dte-prueba",
 				"bitacora_externa": None,
 			},

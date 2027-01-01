@@ -11,6 +11,7 @@ DESCARGA = "Descarga de archivo"
 DESCARGA_DE_UN_PERIODO = "Descarga de un período"
 PRUEBA_DEL_RESPALDO = "Prueba del respaldo"
 DOCUMENTO_RECIBIDO = "Documento recibido"
+CORREO_DE_RESPALDO = "Correo de respaldo"
 NUMERACION_DETENIDA = "Numeración detenida"
 NUMERACION_REANUDADA = "Numeración reanudada"
 # Tipos de línea de la bitácora: anotar() rechaza cualquier otro, para que un tipo mal escrito no divida la historia.
@@ -23,6 +24,7 @@ TIPOS = frozenset(
 		"Verificación de la bitácora",
 		"Resumen diario",
 		"Copia externa",
+		CORREO_DE_RESPALDO,
 		"Generación",
 		"Aprobación pedida",
 		"Aprobación resuelta",

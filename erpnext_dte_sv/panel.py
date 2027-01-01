@@ -8,7 +8,7 @@ import frappe
 from frappe.utils import get_datetime, getdate, now_datetime
 
 import erpnext_dte_sv
-from erpnext_dte_sv import conexion, contingencia, datos, pendientes
+from erpnext_dte_sv import conexion, contingencia, datos, pendientes, respaldo_correo
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.impresion import version_chrome
 from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, TRANSMITIENDO
@@ -56,7 +56,10 @@ def estado(empresa):
 		_cola(em, ahora),
 		reglas.revision(contingencia.ultima_revision(), ahora),
 		_bitacora(empresa, ahora),
-		reglas.copia_externa(em.copia_externa, em.copias_pendientes, em.copias_error, em.ultima_copia),
+		reglas.copia_en_la_nube(em.copia_nube, em.copias_pendientes, em.copias_error, em.ultima_copia),
+		reglas.correo_de_respaldo(
+			em.copia_correo, em.correo_respaldo, respaldo_correo.sin_copia(empresa), em.error_correo_respaldo
+		),
 		_respaldo(em, ahora.date()),
 		reglas.versiones(
 			erpnext_dte_sv.__version__, frappe.__version__, erpnext.__version__, version_chrome()
@@ -117,7 +120,7 @@ def _respaldo(em, hoy):
 	)
 	if ultima:
 		ultima.fecha = getdate(ultima.fecha)
-	return reglas.respaldo(em.copia_externa, ultima, hoy, hay_dte=bool(frappe.db.exists(DT, filtros)))
+	return reglas.respaldo(em.copia_nube, ultima, hoy, hay_dte=bool(frappe.db.exists(DT, filtros)))
 
 
 # --- Inicio y Por atender ---

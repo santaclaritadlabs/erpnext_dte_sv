@@ -495,7 +495,7 @@ def reenviar(nombre, correo=None):
 	correo = (correo or dte.correo_receptor or "").strip()
 	if not CORREO.match(correo):
 		frappe.throw("Escribe un correo válido para reenviar el DTE.")
-	with agentes.reenviando_un_dte():
+	with agentes.enviando_un_dte():
 		enviar(nombre, correo)
 	return correo
 

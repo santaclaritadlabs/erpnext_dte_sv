@@ -117,8 +117,11 @@ def detener(empresa, establecimiento, ambiente, ejercicio=None):
 	if establecimiento:
 		duena = frappe.db.get_value("Establecimiento DTE", establecimiento, "emisor")
 		datos.error(reglas.error_establecimiento_ajeno(establecimiento, duena, empresa))
-	ejercicio = cint(ejercicio) or reglas.ejercicio(getdate())
+	actual = reglas.ejercicio(getdate())
+	ejercicio = cint(ejercicio) or actual
 	nombre = reglas.nombre_de_la_serie(establecimiento or empresa, ejercicio, ambiente)
+	if ejercicio != actual and not frappe.db.exists(CORRELATIVO, nombre):
+		frappe.throw(f"La empresa no tiene una serie de {ejercicio}.")
 	detener_serie(Serie(nombre, empresa, establecimiento, ejercicio, ambiente), frappe.session.user)
 
 
@@ -153,7 +156,7 @@ def _comparar(c):
 	"""Lo que dice la nube: ultimo (el mayor número, 0 si no tiene ninguno), faltan (los DTE que ERPNext no tiene) y sin_nube (por qué
 	no se pudo leer, o None). Cada DTE que falta: numero, codigo, clave, firmado, sellado, documento, y local si ERPNext lo tiene todavía sin
 	emitir."""
-	if frappe.db.get_value("Emisor DTE", c.empresa, "copia_externa") != archivo.S3:
+	if not frappe.db.get_value("Emisor DTE", c.empresa, "copia_nube"):
 		return SimpleNamespace(ultimo=0, faltan=[], sin_nube=reglas.SIN_NUBE)
 	try:
 		ultimo, faltan = _leer_nube(c)

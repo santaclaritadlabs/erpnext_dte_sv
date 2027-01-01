@@ -17,7 +17,6 @@ from erpnext_dte_sv.reglas import (
 	archivo,
 	bitacora,
 	calculo,
-	configuracion,
 	estados,
 	factura,
 	fe,
@@ -438,6 +437,7 @@ def salidas():
 			archivo.msg_arch_02("a.json", "COD"),
 			archivo.msg_arch_02_bitacora("clave"),
 			archivo.msg_arch_03("a.json", "COD"),
+			archivo.msg_arch_04(3, "EMPRESA", "Motivo."),
 		],
 		"json_01": [
 			rc.msg_json_01_evento([(f"r{i}", "p") for i in range(6)]),
@@ -449,7 +449,7 @@ def salidas():
 		"cancelar": {e: factura.error_al_cancelar(e) for e in estados.ESTADOS},
 		"cancelar_liquidacion": {e: factura.error_al_cancelar(e, "liquidación") for e in estados.ESTADOS},
 		"caja_05": factura.msg_caja_05(["A", "B"]),
-		"emisor_07": configuracion.MSG_EMISOR_07,
+		"emisor_07": archivo.MSG_EMISOR_07,
 	}
 	return s
 

@@ -365,11 +365,11 @@ class TestPruebaDelRespaldo(CasoDeDescarga):
 		return next(f for f in panel.estado(EMPRESA) if f.dato == "Prueba del respaldo")
 
 	def test_sin_copia_externa_no_se_ofrece_ni_se_acepta(self):
-		self.assertEqual((self._fila().situacion, self._fila().accion), ("Sin copia externa", None))
+		self.assertEqual((self._fila().situacion, self._fila().accion), ("No se usa", None))
 		self.emitida()
 		with self.assertRaises(frappe.ValidationError) as cm:
 			descarga.probar_respaldo(EMPRESA, self.mes)
-		self.assertIn("no tiene copia externa", str(cm.exception))
+		self.assertIn("no tiene copia en la nube", str(cm.exception))
 
 	def test_lee_el_mes_completo_sin_diferencias(self):
 		with s3():

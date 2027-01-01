@@ -4,7 +4,7 @@ leídos."""
 import datetime
 from typing import NamedTuple
 
-from erpnext_dte_sv.reglas import archivo, contingencia, descarga, estados, plazos
+from erpnext_dte_sv.reglas import contingencia, descarga, estados, plazos
 from erpnext_dte_sv.reglas.autenticacion import CONECTADO, SIN_PROBAR
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, ROJO, VERDE
 from erpnext_dte_sv.reglas.firma import UMBRALES
@@ -14,6 +14,7 @@ VERIFICACION_COMPLETA_CADA = datetime.timedelta(days=7)
 EN_COLA = (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA, estados.RECHAZADO)
 CAMBIAR_API, REEMPLAZAR_CERTIFICADO = "Cambiar contraseña de la API", "Reemplazar certificado"
 PROBAR_RESPALDO = "Probar respaldo"
+NO_SE_USA = "No se usa"
 MESES_ENTRE_PRUEBAS = 12
 
 
@@ -98,24 +99,36 @@ def bitacora(diaria, completa, ahora):
 	return Fila("Bitácora", "Sin diferencias", VERDE, detalle)
 
 
-def copia_externa(opcion, pendientes, errores, ultima):
-	if opcion == archivo.SIN_COPIA:
-		return Fila("Copia externa", archivo.SIN_COPIA, GRIS)
+def copia_en_la_nube(activa, pendientes, errores, ultima):
+	if not activa:
+		return Fila("Copia en la nube", NO_SE_USA, GRIS)
 	detalle = f"Pendientes: {pendientes} · Última copia: {_fecha(ultima)}"
 	if errores:
 		return Fila(
-			"Copia externa", f"{errores} {'archivo' if errores == 1 else 'archivos'} con error", ROJO, detalle
+			"Copia en la nube",
+			f"{errores} {'archivo' if errores == 1 else 'archivos'} con error",
+			ROJO,
+			detalle,
 		)
 	return Fila(
-		"Copia externa", "Pendiente" if pendientes else "Al día", GRIS if pendientes else VERDE, detalle
+		"Copia en la nube", "Pendiente" if pendientes else "Al día", GRIS if pendientes else VERDE, detalle
 	)
 
 
-def respaldo(opcion, ultima, hoy, *, hay_dte):
-	"""ultima: la última «Prueba del respaldo», con name, periodo, estado, diferencias y fecha, o None. hay_dte: si hay algo que
+def correo_de_respaldo(activo, direccion, sin_copia, error):
+	"""sin_copia: cuántos documentos no han podido salir. error: el último, con su fecha."""
+	if not activo:
+		return Fila("Correo de respaldo", NO_SE_USA, GRIS)
+	if sin_copia:
+		return Fila("Correo de respaldo", f"{sin_copia} sin copia", ROJO, error or "")
+	return Fila("Correo de respaldo", "Al día", VERDE, direccion)
+
+
+def respaldo(en_la_nube, ultima, hoy, *, hay_dte):
+	"""en_la_nube: si la empresa copia ahí, que es lo que se prueba. ultima: la última «Prueba del respaldo», con name, periodo, estado, diferencias y fecha, o None. hay_dte: si hay algo que
 	probar."""
-	fila = Fila("Prueba del respaldo", archivo.SIN_COPIA, GRIS)
-	if opcion == archivo.SIN_COPIA:
+	fila = Fila("Prueba del respaldo", NO_SE_USA, GRIS)
+	if not en_la_nube:
 		return fila
 	if not ultima:
 		if not hay_dte:

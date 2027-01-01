@@ -38,6 +38,9 @@ CAMPOS_DEL_CONECTOR = (
 	"certificado_cargado_produccion",
 	"huella_llave",
 	"llave_de_datos_cifrada",
+	"fallos_correo_respaldo",
+	"error_correo_respaldo",
+	"correo_probado",
 	*(
 		f"{c}_{a}"
 		for a in ("pruebas", "produccion")
@@ -63,6 +66,7 @@ class EmisorDTE(Document):
 		self.set_onload("que_se_aprueba", aprobacion.opciones([r.tipo_documento for r in self.tipos_dte]))
 		self.set_onload("numeracion_fija", self._hay_numeros_de_produccion())
 		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
+		self.set_onload("aviso_contingencia", archivo.AVISO_CONTINGENCIA_SIN_CORREO)
 
 	def validate_higher_perm_levels(self):
 		"""DTE-EMISOR-05 antes de que Frappe devuelva en silencio los campos de nivel 1 sin permiso (RNF-096)."""
@@ -200,30 +204,38 @@ class EmisorDTE(Document):
 				self.resumen_diario, [r.as_dict() for r in self.destinatarios_resumen]
 			)
 		)
-		if self.copia_externa != archivo.SIN_COPIA:
+		self._validar_copias(antes)
+
+	def _validar_copias(self, antes):
+		"""Las dos copias externas, o la aceptación de quedarse sin ninguna."""
+		if self.copia_nube or self.copia_correo:
 			self.acepto_riesgo_copia = 0
-		if self.copia_externa == archivo.SIN_COPIA and self.acepto_riesgo_copia:
-			if not (antes and antes.copia_externa == archivo.SIN_COPIA and antes.acepto_riesgo_copia):
-				self.riesgo_copia_aceptado = f"Aceptado por {get_fullname()} el {firma.fecha(time.time())}"
-				datos.avisar(
-					datos.administradores(),
-					f"Riesgo aceptado: sin copia externa ({self.name})",
-					f"{get_fullname()} eligió «Sin copia externa» y aceptó el riesgo para {self.name}: los archivos de los DTE "
-					"quedan solo en este servidor. Si se pierde, se pierden.",
-					"Emisor DTE",
-					self.name,
-				)
-		else:
+		if not self.acepto_riesgo_copia:
 			self.riesgo_copia_aceptado = None
-		if self.copia_externa == archivo.SIN_COPIA and not self.acepto_riesgo_copia:
-			frappe.throw(
-				f"{archivo.AVISO_SIN_COPIA} Para seguir sin copia externa, marca «Acepto este riesgo»."
+		elif not (antes and antes.acepto_riesgo_copia):
+			self.riesgo_copia_aceptado = f"Aceptado por {get_fullname()} el {firma.fecha(time.time())}"
+			datos.avisar(
+				datos.administradores(),
+				f"Riesgo aceptado: sin copia externa ({self.name})",
+				f"{get_fullname()} aceptó el riesgo de no tener copia externa para {self.name}: los archivos de los DTE "
+				"quedan solo en este servidor. Si se pierde, se pierden.",
+				"Emisor DTE",
+				self.name,
 			)
-		probado = (self.archivo_probado or "").startswith(f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|")
-		if self.ambiente == "Producción" and (
-			not self.copia_externa or (self.copia_externa == archivo.S3 and not probado)
-		):
-			frappe.throw(reglas.MSG_EMISOR_07)
+		datos.error(archivo.error_correo_de_respaldo(self.copia_correo, self.correo_respaldo))
+		if self.ambiente == "Producción":
+			datos.error(
+				archivo.error_sin_probar(
+					(self.copia_nube, self.copia_correo),
+					(
+						(self.archivo_probado or "").startswith(
+							f"{self.s3_endpoint or ''}|{self.s3_bucket or ''}|"
+						),
+						self.correo_probado == self.correo_respaldo,
+					),
+					acepta_el_riesgo=self.acepto_riesgo_copia,
+				)
+			)
 		secreto = self.get("s3_secreto")
 		if _escrita(secreto):
 			conexion.guardar(
@@ -233,11 +245,11 @@ class EmisorDTE(Document):
 				self.flags.llave if self.flags.llave is not None else conexion.llave_de_datos(self),
 			)
 			self.s3_secreto = "*" * 10
-		anterior = antes.copia_externa if antes else None
+		anterior = antes.copia_nube if antes else 0
 		destino = [self.s3_endpoint, self.s3_bucket]
 		cambiado = bool(antes) and destino != [antes.s3_endpoint, antes.s3_bucket]
-		if anterior != self.copia_externa or cambiado:
-			self.flags.cambio_de_copia = (anterior, self.copia_externa, cambiado)
+		if anterior != self.copia_nube or cambiado:
+			self.flags.cambio_de_copia = (anterior, self.copia_nube, cambiado)
 
 	def on_update(self):
 		for destinatarios, texto in self.flags.get("avisos") or []:

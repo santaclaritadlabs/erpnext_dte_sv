@@ -26,6 +26,7 @@ from erpnext_dte_sv.registro import (
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
+from erpnext_dte_sv.reglas.archivo import SUFIJO_RECHAZADO
 from erpnext_dte_sv.reglas.pendientes import cuanto_falta
 
 # --- Botones ---
@@ -177,7 +178,7 @@ def enviar_evento_de_nuevo(evento):
 		return
 	c, _, documento = regularizacion.armar_evento(ev.documento, ev.punto_de_venta, codigos, evento)
 	firmado = conexion.firmar(c.empresa, rd.compacto(documento), c.ambiente)
-	archivos.renombrar_anterior(evento, f"{evento}.jws", "rechazado")
+	archivos.renombrar_anterior(evento, f"{evento}.jws", SUFIJO_RECHAZADO)
 	h = archivos.guardar(evento, f"{evento}.jws", firmado.encode())
 	escribir(
 		evento,

@@ -378,7 +378,8 @@ class TestPuntaAPunta(PruebaFactura):
 		for texto in (
 			"Ficha técnica del conector",
 			"Configuración del emisor",
-			"Sin copia externa",
+			"Copia en la nube",
+			"Correo de respaldo",
 			"tipoModelo",
 			"Bitácora: última línea de cada día",
 			"Impresa el",
@@ -529,7 +530,7 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			si = self.validada()
 			with mh(SimuladorMH().rechazar_recepcion("020", "[resumen.totalPagar] CALCULO INCORRECTO")):
 				emision.emitir(si.dte)
-			conservacion.copiar(si.dte)
+			conservacion.copiar(si.dte)  # rechazado: no se copia
 			corregida = TestPuntaAPunta.corregir(self, si)
 			with mh():
 				emision.emitir(corregida.dte)
@@ -538,23 +539,16 @@ class TestCopiaExternaYEntrega(PruebaFactura):
 			filas = frappe.get_all(
 				"DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "copia", "clave"]
 			)
-			self.assertEqual({f.copia for f in filas}, {"Copiado"}, filas)
-			claves = {f.nombre: f.clave for f in filas}
-			# El firmado rechazado ya estaba copiado con el nombre original: conserva esa ruta. El nuevo usa otra, salvo
-			# que se haya firmado en el mismo segundo: entonces es idéntico y reutiliza la misma ruta.
-			hashes = {
-				f.nombre: f.sha256
-				for f in frappe.get_all(
-					"DTE Archivo", filters={"parent": corregida.dte}, fields=["nombre", "sha256"]
-				)
-			}
-			igual = hashes[f"{corregida.dte}-rechazado-1.jws"] == hashes[f"{corregida.dte}.jws"]
-			self.assertTrue(claves[f"{corregida.dte}-rechazado-1.jws"].endswith(f"/{corregida.dte}.jws"))
-			self.assertTrue(
-				claves[f"{corregida.dte}.jws"].endswith(f"/{corregida.dte}{'' if igual else '-2'}.jws")
+			rechazado = f"{corregida.dte}-rechazado-1.jws"
+			self.assertEqual(
+				{f.nombre: f.copia for f in filas},
+				{f.nombre: "Sin copia externa" if f.nombre == rechazado else "Copiado" for f in filas},
 			)
+			self.assertEqual(frappe.db.get_value("DTE", corregida.dte, "copia_externa"), "Copiado")
 			for f in filas:
-				cliente.head_object(Bucket="dte-prueba", Key=f.clave)
+				if f.nombre != rechazado:
+					self.assertTrue(f.clave.endswith(f"/{f.nombre}"))
+					cliente.head_object(Bucket="dte-prueba", Key=f.clave)
 			self.assertTrue(frappe.db.get_value("Emisor DTE", EMPRESA, "ultima_copia"))
 
 			# Bitácora de hoy (como día cerrado), copiada una sola vez y comparada con su copia.

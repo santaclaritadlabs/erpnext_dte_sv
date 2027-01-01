@@ -88,8 +88,9 @@ td small,th small{color:var(--sc-muted,inherit)}
 <li><strong>Opción de contingencia.</strong> Viene marcada. El asunto dice «SIN SELLO». Al desmarcarla, la pantalla muestra el riesgo: una contingencia de 5 horas deja sin copia por correo las ventas de esas horas.</li>
 <li><strong>Asunto.</strong> Lleva el número de control, por ejemplo «Respaldo: DTE-01-M001P001-000000000000101».</li>
 <li><strong>Cantidad de correos.</strong> Es un mensaje por documento, aparte del que recibe el cliente, y cuenta como correo enviado. Con dos mensajes por venta, un proveedor que permite 2,000 al día alcanza para unas 1,000 ventas diarias. Con más ventas, la cuenta de correo de ERPNext usa un servicio de envío.</li>
+<li><strong>Desde cuándo.</strong> Al marcar el correo salen los DTE que se sellen desde ese momento, no los anteriores. La nube, en cambio, copia también los anteriores.</li>
 <li><strong>Confirmación.</strong> Solo se sabe que el servidor de correo aceptó el mensaje, no que llegó al buzón.</li>
-<li><strong>Aviso de falla.</strong> Tras tres fallos seguidos, el técnico recibe un aviso que dice qué revisar, sin términos técnicos, y «Por atender» muestra cuántos DTE no tienen copia.</li>
+<li><strong>Aviso de falla.</strong> Tras tres fallos seguidos, el técnico recibe un aviso que dice qué revisar, sin términos técnicos, y «Por atender» muestra cuántos DTE no tienen copia. También los muestra si ERPNext lleva más de una hora sin enviar los correos de la cola.</li>
 <li><strong>Entrega al cliente.</strong> No cambia. La Normativa (regla 11) pide entregar al receptor, y el buzón de la empresa no cuenta como entrega. Quien no tiene correo sigue recibiendo el DTE impreso.</li>
 </ul>
 

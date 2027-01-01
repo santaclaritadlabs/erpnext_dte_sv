@@ -7,6 +7,7 @@ import json
 from contextlib import contextmanager
 
 import frappe
+from frappe import _dict
 
 from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import archivo as reglas
@@ -52,14 +53,15 @@ def empresa_de(nombre):
 	return frappe.db.get_value(doctype_de(nombre), nombre, "empresa")
 
 
-def _copia_inicial(empresa):
-	opcion = frappe.db.get_value(EMISOR, empresa, "copia_externa")
-	return reglas.PENDIENTE if opcion == reglas.S3 else reglas.SIN_COPIA
+def _opciones_de_copia(empresa):
+	campos = ["copia_nube", "copia_correo", "respaldar_contingencia", "respaldar_constancias"]
+	return frappe.db.get_value(EMISOR, empresa, campos, as_dict=True) or _dict()
 
 
 def copia_del_dte(dte):
-	estados = {f.copia for f in dte.archivos}
-	for estado in (reglas.ERROR, reglas.PENDIENTE, reglas.SIN_COPIA):
+	"""Cómo va su copia en la nube. El firmado que el MH rechazó no cuenta: no se copia."""
+	estados = {f.copia for f in dte.archivos if f"-{reglas.SUFIJO_RECHAZADO}-" not in f.nombre}
+	for estado in (reglas.ERROR, reglas.PENDIENTE, reglas.AL_SELLAR, reglas.SIN_COPIA):
 		if estado in estados:
 			return estado
 	return reglas.COPIADO if estados else None
@@ -76,32 +78,57 @@ def encolar_copia(nombre=None, empresa=None):
 	)
 
 
+def _encolar_copias(nombre, doctype, opciones):
+	"""Después de confirmar: un DTE sale del servidor cuando tiene sello o si es de contingencia."""
+	if doctype == DT and frappe.db.get_value(DT, nombre, "estado") not in reglas.SE_COPIAN:
+		return
+	if opciones.copia_nube:
+		encolar_copia(nombre)
+	if opciones.copia_correo and frappe.db.exists(
+		"DTE Archivo", {"parent": nombre, "parenttype": doctype, "correo": reglas.PENDIENTE}
+	):
+		frappe.enqueue(
+			"erpnext_dte_sv.respaldo_correo.enviar",
+			queue="default",
+			job_id=f"dte-respaldo-{nombre}",
+			deduplicate=True,
+			nombre=nombre,
+		)
+
+
 def guardar(nombre, archivo, contenido):
 	"""Archivo privado adjunto al DTE, con su SHA-256 en el registro. Devuelve el hash."""
 	h = sha256(contenido)
-	empresa = empresa_de(nombre)
+	doctype, opciones = doctype_de(nombre), _opciones_de_copia(empresa_de(nombre))
+	en_la_nube = reglas.AL_SELLAR if doctype == DT else reglas.PENDIENTE
 	with del_conector():
 		f = frappe.get_doc(
 			{
 				"doctype": "File",
 				"file_name": archivo,
-				"attached_to_doctype": doctype_de(nombre),
+				"attached_to_doctype": doctype,
 				"attached_to_name": nombre,
 				"is_private": 1,
 				"content": contenido,
 			}
 		)
 		f.save(ignore_permissions=True)
-		dte = frappe.get_doc(doctype_de(nombre), nombre)
+		dte = frappe.get_doc(doctype, nombre)
 		fila = dte.append(
 			"archivos",
-			{"nombre": archivo, "archivo": f.file_url, "sha256": h, "copia": _copia_inicial(empresa)},
+			{
+				"nombre": archivo,
+				"archivo": f.file_url,
+				"sha256": h,
+				"copia": en_la_nube if opciones.copia_nube else reglas.SIN_COPIA,
+				"correo": reglas.PENDIENTE if reglas.va_por_correo(nombre, archivo, opciones) else None,
+			},
 		)
 		fila.db_insert()
 		dte.db_set("copia_externa", copia_del_dte(dte), update_modified=False)
 		_poner_descargables(nombre)
-	if _copia_inicial(empresa) == reglas.PENDIENTE:
-		frappe.db.after_commit.add(lambda: encolar_copia(nombre))
+	if opciones.copia_nube or opciones.copia_correo:
+		frappe.db.after_commit.add(lambda: _encolar_copias(nombre, doctype, opciones))
 	return h
 
 
@@ -120,7 +147,7 @@ def _fila(nombre, archivo):
 	return frappe.db.get_value(
 		"DTE Archivo",
 		{"parent": nombre, "parenttype": doctype_de(nombre), "nombre": archivo},
-		["name", "archivo", "sha256"],
+		["name", "archivo", "sha256", "copia"],
 		as_dict=True,
 	)
 
@@ -152,7 +179,10 @@ def renombrar_anterior(nombre, archivo, sufijo):
 	while _fila(nombre, f"{base}-{sufijo}-{n}.{ext}"):
 		n += 1
 	nuevo = f"{base}-{sufijo}-{n}.{ext}"
-	frappe.db.set_value("DTE Archivo", fila.name, "nombre", nuevo, update_modified=False)
+	valores = {"nombre": nuevo}
+	if sufijo == reglas.SUFIJO_RECHAZADO and fila.copia == reglas.AL_SELLAR:
+		valores["copia"] = reglas.SIN_COPIA
+	frappe.db.set_value("DTE Archivo", fila.name, valores, update_modified=False)
 	frappe.db.set_value(
 		"File",
 		{"file_url": fila.archivo, "attached_to_name": nombre},

@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazos, proteccion, recibidos
 from erpnext_dte_sv.reglas import invalidacion as ri
+from erpnext_dte_sv.reglas.archivo import FALLOS_PARA_AVISAR
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
 from erpnext_dte_sv.reglas.correlativo import NUM_01
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
@@ -129,6 +130,16 @@ def de_la_numeracion(serie):
 		CORRELATIVO,
 		serie,
 		"Abrir correlativo",
+	)
+
+
+def del_correo_de_respaldo(empresa, sin_copia, fallos, *, en_la_cola):
+	"""El correo de respaldo dejó de salir, o None. Un fallo suelto se reintenta solo. sin_copia: cuántos documentos. en_la_cola: si
+	alguno está detenido en la cola de ERPNext."""
+	if not sin_copia or (fallos < FALLOS_PARA_AVISAR and not en_la_cola):
+		return None
+	return Asunto(
+		None, f"{sin_copia} DTE sin copia en el correo de respaldo", None, EMISOR, empresa, "Abrir emisor"
 	)
 
 

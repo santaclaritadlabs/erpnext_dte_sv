@@ -879,7 +879,8 @@
    "DTE-ARCH-01: 3 archivos de DTE de EMPRESA llevan más de 24 horas sin poder copiarse al archivo externo. Revise el último error en la sección «Archivo de conservación» del Emisor DTE.",
    "DTE-ARCH-02: El archivo a.json del DTE COD no coincide con su copia o con su hash registrado. Revise cuál de los dos cambió y restaure el original.",
    "DTE-ARCH-02: La copia externa de la bitácora clave no coincide con la bitácora del sitio. Revise cuál de las dos cambió.",
-   "DTE-ARCH-03: El archivo a.json del DTE COD cambió después de guardarse y no se entrega, para no dar un documento alterado. Pida al técnico que lo restaure desde la copia externa."
+   "DTE-ARCH-03: El archivo a.json del DTE COD cambió después de guardarse y no se entrega, para no dar un documento alterado. Pida al técnico que lo restaure desde la copia externa.",
+   "DTE-ARCH-04: 3 documentos de EMPRESA no tienen su copia en el correo de respaldo. Motivo. El conector vuelve a intentarlo cada hora."
   ],
   "bit_01": "DTE-BIT-01: La bitácora de EMPRESA no coincide desde la línea 7: una línea se cambió, se borró o falta. Informe al técnico y a quien decide en la empresa.",
   "bit_02": "DTE-BIT-02: El resumen diario de integridad de EMPRESA del 18/12/2026 no se pudo enviar en todo el día (eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee). Revise la cuenta de correo de salida de la empresa.",
@@ -902,7 +903,7 @@
    "Rechazado": null,
    "Transmitiendo": "DTE-ORIGEN-01: El DTE de esta liquidación se envió al MH y todavía no hay respuesta. Espera la respuesta o pide a un administrador DTE que lo consulte en el MH."
   },
-  "emisor_07": "DTE-EMISOR-07: Antes de pasar a Producción elige la «Copia externa de los DTE»: un almacenamiento probado con «Probar archivo», o «Sin copia externa» con «Acepto este riesgo».",
+  "emisor_07": "DTE-EMISOR-07: Antes de pasar a Producción elige dónde se copian los DTE, en la nube o en un correo de respaldo, y prueba cada copia con su botón: «Probar archivo» o «Probar correo». Sin ninguna copia, marca «Acepto este riesgo».",
   "ent_01": "DTE-ENT-01: No se pudo enviar el DTE COD a a@b.c: m. El DTE sigue Procesado. Revisa el correo del cliente y usa «Reenviar DTE por correo».",
   "json_01": [
    "DTE-JSON-01: El Evento de Contingencia no pasa el esquema del MH: r0: p; r1: p; r2: p; r3: p; r4: p",

@@ -107,8 +107,8 @@ def probar_respaldo(empresa, mes):
 	"""Pide leer ese mes completo de la copia externa, en el ambiente en uso."""
 	agentes.solo_personas()
 	p = _meses_completos(empresa, mes, mes)
-	if frappe.db.get_value(panel.EMISOR, empresa, "copia_externa") != reglas_archivo.S3:
-		frappe.throw("La empresa no tiene copia externa.")
+	if not frappe.db.get_value(panel.EMISOR, empresa, "copia_nube"):
+		frappe.throw("La empresa no tiene copia en la nube.")
 	return _crear(reglas.PRUEBA_DEL_RESPALDO, p, reglas.AMBOS, "probar")
 
 
@@ -306,7 +306,7 @@ def _archivos_de(nombres):
 	for f in frappe.get_all(
 		ARCHIVO,
 		filters={"parenttype": ["in", archivos.CON_ARCHIVOS], "parent": ["in", nombres or [""]]},
-		fields=["parent", "nombre", "archivo", "sha256", "clave"],
+		fields=["parent", "nombre", "archivo", "sha256", "clave", "copia"],
 	):
 		por_registro[f.parent][f.nombre] = f
 	return por_registro
@@ -455,11 +455,15 @@ def probar(nombre):
 		nit, diferencias, cuantos = datos.nit(d.empresa), [], 0
 		documentos = _documentos(d)
 		constancias = [c.name for c in _leidos(archivos.CONSTANCIA, ("name",), d)]
-		por_registro = _archivos_de([*(x.registro for x in documentos), *constancias])
+		registros = [*(x.registro for x in documentos), *constancias]
+		conservacion.marcar_los_que_se_copian(registros or [""])
+		por_registro = _archivos_de(registros)
 		for x in documentos:
 			diferencias.extend(_el_que_falta(x, por_registro.get(x.registro, {})))
 		for nombre_, guardados in por_registro.items():
 			for archivo, f in guardados.items():
+				if f.copia in (reglas_archivo.AL_SELLAR, reglas_archivo.SIN_COPIA):  # rechazado o sin sello
+					continue
 				clave = f.clave or conservacion.clave_de(nit, nombre_, archivo)
 				if motivo := _que_tiene(f, conservacion.leer_copia(s3, bucket, clave)):
 					diferencias.append({"documento": nombre_, "archivo": archivo, "motivo": motivo})

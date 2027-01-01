@@ -368,8 +368,12 @@ def valores(empresa=None):
 					f"{respuesta.ESPERA_DEL_SELLO_EN_CAJA} s",
 				),
 				(
-					"Copia externa",
+					"Copia en la nube",
 					f"reintento cada hora, aviso a las {int(archivo.AVISO_ARCH_01.total_seconds() // 3600)} h",
+				),
+				(
+					"Correo de respaldo",
+					f"reintento cada hora, aviso a los {archivo.FALLOS_PARA_AVISAR} fallos seguidos",
 				),
 				("Bitácora", "verificación diaria"),
 				(
@@ -755,9 +759,10 @@ def ficha_tecnica(doc):
 		("Empresa", doc.name),
 		("Ambiente", doc.ambiente or ""),
 		("Espera de respuesta del MH", f"{doc.espera_mh or ESPERA_POR_OMISION} s"),
-		("Copia externa de los DTE", doc.copia_externa or "sin elegir"),
+		("Copia en la nube", f"sí, en {doc.s3_bucket}" if doc.copia_nube else "no"),
+		("Correo de respaldo", doc.correo_respaldo if doc.copia_correo else "no"),
 	]
-	if doc.copia_externa == "Sin copia externa":
+	if not (doc.copia_nube or doc.copia_correo):
 		config.append(("Aceptación del riesgo", doc.riesgo_copia_aceptado or "sin aceptación registrada"))
 	config.append(("Resumen diario de integridad", "se envía" if doc.resumen_diario else "no se envía"))
 	config += [
