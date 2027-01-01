@@ -6,11 +6,14 @@ import unittest
 from unittest.mock import patch
 
 import frappe
+from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
 from frappe.utils import add_days, getdate
 from openpyxl import load_workbook
 
 from erpnext_dte_sv import bitacora, carga, carga_excel, deshacer, recibidos
+from erpnext_dte_sv.archivos import CONSTANCIA
 from erpnext_dte_sv.reglas import carga as reglas
+from erpnext_dte_sv.reglas.constancia_renta import ENTREGADA
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta, como, usuario_con_roles
 from erpnext_dte_sv.tests.utils_carga import excel
 from erpnext_dte_sv.tests.utils_recibidos import CODIGO, OTRO, con_firma, dte
@@ -42,6 +45,8 @@ class PruebaCarga(PruebaCompraConRenta):
 			self.parches.append(parche)
 
 		def ahora(metodo, **kw):
+			if kw.get("enqueue_after_commit"):  # aquí nada se confirma
+				return
 			frappe.get_attr(metodo)(**{k: v for k, v in kw.items() if k not in DE_LA_COLA})
 
 		for donde, que in (
@@ -191,11 +196,29 @@ class TestRevisarYValidar(PruebaCarga):
 		self.assertFalse(carga.estado(nombre)["validar"])
 
 	def test_no_emite_otra_constancia_de_renta(self):
-		nombre, _ = self.subir(
-			self.fila(**{"items.item_code": "Licencia", "supplier": self.proveedor().name})
-		)
+		con_renta = {"items.item_code": "Licencia", "supplier": self.proveedor().name}
+		nombre, _ = self.subir(self.fila(**con_renta))
 		carga.revisar(nombre)
 		self.assertTrue(self.resultados(nombre)[0].startswith("DTE-CARGA-07"), self.resultados(nombre))
+		numero = "RENTA-2026-00012"
+		nombre, (compra,) = self.subir(self.fila("F-2", dte_constancia_entregada=numero, **con_renta))
+		carga.revisar(nombre)
+		carga.validar_carga(nombre)
+		suyas = frappe.get_all(CONSTANCIA, {"documento": compra}, ["name", "estado"])
+		self.assertEqual(suyas, [{"name": numero, "estado": ENTREGADA}])
+		nota = make_debit_note(compra)
+		nota.items[0].update({"qty": -1, "rate": 40})
+		nota.bill_no = "NC-1"
+		nota.insert()
+		nota.flags.dte_de_la_carga = True
+		nota.db_set("dte_carga", nombre)
+		self.assertError("DTE-CARGA-21", nota.submit)
+
+	def test_el_anticipo_con_renta_tambien_lleva_su_constancia(self):
+		pago = self.pago(self.proveedor(), 100, dte_tipo_renta="Servicios").insert()
+		pago.flags.dte_de_la_carga = pago.flags.ignore_links = True
+		pago.db_set("dte_carga", "Carga")
+		self.assertError("DTE-CARGA-07", pago.submit)
 
 
 class TestComprasNuevas(PruebaCarga):
@@ -251,6 +274,10 @@ class TestComprasNuevas(PruebaCarga):
 		compra = self.compra(self.clavo, ("Asesoría sin tipo", 1, 5), dte_recuperado="X")
 		with patch.object(carga, "_que_lo_crea", lambda _: "Carga"):
 			self.assertError("DTE-CARGA-13", carga.antes_de_guardar, compra)
+
+	def test_una_compra_nueva_no_trae_constancia(self):
+		nombre, _ = self.subir(self.nueva("F-1", dte_constancia_entregada="RENTA-2027-00012"))
+		self.assertEqual(self.creadas(nombre), [])
 
 	def test_en_un_mes_cerrado_solo_entra_la_recuperada(self):
 		nombre, _ = self.subir(self.fila("F-1"), self.nueva("F-2"))

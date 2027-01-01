@@ -37,8 +37,8 @@ NO_SE_BORRA = (
 )
 EMITE = "DTE-CARGA-06: Este documento no tiene su DTE recuperado, y validarlo enviaría otro al MH."
 CON_RENTA = (
-	"DTE-CARGA-07: Esta compra tiene renta retenida, y validarla en la carga le enviaría otra constancia al proveedor. Regístrala con el "
-	"número de la primera."
+	"DTE-CARGA-07: Tiene renta retenida, y el proveedor ya recibió su constancia. Escribe su número en «Constancia de renta que ya tiene "
+	"el proveedor»."
 )
 SIN_REVISION = (
 	"DTE-CARGA-08: La carga tiene errores o cambió después de la última revisión. Pulsa «Revisar» otra vez."
@@ -48,6 +48,14 @@ CHOQUE = (
 	"horario de venta."
 )
 SIN_LA_R = "DTE-CARGA-13: El DTE de esta compra lo emitió la empresa cuando la registró, así que no es nueva. Escribe R en «Recuperada»."
+NUEVA_CON_CONSTANCIA = (
+	"DTE-CARGA-20: Una compra nueva todavía no tiene constancia de renta. Si ya estaba registrada, escribe R en «Recuperada»; si no, borra "
+	"el número de la constancia."
+)
+NOTA_CON_RENTA = (
+	"DTE-CARGA-21: Esta devolución cambia la renta retenida, y el proveedor recibiría otra constancia. Bórrala de la carga y regístrala "
+	"aparte, desde su compra."
+)
 EN_CURSO = "DTE-CARGA-09: Esta carga ya se está revisando o validando."
 
 

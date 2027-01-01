@@ -20,6 +20,7 @@ from erpnext_dte_sv import (
 	representacion,
 )
 from erpnext_dte_sv.lectura import D
+from erpnext_dte_sv.reglas import carga as rcarga
 from erpnext_dte_sv.reglas import constancia_renta as reglas
 from erpnext_dte_sv.reglas import cre, documento
 from erpnext_dte_sv.reglas import renta_compra as rc
@@ -41,7 +42,10 @@ def al_validar(doc, method=None):
 		return
 	if doc.get("is_return"):
 		if doc.return_against:
+			antes = _vigentes(doc.return_against)
 			_ajustar(doc.return_against, getdate(doc.posting_date), devolucion=True)
+			if doc.get(rcarga.CAMPO) and _vigentes(doc.return_against) != antes:
+				frappe.throw(rcarga.NOTA_CON_RENTA)
 		return
 	montos = renta_compra.por_categoria(
 		e for e in doc.tax_withholding_entries if e.withholding_name == doc.name and D(e.withholding_amount)
@@ -84,6 +88,8 @@ def _crear(doc, montos):
 		if categoria in rc.CATEGORIAS
 	]
 	entregada = _ya_entregada(doc)
+	if doc.get(rcarga.CAMPO) and not entregada:
+		frappe.throw(rcarga.CON_RENTA)
 	espera = not anticipo and doc.get("dte_tipo_dte") == SUJETO_EXCLUIDO and datos.aplica(doc)
 	copia = {
 		"agente": _agente(doc.company),
@@ -96,22 +102,27 @@ def _crear(doc, montos):
 		),
 		"lineas": lineas,
 	}
-	_insertar(
-		{
-			"estado": _estado_al_crear(entregada=entregada, espera=espera),
-			"empresa": doc.company,
-			"ambiente": frappe.db.get_value("Emisor DTE", doc.company, "ambiente"),
-			"fecha_emision": doc.posting_date,
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"proveedor": proveedor.name,
-			"nombre_del_proveedor": proveedor.supplier_name,
-			"correo": _correo(doc, proveedor),
-			"datos": json.dumps(copia, ensure_ascii=False, default=str, indent=1),
-		},
-		lineas,
-		entregada,
-	)
+	c = entregada and frappe.db.exists(DT, entregada) and frappe.get_doc(DT, entregada)
+	deshecha = c and c.estado != reglas.ANULADA
+	valores = {
+		"estado": _estado_al_crear(entregada=entregada and not deshecha, espera=espera),
+		"empresa": doc.company,
+		"ambiente": frappe.db.get_value("Emisor DTE", doc.company, "ambiente"),
+		"fecha_emision": doc.posting_date,
+		"documento_tipo": doc.doctype,
+		"documento": doc.name,
+		"proveedor": proveedor.name,
+		"nombre_del_proveedor": proveedor.supplier_name,
+		"correo": _correo(doc, proveedor),
+		"datos": json.dumps(copia, ensure_ascii=False, default=str, indent=1),
+	}
+	if not deshecha:
+		_insertar(valores, lineas, entregada)
+		return
+	# El proveedor ya la tiene: cambia solo si se corrigió lo retenido.
+	_escribir(c.name, documento_tipo=doc.doctype, documento=doc.name)
+	if _retenido(c) != montos:
+		_reemplazar(c, valores, lineas, reglas.CORRECCION)
 
 
 def _estado_al_crear(*, entregada, espera):
@@ -134,11 +145,34 @@ def _ya_entregada(doc):
 	if consecutivo > contador.get_current_value():
 		contador.update_counter(consecutivo)
 	c = frappe.db.get_value(
-		DT, numero, ["estado", "ya_entregada", "reemplazada_por", "documento"], as_dict=True, for_update=True
+		DT,
+		numero,
+		[
+			"estado",
+			"ya_entregada",
+			"reemplazada_por",
+			"documento_tipo",
+			"documento",
+			"proveedor",
+			"nombre_del_proveedor",
+		],
+		as_dict=True,
+		for_update=True,
 	)
-	if c and not (c.ya_entregada and c.estado == reglas.ANULADA and not c.reemplazada_por):
+	if c and not _se_usa_otra_vez(c):
 		datos.error(reglas.msg_ya_registrada(numero, c.documento))
+	if c and c.estado != reglas.ANULADA and c.proveedor != (doc.get("supplier") or doc.party):
+		datos.error(reglas.msg_de_otro_proveedor(numero, escape_html(c.nombre_del_proveedor)))
 	return numero
+
+
+def _se_usa_otra_vez(c):
+	"""Su documento se canceló o, con «Deshacer», se deshizo solo su registro, y la constancia siguió valiendo."""
+	if c.reemplazada_por:
+		return False
+	if c.estado == reglas.ANULADA:
+		return c.ya_entregada
+	return frappe.db.get_value(c.documento_tipo, c.documento, "docstatus") == 2
 
 
 def _contador(ano):
@@ -303,6 +337,15 @@ def _ultima(doctype, nombre):
 	)
 
 
+def _vigentes(compra):
+	return {_ultima(COMPRA, compra), *(_ultima(PAGO, pago) for pago in renta_compra.anticipos(compra))}
+
+
+def _retenido(constancia):
+	"""{categoría: (base, renta)} de lo que dice."""
+	return {f.categoria: (D(f.base), D(f.renta)) for f in constancia.lineas}
+
+
 def _original(constancia):
 	"""{categoría: (base, renta)} de lo que se retuvo al principio, antes de cualquier devolución."""
 	lineas = json.loads(frappe.db.get_value(DT, constancia, "datos"))["lineas"] if constancia else []
@@ -350,8 +393,7 @@ def _poner(nombre, quitado, fecha, *, devolucion):
 		if c.estado != reglas.ANULADA:
 			_anular(c)
 		return
-	actual = {f.categoria: (D(f.base), D(f.renta)) for f in c.lineas}
-	if c.estado != reglas.ANULADA and actual == queda:
+	if c.estado != reglas.ANULADA and _retenido(c) == queda:
 		return
 	lineas = [
 		{**f, "base": str(queda[f["categoria"]][0]), "renta": str(queda[f["categoria"]][1])}
@@ -374,16 +416,16 @@ def _poner(nombre, quitado, fecha, *, devolucion):
 		"correo",
 		"datos",
 	)
-	nueva = _insertar(
-		{
-			**{campo: c.get(campo) for campo in copiados},
-			"estado": reglas.POR_GENERAR,
-			"fecha_emision": fecha,
-			"reemplaza": c.name,
-			"sustituye": reglas.sustituye(c.name, getdate(c.fecha_emision), devolucion=devolucion),
-		},
-		lineas,
-	)
+	valores = {campo: c.get(campo) for campo in copiados} | {
+		"estado": reglas.POR_GENERAR,
+		"fecha_emision": fecha,
+	}
+	_reemplazar(c, valores, lineas, reglas.DEVOLUCION if devolucion else reglas.DEVOLUCION_CANCELADA)
+
+
+def _reemplazar(c, valores, lineas, motivo):
+	sustituye = reglas.sustituye(c.name, getdate(c.fecha_emision), motivo)
+	nueva = _insertar(valores | {"reemplaza": c.name, "sustituye": sustituye}, lineas)
 	_escribir(
 		c.name,
 		reemplazada_por=nueva,

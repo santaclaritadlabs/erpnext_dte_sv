@@ -153,6 +153,8 @@ def compra_propia(json_, dte, conocido):
 		return _compra_del_comprobante(json_["cuerpoDocumento"][0], cabecera, conocido)
 	if tipo == RETORNO:
 		cabecera |= {"is_return": 1, "return_against": conocido["original"] or FALTA}
+	if monto(resumen, "reteRenta"):
+		cabecera["dte_constancia_entregada"] = FALTA
 	if descuento := monto(resumen, "descu"):
 		cabecera |= {"apply_discount_on": "Net Total", "discount_amount": signo * descuento}
 	lineas = [
@@ -242,6 +244,7 @@ SIEMPRE = {
 		"bill_no",
 		"bill_date",
 		"dte_documento_proveedor",
+		"dte_constancia_entregada",
 		"update_stock",
 		"items.item_code",
 		"items.description",

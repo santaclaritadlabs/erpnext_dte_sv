@@ -26,8 +26,16 @@ def test_los_textos():
 		"DTE-CARGA-06: Este documento no tiene su DTE recuperado, y validarlo enviaría otro al MH."
 	)
 	assert carga.CON_RENTA == (
-		"DTE-CARGA-07: Esta compra tiene renta retenida, y validarla en la carga le enviaría otra constancia al proveedor. Regístrala con "
-		"el número de la primera."
+		"DTE-CARGA-07: Tiene renta retenida, y el proveedor ya recibió su constancia. Escribe su número en «Constancia de renta que ya "
+		"tiene el proveedor»."
+	)
+	assert carga.NUEVA_CON_CONSTANCIA == (
+		"DTE-CARGA-20: Una compra nueva todavía no tiene constancia de renta. Si ya estaba registrada, escribe R en «Recuperada»; si no, "
+		"borra el número de la constancia."
+	)
+	assert carga.NOTA_CON_RENTA == (
+		"DTE-CARGA-21: Esta devolución cambia la renta retenida, y el proveedor recibiría otra constancia. Bórrala de la carga y regístrala "
+		"aparte, desde su compra."
 	)
 	assert carga.SIN_REVISION == (
 		"DTE-CARGA-08: La carga tiene errores o cambió después de la última revisión. Pulsa «Revisar» otra vez."

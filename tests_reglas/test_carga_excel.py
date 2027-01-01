@@ -219,6 +219,9 @@ def test_la_compra_a_un_sujeto_excluido_y_su_devolucion():
 		},
 		{**esperado, "items.item_code": FALTA},
 	]
+	json_["resumen"]["reteRenta"] = 1
+	con_renta = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "14"}, CONOCIDO)[0]
+	assert con_renta["dte_constancia_entregada"] is FALTA
 	sin_nada = CONOCIDO | {"original": None, "proveedor": None}
 	primera = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "18"}, sin_nada)[0]
 	assert (primera["is_return"], primera["return_against"], primera["supplier"]) == (1, FALTA, FALTA)
