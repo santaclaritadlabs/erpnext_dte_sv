@@ -38,6 +38,8 @@ ACEPTADOS = {
 	(P + "fex.x_tipo_de_regimen", "survived"): 1,  # el valor por omisión "XXXX" tampoco es un régimen
 	(P + "formatos.x_solo_digitos", "survived"): 1,  # el valor por omisión "XXXX" tampoco tiene dígitos
 	(P + "fse.x_calcular", "survived"): 2,  # con tasa cero, los precios con IVA y sin IVA son iguales
+	(P + "originales.x_leer_invalidacion", "survived"): 1,  # ensure_ascii=None vale lo mismo que False
+	(P + "recuperacion.x__operacion", "survived"): 1,  # `not in` en los dos lados que se comparan
 	(P + "renta.x__comparable", "survived"): 1,  # otro separador: los dos textos que se comparan lo llevan
 	(
 		P + "respuesta.x_se_puede_reutilizar",
