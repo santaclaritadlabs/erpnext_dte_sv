@@ -125,3 +125,39 @@ def retenido(compra):
 		),
 		Decimal(0),
 	)
+
+
+def montos(compra):
+	"""(crédito fiscal, gravado, exento y no sujeto) de la compra, sin signo."""
+	filas = _filas_de_iva(compra)
+	de_iva = {cuenta for cuenta, _ in filas}
+	credito = sum(
+		Decimal(cstr(t.base_tax_amount_after_discount_amount or 0))
+		for t in compra.taxes
+		if t.account_head in de_iva
+	)
+	lineas = [
+		(Decimal(cstr(it.base_net_amount or 0)), cre.tasa_de_linea(filas, _tasas_de_iva(it, filas)))
+		for it in compra.get("items") or []
+	]
+	gravado = sum(neto for neto, tasa in lineas if tasa)
+	return tuple(abs(Decimal(m)) for m in (credito, gravado, sum(neto for neto, _ in lineas) - gravado))
+
+
+def otros_impuestos(compra):
+	"""Lo que suma cada fila que no es IVA, sin signo: ahí va el IVA percibido."""
+	de_iva = {cuenta for cuenta, _ in _filas_de_iva(compra)}
+	return [
+		abs(Decimal(cstr(t.base_tax_amount or 0)))
+		for t in compra.taxes
+		if t.account_head not in de_iva and t.add_deduct_tax != "Deduct"
+	]
+
+
+def cuenta_de_iva(empresa):
+	"""La cuenta del IVA en la plantilla de impuestos de compra que la empresa usa siempre, o None."""
+	plantilla = frappe.db.get_value(
+		"Purchase Taxes and Charges Template", {"company": empresa, "is_default": 1, "disabled": 0}
+	)
+	filas = plantilla and _filas_de_iva(frappe.get_doc("Purchase Taxes and Charges Template", plantilla))
+	return filas[0][0] if filas else None

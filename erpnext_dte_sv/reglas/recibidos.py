@@ -126,6 +126,11 @@ def leer(archivo, contenido):
 	return leido, None
 
 
+def datos_firmados(contenido):
+	"""El JSON que firmó el proveedor, de un archivo que leer() ya aceptó."""
+	return _firmado(_abrir(contenido))
+
+
 class _NoEsUnDTE(Exception):
 	pass
 

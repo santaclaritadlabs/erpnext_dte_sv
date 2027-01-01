@@ -1,7 +1,7 @@
 from pathlib import Path
 from zlib import crc32
 
-from erpnext_dte_sv.reglas import agentes, aprobacion, configuracion
+from erpnext_dte_sv.reglas import agentes, aprobacion, carga, configuracion
 from erpnext_dte_sv.reglas.respuesta import REVISION_CADA
 
 app_name = "erpnext_dte_sv"
@@ -39,6 +39,7 @@ doctype_js = {
 				if doctype == "Purchase Invoice"
 				else []
 			),
+			*(["public/js/carga.js"] if doctype in carga.DOCUMENTOS else []),
 		]
 		for doctype in configuracion.DOCTYPES_DE_ERPNEXT
 	},
@@ -64,7 +65,9 @@ doctype_js = {
 		"public/js/constancia_renta.js",
 		"public/js/pago.js",
 		"public/js/aprobacion.js",
+		"public/js/carga.js",
 	],
+	carga.IMPORTACION: "public/js/carga.js",
 	**dict.fromkeys(
 		(
 			"Payment Request",
@@ -89,6 +92,11 @@ DOCUMENTO_DE_ORIGEN = {
 	"before_update_after_submit": "erpnext_dte_sv.eventos.antes_de_cambiar_documento_validado",
 	"before_cancel": "erpnext_dte_sv.eventos.antes_de_cancelar_documento",
 	"on_cancel": "erpnext_dte_sv.eventos.al_cancelar_documento",
+}
+CARGA = {
+	"before_validate": "erpnext_dte_sv.carga.antes_de_guardar",
+	"validate": "erpnext_dte_sv.carga.validar",
+	"before_submit": "erpnext_dte_sv.carga.antes_de_validar",
 }
 CONFIGURACION = {
 	"on_update": "erpnext_dte_sv.bitacora.configuracion_guardada",
@@ -153,12 +161,14 @@ doc_events = {
 	**dict.fromkeys(configuracion.DOCTYPES_DE_ERPNEXT, DOCUMENTO_DE_ORIGEN),
 	"Purchase Invoice": {
 		**DOCUMENTO_DE_ORIGEN,
+		**{evento: [metodo, DOCUMENTO_DE_ORIGEN[evento]] for evento, metodo in CARGA.items()},
 		"on_update": "erpnext_dte_sv.recibidos.al_guardar_compra",
 		"on_cancel": [DOCUMENTO_DE_ORIGEN["on_cancel"], "erpnext_dte_sv.recibidos.al_cancelar_compra"],
 		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
 	},
 	"Sales Invoice": {
 		**DOCUMENTO_DE_ORIGEN,
+		**{evento: [metodo, DOCUMENTO_DE_ORIGEN[evento]] for evento, metodo in CARGA.items()},
 		"on_update": "erpnext_dte_sv.recibidos.al_guardar_venta",
 		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",
 	},
@@ -166,21 +176,27 @@ doc_events = {
 	"Journal Entry": {"on_trash": "erpnext_dte_sv.recibidos.al_borrar"},
 	"Payment Entry": {
 		"before_validate": [
+			CARGA["before_validate"],
 			"erpnext_dte_sv.renta_compra.antes_de_guardar_pago",
 			"erpnext_dte_sv.renta_cobro.antes_de_guardar_pago",
 		],
 		"validate": [
+			CARGA["validate"],
 			"erpnext_dte_sv.renta_compra.validar_pago",
 			"erpnext_dte_sv.renta_cobro.validar_pago",
 		],
 		"before_update_after_submit": "erpnext_dte_sv.renta_cobro.antes_de_cambiar_pago_validado",
-		"before_submit": "erpnext_dte_sv.renta_compra.antes_de_validar_pago",
+		"before_submit": [CARGA["before_submit"], "erpnext_dte_sv.renta_compra.antes_de_validar_pago"],
 		"before_cancel": "erpnext_dte_sv.renta_compra.antes_de_cancelar_pago",
 		"on_submit": "erpnext_dte_sv.constancia_renta.al_validar",
 		"on_cancel": [
 			"erpnext_dte_sv.renta_compra.al_cancelar_pago",
 			"erpnext_dte_sv.constancia_renta.al_cancelar",
 		],
+	},
+	carga.IMPORTACION: {
+		"before_validate": "erpnext_dte_sv.carga.antes_de_guardar_importacion",
+		"on_trash": "erpnext_dte_sv.carga.al_borrar_importacion",
 	},
 	"POS Closing Entry": {"validate": "erpnext_dte_sv.caja.revisar_cierre"},
 	"Emisor DTE": CONFIGURACION,
@@ -222,8 +238,12 @@ extend_doctype_class = {
 has_permission = {
 	**dict.fromkeys(agentes.HERRAMIENTAS, "erpnext_dte_sv.agentes.puede_usar_herramienta"),
 	aprobacion.SOLICITUD: "erpnext_dte_sv.aprobacion.puede_ver",
+	carga.IMPORTACION: "erpnext_dte_sv.carga.puede_ver",
 }
-permission_query_conditions = {aprobacion.SOLICITUD: "erpnext_dte_sv.aprobacion.solo_las_suyas"}
+permission_query_conditions = {
+	aprobacion.SOLICITUD: "erpnext_dte_sv.aprobacion.solo_las_suyas",
+	carga.IMPORTACION: "erpnext_dte_sv.carga.solo_las_cargas",
+}
 # La solicitud cuenta lo que se pidió aunque el borrador ya no exista.
 ignore_links_on_delete = [aprobacion.SOLICITUD]
 

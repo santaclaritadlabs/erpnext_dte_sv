@@ -4,6 +4,7 @@ import json
 
 import frappe
 
+from erpnext_dte_sv.reglas import carga
 from erpnext_dte_sv.reglas.agentes import CUENTA_BANCARIA, LIBRES, MARCA, MARCADOS, SIN_REVISAR
 from erpnext_dte_sv.reglas.configuracion import DEL_CONECTOR, SUJETO_EXCLUIDO, campo_antes_de_la_seccion
 from erpnext_dte_sv.reglas.cre import DOCUMENTOS
@@ -660,4 +661,45 @@ def campos_de_la_renta():
 				"allow_on_submit": 1,  # la constancia suele llegar después del pago
 			},
 		],
+	}
+
+
+def campos_de_la_carga():
+	"""La marca del Data Import que creó «Subir Excel», con lo que dijo su última revisión, y de qué carga es cada documento."""
+	fijo = {"read_only": 1, "no_copy": 1}
+	return {
+		carga.IMPORTACION: [
+			{
+				**fijo,
+				"fieldname": carga.CAMPO,
+				"fieldtype": "Check",
+				"label": "Carga de recuperación",
+				"in_standard_filter": 1,
+				"depends_on": carga.CAMPO,
+				"insert_after": "import_type",
+			},
+			{
+				**fijo,
+				"fieldname": carga.REVISION,
+				"fieldtype": "Long Text",
+				"label": "Última revisión",
+				"hidden": 1,
+				"insert_after": carga.CAMPO,
+			},
+		],
+		**{
+			dt: [
+				{
+					**fijo,
+					"fieldname": carga.CAMPO,
+					"fieldtype": "Link",
+					"label": "Carga de recuperación",
+					"options": carga.IMPORTACION,
+					"in_standard_filter": 1,
+					"depends_on": carga.CAMPO,
+					"insert_after": "naming_series",
+				}
+			]
+			for dt in carga.DOCUMENTOS
+		},
 	}

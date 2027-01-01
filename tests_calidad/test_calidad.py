@@ -420,6 +420,8 @@ METODOS_DE_UN_AGENTE = {
 		"tope_de_items",
 	},
 	"retencion": {"submit", "aviso_al_validar", "filas_propuestas"},
+	"carga": {"estado"},
+	"carga_excel": {"descargar"},
 	"caja": {"facturas_del_turno", "de_la_venta", "datos_del_cuadro"},
 	"conexion": {"get_password"},
 	"invalidacion": {"de_la_factura", "datos_del_cuadro", "facturas_de_reemplazo"},
