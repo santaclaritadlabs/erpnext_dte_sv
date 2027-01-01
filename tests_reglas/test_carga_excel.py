@@ -174,7 +174,8 @@ def test_hacia_donde_va_el_dinero():
 	"""Una venta se cobra y su devolución se paga; al revés en una compra. Lo que se aplica va en negativo en las devoluciones."""
 	factura = {"name": "N", "company": "E", "persona": "P", "cuenta": "C"}
 	for doctype, saldo, tipo, cuenta, signo in (
-		("Sales Invoice", 5, "Receive", "paid_from", ""),
+		("Sales Invoice", 0.5, "Receive", "paid_from", ""),
+		("Sales Invoice", 0, "Receive", "paid_from", ""),
 		("Sales Invoice", -5, "Pay", "paid_to", "-"),
 		("Purchase Invoice", -5, "Receive", "paid_from", "-"),
 	):
@@ -240,6 +241,10 @@ def test_la_compra_de_la_que_solo_quedo_el_comprobante_de_retencion():
 		"taxes.rate": 13,
 		"taxes.description": "IVA",
 	}
+
+	linea["tipoDte"] = "99"
+	(fila,) = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "07"}, CONOCIDO)
+	assert fila["dte_documento_proveedor"] == "Otro"
 
 
 def test_la_compra_con_su_comprobante_de_retencion():

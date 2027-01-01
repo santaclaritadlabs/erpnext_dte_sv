@@ -153,7 +153,17 @@ def test_los_impuestos_y_los_cargos():
 		("Propinas", 3),
 		("Cargos", 2),
 	]
+	assert [(f["taxes.charge_type"], f["taxes.description"]) for f in filas] == [
+		("On Net Total", "IVA"),
+		("On Net Total", "Turismo"),
+		("Actual", "Seguro"),
+		("Actual", "Flete"),
+		("Actual", reglas.PROPINA),
+		("Actual", "Reembolso"),
+	]
 	assert [f["items.item_code"] for f in filas if "items.item_code" in f] == ["A-1"]
+	de_un_retorno = venta(json_("18", resumen={"totalSeguro": D(1), "totalFlete": D(4)}))
+	assert [f["taxes.tax_amount"] for f in de_un_retorno[1:]] == [-1, -4]
 	sin_cuentas = dict.fromkeys((c for c in CONOCIDO if c.startswith("cuenta_")), None)
 	assert {f["taxes.account_head"] for f in venta(json_(lineas=lineas), **sin_cuentas)} == {FALTA}
 
@@ -163,7 +173,7 @@ def test_los_impuestos_y_los_cargos():
 	[
 		("01", "11.30", {"descuGravada": D("1.13")}, "Grand Total", "1.13"),
 		("01", "2.825", {"descuGravada": D("1.13")}, "Net Total", "1"),
-		("03", "10", {"descuGravada": D(1), "descuExenta": D(2)}, "Net Total", "3"),
+		("03", "10", {"descuGravada": D(1), "descuExenta": D(2), "descuNoSuj": D(3)}, "Net Total", "6"),
 		("03", "8.84955752", {"descuGravada": D(1)}, "Grand Total", "1.13"),
 	],
 )
@@ -187,6 +197,14 @@ def test_los_pagos():
 		(FALTA, 6),
 	]
 	assert venta(json_(resumen={"pagos": pagos}), pos_profile=None)[0]["pos_profile"] is FALTA
+	con_plazo = [
+		{"codigo": "01", "montoPago": D(5), "periodo": 30},
+		{"codigo": "99", "montoPago": D(1), "periodo": None},
+	]
+	una, otra = venta(json_(resumen={"pagos": con_plazo}))
+	assert (una["due_date"], una["payments.mode_of_payment"]) == (datetime.date(2027, 1, 30), "Efectivo")
+	assert otra["payments.mode_of_payment"] is FALTA
+	assert venta(json_())[0]["due_date"] == DIA
 
 
 def test_la_nota_la_devolucion_y_la_remitida():
@@ -194,6 +212,7 @@ def test_la_nota_la_devolucion_y_la_remitida():
 	resumen = {"descuGravada": D(1), "pagos": [{"codigo": "01", "montoPago": D(5), "periodo": None}]}
 	(credito,) = venta(json_("05", resumen=resumen, **de))
 	assert (credito["is_return"], credito["return_against"], credito["update_stock"]) == (1, "FC-1", 1)
+	assert credito["due_date"] == DIA
 	assert (credito["items.qty"], credito["discount_amount"], credito["is_pos"]) == (-2, -1, 0)
 	assert venta(json_("05", **de), mueve_existencias=0)[0]["update_stock"] == 0
 	(debito,) = venta(json_("06", **de), original=None)
@@ -207,6 +226,7 @@ def test_la_exportacion():
 	de_bienes = json_("11", resumen={"codIncoterms": "09"})
 	de_bienes["emisor"] = {"recintoFiscal": "02", "regimen": "1000.000"}
 	(fila,) = venta(de_bienes)
+	assert fila["customer"] == "C"
 	assert (fila["dte_recinto_fiscal"], fila["dte_regimen"]) == ("02", "1000.000")
 	assert reglas.fex.INCOTERMS[fila["incoterm"]][0] == "09"
 	assert (fila["taxes.rate"], fila["taxes.included_in_print_rate"]) == (0, 0)
@@ -242,5 +262,6 @@ def test_el_cliente_que_falta():
 		json_(receptor={"tipoDocumento": "13", "numDocumento": "012345678", "nombre": "Ana"})
 	)
 	assert con_dui["customer_type"] == reglas.PERSONA_NATURAL
-	del_exterior = receptor | {"tipoPersona": 2}
-	assert reglas.cliente(json_(receptor=del_exterior))["dte_actividad_texto"] == "Comercio"
+	del_exterior = reglas.cliente(json_(receptor=receptor | {"tipoPersona": 2}))
+	assert del_exterior["dte_actividad_texto"] == "Comercio"
+	assert del_exterior["customer_type"] == reglas.fex.PERSONA_JURIDICA
