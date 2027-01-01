@@ -124,7 +124,10 @@ def puede_usar_herramienta(doc, ptype=None, user=None, debug=False):
 
 
 def revisar_roles(doc, method=None):
-	"""validate de User: los roles que quitarían el límite no van con «Agente DTE»."""
+	"""validate de User: los roles que quitarían el límite no van con «Agente DTE». El asistente inicial de ERPNext le da todos los roles
+	al primer usuario, que es una persona: ahí se retira el de agente."""
+	if frappe.flags.in_setup_wizard:
+		doc.set("roles", [fila for fila in doc.roles if fila.role != reglas.ROL])
 	roles = [fila.role for fila in doc.roles]
 	if reglas.ROL not in roles:
 		return
