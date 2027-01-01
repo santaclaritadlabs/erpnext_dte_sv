@@ -49,6 +49,8 @@ def al_validar(doc, method=None):
 
 
 def al_cancelar(doc, method=None):
+	if doc.flags.dte_se_deshace:  # el proveedor conserva la suya: lo que se deshace es solo el registro
+		return
 	if doc.get("is_return"):
 		if doc.return_against:
 			_ajustar(doc.return_against, getdate(), devolucion=False)

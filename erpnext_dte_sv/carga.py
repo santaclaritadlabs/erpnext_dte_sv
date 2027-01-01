@@ -319,11 +319,11 @@ def _borradores(carga):
 	return [d for d in _documentos(carga) if d.docstatus == 0]
 
 
-def _revision(carga):
+def ultima_revision(carga):
 	return json.loads(frappe.db.get_value(IMPORTACION, carga, REVISION) or "{}")
 
 
-def _guardar_revision(carga, revision):
+def guardar_revision(carga, revision):
 	frappe.db.set_value(
 		IMPORTACION, carga, REVISION, json.dumps(revision, ensure_ascii=False), update_modified=False
 	)
@@ -333,20 +333,22 @@ def _trabajo(carga):
 	return f"dte-carga-{carga}"
 
 
-def _encolar(carga, metodo):
+def encolar(carga, metodo, **datos_):
+	"""metodo: con su módulo. Una carga hace una sola cosa a la vez."""
 	if is_job_enqueued(_trabajo(carga)):
 		frappe.throw(reglas.EN_CURSO)
 	frappe.enqueue(
-		f"erpnext_dte_sv.carga.{metodo}",
+		metodo,
 		queue="long",
 		timeout=HORAS_DEL_TRABAJO * 3600,
 		job_id=_trabajo(carga),
 		deduplicate=True,
 		carga=carga,
+		**datos_,
 	)
 
 
-def _abrir(carga):
+def abrir(carga):
 	doc = frappe.get_doc(IMPORTACION, carga)
 	doc.check_permission("read")
 	if not doc.get(CAMPO):
@@ -358,40 +360,42 @@ def _abrir(carga):
 def revisar(carga):
 	"""Prueba la carga en segundo plano, sin guardar nada."""
 	agentes.solo_personas()
-	frappe.has_permission(_abrir(carga).reference_doctype, "write", throw=True)
-	_encolar(carga, "probar")
+	frappe.has_permission(abrir(carga).reference_doctype, "write", throw=True)
+	encolar(carga, f"{__name__}.probar")
 
 
 @frappe.whitelist(methods=["POST"])
 def validar_carga(carga):
 	"""Deja en firme los borradores de la carga, en segundo plano. Solo el Administrador DTE, y solo lo que la última revisión aceptó."""
 	frappe.only_for(datos.ROL)
-	frappe.has_permission(_abrir(carga).reference_doctype, "submit", throw=True)
+	frappe.has_permission(abrir(carga).reference_doctype, "submit", throw=True)
 	if not _se_puede_validar(carga):
 		frappe.throw(reglas.SIN_REVISION)
-	_encolar(carga, "dejar_en_firme")
+	encolar(carga, f"{__name__}.dejar_en_firme")
 
 
 def _se_puede_validar(carga):
-	return reglas.se_puede_validar(_revision(carga), {d.name: str(d.modified) for d in _borradores(carga)})
+	return reglas.se_puede_validar(
+		ultima_revision(carga), {d.name: str(d.modified) for d in _borradores(carga)}
+	)
 
 
 def probar(carga):
 	"""Valida todos los borradores en una sola transacción, para que dos ventas de la última unidad choquen, y la deshace completa: así
 	tampoco se ejecuta lo que quedó en la cola para después de confirmar. Deshace la transacción y después hace commit del resultado."""
 	try:
-		revision = _sin_choque(lambda: _probar_todos(carga))
+		revision = sin_choque(lambda: _probar_todos(carga))
 	except frappe.QueryDeadlockError:
 		frappe.db.rollback()
 		revision = {
 			d.name: {"modificado": str(d.modified), "error": reglas.CHOQUE, "avisos": [], "comparado": False}
 			for d in _borradores(carga)
 		}
-	_guardar_revision(carga, revision)
+	guardar_revision(carga, revision)
 	frappe.db.commit()
 
 
-def _sin_choque(hacer):
+def sin_choque(hacer):
 	"""Lo intenta otra vez si otra persona guardó lo mismo a la vez, por ejemplo una venta nueva: MariaDB ya deshizo la transacción. Deshace
 	la transacción antes de repetir."""
 	try:
@@ -422,15 +426,15 @@ def dejar_en_firme(carga):
 	"""Valida los borradores uno por uno, con un commit por cada uno: si uno falla, los demás quedan en firme."""
 	if not _se_puede_validar(carga):  # alguien cambió un borrador mientras esperaba su turno
 		return
-	revision = _revision(carga)
+	revision = ultima_revision(carga)
 	for d in _borradores(carga):
 		try:
-			revision[d.name] = _sin_choque(lambda d=d: _validar_uno(d))
+			revision[d.name] = sin_choque(lambda d=d: _validar_uno(d))
 		except frappe.QueryDeadlockError:
 			revision[d.name] |= {"error": reglas.CHOQUE}
 		if revision[d.name]["error"]:
 			frappe.db.rollback()
-		_guardar_revision(carga, revision)
+		guardar_revision(carga, revision)
 		frappe.db.commit()
 
 
@@ -465,9 +469,10 @@ def _ultimo_mensaje():
 @frappe.whitelist()
 def estado(carga):
 	"""Lo que muestra la carga: cada documento con su resultado, lo que suman, y qué se puede hacer ahora."""
-	doc = _abrir(carga)
-	revision, documentos = _revision(carga), _documentos(carga)
-	borradores = [d for d in documentos if d.docstatus == 0]
+	doc = abrir(carga)
+	revision, documentos = ultima_revision(carga), _documentos(carga)
+	vigentes = [d for d in documentos if d.docstatus < 2]
+	borradores = [d for d in vigentes if d.docstatus == 0]
 	en_curso = is_job_enqueued(_trabajo(carga))
 	de_compra = doc.reference_doctype == COMPRA
 	return {
@@ -484,6 +489,11 @@ def estado(carga):
 			"iva": sum(flt(d.get("base_total_taxes_and_charges")) for d in borradores),
 		},
 		"en_curso": en_curso,
+		"no_se_deshizo": revision.get(reglas.DESHACER),
+		"deshacer": not en_curso
+		and len(borradores) < len(vigentes)
+		and datos.ROL in frappe.get_roles()
+		and frappe.has_permission(doc.reference_doctype, "cancel"),
 		"revisar": bool(borradores)
 		and not en_curso
 		and frappe.has_permission(doc.reference_doctype, "write"),
@@ -569,5 +579,6 @@ def _en_pantalla(d, revisado):
 		"fecha": str(d.posting_date),
 		"total": _total(d),
 		"resultado": texto,
+		"validado": d.docstatus == 1,
 		"color": color,
 	}

@@ -342,6 +342,14 @@ class TestReemplazo(PruebaConstancia):
 		cr.emitir(c.name)
 		self.assertEqual((c.reload().estado, len(c.archivos)), (t.ANULADA, 0))
 
+	def test_deshacer_el_registro_de_la_compra_no_la_cambia(self):
+		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit()
+		c = self.constancia(pi)
+		antes = c.estado
+		pi.flags.dte_se_deshace = True
+		pi.cancel()
+		self.assertEqual(c.reload().estado, antes)
+
 	def test_al_anular_la_entregada_en_papel_se_pide_avisar(self):
 		self.firmar()
 		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert().submit()
