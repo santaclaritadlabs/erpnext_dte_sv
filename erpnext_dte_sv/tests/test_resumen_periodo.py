@@ -118,6 +118,8 @@ class TestResumenDelPeriodo(PruebaCreditoFiscal):
 		"""No lleva DTE: sus montos son los de la factura de ERPNext, y solo en el ambiente en uso."""
 		si = self.validada()
 		frappe.db.set_value("Sales Invoice", si.name, {"dte_operacion": LIQUIDADA, "posting_date": ENERO})
+		# El DTE Pendiente de la prueba sale del mes del reporte.
+		frappe.db.set_value("DTE", si.dte, "fecha_emision", DICIEMBRE)
 		self.assertEqual(
 			self.filas(),
 			[

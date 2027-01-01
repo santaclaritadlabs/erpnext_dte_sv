@@ -322,7 +322,8 @@ class CasosDeCaja:
 		self.validar(b)
 		self.assertEqual(str(b.posting_date), ayer)
 		self.assertEqual(str(frappe.db.get_value("DTE", b.dte, "fecha_emision")), nowdate())
-		self.assertFalse(avisos("[DTE-CAJA-07]"))
+		# El día 1, la venta de ayer ya es de otro mes.
+		self.assertEqual(bool(avisos("[DTE-CAJA-07]")), ayer[:7] != nowdate()[:7])
 		b.db_set("posting_date", add_days(nowdate(), -40))
 		emision_validar.avisar_cambio_de_mes(b, b.dte)
 		self.assertTrue(avisos("[DTE-CAJA-07]"))
