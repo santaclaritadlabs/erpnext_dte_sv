@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: carga masiva de ventas y compras perdidas · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<script type="module" src="../assets/mermaid.js"></script>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main>
+<p class="overline">Especificaciones · ESP-026</p>
+<h1>Carga masiva de ventas y compras perdidas</h1>
+<p class="nota"><strong>Versión 1.0, del 1 de enero de 2027.</strong> Se apoya en la recuperación de los DTE (ESP-022), <a href="administracion-dte.html">Administración DTE</a> (ESP-017) y <a href="respaldo-de-los-dte.html">respaldo de los DTE</a> (ESP-021). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<h2 id="problema">El problema</h2>
+<p>Una empresa hace 200 ventas y registra 30 compras al día. A las 5 de la tarde se daña el disco del servidor y el técnico restaura el respaldo de la noche anterior. ERPNext, el sistema donde la empresa lleva ventas y contabilidad, pierde todo ese día.</p>
+<p>Esas ventas siguen existiendo para el Ministerio de Hacienda (MH). Cada una produjo un <strong>documento tributario electrónico (DTE)</strong>, y el MH lo aceptó con un <strong>sello</strong>. ESP-022 recupera esos DTE y permite registrar sus facturas una por una. Con cinco ventas basta; con 200 tomaría días.</p>
+<p>Esta especificación permite registrarlas juntas desde un Excel, y también las compras, las notas de crédito, las devoluciones y los pagos. El <strong>conector</strong>, la aplicación que agrega la facturación electrónica a ERPNext, une cada factura a su DTE original. No emite otro ni le escribe de nuevo al cliente. Todo queda con su fecha original.</p>
+<p>No evita la pérdida, que es tarea de los respaldos, ni sirve para traer el historial de otro sistema.</p>
+<h2 id="pasos">Cómo se carga, paso a paso</h2>
+<pre class="mermaid">
+flowchart TB
+  subgraph borrador ["Sin efecto en la contabilidad"]
+    direction LR
+    A["1. Recuperar<br>los DTE propios"] --> B["2. Subir los DTE<br>de los proveedores"] --> C["3. Completar<br>el Excel"] --> D["4. Subirlo<br>como borradores"] --> E["5. Revisar<br>sin guardar"]
+    E -- "con errores" --> D
+  end
+  subgraph firme ["En firme"]
+    direction LR
+    F["6. Validar"] --> G["7. Comparar<br>los totales"]
+  end
+  borrador --> firme
+</pre>
+<p>Los pasos 1 y 2 se hacen una sola vez. Los pasos 3 a 6 se repiten con cada Excel. En una empresa pequeña, una sola persona puede hacerlo todo.</p>
+<h3>1. El técnico recupera los DTE de la empresa</h3>
+<p>Lo hace con ESP-022. De ahí sale el Excel de ventas. <strong>«Por atender»</strong>, la pantalla de los asuntos pendientes, muestra entonces «200 DTE sin su factura». Solo cuenta los que el MH confirmó y siguen vigentes. Los que ESP-022 deja «Por comprobar», o están invalidados, no entran en el Excel, porque quizá no les corresponde una factura.</p>
+<h3>2. El técnico sube los DTE de los proveedores</h3>
+<p>Cada proveedor envió su DTE en dos archivos: un JSON, que tiene los datos, y un PDF, que es para leerlo. El técnico los toma de la nube, o del correo donde llegaron, y los sube a la pantalla <strong>«Documentos recibidos»</strong>.</p>
+<p>Antes de guardar, esa pantalla muestra con qué JSON quedó unido cada PDF, y ahí se corrige si alguno está equivocado (<a href="administracion-dte.html">ESP-017</a>).</p>
+<p>El Excel de compras sale de esos JSON. Si falta el de una compra, esa compra no entra hasta encontrarlo.</p>
+<h3>3. Quien registra las ventas y las compras completa el Excel</h3>
+<p>El técnico lo descarga en «Por atender», con el botón <strong>«Descargar Excel»</strong>. Ahí están todos, también los de compras: uno por cada tipo de documento, con las celdas que faltan resaltadas.</p>
+<table>
+<thead>
+<tr>
+<th>Excel</th>
+<th>Ya viene lleno</th>
+<th>Se completa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ventas</td>
+<td>Casi todo</td>
+<td>La bodega, si no es la de siempre, y los productos que el DTE describe sin código</td>
+</tr>
+<tr>
+<td>Compras con DTE del proveedor</td>
+<td>Proveedor, fecha, cantidades, precios e impuestos</td>
+<td>Qué producto o gasto es cada línea. Si se le retuvo renta al proveedor, también el número de la constancia que se le entregó</td>
+</tr>
+<tr>
+<td>Compras que nunca tuvieron DTE, como una factura del exterior</td>
+<td>Nada</td>
+<td>Todo, leyendo el documento</td>
+</tr>
+<tr>
+<td>Pagos</td>
+<td>Las facturas a crédito de la carga, con su saldo</td>
+<td>Fecha, monto, cuenta y referencia, según el estado de cuenta del banco. Los pagos de facturas anteriores al daño se agregan a mano</td>
+</tr>
+</tbody>
+</table>
+<p>Las cuentas contables no se piden: ERPNext usa las que la empresa ya configuró.</p>
+<h3>4. El técnico sube el Excel</h3>
+<p>Lo hace en «Por atender», con el botón «Subir Excel». Las facturas quedan como <strong>borradores</strong>: se pueden ver y corregir, pero todavía no cuentan en la contabilidad ni en el inventario. Lo que entró con un mismo Excel es una <strong>carga</strong>.</p>
+<h3>5. Quien registra las ventas y las compras revisa la carga</h3>
+<p>Pulsa <strong>«Revisar»</strong>. El conector prueba la carga completa sin guardarla y muestra los errores. La persona corrige esos borradores en ERPNext y revisa otra vez. Si una factura no se puede resolver ese día, borra su borrador para no detener a las demás; su DTE vuelve a «Por atender».</p>
+<h3>6. El Administrador DTE valida</h3>
+<p>Es el rol de ERPNext de quien lleva la facturación electrónica, normalmente el contador. Mira cuántas facturas trae la carga, cuánto suman con su IVA y cuánto suman sus DTE. Las compras sin DTE las compara con el documento, porque el conector no tiene con qué compararlas y solo dice «Lista, sin DTE para comparar».</p>
+<p>Después pulsa <strong>«Validar carga»</strong>, que deja las facturas en firme. El botón aparece solo para este rol, y solo si la última revisión no tuvo errores. ERPNext guarda quién subió la carga y quién la validó.</p>
+<h3>7. El Administrador DTE compara los totales</h3>
+<p>Comprueba que «Por atender» quedó sin DTE pendientes; si falta una factura, su DTE aparece ahí. Después compara las ventas del mes con el reporte «Resumen del período», que suma los DTE sellados, y con la declaración si ya se presentó. Si no cuadran, el reporte «Conciliación» ayuda a encontrar la factura que sobra o que no coincide con su DTE.</p>
+<h3>En qué orden se cargan los Excel</h3>
+<p>Cada grupo usa datos del anterior, así que se valida antes de subir el siguiente:</p>
+<ol type="1">
+<li><strong>Clientes, proveedores y productos</strong> creados ese día. El conector entrega un Excel con los clientes y proveedores que faltan. Los productos se crean a mano, porque el DTE no dice a qué categoría pertenecen.</li>
+<li><strong>Compras</strong>, porque suben las existencias que las ventas necesitan. Después se registran a mano los traslados, mermas y ajustes de ese día que se recuerden.</li>
+<li><strong>Ventas.</strong></li>
+<li><strong>Notas de crédito, notas de débito y devoluciones</strong>, que se unen a su venta.</li>
+<li><strong>Pagos</strong>, que se unen a las facturas.</li>
+</ol>
+<h2 id="revisar">Qué comprueba «Revisar»</h2>
+<ul>
+<li><strong>Que ERPNext aceptaría la factura.</strong> Por ejemplo, que haya existencias y que el mes esté abierto.</li>
+<li><strong>Que la factura es igual a su DTE</strong> en tipo, cliente, fecha, total, IVA, retenciones y montos gravado, exento y no sujeto. Debe coincidir al centavo. El total solo no basta: la venta de Luis, de $56.50, suma lo mismo si se registra como exenta, pero faltan $6.50 de IVA. El cliente se compara por su número de documento, si el DTE lo trae. En una compra con DTE del proveedor, un IVA o un monto gravado, exento o no sujeto distinto solo se avisa, porque a veces es correcto: el IVA que no se puede deducir se suma al costo. Quien valida lo decide.</li>
+<li><strong>Que nada entra dos veces.</strong> Un DTE admite una sola factura, así que subir otra vez el mismo Excel da error. Como un pago no tiene DTE, se rechaza el que repite cliente o proveedor, cuenta, fecha, referencia y monto. Si no tiene referencia, como un cobro en efectivo, solo se avisa, porque el mismo cliente pudo pagar dos veces lo mismo ese día.</li>
+</ul>
+<p>Así se ve el resultado:</p>
+<table>
+<thead>
+<tr>
+<th>Documento</th>
+<th>En el DTE</th>
+<th>En la factura</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DTE 101, Ana</td>
+<td>$113.00</td>
+<td>$113.00</td>
+<td>Lista</td>
+</tr>
+<tr>
+<td>DTE 102, Carla</td>
+<td>$45.20</td>
+<td>$44.00</td>
+<td>El total no coincide</td>
+</tr>
+<tr>
+<td>DTE 103, Luis</td>
+<td>$56.50</td>
+<td>$56.50</td>
+<td>El IVA no coincide: la factura dice $0.00 y el DTE $6.50</td>
+</tr>
+</tbody>
+</table>
+<p>Antes de eso, al subir el Excel, ERPNext lo rechaza completo si nombra un cliente, un producto o una cuenta que no existe, y dice en qué fila.</p>
+<p>Si algo cambió después de revisar y una factura falla al validar, las demás quedan en firme. Esa sigue en borrador, se corrige y se valida desde la misma carga. Lo que depende de ella, como su nota de crédito, espera.</p>
+<h2 id="encaje">Cómo encaja con lo demás</h2>
+<ul>
+<li><strong>La nube.</strong> Los DTE de la empresa se recuperan de las copias que el conector ya guarda en la nube o en el correo de respaldo. Los de los proveedores se copian solo a la nube (<a href="respaldo-de-los-dte.html">ESP-021</a>). Sin el archivo de un DTE, esa venta no se carga: se busca como explica ESP-022.</li>
+<li><strong>Las cuentas.</strong> ERPNext genera los asientos de cada factura, como en una venta normal. No se hace un solo asiento por el total del día, porque se perderían el saldo de cada cliente y el detalle de los libros de IVA.</li>
+<li><strong>Los pagos y el flujo de efectivo.</strong> En una venta de contado, el pago va dentro de la factura. Los cobros de ventas a crédito y los pagos a proveedores van en el Excel de pagos, también los de facturas anteriores al daño. Cada uno lleva la fecha en que se movió el dinero, así que el flujo de efectivo queda en su día. Al final se concilia el banco, para encontrar los pagos que falten.</li>
+<li><strong>El inventario.</strong> Las compras suben las existencias y las ventas las bajan, en su fecha. Una merma, un ajuste y la mayoría de los traslados no tienen DTE, y alguno puede olvidarse. Por eso al final se cuenta el inventario y se ajusta la diferencia.</li>
+<li><strong>La caja.</strong> Las ventas de caja se cargan como facturas normales con su pago. El cierre del turno no se recrea, porque habría que inventar el conteo del cajero. El contador compara el efectivo cargado con lo que se contó o depositó, y registra el sobrante o faltante con un asiento.</li>
+</ul>
+<p>Cotizaciones, pedidos, asientos manuales, planilla y traslados no entran en la carga: se registran otra vez en ERPNext. Si un traslado o una entrega emitió una nota de remisión, o si se perdió una liquidación o una donación, se registra uno por uno y se une a su DTE recuperado, para no emitir otro. El número interno de una factura puede cambiar; el <strong>número de control</strong>, que es el que tienen el cliente y el MH, se conserva.</p>
+<h2 id="mes-cerrado">Si el mes ya estaba cerrado</h2>
+<p>El conector no se salta los cierres de ERPNext. Ejemplo: el daño ocurre el 1 de enero y se pierden ventas del 31 de diciembre.</p>
+<table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Qué se hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mes abierto y sin declarar</td>
+<td>Se carga y después se declara</td>
+</tr>
+<tr>
+<td>Mes cerrado</td>
+<td>ERPNext permite autorizar un rol para registrar en meses cerrados. Se le da a quien carga y a quien valida, y se les quita al terminar. O el contador abre el mes y lo cierra de nuevo</td>
+</tr>
+<tr>
+<td>Año cerrado</td>
+<td>El contador cancela el cierre del año, se carga y se cierra otra vez</td>
+</tr>
+<tr>
+<td>Mes declarado con esas ventas</td>
+<td>La declaración no cambia, y sirve para comprobar que la carga suma lo mismo</td>
+</tr>
+<tr>
+<td>Mes declarado sin esas ventas</td>
+<td>El contador decide si presenta una declaración modificatoria</td>
+</tr>
+</tbody>
+</table>
+<h2 id="corregir">Cómo se corrige un error</h2>
+<p><strong>Antes de validar</strong>, se corrige o se borra el borrador.</p>
+<p><strong>Si solo está mal una cuenta contable</strong>, se cambia en la factura validada y ERPNext corrige los asientos. El DTE no cambia.</p>
+<p>Si el mes o el año está cerrado, el conector no dejará cambiar la cuenta, tampoco a quien tiene el rol autorizado, y pedirá abrirlo primero. Hoy ERPNext lo permite, pero cambia la factura y no la contabilidad. Esta regla vale para todas las facturas de venta y de compra, también las normales.</p>
+<p><strong>Si está mal otra cosa</strong>, se usa <strong>«Deshacer carga»</strong>. Ejemplo: de 80 ventas, 3 quedaron con la bodega equivocada.</p>
+<ol type="1">
+<li>El Administrador DTE elige esas 3 en la lista de la carga y escribe el motivo. También puede elegir una o todas.</li>
+<li>ERPNext cancela las 3, que siguen visibles como canceladas, y revierte sus asientos y existencias. Las otras 77 no cambian.</li>
+<li>Los DTE siguen válidos ante el MH y vuelven a «Por atender». «Descargar Excel» trae solo esos 3, para corregirlos y cargarlos otra vez.</li>
+</ol>
+<p><strong>Solo se deshace el registro de un documento recuperado, nunca una venta hecha de forma normal.</strong> La venta normal se sigue anulando ante el MH o corrigiendo con una nota de crédito. El servidor lo comprueba documento por documento, aunque alguien intente hacerlo desde otro programa. En una factura recuperada una por una con ESP-022, el botón está en la propia factura, se llama «Deshacer» y sigue las mismas reglas.</p>
+<p>Si una de las facturas elegidas no se puede deshacer, no se deshace ninguna, y el botón dice por qué. Todo queda en la <strong>bitácora</strong>, el registro de acciones que nadie puede editar. En un mes cerrado, deshacer exige lo mismo que cargar.</p>
+<h2 id="casos">Casos menos comunes</h2>
+<h3>La factura que se deshace tiene otros documentos</h3>
+<p>El botón los muestra antes de confirmar:</p>
+<ul>
+<li><strong>Un pago correcto.</strong> El de una venta de contado va dentro de la factura: se deshace y se carga otra vez con ella. El que se registró aparte no se deshace ni se carga otra vez. Queda como anticipo, es decir, un pago sin factura, y el contador lo aplica a la factura corregida en «Conciliación de pagos» de ERPNext. Si el pago cubría también otra factura, esa parte no cambia.</li>
+<li><strong>Un pago equivocado.</strong> Se deshace igual que una factura, en la carga de pagos.</li>
+<li><strong>Una nota de crédito o una devolución.</strong> Si es recuperada, se deshace junto con la venta. Si se registró de forma normal, la venta ya no se puede deshacer.</li>
+<li><strong>Una compra cuyos productos ya se vendieron.</strong> Se deshace si quedan existencias suficientes, y ERPNext recalcula los costos. Si no alcanzan, hay que deshacer también esas ventas. Si son ventas normales, la compra no se deshace y se corrige con un asiento o un ajuste de inventario.</li>
+</ul>
+<h3>El cliente había devuelto productos</h3>
+<p>Por una devolución sin nota de crédito, el conector envía al MH un aviso, el <strong>Evento de Retorno</strong>. ESP-022 recupera ese aviso y la carga lo une a la devolución, sin enviar otro. Si el archivo no aparece, la devolución no entra en la carga y se resuelve como explica ESP-022.</p>
+<h3>La compra tenía una retención</h3>
+<ul>
+<li><strong>De renta.</strong> El proveedor ya tiene su <strong>constancia</strong>, el PDF que prueba el descuento. El conector no crea ni envía otra. Por eso el Excel pide el número de la primera, que está en la nube o en el correo que se le envió al proveedor. Si la compra se deshace, la constancia sigue válida y no se le avisa. Al cargarla de nuevo, se une a esa misma constancia. Solo si la corrección cambió el monto retenido se emite otra que la reemplaza y se le envía al proveedor, como en una compra normal.</li>
+<li><strong>De IVA, o compra a alguien no inscrito en el IVA.</strong> El DTE lo emitió la empresa y se recupera como el de una venta. Si la compra tiene dos DTE, la carga une los dos.</li>
+</ul>
+<h2 id="riesgos">Qué riesgos quedan</h2>
+<ul>
+<li><strong>Una compra que nadie recuerda.</strong> Sin su DTE, el conector no sabe que falta. Solo aparece al comparar con el correo y con el banco.</li>
+<li><strong>Una compra sin DTE con un monto mal escrito.</strong> Depende de que lo note quien valida. Si es la misma persona que la escribió, nadie más la revisa.</li>
+<li><strong>Ventas nuevas durante la carga.</strong> Se puede seguir vendiendo, pero las existencias no son reales hasta terminar. Además, mientras se revisa una carga grande, la caja puede tener que esperar. Conviene cargar pronto y fuera del horario de venta.</li>
+</ul>
+<h2 id="tecnica">Para quien la programa</h2>
+<p>Esta parte es técnica y no hace falta leerla para entender la especificación.</p>
+<p><strong>Depende de</strong> ESP-022: el DTE recuperado, el campo «DTE recuperado» de la factura y la regla DTE-NUM-03, que compara también los montos del resumen; y de ESP-017, versión 1.3, que une cada PDF recibido con su JSON. Un documento con ese campo omite todos los controles de emisión; quedan la comparación y las reglas de ERPNext.</p>
+<p><strong>Se reutiliza de ERPNext:</strong> Data Import para subir (modo inserción, sin validar al importar y con los correos silenciados), sus registros para saber qué documentos creó, Stock Reconciliation y Bank Reconciliation. Una carga es un Data Import; no hay DocType nuevo. Data Import es de System Manager, el rol del técnico. Al Administrador DTE le basta permiso de lectura para ver los botones: «Validar carga» y «Deshacer carga» comprueban en el servidor su rol y su permiso sobre ventas, compras y pagos.</p>
+<p><strong>Se agrega al conector</strong></p>
+<ul>
+<li><strong>Generador del Excel</strong>, desde los DTE recuperados y los documentos recibidos sin factura. La plantilla usa los nombres de campo de ERPNext y las celdas que faltan llevan color. Deja explícitos el punto de venta DTE, la actualización de inventario y el POS Profile, porque una venta con pago tomaría el perfil predeterminado del usuario.</li>
+<li><strong>«Revisar»</strong>, en segundo plano y con avance, valida en orden todos los borradores en una sola transacción y la revierte completa al final. Así dos ventas de la última unidad chocan en la revisión, y no se ejecuta nada de lo encolado. Un savepoint no sirve, porque los trabajos con enqueue_after_commit no se cancelan al volver a él.</li>
+<li><strong>«Validar carga»</strong>, en segundo plano, con confirmación por documento y avance. El servidor exige que la revisión sea posterior al último cambio de cualquier borrador.</li>
+<li><strong>«Deshacer carga»</strong>, única excepción de DTE-ORIGEN-02. Por cada documento que emite DTE, el servidor exige la marca «DTE recuperado», venga o no de una carga (la misma condición de ESP-022). A los que no emiten DTE, como un pago o la compra con DTE del proveedor, les exige el campo «Carga de recuperación». Un documento de un Data Import común no lo tiene y no cumple. La excepción vale solo dentro de esta acción: cancelar desde el formulario, la lista o la API sigue bloqueado. Cancela, separa el DTE y escribe en la bitácora. Recibe la lista de documentos elegidos y los cancela en una sola transacción, en este orden: pagos elegidos, notas y devoluciones, ventas, compras. No anula la constancia de renta ni encola su aviso. También suelta el documento recibido del proveedor. Con pagos, depende de «Unlink Payment on cancellation of invoice», que ya viene activa; si está apagada, ERPNext rechaza la cancelación (LinkExistsError) y el botón lo dice. La falta de existencias llega como NegativeStockError.</li>
+<li><strong>Bloqueo de la compra duplicada</strong>, por código de generación en las cargas; fuera de ellas sigue como aviso (DTE-REC-09). Sin DTE, por proveedor y número de documento.</li>
+<li><strong>Evento de Retorno recuperado</strong>: lo guarda ESP-022, que lo reconoce por su código de generación. El Excel de devoluciones toma la venta original del código que lleva el evento.</li>
+<li><strong>Constancia de renta</strong>: se crea con el número original y sin envío. Es la regla de ESP-022. Con la numeración detenida, una compra sin ese número no se puede validar; «Revisar» lo muestra como error.</li>
+<li><strong>Bloqueo del cambio de cuenta con el período cerrado</strong>, en el evento before_update_after_submit que el conector ya atiende. Cubre las cuentas que al cambiar vuelven a generar los asientos (las de las líneas, las de impuestos y las de cabecera) y los tres cierres de ERPNext. No exceptúa al rol autorizado, porque con la fecha de congelación ERPNext tampoco garantiza que los asientos se rehagan. Mensaje: «DTE-CIERRE-01: &lt;mes&gt; está cerrado y la contabilidad no cambiaría. Abre el período antes de cambiar la cuenta.»</li>
+</ul>
+<p><strong>Definiciones</strong></p>
+<ul>
+<li><strong>Qué es una carga de recuperación.</strong> «Subir Excel» crea el Data Import con una marca de solo lectura. El servidor copia su nombre al campo de solo lectura «Carga de recuperación» de cada documento que crea. Nadie puede poner esa marca ni ese campo a mano, por formulario, API o importación, y el conector impide borrar un Data Import marcado.</li>
+<li><strong>Qué DTE entran.</strong> Los sellados y vigentes sin factura. «Descargar Excel» y el contador excluyen los «Por comprobar» y los invalidados, y «Revisar» y «Validar carga» los rechazan, por si el estado cambió después de descargar.</li>
+<li><strong>Comparación de una compra con DTE del proveedor.</strong> DTE-NUM-03 no sirve, porque arma DTE propios. Una regla nueva compara el JSON recibido con la compra. Bloquean: tipo, proveedor (NIT), fecha del documento, total (los mismos totales que acepta hoy DTE-REC-06) y, si el JSON los trae, IVA retenido y percibido. El crédito fiscal distinto avisa. Los montos gravado, exento y no sujeto también avisan, porque dependen de cómo se registró el gasto.</li>
+<li><strong>Compra que se recarga con constancia.</strong> Si el número ya existe, es del mismo proveedor y su compra está cancelada por «Deshacer carga», la constancia se une a la compra nueva. Con el mismo monto sujeto y retenido no cambia. Con otro monto sigue el reemplazo que ya hace el conector, con número nuevo y aviso. Si la compra a la que está unida sigue vigente, se rechaza.</li>
+<li><strong>Centavos.</strong> La comparación es exacta. El Excel lleva las líneas del DTE con todos sus decimales. Si aparece un DTE que ERPNext no puede reproducir, se detiene: no hay tolerancia.</li>
+<li><strong>Documentos fuera del Excel.</strong> Nota de entrega, movimiento de existencias, liquidación y donación con DTE propio usan uno por uno el campo «DTE recuperado», de ESP-022.</li>
+<li><strong>Hora.</strong> Cada factura lleva la hora de su DTE. En las compras se puede cambiar en el Excel: si una venta de las 10:00 necesita una compra cuyo DTE dice 14:00, «Revisar» muestra la falta de existencias y se corrige la hora de la compra con la de entrada real.</li>
+<li><strong>Duplicados.</strong> Se rechazan al crear el borrador, contando también otros borradores, y otra vez al validar.</li>
+<li><strong>Importación parcial.</strong> Si unas filas entran y otras no, las buenas quedan en la carga y la pantalla muestra las rechazadas con su motivo. El siguiente «Descargar Excel» trae sus DTE.</li>
+</ul>
+<p><strong>Dónde va.</strong> Reglas de comparación, orden y condiciones de los botones en reglas/, sin Frappe. Un módulo para el Excel y otro para revisar, validar y deshacer. eventos.py está cerca del límite de 800 líneas y solo recibe la llamada.</p>
+<p><strong>Cómo se comporta ERPNext 16</strong></p>
+<ul>
+<li>Company.accounts_frozen_till_date (la fecha de congelación) y Accounting Period admiten un rol exento; Period Closing Voucher no. Accounting Period impide incluso crear el borrador. Además de ese rol, la persona necesita permiso sobre ventas y compras.</li>
+<li>El cierre anual exige antes un Stock Closing Entry. Tras cancelar el cierre y cargar, hay que regenerarlo.</li>
+<li>Una venta con is_created_using_pos exige una apertura del mismo día. Por eso se carga sin esa marca.</li>
+<li>Las plantillas de impuestos vacías se completan con la predeterminada; una fila con IVA de 0 % da DTE-JSON-01.</li>
+<li>unlink_payment_on_cancellation_of_invoice viene activo: al cancelar la venta, el pago queda sin asignar.</li>
+</ul>
+<h3 id="aceptacion">Pruebas</h3>
+<ul>
+<li>El día perdido completo, con devolución y constancia por Excel: libro mayor idéntico y cero envíos al MH.</li>
+<li>Cada fila de la tabla de revisión, el mismo Excel dos veces y una carga deshecha y repetida. Ventas con descuento, con IVA incluido en el precio, con varias tasas y con retención: coinciden al centavo.</li>
+<li>Dos ventas de la última unidad, un borrador editado después de revisar y dos personas que validan a la vez.</li>
+<li>Un DTE que pasa a invalidado después de descargar el Excel. Una compra con constancia deshecha y recargada, con el mismo monto y con otro. Poner a mano la marca de carga y borrar su Data Import: se rechaza. Dos cobros en efectivo iguales de clientes distintos: se aceptan. Un usuario sin el rol y un mes cerrado entre la revisión y la validación. Deshacer, llamando directo al servidor, una venta real y una que entró por un Data Import común: las dos se rechazan. Una venta recuperada una por una sí se deshace, y su DTE vuelve a «Por atender». Deshacer una selección en la que una factura falla: no se cancela ninguna.</li>
+<li>1,000 facturas, con el tiempo medido en un servidor de 4 GB.</li>
+<li>Cambiar la cuenta de una venta y de una compra, cargadas y normales: con el período abierto, la contabilidad cambia; con cada uno de los tres cierres, se rechaza con DTE-CIERRE-01 y la factura conserva su cuenta.</li>
+</ul>
+</main>
+</body>
+</html>
