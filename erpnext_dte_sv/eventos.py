@@ -8,6 +8,7 @@ from frappe.utils import cint, escape_html, getdate
 from erpnext_dte_sv import (
 	caja,
 	cargos,
+	cierre,
 	compras,
 	consignacion,
 	constancia_renta,
@@ -547,6 +548,7 @@ def antes_de_cambiar_documento_validado(doc, method=None):
 	"""ERPNext deja cambiar en una compra validada la marca de apertura y la cuenta de cada línea."""
 	if not datos.es_entrega(doc) and doc.has_value_changed("is_opening") and datos.emisor_activo(doc.company):
 		datos.error(factura.SALDO_YA_VALIDADO)
+	cierre.antes_de_cambiar_cuenta(doc)
 	_revisar_saldo_inicial(doc)
 
 
