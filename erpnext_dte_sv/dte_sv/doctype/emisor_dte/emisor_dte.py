@@ -61,6 +61,7 @@ class EmisorDTE(Document):
 		self.set_onload("sitio_actual", conexion.identidad_actual())
 		self.set_onload("formato_mh", impresion.formato_mh_html(self.name))
 		self.set_onload("que_se_aprueba", aprobacion.opciones([r.tipo_documento for r in self.tipos_dte]))
+		self.set_onload("numeracion_fija", self._hay_numeros_de_produccion())
 		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
 
 	def validate_higher_perm_levels(self):
@@ -149,7 +150,7 @@ class EmisorDTE(Document):
 			reglas.error_cambio_numeracion(
 				antes and antes.numeracion,
 				self.numeracion,
-				datos.hay_numeros_en_el_ano(self.empresa, ejercicio(frappe.utils.getdate())),
+				self._hay_numeros_de_produccion(),
 			)
 		)
 		datos.error(reglas.error_caja_01(self.activo, datos.tiene_cajas(self.empresa), tipos))
@@ -177,6 +178,9 @@ class EmisorDTE(Document):
 			)
 		cargos.revisar_cuenta_de_propinas(self.empresa, self.cuenta_propinas)
 		self._validar_ajustes(antes)
+
+	def _hay_numeros_de_produccion(self):
+		return datos.hay_numeros_de_produccion(self.empresa, ejercicio(getdate()))
 
 	def _validar_ajustes(self, antes):
 		"""Color, espera, moneda, copia externa y resumen diario."""

@@ -140,6 +140,51 @@ def test_nombre_tras_renombrar():
 	assert co.nombre_tras_renombrar("AC-M001-2026", "ACME", "ACME Nueva") == "AC-M001-2026"
 
 
+def test_nombre_de_la_serie():
+	assert co.nombre_de_la_serie("ACME", 2026, "Producción") == "ACME-2026"
+	assert co.nombre_de_la_serie("AC-M001", 2026, "Pruebas") == "AC-M001-2026-Pruebas"
+	assert co.nombre_tras_renombrar("ACME-2026-Pruebas", "ACME", "ACME Nueva") == "ACME Nueva-2026-Pruebas"
+
+
+def test_series_al_actualizar():
+	pruebas, produccion = "Pruebas", "Producción"
+	assert co.series_al_actualizar({pruebas: 111}, 1, produccion) == (pruebas, None)
+	assert co.series_al_actualizar({produccion: 7}, 1, pruebas) == (produccion, None)
+	assert co.series_al_actualizar({pruebas: 5, produccion: 6}, 1, pruebas) == (produccion, 5)
+	assert co.series_al_actualizar({}, 0, pruebas) == (produccion, None)
+	assert co.series_al_actualizar({}, 1, pruebas) == (pruebas, None)
+	assert co.series_al_actualizar({}, 1, produccion) == (produccion, None)
+
+
+def test_texto_primer_numero():
+	assert co.texto_primer_numero("", 180) == "Primer número de control en Producción: 181"
+	assert co.texto_primer_numero("M001", 0) == "Primer número de control en Producción, M001: 1"
+
+
+def test_establecimiento_de_otra_empresa():
+	assert co.error_establecimiento_ajeno("SC-M001", "SC", "SC") is None
+	assert (
+		co.error_establecimiento_ajeno("SC-M001", "SC", "Otra") == "El establecimiento SC-M001 no es de Otra."
+	)
+
+
+def test_serie_a_la_vista():
+	assert co.serie_a_la_vista(180, 0, 0) == (180, True)
+	assert co.serie_a_la_vista(180, 1, 0) == (180, False)
+	assert co.serie_a_la_vista(0, 0, 50) == (50, False)
+
+
+def test_extremos_por_el_consecutivo():
+	ccf, fe_1, fe_2 = (
+		co.numero_de_control(t, "M001", "P001", n) for t, n in (("03", 198), ("01", 199), ("01", 200))
+	)
+	assert co.extremos([(("Producción", ""), n) for n in (fe_2, ccf, fe_1)]) == [
+		(("Producción", ""), ccf, fe_2)
+	]
+	assert co.extremos([("b", fe_1), ("a", fe_2), ("b", ccf)]) == [("a", fe_2, fe_2), ("b", ccf, fe_1)]
+	assert co.extremos([]) == []
+
+
 def test_correccion_del_punto_de_partida():
 	assert co.error_correccion(0) is None
 	assert (

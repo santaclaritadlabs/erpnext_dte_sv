@@ -1,9 +1,10 @@
-"""Ejercicio, alcance y límite del correlativo, y formato del número de control."""
+"""Ejercicio, ambiente, alcance y límite del correlativo, y formato del número de control."""
 
 import datetime
+from collections import defaultdict
 from zoneinfo import ZoneInfo
 
-from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
+from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO, PRODUCCION, PRUEBAS
 from erpnext_dte_sv.reglas.estados import PENDIENTE
 
 ZONA_SV = ZoneInfo("America/El_Salvador")
@@ -25,12 +26,59 @@ def establecimiento_de_la_serie(numeracion, establecimiento):
 	return "" if numeracion == CENTRALIZADO else establecimiento
 
 
+def nombre_de_la_serie(base, ejercicio, ambiente):
+	"""base: la empresa o, si se numera así, el establecimiento. Los DTE de prueba llevan su propia serie."""
+	nombre = f"{base}-{ejercicio}"
+	return nombre if ambiente == PRODUCCION else f"{nombre}-{ambiente}"
+
+
+def series_al_actualizar(mayores, en_uso, del_emisor):
+	"""(el ambiente al que pasa una serie que numeraba los dos, el último número de la de Pruebas si hay que crearla aparte).
+	mayores: {ambiente: el mayor número que usó un DTE}. Sin DTE, un punto de partida es de Producción, y una serie que el
+	conector ya marcó en uso, del ambiente del emisor."""
+	if PRODUCCION in mayores:
+		return PRODUCCION, mayores.get(PRUEBAS)
+	if PRUEBAS in mayores or (en_uso and del_emisor == PRUEBAS):
+		return PRUEBAS, None
+	return PRODUCCION, None
+
+
+def texto_primer_numero(establecimiento, ultimo):
+	"""Lo que muestra el cuadro que confirma el paso a Producción, por cada serie."""
+	de = f", {establecimiento}" if establecimiento else ""
+	return f"Primer número de control en {PRODUCCION}{de}: {ultimo + 1}"
+
+
+def extremos(numeros):
+	"""[(serie, primer número de control, último)] por el consecutivo, no por el tipo de documento. numeros: pares
+	(serie, número de control)."""
+	por_serie = defaultdict(list)
+	for serie, numero_control in numeros:
+		por_serie[serie].append(numero_control)
+	return [
+		(serie, min(suyos, key=consecutivo), max(suyos, key=consecutivo))
+		for serie, suyos in sorted(por_serie.items())
+	]
+
+
 def error_alcance(numeracion, establecimiento):
 	if numeracion == CENTRALIZADO and establecimiento:
 		return "La empresa numera sus DTE con una sola serie: deja vacío el establecimiento."
 	if numeracion != CENTRALIZADO and not establecimiento:
 		return "La empresa numera sus DTE por establecimiento: elige el establecimiento."
 	return None
+
+
+def error_establecimiento_ajeno(establecimiento, duena, empresa):
+	if duena == empresa:
+		return None
+	return f"El establecimiento {establecimiento} no es de {empresa}."
+
+
+def serie_a_la_vista(ultimo, en_uso, previo):
+	"""(el último número que muestra el Emisor DTE, si su punto de partida todavía se puede corregir). previo: el que dejó la
+	otra forma de numerar."""
+	return max(ultimo, previo), not en_uso and not previo
 
 
 def error_punto_de_partida(ultimo_numero):
@@ -56,7 +104,7 @@ def numero_de_control(tipo, establecimiento, punto_de_venta, numero):
 
 
 def nombre_tras_renombrar(nombre, anterior, nuevo):
-	"""La serie centralizada se llama «<empresa>-<ejercicio>»."""
+	"""La serie centralizada empieza con «<empresa>-<ejercicio>»."""
 	return nuevo + nombre[len(anterior) :] if nombre.startswith(f"{anterior}-") else nombre
 
 

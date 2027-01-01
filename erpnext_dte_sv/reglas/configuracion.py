@@ -484,12 +484,12 @@ def tipos_del_punto_de_venta(del_emisor, del_punto_de_venta):
 	return [t for t in del_emisor if not del_punto_de_venta or t in del_punto_de_venta]
 
 
-def error_cambio_numeracion(antes, despues, hay_numeros_en_el_ano):
-	if antes is None or antes == despues or not hay_numeros_en_el_ano:
+def error_cambio_numeracion(antes, despues, hay_numeros_de_produccion):
+	if antes is None or antes == despues or not hay_numeros_de_produccion:
 		return None
 	return (
-		"Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre "
-		"el 1 de enero y el primer DTE del año siguiente."
+		"La numeración de Producción de este año ya tiene números. Solo se puede cambiar entre el 1 de enero y el "
+		"primer DTE del año siguiente. Un punto de partida que no se ha usado se puede volver a 0 para hacer el cambio."
 	)
 
 

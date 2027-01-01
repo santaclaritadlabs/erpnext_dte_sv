@@ -105,8 +105,8 @@ def test_tipos_del_emisor_y_del_punto_de_venta():
 def test_cambio_de_numeracion():
 	msg = c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, True)
 	assert msg == (
-		"Ya se emitieron DTE este año con la numeración actual. Solo se puede cambiar entre "
-		"el 1 de enero y el primer DTE del año siguiente."
+		"La numeración de Producción de este año ya tiene números. Solo se puede cambiar entre el 1 de enero y el primer "
+		"DTE del año siguiente. Un punto de partida que no se ha usado se puede volver a 0 para hacer el cambio."
 	)
 	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.POR_ESTABLECIMIENTO, False) is None
 	assert c.error_cambio_numeracion(c.CENTRALIZADO, c.CENTRALIZADO, True) is None

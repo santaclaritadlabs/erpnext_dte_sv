@@ -17,8 +17,8 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas import correlativo as reglas
-from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, s3
+from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
+from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, credenciales, s3
 
 CORRELATIVO = "Correlativo DTE"
 
@@ -60,7 +60,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 
 	@property
 	def serie(self):
-		return f"{EMPRESA}-{emision.ahora_sv().year}"
+		return f"{EMPRESA}-{emision.ahora_sv().year}-Pruebas"
 
 	def dte(self, si, *campos):
 		return frappe.db.get_value(DT, si.dte, campos or ["estado", "motivo_espera", "numero_control"])
@@ -160,6 +160,22 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			emision.emitir(siguiente.dte)
 			self.assertEqual((self.dte(siguiente)[0], self.numero(siguiente)), ("Procesado", 4))
 
+	def test_un_004_de_pruebas_no_detiene_la_serie_de_produccion(self):
+		de_prueba = self.validada()
+		credenciales(ambiente="Producción")
+		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
+		frappe.db.commit()
+		repetido = SimuladorMH().rechazar_recepcion(
+			"004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"
+		)
+		with mh(repetido):
+			emision.emitir(de_prueba.dte)
+		self.assertEqual(frappe.db.get_value("Correlativo DTE", self.serie, "detenida"), 1)
+		with mh() as falso:
+			real = self.emitida(copiar=False)
+		self.assertEqual((self.dte(real)[0], self.numero(real)), ("Procesado", 1))
+		self.assertEqual(falso.llamadas[0][0], "Producción")  # se autenticó en Producción
+
 	def test_el_004_por_confirmar_tambien_detiene(self):
 		with mh(sin_esperas=True) as falso:
 			self.emitida(copiar=False)
@@ -223,7 +239,12 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 		with s3(), mh(sin_esperas=True):
 			self.emitida()
 			self.restaurar(0, [self.emitida()])
-			serie = {"doctype": CORRELATIVO, "empresa": EMPRESA, "ejercicio": emision.ahora_sv().year}
+			serie = {
+				"doctype": CORRELATIVO,
+				"empresa": EMPRESA,
+				"ejercicio": emision.ahora_sv().year,
+				"ambiente": "Pruebas",
+			}
 			frappe.get_doc({**serie, "ultimo_numero": 1}).insert()  # el punto de partida fijado a mano
 			frappe.db.commit()
 			emision.emitir(self.validada().dte)

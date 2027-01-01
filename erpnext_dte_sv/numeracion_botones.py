@@ -1,12 +1,17 @@
-"""«Reanudar numeración» del Correlativo DTE: qué DTE tiene la copia externa y no ERPNext, y desde qué número se sigue."""
+"""Las series en el Emisor DTE, con su punto de partida, y «Reanudar numeración» del Correlativo DTE: qué DTE tiene la copia
+externa y no ERPNext, y desde qué número se sigue."""
 
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import frappe
-from frappe.utils import cint, now_datetime
+from frappe.utils import cint, getdate, now_datetime
 
 from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos
+from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
+	Serie,
+	usado_con_la_otra_numeracion,
+)
 from erpnext_dte_sv.numeracion import CORRELATIVO
 from erpnext_dte_sv.registro import (
 	DT,
@@ -20,10 +25,77 @@ from erpnext_dte_sv.reglas import archivo
 from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.bitacora import NUMERACION_REANUDADA
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, CENTRALIZADO, PRODUCCION, PRUEBAS
 from erpnext_dte_sv.transmision import encolar_reintentos
 
 LECTURAS_A_LA_VEZ = 16
+
+
+@frappe.whitelist()
+def series(empresa, numeracion):
+	"""Las series del año con esa forma de numerar: ambiente, establecimiento, último número usado y si el punto de partida
+	se puede corregir."""
+	existe = frappe.db.exists("Emisor DTE", empresa)
+	frappe.has_permission("Emisor DTE", "read", empresa if existe else None, throw=True)
+	ano = reglas.ejercicio(getdate())
+	establecimientos = [("", "", 1)]
+	if numeracion != CENTRALIZADO:
+		establecimientos = frappe.get_all(
+			"Establecimiento DTE",
+			{"emisor": empresa},
+			["name", "codigo_mh", "activo"],
+			order_by="codigo_mh",
+			as_list=True,
+		)
+	puede = frappe.has_permission(CORRELATIVO, "write") and not agentes.es_agente()
+	filas = []
+	for ambiente in (PRODUCCION, PRUEBAS):
+		for establecimiento, codigo_mh, activo in establecimientos:
+			nombre = reglas.nombre_de_la_serie(establecimiento or empresa, ano, ambiente)
+			serie = frappe.db.get_value(CORRELATIVO, nombre, ["ultimo_numero", "en_uso", "detenida"])
+			if not (activo or serie):
+				continue
+			ultimo, en_uso, detenida = serie or (0, 0, 0)
+			previo = usado_con_la_otra_numeracion(Serie(nombre, empresa, establecimiento, ano, ambiente))
+			a_la_vista, se_corrige = reglas.serie_a_la_vista(ultimo, en_uso, previo)
+			filas.append(
+				{
+					"ambiente": ambiente,
+					"establecimiento": establecimiento,
+					"codigo_mh": codigo_mh,
+					"ultimo": a_la_vista,
+					"detenida": detenida,
+					"se_corrige": bool(puede and se_corrige),
+				}
+			)
+	return filas
+
+
+@frappe.whitelist()
+def primeros_numeros(empresa, numeracion):
+	"""Lo que muestra el cuadro que confirma el paso a Producción."""
+	return [
+		reglas.texto_primer_numero(s["codigo_mh"], s["ultimo"])
+		for s in series(empresa, numeracion)
+		if s["ambiente"] == PRODUCCION
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def fijar_punto_de_partida(empresa, establecimiento, ambiente, ultimo):
+	"""Guarda el Correlativo DTE del año con sus mismas validaciones y permisos."""
+	agentes.solo_personas()
+	serie = {
+		"empresa": empresa,
+		"establecimiento": establecimiento or None,
+		"ejercicio": reglas.ejercicio(getdate()),
+		"ambiente": ambiente,
+	}
+	nombre = reglas.nombre_de_la_serie(establecimiento or empresa, serie["ejercicio"], ambiente)
+	existe = frappe.db.exists(CORRELATIVO, nombre)
+	doc = frappe.get_doc(CORRELATIVO, nombre) if existe else frappe.get_doc({"doctype": CORRELATIVO, **serie})
+	doc.ultimo_numero = cint(ultimo)
+	doc.save()
 
 
 def _serie_detenida(nombre, *, bloquear=False):
@@ -32,7 +104,16 @@ def _serie_detenida(nombre, *, bloquear=False):
 	c = frappe.db.get_value(
 		CORRELATIVO,
 		nombre,
-		["name", "empresa", "establecimiento", "ejercicio", "ultimo_numero", "detenida", "reanudada_desde"],
+		[
+			"name",
+			"empresa",
+			"establecimiento",
+			"ejercicio",
+			"ambiente",
+			"ultimo_numero",
+			"detenida",
+			"reanudada_desde",
+		],
 		as_dict=True,
 		for_update=bloquear,
 	)
@@ -50,8 +131,8 @@ def _comparar(c):
 	if frappe.db.get_value("Emisor DTE", c.empresa, "copia_externa") != archivo.S3:
 		return 0, []
 	s3, bucket = conservacion.cliente(c.empresa)
-	nit, ambiente = datos.nit(c.empresa), frappe.db.get_value("Emisor DTE", c.empresa, "ambiente")
-	carpeta = conservacion.carpeta_de_numeros(nit, ambiente, c.ejercicio, c.establecimiento)
+	nit = datos.nit(c.empresa)
+	carpeta = conservacion.carpeta_de_numeros(nit, c.ambiente, c.ejercicio, c.establecimiento)
 	copiados = conservacion.numeros_copiados(s3, bucket, carpeta, c.reanudada_desde)
 	locales = {
 		d.name: d
@@ -66,7 +147,7 @@ def _comparar(c):
 	]
 
 	def leer(f):
-		meses = f"{nit}/{AMBIENTES[ambiente]}/{c.ejercicio}/{f.mes:02d}/"
+		meses = f"{nit}/{AMBIENTES[c.ambiente]}/{c.ejercicio}/{f.mes:02d}/"
 		return conservacion.firmado_copiado(s3, bucket, meses, f.codigo)
 
 	with ThreadPoolExecutor(LECTURAS_A_LA_VEZ) as hilos:
@@ -144,7 +225,9 @@ def reanudar(nombre, ultimo):
 	)
 	frappe.db.commit()
 	for codigo in frappe.get_all(
-		DT, {"empresa": c.empresa, "estado": PENDIENTE, "motivo_espera": reglas.NUM_01}, pluck="name"
+		DT,
+		{"empresa": c.empresa, "ambiente": c.ambiente, "estado": PENDIENTE, "motivo_espera": reglas.NUM_01},
+		pluck="name",
 	):
 		encolar_emision(codigo)
 
