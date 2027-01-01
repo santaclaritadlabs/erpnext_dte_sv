@@ -84,8 +84,17 @@ def validar(doc, method=None):
 	if not doc.get(CAMPO):
 		return
 	buscar = {COMPRA: _compra_repetida, PAGO: _pago_repetido}.get(doc.doctype)
-	if repetida := buscar and buscar(doc):
+	if repetida := _dte_repetido(doc) or (buscar and buscar(doc)):
 		frappe.throw(reglas.msg_repetida(*repetida))
+
+
+def _dte_repetido(doc):
+	"""Otro documento que recupera el mismo DTE."""
+	if not doc.get("dte_recuperado"):
+		return None
+	iguales = {"dte_recuperado": doc.dte_recuperado, "docstatus": ["<", 2], "name": ["!=", doc.name]}
+	otro = frappe.db.get_value(doc.doctype, iguales)
+	return otro and (f"El DTE {doc.dte_recuperado}", otro)
 
 
 def _compra_repetida(compra):
@@ -139,7 +148,9 @@ def antes_de_validar(doc, method=None):
 		frappe.throw(reglas.msg_valida_la_carga(doc.name, doc.get(CAMPO)))
 	if doc.doctype == PAGO:
 		return
-	if datos.aplica(doc):
+	if doc.get("dte_recuperado"):
+		doc.flags.dte_comparado = True  # lo compara recuperacion.revisar, y si no coincide se detiene
+	elif datos.aplica(doc):
 		frappe.throw(reglas.EMITE)
 	if doc.doctype == COMPRA and any(t.is_tax_withholding_account and t.tax_amount for t in doc.taxes):
 		frappe.throw(reglas.CON_RENTA)

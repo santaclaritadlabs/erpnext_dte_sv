@@ -8,10 +8,20 @@ from erpnext_dte_sv.reglas import estados
 CAMPO = "dte_carga"  # «Carga de recuperación»: en Data Import es la marca; en un documento, el nombre de su Data Import
 REVISION = "dte_revision"
 IMPORTACION = "Data Import"
-VENTA, COMPRA, PAGO, PROVEEDOR = "Sales Invoice", "Purchase Invoice", "Payment Entry", "Supplier"
-PROVEEDORES, COMPRAS, NOTAS, PAGOS = "Proveedores", "Compras", "Notas de proveedores", "Pagos"
+VENTA, COMPRA, PAGO = "Sales Invoice", "Purchase Invoice", "Payment Entry"
+CLIENTE, PROVEEDOR = "Customer", "Supplier"
+CLIENTES, PROVEEDORES, COMPRAS, VENTAS = "Clientes", "Proveedores", "Compras", "Ventas"
+NOTAS, NOTAS_DE_VENTA, PAGOS = "Notas de proveedores", "Notas y devoluciones de clientes", "Pagos"
 # El nombre de la hoja de cada Excel, en el orden en que se cargan, y lo que crea.
-HOJAS = {PROVEEDORES: PROVEEDOR, COMPRAS: COMPRA, NOTAS: COMPRA, PAGOS: PAGO}
+HOJAS = {
+	CLIENTES: CLIENTE,
+	PROVEEDORES: PROVEEDOR,
+	COMPRAS: COMPRA,
+	VENTAS: VENTA,
+	NOTAS_DE_VENTA: VENTA,
+	NOTAS: COMPRA,
+	PAGOS: PAGO,
+}
 # Los que entran como borrador y llevan el nombre de su carga.
 DOCUMENTOS = (VENTA, COMPRA, PAGO)
 

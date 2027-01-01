@@ -501,15 +501,15 @@ def original(inv):
 
 def documento_original(inv):
 	"""El JSON del DTE que ajusta una nota o un retorno."""
-	return _emitido(original(inv))
+	return emitido(original(inv))
 
 
 def codigo_del_comprobante(inv):
 	"""El código de retención del comprobante de la compra que devuelve el documento."""
-	return nota_retencion.codigo(_emitido(base.retencion_original(inv)))
+	return nota_retencion.codigo(emitido(base.retencion_original(inv)))
 
 
-def _emitido(dte):
+def emitido(dte):
 	"""El JSON firmado de un DTE o, mientras no se firme, la copia tomada al validar su factura, con su código y su fecha."""
 	if archivos.existe(dte.name, jws_vigente(dte.name)):
 		return firmado_vigente(dte.name)
