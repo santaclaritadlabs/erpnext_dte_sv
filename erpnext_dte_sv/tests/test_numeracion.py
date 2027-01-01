@@ -307,6 +307,9 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 	def test_detener_revisa_la_serie(self):
 		self.assertError("Elige el ambiente", numeracion_botones.detener, EMPRESA, "", "Otro")
 		self.assertError("deja vacío el establecimiento", numeracion_botones.detener, EMPRESA, "X", "Pruebas")
+		self.assertError(
+			"no tiene una serie de 1999", numeracion_botones.detener, EMPRESA, "", "Pruebas", 1999
+		)
 		self.detener()
 		fila = next(f for f in numeracion_botones.series(EMPRESA, CENTRALIZADO) if f["ambiente"] == "Pruebas")
 		self.assertEqual((fila["nombre"], fila["detenida"], fila["se_detiene"]), (self.serie, 1, False))

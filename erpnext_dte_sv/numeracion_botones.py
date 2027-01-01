@@ -117,8 +117,11 @@ def detener(empresa, establecimiento, ambiente, ejercicio=None):
 	if establecimiento:
 		duena = frappe.db.get_value("Establecimiento DTE", establecimiento, "emisor")
 		datos.error(reglas.error_establecimiento_ajeno(establecimiento, duena, empresa))
-	ejercicio = cint(ejercicio) or reglas.ejercicio(getdate())
+	actual = reglas.ejercicio(getdate())
+	ejercicio = cint(ejercicio) or actual
 	nombre = reglas.nombre_de_la_serie(establecimiento or empresa, ejercicio, ambiente)
+	if ejercicio != actual and not frappe.db.exists(CORRELATIVO, nombre):
+		frappe.throw(f"La empresa no tiene una serie de {ejercicio}.")
 	detener_serie(Serie(nombre, empresa, establecimiento, ejercicio, ambiente), frappe.session.user)
 
 

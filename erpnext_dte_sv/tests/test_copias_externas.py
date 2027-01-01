@@ -217,6 +217,32 @@ class TestCorreoDeRespaldo(CasoDeCopias):
 			if marcada:
 				self.assertTrue(salieron[0][0].startswith("Respaldo SIN SELLO: DTE-01-"))
 
+	def test_uno_de_contingencia_que_el_mh_rechazo_ya_no_sale(self):
+		dte = self.en_contingencia()
+		with patch.object(representacion, "generar", side_effect=Exception("sin Chrome")):
+			entrega.generar_y_entregar(dte)
+		self.assertEqual([f.correo for f in self.filas(dte)], ["Pendiente"])
+		frappe.db.set_value(DT, dte, "estado", "Rechazado")
+		respaldo_correo.enviar(dte)
+		self.assertEqual((self.correos(dte), self.filas(dte)), ([], []))
+
+	def test_un_correo_detenido_en_la_cola_queda_por_atender(self):
+		dte = self.emitida()
+		respaldo_correo.enviar(dte)
+		self.assertFalse(self.asunto())
+		cola = self.filas(dte)[0].correo_cola
+		frappe.db.set_value("Email Queue", cola, "creation", add_to_date(now_datetime(), hours=-2))
+		self.assertIn("1 DTE sin copia", self.asunto()[0].problema)
+
+	def test_la_constancia_sale_sin_esperar_otro_pdf(self):
+		self.opciones(respaldar_pdf=1)
+		dte = self.emitida()
+		archivos.guardar(dte, f"{dte}.pdf", PDF)
+		frappe.db.set_value("DTE Archivo", {"parent": dte, "nombre": f"{dte}.json"}, "correo", None)
+		frappe.db.set_value("DTE Archivo", {"parent": dte, "nombre": f"{dte}.pdf"}, "correo", "Pendiente")
+		respaldo_correo.enviar(dte)
+		self.assertEqual([a for _, a in self.correos(dte)], [[f"{dte}.pdf"]])
+
 	def test_el_pdf_se_espera_pero_si_falla_sale_el_json_solo(self):
 		self.opciones(respaldar_pdf=1)
 		dte = self.emitida()

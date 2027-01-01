@@ -16,11 +16,25 @@ ARCHIVO = "DTE Archivo"
 SIN_COPIAR = (reglas.PENDIENTE, reglas.ERROR)
 MINUTOS_PARA_EL_PDF = 10  # lo que el reintento espera al PDF o al primer envío antes de mandar el JSON solo
 
+HORAS_EN_LA_COLA = 1  # un correo sin salir en ese tiempo está detenido
+
 
 def enviar(nombre, *, esperar_pdf=True):
 	"""Envía lo que le falta a un DTE, un evento o una constancia. Hace commit."""
 	em = frappe.get_doc(EMISOR, archivos.empresa_de(nombre))
 	if not em.copia_correo:
+		return
+	if archivos.doctype_de(nombre) == DT and (
+		frappe.db.get_value(DT, nombre, "estado") not in reglas.SE_COPIAN
+	):  # de contingencia, y el MH lo rechazó antes de que saliera
+		frappe.db.set_value(
+			ARCHIVO,
+			{"parent": nombre, "parenttype": DT, "correo": ["in", SIN_COPIAR]},
+			"correo",
+			None,
+			update_modified=False,
+		)
+		frappe.db.commit()
 		return
 	for f in frappe.get_all(
 		ARCHIVO,
@@ -33,7 +47,7 @@ def enviar(nombre, *, esperar_pdf=True):
 		order_by="creation asc",
 	):
 		pdf = f.nombre.removesuffix(".json") + ".pdf"
-		con_pdf = bool(em.respaldar_pdf) and f.nombre != pdf
+		con_pdf = bool(em.respaldar_pdf) and f.nombre.endswith(".json")  # una constancia ya es un PDF
 		hay_pdf = con_pdf and archivos.existe(nombre, pdf)
 		if con_pdf and not hay_pdf and esperar_pdf:
 			continue  # al guardarse el PDF se vuelve a llamar
@@ -123,10 +137,28 @@ def _filas(filtros):
 
 
 def sin_copia(empresa):
-	"""Cuántos documentos de la empresa no salieron hacia el correo de respaldo."""
-	return len(
-		{f.parent for f in _filas({"correo": reglas.ERROR}) if archivos.empresa_de(f.parent) == empresa}
+	"""Cuántos documentos de la empresa no salieron hacia el correo de respaldo: los que fallaron y los detenidos en la cola."""
+	filas = [*_filas({"correo": reglas.ERROR}), *_detenidos()]
+	return len({f.parent for f in filas if archivos.empresa_de(f.parent) == empresa})
+
+
+def detenidos_en_la_cola(empresa):
+	"""Si ERPNext lleva más de una hora sin enviar algún correo de respaldo de la empresa."""
+	return any(archivos.empresa_de(f.parent) == empresa for f in _detenidos())
+
+
+def _detenidos():
+	en_cola = _filas({"correo": reglas.EN_COLA})
+	viejos = frappe.get_all(
+		"Email Queue",
+		{
+			"name": ["in", [f.correo_cola for f in en_cola] or [""]],
+			"status": ["not in", ("Sent", "Error")],
+			"creation": ["<", add_to_date(now_datetime(), hours=-HORAS_EN_LA_COLA)],
+		},
+		pluck="name",
 	)
+	return [f for f in en_cola if f.correo_cola in viejos]
 
 
 def revisar():

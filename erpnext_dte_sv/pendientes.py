@@ -44,10 +44,13 @@ def asuntos(empresa):
 
 def _correo_de_respaldo(empresa):
 	em = frappe.db.get_value("Emisor DTE", empresa, ["copia_correo", "fallos_correo_respaldo"], as_dict=True)
-	if not em.copia_correo or not em.fallos_correo_respaldo:
+	if not em.copia_correo:
 		return None
 	return reglas.del_correo_de_respaldo(
-		empresa, respaldo_correo.sin_copia(empresa), em.fallos_correo_respaldo
+		empresa,
+		respaldo_correo.sin_copia(empresa),
+		em.fallos_correo_respaldo,
+		en_la_cola=respaldo_correo.detenidos_en_la_cola(empresa),
 	)
 
 
