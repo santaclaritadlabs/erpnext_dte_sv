@@ -32,6 +32,7 @@ from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, SIGLAS
 from erpnext_dte_sv.reglas.documento import CORREO, receptor_de
+from erpnext_dte_sv.reglas.factura import error_al_cancelar
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
 	"Enviado",
@@ -461,6 +462,7 @@ def del_documento(doctype, name):
 	dtes = de_documento(doctype, name)
 	for dte in dtes:
 		dte.acciones = _acciones(dte)
+		dte.se_cancela = not error_al_cancelar(dte.estado, motivo_espera=dte.motivo_espera)
 		if dte.estado == RECHAZADO:
 			dte.aviso_caja = rcj.msg_no_aceptada(name, rechazada=True)
 		dte.tipo, dte.sigla = NOMBRES[dte.tipo_dte], SIGLAS[dte.tipo_dte]

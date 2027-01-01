@@ -26,15 +26,25 @@ def asignar(dte):
 	return numero
 
 
-def detener_por_repetido(codigo):
-	"""El MH rechazó un DTE porque otro ya usó su número."""
+def _serie_de(codigo):
+	"""La serie de un DTE que ya existe, y el DTE."""
 	dte = frappe.db.get_value(
 		DT,
 		codigo,
 		["empresa", "establecimiento", "ambiente", "fecha_emision", "numero_control"],
 		as_dict=True,
 	)
-	s = serie(dte.empresa, dte.establecimiento, dte.ambiente, getdate(dte.fecha_emision))
+	return serie(dte.empresa, dte.establecimiento, dte.ambiente, getdate(dte.fecha_emision)), dte
+
+
+def detenida(codigo):
+	"""Si está detenida la serie de ese DTE."""
+	return bool(frappe.db.get_value(CORRELATIVO, _serie_de(codigo)[0].nombre, "detenida"))
+
+
+def detener_por_repetido(codigo):
+	"""El MH rechazó un DTE porque otro ya usó su número."""
+	s, dte = _serie_de(codigo)
 	desde = frappe.db.get_value(CORRELATIVO, s.nombre, "reanudada_desde") or 0
 	if reglas.toca_detener(reglas.consecutivo(dte.numero_control), desde):
 		detener(s)

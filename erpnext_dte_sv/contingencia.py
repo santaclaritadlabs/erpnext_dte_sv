@@ -252,7 +252,7 @@ def reintentar(nombre):
 		salida, http, cuerpo = transmision.consultar(nombre)
 		paso = rc.siguiente_paso(salida, cint(dte.envios), admite=admite, responde=rc.no_lo_tiene(cuerpo))
 		if paso == rc.GUARDAR:
-			transmision.guardar_resultado(nombre, salida, cuerpo, de_consulta=True)
+			transmision.aplicar_consulta(nombre, salida, http, cuerpo)
 			return
 		bitacora.anotar(
 			"Consulta en el MH",

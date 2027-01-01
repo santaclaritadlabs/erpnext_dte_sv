@@ -1,7 +1,8 @@
 import frappe
 from frappe.model.document import Document
+from frappe.utils import getdate
 
-from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion, reemplazo
+from erpnext_dte_sv import datos, emision, emision_validar, eventos, liquidacion, recuperacion, reemplazo
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import cle, plazos, tercero
 from erpnext_dte_sv.reglas import configuracion as conf
@@ -19,7 +20,9 @@ class LiquidacionaMandanteDTE(Document):
 	def _preparar(self):
 		"""La fecha y el mes, y que la empresa, el mandante, el establecimiento y el punto de venta correspondan."""
 		self.posting_date = ahora_sv().date()
-		if self.mes_anterior:
+		if self.dte_recuperado:
+			self.posting_date = getdate(frappe.db.get_value("DTE", self.dte_recuperado, "fecha_emision"))
+		elif self.mes_anterior:
 			atrasada = liquidacion.fecha_atrasada(self.company)
 			datos.error(cle.error_mes_anterior(self.posting_date, atrasada))
 			self.posting_date = atrasada
@@ -33,14 +36,22 @@ class LiquidacionaMandanteDTE(Document):
 				es_mandante=frappe.db.get_value("Customer", self.customer, "dte_es_mandante"),
 			)
 		)
+		if self.dte_recuperado:
+			recuperacion.completar(self)
+			return
 		eventos.completar_punto_de_venta(self, habilitados)
 		eventos.revisar_punto_de_venta(self, habilitados)
 
 	def before_submit(self):
 		liquidacion.armar(self, self.flags.renglones)
+		if self.dte_recuperado:
+			recuperacion.revisar(self, self.flags.dte_documento_validado)
 
 	def on_submit(self):
-		emision_validar.al_validar(self)
+		if self.dte_recuperado:
+			recuperacion.unir(self)
+		else:
+			emision_validar.al_validar(self)
 
 	def before_cancel(self):
 		emision.antes_de_cancelar(self)

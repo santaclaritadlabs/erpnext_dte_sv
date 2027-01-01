@@ -45,6 +45,12 @@ def asiento_de(doc):
 
 
 class TestComprobanteDeDonacion(PruebaDonacion):
+	def test_la_que_se_registra_otra_vez_se_une_a_su_dte(self):
+		with mh():
+			doc = self.validar(self.donacion())
+			emision.emitir(doc.dte)
+		self.registrar_otra_vez(doc, dias=40)
+
 	def test_efectivo_y_bien_sellados(self):
 		with mh() as simulador:
 			doc = self.validar(

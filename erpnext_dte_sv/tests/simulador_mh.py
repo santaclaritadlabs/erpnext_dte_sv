@@ -50,6 +50,7 @@ class SimuladorMH:
 		# El MH rechaza con 004 un número de control que ya usó otro DTE: {número: código que lo usó}.
 		self.numeros, self.numero_repetido_en_lote = {}, set()
 		self.sellados, self.eventos, self.lotes, self.rutas = {}, {}, {}, []
+		self.horas = {}  # {código: cuándo lo selló}: la consulta la repite, también si pasan días
 		# Invalidación: eventos sellados, DTE invalidados y un rechazo programado (código, texto).
 		self.invalidaciones, self.invalidados, self.rechazar_invalidacion = {}, set(), None
 
@@ -59,6 +60,10 @@ class SimuladorMH:
 	def _hora(self):
 		return bitacora.ahora_sv().strftime("%d/%m/%Y %H:%M:%S")
 
+	def _sellar(self, codigo):
+		self.sellados.setdefault(codigo, self._sello())
+		self.horas.setdefault(codigo, self._hora())
+
 	def _procesado(self, codigo):
 		return {
 			"version": 2,
@@ -67,7 +72,7 @@ class SimuladorMH:
 			"estado": "PROCESADO",
 			"codigoGeneracion": codigo,
 			"selloRecibido": self.sellados[codigo],
-			"fhProcesamiento": self._hora(),
+			"fhProcesamiento": self.horas.get(codigo) or self._hora(),
 			"clasificaMsg": "10",
 			"codigoMsg": "001",
 			"descripcionMsg": "RECIBIDO",
@@ -129,7 +134,7 @@ class SimuladorMH:
 				return 400, self._repetido(codigo, "codigoGeneracion")
 			if self._usa_numero_de_otro(cuerpo["documento"]):
 				return 400, self._repetido(codigo, "numeroControl")
-			self.sellados[codigo] = self._sello()
+			self._sellar(codigo)
 			if ("recepcion", codigo) in self.perder:
 				self.perder.discard(("recepcion", codigo))
 				return None, None
@@ -191,7 +196,7 @@ class SimuladorMH:
 			if "lote" in self.perder:  # el MH lo procesa, la respuesta se pierde
 				self.perder.discard("lote")
 				for codigo in self.lotes[codigo_lote]:
-					self.sellados.setdefault(codigo, self._sello())
+					self._sellar(codigo)
 				return None, None
 			return 200, {
 				"version": 2,
@@ -280,7 +285,7 @@ class SimuladorMH:
 					}
 				)
 				continue
-			self.sellados.setdefault(codigo, self._sello())
+			self._sellar(codigo)
 			procesados.append(self._procesado(codigo))
 		return 200, {"procesados": procesados, "rechazados": rechazados}
 
