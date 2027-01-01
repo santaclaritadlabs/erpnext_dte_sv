@@ -14,6 +14,7 @@ from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 from erpnext_dte_sv.reglas.recuperacion import REGISTRO
 
 EMISOR = "Emisor DTE"
+ABRIR_DTE = "Abrir DTE"
 DTE = "DTE"
 CORRELATIVO = "Correlativo DTE"
 # Los que resuelve quien administra la conexión, no quien registró la venta.
@@ -199,6 +200,11 @@ def del_recibido(nombre, emisor):
 	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
 
 
+def de_la_invalidacion_recuperada(nombre, titulo):
+	"""Su DTE no está en ERPNext: sin él no aparece entre los invalidados del período. titulo: «Invalidación · 101 · Ana»."""
+	return Asunto(None, f"{titulo}: falta recuperar su DTE", None, DTE, nombre, ABRIR_DTE)
+
+
 def del_recuperado(d, *, borrador=None, falta_el_original=False):
 	"""Un DTE recuperado sin su documento: «DTE 101 de Ana: falta su factura». d: name, tipo_dte, numero_control y receptor.
 	borrador: (DocType, nombre) del que ya se guardó y falta validar.
@@ -207,7 +213,7 @@ def del_recuperado(d, *, borrador=None, falta_el_original=False):
 	cual = f"DTE {consecutivo(d['numero_control'])}" if d["numero_control"] else "Evento de Retorno"
 	quien = f"{cual} de {d['receptor']}" if d["receptor"] else cual
 	if falta_el_original:
-		return Asunto(None, f"{quien}: falta recuperar el DTE que ajusta", None, DTE, d["name"], "Abrir DTE")
+		return Asunto(None, f"{quien}: falta recuperar el DTE que ajusta", None, DTE, d["name"], ABRIR_DTE)
 	falta = f"{quien}: falta {documento}"
 	if borrador:
 		return Asunto(None, f"{falta}, que está en borrador", None, *borrador, _abrir(borrador[0]))

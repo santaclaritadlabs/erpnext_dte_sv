@@ -100,6 +100,8 @@ typing-modules = ["frappe.types.DF"]
 "erpnext_dte_sv/numeracion_botones.py" = ["BLE001"]
 # Un correo que no sale queda a la vista y se reintenta, sea cual sea el error.
 "erpnext_dte_sv/respaldo_correo.py" = ["BLE001"]
+# Un archivo de la nube que falla no detiene a los demás: queda en el registro de errores y en el aviso.
+"erpnext_dte_sv/originales_nube.py" = ["BLE001"]
 # Si el PDF no se puede generar, el error queda en la constancia y en el aviso.
 "erpnext_dte_sv/constancia_renta.py" = ["BLE001"]
 "erpnext_dte_sv/contingencia.py" = ["BLE001", "FBT003", "PLR0913"]

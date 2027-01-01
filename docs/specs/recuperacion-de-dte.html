@@ -12,7 +12,7 @@
 <main>
 <p class="overline">Especificaciones · ESP-022</p>
 <h1>Recuperación de DTE perdidos</h1>
-<p class="nota"><strong>Versión 0.3, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
+<p class="nota"><strong>Versión 0.4, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
 
 <p class="lead">Al restaurar un respaldo, ERPNext pierde lo que se registró después. Si el MH ya selló el DTE de una venta perdida, emitir otro declararía la venta dos veces. Por eso la venta se registra otra vez en ERPNext y el conector la une al DTE original, sin emitir uno nuevo.</p>
 
@@ -43,6 +43,21 @@
 <h3 id="otro-mes">Una venta de un mes anterior que el MH no tiene</h3>
 <p>Facturarla hoy declararía su IVA dos veces si el contador ya la declaró en su mes. El conector no puede saber si se declaró: avisa al contador y a los administradores DTE para que lo revisen antes. Solo avisa cuando conserva algo del DTE, es decir, el archivo que se subió, su copia en la nube o su registro en el respaldo. Si solo queda el papel, la revisión se hace a mano.</p>
 
+<h3 id="invalidados">Un DTE que se había invalidado</h3>
+<p>Si se le pregunta por un DTE invalidado, el MH contesta que está sellado y no dice que se invalidó. Recuperarlo como vigente haría declarar una venta anulada. El conector lo sabe de tres maneras:</p>
+<table>
+<thead><tr><th>De dónde sale</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>La nube</td><td>Al reanudar la numeración busca las marcas de los DTE invalidados, que se dejan junto con el evento, y recupera los eventos que ERPNext no tiene.</td></tr>
+<tr><td>El archivo del Evento de Invalidación</td><td>Se sube con «Subir DTE», antes o después del DTE que invalida. Debe llevar la firma de la empresa y el sello del MH. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
+<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
+</tbody>
+</table>
+<p>Un DTE invalidado no necesita factura. Si ERPNext todavía tiene la suya validada, la cancela con los permisos de quien recuperó o marcó la invalidación; si no puede, avisa con DTE-INV-07. No se envía nada al MH ni al cliente.</p>
+
+<h3 id="retornos">Los Eventos de Retorno</h3>
+<p>No llevan número de control, así que no están en la lista de números de la nube. Al reanudar, el conector los busca en las carpetas de los meses entre la hora del respaldo y la del daño, y le pregunta al MH por cada uno.</p>
+
 <h3 id="mensajes">Mensajes</h3>
 <table>
 <thead><tr><th>Mensaje</th><th>Cuándo</th></tr></thead>
@@ -52,6 +67,7 @@
 <tr><td>DTE-NUM-06: &lt;archivo&gt; es del NIT &lt;NIT&gt;, que no es de una empresa de este ERPNext que emita DTE.</td><td>Es de otra empresa.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; es de &lt;ambiente&gt; y &lt;empresa&gt; emite en &lt;ambiente&gt;.</td><td>Un DTE de Pruebas en Producción, o al revés.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; no está firmado con el certificado que &lt;empresa&gt; tiene cargado.</td><td>Lo firmó otra llave. Si la empresa cambió de certificado, se carga el anterior, se sube el archivo y se vuelve a cargar el actual.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; no lleva el sello del MH, así que no prueba que el DTE se invalidó.</td><td>Es un Evento de Invalidación sin sello.</td></tr>
 <tr><td>DTE-NUM-06: El MH no tiene sellado el DTE &lt;número&gt;. Esa venta se factura de nuevo.</td><td>El MH no lo tiene o lo rechazó. Si es de un mes anterior, agrega: «Es del &lt;fecha&gt;: antes, el contador revisa si ya se declaró en ese mes, porque el IVA se declararía dos veces.»</td></tr>
 </tbody>
 </table>
@@ -111,7 +127,7 @@
 </table>
 
 <h2 id="codigo">Dónde está el código</h2>
-<p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar.</p>
+<p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar. <code>invalidados.py</code> guarda los eventos de invalidación, los aplica a su DTE y cancela la factura. <code>originales_nube.py</code> busca en la nube las invalidaciones y los retornos.</p>
 <p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>registrar</code> para el botón de «Por atender», <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
 </main>
 </body>

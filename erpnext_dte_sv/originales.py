@@ -11,6 +11,7 @@ from erpnext_dte_sv import (
 	conexion,
 	datos,
 	emision_validar,
+	invalidados,
 	numeracion,
 	transmision,
 )
@@ -57,17 +58,13 @@ def subir():
 
 
 def _subir(archivo, contenido):
+	if invalidacion := reglas.leer_invalidacion(contenido):
+		return _subir_invalidacion(archivo, invalidacion)
 	original, error = reglas.leer(archivo, contenido)
 	if error:
 		return reglas.NO_SE_GUARDO, error, None
 	empresa = _empresa_de(original)
-	if not empresa:
-		return reglas.NO_SE_GUARDO, reglas.error_de_empresa(archivo, original.nit), None
-	frappe.has_permission("Emisor DTE", "read", empresa, throw=True)
-	suyo = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
-	error = reglas.error_de_ambiente(archivo, empresa, original.ambiente, suyo)
-	if not error and not conexion.lo_firmo(empresa, suyo, original.jws):
-		error = reglas.error_de_firma(archivo, empresa)
+	error = _error_de_origen(archivo, empresa, original)
 	if error:
 		return reglas.NO_SE_GUARDO, error, None
 	situacion = recuperar(original, empresa)
@@ -76,10 +73,35 @@ def _subir(archivo, contenido):
 	return situacion, original.nombre, original.codigo
 
 
+def _subir_invalidacion(archivo, ev):
+	empresa = frappe.db.get_value(DT, ev.invalidado, "empresa") or next(iter(_empresas(ev.nit)), None)
+	error = _error_de_origen(archivo, empresa, ev) or (None if ev.sello else reglas.error_sin_sello(archivo))
+	if error:
+		return reglas.NO_SE_GUARDO, error, None
+	return invalidados.guardar(ev, empresa), ev.nombre, ev.codigo
+
+
+def _error_de_origen(archivo, empresa, o):
+	"""Por qué el archivo no es de un documento que la empresa firmó en el ambiente que usa. o: un Original o una Invalidacion."""
+	if not empresa or solo_digitos(o.nit) != datos.nit(empresa):
+		return reglas.error_de_empresa(archivo, o.nit)
+	frappe.has_permission("Emisor DTE", "read", empresa, throw=True)
+	suyo = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
+	error = reglas.error_de_ambiente(archivo, empresa, o.ambiente, suyo)
+	if not error and not conexion.lo_firmo(empresa, suyo, o.jws):
+		error = reglas.error_de_firma(archivo, empresa)
+	return error
+
+
+def _empresas(nit):
+	"""Las que emiten DTE con ese NIT."""
+	nit = solo_digitos(nit)
+	return [e for e in frappe.get_all("Emisor DTE", pluck="name") if datos.nit(e) == nit]
+
+
 def _empresa_de(original):
 	"""La empresa de ese NIT que emite DTE. Si son varias, la que tiene el punto de venta del DTE."""
-	nit = solo_digitos(original.nit)
-	suyas = [e for e in frappe.get_all("Emisor DTE", pluck="name") if datos.nit(e) == nit]
+	suyas = _empresas(original.nit)
 	return next((e for e in suyas if _punto_de_venta(original, e)[1]), suyas[0] if suyas else None)
 
 
@@ -214,6 +236,7 @@ def _sellar(codigo, salida, r):
 	est, pdv = _punto_de_venta(o, empresa)
 	escribir(codigo, motivo_espera=None, **_del_original(o, est, pdv))
 	transmision.guardar_resultado(codigo, salida, r, frappe.session.user, de_consulta=True)
+	invalidados.aplicar(codigo)
 
 
 def _soltar_la_distinta(o):

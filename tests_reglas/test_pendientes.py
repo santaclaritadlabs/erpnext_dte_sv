@@ -320,6 +320,9 @@ def test_un_dte_recuperado_sin_su_documento():
 		"Abrir factura",
 	)
 	assert rp.del_recuperado(d, borrador=("Delivery Note", "DN-1")).accion == "Abrir entrega"
+	assert rp.de_la_invalidacion_recuperada("E1", "Invalidación · 101 · Ana") == rp.Asunto(
+		None, "Invalidación · 101 · Ana: falta recuperar su DTE", None, "DTE", "E1", "Abrir DTE"
+	)
 	retorno = {**d, "tipo_dte": "18", "numero_control": None, "receptor": None}
 	assert rp.del_recuperado(retorno)[1] == "Evento de Retorno: falta su devolución"
 	assert rp.del_recuperado(retorno, falta_el_original=True) == rp.Asunto(

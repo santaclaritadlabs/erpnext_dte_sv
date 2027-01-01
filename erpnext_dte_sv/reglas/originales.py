@@ -2,10 +2,12 @@
 contesta el MH. Los mensajes llevan DTE-NUM-06."""
 
 import datetime
+import json
 from typing import NamedTuple
 
 from erpnext_dte_sv.reglas import contingencia, estados, firma
 from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import respuesta as respuesta_mh
 from erpnext_dte_sv.reglas.configuracion import AJUSTES, AMBIENTES, NOMBRES
 from erpnext_dte_sv.reglas.cre import CODIGO_DE_GENERACION
 
@@ -44,6 +46,11 @@ class Original(NamedTuple):
 		return self.numero or self.codigo
 
 
+def tipo_firmado(jws):
+	"""El tipo del documento firmado, o None si es un evento que no lo lleva."""
+	return rd.tipo(rd.leer(firma.contenido(jws)))
+
+
 def de_firmado(jws):
 	"""El Original de un documento firmado. ValueError, KeyError, TypeError o AttributeError si no es el de un DTE."""
 	contenido = firma.contenido(jws).decode()
@@ -69,6 +76,55 @@ def de_firmado(jws):
 		documento=documento,
 		jws=jws,
 	)
+
+
+class Invalidacion(NamedTuple):
+	"""El Evento de Invalidación que recibió el MH. invalidado: el código del DTE; numero: su número de control, None en un Evento de
+	Retorno. documento: el JSON del evento. contenido: el Archivo DTE que se guarda."""
+
+	codigo: str
+	invalidado: str
+	numero: str | None
+	ambiente: str
+	nit: str
+	fecha: datetime.date
+	hora: str
+	sello: str | None
+	documento: dict
+	jws: str
+	contenido: bytes
+
+	@property
+	def nombre(self):
+		return f"Invalidación del DTE {self.numero or self.invalidado}"
+
+
+def leer_invalidacion(contenido):
+	"""La Invalidacion de un archivo con su firma, o None si el archivo no es el de un Evento de Invalidación. Los datos son los firmados."""
+	try:
+		json_ = rd.leer(contenido)
+		documento = rd.leer(firma.contenido(json_["firmaElectronica"]))
+		ident, dte = documento["identificacion"], documento["documento"]
+		if not all(CODIGO_DE_GENERACION.fullmatch(d["codigoGeneracion"]) for d in (ident, dte)):
+			return None
+		int(documento["motivo"]["tipoAnulacion"])
+		sello = json_.get("selloRecibido")
+		archivo = respuesta_mh.archivo_dte(documento, json_["firmaElectronica"], sello)
+		return Invalidacion(
+			codigo=ident["codigoGeneracion"],
+			invalidado=dte["codigoGeneracion"],
+			numero=dte["numeroControl"],
+			ambiente={v: k for k, v in AMBIENTES.items()}[ident["ambiente"]],
+			nit=documento["emisor"]["nit"],
+			fecha=datetime.date.fromisoformat(ident["fecEmi"]),
+			hora=ident["horEmi"],
+			sello=sello,
+			documento=documento,
+			jws=json_["firmaElectronica"],
+			contenido=json.dumps(archivo, ensure_ascii=False, separators=(",", ":")).encode(),
+		)
+	except ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError:
+		return None
 
 
 def leer(archivo, contenido):
@@ -99,6 +155,19 @@ def error_de_ambiente(archivo, empresa, del_archivo, de_la_empresa):
 
 def error_de_firma(archivo, empresa):
 	return f"{NUM_06}: {archivo} no está firmado con el certificado que {empresa} tiene cargado."
+
+
+def error_sin_sello(archivo):
+	return f"{NUM_06}: {archivo} no lleva el sello del MH, así que no prueba que el DTE se invalidó."
+
+
+def se_marca_invalidado(*, sellado, es_tecnico, restaurado):
+	"""Si el técnico puede marcar a mano un DTE que la consulta pública del MH muestra invalidado. Solo después de restaurar un respaldo:
+	en los demás casos el conector ya lo sabe."""
+	return sellado and es_tecnico and restaurado
+
+
+SEGUN_LA_CONSULTA = "Invalidado según la consulta pública"
 
 
 def respuesta(salida, cuerpo):
@@ -136,9 +205,11 @@ def relacionado(documento):
 	return primero.get("codigoGeneracion") or primero.get("numeroDocumento")
 
 
-def msg_resumen(recuperados, por_comprobar, faltan):
+def msg_resumen(recuperados, por_comprobar, faltan, *, invalidaciones=0):
 	"""El aviso al terminar la recuperación desde la nube. faltan: los números o códigos que no se pudieron recuperar."""
 	partes = [f"DTE recuperados: {recuperados}."]
+	if invalidaciones:
+		partes.append(f"Invalidaciones recuperadas: {invalidaciones}.")
 	if por_comprobar:
 		partes.append(f"Por comprobar en el MH: {por_comprobar}. El conector sigue preguntando.")
 	if faltan:

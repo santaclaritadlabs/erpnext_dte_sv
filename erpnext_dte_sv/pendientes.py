@@ -42,6 +42,7 @@ def asuntos(empresa):
 		*_liquidaciones(empresa, ahora.date()),
 		*_recibidos_sin_sello(empresa, ambiente),
 		*_recuperados(empresa, ambiente),
+		*_invalidaciones_sin_dte(empresa, ambiente),
 	]
 	return reglas.ordenar([a for a in juntos if a], ahora)
 
@@ -181,6 +182,13 @@ def _recibidos_sin_sello(empresa, ambiente):
 	filtros = {"empresa": empresa, "ambiente": ambiente, "clase": rrec.DTE, "estado": rrec.SIN_SELLO}
 	for r in frappe.get_all(rrec.DOCTYPE, filtros, ["name", "emisor_nombre"], order_by="fecha_emision, name"):
 		yield reglas.del_recibido(r.name, r.emisor_nombre)
+
+
+def _invalidaciones_sin_dte(empresa, ambiente):
+	filtros = {"empresa": empresa, "ambiente": ambiente, "clase": INVALIDACION, "recuperado": 1}
+	for ev in frappe.get_all(DT, filtros, ["name", "titulo", "dte_invalidado"], order_by="name"):
+		if not frappe.db.exists(DT, ev.dte_invalidado):
+			yield reglas.de_la_invalidacion_recuperada(ev.name, ev.titulo)
 
 
 def _recuperados(empresa, ambiente):
