@@ -17,8 +17,6 @@ from erpnext_dte_sv.reglas.estados import CONECTOR
 
 EMISOR = "Emisor DTE"
 ESPERA_S3 = 30
-ESPERA_NUMERO = 5  # la consulta de la numeración: la emisión la espera
-SIN_INSISTIR = 300  # segundos sin volver a consultar un almacenamiento que no respondió
 METADATO = "sha256"
 
 
@@ -29,7 +27,7 @@ def _nombres(empresa):
 	] or [""]
 
 
-def cliente(empresa, typed=None, espera=ESPERA_S3):
+def cliente(empresa, typed=None):
 	import boto3
 	from botocore.config import Config
 
@@ -44,7 +42,7 @@ def cliente(empresa, typed=None, espera=ESPERA_S3):
 		region_name=typed.get("s3_region", em.s3_region) or None,
 		aws_access_key_id=typed.get("s3_id", em.s3_id),
 		aws_secret_access_key=secreto,
-		config=Config(connect_timeout=espera, read_timeout=espera, retries={"max_attempts": 1}),
+		config=Config(connect_timeout=ESPERA_S3, read_timeout=ESPERA_S3, retries={"max_attempts": 1}),
 	), (typed.get("s3_bucket", em.s3_bucket))
 
 
@@ -217,28 +215,6 @@ def _copiar_numero(s3, bucket, nit, nombre):
 		b"",
 		archivos.sha256(b""),
 	)
-
-
-def hay_numeros_desde(empresa, carpeta, numero):
-	"""Si la copia externa tiene ese número de la serie o uno mayor. Un fallo del archivo nunca detiene la emisión: si no se
-	puede leer, False, y no insiste en cinco minutos."""
-	pausa = f"dte_numeracion_sin_copia:{empresa}"
-	if frappe.db.get_value(EMISOR, empresa, "copia_externa") != reglas.S3 or frappe.cache.get_value(pausa):
-		return False
-	try:
-		s3, bucket = cliente(empresa, espera=ESPERA_NUMERO)
-		hallados = s3.list_objects_v2(Bucket=bucket, Prefix=carpeta, StartAfter=f"{carpeta}{numero:015d}")
-	except Exception as e:
-		frappe.cache.set_value(pausa, 1, expires_in_sec=SIN_INSISTIR)
-		codigo = codigo_error(e)
-		bucket = frappe.db.get_value(EMISOR, empresa, "s3_bucket")
-		texto = correlativo.msg_sin_comparar(empresa, f"{reglas.explicar_error(codigo, bucket)} ({codigo})")
-		if codigo == "Tiempo":  # pasa solo
-			frappe.log_error(f"[{correlativo.NUM_02}] {empresa}", texto)
-		else:
-			datos.avisar(datos.tecnicos(), f"[{correlativo.NUM_02}] {empresa}", texto, EMISOR, empresa)
-		return False
-	return any(reglas.leer_numero(o["Key"].removeprefix(carpeta)) for o in hallados.get("Contents", []))
 
 
 def numeros_copiados(s3, bucket, carpeta, despues_de):

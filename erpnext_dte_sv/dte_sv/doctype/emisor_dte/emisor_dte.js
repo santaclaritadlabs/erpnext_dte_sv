@@ -183,14 +183,24 @@ async function dte_series(frm) {
 		${con_establecimiento ? "<th>Establecimiento</th>" : ""}<th>Último número usado en el año</th></tr></thead><tbody></tbody></table>`);
 	series.forEach((s) => {
 		const $fila = $(`<tr><td>${e(s.ambiente)}</td>${con_establecimiento ? `<td>${e(s.codigo_mh)}</td>` : ""}
-			<td>${s.ultimo}${s.detenida ? " · Numeración detenida" : ""} </td></tr>`).appendTo($tabla.find("tbody"));
-		if (!s.se_corrige) return;
+			<td>${s.ultimo}${s.detenida ? ` · <a href="${frappe.utils.get_form_link("Correlativo DTE", s.nombre)}">Numeración detenida</a>` : ""} </td></tr>`)
+			.appendTo($tabla.find("tbody"));
 		const de = [s.ambiente, s.codigo_mh].filter(Boolean).join(", ");
-		$(`<button type="button" class="btn btn-default btn-xs" aria-label="${e(`Cambiar el último número usado de ${de}`)}">Cambiar</button>`)
-			.on("click", () => dte_punto_de_partida(frm, s, de))
-			.appendTo($fila.find("td").last());
+		const boton = (texto, para, accion) =>
+			$(`<button type="button" class="btn btn-default btn-xs mr-1" aria-label="${e(`${para} de ${de}`)}">${texto}</button>`)
+				.on("click", accion)
+				.appendTo($fila.find("td").last());
+		if (s.se_corrige) boton("Cambiar", "Cambiar el último número usado", () => dte_punto_de_partida(frm, s, de));
+		if (s.se_detiene) boton("Detener numeración", "Detener numeración", () => dte_detener_serie(frm, s, de));
 	});
 	frm.fields_dict.series_html.$wrapper.empty().append(series.length ? $tabla : "");
+}
+
+function dte_detener_serie(frm, { establecimiento, ambiente }, de) {
+	frappe.confirm(`No saldrá ningún DTE de ${frappe.utils.escape_html(de)} hasta reanudar la numeración. ¿Detenerla?`, async () => {
+		await frappe.xcall(`${NUMERACION}.detener`, { empresa: frm.doc.empresa, establecimiento, ambiente });
+		dte_series(frm);
+	});
 }
 
 function dte_punto_de_partida(frm, serie, de) {

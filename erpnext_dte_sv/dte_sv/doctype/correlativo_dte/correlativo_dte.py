@@ -24,7 +24,11 @@ class CorrelativoDTE(Document):
 		return reglas.nombre_de_la_serie(self.establecimiento or self.empresa, self.ejercicio, self.ambiente)
 
 	def onload(self):
-		self.set_onload("se_reanuda", bool(self.detenida) and datos.TECNICO in frappe.get_roles())
+		tecnico = datos.TECNICO in frappe.get_roles()
+		self.set_onload("se_reanuda", tecnico and bool(self.detenida))
+		numeracion = frappe.db.get_value("Emisor DTE", self.empresa, "numeracion")
+		vigente = not reglas.error_alcance(numeracion, self.establecimiento)
+		self.set_onload("se_detiene", tecnico and not self.detenida and vigente)
 
 	def validate(self):
 		numeracion = frappe.db.get_value("Emisor DTE", self.empresa, "numeracion")

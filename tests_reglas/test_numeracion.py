@@ -12,15 +12,15 @@ CODIGO = "0A1B2C3D-0000-4000-8000-000000000001"
 
 def test_mensajes_exactos():
 	assert c.msg_detenida("ACME-2027") == (
-		"DTE-NUM-01: La numeración ACME-2027 está detenida: ERPNext no tiene los últimos DTE que emitió, como pasa al "
-		"restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
+		"DTE-NUM-01: La numeración ACME-2027 está detenida: puede que ERPNext no tenga los últimos DTE que emitió, "
+		"como pasa al restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
 		"correlativo y pulsa «Reanudar numeración»."
 	)
-	assert c.msg_sin_comparar("ACME", "Falta un permiso.") == (
-		"DTE-NUM-02: No se pudo comparar la numeración de ACME con su copia externa. Falta un permiso. Los DTE siguen "
-		"saliendo, pero el conector no detecta si repite un número."
+	assert c.NUM_01 == "DTE-NUM-01"
+	assert c.SIN_NUBE == "La empresa no guarda sus DTE en la nube."
+	assert c.msg_nube_sin_respuesta("Falta un permiso.") == (
+		"No se pudo leer el último número de la nube. Falta un permiso."
 	)
-	assert (c.NUM_01, c.NUM_02) == ("DTE-NUM-01", "DTE-NUM-02")
 	assert c.SITUACION_DETENIDA == (
 		"En espera: la numeración está detenida. Saldrá solo cuando un técnico la reanude."
 	)
@@ -45,16 +45,10 @@ def test_el_dte_que_espera_la_numeracion_no_es_un_asunto_aparte():
 	assert pendientes.del_dte(dte, datetime.datetime(2027, 1, 1)) is None
 
 
-def test_ultimo_numero_al_reanudar():
-	error = "El último número usado debe estar entre 7 y 999 999 999 999 998."
-	assert c.error_al_reanudar(6, 7, 0) == error
-	assert c.error_al_reanudar(c.LIMITE, 7, 7) == error
-	assert c.error_al_reanudar(7, 7, 7) is None
-	assert c.error_al_reanudar(c.LIMITE - 1, 7, 0) is None
-	# Si la copia externa conoce un número mayor, vale ese y ningún otro.
-	de_la_copia = "El último número usado es el 9, según la copia externa."
-	assert [c.error_al_reanudar(n, 7, 9) for n in (8, 9, 10)] == [de_la_copia, None, de_la_copia]
-	assert [c.se_escribe_a_mano(7, n) for n in (6, 7, 8)] == [True, True, False]
+def test_el_numero_de_la_nube_es_un_minimo():
+	error = "El último número usado debe estar entre 120 y 999 999 999 999 998."
+	assert [c.error_al_reanudar(n, 120) for n in (119, 120, 122, 130)] == [error, None, None, None]
+	assert [c.error_al_reanudar(n, 120) for n in (c.LIMITE - 1, c.LIMITE)] == [None, error]
 
 
 def test_un_pendiente_que_ya_habia_salido():
