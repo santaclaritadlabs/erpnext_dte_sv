@@ -57,14 +57,15 @@ def series(empresa, numeracion):
 				continue
 			ultimo, en_uso, detenida = serie or (0, 0, 0)
 			previo = usado_con_la_otra_numeracion(Serie(nombre, empresa, establecimiento, ano, ambiente))
+			a_la_vista, se_corrige = reglas.serie_a_la_vista(ultimo, en_uso, previo)
 			filas.append(
 				{
 					"ambiente": ambiente,
 					"establecimiento": establecimiento,
 					"codigo_mh": codigo_mh,
-					"ultimo": max(ultimo, previo),
+					"ultimo": a_la_vista,
 					"detenida": detenida,
-					"se_corrige": bool(puede and not en_uso and not previo),
+					"se_corrige": bool(puede and se_corrige),
 				}
 			)
 	return filas

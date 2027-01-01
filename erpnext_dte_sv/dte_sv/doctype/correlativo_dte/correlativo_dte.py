@@ -29,6 +29,9 @@ class CorrelativoDTE(Document):
 	def validate(self):
 		numeracion = frappe.db.get_value("Emisor DTE", self.empresa, "numeracion")
 		datos.error(reglas.error_alcance(numeracion, self.establecimiento))
+		if self.establecimiento:
+			duena = frappe.db.get_value("Establecimiento DTE", self.establecimiento, "emisor")
+			datos.error(reglas.error_establecimiento_ajeno(self.establecimiento, duena, self.empresa))
 		datos.error(reglas.error_punto_de_partida(self.ultimo_numero or 0))
 		nombre = self._nombre()
 		datos.error(

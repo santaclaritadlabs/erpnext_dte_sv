@@ -61,7 +61,10 @@ def _primeros_y_ultimos(empresa, dia):
 		["ambiente", "establecimiento.codigo_mh", "numero_control"],
 	)
 	extremos = correlativo.extremos(
-		((d.ambiente, correlativo.establecimiento_de_la_serie(numeracion, d.codigo_mh)), d.numero_control)
+		(
+			(d.ambiente, correlativo.establecimiento_de_la_serie(numeracion, d.codigo_mh or "")),
+			d.numero_control,
+		)
 		for d in dtes
 	)
 	return [

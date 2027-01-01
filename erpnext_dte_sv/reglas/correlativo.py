@@ -69,6 +69,18 @@ def error_alcance(numeracion, establecimiento):
 	return None
 
 
+def error_establecimiento_ajeno(establecimiento, duena, empresa):
+	if duena == empresa:
+		return None
+	return f"El establecimiento {establecimiento} no es de {empresa}."
+
+
+def serie_a_la_vista(ultimo, en_uso, previo):
+	"""(el último número que muestra el Emisor DTE, si su punto de partida todavía se puede corregir). previo: el que dejó la
+	otra forma de numerar."""
+	return max(ultimo, previo), not en_uso and not previo
+
+
 def error_punto_de_partida(ultimo_numero):
 	if 0 <= ultimo_numero < LIMITE:
 		return None

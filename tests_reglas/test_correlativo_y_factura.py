@@ -161,6 +161,19 @@ def test_texto_primer_numero():
 	assert co.texto_primer_numero("M001", 0) == "Primer número de control en Producción, M001: 1"
 
 
+def test_establecimiento_de_otra_empresa():
+	assert co.error_establecimiento_ajeno("SC-M001", "SC", "SC") is None
+	assert (
+		co.error_establecimiento_ajeno("SC-M001", "SC", "Otra") == "El establecimiento SC-M001 no es de Otra."
+	)
+
+
+def test_serie_a_la_vista():
+	assert co.serie_a_la_vista(180, 0, 0) == (180, True)
+	assert co.serie_a_la_vista(180, 1, 0) == (180, False)
+	assert co.serie_a_la_vista(0, 0, 50) == (50, False)
+
+
 def test_extremos_por_el_consecutivo():
 	ccf, fe_1, fe_2 = (
 		co.numero_de_control(t, "M001", "P001", n) for t, n in (("03", 198), ("01", 199), ("01", 200))
