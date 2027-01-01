@@ -523,11 +523,12 @@ def empresa_retiene(empresa):
 
 def habilitados(doc, del_emisor=None):
 	"""Tipos de DTE del emisor que salen de ese documento: por su DocType, su condición y, en una compra, su
-	proveedor; en una devolución o una nota de débito, el DTE de su factura original. del_emisor: sus tipos, si ya se leyeron."""
+	proveedor; en una devolución o una nota de débito, el DTE de su factura original. Con «DTE recuperado», solo el tipo de ese DTE. del_emisor: sus tipos, si ya se leyeron."""
 	condicion_, original, del_proveedor = condicion(doc), tipo_del_original(doc), _tipos_del_proveedor(doc)
+	recuperado = doc.get("dte_recuperado") and frappe.db.get_value("DTE", doc.dte_recuperado, "tipo_dte")
 	return [
 		tipo
-		for tipo in del_emisor or tipos(doc.company)
+		for tipo in ([recuperado] if recuperado else del_emisor or tipos(doc.company))
 		if configuracion.sale_de(tipo, doc.doctype, condicion_, en_caja=en_caja(doc))
 		and factura.corresponde(tipo, condicion_, original, del_proveedor)
 	]

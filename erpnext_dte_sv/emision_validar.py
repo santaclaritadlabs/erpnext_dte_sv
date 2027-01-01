@@ -190,15 +190,16 @@ def _preparar(inv):
 	"""Revisa y arma el DTE del documento, y guarda la copia con que se firmará. Devuelve los avisos."""
 	avisos = _revisar_operacion(inv)
 	# La copia con que se firmará el DTE: después no se vuelve a leer la empresa, el cliente ni el artículo.
-	inv.flags.dte_documento_validado = _de_muestra(inv).decode()
+	inv.flags.dte_documento_validado = de_muestra(inv).decode()
 	return avisos
 
 
-def _de_muestra(inv):
+def de_muestra(inv, fecha=None):
+	"""El JSON del DTE que daría el documento. fecha: la del DTE, si no es la de hoy."""
 	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "codigo_ambiente")
 	return armar(
 		inv,
-		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, _fecha_del_dte(inv), "00:00:00"),
+		identificacion_de_muestra(inv.dte_tipo_dte, ambiente, fecha or _fecha_del_dte(inv), "00:00:00"),
 		inv.company,
 		inv.dte_establecimiento,
 		inv.dte_punto_venta,
@@ -207,7 +208,7 @@ def _de_muestra(inv):
 
 def lo_que_dira(inv):
 	"""El contenido de cada DTE que daría el documento guardado, sin su identificación."""
-	return [rd.sin_identificacion(_de_muestra(d)) for d in (inv, segundo(inv)) if d]
+	return [rd.sin_identificacion(de_muestra(d)) for d in (inv, segundo(inv)) if d]
 
 
 def _palabras(inv):
