@@ -426,6 +426,7 @@ METODOS_DE_UN_AGENTE = {
 	"invalidacion": {"de_la_factura", "datos_del_cuadro", "facturas_de_reemplazo"},
 	"correccion": {"datos_del_cuadro"},
 	"recibidos": {"empresas", "subir", "agregar_pdf", "subir_pdf", "enlazar", "de_la_compra"},
+	"recibidos_pdf": {"leer", "proponer", "pasar"},
 	"numeracion_botones": {"comparar", "primeros_numeros", "series"},
 	"personas": {
 		"propuestas",
