@@ -10,6 +10,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_retu
 from erpnext_dte_sv import (
 	archivos,
 	conservacion,
+	datos,
 	emision,
 	entrega,
 	invalidacion,
@@ -18,10 +19,12 @@ from erpnext_dte_sv import (
 	originales_nube,
 	pendientes,
 )
+from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DT
+from erpnext_dte_sv.reglas import archivo
 from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.tests.simulador_mh import mh
-from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, como, s3, usuario_con_roles
+from erpnext_dte_sv.tests.utils import EMPRESA, SOLICITUD, avisos, como, s3, usuario_con_roles
 from erpnext_dte_sv.tests.utils_recuperacion import CORRELATIVO, TrasRestaurar
 
 
@@ -169,3 +172,28 @@ class TestInvalidados(TrasRestaurar):
 				self.dte(devolucion, "estado", "documento_original", "recuperado"), ("Procesado", si.dte, 1)
 			)
 			self.assertEqual(originales_nube.recuperar(EMPRESA, "Pruebas", hoy, hoy), ([], [], []))
+
+	def test_la_bitacora_de_los_dias_perdidos_no_se_avisa(self):
+		"""La copia de esos días dice más que el sitio: no es una alteración."""
+		with s3() as cliente, mh(sin_esperas=True) as falso:
+			self.emitida()
+			hoy = ahora_sv()
+			nit = datos.nit(EMPRESA)
+			clave = archivo.ruta_bitacora(nit, hoy.date())
+			cliente.put_object(Bucket="dte-prueba", Key=clave, Body=b"antes", Metadata={"sha256": "0" * 64})
+			self.detener()
+			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy.date())
+			self.assertNotIn("copiada", frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa") or "")
+			horas = {
+				"hora_respaldo": str(hoy.replace(hour=0, minute=0, tzinfo=None)),
+				"hora_dano": str(hoy.replace(hour=0, minute=1, tzinfo=None)),
+			}
+			self.reanudar(falso, 1, perdido=json.dumps(horas))
+			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy.date())
+			self.assertEqual(conservacion.comparar_bitacora(EMPRESA, completa=True), [])
+			self.assertFalse(avisos("DTE-ARCH-02"))
+			self.assertEqual(cliente.get_object(Bucket="dte-prueba", Key=clave)["Body"].read(), b"antes")
+			linea = frappe.get_last_doc("Bitacora DTE", {"tipo": "Numeración reanudada"})
+			self.assertIn(
+				str(hoy.date()), str(json.loads(linea.detalle)["dias_con_otra_bitacora_en_la_nube"])
+			)

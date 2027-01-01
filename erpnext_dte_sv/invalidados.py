@@ -7,7 +7,7 @@ from frappe import _dict
 from erpnext_dte_sv import agentes, archivos, bitacora, datos
 from erpnext_dte_sv.invalidacion_base import es_correccion, leer_dte, leer_evento
 from erpnext_dte_sv.invalidacion_envio import cancelar_la_del_dte, pasar_al_reemplazo
-from erpnext_dte_sv.numeracion import CORRELATIVO
+from erpnext_dte_sv.numeracion import hubo_restauracion
 from erpnext_dte_sv.registro import (
 	DE_ORIGEN,
 	DT,
@@ -158,9 +158,7 @@ def se_marca(nombre):
 	return reglas.se_marca_invalidado(
 		sellado=d.estado == PROCESADO and d.clase in DE_ORIGEN,
 		es_tecnico=datos.TECNICO in frappe.get_roles() and not agentes.es_agente(),
-		restaurado=bool(
-			d.recuperado or frappe.db.exists(CORRELATIVO, {"empresa": d.empresa, "hora_dano": ["is", "set"]})
-		),
+		restaurado=bool(d.recuperado) or hubo_restauracion(d.empresa),
 	)
 
 

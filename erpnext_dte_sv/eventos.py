@@ -17,6 +17,7 @@ from erpnext_dte_sv import (
 	emision_validar,
 	lectura,
 	notas,
+	numeracion,
 	recuperacion,
 	reemplazo,
 	renta_cobro,
@@ -283,8 +284,10 @@ def _con_propina(doc, condicion, punto_de_venta):
 def _renta_del_proveedor(doc):
 	"""Si la compra calcula la renta y si el proveedor cobra completo."""
 	proveedor = datos.contraparte(doc)
+	calcula = renta_configuracion.calcula(doc.company)
 	return {
-		"calcula": renta_configuracion.calcula(doc.company),
+		"calcula": calcula,
+		"constancia_entregada": calcula and numeracion.pudo_perder_constancias(doc.company),
 		"asume": cint(proveedor and proveedor.dte_asume_renta),
 	}
 

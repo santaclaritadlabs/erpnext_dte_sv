@@ -292,6 +292,7 @@ flowchart LR
 <li><strong>Los DTE por recuperar de la nube:</strong> los que ERPNext no tiene y los que tiene sin terminar y la nube ya tiene sellados. De cada uno se ve el número de control, la fecha, el receptor, el total, si tiene el sello del MH y su documento en ERPNext, si lo hay.</li>
 <li><strong>Último número usado.</strong> Propone el mayor entre el de ERPNext, que cuenta los DTE de «Subir DTE», y el de la nube. El técnico puede escribir uno mayor, nunca uno menor. Ejemplo: con 100 en ERPNext y 120 en la nube acepta 120, 122 y 130, y rechaza 119.</li>
 <li><strong>Margen de seguridad.</strong> Los números que se saltan después del último, por si salió un DTE que nadie conoce. Propone 10 y se puede cambiar. Debajo se lee el número del siguiente DTE: con 120 y un margen de 10, el 131.</li>
+<li><strong>Última constancia de renta usada,</strong> solo si la empresa retiene renta. Propone la última del año que tiene ERPNext. El técnico puede escribir una posterior, nunca una anterior, y la siguiente constancia lleva el número que sigue. La numeración de las constancias es una sola para todas las empresas del sitio.</li>
 <li><strong>«Subir DTE»,</strong> para agregar los <a href="recuperacion-de-dte.html#subir-dte">JSON originales</a> antes de reanudar.</li>
 </ul>
 <p>Sin nube, o si no responde, el cuadro lo dice y el mínimo es el número de ERPNext. Si la nube falla después de abrir el cuadro, el servidor no reanuda y dice el motivo.</p>
@@ -299,7 +300,7 @@ flowchart LR
 <ol>
 <li><strong>Los DTE sin terminar de la serie</strong> quedan <a href="recuperacion-de-dte.html#por-comprobar">por comprobar</a>: no se envían hasta que el MH diga si ya los tiene.</li>
 <li><strong>La serie sigue</strong> después del último número usado más el margen.</li>
-<li><strong>Queda registrado</strong> en la bitácora («Numeración reanudada», con los números, el margen, las horas y los códigos) y en un comentario del correlativo con la lista de los DTE por recuperar.</li>
+<li><strong>Queda registrado</strong> en la bitácora («Numeración reanudada», con los números, el margen, las horas, los códigos y la última constancia) y en un comentario del correlativo con la lista de los DTE por recuperar.</li>
 <li><strong>Los DTE de la nube se recuperan</strong> en segundo plano, con una barra de avance. Al terminar, quien reanudó recibe un aviso con cuántos se recuperaron y cuáles no.</li>
 </ol>
 <table>

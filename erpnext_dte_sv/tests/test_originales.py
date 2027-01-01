@@ -156,7 +156,7 @@ class TestOriginales(TrasRestaurar):
 			falso.horas[ana.dte] = "01/01/2027 08:00:00"  # la respuesta no es idéntica a la primera
 			self.detener()
 			horas = {"hora_respaldo": "2020-01-05 01:00:00", "hora_dano": "2020-01-05 17:00:00"}
-			self.reanudar(falso, 2, margen=10, horas=json.dumps(horas))
+			self.reanudar(falso, 2, margen=10, perdido=json.dumps(horas))
 			serie = frappe.get_doc(CORRELATIVO, self.serie)
 			self.assertEqual((serie.ultimo_numero, serie.ultimo_encontrado, serie.margen), (12, 2, 10))
 			self.assertEqual(str(serie.hora_dano), horas["hora_dano"])

@@ -52,11 +52,13 @@ async function dte_reanudar_numeracion(frm, escrito = {}) {
 			{ fieldtype: "Int", fieldname: "margen", default: r.margen, label: __("Margen de seguridad"), onchange: siguiente },
 			{ fieldtype: "Section Break" },
 			{ fieldtype: "HTML", fieldname: "siguiente" },
+			{ fieldtype: "Data", fieldname: "constancia", hidden: r.constancia === null, default: r.constancia, label: __("Última constancia de renta usada"),
+				placeholder: `RENTA-${frm.doc.ejercicio}-00012` },
 		],
 		primary_action_label: __("Reanudar"),
-		async primary_action({ ultimo, margen, hora_respaldo, hora_dano }) {
+		async primary_action({ ultimo, margen, hora_respaldo, hora_dano, constancia }) {
 			await frappe.xcall(`${DTE_NUMERACION}.reanudar`, {
-				nombre, ultimo, margen: margen || 0, sin_nube: r.sin_nube ? 1 : 0, horas: { hora_respaldo, hora_dano },
+				nombre, ultimo, margen: margen || 0, sin_nube: r.sin_nube ? 1 : 0, perdido: { hora_respaldo, hora_dano, constancia },
 			}, "POST", { freeze: true });
 			cuadro.hide();
 			frm.reload_doc();

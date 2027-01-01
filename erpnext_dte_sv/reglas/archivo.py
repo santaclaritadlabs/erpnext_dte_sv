@@ -180,6 +180,12 @@ def explicar_error(codigo, bucket):
 	).format(bucket=bucket)
 
 
+def es_dia_perdido(dia, perdidos):
+	"""Si el sitio perdió la bitácora de ese día al restaurar un respaldo: su copia dice más y se conserva como prueba. perdidos: [[desde,
+	hasta]], en «aaaa-mm-dd»."""
+	return any(desde <= str(dia) <= hasta for desde, hasta in perdidos)
+
+
 def comparar_objeto(hash_registrado, hash_del_objeto):
 	"""Qué hacer con un objeto antes de subirlo: subir, ya copiado, o distinto (no se sobrescribe)."""
 	if hash_del_objeto is None:
