@@ -12,7 +12,7 @@
 <main>
 <p class="overline">Especificaciones · ESP-022</p>
 <h1>Recuperación de DTE perdidos</h1>
-<p class="nota"><strong>Versión 0.2, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
+<p class="nota"><strong>Versión 0.3, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
 
 <p class="lead">Al restaurar un respaldo, ERPNext pierde lo que se registró después. Si el MH ya selló el DTE de una venta perdida, emitir otro declararía la venta dos veces. Por eso la venta se registra otra vez en ERPNext y el conector la une al DTE original, sin emitir uno nuevo.</p>
 
@@ -56,6 +56,27 @@
 </tbody>
 </table>
 
+<h2 id="registrar">Registrar el documento perdido</h2>
+<p>Cada DTE recuperado que no tiene documento aparece en <a href="administracion-dte.html">«Por atender»</a>: «DTE 101 de Ana: falta su factura». Su botón abre el documento nuevo, sin guardar:</p>
+<table>
+<thead><tr><th>DTE</th><th>Botón</th><th>Qué abre</th></tr></thead>
+<tbody>
+<tr><td>Factura, crédito fiscal o factura de exportación</td><td>Registrar venta</td><td>Factura de venta</td></tr>
+<tr><td>Factura de sujeto excluido o comprobante de retención</td><td>Registrar compra</td><td>Factura de compra. Si una compra dio los dos, se pide una sola vez.</td></tr>
+<tr><td>Nota de remisión</td><td>Registrar entrega</td><td>Nota de entrega o, si los bienes iban en depósito, en consignación o en traslado, transferencia de material.</td></tr>
+<tr><td>Nota de crédito o Evento de Retorno</td><td>Registrar devolución</td><td>La devolución, con los productos de su factura.</td></tr>
+<tr><td>Nota de débito</td><td>Registrar nota de débito</td><td>La nota, con los productos de su factura.</td></tr>
+<tr><td>Comprobante de liquidación</td><td>Registrar liquidación</td><td>Liquidación a mandante</td></tr>
+<tr><td>Comprobante de donación</td><td>Registrar donación</td><td>Donación recibida</td></tr>
+</tbody>
+</table>
+<ul>
+<li>El documento trae la empresa, la fecha y la hora del DTE y su campo «DTE recuperado». También el cliente o el proveedor que tiene ese número de documento o, si el DTE no lo lleva, ese nombre. Si ninguno coincide, o coinciden varios, la persona lo elige.</li>
+<li>Una devolución o una nota aparece cuando su factura ya está registrada. Si el DTE de esa factura tampoco está en ERPNext, el asunto pide recuperarlo primero.</li>
+<li>Si el documento ya se guardó en borrador, el botón abre ese borrador. El asunto desaparece al validarlo.</li>
+<li>Lo registra quien tiene permiso de crear ese documento en ERPNext.</li>
+</ul>
+
 <h2 id="dte-recuperado">El campo «DTE recuperado»</h2>
 <p>Está en la sección «Facturación electrónica (MH)» de todos los documentos que dan un DTE: factura de venta, factura de punto de venta, factura de compra, nota de entrega, transferencia de material, liquidación a mandante y donación recibida. Solo se ve cuando tiene un valor, y nadie lo escribe a mano en el formulario.</p>
 <table>
@@ -84,13 +105,14 @@
 <tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; ya está unido a &lt;documento&gt;.</td><td>Otro documento validado ya lo lleva.</td></tr>
 <tr><td>DTE-NUM-03: El DTE &lt;número&gt; no se puede unir: está &lt;estado&gt; o es de otra empresa o ambiente.</td><td>No está Procesado, o no es de la empresa.</td></tr>
 <tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; es de tipo «&lt;tipo&gt;» y no puede salir de este documento.</td><td>Por ejemplo, el DTE de una factura en una devolución.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; ajusta otra factura que no está en ERPNext. Registra primero esa factura.</td><td>La devolución o la nota se intenta registrar antes que su factura.</td></tr>
 <tr><td>DTE-NUM-03: Este documento lleva además otro DTE, de tipo «&lt;tipo&gt;», y no hay uno recuperado que coincida. Recupera primero ese DTE.</td><td>Falta el segundo DTE de una compra a una persona no inscrita, o de su devolución.</td></tr>
 </tbody>
 </table>
 
 <h2 id="codigo">Dónde está el código</h2>
 <p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar.</p>
-<p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
+<p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>registrar</code> para el botón de «Por atender», <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
 </main>
 </body>
 </html>

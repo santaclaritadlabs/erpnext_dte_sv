@@ -199,11 +199,21 @@ def _recuperados(empresa, ambiente):
 	)
 	for d in dtes:
 		d.documento = rd.leer(d.documento_validado)
+	borradores = {
+		b.dte_recuperado: (doctype, b.name)
+		for doctype in conf.DOCTYPES_DE_ORIGEN
+		if dtes
+		for b in frappe.get_all(
+			doctype,
+			{"dte_recuperado": ["in", [d.name for d in dtes]], "docstatus": 0},
+			["name", "dte_recuperado"],
+		)
+	}
 	for d in rrc.por_registrar(dtes):
 		if d.tipo_dte not in conf.AJUSTES:
-			yield reglas.del_recuperado(d)
+			yield reglas.del_recuperado(d, borrador=borradores.get(d.name))
 			continue
 		ajustado = ro.relacionado(d.documento)
 		original = frappe.db.get_value(DT, ajustado, ["name", "documento"], as_dict=True)
 		if not original or original.documento:  # si solo le falta su factura, primero se registra esa
-			yield reglas.del_recuperado(d, falta_el_original=not original)
+			yield reglas.del_recuperado(d, borrador=borradores.get(d.name), falta_el_original=not original)

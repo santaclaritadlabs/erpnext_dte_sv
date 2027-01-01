@@ -199,15 +199,19 @@ def del_recibido(nombre, emisor):
 	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
 
 
-def del_recuperado(d, *, falta_el_original=False):
+def del_recuperado(d, *, borrador=None, falta_el_original=False):
 	"""Un DTE recuperado sin su documento: «DTE 101 de Ana: falta su factura». d: name, tipo_dte, numero_control y receptor.
+	borrador: (DocType, nombre) del que ya se guardó y falta validar.
 	falta_el_original: una nota o un retorno no se registra sin la factura que ajusta, y su DTE tampoco está en ERPNext."""
 	_, documento, accion = REGISTRO[d["tipo_dte"]]
 	cual = f"DTE {consecutivo(d['numero_control'])}" if d["numero_control"] else "Evento de Retorno"
 	quien = f"{cual} de {d['receptor']}" if d["receptor"] else cual
 	if falta_el_original:
 		return Asunto(None, f"{quien}: falta recuperar el DTE que ajusta", None, DTE, d["name"], "Abrir DTE")
-	return Asunto(None, f"{quien}: falta {documento}", None, DTE, d["name"], accion, registrar=True)
+	falta = f"{quien}: falta {documento}"
+	if borrador:
+		return Asunto(None, f"{falta}, que está en borrador", None, *borrador, _abrir(borrador[0]))
+	return Asunto(None, falta, None, DTE, d["name"], accion, registrar=True)
 
 
 def por_liquidar(empresa, mandante, nombre, mes):

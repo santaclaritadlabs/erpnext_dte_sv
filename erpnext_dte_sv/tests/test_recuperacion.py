@@ -129,7 +129,7 @@ class TestUnirAUnDTERecuperado(PruebaCreditoFiscal):
 				self.assertEqual(frappe.db.get_value(SI, si.name, "dte_valor_ajustado"), 0)
 
 	def asuntos(self):
-		return [(a.nombre, a.accion) for a in pendientes.asuntos(EMPRESA) if a.tipo == DT]
+		return [(a.nombre, a.accion) for a in pendientes.asuntos(EMPRESA) if "falta" in a.problema]
 
 	def test_registrar_venta_y_despues_su_devolucion(self):
 		si = self.sellada()
@@ -148,7 +148,10 @@ class TestUnirAUnDTERecuperado(PruebaCreditoFiscal):
 			(SI, si.customer, 1, de_la_venta),
 		)
 		self.assertEqual(nueva.posting_date, frappe.db.get_value(DT, de_la_venta, "fecha_emision"))
-		nueva = self.validar(self.copia_recuperada(si, de_la_venta, dias=5))
+		nueva = self.copia_recuperada(si, de_la_venta, dias=5).insert()
+		self.assertEqual(self.asuntos(), [(nueva.name, "Abrir factura")])
+		nueva.submit()
+		frappe.db.commit()
 
 		self.assertEqual(self.asuntos(), [(de_la_nota, "Registrar devolución")])
 		devolucion = recuperacion.registrar(de_la_nota)
