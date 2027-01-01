@@ -58,6 +58,7 @@ const NAV = [
     { titulo: "Maqueta de Administración DTE", href: "specs/maqueta-administracion-dte.html" },
     { titulo: "Uso con agentes de IA", href: "specs/agentes-de-ia.html" },
     { titulo: "Propina y turismo", href: "specs/propina-y-turismo.html" },
+    { titulo: "Respaldo de los DTE", href: "specs/respaldo-de-los-dte.html" },
   ]},
 ];
 
