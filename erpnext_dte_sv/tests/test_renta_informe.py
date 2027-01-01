@@ -5,13 +5,19 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.desk.query_report import run
 
 from erpnext_dte_sv import impresion
-from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta
+from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta, otro_dia
 
 INFORME = "Renta retenida a proveedores"
 PAGADA = {"is_paid": 1, "mode_of_payment": "Cash", "cash_bank_account": "Cash - _TC"}
 
 
 class TestInformeDeRenta(PruebaCompraConRenta):
+	def setUp(self):
+		super().setUp()
+		fin_de_ano = otro_dia("2027-12-31")
+		fin_de_ano.start()
+		self.addCleanup(fin_de_ano.stop)
+
 	def informe(self, mes, vista="Detalle"):
 		"""Las filas. La cuenta tiene que cuadrar siempre."""
 		r = run(INFORME, {"company": EMPRESA, "ano": 2027, "mes": str(mes), "vista": vista})
