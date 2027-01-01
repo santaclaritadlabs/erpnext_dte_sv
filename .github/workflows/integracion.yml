@@ -69,3 +69,13 @@ jobs:
         run: |
           bench --site test_site set-config allow_tests true
           bench --site test_site run-tests --app erpnext_dte_sv --shard ${{ matrix.parte }}
+      - name: Crear un sitio con la copia sin datos y compararlo con el original
+        if: matrix.parte == '1/2'
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site dte-copiar-configuracion --con-productos
+          respaldos="$PWD/sites/test_site/private/backups"
+          bench new-site --db-root-password root --admin-password admin copia_site
+          bench --site copia_site restore --force --db-root-password root --admin-password admin --with-public-files "$(ls "$respaldos"/*-logos.tar)" "$(ls "$respaldos"/*-configuracion.sql.gz)"
+          bench --site copia_site migrate
+          bench --site copia_site execute erpnext_dte_sv.tests.comparar_copia.comparar --kwargs "{'origen': 'test_site'}"
