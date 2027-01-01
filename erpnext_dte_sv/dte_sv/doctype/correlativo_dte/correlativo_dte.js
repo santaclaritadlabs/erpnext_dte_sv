@@ -32,7 +32,7 @@ async function dte_reanudar_numeracion(frm) {
 	const titulos = [__("Número de control"), __("Fecha"), __("Receptor"), __("Total"), __("Sello del MH"), __("En ERPNext")];
 	const cuadro = new frappe.ui.Dialog({
 		title: __("Reanudar numeración"),
-		size: "extra-large",
+		size: filas.length ? "extra-large" : "",
 		fields: [
 			{ fieldtype: "HTML", fieldname: "faltan", hidden: !filas.length },
 			{ fieldtype: "HTML", fieldname: "numeros" },
