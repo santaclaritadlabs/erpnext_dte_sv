@@ -2,6 +2,7 @@
 ERPNext. Reglas puras: el JSON llega ya leído, con los números como Decimal."""
 
 import datetime
+from decimal import Decimal
 
 from erpnext_dte_sv.reglas import fex, turismo
 from erpnext_dte_sv.reglas.carga_compra import monto
@@ -29,6 +30,7 @@ from erpnext_dte_sv.reglas.documento import r as redondear
 from erpnext_dte_sv.reglas.formatos import PERSONA_NATURAL
 
 CON_IVA_APARTE = (CREDITO_FISCAL, *NOTAS)
+SEIS = Decimal("0.000001")
 
 
 def receptor(json_):
@@ -58,7 +60,7 @@ def _precios(l):
 
 
 def _en_centavos(precios, por):
-	return all(abs(p * por - redondear(p * por)) <= OCHO * 2 for par in precios for p in par)
+	return all(redondear(p * por, SEIS) == redondear(p * por) for par in precios for p in par)
 
 
 def iva_incluido(lineas, *, con_iva):
@@ -177,7 +179,7 @@ def _pagos(json_, conocido):
 		if p["periodo"]:
 			plazo = int(p["periodo"])
 		if p["codigo"] and not (p["codigo"] == CUENTAS_POR_PAGAR and p["periodo"]):
-			modo = unico(conocido["modos_de_pago"].get(p["codigo"], ()))
+			modo = unico(conocido["modos_de_pago"].get(p["codigo"]) or [])
 			resultado.append({"mode_of_payment": modo, "amount": p["montoPago"]})
 	return plazo, resultado
 

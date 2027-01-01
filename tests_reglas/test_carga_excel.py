@@ -101,9 +101,14 @@ def test_lo_que_erpnext_no_conoce_queda_por_completar():
 	]
 
 
+def test_una_linea_sin_monto_no_lleva_plantilla():
+	assert "items.item_tax_template" not in reglas.compra({"cuerpoDocumento": [{}]}, RECIBIDO, CONOCIDO)[0]
+
+
 def test_una_nota_de_credito_va_en_negativo_y_con_su_compra():
 	json_ = JSON | {"resumen": JSON["resumen"] | {"descuGravada": 1, "descuExenta": 2, "descuNoSuj": 3}}
 	una, otra, _ = reglas.compra(json_, RECIBIDO | {"tipo_dte": "05"}, CONOCIDO)
+	assert una["supplier"] == "P"
 	assert (una["is_return"], una["return_against"], una["items.qty"], una["taxes.rate"]) == (
 		1,
 		"FC-1",
@@ -169,12 +174,14 @@ def test_hacia_donde_va_el_dinero():
 	"""Una venta se cobra y su devolución se paga; al revés en una compra. Lo que se aplica va en negativo en las devoluciones."""
 	factura = {"name": "N", "company": "E", "persona": "P", "cuenta": "C"}
 	for doctype, saldo, tipo, cuenta, signo in (
-		("Sales Invoice", 5, "Receive", "paid_from", ""),
+		("Sales Invoice", 0.5, "Receive", "paid_from", ""),
+		("Sales Invoice", 0, "Receive", "paid_from", ""),
 		("Sales Invoice", -5, "Pay", "paid_to", "-"),
 		("Purchase Invoice", -5, "Receive", "paid_from", "-"),
 	):
 		pago = reglas.pago(factura | {"doctype": doctype, "outstanding_amount": saldo})
 		assert (pago["payment_type"], pago[cuenta]) == (tipo, "C")
+		assert pago["paid_to" if cuenta == "paid_from" else "paid_from"] is FALTA
 		assert pago["references.allocated_amount"] == Igual("paid_amount", signo)
 		assert pago["party_type"] == ("Customer" if doctype == "Sales Invoice" else "Supplier")
 
@@ -235,6 +242,10 @@ def test_la_compra_de_la_que_solo_quedo_el_comprobante_de_retencion():
 		"taxes.rate": 13,
 		"taxes.description": "IVA",
 	}
+
+	linea["tipoDte"] = "99"
+	(fila,) = reglas.compra_propia(json_, PROPIO | {"tipo_dte": "07"}, CONOCIDO)
+	assert fila["dte_documento_proveedor"] == "Otro"
 
 
 def test_la_compra_con_su_comprobante_de_retencion():

@@ -197,7 +197,7 @@ def pago(factura):
 	"""La fila con que se cobra una venta o se paga una compra a crédito. factura: doctype, name, company, persona, cuenta (la de la
 	persona en la factura) y outstanding_amount, que en una devolución es negativo: ahí el dinero va al revés."""
 	de_venta = factura["doctype"] == VENTA
-	entra = de_venta == ((factura["outstanding_amount"] or 0) >= 0)
+	entra = de_venta == (factura["outstanding_amount"] >= 0)
 	return {
 		"payment_type": "Receive" if entra else "Pay",
 		"company": factura["company"],
@@ -245,7 +245,7 @@ SIEMPRE = {
 		"taxes.description",
 	),
 	PAGOS: tuple(
-		pago(dict.fromkeys(("doctype", "name", "company", "persona", "cuenta", "outstanding_amount")))
+		pago(dict.fromkeys(("doctype", "name", "company", "persona", "cuenta", "outstanding_amount"), 0))
 	),
 }
 
