@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "nombre",
+  "nombre_original",
   "archivo",
   "sha256",
   "copia",
@@ -22,6 +23,13 @@
    "fieldtype": "Data",
    "label": "Archivo",
    "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "nombre_original",
+   "fieldtype": "Data",
+   "label": "Nombre original",
+   "depends_on": "nombre_original",
    "read_only": 1
   },
   {
@@ -93,7 +101,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-01 10:00:00.000000",
+ "modified": "2027-01-01 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE Archivo",
