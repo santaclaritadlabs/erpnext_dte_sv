@@ -101,9 +101,14 @@ def test_lo_que_erpnext_no_conoce_queda_por_completar():
 	]
 
 
+def test_una_linea_sin_monto_no_lleva_plantilla():
+	assert "items.item_tax_template" not in reglas.compra({"cuerpoDocumento": [{}]}, RECIBIDO, CONOCIDO)[0]
+
+
 def test_una_nota_de_credito_va_en_negativo_y_con_su_compra():
 	json_ = JSON | {"resumen": JSON["resumen"] | {"descuGravada": 1, "descuExenta": 2, "descuNoSuj": 3}}
 	una, otra, _ = reglas.compra(json_, RECIBIDO | {"tipo_dte": "05"}, CONOCIDO)
+	assert una["supplier"] == "P"
 	assert (una["is_return"], una["return_against"], una["items.qty"], una["taxes.rate"]) == (
 		1,
 		"FC-1",

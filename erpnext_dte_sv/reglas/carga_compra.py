@@ -34,16 +34,14 @@ MONTOS = ("El crédito fiscal", "Lo gravado", "Lo exento y no sujeto")
 
 
 def monto(seccion, *campos):
-	return sum((Decimal(str(seccion.get(campo) or 0)) for campo in campos), CERO)
+	return sum(Decimal(str(seccion.get(campo) or 0)) for campo in campos)
 
 
 def montos_del_dte(tipo_dte, resumen):
 	"""Los Montos del DTE, o None en una factura: su IVA va dentro del precio y no da crédito fiscal."""
 	if tipo_dte == FACTURA:
 		return None
-	iva = sum(
-		(monto(t, "valor") for t in resumen.get("tributos") or [] if t.get("codigo") == TRIBUTO_IVA), CERO
-	)
+	iva = sum(monto(t, "valor") for t in resumen.get("tributos") or [] if t.get("codigo") == TRIBUTO_IVA)
 	return Montos(
 		iva,
 		monto(resumen, "totalGravada") - monto(resumen, "descuGravada"),
@@ -86,6 +84,6 @@ def comparar(recibido, resumen, compra):
 		esta = documento.r(percibido) in map(documento.r, compra["otros_impuestos"])
 		igualar(errores, "El IVA percibido", percibido if esta else CERO, percibido)
 	if montos := montos_del_dte(recibido["tipo_dte"], resumen):
-		for que, suyo, del_dte in zip(MONTOS, compra["montos"], montos, strict=True):
-			igualar(avisos, que, suyo, del_dte)
+		for n, que in enumerate(MONTOS):
+			igualar(avisos, que, compra["montos"][n], montos[n])
 	return errores, avisos
