@@ -10,6 +10,7 @@ from erpnext.stock.doctype.item.test_item import make_item
 from erpnext.stock.doctype.purchase_receipt.test_purchase_receipt import make_purchase_receipt
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.desk.doctype.bulk_update.bulk_update import submit_cancel_or_update_docs
+from frappe.desk.page.setup_wizard.setup_wizard import create_or_update_user
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import add_days
 from pypdf import PdfWriter
@@ -145,6 +146,17 @@ class TestAgente(ComoAgente, PruebaFactura):
 	def test_roles_que_no_van_juntos(self):
 		for rol in (*reglas.ROLES_INCOMPATIBLES, "Sales Master Manager", "Purchase Master Manager"):
 			self.assertError("DTE-AGENTE-04", agente, *DE_TRABAJO, rol)
+
+	def test_el_asistente_inicial_crea_una_persona_y_no_un_agente(self):
+		correo = "primer.usuario@example.com"
+		self.addCleanup(frappe.delete_doc, "User", correo, force=True, ignore_permissions=True)
+		with patch.dict(frappe.flags, in_setup_wizard=True):
+			create_or_update_user({"email": correo, "full_name": "Ana López"})
+		roles = frappe.get_roles(correo)
+		self.assertIn("System Manager", roles)
+		self.assertNotIn(reglas.ROL, roles)
+		with self.assertRaisesRegex(frappe.ValidationError, "DTE-AGENTE-04"):
+			frappe.get_doc("User", correo).add_roles(reglas.ROL)
 
 	def test_el_rol_queda_en_la_bitacora(self):
 		frappe.get_doc("User", AGENTE).remove_roles(reglas.ROL)
