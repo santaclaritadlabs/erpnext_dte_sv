@@ -11,12 +11,14 @@ from erpnext_dte_sv import (
 	contingencia,
 	datos,
 	emision,
+	numeracion,
 	numeracion_botones,
 	pendientes,
 	regularizacion,
 )
 from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas import correlativo as reglas
+from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura, credenciales, s3
 
@@ -26,7 +28,6 @@ CORRELATIVO = "Correlativo DTE"
 class TestNumeracionTrasRestaurar(PruebaFactura):
 	def setUp(self):
 		super().setUp()
-		frappe.cache.delete_value(f"dte_numeracion_sin_copia:{EMPRESA}")
 		frappe.db.delete("Comment", {"reference_doctype": CORRELATIVO})
 
 	def emitida(self, *, copiar=True):
@@ -62,6 +63,10 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 	def serie(self):
 		return f"{EMPRESA}-{emision.ahora_sv().year}-Pruebas"
 
+	def detener(self):
+		numeracion_botones.detener(EMPRESA, "", "Pruebas")
+		frappe.db.commit()  # como al terminar la petición
+
 	def dte(self, si, *campos):
 		return frappe.db.get_value(DT, si.dte, campos or ["estado", "motivo_espera", "numero_control"])
 
@@ -78,6 +83,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			firmado = archivos.leer(pendiente.dte, f"{pendiente.dte}.jws")
 			self.restaurar(1, [perdida], [pendiente])
 
+			self.detener()
 			nueva = self.validada()
 			emision.emitir(nueva.dte)
 			self.assertEqual(self.dte(nueva), ("Pendiente", reglas.NUM_01, None))
@@ -90,29 +96,28 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			cuantos = frappe.db.count("Notification Log", avisos)
 			self.assertTrue(cuantos)
 
-			# Detenida, ni otro intento ni una contingencia dan un número, aunque la copia externa ya no responda.
-			with patch.object(conservacion, "hay_numeros_desde", lambda *a: False):
-				emision.emitir(nueva.dte)
-				emision.emitir(pendiente.dte)
+			# Detenida, otro intento no da un número, y detenerla otra vez no repite el aviso.
+			emision.emitir(nueva.dte)
+			emision.emitir(pendiente.dte)
+			self.detener()
 			self.assertEqual(self.dte(pendiente)[0], "Pendiente")
 			self.assertEqual(frappe.db.count("Notification Log", avisos), cuantos)
 
 			r = numeracion_botones.comparar(self.serie)
-			self.assertEqual((r["ultimo"], r["a_mano"]), (3, False))
+			self.assertEqual((r["en_erpnext"], r["en_la_nube"], r["sin_nube"], r["minimo"]), (1, 3, None, 3))
 			self.assertEqual(
 				[(f["numero"], f["codigo"], f.get("documento"), f["sellado"]) for f in r["faltan"]],
 				[(2, pendiente.dte, pendiente.name, True), (3, perdida.dte, None, True)],
 			)
 			self.assertEqual(r["faltan"][1]["total"], perdida.grand_total)
 
-			for otro in (2, 5000):
-				self.assertError("es el 3, según la copia", numeracion_botones.reanudar, self.serie, otro)
-				frappe.db.rollback()
+			self.assertError("debe estar entre 3 y", numeracion_botones.reanudar, self.serie, 2)
+			frappe.db.rollback()
 			falso.cola.clear()
-			numeracion_botones.reanudar(self.serie, 3)
-			self.assertEqual(self.correlativo(), (3, 0))
+			numeracion_botones.reanudar(self.serie, 10)  # el 3 de la nube, más un margen
+			self.assertEqual(self.correlativo(), (10, 0))
 			self.assertIn(nueva.dte, [kw.get("nombre") for _, kw in falso.cola])
-			self.assertError("ya se reanudó", numeracion_botones.reanudar, self.serie, 9)
+			self.assertError("ya se reanudó", numeracion_botones.reanudar, self.serie, 11)
 			frappe.db.rollback()
 
 			# La que se había enviado conserva el documento que selló el MH; la nueva sigue la serie.
@@ -125,7 +130,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			)
 			self.assertEqual(copia, ["Copiado"])
 			emision.emitir(nueva.dte)
-			self.assertEqual((self.dte(nueva)[0], self.numero(nueva)), ("Procesado", 4))
+			self.assertEqual((self.dte(nueva)[0], self.numero(nueva)), ("Procesado", 11))
 			comentario = frappe.get_all(
 				"Comment",
 				{"reference_doctype": CORRELATIVO, "reference_name": self.serie, "comment_type": "Info"},
@@ -138,6 +143,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 	def test_un_respaldo_del_ano_anterior_no_tiene_la_serie(self):
 		with s3(), mh(sin_esperas=True):
 			self.restaurar(0, [self.emitida()])
+			self.detener()
 			nueva = self.validada()
 			emision.emitir(nueva.dte)
 			self.assertEqual((self.dte(nueva)[0], self.correlativo()), ("Pendiente", (0, 1)))
@@ -155,8 +161,13 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			emision.emitir(siguiente.dte)
 			self.assertEqual(self.dte(siguiente)[:2], ("Pendiente", reglas.NUM_01))
 			r = numeracion_botones.comparar(self.serie)
-			self.assertEqual(r, {"faltan": [], "ultimo": 2, "a_mano": True})
-			numeracion_botones.reanudar(self.serie, 3)
+			self.assertEqual(
+				r,
+				{"faltan": [], "en_erpnext": 2, "en_la_nube": 0, "sin_nube": reglas.SIN_NUBE, "minimo": 2},
+			)
+			self.assertError(reglas.SIN_NUBE, numeracion_botones.reanudar, self.serie, 3)
+			frappe.db.rollback()
+			numeracion_botones.reanudar(self.serie, 3, sin_nube=1)
 			emision.emitir(siguiente.dte)
 			self.assertEqual((self.dte(siguiente)[0], self.numero(siguiente)), ("Procesado", 4))
 
@@ -209,7 +220,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			contingencia.revisar()
 			self.assertEqual((self.dte(si)[0], self.correlativo()), ("Rechazado", (2, 1)))
 
-	def test_un_archivo_ajeno_en_la_carpeta_no_detiene(self):
+	def test_un_archivo_ajeno_en_la_carpeta_no_cuenta(self):
 		with s3() as cliente, mh(sin_esperas=True):
 			self.emitida()
 			carpeta = conservacion.carpeta_de_numeros(
@@ -219,8 +230,8 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			dos = self.emitida()
 			self.assertEqual((self.dte(dos)[0], self.numero(dos)), ("Procesado", 2))
 			self.restaurar(1, [dos])
-			emision.emitir(self.validada().dte)
-			self.assertEqual(numeracion_botones.comparar(self.serie)["ultimo"], 2)
+			self.detener()
+			self.assertEqual(numeracion_botones.comparar(self.serie)["en_la_nube"], 2)
 
 	def test_no_reanuda_si_falta_el_firmado_de_un_pendiente(self):
 		with s3() as cliente, mh(sin_esperas=True):
@@ -230,7 +241,7 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			for o in cliente.list_objects_v2(Bucket="dte-prueba")["Contents"]:
 				if o["Key"].endswith(f"{pendiente.dte}.jws"):
 					cliente.delete_object(Bucket="dte-prueba", Key=o["Key"])
-			emision.emitir(pendiente.dte)
+			self.detener()
 			self.assertError("no tiene el documento firmado", numeracion_botones.reanudar, self.serie, 2)
 			frappe.db.rollback()
 			self.assertEqual((self.dte(pendiente)[0], self.correlativo()), ("Pendiente", (1, 1)))
@@ -247,24 +258,62 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			}
 			frappe.get_doc({**serie, "ultimo_numero": 1}).insert()  # el punto de partida fijado a mano
 			frappe.db.commit()
-			emision.emitir(self.validada().dte)
+			self.detener()
 			self.assertEqual(self.correlativo(), (1, 1))
 			doc = frappe.get_doc(CORRELATIVO, self.serie)
 			doc.detenida = 0
 			self.assertError("ya asignó números", doc.save)
 			frappe.db.rollback()
 
-	def test_un_almacenamiento_que_falla_no_detiene_la_emision(self):
+	def test_emitir_no_consulta_la_nube(self):
 		with s3() as cliente, mh(sin_esperas=True):
-			with patch.object(cliente, "list_objects_v2", side_effect=RuntimeError("sin permiso")) as lista:
-				uno, dos = self.emitida(copiar=False), self.emitida(copiar=False)
-				self.assertEqual(lista.call_count, 1)  # no insiste en cinco minutos
-			self.assertEqual((self.numero(uno), self.numero(dos)), (1, 2))
-			self.assertTrue(
-				frappe.db.exists("Notification Log", {"subject": ["like", f"[{reglas.NUM_02}]%"]})
-			)
+			with patch.object(cliente, "list_objects_v2", side_effect=RuntimeError("sin red")) as lista:
+				self.assertEqual([self.numero(self.emitida(copiar=False)) for _ in range(2)], [1, 2])
+				self.assertEqual(lista.call_count, 0)
 
-	def test_solo_el_tecnico_reanuda(self):
+	def test_con_la_nube_caida_el_tecnico_escribe_el_numero(self):
+		with s3(), mh(sin_esperas=True):
+			self.emitida()
+			self.restaurar(1, [self.emitida()])
+			self.detener()
+			with patch.object(conservacion, "numeros_copiados", side_effect=RuntimeError("sin red")):
+				r = numeracion_botones.comparar(self.serie)
+				self.assertEqual((r["minimo"], r["faltan"]), (1, []))
+				self.assertIn("No se pudo leer el último número de la nube", r["sin_nube"])
+				# Si la nube falla después de abrir el cuadro, no se acepta un número menor que el que mostró.
+				self.assertError("No se pudo leer", numeracion_botones.reanudar, self.serie, 1)
+				frappe.db.rollback()
+				numeracion_botones.reanudar(self.serie, 5, sin_nube=1)
+			self.assertEqual(self.correlativo(), (5, 0))
+			self.detener()
+			# Si la nube ya responde, su número vuelve a ser el mínimo.
+			self.restaurar(1)
+			frappe.db.set_value(CORRELATIVO, self.serie, "reanudada_desde", 0)
+			self.assertError("debe estar entre 2 y", numeracion_botones.reanudar, self.serie, 1, sin_nube=1)
+			frappe.db.rollback()
+
+	def test_otro_tipo_de_dte_no_repite_el_numero_perdido(self):
+		with s3(), mh(sin_esperas=True):
+			self.emitida()
+			self.restaurar(1, [self.emitida()])
+			self.detener()
+			numeracion_botones.reanudar(self.serie, 2)
+			credito = frappe._dict(
+				empresa=EMPRESA, establecimiento=None, ambiente="Pruebas", fecha_emision=emision.ahora_sv()
+			)
+			self.assertEqual(numeracion.asignar(credito), 3)
+			frappe.db.rollback()
+
+	def test_detener_revisa_la_serie(self):
+		self.assertError("Elige el ambiente", numeracion_botones.detener, EMPRESA, "", "Otro")
+		self.assertError("deja vacío el establecimiento", numeracion_botones.detener, EMPRESA, "X", "Pruebas")
+		self.detener()
+		fila = next(f for f in numeracion_botones.series(EMPRESA, CENTRALIZADO) if f["ambiente"] == "Pruebas")
+		self.assertEqual((fila["nombre"], fila["detenida"], fila["se_detiene"]), (self.serie, 1, False))
+		real = next(f for f in numeracion_botones.series(EMPRESA, CENTRALIZADO) if f["ambiente"] != "Pruebas")
+		self.assertEqual((real["detenida"], real["se_detiene"]), (0, True))
+
+	def test_solo_el_tecnico_detiene_y_reanuda(self):
 		with mh(sin_esperas=True):
 			self.emitida(copiar=False)
 		frappe.db.set_value(CORRELATIVO, self.serie, "detenida", 1)
@@ -275,12 +324,17 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			).insert().add_roles("Administrador DTE")
 		doc = frappe.get_doc(CORRELATIVO, self.serie)
 		doc.run_method("onload")
-		self.assertTrue(doc.get_onload("se_reanuda"))
+		self.assertEqual((doc.get_onload("se_reanuda"), doc.get_onload("se_detiene")), (True, False))
 		frappe.set_user(usuario)
 		try:
 			for metodo, args in ((numeracion_botones.comparar, ()), (numeracion_botones.reanudar, (5,))):
 				self.assertRaises(frappe.PermissionError, metodo, self.serie, *args)
+			self.assertRaises(frappe.PermissionError, self.detener)
+			self.assertFalse(any(f["se_detiene"] for f in numeracion_botones.series(EMPRESA, CENTRALIZADO)))
 			doc.run_method("onload")
 			self.assertFalse(doc.get_onload("se_reanuda"))
+			doc.detenida = 0
+			doc.run_method("onload")
+			self.assertFalse(doc.get_onload("se_detiene"))
 		finally:
 			frappe.set_user("Administrator")

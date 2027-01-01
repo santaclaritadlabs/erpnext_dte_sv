@@ -116,22 +116,15 @@ def error_correccion(en_uso):
 
 # --- Numeración atrasada, como la que deja un respaldo restaurado ---
 
-NUM_01, NUM_02 = "DTE-NUM-01", "DTE-NUM-02"
+NUM_01 = "DTE-NUM-01"
 SITUACION_DETENIDA = "En espera: la numeración está detenida. Saldrá solo cuando un técnico la reanude."
 
 
 def msg_detenida(serie):
 	return (
-		f"DTE-NUM-01: La numeración {serie} está detenida: ERPNext no tiene los últimos DTE que emitió, como pasa al "
-		"restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
+		f"DTE-NUM-01: La numeración {serie} está detenida: puede que ERPNext no tenga los últimos DTE que emitió, "
+		"como pasa al restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el "
 		"correlativo y pulsa «Reanudar numeración»."
-	)
-
-
-def msg_sin_comparar(empresa, motivo):
-	return (
-		f"DTE-NUM-02: No se pudo comparar la numeración de {empresa} con su copia externa. {motivo} Los DTE siguen "
-		"saliendo, pero el conector no detecta si repite un número."
 	)
 
 
@@ -150,21 +143,18 @@ def sin_emitir(estado, numero_control):
 	return estado == PENDIENTE and not numero_control
 
 
-def se_escribe_a_mano(en_erpnext, en_la_copia):
-	"""El último número usado solo se escribe si la copia externa no conoce uno mayor que el de ERPNext."""
-	return en_la_copia <= en_erpnext
+SIN_NUBE = "La empresa no guarda sus DTE en la nube."
 
 
-def error_al_reanudar(ultimo, en_erpnext, en_la_copia):
-	if not se_escribe_a_mano(en_erpnext, en_la_copia):
-		return (
-			None
-			if ultimo == en_la_copia
-			else f"El último número usado es el {en_la_copia}, según la copia externa."
-		)
-	if en_erpnext <= ultimo < LIMITE:
+def msg_nube_sin_respuesta(motivo):
+	return f"No se pudo leer el último número de la nube. {motivo}"
+
+
+def error_al_reanudar(ultimo, minimo):
+	"""minimo: el mayor entre el de ERPNext y el de la nube. La nube puede estar atrasada, por eso se acepta uno más alto."""
+	if minimo <= ultimo < LIMITE:
 		return None
-	return f"El último número usado debe estar entre {en_erpnext} y 999 999 999 999 998."
+	return f"El último número usado debe estar entre {minimo} y 999 999 999 999 998."
 
 
 def msg_sin_firmado(numero, codigo, documento):
