@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from erpnext_dte_sv import cargos, compras, lectura, panel, recibidos
+from erpnext_dte_sv import cargos, compras, datos, lectura, panel, recibidos
 from erpnext_dte_sv.carga import json_del_dte
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, PROCESADO
 from erpnext_dte_sv.reglas import carga as rcarga
@@ -114,11 +114,13 @@ def _compras(empresa, *, notas=False):
 	filas = []
 	for d in _sin_compra(empresa, notas=notas):
 		json_, proveedor = json_del_dte(d), recibidos.persona_con("Supplier", d.emisor_nit)
+		original, mueve = _compra_que_ajusta(empresa, json_) if notas else (None, 1)
 		conocido = {
 			**fijos,
 			"proveedor": proveedor,
 			"articulos": _articulos_de(proveedor),
-			"original": _compra_que_ajusta(empresa, json_) if notas else None,
+			"original": original,
+			"mueve_existencias": mueve,
 			"retencion": None if notas else retenciones.pop(d.codigo, None),
 		}
 		filas += reglas.compra(json_, d, conocido)
@@ -173,8 +175,10 @@ def _compra_que_ajusta(empresa, json_):
 	"""La compra del DTE que nombra la nota de crédito."""
 	codigos = [r.get("numeroDocumento") for r in json_.get("documentoRelacionado") or []]
 	return frappe.db.get_value(
-		COMPRA, {"company": empresa, "docstatus": 1, "bill_no": ["in", codigos or [""]]}
-	)
+		COMPRA,
+		{"company": empresa, "docstatus": 1, "bill_no": ["in", codigos or [""]]},
+		["name", "update_stock"],
+	) or (None, 1)
 
 
 def _proveedores(empresa):
@@ -246,10 +250,14 @@ def _de_quien(doctype, json_, *, ajusta):
 	nombrar."""
 	campo, clave, tipo = QUIEN[doctype]
 	original = ajusta and frappe.db.get_value(
-		doctype, {"dte": ventas.original(json_), "docstatus": 1}, ["name", campo], as_dict=True
+		doctype,
+		{"dte": ventas.original(json_), "docstatus": 1},
+		["name", campo, "update_stock"],
+		as_dict=True,
 	)
 	return {
 		"original": original.name if original else None,
+		"mueve_existencias": original.update_stock if original else 1,
 		clave: original[campo] if original else _persona(tipo, ventas.receptor(json_)),
 	}
 
@@ -323,10 +331,13 @@ def _ventas(empresa, tipos=VENTAS):
 		if tipo in DE_COMPRA:
 			continue
 		perfil = frappe.db.get_value("Punto de Venta DTE", d.punto_de_venta, "pos_profile")
+		quien = _de_quien(rcarga.VENTA, json_, ajusta=ajusta)
+		cliente = quien["cliente"] and frappe.get_cached_doc(rcarga.CLIENTE, quien["cliente"])
 		suyo = {
 			"tipo_del_original": tipo,
 			"pos_profile": perfil,
-			**_de_quien(rcarga.VENTA, json_, ajusta=ajusta),
+			"direccion": cliente and datos.direccion_principal(cliente),
+			**quien,
 		}
 		filas += ventas.venta(json_, d, comun | suyo)
 	return filas

@@ -44,6 +44,7 @@ DE_LA_EMPRESA = {
 		"conversion_rate": 1,
 		"disable_rounded_total": 1,
 		"credit_to": "Creditors - _TC",
+		"taxes.account_head": "_Test Account VAT - _TC",
 		"taxes.cost_center": CENTRO,
 		"items.expense_account": "_Test Account Cost for Goods Sold - _TC",
 		"items.cost_center": CENTRO,
@@ -157,14 +158,14 @@ class TestVentas(ConCargas, PruebaCreditoFiscal):
 
 	def test_la_nota_de_credito_la_de_debito_y_el_retorno(self):
 		self.habilitar("05", "06", "18")
-		credito = self.sellada(self.borrador())
+		antes = {"set_posting_time": 1, "posting_time": "08:00:00"}  # la devolución no cae en el mismo segundo
+		credito = self.sellada(self.borrador().update(antes))
 		debito = notas.nota_de_debito(credito.name)
 		debito.items[0].update({"qty": 1, "rate": 5})
 		for doc in (debito, make_sales_return(credito.name)):
 			doc.due_date = None if doc.is_return else doc.due_date
 			self.ida_y_vuelta(reglas.NOTAS_DE_VENTA, self.sellada(doc))
-		de_contado = self.borrador()
-		de_contado.dte_tipo_dte = "01"
+		de_contado = self.borrador().update(antes | {"dte_tipo_dte": "01"})
 		de_contado = self.sellada(de_contado)
 		self.ida_y_vuelta(reglas.NOTAS_DE_VENTA, self.sellada(make_sales_return(de_contado.name)))
 

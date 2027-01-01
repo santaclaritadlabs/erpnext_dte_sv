@@ -89,7 +89,7 @@ def _impuestos(resumen, cuenta_de_iva):
 def compra(json_, recibido, conocido):
 	"""Las filas de la compra o de la devolución de un DTE de proveedor. recibido: su Documento Recibido. conocido: lo que ya está en ERPNext: empresa,
 	proveedor, articulos {código del proveedor: artículo}, cuenta_de_iva, plantilla_sin_iva, y original, la compra que ajusta una nota de
-	crédito; cada uno, None si no está; y retencion, el código del comprobante de retención recuperado de esa compra, o None."""
+	crédito; cada uno, None si no está; mueve_existencias, si esa compra las movió (1 sin ella); y retencion, el código del comprobante de retención recuperado de esa compra, o None."""
 	tipo, resumen = recibido["tipo_dte"], json_.get("resumen") or {}
 	es_nota = tipo == NOTA_CREDITO
 	documento = next((nombre for nombre, t in cre.TIPOS.items() if t == tipo), cre.OTRO)
@@ -102,7 +102,7 @@ def compra(json_, recibido, conocido):
 		"bill_no": recibido["codigo"],
 		"bill_date": recibido["fecha_emision"],
 		"dte_documento_proveedor": documento,
-		"update_stock": 1,
+		"update_stock": conocido["mueve_existencias"],  # una devolución, solo si su compra las movió
 	}
 	if conocido["retencion"]:
 		cabecera["dte_recuperado"] = conocido["retencion"]
@@ -136,7 +136,7 @@ def compra_propia(json_, dte, conocido):
 		"posting_date": dte["fecha_emision"],
 		"posting_time": json_["identificacion"]["horEmi"],
 		"dte_recuperado": dte["name"],
-		"update_stock": 1,
+		"update_stock": conocido["mueve_existencias"],  # una devolución, solo si su compra las movió
 	}
 	if tipo == RETENCION:
 		return _compra_del_comprobante(json_["cuerpoDocumento"][0], cabecera, conocido)

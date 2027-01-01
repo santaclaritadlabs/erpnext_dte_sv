@@ -194,7 +194,7 @@ def _aduana(json_):
 
 def venta(json_, dte, conocido):
 	"""Las filas de la factura, la nota o la devolución de un DTE. dte: name, tipo_dte y fecha_emision de su registro. conocido: lo que ya
-	está en ERPNext: empresa, cliente, original (la factura que ajusta), tipo_del_original, pos_profile, cuenta_de_iva,
+	está en ERPNext: empresa, cliente, direccion, original (la factura que ajusta), mueve_existencias (si la movió, 1 sin ella), tipo_del_original, pos_profile, cuenta_de_iva,
 	cuenta_de_turismo, cuenta_de_propinas, cuenta_de_cargos, cuenta_de_seguro, cuenta_de_flete, plantilla_exenta y
 	plantilla_no_sujeta, cada uno None si no está; unidades {artículo: [(unidad, código del MH)]} y modos_de_pago {código del MH: [modo]}."""
 	es = dte["tipo_dte"]
@@ -205,6 +205,7 @@ def venta(json_, dte, conocido):
 	remitida = any(d["tipoDocumento"] == REMISION for d in json_.get("documentoRelacionado") or [])
 	cabecera = {
 		"customer": conocido["cliente"] or FALTA,
+		"customer_address": conocido["direccion"],
 		"company": conocido["empresa"],
 		"set_posting_time": 1,
 		"posting_date": dte["fecha_emision"],
@@ -212,7 +213,7 @@ def venta(json_, dte, conocido):
 		"due_date": dte["fecha_emision"] + datetime.timedelta(days=plazo),
 		"dte_recuperado": dte["name"],
 		# Una nota de débito cobra más, y lo que salió con una nota de remisión ya bajó las existencias.
-		"update_stock": int(es != NOTA_DEBITO and not remitida),
+		"update_stock": int(es != NOTA_DEBITO and not remitida and conocido["mueve_existencias"]),
 		"ignore_pricing_rule": 1,
 		"is_pos": int(bool(pagos)),
 		"pos_profile": (conocido["pos_profile"] or FALTA) if pagos else None,
