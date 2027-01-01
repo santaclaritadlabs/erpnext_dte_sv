@@ -220,7 +220,7 @@ def _datos(leido):
 		"emisor_nit": leido.emisor,
 		"emisor_nombre": leido.emisor_nombre,
 		"contraparte_tipo": tipo,
-		"contraparte": _persona_con(tipo, leido.emisor),
+		"contraparte": datos.persona_con(tipo, leido.emisor),
 		"total": leido.total,
 		"valor_liquidado": leido.liquidado[0],
 		"iva_liquidado": leido.liquidado[1],
@@ -240,16 +240,6 @@ def _cambiar(nombre, **valores):
 		d = frappe.get_doc(DT, nombre)
 		d.update(valores)
 		d.save(ignore_permissions=True)
-
-
-def _persona_con(tipo, nit):
-	"""El proveedor o el cliente con ese NIT, si es uno solo."""
-	con_ese_nit = frappe.db.sql(
-		f"select name from `tab{tipo}` where replace(replace(tax_id, '-', ''), ' ', '') = %s and disabled = 0 limit 2",
-		nit,
-		pluck=True,
-	)
-	return con_ese_nit[0] if len(con_ese_nit) == 1 else None
 
 
 def _que_lo_nombran(leido, empresa):

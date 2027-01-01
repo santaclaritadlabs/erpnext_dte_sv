@@ -7,11 +7,14 @@ from frappe.utils import get_datetime, now_datetime
 from erpnext_dte_sv import asuetos, contingencia, datos, liquidacion, relacionados, respaldo_correo
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.invalidacion_base import EN_CURSO
-from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, PENDIENTE, RECHAZADO
+from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, PENDIENTE, PROCESADO, RECHAZADO
 from erpnext_dte_sv.reglas import configuracion as conf
 from erpnext_dte_sv.reglas import contingencia as rc
+from erpnext_dte_sv.reglas import documento as rd
+from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.reglas import pendientes as reglas
 from erpnext_dte_sv.reglas import recibidos as rrec
+from erpnext_dte_sv.reglas import recuperacion as rrc
 from erpnext_dte_sv.reglas import relacionados as rr
 
 
@@ -38,6 +41,7 @@ def asuntos(empresa):
 		*_entregas(empresa),
 		*_liquidaciones(empresa, ahora.date()),
 		*_recibidos_sin_sello(empresa, ambiente),
+		*_recuperados(empresa, ambiente),
 	]
 	return reglas.ordenar([a for a in juntos if a], ahora)
 
@@ -177,3 +181,29 @@ def _recibidos_sin_sello(empresa, ambiente):
 	filtros = {"empresa": empresa, "ambiente": ambiente, "clase": rrec.DTE, "estado": rrec.SIN_SELLO}
 	for r in frappe.get_all(rrec.DOCTYPE, filtros, ["name", "emisor_nombre"], order_by="fecha_emision, name"):
 		yield reglas.del_recibido(r.name, r.emisor_nombre)
+
+
+def _recuperados(empresa, ambiente):
+	dtes = frappe.get_all(
+		DT,
+		filters={
+			"empresa": empresa,
+			"ambiente": ambiente,
+			"clase": ["in", DE_ORIGEN],
+			"estado": PROCESADO,
+			"recuperado": 1,
+			"documento": ["is", "not set"],
+		},
+		fields=["name", "tipo_dte", "numero_control", "receptor", "fecha_emision", "documento_validado"],
+		order_by="fecha_emision, hora_emision, name",
+	)
+	for d in dtes:
+		d.documento = rd.leer(d.documento_validado)
+	for d in rrc.por_registrar(dtes):
+		if d.tipo_dte not in conf.AJUSTES:
+			yield reglas.del_recuperado(d)
+			continue
+		ajustado = ro.relacionado(d.documento)
+		original = frappe.db.get_value(DT, ajustado, ["name", "documento"], as_dict=True)
+		if not original or original.documento:  # si solo le falta su factura, primero se registra esa
+			yield reglas.del_recuperado(d, falta_el_original=not original)

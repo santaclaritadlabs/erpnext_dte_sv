@@ -8,11 +8,13 @@ from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazo
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.archivo import FALLOS_PARA_AVISAR
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
-from erpnext_dte_sv.reglas.correlativo import NUM_01, NUM_05
+from erpnext_dte_sv.reglas.correlativo import NUM_01, NUM_05, consecutivo
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
+from erpnext_dte_sv.reglas.recuperacion import REGISTRO
 
 EMISOR = "Emisor DTE"
+DTE = "DTE"
 CORRELATIVO = "Correlativo DTE"
 # Los que resuelve quien administra la conexión, no quien registró la venta.
 DEL_EMISOR = (
@@ -33,7 +35,7 @@ DEL_EMISOR = (
 
 class Asunto(NamedTuple):
 	"""vence: fecha y hora, o None. tipo y nombre: el registro que abre el botón. valores: los del registro nuevo que crea, si
-	no abre uno que ya existe."""
+	no abre uno que ya existe. registrar: si crea el documento del DTE recuperado «nombre»."""
 
 	vence: datetime.datetime | None
 	problema: str
@@ -42,6 +44,7 @@ class Asunto(NamedTuple):
 	nombre: str | None
 	accion: str
 	valores: dict | None = None
+	registrar: bool = False
 
 
 def ordenar(asuntos, ahora):
@@ -194,6 +197,17 @@ def de_la_entrega(nombre, cliente, ultimo):
 def del_recibido(nombre, emisor):
 	"""Un DTE de un proveedor que llegó sin el sello: no es deducible hasta que lo tenga."""
 	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
+
+
+def del_recuperado(d, *, falta_el_original=False):
+	"""Un DTE recuperado sin su documento: «DTE 101 de Ana: falta su factura». d: name, tipo_dte, numero_control y receptor.
+	falta_el_original: una nota o un retorno no se registra sin la factura que ajusta, y su DTE tampoco está en ERPNext."""
+	_, documento, accion = REGISTRO[d["tipo_dte"]]
+	cual = f"DTE {consecutivo(d['numero_control'])}" if d["numero_control"] else "Evento de Retorno"
+	quien = f"{cual} de {d['receptor']}" if d["receptor"] else cual
+	if falta_el_original:
+		return Asunto(None, f"{quien}: falta recuperar el DTE que ajusta", None, DTE, d["name"], "Abrir DTE")
+	return Asunto(None, f"{quien}: falta {documento}", None, DTE, d["name"], accion, registrar=True)
 
 
 def por_liquidar(empresa, mandante, nombre, mes):
