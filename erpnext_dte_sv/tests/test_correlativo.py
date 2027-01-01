@@ -12,6 +12,7 @@ from erpnext_dte_sv.reglas.correlativo import LIMITE, nombre_de_la_serie
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
+	EMPRESA_2,
 	PruebaDTE,
 	PruebaFactura,
 	administrador_dte,
@@ -173,11 +174,12 @@ class TestSeriesPorAmbiente(PruebaDTE):
 					"codigo_generacion": codigo,
 					"empresa": EMPRESA,
 					"ambiente": ambiente,
+					"establecimiento": campos.get("establecimiento"),
 					"fecha_emision": self.hoy,
 					"numero_control": f"DTE-01-M001P001-{n:015d}",
 				}
 			).db_insert()
-		frappe.get_doc(
+		c = frappe.get_doc(
 			{
 				"doctype": "Correlativo DTE",
 				"empresa": EMPRESA,
@@ -186,7 +188,9 @@ class TestSeriesPorAmbiente(PruebaDTE):
 				"en_uso": bool(numeros),
 				**campos,
 			}
-		).insert()
+		)
+		c.flags.ignore_validate = True  # pudo crearse con otra forma de numerar
+		c.insert()
 		series_por_ambiente.execute()
 		series_por_ambiente.execute()  # migrar dos veces no cambia nada
 		return dict(
@@ -205,6 +209,24 @@ class TestSeriesPorAmbiente(PruebaDTE):
 		self.assertEqual(self.anterior(180, []), {prod: 180})
 		# Un respaldo la dejó detenida sin ningún DTE: es del ambiente en que el emisor emite.
 		self.assertEqual(self.anterior(0, [], en_uso=1, detenida=1), {pruebas: 0})
+
+	def test_al_actualizar_una_serie_pudo_numerar_de_otra_forma(self):
+		est = establecimiento(codigo="M001").name
+		mezclada = [("Pruebas", 5), ("Producción", 6)]
+		self.assertEqual(
+			self.anterior(6, mezclada, establecimiento=est),  # hoy el emisor tiene una sola serie
+			{self.serie(est): 6, self.serie(est, "Pruebas"): 5},
+		)
+		frappe.db.set_value("Emisor DTE", EMPRESA, "numeracion", POR_ESTABLECIMIENTO)
+		self.assertEqual(self.anterior(6, mezclada), {self.serie(): 6, self.serie(ambiente="Pruebas"): 5})
+
+	def test_el_punto_de_partida_no_acepta_el_establecimiento_de_otra_empresa(self):
+		emisor(EMPRESA_2)
+		ajeno = establecimiento(EMPRESA_2, codigo="M001").name
+		self.numerar(POR_ESTABLECIMIENTO)
+		with self.assertRaises(frappe.ValidationError) as cm:
+			fijar_punto_de_partida(EMPRESA, ajeno, "Producción", 500)
+		self.assertEqual(mensaje(cm), f"El establecimiento {ajeno} no es de {EMPRESA}.")
 
 
 class TestEmisionPorAmbiente(PruebaFactura):

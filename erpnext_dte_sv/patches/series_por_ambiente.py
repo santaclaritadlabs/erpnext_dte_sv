@@ -30,7 +30,7 @@ def execute():
 			)
 		elif de_pruebas and not frappe.db.exists(CORRELATIVO, nombre_de_pruebas):
 			serie = {c: s[c] for c in ("empresa", "establecimiento", "ejercicio")}
-			frappe.get_doc(
+			nueva = frappe.get_doc(
 				{
 					"doctype": CORRELATIVO,
 					**serie,
@@ -38,7 +38,10 @@ def execute():
 					"ultimo_numero": de_pruebas,
 					"en_uso": 1,
 				}
-			).insert(ignore_permissions=True)
+			)
+			# La serie de otro año pudo numerar de otra forma que la que el emisor tiene hoy.
+			nueva.flags.ignore_validate = True
+			nueva.insert(ignore_permissions=True)
 
 
 def _mayores(s):
