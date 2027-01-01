@@ -59,6 +59,14 @@ class TestUnirAUnDTERecuperado(PruebaCreditoFiscal):
 		self.assertIn("DTE-FECHA-01", self.error_al_validar(nueva))
 		self.assertError("DTE-NUM-03: Solo se suelta", recuperacion.soltar, si)
 
+	def test_el_cliente_creado_de_nuevo_sin_direccion(self):
+		si = self.sellada()
+		(codigo,) = self.perder(si)
+		frappe.db.delete("Dynamic Link", {"parenttype": "Address", "link_name": si.customer})
+		frappe.db.set_value("Customer", si.customer, "customer_primary_address", None)
+		nueva = self.validar(self.copia_recuperada(si, codigo, customer_address=None))
+		self.assertEqual((nueva.dte, nueva.customer_address), (codigo, None))
+
 	def test_lo_que_no_coincide(self):
 		si = self.sellada()
 		self.numero = si.dte_numero_control
