@@ -152,13 +152,13 @@ class TestValidacionesDeConfiguracion(PruebaDTE):
 
 		hoy = frappe.utils.getdate()
 		_, est, pdv = configurado(EMPRESA_2)
-		self.assertEqual([siguiente_numero(EMPRESA_2, None, hoy) for _ in range(2)], [1, 2])
+		self.assertEqual([siguiente_numero(EMPRESA_2, None, "Producción", hoy) for _ in range(2)], [1, 2])
 		nuevo = f"{EMPRESA_2} S.A. de C.V."
 		frappe.rename_doc("Company", EMPRESA_2, nuevo)
 		try:
 			self.assertTrue(datos.emisor_activo(nuevo))
 			self.assertEqual(frappe.db.get_value("Establecimiento DTE", est.name, "emisor"), nuevo)
-			self.assertEqual(siguiente_numero(nuevo, None, hoy), 3)
+			self.assertEqual(siguiente_numero(nuevo, None, "Producción", hoy), 3)
 			si = factura(nuevo, currency="USD", conversion_rate=1)
 			si.insert()
 			self.assertEqual((si.dte_establecimiento, si.dte_punto_venta), (est.name, pdv.name))

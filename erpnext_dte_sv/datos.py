@@ -180,9 +180,12 @@ def avisar(usuarios, asunto, texto, doctype="Emisor DTE", nombre=None):
 		frappe.log_error(asunto[:140], texto, doctype, nombre)
 
 
-def hay_numeros_en_el_ano(empresa, ano):
-	return bool(
-		frappe.db.exists("Correlativo DTE", {"empresa": empresa, "ejercicio": ano, "ultimo_numero": [">", 0]})
+def hay_numeros_de_produccion(empresa, ano):
+	"""Emitidos o escritos como punto de partida. Una serie en uso cuenta aunque esté en 0: un respaldo la dejó atrás."""
+	serie = {"empresa": empresa, "ejercicio": ano, "ambiente": configuracion.PRODUCCION}
+	return any(
+		frappe.db.exists("Correlativo DTE", serie | usada)
+		for usada in ({"ultimo_numero": [">", 0]}, {"en_uso": 1})
 	)
 
 

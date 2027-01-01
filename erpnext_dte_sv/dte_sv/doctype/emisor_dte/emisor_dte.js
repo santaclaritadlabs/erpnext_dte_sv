@@ -1,4 +1,5 @@
 const CONEXION = "erpnext_dte_sv.conexion";
+const NUMERACION = "erpnext_dte_sv.numeracion_botones";
 const SUFIJO = { "Pruebas": "", "Producción": "_produccion" };
 const ESTADO = { "Pruebas": "estado_pruebas", "Producción": "estado_produccion" };
 
@@ -99,6 +100,8 @@ frappe.ui.form.on("Emisor DTE", {
 		if (frm.is_new()) return;
 
 		botones_de_credenciales(frm);
+		frm.set_df_property("numeracion", "read_only", onload.numeracion_fija ? 1 : 0);
+		dte_series(frm);
 		const hay_credenciales = frm.doc.certificado_cargado || frm.doc.certificado_cargado_produccion ||
 			frm.doc.contrasena_api || frm.doc.contrasena_api_produccion;
 		if (!frm.is_new() && hay_credenciales && frappe.user.has_role("System Manager")) {
@@ -139,7 +142,7 @@ frappe.ui.form.on("Emisor DTE", {
 					`<th>Número</th><th>Hash SHA-256 de la última línea del día</th></tr>${filas.join("")}</table>`);
 			});
 	},
-	validate(frm) {
+	async validate(frm) {
 		// Los dos cambios con más consecuencias se confirman. El servidor exige la misma confirmación
 		// (DTE-EMISOR-01 y 02), también por la API.
 		const antes = frm.is_new() ? { ambiente: "Pruebas", activo: 1 } : frm.__antes;
@@ -150,6 +153,11 @@ frappe.ui.form.on("Emisor DTE", {
 			mensaje = `Si desactivas la facturación electrónica de ${frm.doc.empresa}, sus ventas de caja dejarán de generar DTE. Hazlo solo si la empresa ya no está obligada a emitir.`;
 		}
 		if (!mensaje) return;
+		if (frm.doc.ambiente === "Producción" && antes.ambiente !== "Producción") {
+			const primeros = await frappe.xcall(`${NUMERACION}.primeros_numeros`, {
+				empresa: frm.doc.empresa, numeracion: frm.doc.numeracion });
+			mensaje += `<br><br>${primeros.map(frappe.utils.escape_html).join("<br>")}`;
+		}
 		return new Promise((resolve) => {
 			frappe.confirm(
 				mensaje,
@@ -165,6 +173,45 @@ frappe.ui.form.on("Emisor DTE", {
 		});
 	},
 });
+
+// Sección «Correlativo»: el último número usado de cada serie del año y su punto de partida, mientras no se use.
+async function dte_series(frm) {
+	const series = await frappe.xcall(`${NUMERACION}.series`, { empresa: frm.doc.empresa, numeracion: frm.doc.numeracion });
+	const e = frappe.utils.escape_html;
+	const con_establecimiento = series.some((s) => s.establecimiento);
+	const $tabla = $(`<table class="table table-bordered"><thead><tr><th>Ambiente</th>
+		${con_establecimiento ? "<th>Establecimiento</th>" : ""}<th>Último número usado en el año</th></tr></thead><tbody></tbody></table>`);
+	series.forEach((s) => {
+		const $fila = $(`<tr><td>${e(s.ambiente)}</td>${con_establecimiento ? `<td>${e(s.codigo_mh)}</td>` : ""}
+			<td>${s.ultimo}${s.detenida ? " · Numeración detenida" : ""} </td></tr>`).appendTo($tabla.find("tbody"));
+		if (!s.se_corrige) return;
+		const de = [s.ambiente, s.codigo_mh].filter(Boolean).join(", ");
+		$(`<button type="button" class="btn btn-default btn-xs" aria-label="${e(`Cambiar el último número usado de ${de}`)}">Cambiar</button>`)
+			.on("click", () => dte_punto_de_partida(frm, s, de))
+			.appendTo($fila.find("td").last());
+	});
+	frm.fields_dict.series_html.$wrapper.empty().append(series.length ? $tabla : "");
+}
+
+function dte_punto_de_partida(frm, serie, de) {
+	if (frm.is_dirty()) {
+		frappe.show_alert({ message: "Guarda primero los otros cambios.", indicator: "orange" });
+		return;
+	}
+	const d = new frappe.ui.Dialog({
+		title: `Último número usado · ${de}`,
+		fields: [{ fieldname: "ultimo", fieldtype: "Int", default: serie.ultimo,
+			label: "Número de control más alto que emitió este año el sistema anterior, entre todos los tipos de DTE" }],
+		primary_action_label: "Guardar",
+		async primary_action({ ultimo }) {
+			await frappe.xcall(`${NUMERACION}.fijar_punto_de_partida`, { empresa: frm.doc.empresa,
+				establecimiento: serie.establecimiento, ambiente: serie.ambiente, ultimo: ultimo || 0 });
+			d.hide();
+			frm.reload_doc();
+		},
+	});
+	d.show();
+}
 
 const CAMPOS_QUE_CAMBIAN = {
 	cambiar_api: {

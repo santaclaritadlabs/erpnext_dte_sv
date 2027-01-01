@@ -49,6 +49,7 @@
   "cuenta_propinas",
   "seccion_correlativo",
   "numeracion",
+  "series_html",
   "seccion_proteccion",
   "proteccion",
   "acepto_riesgo",
@@ -440,6 +441,11 @@
    "options": "Uno para toda la empresa\nUno por establecimiento",
    "reqd": 1,
    "permlevel": 1
+  },
+  {
+   "fieldname": "series_html",
+   "fieldtype": "HTML",
+   "label": "Último número usado"
   },
   {
    "fieldname": "seccion_proteccion",
@@ -1105,7 +1111,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2026-12-28 12:00:00.000000",
+ "modified": "2026-12-31 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

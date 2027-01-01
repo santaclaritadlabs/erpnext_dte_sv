@@ -19,52 +19,57 @@ def asignar(dte):
 	copia externa ya tiene ese número o uno mayor, la deja detenida y lanza DTE-NUM-01. Hace commit entonces, después de que
 	se deshace la transacción."""
 	fecha = getdate(dte.fecha_emision)
-	nombre, establecimiento, ejercicio = serie(dte.empresa, dte.establecimiento, fecha)
+	s = serie(dte.empresa, dte.establecimiento, dte.ambiente, fecha)
 	# Primero el número: bloquea la serie, y todo lo que otro trabajo haya copiado ya es menor.
-	numero = siguiente_numero(dte.empresa, dte.establecimiento, fecha)
-	if frappe.db.get_value(CORRELATIVO, nombre, "detenida", for_update=True):
-		datos.fallar(reglas.msg_detenida(nombre), reglas.NUM_01)
+	numero = siguiente_numero(dte.empresa, dte.establecimiento, dte.ambiente, fecha)
+	if frappe.db.get_value(CORRELATIVO, s.nombre, "detenida", for_update=True):
+		datos.fallar(reglas.msg_detenida(s.nombre), reglas.NUM_01)
 	carpeta = conservacion.carpeta_de_numeros(
-		datos.nit(dte.empresa), dte.ambiente, ejercicio, establecimiento
+		datos.nit(s.empresa), s.ambiente, s.ejercicio, s.establecimiento
 	)
 	if conservacion.hay_numeros_desde(dte.empresa, carpeta, numero):
 
 		def detener_aparte():
-			_detener(nombre, dte.empresa, establecimiento, ejercicio)
+			_detener(s)
 			frappe.db.commit()
 
 		frappe.db.after_rollback.add(detener_aparte)
-		datos.fallar(reglas.msg_detenida(nombre), reglas.NUM_01)
+		datos.fallar(reglas.msg_detenida(s.nombre), reglas.NUM_01)
 	return numero
 
 
 def detener_por_repetido(codigo):
 	"""El MH rechazó un DTE porque otro ya usó su número: la única señal si la empresa no tiene copia externa."""
 	dte = frappe.db.get_value(
-		DT, codigo, ["empresa", "establecimiento", "fecha_emision", "numero_control"], as_dict=True
+		DT,
+		codigo,
+		["empresa", "establecimiento", "ambiente", "fecha_emision", "numero_control"],
+		as_dict=True,
 	)
-	nombre, establecimiento, ejercicio = serie(dte.empresa, dte.establecimiento, getdate(dte.fecha_emision))
-	desde = frappe.db.get_value(CORRELATIVO, nombre, "reanudada_desde") or 0
+	s = serie(dte.empresa, dte.establecimiento, dte.ambiente, getdate(dte.fecha_emision))
+	desde = frappe.db.get_value(CORRELATIVO, s.nombre, "reanudada_desde") or 0
 	if reglas.toca_detener(reglas.consecutivo(dte.numero_control), desde):
-		_detener(nombre, dte.empresa, establecimiento, ejercicio)
+		_detener(s)
 
 
-def _detener(nombre, empresa, establecimiento, ejercicio):
+def _detener(s):
 	"""Marca la serie y avisa una sola vez. Un respaldo del año anterior no tiene la serie de este: la crea en cero."""
 	frappe.db.sql(
 		"""insert ignore into `tabCorrelativo DTE`
-			(name, empresa, establecimiento, ejercicio, ultimo_numero, en_uso, creation, modified, owner, modified_by)
-		values (%s, %s, %s, %s, 0, 1, now(6), now(6), 'Administrator', 'Administrator')""",
-		(nombre, empresa, establecimiento or None, ejercicio),
+			(name, empresa, establecimiento, ejercicio, ambiente, ultimo_numero, en_uso, creation, modified, owner, modified_by)
+		values (%s, %s, %s, %s, %s, 0, 1, now(6), now(6), 'Administrator', 'Administrator')""",
+		(s.nombre, s.empresa, s.establecimiento or None, s.ejercicio, s.ambiente),
 	)
-	if frappe.db.get_value(CORRELATIVO, nombre, "detenida", for_update=True):
+	if frappe.db.get_value(CORRELATIVO, s.nombre, "detenida", for_update=True):
 		return
-	frappe.db.set_value(CORRELATIVO, nombre, {"detenida": 1, "en_uso": 1})  # en uso: ya no se corrige a mano
-	bitacora.anotar(NUMERACION_DETENIDA, empresa, None, "Error", {"correlativo": nombre}, CONECTOR)
+	frappe.db.set_value(
+		CORRELATIVO, s.nombre, {"detenida": 1, "en_uso": 1}
+	)  # en uso: ya no se corrige a mano
+	bitacora.anotar(NUMERACION_DETENIDA, s.empresa, None, "Error", {"correlativo": s.nombre}, CONECTOR)
 	datos.avisar(
 		datos.administradores_y_tecnicos(),
-		f"[{reglas.NUM_01}] Numeración detenida: {nombre}",
-		reglas.msg_detenida(nombre),
+		f"[{reglas.NUM_01}] Numeración detenida: {s.nombre}",
+		reglas.msg_detenida(s.nombre),
 		CORRELATIVO,
-		nombre,
+		s.nombre,
 	)
