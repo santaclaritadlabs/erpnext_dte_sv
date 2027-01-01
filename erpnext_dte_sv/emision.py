@@ -55,7 +55,14 @@ from erpnext_dte_sv.reglas.configuracion import (
 	SIN_NUMERO_DE_CONTROL,
 	en_corto,
 )
-from erpnext_dte_sv.reglas.correlativo import NUM_01, SITUACION_DETENIDA, numero_de_control
+from erpnext_dte_sv.reglas.correlativo import (
+	MH_LO_TIENE_Y_ESTA_DETENIDA,
+	NUM_01,
+	NUM_04,
+	SITUACION_DETENIDA,
+	SITUACION_SIN_ORIGINAL,
+	numero_de_control,
+)
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 from erpnext_dte_sv.transmision import consultar, transmitir
 
@@ -64,7 +71,7 @@ from erpnext_dte_sv.transmision import consultar, transmitir
 
 def antes_de_cancelar(inv):
 	for dte in _los_dte(inv):
-		datos.error(factura.error_al_cancelar(dte.estado, en_corto(inv.doctype)))
+		datos.error(factura.error_al_cancelar(dte.estado, en_corto(inv.doctype), dte.motivo_espera))
 
 
 def _los_dte(inv):
@@ -171,10 +178,11 @@ def emitir(nombre):
 			"fecha_emision",
 			"documento_tipo",
 			"documento",
+			"motivo_espera",
 		],
 		as_dict=True,
 	)
-	if not dte or dte.estado != PENDIENTE:
+	if not dte or dte.estado != PENDIENTE or dte.motivo_espera == NUM_04:
 		return
 	usuario = dte.validado_por or CONECTOR
 	# 1 y 2. Sitio autorizado y token: pedirlo puede confirmar la transacción, por eso va antes de tocar el DTE.
@@ -489,6 +497,8 @@ def emitir_ahora(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "documento_tipo"], as_dict=True)
 	if dte.estado != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
+	if dte.motivo_espera == NUM_04:
+		frappe.throw(SITUACION_SIN_ORIGINAL)
 	if dte.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 		frappe.throw(
 			f"Este DTE salió de la tolerancia de fecha: cancela la {en_corto(dte.documento_tipo)} y emítela de nuevo con la fecha "
@@ -529,7 +539,10 @@ def consultar_en_el_mh(nombre):
 		)
 		return {"estado": dte.estado, "texto": f"El MH no tiene este DTE o no respondió. {sigue}"}
 	transmision.aplicar_consulta(nombre, salida, http, cuerpo, frappe.session.user)
-	return {"estado": frappe.db.get_value(DT, nombre, "estado")}
+	estado = frappe.db.get_value(DT, nombre, "estado")
+	if salida == resp.PROCESADO and estado == dte.estado:
+		return {"estado": estado, "texto": MH_LO_TIENE_Y_ESTA_DETENIDA}
+	return {"estado": estado}
 
 
 # --- Revisión periódica ---
@@ -561,7 +574,7 @@ def revisar_pendientes():
 			"documento",
 		],
 	):
-		if d.motivo_espera == factura.FUERA_DE_TOLERANCIA:
+		if d.motivo_espera in (factura.FUERA_DE_TOLERANCIA, NUM_04):
 			continue
 		emision = datetime.datetime.combine(dia_de_validacion(d), hora(d.hora_emision))
 		if not _a_tiempo(d, emision, ahora):

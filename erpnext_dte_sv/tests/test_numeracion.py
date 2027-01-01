@@ -1,5 +1,6 @@
 """Un respaldo restaurado no hace repetir números (ESP-005, «Numeración atrasada»)."""
 
+import datetime
 from unittest.mock import patch
 
 import frappe
@@ -11,6 +12,7 @@ from erpnext_dte_sv import (
 	contingencia,
 	datos,
 	emision,
+	entrega,
 	numeracion,
 	numeracion_botones,
 	pendientes,
@@ -291,6 +293,60 @@ class TestNumeracionTrasRestaurar(PruebaFactura):
 			frappe.db.set_value(CORRELATIVO, self.serie, "reanudada_desde", 0)
 			self.assertError("debe estar entre 2 y", numeracion_botones.reanudar, self.serie, 1, sin_nube=1)
 			frappe.db.rollback()
+
+	def sin_original(self, si):
+		"""El MH lo selló con otro archivo: no toma ese sello, no se vuelve a enviar, no se cancela y queda en «Por atender»."""
+		self.assertEqual(self.dte(si, "estado", "motivo_espera", "sello"), ("Pendiente", reglas.NUM_04, None))
+		asuntos = [a for a in pendientes.asuntos(EMPRESA) if a.nombre == si.name]
+		self.assertEqual(
+			[a.problema for a in asuntos],
+			["DTE detenido: El MH ya lo selló con otro archivo. Falta el JSON original."],
+		)
+		self.assertError(reglas.SITUACION_SIN_ORIGINAL, emision.emitir_ahora, si.dte)
+		self.assertError("DTE-NUM-04", frappe.get_doc("Sales Invoice", si.name).cancel)
+		self.assertFalse(entrega.del_documento("Sales Invoice", si.name)[0].se_cancela)
+		frappe.db.rollback()
+
+	def test_no_guarda_el_sello_de_otro_archivo(self):
+		"""Carla: su DTE salió con el 2 después del respaldo, que lo recuerda sin número."""
+		with mh(sin_esperas=True) as falso:
+			self.emitida(copiar=False)
+			carla = self.emitida(copiar=False)
+			self.restaurar(1, [], [carla])
+			self.detener()
+			numeracion_botones.reanudar(self.serie, 30, sin_nube=1)
+			emision.emitir(carla.dte)
+			self.assertEqual(self.numero(carla), 31)
+			self.sin_original(carla)
+			enviados = len(falso.recibidos)
+			emision.emitir(carla.dte)
+			emision.revisar_pendientes()
+			self.assertEqual(len(falso.recibidos), enviados)
+
+	def test_un_sello_anterior_a_la_firma_es_de_otro_archivo(self):
+		"""La respuesta del envío se pierde y la consulta trae el sello que el MH dio a otro archivo horas antes."""
+		with mh(sin_esperas=True) as falso:
+			propio, ajeno = self.validada(), self.validada()
+			for si in (propio, ajeno):
+				falso.perder.add(("recepcion", si.dte))
+				emision.emitir(si.dte)
+			antes = emision.ahora_sv() - datetime.timedelta(hours=3)
+			falso.horas[ajeno.dte] = antes.strftime("%d/%m/%Y %H:%M:%S")
+			contingencia.reintentar(propio.dte)
+			contingencia.reintentar(ajeno.dte)
+			self.assertEqual(self.dte(propio)[0], "Procesado")
+			self.sin_original(ajeno)
+
+	def test_con_la_serie_detenida_una_consulta_no_sella(self):
+		with mh(sin_esperas=True) as falso:
+			si = self.validada()
+			falso.perder.add(("recepcion", si.dte))
+			emision.emitir(si.dte)
+			self.detener()
+			contingencia.reintentar(si.dte)
+			self.assertEqual(self.dte(si, "estado", "sello"), ("Transmitiendo", None))
+			r = emision.consultar_en_el_mh(si.dte)
+			self.assertEqual(r, {"estado": "Transmitiendo", "texto": reglas.MH_LO_TIENE_Y_ESTA_DETENIDA})
 
 	def test_otro_tipo_de_dte_no_repite_el_numero_perdido(self):
 		with s3(), mh(sin_esperas=True):

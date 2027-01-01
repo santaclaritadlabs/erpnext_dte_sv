@@ -4,10 +4,46 @@ import datetime
 
 import pytest
 
-from erpnext_dte_sv.reglas import archivo, pendientes, respuesta
+from erpnext_dte_sv.reglas import acciones, archivo, factura, pendientes, respuesta
 from erpnext_dte_sv.reglas import correlativo as c
 
 CODIGO = "0A1B2C3D-0000-4000-8000-000000000001"
+
+
+def test_el_sello_de_otro_archivo():
+	assert c.NUM_04 == "DTE-NUM-04"
+	assert c.SITUACION_SIN_ORIGINAL == (
+		"DTE-NUM-04: El MH ya lo selló con otro archivo. Falta el JSON original."
+	)
+	assert c.MH_LO_TIENE_Y_ESTA_DETENIDA == (
+		"El MH ya lo selló. El sello se revisa al reanudar la numeración."
+	)
+	assert c.msg_sin_original(CODIGO, "SINV-1") == (
+		f"DTE-NUM-04: El MH ya tiene sellado el DTE {CODIGO} de SINV-1, pero con un archivo distinto del que guarda ERPNext, como "
+		"pasa al restaurar un respaldo. No se envía otra vez ni se guarda ese sello. Busca el JSON original en el correo que recibió "
+		"el cliente o en el correo de respaldo de la empresa. No factures esa venta otra vez."
+	)
+	assert factura.error_al_cancelar("Pendiente", motivo_espera=c.NUM_04) == (
+		"DTE-NUM-04: El MH ya tiene sellado el DTE de esta factura, pero falta su JSON original. No se cancela hasta tenerlo."
+	)
+	assert factura.error_al_cancelar("Pendiente", motivo_espera=c.NUM_01) is None
+	assert acciones.del_dte("Pendiente", c.NUM_04, es_administrador=True) == []
+
+	firmado, tolerancia = datetime.datetime(2027, 1, 1, 15), respuesta.DESFASE_RELOJ
+	assert respuesta.sello_de_otro_archivo(firmado - tolerancia, firmado) is False
+	assert respuesta.sello_de_otro_archivo(firmado - tolerancia - datetime.timedelta(seconds=1), firmado)
+	assert not respuesta.sello_de_otro_archivo(None, firmado)
+	assert not respuesta.sello_de_otro_archivo(firmado, None)
+
+	repetido = {
+		"codigoMsg": "004",
+		"descripcionMsg": "[identificacion.codigoGeneracion] YA EXISTE UN REGISTRO",
+	}
+	assert respuesta.codigo_repetido(repetido)
+	assert not respuesta.codigo_repetido({**repetido, "codigoMsg": "020"})
+	assert not respuesta.codigo_repetido(
+		{**repetido, "descripcionMsg": "[identificacion.numeroControl] YA EXISTE"}
+	)
 
 
 def test_mensajes_exactos():
