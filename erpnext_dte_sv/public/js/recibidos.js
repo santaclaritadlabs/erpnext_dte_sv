@@ -211,7 +211,8 @@ erpnext_dte_sv.recibidos = (() => {
 		const fila = (izquierda, derecha) => $(`<div class="row py-2 border-bottom mx-0"><div class="col-md-5 px-0" style="overflow-wrap: anywhere">${izquierda}</div>
 			<div class="col-md-7 px-0 pl-md-3">${derecha}</div></div>`).appendTo($lista);
 		[...pdfs].sort((a, b) => !!a.codigo - !!b.codigo).forEach((l) => {
-			const direccion = URL.createObjectURL(l.archivo);
+			// Siempre como PDF: con otra extensión, el navegador lo abriría como una página de este sitio.
+			const direccion = URL.createObjectURL(new Blob([l.archivo], { type: "application/pdf" }));
 			direcciones.push(direccion);
 			const $fila = fila(
 				`<a href="${direccion}" target="_blank" rel="noopener" style="text-decoration: underline">${e(l.archivo.name)}</a>

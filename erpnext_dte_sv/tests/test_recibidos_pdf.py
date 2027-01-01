@@ -4,8 +4,9 @@ from unittest.mock import patch
 
 import frappe
 
-from erpnext_dte_sv import archivos, bitacora, recibidos, recibidos_pdf
+from erpnext_dte_sv import archivos, bitacora, lectura_pdf, recibidos, recibidos_pdf
 from erpnext_dte_sv.reglas import recibidos as reglas
+from erpnext_dte_sv.reglas import union_pdf
 from erpnext_dte_sv.tests.utils import EMPRESA, como
 from erpnext_dte_sv.tests.utils_caja import usuario
 from erpnext_dte_sv.tests.utils_recibidos import (
@@ -82,6 +83,13 @@ class TestUnirPdf(CasoDeRecibidos):
 		):
 			self.assertEqual(self.leer(archivo, contenido)["error"][:10], codigo)
 
+	def test_un_pdf_enorme_no_ocupa_al_servidor(self):
+		self.assertEqual(lectura_pdf.leer(pdf(renglones=[OTRO])).codigos, (OTRO,))
+		with patch.object(union_pdf, "MAX_CONTENIDO", 50):
+			self.assertEqual(lectura_pdf.leer(pdf(renglones=[OTRO])).codigos, ())
+		with patch.object(union_pdf, "MAX_SEGUNDOS", -1):
+			self.assertEqual(lectura_pdf.leer(pdf(renglones=[OTRO])).codigos, ())
+
 	def test_propone_un_dte_que_ya_estaba_guardado(self):
 		d = self.guardado(dte())
 		self.agregar(d, PDF)
@@ -107,7 +115,7 @@ class TestUnirPdf(CasoDeRecibidos):
 		r = self.agregar(d, ajeno)
 		self.assertEqual((r["situacion"], r["texto"]), ("otro_dte", texto))
 		r = recibidos.recibir(EMPRESA, f"{CODIGO}.pdf", ajeno)
-		self.assertEqual((r["situacion"], r["documento"]), ("otro_dte", d.name))
+		self.assertEqual((r["situacion"], r["documento"]), ("falta_compra", None))
 		self.assertEqual(frappe.db.get_value(DT, d.name, "descargables"), "JSON")
 		nuevo = con_firma(segundo())
 		propio = pdf_del_dte(CODIGO, NUMERO)

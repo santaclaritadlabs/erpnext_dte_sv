@@ -37,6 +37,8 @@ def test_es_de_otro():
 	assert not u.es_de_otro(u.DelPdf((A,), (NA,)), A, None)
 	assert not u.es_de_otro(u.DelPdf((), (NA,)), A, NA)
 	assert u.es_de_otro(u.DelPdf((B,), ()), A, NA) is True
+	assert u.es_de_otro(u.DelPdf((B, A), ()), A, NA)
+	assert u.es_de_otro(u.DelPdf((B,), (NA,)), A, NA)
 	assert u.es_de_otro(u.DelPdf((), (NB,)), A, NA) is True
 	# La nota cita el código de la factura, pero su número de control es otro.
 	assert u.es_de_otro(u.DelPdf((B, A), (NB,)), A, NA)

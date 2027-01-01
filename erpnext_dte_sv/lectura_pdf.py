@@ -1,6 +1,7 @@
 """Leer el PDF que entregó un proveedor: si se abre y qué DTE dice ser."""
 
 import io
+import time
 
 from frappe.utils.pdf import pdf_contains_js
 from pypdf import PdfReader
@@ -22,7 +23,21 @@ def leer(contenido):
 	"""Los códigos y números de control que trae impresos."""
 	try:
 		paginas = PdfReader(io.BytesIO(contenido)).pages[: union_pdf.MAX_PAGINAS]
-		texto = "\n".join(p.extract_text() for p in paginas)
+		limite = time.monotonic() + union_pdf.MAX_SEGUNDOS
+		texto = "\n".join(_texto(pagina, limite) for pagina in paginas)
 	except Exception:  # con contraseña o mal hecho: se une por su nombre, o la persona escoge su DTE
 		return union_pdf.DelPdf()
 	return union_pdf.del_texto(texto)
+
+
+def _texto(pagina, limite):
+	"""El texto de la página. Un PDF pequeño puede traer comprimido un contenido que tomaría minutos: de ese no se lee."""
+
+	def revisar_tiempo(*_):
+		if time.monotonic() > limite:
+			raise TimeoutError
+
+	dibujo = pagina.get_contents()
+	if dibujo is None or len(dibujo.get_data()) > union_pdf.MAX_CONTENIDO:
+		return ""
+	return pagina.extract_text(visitor_operand_before=revisar_tiempo)

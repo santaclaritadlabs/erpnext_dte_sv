@@ -10,6 +10,8 @@ from erpnext_dte_sv.reglas.cre import CODIGO_DE_GENERACION
 from erpnext_dte_sv.reglas.recibidos import codigo_en
 
 MAX_PAGINAS = 3  # los datos del documento van al inicio
+MAX_CONTENIDO = 1024 * 1024  # bytes descomprimidos por página: una con más tardaría minutos en leerse
+MAX_SEGUNDOS = 10
 GUIONES = re.compile("[\u00ad\u2010-\u2015\u2212]")
 NUMERO_DE_CONTROL = re.compile(r"DTE-\d{2}-[A-Z0-9]{8}-\d{15}")
 
@@ -39,10 +41,12 @@ def del_texto(texto):
 
 
 def es_de_otro(del_pdf, codigo, numero):
-	"""Si el PDF dice ser de otro DTE. Uno que no se puede leer no dice nada."""
-	otro_codigo = del_pdf.codigos and codigo not in del_pdf.codigos
-	otro_numero = del_pdf.numeros and numero and numero not in del_pdf.numeros
-	return bool(otro_codigo or otro_numero)
+	"""Si el PDF dice ser de otro DTE. El código propio va primero: si va después, puede ser el de la factura que cita una nota, y solo
+	cuenta con su número de control. Un PDF que no se puede leer no dice nada."""
+	con_su_numero = numero in del_pdf.numeros
+	otro_codigo = del_pdf.codigos and codigo != del_pdf.codigos[0]
+	otro_numero = del_pdf.numeros and numero and not con_su_numero
+	return bool(otro_numero or (otro_codigo and not (con_su_numero and codigo in del_pdf.codigos)))
 
 
 def msg_de_otro(archivo, del_pdf, codigo):

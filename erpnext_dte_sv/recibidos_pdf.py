@@ -91,7 +91,9 @@ def _guardados(pdfs, nuevos):
 def pasar(documento, destino, confirmado=False):
 	"""Pasa el PDF de un documento recibido a otro, donde debió unirse. Si ese ya tiene uno, pregunta y los intercambia. Cada documento
 	conserva el que tenía, con otro nombre."""
-	de, a = (_con_permiso(nombre) for nombre in (documento, destino))
+	# En el mismo orden siempre: dos personas que los pasan en sentidos contrarios se esperan, no se bloquean.
+	docs = {nombre: _con_permiso(nombre) for nombre in sorted((documento, destino))}
+	de, a = docs[documento], docs[destino]
 	if de.name == a.name or de.empresa != a.empresa or not reglas.tiene_pdf(de.descargables):
 		frappe.throw("Ese PDF no se puede pasar a ese documento.")
 	intercambio = reglas.tiene_pdf(a.descargables)

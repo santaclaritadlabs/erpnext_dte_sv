@@ -327,11 +327,11 @@ flowchart TB
 <li><strong>El código de generación dentro del PDF.</strong> Toma el primero que aparece, porque una nota de crédito cita también el código de la factura que modifica. Lee solo las primeras tres páginas, porque los datos que identifican al DTE van al inicio.</li>
 <li><strong>Un JSON con el mismo nombre</strong>, por ejemplo <code>compra.json</code> y <code>compra.pdf</code>.</li>
 </ol>
-<p>A veces el nombre del archivo lleva a un DTE, pero el PDF tiene impreso el código o el número de control de otro. Entonces el conector no lo une. Tampoco propone dos PDF para el mismo DTE. En esos casos, y cuando no encuentra nada, lo deja «Sin DTE» para que la persona decida. Un PDF escaneado es una imagen, sin texto que leer: solo se puede unir por el nombre del archivo, con la primera búsqueda o la tercera.</p>
+<p>A veces el nombre del archivo lleva a un DTE, pero el PDF tiene impreso el código o el número de control de otro. Entonces el conector no lo une. Tampoco propone dos PDF para el mismo DTE. En esos casos, y cuando no encuentra nada, lo deja «Sin DTE» para que la persona decida. Un PDF escaneado es una imagen, sin texto que leer, y uno con contraseña o demasiado pesado no se lee, para no detener el servidor: solo se pueden unir por el nombre del archivo, con la primera búsqueda o la tercera.</p>
 <p><strong>La persona revisa antes de guardar.</strong> Si entre los archivos hay algún PDF, se abre «Revisar antes de guardar». Hasta que pulsa «Guardar» no se ha guardado nada. La lista muestra:</p>
 <ul>
 <li><strong>Cada PDF con su nombre original,</strong> que al pulsarlo abre el PDF. A su lado, el DTE propuesto (emisor, fecha, total y número), el nombre de su JSON y el motivo, por ejemplo «El PDF trae su código». Los que quedaron sin DTE van primero.</li>
-<li><strong>El DTE se puede cambiar</strong> por otro de los que se están subiendo, o por uno ya guardado cuyo código esté en el nombre o en el texto de algún PDF. Dos PDF no pueden quedar con el mismo DTE.</li>
+<li><strong>El DTE se puede cambiar</strong> por otro de los que se están subiendo, o por uno ya guardado cuyo código esté en el nombre o en el texto de algún PDF. Si la persona tiene acceso a varias empresas del sitio, puede ser de cualquiera de ellas, porque cada documento se guarda en la empresa que lo recibió. Dos PDF no pueden quedar con el mismo DTE.</li>
 <li><strong>Un aviso si ese DTE ya tenía un PDF.</strong> El nuevo lo reemplaza y el anterior se conserva.</li>
 <li><strong>Los JSON que quedan sin PDF y los archivos que no se guardarán,</strong> con su motivo.</li>
 </ul>

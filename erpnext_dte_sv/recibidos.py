@@ -313,15 +313,14 @@ def _unir(leido, empresa):
 
 
 def _pdf_de_un_dte(empresa, archivo, contenido):
-	"""El PDF que lleva en su nombre el código de un documento guardado se une a él. De otro hace falta saber su compra."""
+	"""El PDF que lleva en su nombre el código de un documento guardado se une a él, salvo que su texto diga otro. De los demás hace
+	falta saber su compra."""
 	codigo = reglas.codigo_en(archivo)
 	d = codigo and frappe.db.get_value(
 		DT, {"codigo": codigo, "empresa": empresa}, ["name", "numero"], as_dict=True
 	)
-	if not d:
+	if not d or _pregunta_de_otro((archivo, contenido), codigo, d.numero):
 		return respuesta_de(FALTA_COMPRA)
-	if pregunta := _pregunta_de_otro((archivo, contenido), codigo, d.numero):
-		return respuesta_de(OTRO_DTE, pregunta, d.name)
 	return guardar_pdf(d.name, archivo, contenido)
 
 
