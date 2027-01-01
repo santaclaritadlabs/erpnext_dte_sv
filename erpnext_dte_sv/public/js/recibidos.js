@@ -3,7 +3,7 @@
 frappe.provide("erpnext_dte_sv");
 
 erpnext_dte_sv.recibidos = (() => {
-	const METODO = "erpnext_dte_sv.recibidos.";
+	const METODO = "erpnext_dte_sv.recibidos.", DEL_PDF = "erpnext_dte_sv.recibidos_pdf.";
 	const e = frappe.utils.escape_html;
 	const COMPRA = "Purchase Invoice";
 	const OTRO = "Otro archivo";
@@ -21,7 +21,7 @@ erpnext_dte_sv.recibidos = (() => {
 		if (archivo) cuerpo.append("file", archivo, archivo.name);
 		if (pdf) cuerpo.append("pdf", pdf, pdf.name);
 		Object.entries(valores).filter(([, v]) => v).forEach(([k, v]) => cuerpo.append(k, v));
-		const r = await fetch(`/api/method/${METODO}${metodo}`, {
+		const r = await fetch(`/api/method/${metodo.includes(".") ? metodo : METODO + metodo}`, {
 			method: "POST", body: cuerpo, headers: { Accept: "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token },
 		});
 		const respuesta = await r.json().catch(() => ({}));
@@ -32,13 +32,20 @@ erpnext_dte_sv.recibidos = (() => {
 
 	const confirmar = (texto) => new Promise((si) => frappe.confirm(e(texto), () => si(true), () => si(false)));
 
-	// El JSON de un DTE o de un evento. Si ese código ya está guardado con otros datos, la persona decide si lo reemplaza.
-	async function subir(archivo, valores) {
-		const r = await enviar("subir", archivo, valores);
-		if (r.situacion !== "otros_datos") return r;
-		if (await confirmar(r.texto)) return enviar("subir", archivo, { ...valores, reemplazar: 1 });
-		return { situacion: "ya_estaba", documento: r.documento };
+	// Lo que el servidor pregunta antes de guardar: con qué valor se contesta que sí, y qué pasa si se contesta que no.
+	const PREGUNTAS = {
+		otros_datos: { si: "reemplazar", no: (r) => ({ situacion: "ya_estaba", documento: r.documento }) },
+		otro_dte: { si: "confirmado", no: () => ({ situacion: "rechazado", texto: "El PDF es de otro DTE." }) },
+	};
+
+	async function preguntando(metodo, archivo, valores) {
+		const r = await enviar(metodo, archivo, valores);
+		const pregunta = PREGUNTAS[r.situacion];
+		if (!pregunta) return r;
+		return (await confirmar(r.texto)) ? preguntando(metodo, archivo, { ...valores, [pregunta.si]: 1 }) : pregunta.no(r);
 	}
+
+	const subir = (archivo, valores) => preguntando("subir", archivo, valores);
 
 	// Un cuadro con sus selectores de archivos. pide: los que hay que elegir; si es más de uno, cada uno con su rótulo. al_enviar recibe
 	// los archivos en ese orden, los demás valores y cómo decir su avance en el botón.
@@ -138,16 +145,117 @@ erpnext_dte_sv.recibidos = (() => {
 			campos: [{ fieldname: "empresa", label: "Empresa", fieldtype: "Select", options: empresas, reqd: 1,
 				default: empresas.includes(en_uso) ? en_uso : empresas[0], hidden: empresas.length < 2 }],
 			async al_enviar(archivos, { empresa }, decir_avance) {
-				// El JSON primero: su PDF se une a él.
-				const en_orden = archivos.sort((a, b) => /\.pdf$/i.test(a.name) - /\.pdf$/i.test(b.name));
-				const resultados = [];
-				for (const archivo of en_orden) {
-					decir_avance(`Subiendo ${resultados.length + 1} de ${en_orden.length}`);
-					resultados.push({ archivo, ...(await subir(archivo, { empresa })) });
+				const leidos = [];
+				for (const archivo of archivos) {
+					decir_avance(`Leyendo ${leidos.length + 1} de ${archivos.length}`);
+					const r = await enviar(`${DEL_PDF}leer`, archivo, { empresa });
+					leidos.push({ archivo, ...r, error: r.error || (r.situacion && r.texto) });
 				}
-				mostrar(resultados, empresa, al_terminar);
+				if (leidos.some((l) => l.pdf)) return revisar(leidos, empresa, al_terminar);
+				await guardar(leidos.map((l) => ({ ...l, codigo: null })), {}, empresa, decir_avance, al_terminar);
 			},
 		});
+	}
+
+	// Lo que se leyó, después de revisarlo. Los JSON primero: cada PDF se agrega al documento de su DTE. guardados: los que ya estaban,
+	// por su código.
+	async function guardar(leidos, guardados, empresa, decir_avance, al_terminar) {
+		const documentos = { ...guardados };
+		const resultados = [];
+		for (const { archivo, error, dte, codigo } of [...leidos].sort((a, b) => !!a.pdf - !!b.pdf)) {
+			decir_avance(`Guardando ${resultados.length + 1} de ${leidos.length}`);
+			let r;
+			if (error) r = { situacion: "rechazado", texto: error };
+			else if (dte) {
+				r = await subir(archivo, { empresa });
+				if (r.documento) documentos[dte.codigo] = r.documento;
+			} else if (!codigo) r = { situacion: "falta_compra" };
+			else if (documentos[codigo]) r = await enviar("agregar_pdf", archivo, { documento: documentos[codigo], confirmado: 1 });
+			else r = { situacion: "rechazado", texto: "No se guardó el JSON de su DTE." };
+			resultados.push({ archivo, ...r });
+		}
+		mostrar(resultados, empresa, al_terminar);
+	}
+
+	// A qué DTE va cada PDF, antes de guardar nada. Lo que el conector no pudo unir va primero.
+	async function revisar(leidos, empresa, al_terminar) {
+		const pdfs = leidos.filter((l) => l.pdf);
+		const propuesta = await frappe.xcall(`${DEL_PDF}proponer`, {
+			empresa,
+			pdfs: pdfs.map(({ archivo, pdf }) => ({ archivo: archivo.name, ...pdf })),
+			dtes: leidos.filter((l) => l.dte).map(({ archivo, dte }) => ({ ...dte, archivo: archivo.name })),
+		});
+		pdfs.forEach((l, i) => Object.assign(l, propuesta.pdfs[i]));
+		const json_de = Object.fromEntries(leidos.filter((l) => l.dte).map((l) => [l.dte.codigo, l.archivo.name]));
+		const direcciones = [];
+		const dialogo = new frappe.ui.Dialog({
+			title: "Revisar antes de guardar", size: "extra-large", fields: [{ fieldname: "lista", fieldtype: "HTML" }],
+			primary_action_label: "Guardar",
+			async primary_action() {
+				const repetido = pdfs.find((l, i) => l.codigo && pdfs.findIndex((otro) => otro.codigo === l.codigo) < i);
+				if (repetido) {
+					frappe.show_alert({ message: `Dos PDF tienen el mismo DTE: ${e(repetido.archivo.name)}`, indicator: "orange" });
+					return repetido.$dte.trigger("focus");
+				}
+				dialogo.disable_primary_action();
+				try {
+					const guardados = Object.fromEntries(propuesta.dtes.filter((d) => d.documento).map((d) => [d.codigo, d.documento]));
+					await guardar(leidos, guardados, empresa, (texto) => dialogo.get_primary_btn().text(texto), al_terminar);
+					dialogo.hide();
+				} finally {
+					dialogo.enable_primary_action();
+				}
+			},
+		});
+		const $lista = dialogo.fields_dict.lista.$wrapper;
+		const fila = (izquierda, derecha) => $(`<div class="row py-2 border-bottom mx-0"><div class="col-md-5 px-0" style="overflow-wrap: anywhere">${izquierda}</div>
+			<div class="col-md-7 px-0 pl-md-3">${derecha}</div></div>`).appendTo($lista);
+		[...pdfs].sort((a, b) => !!a.codigo - !!b.codigo).forEach((l) => {
+			// Siempre como PDF: con otra extensión, el navegador lo abriría como una página de este sitio.
+			const direccion = URL.createObjectURL(new Blob([l.archivo], { type: "application/pdf" }));
+			direcciones.push(direccion);
+			const $fila = fila(
+				`<a href="${direccion}" target="_blank" rel="noopener" style="text-decoration: underline">${e(l.archivo.name)}</a>
+				<div><span class="indicator-pill no-indicator-dot ${l.codigo ? "gray" : "orange"}">${e(l.motivo)}</span></div>`,
+				`<select class="form-control" aria-label="DTE de ${e(l.archivo.name)}"><option value="">Sin DTE</option>${
+					propuesta.dtes.map((d) => `<option value="${e(d.codigo)}">${e(d.rotulo)}</option>`).join("")}</select>
+				<div class="text-muted small mt-1 dte-detalle"></div>`);
+			const decir_detalle = () => {
+				const d = propuesta.dtes.find((d) => d.codigo === l.codigo);
+				$fila.find(".dte-detalle").text([d && (json_de[d.codigo] || "Ya guardado"), d?.con_pdf && "Ya tiene un PDF: este lo reemplaza"].filter(Boolean).join(" · "));
+			};
+			l.$dte = $fila.find("select").val(l.codigo || "").on("change", (ev) => { l.codigo = ev.target.value || null; decir_detalle(); decir_sin_pdf(); });
+			decir_detalle();
+		});
+		const sin_pdf = propuesta.dtes.filter((d) => json_de[d.codigo] && !d.con_pdf)
+			.map((d) => [d, fila(`${e(json_de[d.codigo])} <div><span class="indicator-pill no-indicator-dot orange">Sin PDF</span></div>`, e(d.rotulo))]);
+		const decir_sin_pdf = () => sin_pdf.forEach(([d, $fila]) => $fila.toggle(!pdfs.some((l) => l.codigo === d.codigo)));
+		decir_sin_pdf();
+		leidos.filter((l) => l.error).forEach((l) => fila(e(l.archivo.name),
+			`<span class="indicator-pill red">No se guardará</span> <span class="text-muted">${e(l.error)}</span>`));
+		dialogo.onhide = () => direcciones.forEach((d) => URL.revokeObjectURL(d));
+		dialogo.show();
+	}
+
+	// El PDF que se unió al DTE que no era.
+	function pasar_pdf(frm) {
+		const dialogo = new frappe.ui.Dialog({
+			title: "Pasar el PDF a otro DTE",
+			fields: [{ fieldname: "destino", label: "DTE correcto", fieldtype: "Link", options: "Documento Recibido", reqd: 1,
+				get_query: () => ({ filters: { empresa: frm.doc.empresa, clase: ["in", ["DTE", "Evento"]], name: ["!=", frm.docname] } }) }],
+			primary_action_label: "Pasar",
+			async primary_action({ destino }) {
+				const valores = { documento: frm.docname, destino };
+				let r = await frappe.xcall(`${DEL_PDF}pasar`, valores);
+				if (r.situacion === "preguntar") {
+					if (!(await confirmar(r.texto))) return;
+					r = await frappe.xcall(`${DEL_PDF}pasar`, { ...valores, confirmado: 1 });
+				}
+				dialogo.hide();
+				if (decir(r)) frm.reload_doc();
+			},
+		});
+		dialogo.show();
 	}
 
 	// Lo que se dice de un solo archivo. Devuelve si quedó guardado.
@@ -165,7 +273,7 @@ erpnext_dte_sv.recibidos = (() => {
 		al_enviar: ([archivo]) => subir(archivo, { empresa: frm.doc.empresa }).then(y_despues(recargar(frm))) });
 
 	const el_pdf = (titulo, documento, al_terminar) => cuadro({ titulo, acepta: ".pdf",
-		al_enviar: ([archivo]) => enviar("agregar_pdf", archivo, { documento }).then(y_despues(al_terminar)) });
+		al_enviar: ([archivo]) => preguntando("agregar_pdf", archivo, { documento }).then(y_despues(al_terminar)) });
 
 	const agregar_pdf = (frm) => el_pdf("Agregar PDF", frm.docname, recargar(frm));
 
@@ -231,7 +339,7 @@ erpnext_dte_sv.recibidos = (() => {
 		});
 	}
 
-	return { subir_varios, con_sello, agregar_pdf, subir_el_que_falta, botones_de_la_compra };
+	return { subir_varios, con_sello, agregar_pdf, pasar_pdf, subir_el_que_falta, botones_de_la_compra };
 })();
 
 // El archivo se carga con dos registros: el evento se registra una sola vez.
