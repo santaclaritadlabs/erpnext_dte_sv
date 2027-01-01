@@ -2,17 +2,18 @@
 
 import json
 from contextlib import contextmanager
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from erpnext.tests.utils import ERPNextTestSuite
-from frappe.utils import add_days, getdate
+from frappe.utils import add_days, get_datetime, getdate
 
 from erpnext_dte_sv import (
 	aprobacion,
 	archivos,
 	bitacora,
+	cierre,
 	conservacion,
 	contingencia,
 	emision,
@@ -522,6 +523,11 @@ def como(usuario):
 		yield
 	finally:
 		frappe.set_user("Administrator")
+
+
+def otro_dia(fecha):
+	"""Como si hoy fuera ese día para la regla de la fecha contable futura de una compra (DTE-FECHA-03)."""
+	return patch.object(cierre, "bitacora", Mock(ahora_sv=lambda: get_datetime(fecha)))
 
 
 def listo(**kw):
