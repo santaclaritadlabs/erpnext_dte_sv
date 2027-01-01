@@ -7,6 +7,20 @@ from erpnext_dte_sv.reglas import recuperacion as r
 
 HOY = datetime.date(2027, 1, 1)
 
+MONTOS_DEL_CREDITO = [
+	("lo gravado", "$200.00"),
+	("lo exento", "$5.00"),
+	("lo no sujeto", "$0.00"),
+	("lo exportado", "$0.00"),
+	("el valor", "$0.00"),
+	("el IVA", "$26.00"),
+	("el turismo", "$0.00"),
+	("la propina y otros cargos", "$0.00"),
+	("el IVA percibido", "$0.00"),
+	("el IVA retenido", "$0.00"),
+	("la renta retenida", "$0.00"),
+]
+
 
 def credito(**receptor):
 	resumen = {
@@ -46,6 +60,27 @@ def test_coinciden_o_dice_la_primera_diferencia():
 	assert error(otro, credito()).endswith(": el IVA dice $1,026.50 y el DTE dice $26.00.")
 
 
+def test_todo_lo_que_se_compara():
+	assert r.lo_que_dice(credito(), HOY) == [
+		("el tipo de DTE", "Comprobante de crédito fiscal electrónico"),
+		("el documento del cliente o proveedor", "06140101901013"),
+		("la fecha", "01/01/2027"),
+		("el total", "$231.00"),
+		*MONTOS_DEL_CREDITO,
+	]
+	factura = credito(nit=None, numDocumento="01234567-8")
+	assert r.lo_que_dice(factura, HOY)[1] == ("el documento del cliente o proveedor", "012345678")
+
+
+def test_dice_vacio_lo_que_uno_de_los_dos_no_trae():
+	assert r.error_distinto("N", [("el valor", "$1.00")], []) == (
+		"DTE-NUM-03: La factura no coincide con el DTE recuperado N: el valor dice $1.00 y el DTE dice vacío."
+	)
+	# Aunque el DTE no traiga el documento del cliente, lo demás sí se compara.
+	sin_cliente = [(r.CLIENTE, ""), ("el total", "$1.00")]
+	assert r.error_distinto("N", [(r.CLIENTE, "1"), ("el total", "$2.00")], sin_cliente) is not None
+
+
 def test_una_nota_compara_el_dte_que_ajusta():
 	def nota(codigo):
 		return {
@@ -58,6 +93,11 @@ def test_una_nota_compara_el_dte_que_ajusta():
 	assert error(nota("A"), nota("B")).endswith(": el DTE que ajusta dice A y el DTE dice B.")
 	retorno = {**nota("A"), "documentoRelacionado": [{"tipoDocumento": "01", "codigoGeneracion": "A"}]}
 	assert ("el DTE que ajusta", "A") in r.lo_que_dice(retorno, HOY)
+	dos = {
+		**nota("A"),
+		"documentoRelacionado": [*nota("B")["documentoRelacionado"], *nota("A")["documentoRelacionado"]],
+	}
+	assert r.lo_que_dice(dos, HOY)[-1] == ("el DTE que ajusta", "A, B")
 
 
 def test_mensajes():

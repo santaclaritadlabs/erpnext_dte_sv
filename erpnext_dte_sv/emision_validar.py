@@ -74,7 +74,8 @@ def armar(inv, identificacion, empresa, establecimiento, punto_de_venta):
 		total = _total_de_la_factura(inv, resumen)
 		datos.error(rd.error_descuento_sobre_el_neto(rd.total(resumen), total, descuento))
 	contenido = rd.compacto(documento)
-	problemas = validacion.revisar(contenido, lectura.catalogos())
+	# Lo que se une a un DTE recuperado no se emite: al cliente creado de nuevo le puede faltar un dato que el DTE no compara.
+	problemas = None if inv.get("dte_recuperado") else validacion.revisar(contenido, lectura.catalogos())
 	if problemas:
 		frappe.throw(validacion.mensaje(problemas), lectura.FaltaDato, title="Facturación electrónica (MH)")
 	if de_retencion:
