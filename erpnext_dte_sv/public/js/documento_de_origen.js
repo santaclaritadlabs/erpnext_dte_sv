@@ -28,7 +28,7 @@ function dte_proponer(frm, sobrescribir = []) {
 			// El punto de venta elegido limita los tipos de DTE; al cambiar de empresa se propone otro.
 			punto_de_venta: sobrescribir.includes("dte_punto_venta") ? null : frm.doc.dte_punto_venta,
 			// En una compra, el tipo de DTE depende también de sus líneas y del documento del proveedor; una entrega, una transferencia o una venta liquidada puede no dar uno.
-			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : { dte_operacion: frm.doc.dte_operacion, dte_reemplaza_a: frm.doc.dte_reemplaza_a },
+			documento: dte_es_compra(frm) || dte_es_entrega(frm) ? frm.doc : { dte_operacion: frm.doc.dte_operacion, dte_reemplaza_a: frm.doc.dte_reemplaza_a, dte_recuperado: frm.doc.dte_recuperado },
 		})
 		.then(async (v) => {
 			dte_marcar(frm, "__dte_retiene", v.retiene);
@@ -95,13 +95,14 @@ function dte_proponer(frm, sobrescribir = []) {
 }
 
 // «La empresa asume la renta» se toma del proveedor al elegirlo; después manda la persona. La renta se calcula al guardar.
-function dte_renta(frm, { calcula, asume }) {
+function dte_renta(frm, { calcula, asume, constancia_entregada }) {
 	dte_marcar(frm, "__dte_calcula_renta", calcula);
+	dte_marcar(frm, "__dte_constancia_entregada", constancia_entregada);
 	if (calcula && frm.doc.supplier && frm.doc.dte_asume_de !== frm.doc.supplier && !frm.doc.is_return) {
 		frm.doc.dte_asume_de = frm.doc.supplier;
 		frm.doc.dte_asume_renta = asume;
 	}
-	frm.refresh_field("dte_asume_renta");
+	["dte_asume_renta", "dte_constancia_entregada"].forEach((c) => frm.refresh_field(c));
 }
 
 // La venta liquidada solo se ofrece si el cliente tiene un almacén en consignación. Devuelve true si cambió la operación, que

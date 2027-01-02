@@ -11,7 +11,11 @@
   "ultimo_numero",
   "en_uso",
   "detenida",
-  "reanudada_desde"
+  "reanudada_desde",
+  "ultimo_encontrado",
+  "margen",
+  "hora_respaldo",
+  "hora_dano"
  ],
  "fields": [
   {
@@ -89,10 +93,43 @@
    "length": 20,
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "depends_on": "reanudada_desde",
+   "fieldname": "ultimo_encontrado",
+   "fieldtype": "Int",
+   "label": "Último número usado que se encontró",
+   "length": 20,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "reanudada_desde",
+   "fieldname": "margen",
+   "fieldtype": "Int",
+   "label": "Margen de seguridad",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "hora_respaldo",
+   "fieldname": "hora_respaldo",
+   "fieldtype": "Datetime",
+   "label": "Hora del respaldo",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "hora_dano",
+   "fieldname": "hora_dano",
+   "fieldtype": "Datetime",
+   "label": "Hora del daño",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-31 18:30:00.000000",
+ "modified": "2027-01-01 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Correlativo DTE",

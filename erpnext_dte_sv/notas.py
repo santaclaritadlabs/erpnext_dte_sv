@@ -46,6 +46,10 @@ def revisar_original(doc):
 			}
 		)
 	)
+	if original.tipo_dte == conf.EXPORTACION:
+		_revisar_aduana(doc)
+	if doc.get("dte_recuperado"):  # no se emite: su DTE ya salió dentro del plazo
+		return
 	tipo = factura.AJUSTE[original.tipo_dte, condicion]
 	datos.error(conf.error_empresa_no_emite(doc.company, tipo, datos.tipos(doc.company)))
 	datos.error(
@@ -53,8 +57,6 @@ def revisar_original(doc):
 			doc.return_against, getdate(original.fecha_emision), getdate(doc.posting_date), _limite(original)
 		)
 	)
-	if original.tipo_dte == conf.EXPORTACION:
-		_revisar_aduana(doc)
 
 
 def _revisar_aduana(doc):
@@ -107,6 +109,12 @@ def _de(original, *, bloquear=False):
 	)
 
 
+def _las_demas(doc, notas):
+	"""Sin el DTE que el documento recupera ni los que esperan su documento: ya están sellados, y el tope no los vuelve a contar."""
+	recuperado = doc.get("dte_recuperado")
+	return [n for n in notas if n.documento and n.name != recuperado] if recuperado else notas
+
+
 def _resumen(copia):
 	return rd.leer(copia)["resumen"]
 
@@ -124,7 +132,7 @@ def por_acreditar(doc):
 	ajustes que lo rebajan)."""
 	original = lectura.original(doc).name
 	# La corrección de una nota rechazada reutiliza su registro, que como rechazado ya no cuenta.
-	notas = _de(original, bloquear=True)
+	notas = _las_demas(doc, _de(original, bloquear=True))
 	return _por_acreditar(original, notas), _previas(notas)
 
 
@@ -143,14 +151,14 @@ def cargos_por_devolver(doc):
 	original = lectura.original(doc)
 	if not original:
 		return {}, False
-	previas = _previas(_de(original.name))
+	previas = _previas(_las_demas(doc, _de(original.name)))
 	return reglas_de_cargos.por_devolver(lectura.documento_original(doc), previas), bool(previas)
 
 
 def retencion_que_se_revierte(devolucion):
 	"""(código, IVA retenido que revierte) de la devolución de una compra con comprobante de retención."""
 	original = datos.retencion_original(devolucion).name
-	quedan = _por_acreditar(original, _de(original))
+	quedan = _por_acreditar(original, _las_demas(devolucion, _de(original)))
 	codigo = lectura.codigo_del_comprobante(devolucion)
 	return codigo, nota_retencion.ajuste(codigo, compras.base_devuelta(devolucion, codigo), quedan[0])
 

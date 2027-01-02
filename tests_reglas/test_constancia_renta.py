@@ -261,3 +261,81 @@ def test_los_mensajes_del_archivo_dicen_de_que_es():
 	assert archivo.msg_arch_03("a.pdf", "RENTA-2027-00001").startswith(
 		"DTE-ARCH-03: El archivo a.pdf de la constancia RENTA-2027-00001 cambió"
 	)
+
+
+@pytest.mark.parametrize(
+	("texto", "leido"),
+	[
+		("RENTA-2027-00012", ("RENTA-2027-00012", 2027, 12)),
+		(" renta-2027-123456 ", ("RENTA-2027-123456", 2027, 123456)),
+		("RENTA-2027-0012", None),
+		("XRENTA-2027-00012", None),
+		("RENTA-2027-00012-1", None),
+		("", None),
+		(None, None),
+	],
+)
+def test_leer_el_numero(texto, leido):
+	assert t.leer_numero(texto) == leido
+
+
+def test_error_del_numero():
+	assert t.error_del_numero(t.leer_numero("RENTA-2027-00001"), 2027) is None
+	error = "DTE-RENTA-21: Escribe el número como está en la constancia que tiene el proveedor, por ejemplo RENTA-2027-00012."
+	for texto in ("12", "RENTA-2026-00012", "RENTA-2027-00000"):
+		assert t.error_del_numero(t.leer_numero(texto), 2027) == error
+
+
+def test_error_de_la_ultima_constancia():
+	error = "La última constancia de renta debe ser RENTA-2027-00012 o una posterior del mismo año."
+	for texto, esperado in (
+		("RENTA-2027-00012", None),
+		("RENTA-2027-00013", None),
+		("RENTA-2027-00011", error),
+		("RENTA-2026-00013", error),
+		("13", error),
+	):
+		assert t.error_ultima_constancia(t.leer_numero(texto), 2027, 12) == esperado
+
+
+def test_mensajes_de_la_que_ya_tenia():
+	assert t.msg_ya_registrada("RENTA-2027-00012", "PINV-1") == (
+		"DTE-RENTA-21: La constancia RENTA-2027-00012 ya está registrada en PINV-1."
+	)
+	assert t.msg_constancia_detenida() == (
+		"DTE-RENTA-22: La numeración está detenida y el número de una constancia nueva se puede repetir. Deja el documento en borrador "
+		"hasta que un técnico la reanude. Si el proveedor ya tiene su constancia, escribe su número."
+	)
+	assert t.msg_anulada_ya_entregada("RENTA-2027-00012", "Juan") == (
+		"DTE-RENTA-20: La constancia RENTA-2027-00012 quedó anulada. Si vas a registrar otra vez la operación, escribe ese mismo número. "
+		"Si la operación ya no vale, avísale a Juan, que la tiene."
+	)
+
+
+def test_sin_pdf_no_hay_nada_que_entregar():
+	assert t.acciones(t.ENTREGADA, puede_firmar=True, con_pdf=False) == []
+
+
+@pytest.mark.parametrize(
+	("numero", "tras_restaurar", "administra", "error"),
+	[
+		(12, True, False, None),
+		(13, True, True, None),
+		(
+			13,
+			True,
+			False,
+			"DTE-RENTA-21: La constancia RENTA-2027-00013 es posterior a la última que conoce ERPNext. La registra un administrador DTE.",
+		),
+		(
+			12,
+			False,
+			True,
+			"DTE-RENTA-21: El número de una constancia anterior se escribe solo al registrar otra vez una operación que se perdió al "
+			"restaurar un respaldo. Borra el número: el conector emite la constancia.",
+		),
+	],
+)
+def test_cuando_se_acepta_el_numero(numero, tras_restaurar, administra, error):
+	leido = t.leer_numero(t.numero_de(2027, numero))
+	assert t.error_de_la_entregada(leido, 12, tras_restaurar=tras_restaurar, administra=administra) == error
