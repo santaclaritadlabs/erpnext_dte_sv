@@ -131,12 +131,8 @@ def total_del_proveedor(compra):
 def _poner_asumida(compra):
 	"""El proveedor cobra completo: la renta es un gasto más de la empresa."""
 	asumida = _descontada(compra) if compra.get("dte_asume_renta") else D(0)
-	gasto = frappe.db.get_value("Emisor DTE", compra.company, "cuenta_renta_asumida")
-	filas = [  # la descripción se puede editar, y la cuenta puede cambiar después de guardar el borrador
-		t
-		for t in compra.taxes
-		if t.charge_type == "Actual" and (t.description == rc.ASUMIDA or (gasto and t.account_head == gasto))
-	]
+	# Por la marca: la descripción se puede editar, y la cuenta puede llevar otros gastos no deducibles.
+	filas = [t for t in compra.taxes if t.dte_renta_asumida]
 	if [D(t.tax_amount) for t in filas] == ([asumida] if asumida else []):
 		return
 	for t in filas:
@@ -152,6 +148,7 @@ def _poner_asumida(compra):
 					compra.company, "cuenta_renta_asumida", "asumir la renta de un proveedor"
 				),
 				"description": rc.ASUMIDA,
+				"dte_renta_asumida": 1,
 				"tax_amount": asumida,
 				"cost_center": compra.cost_center
 				or frappe.get_cached_value("Company", compra.company, "cost_center"),
