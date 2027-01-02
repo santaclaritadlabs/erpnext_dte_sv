@@ -108,13 +108,19 @@ def test_que_dte_se_recuperan_de_la_nube():
 
 def test_las_horas_del_respaldo_y_del_dano():
 	antes, despues, ahora = (datetime.datetime(2027, 1, 5, h) for h in (1, 17, 18))
-	assert c.error_horas(None, None, ahora) is None
-	assert c.error_horas(antes, despues, ahora) is None
-	assert c.error_horas(ahora, ahora, ahora) is None
+	assert c.error_horas(False, None, None, ahora) is None
+	assert c.error_horas(True, antes, despues, ahora) is None
+	assert c.error_horas(True, ahora, ahora, ahora) is None
+	assert c.error_horas(None, None, None, ahora) == "Indica si se restauró un respaldo."
+	assert c.error_horas(None, antes, despues, ahora) == "Indica si se restauró un respaldo."
 	falta = "Escribe la hora del respaldo y la del daño."
-	assert [c.error_horas(antes, None, ahora), c.error_horas(None, despues, ahora)] == [falta, falta]
+	for horas in ((antes, None), (None, despues), (None, None)):
+		assert c.error_horas(True, *horas, ahora) == falta
 	orden = "La hora del respaldo va antes que la del daño, y ninguna puede ser futura."
-	assert [c.error_horas(despues, antes, ahora), c.error_horas(antes, ahora, despues)] == [orden, orden]
+	assert [c.error_horas(True, despues, antes, ahora), c.error_horas(True, antes, ahora, despues)] == [
+		orden,
+		orden,
+	]
 
 
 def test_por_comprobar():

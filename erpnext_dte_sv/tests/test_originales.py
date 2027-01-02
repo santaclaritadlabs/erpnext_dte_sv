@@ -156,7 +156,11 @@ class TestOriginales(TrasRestaurar):
 			self.restaurar(1, [ana])
 			falso.horas[ana.dte] = "01/01/2027 08:00:00"  # la respuesta no es idéntica a la primera
 			self.detener()
-			horas = {"hora_respaldo": "2020-01-05 01:00:00", "hora_dano": "2020-01-05 17:00:00"}
+			horas = {
+				"restaurado": "1",
+				"hora_respaldo": "2020-01-05 01:00:00",
+				"hora_dano": "2020-01-05 17:00:00",
+			}
 			self.reanudar(falso, 2, margen=10, perdido=json.dumps(horas))
 			serie = frappe.get_doc(CORRELATIVO, self.serie)
 			self.assertEqual((serie.ultimo_numero, serie.ultimo_encontrado, serie.margen), (12, 2, 10))
@@ -256,7 +260,15 @@ class TestOriginales(TrasRestaurar):
 			falso.perder.add(("recepcion", si.dte))
 			emision.emitir(si.dte)
 			self.detener()
-			horas = {"hora_respaldo": str(now_datetime()), "hora_dano": str(now_datetime())}
+			for contesta, falta in (({}, "Indica si"), ({"restaurado": "1"}, "Escribe la hora")):
+				with self.assertRaisesRegex(frappe.ValidationError, falta):
+					self.reanudar(falso, 1, sin_nube=1, perdido=json.dumps(contesta))
+			self.assertEqual(self.correlativo()[1], 1)
+			horas = {
+				"restaurado": "1",
+				"hora_respaldo": str(now_datetime()),
+				"hora_dano": str(now_datetime()),
+			}
 			self.reanudar(falso, 1, sin_nube=1, perdido=json.dumps(horas))
 			self.sin_original(si)
 

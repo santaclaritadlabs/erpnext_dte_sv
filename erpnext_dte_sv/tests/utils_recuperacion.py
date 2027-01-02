@@ -16,6 +16,8 @@ from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura
 
 CORRELATIVO = "Correlativo DTE"
+# Lo que contesta el técnico cuando la serie se detuvo sin restaurar un respaldo.
+SIN_RESPALDO = '{"restaurado": "0"}'
 
 
 class TrasRestaurar(PruebaFactura):
@@ -75,7 +77,7 @@ class TrasRestaurar(PruebaFactura):
 	def reanudar(self, falso, ultimo, **kw):
 		"""Reanuda y corre el trabajo en segundo plano."""
 		falso.cola.clear()
-		numeracion_botones.reanudar(self.serie, ultimo, **kw)
+		numeracion_botones.reanudar(self.serie, ultimo, **{"perdido": SIN_RESPALDO} | kw)
 		[trabajo] = [kw for (metodo, *_), kw in falso.cola if metodo.endswith("numeracion_botones.recuperar")]
 		numeracion_botones.recuperar(**{c: trabajo[c] for c in ("nombre", "desde", "sin_nube")})
 
