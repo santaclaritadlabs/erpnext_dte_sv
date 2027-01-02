@@ -423,6 +423,7 @@ METODOS_DE_UN_AGENTE = {
 	"retencion": {"submit", "aviso_al_validar", "filas_propuestas"},
 	"carga": {"estado"},
 	"carga_excel": {"descargar"},
+	"deshacer": {"se_puede"},
 	"caja": {"facturas_del_turno", "de_la_venta", "datos_del_cuadro"},
 	"conexion": {"get_password"},
 	"invalidacion": {"de_la_factura", "datos_del_cuadro", "facturas_de_reemplazo"},

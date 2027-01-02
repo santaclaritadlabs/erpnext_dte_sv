@@ -9,7 +9,7 @@ import frappe
 from frappe.utils import add_days, getdate
 from openpyxl import load_workbook
 
-from erpnext_dte_sv import bitacora, carga, carga_excel, recibidos
+from erpnext_dte_sv import bitacora, carga, carga_excel, deshacer, recibidos
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta, como, usuario_con_roles
 from erpnext_dte_sv.tests.utils_carga import excel
@@ -18,6 +18,8 @@ from erpnext_dte_sv.tests.utils_recibidos import CODIGO, OTRO, con_firma, dte
 SIN_COMPARAR = reglas.SIN_COMPARAR
 COMPRA, PAGO, IMPORTACION = reglas.COMPRA, reglas.PAGO, reglas.IMPORTACION
 CONTADOR, CUENTAS = "contador.carga@example.com", "cuentas.carga@example.com"
+
+DE_LA_COLA = ("queue", "timeout", "job_id", "deduplicate")
 
 
 class PruebaCarga(PruebaCompraConRenta):
@@ -38,7 +40,10 @@ class PruebaCarga(PruebaCompraConRenta):
 			parche = patch.object(frappe.db, que, como_)
 			parche.start()
 			self.parches.append(parche)
-		ahora = lambda metodo, carga, **kw: frappe.get_attr(metodo)(carga=carga)  # noqa: E731
+
+		def ahora(metodo, **kw):
+			frappe.get_attr(metodo)(**{k: v for k, v in kw.items() if k not in DE_LA_COLA})
+
 		for donde, que in (
 			("erpnext_dte_sv.carga.frappe.enqueue", ahora),
 			("erpnext_dte_sv.carga.is_job_enqueued", lambda _: False),
@@ -487,6 +492,18 @@ class TestComprasDeUnDTE(PruebaCarga):
 		carga.revisar(nombre)
 		self.assertEqual(self.resultados(nombre), ["Lista"])
 		self.assertEqual(frappe.db.get_value(COMPRA, compra, "grand_total"), 11.3)
+
+	def test_la_compra_deshecha_deja_libre_el_documento_recibido(self):
+		self.recibir()
+		for _ in range(2):
+			nombre, compras = self.subir(*self.completar(self.descargar()))
+			self.assertEqual(len(compras), 1)
+			carga.revisar(nombre)
+			usuario_con_roles(CONTADOR, "Administrador DTE", "Accounts Manager", "Accounts User")
+			with como(CONTADOR):
+				carga.validar_carga(nombre)
+				deshacer.deshacer(COMPRA, json.dumps(compras), "El artículo era otro", nombre)
+			self.assertEqual(frappe.db.get_value(COMPRA, compras[0], "docstatus"), 2, carga.estado(nombre))
 
 	def test_una_nota_de_credito_se_une_a_su_compra(self):
 		self.recibir()

@@ -68,6 +68,8 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
+          # Aquí ningún proceso atiende la cola: los trabajos de todas las pruebas se acumulan y pasan el máximo de Frappe, 550.
+          bench --site test_site set-config --parse max_queued_jobs 10000
           bench --site test_site run-tests --app erpnext_dte_sv --shard ${{ matrix.parte }}
       - name: Crear un sitio con la copia sin datos y compararlo con el original
         if: matrix.parte == '1/2'

@@ -7,6 +7,7 @@ from erpnext_dte_sv.reglas import documento, estados, plazos
 
 CAMPO = "dte_carga"  # «Carga de recuperación»: en Data Import es la marca; en un documento, el nombre de su Data Import
 REVISION = "dte_revision"
+DESHACER = "deshacer"  # en la última revisión: por qué no se deshizo lo último que se pidió
 IMPORTACION = "Data Import"
 # La columna del Excel de compras: R si ya estaba registrada antes del daño, o vacía si es nueva.
 CAMPO_RECUPERADA, RECUPERADA, R = "dte_recuperada", "Recuperada", "R"

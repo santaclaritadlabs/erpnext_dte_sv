@@ -12,6 +12,7 @@ DESCARGA_DE_UN_PERIODO = "Descarga de un período"
 PRUEBA_DEL_RESPALDO = "Prueba del respaldo"
 DOCUMENTO_RECIBIDO = "Documento recibido"
 CORREO_DE_RESPALDO = "Correo de respaldo"
+REGISTRO_DESHECHO = "Registro deshecho"
 NUMERACION_DETENIDA = "Numeración detenida"
 NUMERACION_REANUDADA = "Numeración reanudada"
 DTE_RECUPERADO = "DTE recuperado"
@@ -39,6 +40,7 @@ TIPOS = frozenset(
 		"Envío repetido",
 		"Corrección",
 		"Documento de origen cambiado",
+		REGISTRO_DESHECHO,
 		"Renta cambiada",
 		CONSTANCIA_DE_RENTA,
 		DESCARGA,

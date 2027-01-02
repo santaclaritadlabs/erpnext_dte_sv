@@ -6,11 +6,13 @@ import json
 from unittest.mock import patch
 
 import frappe
-from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice, make_sales_return
 from openpyxl import load_workbook
 
-from erpnext_dte_sv import carga, carga_excel, emision, notas, registro
+from erpnext_dte_sv import carga, carga_excel, deshacer, emision, notas, registro
 from erpnext_dte_sv.reglas import carga as reglas
+from erpnext_dte_sv.reglas.bitacora import REGISTRO_DESHECHO
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	CLIENTE,
@@ -21,9 +23,12 @@ from erpnext_dte_sv.tests.utils import (
 	PruebaExportacion,
 	PruebaNoInscritos,
 	PruebaRetencion,
+	como,
+	usuario_con_roles,
 )
 from erpnext_dte_sv.tests.utils_carga import excel
 
+CONTADOR, CUENTAS = "contador.carga@example.com", "cuentas.carga@example.com"
 CENTRO = "_Test Cost Center - _TC"
 # Lo que la empresa de prueba no tiene configurado y una empresa real sí.
 DE_LA_EMPRESA = {
@@ -58,7 +63,9 @@ class ConCargas:
 
 	def setUp(self):
 		super().setUp()
-		parche = patch.object(carga, "_encolar", lambda nombre, metodo: getattr(carga, metodo)(nombre))
+		parche = patch.object(
+			carga, "encolar", lambda nombre, metodo, **kw: frappe.get_attr(metodo)(nombre, **kw)
+		)
 		parche.start()
 		self.addCleanup(parche.stop)
 		self.addCleanup(self._borrar_cargas)
@@ -242,6 +249,138 @@ class TestVentas(ConCargas, PruebaCreditoFiscal):
 			("Receive", CLIENTE, si.name),
 		)
 		self.assertEqual((fila["paid_from"], fila["paid_to"]), (si.debit_to, None))
+
+
+class TestDeshacer(ConCargas, PruebaCreditoFiscal):
+	MOTIVO = "La bodega estaba equivocada"
+
+	def setUp(self):
+		super().setUp()
+		self.habilitar("05")
+		usuario_con_roles(CONTADOR, "Administrador DTE", "Accounts Manager", "Accounts User")
+
+	def recuperadas(self, cuantas):
+		"""(la carga, sus ventas)."""
+		for _ in range(cuantas):
+			self.perder(self.sellada(self.borrador()))
+		ventas = self.cargar(reglas.VENTAS)
+		return ventas[0].dte_carga, ventas
+
+	def deshacer(self, docs, de_la_carga=None, motivo=MOTIVO):
+		nombres = [d.name for d in docs]
+		with como(CONTADOR), mh() as falso:
+			deshacer.deshacer(docs[0].doctype, json.dumps(nombres), motivo, de_la_carga)
+			self.assertEqual(falso.recibidos, [])
+
+	def estados(self, docs):
+		return [frappe.db.get_value(d.doctype, d.name, "docstatus") for d in docs]
+
+	def test_se_deshacen_las_elegidas_y_se_cargan_otra_vez(self):
+		nombre, ventas = self.recuperadas(3)
+		antes = self.libro(ventas[0])
+		self.deshacer(ventas[:2], nombre)
+		self.assertEqual(self.estados(ventas), [2, 2, 1])
+		self.assertEqual(self.libro(ventas[0]), [])
+		estado = carga.estado(nombre)
+		self.assertIsNone(estado["no_se_deshizo"])
+		for v in ventas[:2]:
+			self.assertEqual(frappe.db.get_value("DTE", v.dte, ["estado", "documento"]), ("Procesado", None))
+			(linea,) = frappe.get_all(
+				"Bitacora DTE", {"dte": v.dte, "tipo": REGISTRO_DESHECHO}, pluck="detalle"
+			)
+			self.assertEqual(json.loads(linea), {"documento": v.name, "motivo": self.MOTIVO})
+		_, filas = self.descargar(reglas.VENTAS)
+		self.assertEqual({f["dte_recuperado"] for f in filas} - {None}, {v.dte for v in ventas[:2]})
+		otra_vez = self.cargar(reglas.VENTAS)
+		self.assertEqual(self.libro(otra_vez[0]), antes)
+
+	def test_si_una_falla_no_se_deshace_ninguna(self):
+		nombre, ventas = self.recuperadas(2)
+		original = SalesInvoice.on_cancel
+
+		def falla(doc):
+			if doc.name == ventas[0].name:
+				frappe.throw("No hay existencias.")
+			original(doc)
+
+		with patch.object(SalesInvoice, "on_cancel", falla):
+			self.deshacer(ventas, nombre)
+		self.assertEqual(self.estados(ventas), [1, 1])
+		self.assertEqual(
+			carga.estado(nombre)["no_se_deshizo"],
+			f"DTE-CARGA-19: No se deshizo ninguno, porque {ventas[0].name} no se puede cancelar: No hay existencias.",
+		)
+		self.assertEqual(frappe.db.get_value("DTE", ventas[1].dte, "documento"), ventas[1].name)
+		self.assertFalse(frappe.db.exists("Bitacora DTE", {"dte": ventas[1].dte, "tipo": REGISTRO_DESHECHO}))
+
+	def test_una_venta_real_no_se_deshace(self):
+		real = self.sellada(self.borrador())
+		self.assertError("DTE-CARGA-16", self.deshacer, [real])
+		with como(CONTADOR):
+			self.assertFalse(deshacer.se_puede(SI, real.name))
+		_, (recuperada,) = self.recuperadas(1)
+		self.assertError("DTE-CARGA-16", self.deshacer, [recuperada, real])
+		self.assertEqual(self.estados([real, recuperada]), [1, 1])
+		self.assertError("DTE-CARGA-14", self.deshacer, [recuperada], motivo=" ")
+
+	def test_solo_el_administrador_dte(self):
+		_, (recuperada,) = self.recuperadas(1)
+		usuario_con_roles(CUENTAS, "Accounts Manager", "Accounts User")
+		with como(CUENTAS):
+			self.assertFalse(deshacer.se_puede(SI, recuperada.name))
+			for metodo, extra in ((deshacer.deshacer, ("x",)), (deshacer.que_arrastra, ())):
+				with self.assertRaises(frappe.PermissionError):
+					metodo(SI, json.dumps([recuperada.name]), *extra)
+
+	def test_la_recuperada_una_por_una_y_el_dte_invalidado(self):
+		si = self.sellada(self.borrador())
+		nueva = self.registrar_otra_vez(si)
+		with como(CONTADOR):
+			self.assertTrue(deshacer.se_puede(SI, nueva.name))
+		registro.escribir(nueva.dte, estado="Invalidado")
+		self.assertError("DTE-CARGA-17", self.deshacer, [nueva])
+		registro.escribir(nueva.dte, estado="Procesado")
+		self.deshacer([nueva])
+		self.assertEqual(self.estados([nueva]), [2])
+
+	def test_sus_notas_y_sus_pagos(self):
+		venta = self.sellada(self.borrador())
+		nota = make_sales_return(venta.name)
+		nota.due_date = None
+		nota.items[0].qty = -1
+		nota = self.sellada(nota)
+		self.perder(nota)
+		self.perder(venta)
+		(nueva,) = self.cargar(reglas.VENTAS)
+		(nota,) = self.cargar(reglas.NOTAS_DE_VENTA)
+		pago = get_payment_entry(SI, nueva.name, bank_account="Cash - _TC")
+		pago.references[0].allocated_amount = 5
+		pago.update(
+			{
+				"source_exchange_rate": 1,
+				"target_exchange_rate": 1,
+				"paid_amount": 5,
+				"received_amount": 5,
+				"reference_no": "1",
+				"reference_date": "2027-01-01",
+			}
+		)
+		pago.insert().submit()
+		with como(CONTADOR):
+			arrastra = deshacer.que_arrastra(SI, json.dumps([nueva.name]))
+		self.assertEqual(arrastra, {"notas": [nota.name], "pagos": [pago.name]})
+		self.deshacer([nueva])
+		self.assertEqual(self.estados([nueva, nota, pago]), [2, 2, 1])
+		self.assertEqual(frappe.db.get_value("Payment Entry", pago.name, "unallocated_amount"), 5)
+
+	def test_con_una_nota_normal_ya_no(self):
+		_, (nueva,) = self.recuperadas(1)
+		nota = make_sales_return(nueva.name)
+		nota.due_date = None
+		nota = self.sellada(nota)
+		self.assertError(
+			f"DTE-CARGA-18: {nueva.name} tiene la nota o devolución {nota.name}", self.deshacer, [nueva]
+		)
 
 
 class TestExportaciones(ConCargas, PruebaExportacion):
