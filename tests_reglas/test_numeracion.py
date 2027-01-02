@@ -83,18 +83,59 @@ def test_el_dte_que_espera_la_numeracion_no_es_un_asunto_aparte():
 
 def test_el_numero_de_la_nube_es_un_minimo():
 	error = "El último número usado debe estar entre 120 y 999 999 999 999 998."
-	assert [c.error_al_reanudar(n, 120) for n in (119, 120, 122, 130)] == [error, None, None, None]
-	assert [c.error_al_reanudar(n, 120) for n in (c.LIMITE - 1, c.LIMITE)] == [None, error]
+	assert [c.error_al_reanudar(n, 120, 0) for n in (119, 120, 122, 130)] == [error, None, None, None]
+	assert [c.error_al_reanudar(n, 120, 0) for n in (c.LIMITE - 1, c.LIMITE)] == [None, error]
+	assert [c.error_al_reanudar(c.LIMITE - 11, 120, margen) for margen in (10, 11)] == [None, error]
+	assert c.error_al_reanudar(120, 120, -1) == "El margen de seguridad no puede ser negativo."
+	assert c.MARGEN == 10
 
 
-def test_un_pendiente_que_ya_habia_salido():
-	assert c.sin_emitir("Pendiente", None)
-	assert not c.sin_emitir("Pendiente", "DTE-01-M001P001-000000000000012")
-	assert not c.sin_emitir("Rechazado", None)
-	assert c.msg_sin_firmado(12, CODIGO, "SI-1") == (
-		f"No se puede reanudar: la copia externa no tiene el documento firmado del DTE {CODIGO} (SI-1), que ya usó el "
-		"número 12. Recupera ese archivo en la copia externa y vuelve a intentarlo."
+def test_que_dte_se_recuperan_de_la_nube():
+	numero = "DTE-01-M001P001-000000000000012"
+	casos = {
+		(None, None): (True, True),  # (sellado en la nube, sin sello)
+		("Pendiente", None): (True, True),
+		("Pendiente", numero): (True, False),
+		("Transmitiendo", numero): (True, False),
+		("Contingencia", numero): (True, False),
+		("Rechazado", None): (True, False),
+		("Procesado", numero): (False, False),
+		("Invalidado", numero): (False, False),
+	}
+	for (estado, n), esperado in casos.items():
+		assert tuple(c.falta_en_erpnext(estado, n, sellado=s) for s in (True, False)) == esperado, estado
+
+
+def test_las_horas_del_respaldo_y_del_dano():
+	antes, despues, ahora = (datetime.datetime(2027, 1, 5, h) for h in (1, 17, 18))
+	assert c.error_horas(False, None, None, ahora) is None
+	assert c.error_horas(True, antes, despues, ahora) is None
+	assert c.error_horas(True, ahora, ahora, ahora) is None
+	assert c.error_horas(None, None, None, ahora) == "Indica si se restauró un respaldo."
+	assert c.error_horas(None, antes, despues, ahora) == "Indica si se restauró un respaldo."
+	falta = "Escribe la hora del respaldo y la del daño."
+	for horas in ((antes, None), (None, despues), (None, None)):
+		assert c.error_horas(True, *horas, ahora) == falta
+	orden = "La hora del respaldo va antes que la del daño, y ninguna puede ser futura."
+	assert [c.error_horas(True, despues, antes, ahora), c.error_horas(True, antes, ahora, despues)] == [
+		orden,
+		orden,
+	]
+
+
+def test_por_comprobar():
+	assert (c.NUM_05, c.NO_SE_ENVIA) == ("DTE-NUM-05", (c.NUM_04, c.NUM_05))
+	assert c.SITUACION_POR_COMPROBAR == (
+		"Por comprobar: el MH todavía no dice si tiene este DTE. El conector le vuelve a preguntar."
 	)
+	dte = {"estado": "Pendiente", "motivo_espera": c.NUM_05, "receptor": "Ana"}
+	dte |= {"documento_tipo": "Sales Invoice", "documento": "SI-1"}
+	assert pendientes.del_dte(dte, datetime.datetime(2027, 1, 1)) is None
+	assert factura.error_al_cancelar("Pendiente", "factura", c.NUM_05) == (
+		"DTE-NUM-05: El MH todavía no dice si tiene el DTE de esta factura. No se cancela hasta saberlo."
+	)
+	assert acciones.del_dte("Pendiente", c.NUM_05, es_administrador=True) == []
+	assert acciones.del_dte("Transmitiendo", c.NUM_05, es_administrador=True) == []
 
 
 def test_solo_detiene_un_numero_asignado_despues_de_reanudar():

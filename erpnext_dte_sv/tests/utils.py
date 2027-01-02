@@ -17,11 +17,13 @@ from erpnext_dte_sv import (
 	conservacion,
 	contingencia,
 	emision,
+	pendientes,
+	recuperacion,
 	registro,
 	retencion,
 )
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
-from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
+from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, LIQUIDACION
 from erpnext_dte_sv.tests.simulador_mh import mh
 
 EMPRESA = "_Test Company"
@@ -658,7 +660,7 @@ class PruebaFactura(Prueba):
 		codigos = [d.name for d in registro.de_documento(doc.doctype, doc.name)]
 		for codigo in codigos:
 			fecha = add_days(frappe.db.get_value("DTE", codigo, "fecha_emision"), -dias)
-			registro.escribir(codigo, documento_tipo=None, documento=None, fecha_emision=fecha)
+			registro.escribir(codigo, documento_tipo=None, documento=None, fecha_emision=fecha, recuperado=1)
 		frappe.db.set_value(doc.doctype, doc.name, {"dte": None, "dte_codigo_generacion": None})
 		doc.reload()
 		doc.cancel()
@@ -677,6 +679,7 @@ class PruebaFactura(Prueba):
 	def registrar_otra_vez(self, doc, dias=0):
 		"""Pierde el documento y lo registra de nuevo: queda unido a sus DTE, sin otro registro ni otro envío al MH."""
 		codigos = self.perder(doc, dias)
+		self._se_registra_desde_por_atender(doc, codigos)
 		cuantos = frappe.db.count("DTE")
 		with mh() as falso:
 			nuevo = self.validar(self.copia_recuperada(doc, codigos[0], dias))
@@ -685,6 +688,20 @@ class PruebaFactura(Prueba):
 		self.assertEqual((nuevo.dte, nuevo.dte_estado), (codigos[0], "Procesado"))
 		self.assertEqual([d.name for d in registro.de_documento(nuevo.doctype, nuevo.name)], codigos)
 		return nuevo
+
+	def _se_registra_desde_por_atender(self, doc, codigos):
+		"""«Por atender» pide el documento una sola vez, y su botón lo abre con la fecha y la persona del DTE."""
+		(asunto,) = [a for a in pendientes.asuntos(doc.company) if a.registrar]
+		self.assertEqual(asunto.nombre, codigos[0])
+		nuevo = recuperacion.registrar(asunto.nombre)
+		campo = CONTRAPARTE[doc.doctype]
+		self.assertEqual(
+			(nuevo.doctype, nuevo.company, nuevo.dte_recuperado), (doc.doctype, doc.company, codigos[0])
+		)
+		self.assertEqual(nuevo.posting_date, frappe.db.get_value("DTE", codigos[0], "fecha_emision"))
+		self.assertEqual(nuevo.get("return_against"), doc.get("return_against"))
+		if doc.doctype != "Stock Entry":
+			self.assertEqual(nuevo.get(campo), doc.get(campo))
 
 	def error_al_validar(self, nota):
 		with self.assertRaises(frappe.ValidationError) as cm:

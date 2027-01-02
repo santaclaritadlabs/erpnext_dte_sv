@@ -115,7 +115,7 @@ def _compras(empresa, *, notas=False):
 	}
 	filas, dano = [], dia_del_dano(empresa)
 	for d in _sin_compra(empresa, notas=notas):
-		json_, proveedor = json_del_dte(d), recibidos.persona_con("Supplier", d.emisor_nit)
+		json_, proveedor = json_del_dte(d), datos.persona_con("Supplier", d.emisor_nit)
 		original, mueve = _compra_que_ajusta(empresa, json_) if notas else (None, 1)
 		conocido = {
 			**fijos,
@@ -187,7 +187,7 @@ def _compra_que_ajusta(empresa, json_):
 def _proveedores(empresa):
 	"""Los que emitieron un documento sin compra, o recibieron el DTE de una, y no están en ERPNext; uno por documento de identidad."""
 	pendientes = _sin_compra(empresa, notas=False) + _sin_compra(empresa, notas=True)
-	faltan = {d.emisor_nit: d for d in pendientes if not recibidos.persona_con("Supplier", d.emisor_nit)}
+	faltan = {d.emisor_nit: d for d in pendientes if not datos.persona_con("Supplier", d.emisor_nit)}
 	filas = [reglas.proveedor(json_del_dte(d), nit) for nit, d in faltan.items()]
 	for _, json_ in _leidos(sin_documento(empresa, (SUJETO_EXCLUIDO, RETENCION))):
 		receptor = ventas.receptor(json_)
@@ -236,7 +236,7 @@ def _leidos(dtes):
 def _persona(tipo, receptor):
 	"""El cliente o el proveedor del DTE: por su documento o, si el DTE no lo trae, por su nombre."""
 	if numero := solo_digitos(receptor.get("numDocumento")):
-		return recibidos.persona_con(tipo, numero)
+		return datos.persona_con(tipo, numero)
 	campo = "customer_name" if tipo == rcarga.CLIENTE else "supplier_name"
 	iguales = frappe.get_all(
 		tipo, {campo: receptor.get("nombre") or "", "disabled": 0}, pluck="name", limit=2

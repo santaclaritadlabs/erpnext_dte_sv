@@ -6,8 +6,17 @@ frappe.provide("erpnext_dte_sv.asuntos");
 	const RECORDADA = "dte_empresa";
 
 	function abrir(a) {
-		if (a.nombre) frappe.set_route("Form", a.tipo, a.nombre);
+		if (a.registrar) registrar(a.nombre);
+		else if (a.nombre) frappe.set_route("Form", a.tipo, a.nombre);
 		else frappe.new_doc(a.tipo, a.valores);
+	}
+
+	// El documento de un DTE recuperado, sin guardar. Una devolución ya trae los datos de su factura; en los demás, los pone elegir a la persona.
+	async function registrar(nombre) {
+		const doc = await frappe.xcall("erpnext_dte_sv.recuperacion.registrar", { nombre }, "GET", { freeze: true });
+		doc.__run_link_triggers = !doc.return_against;
+		frappe.model.sync(doc);
+		frappe.set_route("Form", doc.doctype, doc.name);
 	}
 
 	function fila(a, orden) {

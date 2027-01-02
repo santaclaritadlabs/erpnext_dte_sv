@@ -325,6 +325,16 @@ def ajusta_retencion(documento):
 	return any(d["tipoDocumento"] == RETENCION for d in documento.get("documentoRelacionado") or [])
 
 
+def codigos_mh(documento):
+	"""Establecimiento y punto de venta del MH: un DTE los lleva en su número de control (DTE-01-M001P001-…) y un Evento de
+	Retorno, que no tiene, en su emisor."""
+	numero = documento["identificacion"].get("numeroControl")
+	if not numero:
+		return documento["emisor"]["codEstableMH"], documento["emisor"]["codPuntoVentaMH"]
+	parte = numero.split("-")[2]
+	return parte[:4], parte[4:]
+
+
 def receptor_de(documento):
 	"""La sección del receptor: el Evento de Retorno la llama «documento»."""
 	return documento["documento" if "documento" in documento else "receptor"]

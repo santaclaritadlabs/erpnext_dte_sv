@@ -100,7 +100,54 @@ def test_una_nota_compara_el_dte_que_ajusta():
 	assert r.lo_que_dice(dos, HOY)[-1] == ("el DTE que ajusta", "A, B")
 
 
+def test_el_dte_de_retencion_de_un_no_inscrito_no_se_pide_aparte():
+	def dte(tipo, receptor="Ana", fecha=HOY, ajusta=None):
+		documento = {"documentoRelacionado": [{"tipoDocumento": ajusta}]}
+		return {"tipo_dte": tipo, "receptor": receptor, "fecha_emision": fecha, "documento": documento}
+
+	excluido, otra_persona, otro_dia = (
+		dte("14"),
+		dte("07", "Beto"),
+		dte("07", fecha=datetime.date(2026, 12, 31)),
+	)
+	assert r.por_registrar([dte("07"), excluido, otra_persona, otro_dia]) == [
+		excluido,
+		otra_persona,
+		otro_dia,
+	]
+	assert r.por_registrar([dte("01"), excluido]) == [dte("01"), excluido]
+	# En su devolución, el retorno se pide y la nota que ajusta la retención no; la de una venta sí.
+	retorno, de_la_venta = dte("18"), dte("05", ajusta="03")
+	assert r.por_registrar([dte("05", ajusta="07"), retorno, de_la_venta]) == [retorno, de_la_venta]
+	assert r.por_registrar([dte("05", ajusta="07"), excluido]) == [dte("05", ajusta="07"), excluido]
+
+
+def test_que_documento_se_registra():
+	def dte(tipo, titulo=None):
+		return {"identificacion": {"tipoDte": tipo}, "receptor": {"bienTitulo": titulo}}
+
+	assert r.REGISTRO == {
+		"01": ("Sales Invoice", "su factura", "Registrar venta"),
+		"03": ("Sales Invoice", "su factura", "Registrar venta"),
+		"11": ("Sales Invoice", "su factura", "Registrar venta"),
+		"14": ("Purchase Invoice", "su compra", "Registrar compra"),
+		"07": ("Purchase Invoice", "su compra", "Registrar compra"),
+		"04": ("Delivery Note", "su entrega", "Registrar entrega"),
+		"08": ("Liquidacion a Mandante DTE", "su liquidación", "Registrar liquidación"),
+		"15": ("Donacion recibida DTE", "su donación", "Registrar donación"),
+		"05": (None, "su devolución", "Registrar devolución"),
+		"18": (None, "su devolución", "Registrar devolución"),
+		"06": (None, "su nota de débito", "Registrar nota de débito"),
+	}
+	assert r.doctype_que_registra(dte("01")) == "Sales Invoice"
+	assert r.doctype_que_registra(dte("04", "02")) == "Delivery Note"
+	assert r.doctype_que_registra(dte("04", "04")) == "Stock Entry"
+
+
 def test_mensajes():
+	assert r.msg_falta_la_factura("N") == (
+		"DTE-NUM-03: El DTE recuperado N ajusta otra factura que no está en ERPNext. Registra primero esa factura."
+	)
 	assert r.error_no_sale_de_aqui("N", "05") == (
 		"DTE-NUM-03: El DTE recuperado N es de tipo «Nota de crédito electrónica» y no puede salir de este documento."
 	)

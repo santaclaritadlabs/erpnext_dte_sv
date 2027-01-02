@@ -28,7 +28,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <main>
 <p class="overline">Casos de uso</p>
 <h1>Diagrama de casos de uso</h1>
-<p class="nota"><strong>Versión de trabajo.</strong> Se ajustará a medida que avancen la arquitectura y las secuencias.</p>
+<p class="nota">El conector cumple estos casos de uso, menos CU-04, que no está construido, y el conteo de pruebas de CU-09. Qué está implementado y qué falta se ve en la <a href="../trazabilidad.html">trazabilidad</a>.</p>
 
 <p class="lead">Quién usa el conector y para qué. Cada caso de uso es un objetivo completo de un actor; los pasos internos (firmar, obtener el token, asignar el número de control) quedan dentro del caso y se detallan en las <a href="../04-secuencias/emision.html">secuencias</a>.</p>
 
@@ -227,7 +227,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <li>4a. Hay una contingencia activa: el evento queda en cola hasta que vuelva el servicio.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-016, RF-033, RF-120 a RF-124, RF-136.</p>
-<p><strong>Especificación:</strong> la invalidación de la Factura Electrónica está detallada en <a href="../specs/invalidacion.html">ESP-009</a>; ahí la pide el administrador DTE y el conector cancela la factura en ERPNext después del sello.</p>
+<p><strong>Especificación:</strong> las reglas comunes y la invalidación de la Factura Electrónica están en <a href="../specs/invalidacion.html">ESP-009</a>; lo propio de cada tipo de DTE está en su especificación, de ESP-010 a ESP-015. La pide el administrador DTE, y el conector cancela el documento en ERPNext después del sello.</p>
 
 <h3 id="cu-03">CU-03 Registrar Evento de Retorno</h3>
 <dl class="meta">
@@ -253,6 +253,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <p><strong>Requisitos:</strong> RF-024, RF-053, RF-140 a RF-143.</p>
 
 <h3 id="cu-04">CU-04 Informar operaciones especiales</h3>
+<p>Sin construir: el conector no transmite este evento. A quién le afecta está en <a href="../limites.html#operaciones-especiales">Límites del conector</a>.</p>
 <dl class="meta">
 <dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH.</dd>
 <dt>Objetivo</dt><dd>Informar cada mes las operaciones documentadas con factura de venta simplificada o comprobantes de control interno autorizados.</dd>
@@ -365,6 +366,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <p><strong>Requisitos:</strong> RF-006, RF-017, RF-018, RF-171, RF-175, RF-176; RNF-036, RNF-058.</p>
 
 <h3 id="cu-09">CU-09 Ejecutar pruebas de habilitación</h3>
+<p>Construido, menos el conteo del paso 2: hoy el avance contra el mínimo se consulta en el portal del MH.</p>
 <dl class="meta">
 <dt>Actores</dt><dd>Usuario administrador (principal); Sistema de Transmisión del MH (ambiente de pruebas).</dd>
 <dt>Objetivo</dt><dd>Completar las transmisiones exitosas mínimas que exige el MH antes de autorizar al emisor en producción.</dd>
@@ -426,7 +428,7 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <p><strong>Requisitos:</strong> RF-011, RF-016, RF-134, RF-138, RF-172.</p>
 
 <h3 id="cu-12">CU-12 Retener y registrar la renta</h3>
-<p>Especificado en <a href="../specs/retencion-renta.html">ESP-016</a>; todavía sin construir.</p>
+<p>Especificado en <a href="../specs/retencion-renta.html">ESP-016</a>.</p>
 <dl class="meta">
 <dt>Actores</dt><dd>Usuario de facturación, que aquí registra compras y cobros (principal); receptor, el proveedor que recibe la constancia.</dd>
 <dt>Objetivo</dt><dd>Retener la renta que manda la ley al comprar, entregar la constancia al proveedor y registrar la renta que los clientes le retienen a la empresa.</dd>

@@ -34,6 +34,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import notas
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.correlativo import NUM_05
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 LT = "Lote DTE"
@@ -65,7 +66,13 @@ def regularizar(nombre):
 
 def _consulta_previa(nombre):
 	"""Obligatoria antes del evento (PMH-05). False si alguna consulta no respondió: no se arma el evento todavía."""
-	for d in contingencia.dtes_de(nombre, consultar_antes_evento=1, rechazo_004=0, evento=["is", "not set"]):
+	for d in contingencia.dtes_de(
+		nombre,
+		consultar_antes_evento=1,
+		rechazo_004=0,
+		evento=["is", "not set"],
+		motivo_espera=["!=", NUM_05],
+	):
 		salida, http, cuerpo = transmision.consultar(d)
 		if salida in (resp.PROCESADO, resp.RECHAZADO) or rc.no_lo_tiene(cuerpo):
 			transmision.aplicar_consulta(d, salida, http, cuerpo)
@@ -105,6 +112,7 @@ def _enviar_eventos(nombre, detenidos):
 			evento=["is", "not set"],
 			consultar_antes_evento=0,
 			rechazo_004=0,
+			motivo_espera=["!=", NUM_05],
 		)
 		if d not in detenidos
 	]
@@ -373,6 +381,7 @@ def _enviar_lotes(nombre, detenidos):
 				"estado": CONTINGENCIA,
 				"etapa_contingencia": rc.INFORMADO,
 				"rechazo_004": 0,
+				"motivo_espera": ["!=", NUM_05],
 			},
 			fields=[
 				"name",

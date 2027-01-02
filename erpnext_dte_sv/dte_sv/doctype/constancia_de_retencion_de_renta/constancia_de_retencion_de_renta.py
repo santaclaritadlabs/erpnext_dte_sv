@@ -11,7 +11,8 @@ class Constanciaderetencionderenta(Document):
 	"""La escribe solo el conector (constancia_renta.py): es el comprobante que ya tiene el proveedor."""
 
 	def autoname(self):
-		self.name = make_autoname(f"{SERIE}{getdate(self.fecha_emision).year}-.#####")
+		# La que el proveedor ya tenía conserva su número.
+		self.name = self.flags.numero or make_autoname(f"{SERIE}{getdate(self.fecha_emision).year}-.#####")
 
 	def validate(self):
 		if not del_conector():
