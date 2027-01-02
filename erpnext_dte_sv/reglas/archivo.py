@@ -49,6 +49,12 @@ def ruta(nit, ambiente, fecha, nombre):
 	return f"{nit}/{ambiente}/{fecha:%Y}/{fecha:%m}/{nombre}"
 
 
+def meses(desde, hasta):
+	"""Las carpetas «aaaa/mm» de los meses entre las dos fechas, incluidos."""
+	primero, ultimo = (f.year * 12 + f.month - 1 for f in (desde, hasta))
+	return [f"{m // 12}/{m % 12 + 1:02d}" for m in range(primero, ultimo + 1)]
+
+
 def ruta_recibido(nit, ambiente, fecha, nombre):
 	"""<NIT>/<ambiente>/recibidos/<aaaa>/<mm>/<archivo>, por la fecha del documento. ambiente vacío: no es un DTE, y va en
 	<NIT>/recibidos-sin-dte/."""

@@ -2,7 +2,15 @@
 
 import frappe
 
-from erpnext_dte_sv import conservacion, emision, entrega, numeracion_botones, pendientes
+from erpnext_dte_sv import (
+	archivos,
+	conservacion,
+	emision,
+	entrega,
+	numeracion_botones,
+	originales,
+	pendientes,
+)
 from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaFactura
@@ -16,6 +24,16 @@ class TrasRestaurar(PruebaFactura):
 	def setUp(self):
 		super().setUp()
 		frappe.db.delete("Comment", {"reference_doctype": CORRELATIVO})
+		self.addCleanup(setattr, frappe.local, "uploaded_file", None)
+
+	def subir(self, contenido, archivo="ana.json"):
+		frappe.local.uploaded_file, frappe.local.uploaded_filename = contenido, archivo
+		r = originales.subir()
+		frappe.db.commit()
+		return r
+
+	def json_de(self, si):
+		return archivos.leer(si.dte, f"{si.dte}.json")
 
 	def emitida(self, *, copiar=True):
 		si = self.validada()

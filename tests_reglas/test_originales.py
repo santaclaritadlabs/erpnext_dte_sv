@@ -144,10 +144,90 @@ def test_los_avisos():
 		"DTE-NUM-03: otro total. Cancela SI-1 y registra otra con los datos del DTE."
 	)
 	assert o.msg_resumen(3, 0, []) == "DTE recuperados: 3."
+	assert o.msg_resumen(0, 0, [], invalidaciones=2) == "DTE recuperados: 0. Invalidaciones recuperadas: 2."
 	assert o.msg_resumen(3, 2, ["7", "9"]) == (
 		"DTE recuperados: 3. Por comprobar en el MH: 2. El conector sigue preguntando. Sin recuperar: 7, 9. Busca sus archivos JSON "
 		"y usa «Subir DTE»."
 	)
+
+
+EVENTO = "0A1B2C3D-0000-4000-8000-00000000EEEE"
+
+
+def invalidacion(**dte):
+	return {
+		"identificacion": {
+			"ambiente": "01",
+			"codigoGeneracion": EVENTO,
+			"fecEmi": "2026-12-02",
+			"horEmi": "11:00:00",
+		},
+		"emisor": {"nit": "06140101901011"},
+		"documento": {"codigoGeneracion": CODIGO, "numeroControl": NUMERO, "nombre": "Ana"} | dte,
+		"motivo": {"tipoAnulacion": 2},
+	}
+
+
+def test_lee_una_invalidacion():
+	doc = invalidacion()
+	ev = o.leer_invalidacion(archivo(doc))
+	assert ev == o.Invalidacion(
+		codigo=EVENTO,
+		invalidado=CODIGO,
+		numero=NUMERO,
+		ambiente="Producción",
+		nit="06140101901011",
+		fecha=datetime.date(2026, 12, 2),
+		hora="11:00:00",
+		sello="X",
+		documento=doc,
+		jws=firmado(doc),
+		contenido=json.dumps(
+			{**doc, "firmaElectronica": firmado(doc), "selloRecibido": "X"}, separators=(",", ":")
+		).encode(),
+	)
+	assert ev.nombre == f"Invalidación del DTE {NUMERO}"
+	sin_numero = o.leer_invalidacion(
+		archivo(invalidacion(numeroControl=None, nombre="Peña"), selloRecibido=None)
+	)
+	assert (sin_numero.nombre, sin_numero.sello) == (f"Invalidación del DTE {CODIGO}", None)
+	assert "Peña".encode() in sin_numero.contenido
+
+
+def test_los_datos_de_una_invalidacion_son_los_firmados():
+	"""El archivo puede decir otra cosa fuera de la firma."""
+	doc = invalidacion()
+	assert o.leer_invalidacion(archivo(doc, documento={"codigoGeneracion": EVENTO})).invalidado == CODIGO
+
+
+@pytest.mark.parametrize(
+	"contenido",
+	[
+		b"no es un json",
+		archivo(documento()),
+		archivo(invalidacion(codigoGeneracion="../otro")),
+		archivo(invalidacion() | {"motivo": {"tipoAnulacion": "otro"}}),
+	],
+)
+def test_lo_que_no_es_una_invalidacion(contenido):
+	assert o.leer_invalidacion(contenido) is None
+
+
+def test_tipo_firmado():
+	assert o.tipo_firmado(firmado(documento())) == "01"
+	assert o.tipo_firmado(firmado(invalidacion())) is None
+
+
+def test_una_invalidacion_sin_sello_no_prueba_nada():
+	assert o.error_sin_sello("x.json") == (
+		"DTE-NUM-06: x.json no lleva el sello del MH, así que no prueba que el DTE se invalidó."
+	)
+
+
+@pytest.mark.parametrize("falta", [None, "sellado", "es_tecnico", "restaurado"])
+def test_se_marca_invalidado(falta):
+	datos = {c: c != falta for c in ("sellado", "es_tecnico", "restaurado")}
+	assert o.se_marca_invalidado(**datos) is (falta is None)
 
 
 @pytest.mark.parametrize(
@@ -190,4 +270,32 @@ def test_de_que_archivo_es_el_sello(estado, consultar, restaurado, es_suyo):
 def test_mensaje_del_que_erpnext_todavia_envia():
 	assert o.msg_lo_envia_erpnext(NUMERO) == (
 		f"DTE-NUM-06: ERPNext ya tiene el DTE {NUMERO} con su factura y lo envía al MH. No hay que facturar esa venta de nuevo."
+	)
+
+
+@pytest.mark.parametrize(
+	("es_tecnico", "tras_restaurar", "rechazada", "error"),
+	[
+		(True, True, False, None),
+		(True, True, True, "DTE-NUM-06: a.json es una invalidación que el MH rechazó."),
+		(
+			True,
+			False,
+			False,
+			"DTE-NUM-06: a.json es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene.",
+		),
+		(
+			False,
+			True,
+			False,
+			"DTE-NUM-06: a.json es una invalidación. La sube el técnico (System Manager).",
+		),
+	],
+)
+def test_cuando_se_acepta_una_invalidacion(es_tecnico, tras_restaurar, rechazada, error):
+	assert (
+		o.error_de_la_invalidacion(
+			"a.json", es_tecnico=es_tecnico, tras_restaurar=tras_restaurar, rechazada=rechazada
+		)
+		== error
 	)

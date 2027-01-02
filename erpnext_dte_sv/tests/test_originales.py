@@ -30,19 +30,6 @@ DT = "DTE"
 
 
 class TestOriginales(TrasRestaurar):
-	def setUp(self):
-		super().setUp()
-		self.addCleanup(setattr, frappe.local, "uploaded_file", None)
-
-	def subir(self, contenido, archivo="ana.json"):
-		frappe.local.uploaded_file, frappe.local.uploaded_filename = contenido, archivo
-		r = originales.subir()
-		frappe.db.commit()
-		return r
-
-	def json_de(self, si):
-		return archivos.leer(si.dte, f"{si.dte}.json")
-
 	def perdida(self, **kw):
 		"""La venta de Ana: el MH la selló y el respaldo no la tiene. Devuelve la factura y el JSON que recibió ella."""
 		si = self.emitida(**kw)

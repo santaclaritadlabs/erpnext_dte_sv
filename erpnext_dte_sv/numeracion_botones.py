@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos, originales
+from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos, originales, originales_nube
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
 	Serie,
 	usado_con_la_otra_numeracion,
@@ -314,7 +314,7 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 def recuperar(nombre, desde, *, sin_nube):
 	"""Después de reanudar: guarda los DTE de la nube que ERPNext no tiene y le pregunta al MH por los que quedaron sin terminar. desde: el
 	número hasta el que la nube ya se había comparado. Hace commit."""
-	campos = ["name", "empresa", "establecimiento", "ejercicio", "ambiente"]
+	campos = ["name", "empresa", "establecimiento", "ejercicio", "ambiente", "hora_respaldo", "hora_dano"]
 	c = frappe.db.get_value(CORRELATIVO, nombre, campos, as_dict=True)
 	c.reanudada_desde = desde
 	nube = SimpleNamespace(faltan=[], sin_nube=None) if sin_nube else _comparar(c)
@@ -327,12 +327,25 @@ def recuperar(nombre, desde, *, sin_nube):
 		cuantos[situacion] += 1
 		if situacion == ro.NO_SE_GUARDO:
 			sin_recuperar.append(str(f.numero))
+	invalidaciones = []
+	if not (sin_nube or nube.sin_nube):
+		retornos, invalidaciones, fallidos = originales_nube.recuperar(
+			c.empresa, c.ambiente, c.hora_respaldo, c.hora_dano
+		)
+		cuantos.update(retornos)
+		sin_recuperar += fallidos
 	originales.revisar_por_comprobar()
-	if nube.faltan or nube.sin_nube:
+	if sin_recuperar or cuantos or ro.RECUPERADO in invalidaciones or nube.sin_nube:
 		datos.avisar(
 			[frappe.session.user],
 			f"Recuperación de DTE: {nombre}",
-			nube.sin_nube or ro.msg_resumen(cuantos[ro.RECUPERADO], cuantos[ro.POR_COMPROBAR], sin_recuperar),
+			nube.sin_nube
+			or ro.msg_resumen(
+				cuantos[ro.RECUPERADO],
+				cuantos[ro.POR_COMPROBAR],
+				sin_recuperar,
+				invalidaciones=invalidaciones.count(ro.RECUPERADO),
+			),
 			CORRELATIVO,
 			nombre,
 		)

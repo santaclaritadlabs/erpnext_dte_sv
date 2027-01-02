@@ -1,5 +1,7 @@
 """Qué sale del servidor hacia la nube y hacia el correo de respaldo (ESP-021)."""
 
+import datetime
+
 import pytest
 
 from erpnext_dte_sv.reglas import archivo, estados
@@ -102,3 +104,9 @@ def test_cada_copia_elegida_trae_su_prueba():
 
 def test_el_error_de_correo_se_reconoce_en_mayusculas():
 	assert archivo.explicar_error_de_correo("AUTHENTICATION FAILED") == archivo.ERRORES_DE_CORREO[0][1]
+
+
+def test_meses():
+	d = datetime.date
+	assert archivo.meses(d(2026, 11, 30), d(2027, 1, 2)) == ["2026/11", "2026/12", "2027/01"]
+	assert archivo.meses(d(2027, 1, 1), d(2027, 1, 2)) == ["2027/01"]

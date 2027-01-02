@@ -13,6 +13,7 @@ from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import correlativo
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.cre import CODIGO_DE_GENERACION
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
 EMISOR = "Emisor DTE"
@@ -261,6 +262,14 @@ def numeros_copiados(s3, bucket, carpeta, despues_de):
 		reglas.leer_numero(o["Key"].removeprefix(carpeta)) for p in paginas for o in p.get("Contents", [])
 	)
 	return [n for n in leidos if n]
+
+
+def codigos_copiados(s3, bucket, carpeta, extension=""):
+	"""Los códigos de generación que dan nombre a los archivos de la carpeta con esa extensión."""
+	paginas = s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=carpeta)
+	nombres = (o["Key"].removeprefix(carpeta) for p in paginas for o in p.get("Contents", []))
+	codigos = (n.removesuffix(extension) for n in nombres if n.endswith(extension))
+	return [c for c in codigos if CODIGO_DE_GENERACION.fullmatch(c)]
 
 
 def firmado_copiado(s3, bucket, carpeta, codigo):
