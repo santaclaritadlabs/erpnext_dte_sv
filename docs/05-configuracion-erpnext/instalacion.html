@@ -402,6 +402,21 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <h2>6. Prueba en el ambiente de pruebas</h2>
 <p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Después se cargan las credenciales de producción en su sección, se pulsa «Probar conexión» en esa misma sección y, con todo en verde, el técnico cambia el Ambiente a Producción y confirma. Las credenciales de pruebas se conservan para volver a pruebas cuando haga falta, por ejemplo para las pruebas mínimas de un tipo de DTE nuevo.</p>
 
+<h3 id="copia-sin-datos">Crear un sitio de pruebas con la configuración del real</h3>
+<p>El técnico puede ensayar en un sitio aparte que tenga la misma configuración, sin clientes, facturas, usuarios ni contraseñas. En el sitio real ejecuta:</p>
+<pre><code>bench --site SITIO dte-copiar-configuracion</code></pre>
+<p>El comando solo lee. Con <code>--con-productos</code> pasan también los productos y sus precios generales. Al terminar muestra los textos que pasaron, para revisar que no tengan datos personales, y lo que no pasó. Deja dos archivos en la carpeta privada de respaldos: uno con la configuración y otro con los logos. Un usuario con el rol System Manager los descarga desde <code>/backups/ARCHIVO</code>.</p>
+<ol>
+<li>Crear un sitio nuevo, con otro nombre y con las mismas versiones de ERPNext y del conector.</li>
+<li>Cargar los archivos y actualizar el sitio:
+<pre><code>bench --site NUEVO restore CONFIGURACION.sql.gz --with-public-files LOGOS.tar
+bench --site NUEVO migrate
+bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
+<li>Borrar los dos archivos, también del sitio real.</li>
+<li>En el Emisor DTE, cargar las contraseñas del MH del ambiente, indicar el último número de control usado en ese ambiente durante el año y pulsar «Autorizar este sitio».</li>
+</ol>
+<p>La copia de un sitio de Producción queda en Pruebas. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
+
 <h2 id="antes-de-actualizar">7. Antes de actualizar ERPNext</h2>
 <p>Versiones declaradas hoy: <strong>ERPNext y Frappe v16</strong>. Esta lista se actualiza con cada versión del conector. El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
 <ul>
@@ -464,6 +479,7 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <tr><td>DTE-FSE-01</td><td>Al validar una compra a un sujeto excluido a la que le falta un dato del proveedor, o cuyo proveedor tiene NRC.</td><td>Completar en el proveedor o en su dirección lo que dice el mensaje. Si está inscrito en IVA, desmarcar «Sujeto excluido del IVA».</td></tr>
 <tr><td>DTE-FSE-02</td><td>Al validar una compra a un sujeto excluido que lleva una fila de IVA.</td><td>Quitar la fila de IVA, o revisar si el proveedor está inscrito.</td></tr>
 <tr><td>DTE-FSE-03</td><td>Al validar una compra con renta retenida sin la «Cuenta de renta retenida por pagar». Avisa también a los System Manager.</td><td>El técnico elige la cuenta en el Emisor DTE.</td></tr>
+<tr><td>DTE-COPIA-01</td><td>Al ejecutar <code>dte-copiar-configuracion</code> en un sitio que no usa MariaDB.</td><td>La copia sin datos solo funciona con MariaDB.</td></tr>
 <tr><td>DTE-COMPRA-01</td><td>Al validar una compra sin el número del documento del proveedor. No se pide en una factura de sujeto excluido, una devolución, un saldo inicial ni una compra entre locales de la misma empresa.</td><td>Escribirlo en «Supplier Invoice No», o «S/N» si el documento no trae número. Con «Check Supplier Invoice Number Uniqueness» activo en Accounts Settings, ERPNext no acepta dos «S/N» del mismo proveedor en el año: se escribe «S/N» y la fecha, por ejemplo «S/N 24-12». Las compras que ERPNext crea solas (Subscription, Auto Repeat) quedan en borrador hasta que una persona escribe el número y las valida.</td></tr>
 <tr><td>DTE-CRE-01</td><td>Al validar una compra con retención sin el «Documento del proveedor», su número o su fecha.</td><td>Llenar los tres datos en la compra.</td></tr>
 <tr><td>DTE-CRE-02</td><td>Al validar una compra con retención a un proveedor sin NIT, actividad económica o dirección completa.</td><td>Completar en el proveedor o en su dirección lo que dice el mensaje.</td></tr>
