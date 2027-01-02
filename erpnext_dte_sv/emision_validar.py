@@ -11,6 +11,7 @@ from frappe.utils import cint, get_datetime, getdate
 
 from erpnext_dte_sv import (
 	agentes,
+	ambiente_del_sitio,
 	bitacora,
 	cargos,
 	compras,
@@ -25,6 +26,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import DESCARTADO, DT, PENDIENTE, RECHAZADO, encolar_emision, escribir
+from erpnext_dte_sv.reglas import ambiente as ra
 from erpnext_dte_sv.reglas import caja as rcj
 from erpnext_dte_sv.reglas import calculo, cre, factura, fse, tipos, validacion
 from erpnext_dte_sv.reglas import cargos as reglas_de_cargos
@@ -386,6 +388,8 @@ def reutilizar(nombre, inv, anterior, **fecha):
 
 def al_validar(inv):
 	"""on_submit: crea el DTE Pendiente (o reutiliza el rechazado en una corrección) y encola su emisión."""
+	ambiente = frappe.db.get_value("Emisor DTE", inv.company, "ambiente")
+	datos.error(ra.error_sin_elegir(inv.company, ambiente) or ambiente_del_sitio.impedimento(ambiente)[1])
 	ahora = ahora_sv()
 	if inv.flags.dte_correccion:
 		nombre = _corregir_venta_de_caja(inv, inv.flags.dte_correccion, ahora)

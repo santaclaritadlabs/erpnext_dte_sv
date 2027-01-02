@@ -29,8 +29,8 @@
 <table>
 <thead><tr><th>Dato</th><th>Para qué sirve</th></tr></thead>
 <tbody>
-<tr><td>Ambiente</td><td><code>00</code> pruebas o <code>01</code> producción. Define a qué servicios del MH se envía y se incluye en cada DTE.</td></tr>
-<tr><td>Credenciales de pruebas y de producción</td><td>Dos juegos, uno por ambiente del MH, cada uno con la contraseña de la API, el certificado de firma (archivo .crt) y la contraseña de su llave privada. El usuario de la API es el NIT de la empresa, sin guiones, y se toma de la compañía. El Ambiente elige qué juego se usa; cambiar de ambiente no borra el otro.</td></tr>
+<tr><td>Ambiente</td><td><code>00</code> pruebas o <code>01</code> producción. Define a qué servicios del MH se envía y se incluye en cada DTE. Es uno solo para todo el sitio y queda fijo desde la primera factura: para ensayar se usa <a href="#copia-sin-datos">otro sitio</a>.</td></tr>
+<tr><td>Credenciales del MH</td><td>Las del ambiente del sitio, de pruebas o de producción: la contraseña de la API, el certificado de firma (archivo .crt) y la contraseña de su llave privada. El usuario de la API es el NIT de la empresa, sin guiones, y se toma de la compañía. Son distintas en cada ambiente.</td></tr>
 <tr><td>Numeración de los DTE</td><td>Una serie de correlativos para toda la empresa o una por establecimiento (ver Correlativos).</td></tr>
 <tr><td>Tipos de DTE</td><td>Qué tipos emite la empresa. De qué documento de ERPNext sale cada tipo lo fija el conector y se ve en la sección «Formato del MH». Solo se ofrecen los tipos que la versión instalada del conector puede emitir. Cada punto de venta puede limitar los tipos que emite.</td></tr>
 <tr><td>Tiempo de espera y reintentos</td><td>Cuánto esperar la respuesta del MH y cuántas veces reintentar antes de pasar a contingencia.</td></tr>
@@ -48,8 +48,8 @@
 <p>Con un certificado cargado, el NIT de la compañía ya no se puede cambiar (DTE-EMISOR-04). Si la empresa cambia de razón social, se renombra la compañía en ERPNext y se conservan las credenciales, el certificado y la numeración.</p>
 
 <h3 id="probar-conexion">Probar conexión y estado de la conexión</h3>
-<p>El botón «Probar conexión» del Emisor DTE lo pueden usar el técnico y los administradores DTE. Está junto al «Estado de la conexión» de cada ambiente, así que permite probar las credenciales de producción antes de cambiar el ambiente. Comprueba en orden el sitio autorizado, la aceptación del riesgo si la protección es «Ninguna», la llave de la protección adicional, el certificado, la firma de un documento de prueba y la autenticación con el MH. Para en el primer paso que falla, muestra su mensaje y no transmite ningún documento. Corre en un trabajador en segundo plano, así que también detecta una variable de entorno que falta solo en los trabajadores.</p>
-<p>El campo «Estado de la conexión» muestra, por ambiente, lo que pasó la última vez que el conector se conectó con el MH: en verde, conectado y hasta cuándo vale el token; en rojo, credenciales rechazadas, certificado vencido, llave externa no disponible, sitio no autorizado o riesgo sin aceptar. Mientras esté en rojo, no se envían documentos.</p>
+<p>El botón «Probar conexión» del Emisor DTE lo pueden usar el técnico y los administradores DTE. Está junto al «Estado de la conexión». Comprueba en orden el sitio autorizado, la aceptación del riesgo si la protección es «Ninguna», la llave de la protección adicional, el certificado, la firma de un documento de prueba y la autenticación con el MH. Para en el primer paso que falla, muestra su mensaje y no transmite ningún documento. Corre en un trabajador en segundo plano, así que también detecta una variable de entorno que falta solo en los trabajadores.</p>
+<p>El campo «Estado de la conexión» muestra lo que pasó la última vez que el conector se conectó con el MH: en verde, conectado y hasta cuándo vale el token; en rojo, credenciales rechazadas, certificado vencido, llave externa no disponible, sitio no autorizado o riesgo sin aceptar. Mientras esté en rojo, no se envían documentos.</p>
 
 <h3 id="credenciales-rechazadas">Si el MH rechaza las credenciales</h3>
 <p>El conector se autentica una sola vez por cada acción de una persona y nunca reintenta con una contraseña rechazada, porque el MH bloquea el usuario de la API después de más de tres intentos fallidos. Tras un rechazo, el emisor queda bloqueado en ese ambiente, las facturas se siguen registrando y sus DTE esperan, y los administradores DTE y los System Manager reciben un aviso con el código y qué hacer:</p>
@@ -75,10 +75,10 @@
 <h4 id="datos-del-contador">Datos que el contador prepara para la puesta en marcha</h4>
 <ul>
 <li>NIT, NRC, razón social, nombre comercial y actividad económica de la empresa, como aparecen en su registro ante el MH.</li>
-<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente de pruebas y, cuando el MH lo autorice, del de producción. Cómo obtenerlos y cómo entregarlos al técnico: <a href="credenciales-mh.html">Credenciales del MH</a>.</li>
+<li>Usuario y contraseña de la API del MH, y el archivo del certificado de firma con la contraseña de su llave privada, del ambiente del sitio: las de pruebas para el sitio de pruebas y, cuando el MH lo autorice, las de producción para el real. Cómo obtenerlos y cómo entregarlos al técnico: <a href="credenciales-mh.html">Credenciales del MH</a>.</li>
 <li>Tipos de DTE que la empresa está autorizada a emitir y, si alguna caja o canal debe emitir menos tipos, cuáles emite cada uno.</li>
 <li>Establecimientos y puntos de venta con los códigos que asignó el MH, su dirección con distrito y, si los usa, los códigos internos de la empresa.</li>
-<li>Si la numeración es una para toda la empresa o una por establecimiento, y el número de control más alto del año si ya emitía DTE con otro sistema.</li>
+<li>Si la numeración es una para toda la empresa o una por establecimiento, y si este año ya usó números de control en otro sistema o en otro sitio; en ese caso, el más alto.</li>
 <li>Qué cuentas registran cada tributo del MH (por ejemplo, IVA débito fiscal), qué forma de pago del MH corresponde a cada modo de pago y qué unidad del MH a cada unidad de medida.</li>
 </ul>
 <h3 id="que-hace-el-tecnico">Qué hace el técnico</h3>
@@ -133,14 +133,14 @@
 <p>Si el servidor tiene credenciales propias del servicio (rol de la máquina en AWS, cuenta de servicio de la máquina en Google), se dejan vacías las del Emisor DTE. Si se escriben en el Emisor DTE, quedan dentro del sitio y viajan en sus copias: en cuanto una copia se exponga, se corta su acceso como dice la tabla. En AWS, Google y Oracle conviene activar la espera antes de borrar una llave; en OpenBao, respaldar el servidor. Una llave borrada deja las credenciales cifradas irrecuperables.</p>
 
 <h3 id="sitio-autorizado">Sitio autorizado: copias y migraciones</h3>
-<p>Solo un sitio por emisor puede firmar y hablar con el MH: el sitio donde se creó el Emisor DTE, identificado por el nombre del sitio en Frappe y el de su base de datos. Una copia restaurada con otro nombre no firma ni envía nada (DTE-SITIO-01) y avisa al técnico, con copia a los administradores DTE. Así una copia de pruebas no repite números de control de producción ni envía DTE reales.</p>
+<p>Solo un sitio por emisor puede firmar y hablar con el MH: el sitio donde se creó el Emisor DTE, identificado por el nombre del sitio en Frappe y el de su base de datos. Una copia restaurada con otro nombre no firma ni envía nada (DTE-SITIO-01) y avisa al técnico, con copia a los administradores DTE. Tampoco envía los correos del conector ni usa la nube de la empresa. Así una copia no repite números de control de producción, no envía DTE reales y no escribe a los clientes.</p>
 <ul>
-<li><strong>Toda copia usa un nombre de sitio distinto</strong> del de producción. Una copia con el mismo nombre de sitio y de base de datos no se distingue del original.</li>
-<li><strong>Copia para probar sin el MH:</strong> no se hace nada.</li>
-<li><strong>Copia que debe hablar con el ambiente de pruebas del MH:</strong> el técnico cambia su Ambiente a Pruebas y pulsa «Autorizar este sitio». En esa copia no se usa «Probar conexión» con Producción, porque sí se autenticaría con las credenciales de producción que trae la copia.</li>
+<li><strong>Toda copia se carga en un sitio nuevo, con otro nombre.</strong> Una copia con el mismo nombre de sitio y de base de datos, como un servidor duplicado entero, no se distingue del original y emite como él.</li>
+<li><strong>Copia completa para ensayar una actualización:</strong> antes de cargarla, el técnico apaga en el sitio nuevo las tareas programadas y los correos de ERPNext (<code>bench --site NUEVO scheduler disable</code> y <code>bench --site NUEVO set-config mute_emails 1</code>). Los correos que ERPNext envía por su cuenta no dependen del conector. En esa copia nadie pulsa «Autorizar este sitio».</li>
+<li><strong>Sitio para emitir pruebas:</strong> se crea con la <a href="#copia-sin-datos">copia de la configuración, sin datos</a>.</li>
 <li><strong>Migración real a un sitio con otro nombre:</strong> el técnico apaga el sitio anterior y después pulsa «Autorizar este sitio» en el nuevo. Mover el mismo sitio a otro servidor, con el mismo nombre y la misma base de datos, no pide autorizar nada.</li>
 </ul>
-<p>El botón solo aparece cuando el sitio no coincide y solo para el System Manager. Cada autorización avisa a los administradores DTE.</p>
+<p>El botón solo aparece cuando el sitio no coincide y el ambiente está elegido, y solo para el System Manager. Si falta responder por la numeración anterior, no autoriza (DTE-AMBIENTE-06). Cada autorización avisa a los administradores DTE.</p>
 
 <h3 id="clasificar">Clasificar lo que vende la empresa</h3>
 <p>Antes de la primera factura, la empresa decide qué ventas son gravadas, exentas o no sujetas, porque el DTE las informa por separado y ERPNext registra igual una venta exenta y una no sujeta (sin IVA).</p>
@@ -376,9 +376,9 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 
 <h2>4. Correlativos (número de control)</h2>
 <p>Cada DTE lleva un <strong>número de control</strong> con el formato <code>DTE-TT-EEEEPPPP-NNNNNNNNNNNNNNN</code>: tipo de documento, códigos de establecimiento y punto de venta asignados por el MH, y un correlativo de 15 dígitos. Todos los tipos de DTE comparten la misma serie de correlativos: si una factura lleva el 10, el crédito fiscal siguiente lleva el 11. La serie es una para toda la empresa o una por establecimiento, según elija el emisor en su configuración; nunca hay una por tipo de documento ni por punto de venta (NCT 7.1.2). La elección se puede cambiar mientras no haya números de Producción en el año; los DTE de Pruebas no lo impiden.</p>
-<p>Los DTE de Pruebas y los de Producción se numeran por separado. Ejemplo: después de 111 DTE de prueba, el primer DTE de Producción lleva el 1. La sección «Correlativo» del Emisor DTE muestra el último número usado de cada serie del año.</p>
+<p>Los DTE de Pruebas y los de Producción se numeran por separado. Ejemplo: después de 111 DTE en el sitio de pruebas, el primer DTE del sitio de Producción lleva el 1. La sección «Correlativo» del Emisor DTE muestra el último número usado de cada serie del año en el ambiente del sitio.</p>
 <p>La serie vuelve a 1 con el primer DTE de cada año fiscal. El año lo da la fecha de emisión: un DTE generado en diciembre y transmitido en enero conserva su número de diciembre. La fecha se lee en la zona horaria del sitio, que debe ser America/El_Salvador (el asistente de ERPNext la pone según el país). Si es otra, el Emisor DTE lo avisa al guardarse.</p>
-<p>Si la empresa ya emitió DTE este año con otro sistema, el técnico pulsa <strong>«Cambiar»</strong> junto a la serie de Producción, en la sección «Correlativo» del Emisor DTE, y escribe el número de control más alto que emitió ese sistema, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento). Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado. Ejemplo: escribe 180 y el primer DTE del conector lleva el 181. El número se puede corregir mientras el conector no haya usado ninguno de esa serie. El cuadro que confirma el paso a Producción muestra el primer número de control, para comprobarlo.</p>
+<p>La sección «Correlativo» pregunta <strong>«¿Ya usó números de control en &lt;año&gt; en otro sistema?»</strong>. Hay que responder para activar el emisor. Otro sitio de ERPNext también cuenta. Con «Sí», el técnico escribe el número de control más alto que emitió ese sistema, entre todos los tipos de DTE (por establecimiento, si numera por establecimiento). Así continúa sin repetir números aunque su sistema anterior numerara cada tipo por separado. Ejemplo: escribe 180 y el primer DTE del conector lleva el 181. El número se puede corregir con «Cambiar» mientras el conector no haya usado ninguno de esa serie.</p>
 <h3 id="restaurar-respaldo">Después de restaurar un respaldo</h3>
 <p>Un respaldo devuelve la numeración al último número que tenía. ERPNext no sabe que fue restaurado: si se factura sin seguir estos pasos, los números se repiten y puede que nadie lo note (<a href="../specs/respaldo-de-los-dte.html#protocolo">ESP-021</a>).</p>
 <p>Si el servidor solo se cayó y la base de datos está completa, no restaures nada: al volver, el conector consulta en el MH los DTE que quedaron en camino.</p>
@@ -400,7 +400,23 @@ Con la 133 no hay que hacer nada: Frappe la descarga la primera vez (unos 113 MB
 <p>Al cerrar la caja, el conector no deja validar el cierre si alguna venta tiene el DTE rechazado o pendiente fuera de fecha (DTE-CAJA-05): una vez cerrada la caja, ERPNext no deja cancelar esas ventas para corregirlas.</p>
 
 <h2>6. Prueba en el ambiente de pruebas</h2>
-<p>Antes de pasar a producción, se emite al menos un DTE de cada tipo en el ambiente de pruebas y se confirma que el MH devuelve el sello de recepción. Después se cargan las credenciales de producción en su sección, se pulsa «Probar conexión» en esa misma sección y, con todo en verde, el técnico cambia el Ambiente a Producción y confirma. Las credenciales de pruebas se conservan para volver a pruebas cuando haga falta, por ejemplo para las pruebas mínimas de un tipo de DTE nuevo.</p>
+<p>Antes de facturar de verdad, se emite al menos un DTE de cada tipo en un sitio de Pruebas y se confirma que el MH devuelve el sello de recepción. Ese sitio se queda en Pruebas. Para Producción, el técnico crea otro con el mismo comando que copia la configuración, elige Producción, carga sus credenciales y pulsa «Probar conexión». Conviene conservar el de pruebas: las pruebas mínimas de un tipo de DTE nuevo se hacen ahí. Si se borra, hay que anotar antes su último número de control, porque el siguiente sitio de pruebas continúa desde él.</p>
+<p>Al actualizar el conector, un sitio que ya tiene DTE de los dos ambientes deja de emitir (DTE-AMBIENTE-03). El técnico crea otro para Producción y escribe ahí el último número de control usado en Producción. El sitio viejo no se borra: conserva los DTE que la ley obliga a guardar, y desde él se consultan, se imprimen, se descargan y se reenvían.</p>
+
+<h3 id="copia-sin-datos">Crear un sitio de pruebas con la configuración del real</h3>
+<p>El técnico puede ensayar en un sitio aparte que tenga la misma configuración, sin clientes, facturas, usuarios ni contraseñas. En el sitio real ejecuta:</p>
+<pre><code>bench --site SITIO dte-copiar-configuracion</code></pre>
+<p>El comando solo lee. Con <code>--con-productos</code> pasan también los productos y sus precios generales. Al terminar muestra los textos que pasaron, para revisar que no tengan datos personales, y lo que no pasó. Deja dos archivos en la carpeta privada de respaldos: uno con la configuración y otro con los logos. Un usuario con el rol System Manager los descarga desde <code>/backups/ARCHIVO</code>.</p>
+<ol>
+<li>Crear un sitio nuevo, con otro nombre y con las mismas versiones de ERPNext y del conector.</li>
+<li>Cargar los archivos y actualizar el sitio:
+<pre><code>bench --site NUEVO restore CONFIGURACION.sql.gz --with-public-files LOGOS.tar
+bench --site NUEVO migrate
+bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
+<li>Borrar los dos archivos, también del sitio real.</li>
+<li>En el Emisor DTE, cargar las contraseñas del MH, responder si la empresa ya usó números de control este año en ese ambiente, con el último, y pulsar «Autorizar este sitio».</li>
+</ol>
+<p>La copia de un sitio de Producción, o de uno que todavía no tiene ambiente, queda en Pruebas para siempre. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
 
 <h3 id="copia-sin-datos">Crear un sitio de pruebas con la configuración del real</h3>
 <p>El técnico puede ensayar en un sitio aparte que tenga la misma configuración, sin clientes, facturas, usuarios ni contraseñas. En el sitio real ejecuta:</p>
@@ -438,7 +454,12 @@ bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
 <tr><td>DTE-CAJA-04</td><td>Al validar una venta de caja cuyo punto de venta no puede emitir la factura (01). Solo pasa si la configuración se cambió por fuera de los formularios. Los System Manager reciben una notificación en ERPNext en ese momento, con copia a los administradores DTE. No aplica a la factura consolidada del cierre ni a las devoluciones.</td><td>El técnico corrige el emisor o el punto de venta y la venta se vuelve a cobrar. No se reintenta sin corregir.</td></tr>
 <tr><td>DTE-CAJA-06</td><td>Al guardar un punto de venta ligado a un perfil de punto de venta, con la lista «Tipos de DTE que emite» llena y sin la factura (01).</td><td>Agregar «01 · Factura» a la lista o dejarla vacía.</td></tr>
 <tr><td>DTE-CAJA-05</td><td>Al validar un cierre de caja con ventas cuyo DTE está Rechazado o Pendiente fuera de fecha. El mensaje lista esas ventas.</td><td>Corregir cada venta con «Cancelar» y después «Rectificar» o, si está fuera de fecha, cancelarla y registrarla de nuevo; después cerrar la caja.</td></tr>
-<tr><td>DTE-EMISOR-01</td><td>Al pasar un Emisor DTE a Producción sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
+<tr><td>DTE-AMBIENTE-01 y 02</td><td>Al elegir otro ambiente, cargar sus credenciales o emitir en él cuando el del sitio ya está fijo: porque dio un número de control (01) o porque se creó para pruebas (02).</td><td>Usar otro sitio para el otro ambiente.</td></tr>
+<tr><td>DTE-AMBIENTE-03</td><td>Al validar una factura, o emitir o invalidar un DTE, en un sitio que ya tiene DTE de los dos ambientes.</td><td>El técnico crea otro sitio (ver <a href="#copia-sin-datos">Crear un sitio de pruebas con la configuración del real</a>). Las facturas reales que haya que invalidar se invalidan por otro medio, ante el MH.</td></tr>
+<tr><td>DTE-AMBIENTE-04</td><td>Al activar un emisor sin ambiente.</td><td>El técnico elige el ambiente.</td></tr>
+<tr><td>DTE-AMBIENTE-05</td><td>Al corregir el ambiente con documentos en espera de envío.</td><td>Cancelar esos documentos.</td></tr>
+<tr><td>DTE-AMBIENTE-06</td><td>Al activar el emisor, autorizar el sitio o emitir sin haber respondido si la empresa ya usó números de control este año en otro sistema.</td><td>El técnico responde en la sección «Correlativo» del Emisor DTE.</td></tr>
+<tr><td>DTE-EMISOR-01</td><td>Al elegir Producción en un Emisor DTE sin confirmarlo (por la API, sin la casilla de confirmación).</td><td>Confirmar el cambio: en el formulario, aceptar el cuadro; por la API, enviar la casilla marcada en el mismo guardado.</td></tr>
 <tr><td>DTE-EMISOR-02</td><td>Al desactivar un Emisor DTE sin confirmarlo.</td><td>Igual que DTE-EMISOR-01. Desactivar deja de generar DTE para las ventas de esa empresa.</td></tr>
 <tr><td>DTE-EMISOR-03</td><td>Al cambiar a un ambiente sin su juego completo de credenciales.</td><td>Cargar antes, en las credenciales de ese ambiente, la contraseña de la API, el certificado y la contraseña de la llave.</td></tr>
 <tr><td>DTE-EMISOR-04</td><td>Al cambiar el NIT de una compañía cuyo Emisor DTE ya tiene certificado.</td><td>El NIT no cambia. Un cambio de razón social se hace solo en el nombre de la compañía.</td></tr>
@@ -533,7 +554,7 @@ bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
 <tr><td>DTE-LLAVE-02</td><td>La protección es «Ninguna» y nadie aceptó el riesgo.</td><td>El técnico marca «Acepto este riesgo», con la aceptación por escrito de la empresa, o elige otra protección.</td></tr>
 <tr><td>DTE-LLAVE-03</td><td>El servicio de llaves no responde, niega el permiso o la llave está deshabilitada.</td><td>El técnico revisa la llave y el permiso en el servicio y pulsa «Probar conexión».</td></tr>
 <tr><td>DTE-LLAVE-04</td><td>Al cambiar la protección adicional, la llave anterior no responde.</td><td>El técnico corrige la causa (servicio caído, credencial del servicio vencida o revocada, variable ausente en el proceso web) y vuelve a guardar. Si la llave anterior se perdió para siempre, pulsa «Descartar credenciales guardadas», guarda la protección nueva y vuelve a cargar las credenciales del MH de los dos ambientes.</td></tr>
-<tr><td>DTE-SITIO-01</td><td>Al firmar o pedir un token desde un sitio que no es el autorizado.</td><td>Ver <a href="#sitio-autorizado">Sitio autorizado</a>.</td></tr>
+<tr><td>DTE-SITIO-01</td><td>Al firmar, pedir un token, usar la nube de la empresa o comparar y reanudar la numeración desde un sitio que no es el autorizado.</td><td>Ver <a href="#sitio-autorizado">Sitio autorizado</a>.</td></tr>
 <tr><td>DTE-RENTA-01</td><td>Al validar una compra o un anticipo con renta de un proveedor sin país, identificación o domicilio, o sin distrito si es de El Salvador.</td><td>Llenar el dato en el proveedor o en su dirección, con el enlace del mensaje.</td></tr>
 <tr><td>DTE-RENTA-02</td><td>Aviso al guardar una compra con un artículo sin inventario y sin «Tipo de renta».</td><td>Elegir el tipo en el artículo, o seguir si no lleva renta.</td></tr>
 <tr><td>DTE-RENTA-03</td><td>Aviso al guardar: la renta no es la que pide la ley, o una devolución no revierte la que le toca.</td><td>Revisar la retención que se cambió a mano.</td></tr>

@@ -32,6 +32,7 @@ def cliente(empresa, typed=None):
 	import boto3
 	from botocore.config import Config
 
+	conexion.exigir_sitio_autorizado(empresa)
 	em = frappe.get_doc(EMISOR, empresa)
 	typed = typed or {}
 	secreto = typed.get("s3_secreto") or conexion.leer(
@@ -123,7 +124,7 @@ def copiar(nombre=None, empresa=None):
 	más nuevo, y la bitácora de cada día. Un fallo del archivo nunca detiene la emisión. Hace commit."""
 	if nombre:
 		empresa = archivos.empresa_de(nombre)
-	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
+	if not (frappe.db.get_value(EMISOR, empresa, "copia_nube") and conexion.sitio_autorizado(empresa)):
 		return
 	nit = datos.nit(empresa)
 	nombres = [nombre] if nombre else _nombres(empresa)
@@ -430,7 +431,11 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 def comparar_bitacora(empresa, completa=False):
 	"""Compara con su copia externa los días copiados que todavía no se compararon (o todos, si es completa).
 	Devuelve las claves distintas."""
-	if not frappe.db.get_value(EMISOR, empresa, "copia_nube") or numeracion.serie_detenida(empresa):
+	if (
+		not frappe.db.get_value(EMISOR, empresa, "copia_nube")
+		or not conexion.sitio_autorizado(empresa)
+		or numeracion.serie_detenida(empresa)
+	):
 		return []
 	estado = _bitacora_externa(empresa)
 	nit = datos.nit(empresa)
@@ -478,6 +483,7 @@ def copiar_pendientes_ahora(empresa):
 	frappe.only_for(datos.TECNICO)
 	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
 		frappe.throw("La empresa no tiene copia en la nube.")
+	conexion.exigir_sitio_autorizado(empresa)
 	from frappe.utils.background_jobs import is_job_enqueued
 
 	if is_job_enqueued(f"dte-copia-{empresa}"):
@@ -489,7 +495,8 @@ def copiar_pendientes_ahora(empresa):
 def reintentar_copias():
 	"""Cada hora: reintenta lo pendiente o en error; a las 24 horas en error, DTE-ARCH-01. Hace commit."""
 	limite = now_datetime() - reglas.AVISO_ARCH_01
-	for empresa in frappe.get_all(EMISOR, filters={"copia_nube": 1}, pluck="name"):
+	autorizados = {"copia_nube": 1, "sitio_autorizado": conexion.identidad_actual()}
+	for empresa in frappe.get_all(EMISOR, filters=autorizados, pluck="name"):
 		copiar(empresa=empresa)
 		viejos = frappe.db.count(
 			"DTE Archivo",
@@ -539,6 +546,7 @@ def probar_archivo(empresa, typed=None):
 	"""Escribe, lee, compara y lista un objeto de prueba; después intenta comprobar el bloqueo de 10 años."""
 	agentes.solo_personas()
 	frappe.only_for(datos.ROLES_DE_GESTION)
+	conexion.exigir_sitio_autorizado(empresa)
 	typed = json.loads(typed) if isinstance(typed, str) else (typed or {})
 	if datos.TECNICO not in frappe.get_roles():
 		typed = {}
@@ -645,7 +653,7 @@ def _muestra_copiada(tamano=20):
 			limit=1,
 		)[0]
 		empresa = archivos.empresa_de(f.parent)
-		if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
+		if not (frappe.db.get_value(EMISOR, empresa, "copia_nube") and conexion.sitio_autorizado(empresa)):
 			continue
 		try:
 			s3, bucket = cliente(empresa)

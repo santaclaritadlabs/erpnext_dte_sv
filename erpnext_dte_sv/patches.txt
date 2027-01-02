@@ -19,4 +19,5 @@ erpnext_dte_sv.patches.numeros_en_la_copia
 erpnext_dte_sv.patches.guia_del_agente
 erpnext_dte_sv.patches.series_por_ambiente
 erpnext_dte_sv.patches.copias_externas
+erpnext_dte_sv.patches.ambiente_del_sitio
 erpnext_dte_sv.patches.renta_asumida_marcada
