@@ -20,8 +20,8 @@
   "seccion_ambiente",
   "ambiente",
   "codigo_ambiente",
-  "seccion_pruebas",
   "usuario_api",
+  "seccion_pruebas",
   "estado_pruebas",
   "contrasena_api",
   "columna_credenciales",
@@ -224,7 +224,7 @@
    "permlevel": 1
   },
   {
-   "default": "1",
+   "default": "0",
    "description": "Desmárcalo si esta empresa deja de emitir DTE. La configuración y los DTE emitidos se conservan.",
    "fieldname": "activo",
    "fieldtype": "Check",
@@ -246,14 +246,12 @@
    "label": "Ambiente"
   },
   {
-   "default": "Pruebas",
-   "description": "En Pruebas, los documentos van al ambiente de pruebas del MH y no tienen validez tributaria. Cambia a Producción cuando el MH te autorice.",
+   "description": "El mismo para todas las empresas de este sitio.",
    "fieldname": "ambiente",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Ambiente",
-   "options": "Pruebas\nProducción",
-   "reqd": 1,
+   "options": "\nPruebas\nProducción",
    "permlevel": 1
   },
   {
@@ -264,17 +262,17 @@
    "read_only": 1
   },
   {
-   "fieldname": "seccion_pruebas",
-   "fieldtype": "Section Break",
-   "label": "Credenciales de pruebas",
-   "description": "Las del ambiente de pruebas del MH. Se usan solo cuando el Ambiente es Pruebas."
-  },
-  {
    "description": "Es el NIT de la empresa, sin guiones. Es el mismo en los dos ambientes.",
    "fieldname": "usuario_api",
    "fieldtype": "Data",
    "label": "Usuario de la API",
    "read_only": 1
+  },
+  {
+   "fieldname": "seccion_pruebas",
+   "fieldtype": "Section Break",
+   "label": "Credenciales de pruebas",
+   "depends_on": "eval:doc.ambiente==\"Pruebas\""
   },
   {
    "fieldname": "estado_pruebas",
@@ -318,7 +316,7 @@
    "fieldname": "seccion_produccion",
    "fieldtype": "Section Break",
    "label": "Credenciales de producción",
-   "description": "Las del ambiente de producción del MH. Se usan solo cuando el Ambiente es Producción."
+   "depends_on": "eval:doc.ambiente==\"Producción\""
   },
   {
    "fieldname": "estado_produccion",
@@ -1200,7 +1198,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2027-01-01 23:00:00.000000",
+ "modified": "2027-01-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

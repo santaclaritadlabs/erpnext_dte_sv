@@ -12,6 +12,7 @@ from erpnext_dte_sv import (
 	agentes,
 	archivos,
 	bitacora,
+	conexion,
 	conservacion,
 	constancia_renta,
 	datos,
@@ -21,6 +22,8 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
 	Serie,
+	falta_respuesta,
+	series_del_ano,
 	usado_con_la_otra_numeracion,
 )
 from erpnext_dte_sv.numeracion import CORRELATIVO
@@ -31,7 +34,7 @@ from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.reglas.bitacora import NUMERACION_REANUDADA
-from erpnext_dte_sv.reglas.configuracion import AMBIENTES, CENTRALIZADO, PRODUCCION, PRUEBAS
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES
 from erpnext_dte_sv.reglas.constancia_renta import numero_de
 
 LECTURAS_A_LA_VEZ = 16
@@ -39,55 +42,37 @@ LECTURAS_A_LA_VEZ = 16
 
 @frappe.whitelist()
 def series(empresa, numeracion):
-	"""Las series del año con esa forma de numerar: ambiente, establecimiento, último número usado, y si el punto de partida
-	se corrige y la numeración se detiene."""
+	"""Las series del año con esa forma de numerar: establecimiento, último número usado, si falta decirlo, y si el punto de partida se corrige
+	y la numeración se detiene."""
 	existe = frappe.db.exists("Emisor DTE", empresa)
 	frappe.has_permission("Emisor DTE", "read", empresa if existe else None, throw=True)
-	ano = reglas.ejercicio(getdate())
-	establecimientos = [("", "", 1)]
-	if numeracion != CENTRALIZADO:
-		establecimientos = frappe.get_all(
-			"Establecimiento DTE",
-			{"emisor": empresa},
-			["name", "codigo_mh", "activo"],
-			order_by="codigo_mh",
-			as_list=True,
-		)
+	ambiente = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
+	if not ambiente:
+		return []
 	es_tecnico = datos.TECNICO in frappe.get_roles() and not agentes.es_agente()
 	puede = frappe.has_permission(CORRELATIVO, "write") and not agentes.es_agente()
 	filas = []
-	for ambiente in (PRODUCCION, PRUEBAS):
-		for establecimiento, codigo_mh, activo in establecimientos:
-			nombre = reglas.nombre_de_la_serie(establecimiento or empresa, ano, ambiente)
-			serie = frappe.db.get_value(CORRELATIVO, nombre, ["ultimo_numero", "en_uso", "detenida"])
-			if not (activo or serie):
-				continue
-			ultimo, en_uso, detenida = serie or (0, 0, 0)
-			previo = usado_con_la_otra_numeracion(Serie(nombre, empresa, establecimiento, ano, ambiente))
-			a_la_vista, se_corrige = reglas.serie_a_la_vista(ultimo, en_uso, previo)
-			filas.append(
-				{
-					"nombre": nombre,
-					"ambiente": ambiente,
-					"establecimiento": establecimiento,
-					"codigo_mh": codigo_mh,
-					"ultimo": a_la_vista,
-					"detenida": detenida,
-					"se_corrige": bool(puede and se_corrige),
-					"se_detiene": es_tecnico and not detenida,
-				}
-			)
+	for s, codigo_mh, activo in series_del_ano(empresa, numeracion, ambiente):
+		serie = frappe.db.get_value(CORRELATIVO, s.nombre, ["ultimo_numero", "en_uso", "detenida"])
+		if not (activo or serie):
+			continue
+		ultimo, en_uso, detenida = serie or (0, 0, 0)
+		a_la_vista, se_corrige = reglas.serie_a_la_vista(ultimo, en_uso, usado_con_la_otra_numeracion(s))
+		filas.append(
+			{
+				"nombre": s.nombre,
+				"ambiente": ambiente,
+				"ejercicio": s.ejercicio,
+				"establecimiento": s.establecimiento,
+				"codigo_mh": codigo_mh,
+				"ultimo": a_la_vista,
+				"falta_respuesta": falta_respuesta(s),
+				"detenida": detenida,
+				"se_corrige": bool(puede and se_corrige),
+				"se_detiene": es_tecnico and not detenida,
+			}
+		)
 	return filas
-
-
-@frappe.whitelist()
-def primeros_numeros(empresa, numeracion):
-	"""Lo que muestra el cuadro que confirma el paso a Producción."""
-	return [
-		reglas.texto_primer_numero(s["codigo_mh"], s["ultimo"])
-		for s in series(empresa, numeracion)
-		if s["ambiente"] == PRODUCCION
-	]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -251,6 +236,7 @@ def _ultima_constancia(c):
 def comparar(nombre):
 	"""Lo que muestra el cuadro."""
 	c = _serie_detenida(nombre)
+	conexion.exigir_sitio_autorizado(c.empresa)
 	nube = _comparar(c)
 	en_erpnext = _ultimo_en_erpnext(c)
 	return {
@@ -281,7 +267,9 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, perdido=None):
 	datos.error(reglas.error_horas(restaurado, respaldo, dano, now_datetime()))
 	# Sin horas quedan las de la restauración anterior: la serie se pudo detener por un 004.
 	horas = {"hora_respaldo": respaldo, "hora_dano": dano} if dano else {}
-	nube = _comparar(_serie_detenida(nombre))
+	c = _serie_detenida(nombre)
+	conexion.exigir_sitio_autorizado(c.empresa)
+	nube = _comparar(c)
 	if nube.sin_nube and not cint(sin_nube):
 		frappe.throw(nube.sin_nube)
 	frappe.db.commit()  # lo que sigue lee la base como está ahora, no como estaba antes de leer la copia externa

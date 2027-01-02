@@ -213,6 +213,8 @@ def _guardar(o, empresa, clave):
 
 
 def _insertar(o, empresa, estado):
+	if o.numero:
+		numeracion.fijar_ambiente(o.ambiente)
 	est, pdv = _punto_de_venta(o, empresa)
 	receptor = rd.receptor_de(o.documento)
 	with archivos.del_conector():

@@ -6,7 +6,7 @@ import json
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, datos, lectura, representacion
+from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos, lectura, representacion
 from erpnext_dte_sv import invalidacion_base as base
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.registro import (
@@ -93,6 +93,8 @@ def generar_y_entregar(nombre):
 		as_dict=True,
 	)
 	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
+		return
+	if not conexion.sitio_autorizado(dte.empresa):  # se retoma cada 5 minutos, por si lo autorizan
 		return
 	sufijo = SIN_SELLO if dte.estado == CONTINGENCIA else ""
 	if sufijo:
@@ -215,6 +217,8 @@ def tiene_cuenta_de_correo(empresa):
 def encolar_correo(empresa, correo, referencia, *, interno=False, **mensaje):
 	"""Pone en la cola un correo sobre un registro (doctype, nombre) y devuelve el nombre del correo en la cola. Sale por la cuenta de la
 	empresa; si es interno, por la predeterminada."""
+	if not conexion.sitio_autorizado(empresa):
+		raise CorreoQueNoSaldria("este sitio no está autorizado para emitir")
 	if not tiene_cuenta_de_correo(empresa):
 		raise CorreoQueNoSaldria(
 			"el sitio no tiene una cuenta de correo saliente (Email Account) para la empresa ni una por omisión"

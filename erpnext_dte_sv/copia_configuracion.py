@@ -12,6 +12,7 @@ from pathlib import Path
 import frappe
 from frappe.database import get_command
 
+from erpnext_dte_sv import ambiente_del_sitio
 from erpnext_dte_sv.reglas import copia_configuracion as reglas
 from erpnext_dte_sv.reglas.configuracion import codigo_ambiente
 
@@ -77,6 +78,7 @@ class Copia:
 		self.pasan = self.lista | {"Address", "User", "File"} | (set(reglas.UNICOS) & set(self.doctypes))
 		self.partes, self.archivos, self.textos, self.fuera = [], [], [], Counter()
 		self.de_fabrica = set()
+		self.sitio = reglas.sitio_de_la_copia(ambiente_del_sitio.del_sitio())
 
 	def leer(self):
 		for doctype in sorted(self.lista):
@@ -161,8 +163,8 @@ class Copia:
 			fila.update(first_name=fila.name, full_name=fila.name, username=fila.name.lower())
 			fila.email = reglas.USUARIOS[fila.name]
 		elif doctype == reglas.EMISOR:
-			fila.ambiente = reglas.ambiente_de_la_copia(frappe.get_all(reglas.EMISOR, pluck="ambiente"))
-			fila.codigo_ambiente = codigo_ambiente(fila.ambiente) if fila.ambiente else None
+			fila.ambiente = self.sitio.ambiente
+			fila.codigo_ambiente = codigo_ambiente(fila.ambiente)
 			fila.activo = fila.activo and bool(fila.ambiente)
 
 	def escribir(self, tabla, filas):
@@ -194,9 +196,13 @@ class Copia:
 			):
 				pasan.append(r)
 				self.anotar(f"{r.doctype}: {r.field}", r.value, largo=campo and campo.fieldtype in TEXTO)
-			elif r.value not in (None, "", "0") and campo:
+			elif r.value not in (None, "", "0") and campo and r.doctype != ambiente_del_sitio.SITIO:
 				self.fuera[f"{r.doctype} (ajustes)"] += 1
-		self.escribir("tabSingles", pasan)
+		suyo = [
+			{"doctype": ambiente_del_sitio.SITIO, "field": c, "value": v}
+			for c, v in self.sitio._asdict().items()
+		]
+		self.escribir("tabSingles", pasan + suyo)
 		self.buscar_archivos("".join(r["value"] or "" for r in pasan if r["doctype"] == "Navbar Settings"))
 
 	def omisiones(self):

@@ -10,6 +10,7 @@ from erpnext.tests.utils import ERPNextTestSuite
 from frappe.utils import add_days, getdate
 
 from erpnext_dte_sv import (
+	ambiente_del_sitio,
 	aprobacion,
 	archivos,
 	bitacora,
@@ -22,7 +23,8 @@ from erpnext_dte_sv import (
 	retencion,
 )
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
-from erpnext_dte_sv.reglas.configuracion import CONTRAPARTE, LIQUIDACION
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, CONTRAPARTE, LIQUIDACION, POR_ESTABLECIMIENTO
+from erpnext_dte_sv.reglas.correlativo import nombre_de_la_serie
 from erpnext_dte_sv.tests.simulador_mh import mh
 
 EMPRESA = "_Test Company"
@@ -87,6 +89,23 @@ def en_pantalla(si):
 	return retencion.filas_propuestas(json.dumps(si.as_dict(), default=str))
 
 
+def numeracion_conocida(empresa=EMPRESA, establecimiento=None):
+	"""El conector ya numeró otro año: no pregunta si otro sistema usó números de control."""
+	for ambiente in AMBIENTES:
+		serie = {
+			"empresa": empresa,
+			"establecimiento": establecimiento,
+			"ejercicio": 2000,
+			"ambiente": ambiente,
+		}
+		doc = frappe.get_doc({"doctype": "Correlativo DTE", "en_uso": 1, **serie})
+		if not frappe.db.exists(
+			"Correlativo DTE", nombre_de_la_serie(establecimiento or empresa, 2000, ambiente)
+		):
+			doc.flags.ignore_validate = True
+			doc.insert(ignore_permissions=True)
+
+
 def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 	# El MH solo acepta USD (DTE-FE-02): las empresas de prueba de ERPNext llevan INR.
 	frappe.db.set_value(
@@ -104,10 +123,13 @@ def emisor(empresa=EMPRESA, tipos=("01",), **kw):
 	)
 	frappe.clear_document_cache("Company", empresa)
 	frappe.flags.company_currency = None  # ERPNext guarda aquí la moneda que otra prueba ya leyó
+	numeracion_conocida(empresa)
 	return frappe.get_doc(
 		{
 			"doctype": "Emisor DTE",
 			"empresa": empresa,
+			"ambiente": "Pruebas",
+			"activo": 1,
 			"tipos_dte": [{"tipo_documento": t} for t in tipos],
 			"acepto_riesgo": 1,
 			"acepto_riesgo_copia": 1,
@@ -162,7 +184,7 @@ def direccion_del_proveedor(proveedor, pais, **kw):
 
 
 def establecimiento(empresa=EMPRESA, codigo="M001", **kw):
-	return frappe.get_doc(
+	est = frappe.get_doc(
 		{
 			"doctype": "Establecimiento DTE",
 			"emisor": empresa,
@@ -176,6 +198,9 @@ def establecimiento(empresa=EMPRESA, codigo="M001", **kw):
 			**kw,
 		}
 	).insert()
+	if frappe.db.get_value("Emisor DTE", empresa, "numeracion") == POR_ESTABLECIMIENTO:
+		numeracion_conocida(empresa, est.name)
+	return est
 
 
 def punto_de_venta(est, codigo="P001", **kw):
@@ -267,6 +292,7 @@ def limpiar():
 		"Emisor DTE",
 	):
 		frappe.db.delete(dt)
+	frappe.db.delete("Singles", {"doctype": ambiente_del_sitio.SITIO})
 	frappe.db.delete("__Auth", {"doctype": "Emisor DTE"})
 	# Los avisos se envían una vez por causa en 24 horas: cada prueba empieza sin los de la anterior.
 	frappe.db.delete("Notification Log", {"type": "Alert"})

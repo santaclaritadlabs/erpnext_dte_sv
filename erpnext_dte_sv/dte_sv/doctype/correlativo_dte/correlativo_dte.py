@@ -2,10 +2,12 @@ from typing import NamedTuple
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import getdate
 
 from erpnext_dte_sv import datos
+from erpnext_dte_sv.reglas import ambiente as ra
 from erpnext_dte_sv.reglas import correlativo as reglas
-from erpnext_dte_sv.reglas.configuracion import PRUEBAS
+from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO, PRUEBAS
 
 
 class CorrelativoDTE(Document):
@@ -81,6 +83,49 @@ def usado_con_la_otra_numeracion(s):
 		),
 		default=0,
 	)
+
+
+def falta_respuesta(s):
+	"""Si nadie dijo de qué número sigue la serie, y el conector no lo sabe porque nunca numeró en ella. La respuesta de un año sirve también
+	para los DTE con fecha del anterior."""
+	de_la_serie = {
+		"empresa": s.empresa,
+		"ambiente": s.ambiente,
+		"establecimiento": s.establecimiento or ["is", "not set"],
+	}
+	conocida = frappe.get_all(
+		"Correlativo DTE", de_la_serie, or_filters={"ejercicio": [">=", s.ejercicio], "en_uso": 1}, limit=1
+	)
+	return not conocida and not usado_con_la_otra_numeracion(s)
+
+
+def series_del_ano(empresa, numeracion, ambiente):
+	"""[(serie, código del establecimiento, si emite)] con esa forma de numerar."""
+	ano = reglas.ejercicio(getdate())
+	establecimientos = [("", "", 1)]
+	if numeracion != CENTRALIZADO:
+		establecimientos = frappe.get_all(
+			"Establecimiento DTE",
+			{"emisor": empresa},
+			["name", "codigo_mh", "activo"],
+			order_by="codigo_mh",
+			as_list=True,
+		)
+	return [
+		(
+			Serie(reglas.nombre_de_la_serie(est or empresa, ano, ambiente), empresa, est, ano, ambiente),
+			codigo_mh,
+			activo,
+		)
+		for est, codigo_mh, activo in establecimientos
+	]
+
+
+def exigir_respuesta(empresa, numeracion, ambiente):
+	"""DTE-AMBIENTE-06: nadie dijo si la empresa ya usó números de control este año en otro sistema."""
+	for s, _, activo in series_del_ano(empresa, numeracion, ambiente):
+		if activo and falta_respuesta(s):
+			frappe.throw(ra.msg_sin_respuesta(empresa, s.ejercicio))
 
 
 def siguiente_numero(empresa, establecimiento, ambiente, fecha_emision):

@@ -18,12 +18,12 @@
 <p>Intervienen dos personas (ver <a href="instalacion.html#quien-configura">Quién configura</a>):</p>
 <ul>
 <li>El <strong>contador</strong> de la empresa, o quien tenga el acceso de la empresa a los Servicios en Línea de la DGII, obtiene las credenciales en el portal del MH, porque se entra con ese acceso. También tramita ahí el certificado renovado y la contraseña nueva de la API cuando cambian. Después de la puesta en marcha, quien tenga en ERPNext el rol Administrador DTE, a menudo el mismo contador, los carga en el conector. Administrador DTE es un rol del conector, no un puesto de la empresa.</li>
-<li>El <strong>técnico</strong> (rol System Manager) las carga en el Emisor DTE en la puesta en marcha, prueba la conexión y cambia el ambiente a producción.</li>
+<li>El <strong>técnico</strong> (rol System Manager) las carga en el Emisor DTE en la puesta en marcha, elige el ambiente del sitio y prueba la conexión.</li>
 </ul>
 <p>En una empresa pequeña, una misma persona puede hacer los dos papeles; entonces se salta la entrega de credenciales del paso 5. Los pasos sirven igual para una persona natural o jurídica, en cualquier tipo de despliegue de ERPNext.</p>
 
 <h2 id="resumen">1. Qué pide el conector</h2>
-<p>Por cada empresa y por cada ambiente (pruebas y producción), el conector pide cuatro datos. Los de pruebas no sirven en producción: el MH entrega un juego distinto en cada ambiente. Por eso el Emisor DTE tiene dos secciones, «Credenciales de pruebas» y «Credenciales de producción», con los mismos campos; el campo Ambiente elige cuál se usa y cambiar de ambiente no borra el otro juego.</p>
+<p>Por cada empresa, el conector pide cuatro datos. Los de pruebas no sirven en producción: el MH entrega un juego distinto en cada ambiente. Cada sitio trabaja en un solo ambiente, así que las de pruebas se cargan en el sitio de pruebas y las de producción, en el real. El Emisor DTE muestra la sección del ambiente elegido: «Credenciales de pruebas» o «Credenciales de producción».</p>
 <table>
 <thead><tr><th>Dato en el conector</th><th>Qué es</th><th>De dónde sale</th></tr></thead>
 <tbody>
@@ -107,13 +107,13 @@
 <ol>
 <li>El contador entra al Sitio de Emisores DTE eligiendo <strong>«Ambiente productivo»</strong> y repite el acreditamiento completo (pasos 1 a 4 de la sección anterior). Se crean un certificado nuevo, sus dos claves y una contraseña de API nueva, propios de producción.</li>
 <li>Los entrega al técnico como en el paso 5.</li>
-<li>El técnico los carga en la sección «Credenciales de producción» del Emisor DTE y guarda.</li>
-<li>Antes de cambiar el ambiente, pulsa «Probar conexión» en la sección <strong>Credenciales de producción</strong>. Así comprueba las credenciales de producción mientras la empresa sigue en pruebas.</li>
-<li>Con la prueba en verde, el técnico cambia el Ambiente del Emisor DTE a «Producción» y confirma el cambio. Si falta alguna credencial de producción, el conector no deja cambiarlo (DTE-EMISOR-03). Desde ese momento, cada DTE tiene validez tributaria.</li>
+<li>El técnico crea el sitio de Producción, aparte del de pruebas (<a href="instalacion.html#copia-sin-datos">cómo copiar la configuración</a>).</li>
+<li>En su Emisor DTE elige «Producción», carga los datos en «Credenciales de producción» y confirma. Si falta alguno, el conector no guarda el ambiente (DTE-EMISOR-03).</li>
+<li>Pulsa «Probar conexión». Con la prueba en verde, responde por la numeración anterior y activa el emisor. Desde ese momento, cada DTE tiene validez tributaria.</li>
 </ol>
 
 <h2 id="cambios">5. Cuando una credencial cambia</h2>
-<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, abre la sección del ambiente que cambió («Credenciales de pruebas» o «Credenciales de producción») y usa el botón del dato: «Cambiar contraseña de la API», que la comprueba con el MH antes de guardarla y conserva la anterior si el MH la rechaza, «Cambiar contraseña de la llave» o «Reemplazar certificado». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
+<p>Las credenciales se cambian en el portal del MH, no en el conector. Después de cada cambio, quien tenga el rol Administrador DTE, o el técnico, abre en el Emisor DTE del sitio de ese ambiente la sección de credenciales y usa el botón del dato: «Cambiar contraseña de la API», que la comprueba con el MH antes de guardarla y conserva la anterior si el MH la rechaza, «Cambiar contraseña de la llave» o «Reemplazar certificado». Mientras no lo haga, el conector no envía documentos de ese ambiente: las facturas se siguen registrando y sus DTE esperan.</p>
 <table>
 <thead><tr><th>Situación</th><th>Qué hacer en el portal del MH</th><th>Qué actualizar en el conector</th></tr></thead>
 <tbody>

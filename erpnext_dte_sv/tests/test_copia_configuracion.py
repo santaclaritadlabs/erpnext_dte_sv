@@ -4,8 +4,9 @@ import tarfile
 import frappe
 from frappe.utils.file_manager import save_file
 
-from erpnext_dte_sv import copia_configuracion
+from erpnext_dte_sv import ambiente_del_sitio, copia_configuracion
 from erpnext_dte_sv.reglas import copia_configuracion as reglas
+from erpnext_dte_sv.reglas.ambiente import Sitio
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaDTE, emisor, establecimiento
 
 DATO = "ZQDATO"
@@ -101,12 +102,14 @@ class TestCopiaConfiguracion(PruebaDTE):
 
 	def test_ambiente_de_la_copia(self):
 		emisor()
-		for origen, destino, activo in (("Producción", "Pruebas", 1), ("Pruebas", "", 0)):
-			frappe.db.set_value("Emisor DTE", {"name": ["is", "set"]}, {"ambiente": origen, "activo": 1})
+		for origen, destino, activo in ((Sitio("Producción"), "Pruebas", 1), (Sitio("Pruebas"), "", 0)):
+			ambiente_del_sitio.guardar(origen)
 			copia = copia_configuracion.Copia(con_productos=False)
 			fila = frappe.db.get_value("Emisor DTE", EMPRESA, "*", as_dict=True)
 			self.assertTrue(copia.limpiar("Emisor DTE", fila))
 			self.assertEqual((fila.ambiente, int(fila.activo)), (destino, activo))
+			copia.unicos()
+			self.assertIn(f"'{ambiente_del_sitio.SITIO}','de_pruebas',{activo}", copia.partes[-1])
 
 	def test_la_lista_nombra_lo_que_existe(self):
 		existen = set(frappe.get_all("DocType", pluck="name"))
