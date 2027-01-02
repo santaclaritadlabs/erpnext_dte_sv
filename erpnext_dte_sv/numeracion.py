@@ -42,6 +42,12 @@ def detenida(codigo):
 	return bool(frappe.db.get_value(CORRELATIVO, _serie_de(codigo)[0].nombre, "detenida"))
 
 
+def serie_detenida(empresa):
+	"""Si la empresa tiene detenida alguna serie del ambiente que usa."""
+	ambiente = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
+	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "ambiente": ambiente, "detenida": 1}))
+
+
 def hubo_restauracion(empresa, creado):
 	"""Si al reanudar una numeración de la empresa se escribió la hora de un daño posterior a ese registro."""
 	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "hora_dano": [">", creado]}))

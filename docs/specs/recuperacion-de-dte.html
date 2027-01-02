@@ -50,8 +50,8 @@
 <thead><tr><th>De dónde sale</th><th>Qué hace el conector</th></tr></thead>
 <tbody>
 <tr><td>La nube</td><td>Al reanudar la numeración busca las marcas de los DTE invalidados, que se dejan junto con el evento, y recupera los eventos que ERPNext no tiene.</td></tr>
-<tr><td>El archivo del Evento de Invalidación</td><td>Se sube con «Subir DTE», antes o después del DTE que invalida. Debe llevar la firma de la empresa y el sello del MH. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
-<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
+<tr><td>El archivo del Evento de Invalidación</td><td>El System Manager lo sube con «Subir DTE», antes o después del DTE que invalida, y solo después de restaurar un respaldo: el sello del evento va fuera de la firma y el MH no lo confirma. Debe llevar la firma de la empresa y el sello del MH. No se acepta un evento que el MH rechazó. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
+<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado de antes del daño «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
 </tbody>
 </table>
 <p>Un DTE invalidado no necesita factura. Si ERPNext todavía tiene la suya validada, la cancela con los permisos de quien recuperó o marcó la invalidación; si no puede, avisa con DTE-INV-07. No se envía nada al MH ni al cliente.</p>
@@ -69,6 +69,9 @@
 <tr><td>DTE-NUM-06: &lt;archivo&gt; es de &lt;ambiente&gt; y &lt;empresa&gt; emite en &lt;ambiente&gt;.</td><td>Un DTE de Pruebas en Producción, o al revés.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; no está firmado con el certificado que &lt;empresa&gt; tiene cargado.</td><td>Lo firmó otra llave. Si la empresa cambió de certificado, se carga el anterior, se sube el archivo y se vuelve a cargar el actual.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; no lleva el sello del MH, así que no prueba que el DTE se invalidó.</td><td>Es un Evento de Invalidación sin sello.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene.</td><td>La numeración no está detenida y no se restauró un respaldo después de esa venta.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. La sube el técnico (System Manager).</td><td>La subió un administrador DTE.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación que el MH rechazó.</td><td>ERPNext tiene ese evento como rechazado.</td></tr>
 <tr><td>DTE-NUM-06: ERPNext ya tiene el DTE &lt;número&gt; con su factura y lo envía al MH. No hay que facturar esa venta de nuevo.</td><td>El MH no lo tiene todavía o no contesta, y el DTE sigue su camino en ERPNext.</td></tr>
 <tr><td>DTE-NUM-06: El MH no tiene sellado el DTE &lt;número&gt;. Esa venta se factura de nuevo.</td><td>El MH no lo tiene o lo rechazó. Si es de un mes anterior, agrega: «Es del &lt;fecha&gt;: antes, el contador revisa si ya se declaró en ese mes, porque el IVA se declararía dos veces.»</td></tr>
 </tbody>

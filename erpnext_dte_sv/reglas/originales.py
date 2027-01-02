@@ -161,6 +161,18 @@ def error_sin_sello(archivo):
 	return f"{NUM_06}: {archivo} no lleva el sello del MH, así que no prueba que el DTE se invalidó."
 
 
+def error_de_la_invalidacion(archivo, *, es_tecnico, tras_restaurar, rechazada):
+	"""El sello de un evento va fuera de la firma y el MH no lo confirma: el archivo prueba lo mismo que la consulta pública. rechazada: ERPNext
+	tiene ese mismo archivo y el MH lo rechazó."""
+	if rechazada:
+		return f"{NUM_06}: {archivo} es una invalidación que el MH rechazó."
+	if not tras_restaurar:
+		return f"{NUM_06}: {archivo} es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene."
+	if not es_tecnico:
+		return f"{NUM_06}: {archivo} es una invalidación. La sube el técnico (System Manager)."
+	return None
+
+
 def se_marca_invalidado(*, sellado, es_tecnico, restaurado):
 	"""Si el técnico puede marcar a mano un DTE que la consulta pública del MH muestra invalidado. Solo después de restaurar un respaldo:
 	en los demás casos el conector ya lo sabe."""

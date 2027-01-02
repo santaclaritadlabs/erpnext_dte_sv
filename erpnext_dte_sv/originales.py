@@ -75,7 +75,11 @@ def _subir(archivo, contenido):
 
 def _subir_invalidacion(archivo, ev):
 	empresa = frappe.db.get_value(DT, ev.invalidado, "empresa") or next(iter(_empresas(ev.nit)), None)
-	error = _error_de_origen(archivo, empresa, ev) or (None if ev.sello else reglas.error_sin_sello(archivo))
+	error = (
+		_error_de_origen(archivo, empresa, ev)
+		or (None if ev.sello else reglas.error_sin_sello(archivo))
+		or invalidados.error_al_subir(archivo, ev, empresa)
+	)
 	if error:
 		return reglas.NO_SE_GUARDO, error, None
 	return invalidados.guardar(ev, empresa), ev.nombre, ev.codigo

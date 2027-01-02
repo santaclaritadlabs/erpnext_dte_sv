@@ -271,3 +271,31 @@ def test_mensaje_del_que_erpnext_todavia_envia():
 	assert o.msg_lo_envia_erpnext(NUMERO) == (
 		f"DTE-NUM-06: ERPNext ya tiene el DTE {NUMERO} con su factura y lo envía al MH. No hay que facturar esa venta de nuevo."
 	)
+
+
+@pytest.mark.parametrize(
+	("es_tecnico", "tras_restaurar", "rechazada", "error"),
+	[
+		(True, True, False, None),
+		(True, True, True, "DTE-NUM-06: a.json es una invalidación que el MH rechazó."),
+		(
+			True,
+			False,
+			False,
+			"DTE-NUM-06: a.json es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene.",
+		),
+		(
+			False,
+			True,
+			False,
+			"DTE-NUM-06: a.json es una invalidación. La sube el técnico (System Manager).",
+		),
+	],
+)
+def test_cuando_se_acepta_una_invalidacion(es_tecnico, tras_restaurar, rechazada, error):
+	assert (
+		o.error_de_la_invalidacion(
+			"a.json", es_tecnico=es_tecnico, tras_restaurar=tras_restaurar, rechazada=rechazada
+		)
+		== error
+	)
