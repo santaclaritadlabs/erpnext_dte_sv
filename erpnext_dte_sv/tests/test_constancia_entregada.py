@@ -101,20 +101,25 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		return [x.split(":")[0] for x in titulos if x.startswith("Constancia")]
 
 	def test_al_registrar_otra_vez_la_compra_deshecha_sigue_la_misma(self):
+		self.restaurada(1)
 		numero, juan = self.numero(1), self.proveedor()
 		self.deshecha(self.registrada(numero, juan))
 		antes = frappe.get_doc(cr.DT, numero)
 		self.assertEqual(self.por_atender(), [f"Constancia {numero}"])
 		with self.assertRaisesRegex(frappe.ValidationError, f"{numero} es de Juan Pérez"):
 			self.registrada(numero, self.proveedor("Ana"))
+		# La que se deshizo entra siempre, sin mirar cuándo fue el daño.
+		frappe.db.set_value("Correlativo DTE", self.serie, "hora_dano", None)
 		otra = self.registrada(numero, juan)
 		c = self.constancia(otra)
 		self.assertEqual((c.name, c.estado, c.datos), (numero, t.ENTREGADA, antes.datos))
 		self.assertEqual(self.por_atender(), [])
+		self.restaurada(1)
 		with self.assertRaisesRegex(frappe.ValidationError, f"ya está registrada en {otra.name}"):
 			self.registrada(numero, juan)
 
 	def test_si_se_corrige_lo_retenido_sale_otra_que_la_reemplaza(self):
+		self.restaurada(1)
 		numero, juan = self.numero(1), self.proveedor()
 		self.deshecha(self.registrada(numero, juan))
 		pi = self.compra(juan, ("Reparación", 1, 200), dte_constancia_entregada=numero).insert().submit()

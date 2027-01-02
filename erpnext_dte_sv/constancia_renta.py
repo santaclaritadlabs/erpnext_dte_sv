@@ -142,16 +142,7 @@ def _ya_entregada(doc):
 	numero, _, consecutivo = leido
 	# El contador se bloquea primero: dos compras a la vez no se quedan con el mismo número.
 	contador = _contador(ano)
-	datos.error(
-		reglas.error_de_la_entregada(
-			leido,
-			contador.get_current_value(),
-			tras_restaurar=numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
-			administra=bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles())),
-		)
-	)
-	if consecutivo > contador.get_current_value():
-		contador.update_counter(consecutivo)
+	ultima = contador.get_current_value()
 	c = frappe.db.get_value(
 		DT,
 		numero,
@@ -167,7 +158,19 @@ def _ya_entregada(doc):
 		as_dict=True,
 		for_update=True,
 	)
-	if c and not _se_usa_otra_vez(c):
+	otra_vez = c and _se_usa_otra_vez(c)
+	recuperada = bool(doc.get(rcarga.CAMPO) or otra_vez)
+	datos.error(
+		reglas.error_de_la_entregada(
+			leido,
+			ultima,
+			tras_restaurar=recuperada or numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
+			administra=bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles())),
+		)
+	)
+	if consecutivo > ultima:
+		contador.update_counter(consecutivo)
+	if c and not otra_vez:
 		datos.error(reglas.msg_ya_registrada(numero, c.documento))
 	if c and c.estado != reglas.ANULADA and c.proveedor != (doc.get("supplier") or doc.party):
 		datos.error(reglas.msg_de_otro_proveedor(numero, escape_html(c.nombre_del_proveedor)))
