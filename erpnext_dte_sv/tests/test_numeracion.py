@@ -22,7 +22,7 @@ from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
 from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
 from erpnext_dte_sv.tests.utils import EMPRESA, credenciales, s3
-from erpnext_dte_sv.tests.utils_recuperacion import CORRELATIVO, TrasRestaurar
+from erpnext_dte_sv.tests.utils_recuperacion import CORRELATIVO, SIN_RESPALDO, TrasRestaurar
 
 
 class TestNumeracionTrasRestaurar(TrasRestaurar):
@@ -61,12 +61,16 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 			)
 			self.assertEqual(r["faltan"][1]["total"], perdida.grand_total)
 
-			self.assertError("debe estar entre 3 y", numeracion_botones.reanudar, self.serie, 2)
+			self.assertError(
+				"debe estar entre 3 y", numeracion_botones.reanudar, self.serie, 2, perdido=SIN_RESPALDO
+			)
 			frappe.db.rollback()
 			self.reanudar(falso, 3, margen=7)
 			self.assertEqual(self.correlativo(), (10, 0))
 			self.assertIn(nueva.dte, [kw.get("nombre") for _, kw in falso.cola])
-			self.assertError("ya se reanudó", numeracion_botones.reanudar, self.serie, 11)
+			self.assertError(
+				"ya se reanudó", numeracion_botones.reanudar, self.serie, 11, perdido=SIN_RESPALDO
+			)
 			frappe.db.rollback()
 
 			# La que se había enviado conserva el documento que selló el MH; la nueva sigue la serie.
@@ -114,7 +118,9 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 				{"faltan": [], "en_erpnext": 2, "en_la_nube": 0, "sin_nube": reglas.SIN_NUBE, "minimo": 2}
 				| {"margen": reglas.MARGEN, "constancia": None},
 			)
-			self.assertError(reglas.SIN_NUBE, numeracion_botones.reanudar, self.serie, 3)
+			self.assertError(
+				reglas.SIN_NUBE, numeracion_botones.reanudar, self.serie, 3, perdido=SIN_RESPALDO
+			)
 			frappe.db.rollback()
 			self.reanudar(falso, 3, sin_nube=1)
 			emision.emitir(siguiente.dte)
@@ -230,15 +236,24 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 				self.assertEqual((r["minimo"], r["faltan"]), (1, []))
 				self.assertIn("No se pudo leer el último número de la nube", r["sin_nube"])
 				# Si la nube falla después de abrir el cuadro, no se acepta un número menor que el que mostró.
-				self.assertError("No se pudo leer", numeracion_botones.reanudar, self.serie, 1)
+				self.assertError(
+					"No se pudo leer", numeracion_botones.reanudar, self.serie, 1, perdido=SIN_RESPALDO
+				)
 				frappe.db.rollback()
-				numeracion_botones.reanudar(self.serie, 5, sin_nube=1)
+				numeracion_botones.reanudar(self.serie, 5, sin_nube=1, perdido=SIN_RESPALDO)
 			self.assertEqual(self.correlativo(), (5, 0))
 			self.detener()
 			# Si la nube ya responde, su número vuelve a ser el mínimo.
 			self.restaurar(1)
 			frappe.db.set_value(CORRELATIVO, self.serie, "reanudada_desde", 0)
-			self.assertError("debe estar entre 2 y", numeracion_botones.reanudar, self.serie, 1, sin_nube=1)
+			self.assertError(
+				"debe estar entre 2 y",
+				numeracion_botones.reanudar,
+				self.serie,
+				1,
+				sin_nube=1,
+				perdido=SIN_RESPALDO,
+			)
 			frappe.db.rollback()
 
 	def test_no_guarda_el_sello_de_otro_archivo(self):
@@ -286,7 +301,7 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 			self.emitida()
 			self.restaurar(1, [self.emitida()])
 			self.detener()
-			numeracion_botones.reanudar(self.serie, 2)
+			numeracion_botones.reanudar(self.serie, 2, perdido=SIN_RESPALDO)
 			credito = frappe._dict(
 				empresa=EMPRESA, establecimiento=None, ambiente="Pruebas", fecha_emision=emision.ahora_sv()
 			)

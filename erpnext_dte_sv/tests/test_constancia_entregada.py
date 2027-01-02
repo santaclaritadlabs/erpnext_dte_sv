@@ -170,12 +170,12 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		self.detener()
 		self.assertEqual(numeracion_botones.comparar(self.serie)["constancia"], primera)
 		ultimo = frappe.db.get_value("Correlativo DTE", self.serie, "ultimo_numero")
-		menor = frappe.as_json({"constancia": t.numero_de(self.ano, 0)})
+		menor = frappe.as_json({"restaurado": "0", "constancia": t.numero_de(self.ano, 0)})
 		with self.assertRaisesRegex(frappe.ValidationError, f"debe ser {primera} o una posterior"):
 			numeracion_botones.reanudar(self.serie, ultimo, sin_nube=1, perdido=menor)
 		ultima = self.numero(4)
 		numeracion_botones.reanudar(
-			self.serie, ultimo, sin_nube=1, perdido=frappe.as_json({"constancia": ultima})
+			self.serie, ultimo, sin_nube=1, perdido=frappe.as_json({"restaurado": "0", "constancia": ultima})
 		)
 		siguiente = self.constancia(self.registrada(proveedor=juan)).name
 		self.assertEqual(siguiente, t.numero_de(self.ano, int(ultima[-5:]) + 1))

@@ -288,7 +288,7 @@ flowchart LR
 <h4 id="reanudar-numeracion">Reanudar numeración</h4>
 <p>El botón aparece en el Correlativo DTE solo si está detenido y solo para el System Manager. Abre un cuadro con:</p>
 <ul>
-<li><strong>Hora del respaldo y hora del daño.</strong> Las dos o ninguna: si la serie se detuvo por un 004 y no se restauró un respaldo, quedan vacías. El correlativo las guarda.</li>
+<li><strong>«¿Se restauró un respaldo?»</strong> Es obligatoria y no trae una respuesta elegida. Con «Sí» se piden la hora del respaldo y la del daño, y sin ellas no se reanuda: con esas horas el conector sabe qué DTE pudo cambiar antes del daño y no toma un sello de otro archivo. Con «No», por ejemplo si la serie se detuvo por un 004, no se piden. El correlativo guarda las horas.</li>
 <li><strong>Los DTE por recuperar de la nube:</strong> los que ERPNext no tiene y los que tiene sin terminar y la nube ya tiene sellados. De cada uno se ve el número de control, la fecha, el receptor, el total, si tiene el sello del MH y su documento en ERPNext, si lo hay.</li>
 <li><strong>Último número usado.</strong> Propone el mayor entre el de ERPNext, que cuenta los DTE de «Subir DTE», y el de la nube. El técnico puede escribir uno mayor, nunca uno menor. Ejemplo: con 100 en ERPNext y 120 en la nube acepta 120, 122 y 130, y rechaza 119.</li>
 <li><strong>Margen de seguridad.</strong> Los números que se saltan después del último, por si salió un DTE que nadie conoce. Propone 10 y se puede cambiar. Debajo se lee el número del siguiente DTE: con 120 y un margen de 10, el 131.</li>

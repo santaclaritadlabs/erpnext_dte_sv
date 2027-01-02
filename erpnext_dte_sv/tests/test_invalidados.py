@@ -220,6 +220,7 @@ class TestInvalidados(TrasRestaurar):
 			conservacion.copiar_bitacora(EMPRESA, cliente, "dte-prueba", nit, hasta=hoy.date())
 			self.assertNotIn("copiada", frappe.db.get_value("Emisor DTE", EMPRESA, "bitacora_externa") or "")
 			horas = {
+				"restaurado": "1",
 				"hora_respaldo": str(hoy.replace(hour=0, minute=0, tzinfo=None)),
 				"hora_dano": str(hoy.replace(hour=0, minute=1, tzinfo=None)),
 			}

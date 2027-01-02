@@ -19,6 +19,8 @@ La documentación técnica se lee en [santaclaritadlabs.github.io/erpnext_dte_sv
 - [Comprobante de donación (15)](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/comprobante-donacion.html).
 - [Invalidación](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/invalidacion.html) y [contingencia](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/reintentos-y-contingencia.html).
 
+También hace la [retención de renta](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/retencion-renta.html), el [respaldo de los DTE](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/respaldo-de-los-dte.html), la consulta y conciliación en [Administración DTE](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/administracion-dte.html) y el [uso con agentes de IA](https://santaclaritadlabs.github.io/erpnext_dte_sv/specs/agentes-de-ia.html) con aprobación de una persona.
+
 El avance por requisito está en la [matriz de trazabilidad](https://santaclaritadlabs.github.io/erpnext_dte_sv/trazabilidad.html#avance).
 
 Versiones soportadas: ERPNext y Frappe v16.

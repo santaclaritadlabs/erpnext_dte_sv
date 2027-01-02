@@ -174,11 +174,13 @@ def msg_nube_sin_respuesta(motivo):
 MARGEN = 10
 
 
-def error_horas(respaldo, dano, ahora):
-	"""Las dos o ninguna: una serie se detiene también por un 004, sin que se haya restaurado un respaldo."""
-	if bool(respaldo) != bool(dano):
+def error_horas(restaurado, respaldo, dano, ahora):
+	"""restaurado: None si el técnico no contestó «¿Se restauró un respaldo?». Una serie se detiene también por un 004, y entonces no hay horas."""
+	if restaurado is None:
+		return "Indica si se restauró un respaldo."
+	if restaurado and not (respaldo and dano):
 		return "Escribe la hora del respaldo y la del daño."
-	if respaldo and not respaldo <= dano <= ahora:
+	if restaurado and not respaldo <= dano <= ahora:
 		return "La hora del respaldo va antes que la del daño, y ninguna puede ser futura."
 	return None
 
