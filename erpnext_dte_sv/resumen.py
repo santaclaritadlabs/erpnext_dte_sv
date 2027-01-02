@@ -6,7 +6,7 @@ import datetime
 import frappe
 from markupsafe import escape
 
-from erpnext_dte_sv import bitacora, datos, entrega, verificacion
+from erpnext_dte_sv import bitacora, conexion, datos, entrega, verificacion
 from erpnext_dte_sv.bitacora import SITIO, ahora_sv
 from erpnext_dte_sv.registro import DOCUMENTO, DT, EVENTO, EVENTO_DE_RETORNO
 from erpnext_dte_sv.reglas import bitacora as reglas_bitacora
@@ -81,7 +81,9 @@ def enviar_resumenes():
 		return
 	ayer = ahora.date() - datetime.timedelta(days=1)
 	for e in frappe.get_all(
-		EMISOR, filters={"activo": 1, "resumen_diario": 1}, fields=["name", "resumen_enviado"]
+		EMISOR,
+		filters={"activo": 1, "resumen_diario": 1, "sitio_autorizado": conexion.identidad_actual()},
+		fields=["name", "resumen_enviado"],
 	):
 		if e.resumen_enviado and frappe.utils.getdate(e.resumen_enviado) >= ayer:
 			continue
@@ -148,7 +150,7 @@ def destinatarios_cambiados(doc):
 		"cambio, informe a la gerencia."
 	)
 	correos = sorted({m for *_, m in viejo + nuevo})
-	if correos:
+	if correos and conexion.sitio_autorizado(doc.empresa):
 		frappe.sendmail(
 			recipients=correos,
 			sender=entrega.cuenta_interna(doc.empresa),

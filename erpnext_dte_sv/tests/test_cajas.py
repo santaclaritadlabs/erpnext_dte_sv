@@ -37,11 +37,11 @@ def _abrir_caja(perfil):
 
 class TestVentasDeCajaSinDTE(PruebaDTE):
 	def test_caso_1_configuracion_inicial(self):
-		from erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte import tipos_propuestos
+		from erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte import valores_propuestos
 
 		_perfil()
 		# lo normal: el emisor nuevo ya trae la factura y no ve el bloqueo
-		self.assertEqual(tipos_propuestos(), [{"tipo_documento": "01"}])
+		self.assertEqual(valores_propuestos()["tipos_dte"], [{"tipo_documento": "01"}])
 		# sin la factura: con esta versión solo se llega sin tipos, que se bloquea antes que DTE-CAJA-01
 		self.assertError("Agrega al menos un tipo de DTE", emisor, tipos=())
 		emisor()

@@ -28,10 +28,12 @@ from frappe.utils import (
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password, set_encrypted_password
 from requests.adapters import HTTPAdapter
 
-from erpnext_dte_sv import __version__, agentes, datos, llaves
+from erpnext_dte_sv import __version__, agentes, ambiente_del_sitio, datos, llaves
+from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import exigir_respuesta
 from erpnext_dte_sv.reglas import autenticacion as auth
 from erpnext_dte_sv.reglas import firma
 from erpnext_dte_sv.reglas import proteccion as prot
+from erpnext_dte_sv.reglas.ambiente import error_sin_elegir
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, error_ambiente_sin_credenciales
 
 DT = "Emisor DTE"
@@ -65,6 +67,19 @@ def _fallar(texto, codigo, exc=ErrorDTE):
 
 def identidad_actual():
 	return prot.identidad(frappe.local.site, frappe.conf.db_name)
+
+
+def sitio_autorizado(empresa):
+	"""Un sitio sin autorizar puede ser una copia: no envía correos ni usa la nube de la empresa. empresa: vacía si el correo no es de
+	ninguna; entonces basta que el sitio esté autorizado para una. Sin Emisor DTE no hay nada que autorizar."""
+	emisor = {"name": empresa} if empresa else {}
+	autorizado = {**emisor, "sitio_autorizado": identidad_actual()}
+	return bool(frappe.db.exists(DT, autorizado) or not frappe.db.exists(DT, emisor))
+
+
+def exigir_sitio_autorizado(empresa):
+	if not sitio_autorizado(empresa):
+		_fallar(prot.msg_sitio_01(empresa), prot.SITIO_01)
 
 
 def texto_usuarios():
@@ -113,6 +128,25 @@ def guardar(nombre, campo, valor, llave):
 def borrar_token(nombre, ambiente):
 	remove_encrypted_password(DT, nombre, f"token_{amb(ambiente)}")
 	frappe.db.set_value(DT, nombre, f"token_vence_{amb(ambiente)}", None, update_modified=False)
+
+
+def borrar_credenciales(nombre, ambiente):
+	"""La contraseña de la API, el certificado, la contraseña de su llave y el token de ese ambiente."""
+	s, a = sufijo(ambiente), amb(ambiente)
+	for campo in ("contrasena_api", "contrasena_llave", "certificado"):
+		remove_encrypted_password(DT, nombre, campo + s)
+	borrar_token(nombre, ambiente)
+	valores = {
+		"contrasena_api" + s: None,
+		"contrasena_llave" + s: None,
+		"certificado_cargado" + s: None,
+		f"certificado_vence_{a}": None,
+		f"aviso_vencimiento_{a}": None,
+		f"bloqueo_{a}": None,
+		f"codigo_bloqueo_{a}": None,
+		f"estado_{a}": ESTADO_SIN_PROBAR,
+	}
+	frappe.db.set_value(DT, nombre, valores, update_modified=False)
 
 
 # --- Estado y avisos ---
@@ -204,6 +238,9 @@ def firmar(empresa, contenido, ambiente=None):
 	codificado en UTF-8). Lanza ErrorDTE con el código si algo impide firmar."""
 	doc = frappe.get_doc(DT, empresa)
 	ambiente = ambiente or doc.ambiente
+	codigo, texto = ambiente_del_sitio.impedimento(ambiente)
+	if codigo:
+		_fallar(texto, codigo)
 	llave = _preparar(doc, ambiente)
 	return firma.firmar(_certificado(doc, ambiente, llave)[1], contenido)
 
@@ -370,6 +407,7 @@ def _revisar_acceso(empresa, ambiente, permiso):
 	frappe.has_permission(DT, permiso, empresa, throw=True)
 	if ambiente not in auth.URLS:
 		frappe.throw("Elige Pruebas o Producción.")
+	datos.error(ambiente_del_sitio.impedimento(ambiente)[1])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -493,6 +531,8 @@ def autorizar_sitio(empresa):
 	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
+	datos.error(error_sin_elegir(doc.empresa, doc.ambiente))
+	exigir_respuesta(doc.empresa, doc.numeracion, doc.ambiente)
 	valores = {"sitio_autorizado": identidad_actual()}
 	for ambiente in auth.URLS:
 		borrar_token(doc.name, ambiente)
@@ -510,25 +550,8 @@ def descartar_credenciales(empresa):
 	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	doc = frappe.get_doc(DT, empresa)
-	valores = {}
 	for ambiente in auth.URLS:
-		s, a = sufijo(ambiente), amb(ambiente)
-		for campo in ("contrasena_api", "contrasena_llave", "certificado"):
-			remove_encrypted_password(DT, doc.name, campo + s)
-		borrar_token(doc.name, ambiente)
-		valores.update(
-			{
-				"contrasena_api" + s: None,
-				"contrasena_llave" + s: None,
-				"certificado_cargado" + s: None,
-				f"certificado_vence_{a}": None,
-				f"aviso_vencimiento_{a}": None,
-				f"bloqueo_{a}": None,
-				f"codigo_bloqueo_{a}": None,
-				f"estado_{a}": ESTADO_SIN_PROBAR,
-			}
-		)
-	frappe.db.set_value(DT, doc.name, valores, update_modified=False)
+		borrar_credenciales(doc.name, ambiente)
 	texto = prot.aviso_credenciales_descartadas(get_fullname(), doc.empresa)
 	doc.add_comment("Info", texto)
 	datos.avisar(datos.administradores_y_tecnicos(), texto, texto, DT, doc.name)
