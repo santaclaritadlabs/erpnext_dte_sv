@@ -102,6 +102,9 @@ class TestTraslados(PruebaRemision):
 		self.assertEqual((dte.receptor, dte.estado_entrega, dte.correo_cola), (EMPRESA, "Sin correo", None))
 		self.assertError("DTE-ORIGEN-02: Esta transferencia tiene un DTE con sello", se.cancel)
 
+	def test_el_que_se_registra_otra_vez_se_une_a_su_dte(self):
+		self.registrar_otra_vez(self.sellar(self.sala))
+
 	def test_envio_en_consignacion_y_su_regreso(self):
 		frappe.db.set_value("Customer", CLIENTE, "email_id", "compras@example.com")
 		self.addCleanup(frappe.db.set_value, "Customer", CLIENTE, "email_id", None)

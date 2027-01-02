@@ -32,6 +32,7 @@ from erpnext_dte_sv.reglas import representacion as reglas_rg
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import NOMBRES, SIGLAS
 from erpnext_dte_sv.reglas.documento import CORREO, receptor_de
+from erpnext_dte_sv.reglas.factura import error_al_cancelar
 
 ENVIADO, ERROR, SIN_CORREO, IMPRESA, PENDIENTE_ENVIO, SIN_RG = (
 	"Enviado",
@@ -86,7 +87,10 @@ def generar_y_entregar(nombre):
 	"""Trabajo después del sello (o de emitir en contingencia): genera y guarda la representación gráfica una sola vez
 	y la envía por correo. Hace commit."""
 	dte = frappe.db.get_value(
-		DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True
+		DT,
+		nombre,
+		["estado", "empresa", "correo_receptor", "estado_entrega", "clase", "recuperado"],
+		as_dict=True,
 	)
 	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
 		return
@@ -105,9 +109,12 @@ def generar_y_entregar(nombre):
 			"Representación gráfica",
 			empresa=dte.empresa,
 			dte=nombre,
-			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)},
+			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)}
+			| ({"regenerado": True} if dte.recuperado else {}),
 		)
 		frappe.db.commit()
+	if dte.recuperado:  # el cliente ya lo recibió
+		return
 	if dte.correo_receptor:
 		enviar(nombre, dte.correo_receptor)
 	else:
@@ -425,18 +432,22 @@ def _acciones(dte):
 	es_administrador = bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles()))
 	con_pdf = tiene_pdf_para_entregar(dte.name, dte.estado)
 	if dte.clase == INVALIDACION:
-		a = frappe.db.get_value(
-			DT,
-			dte.dte_invalidado,
-			["documento_tipo", "documento", "transmitir_invalidacion_hasta"],
-			as_dict=True,
-		)
+		a = (
+			frappe.db.get_value(
+				DT,
+				dte.dte_invalidado,
+				["documento_tipo", "documento", "transmitir_invalidacion_hasta"],
+				as_dict=True,
+			)
+			or frappe._dict()
+		)  # todavía no se recuperó el DTE que invalida
 		hasta = a.transmitir_invalidacion_hasta
 		return acciones.de_la_invalidacion(
 			dte.estado,
 			{
 				"es_administrador": es_administrador,
-				"puede_cancelar": frappe.has_permission(a.documento_tipo, "cancel", a.documento),
+				"puede_cancelar": bool(a.documento)
+				and frappe.has_permission(a.documento_tipo, "cancel", a.documento),
 				"en_plazo": not hasta or ahora_sv() <= get_datetime(hasta),
 				"con_correo": bool(dte.get("correo_receptor")),
 				"con_pdf": con_pdf,
@@ -461,6 +472,7 @@ def del_documento(doctype, name):
 	dtes = de_documento(doctype, name)
 	for dte in dtes:
 		dte.acciones = _acciones(dte)
+		dte.se_cancela = not error_al_cancelar(dte.estado, motivo_espera=dte.motivo_espera)
 		if dte.estado == RECHAZADO:
 			dte.aviso_caja = rcj.msg_no_aceptada(name, rechazada=True)
 		dte.tipo, dte.sigla = NOMBRES[dte.tipo_dte], SIGLAS[dte.tipo_dte]

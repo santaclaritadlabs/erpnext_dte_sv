@@ -49,6 +49,12 @@ def ruta(nit, ambiente, fecha, nombre):
 	return f"{nit}/{ambiente}/{fecha:%Y}/{fecha:%m}/{nombre}"
 
 
+def meses(desde, hasta):
+	"""Las carpetas «aaaa/mm» de los meses entre las dos fechas, incluidos."""
+	primero, ultimo = (f.year * 12 + f.month - 1 for f in (desde, hasta))
+	return [f"{m // 12}/{m % 12 + 1:02d}" for m in range(primero, ultimo + 1)]
+
+
 def ruta_recibido(nit, ambiente, fecha, nombre):
 	"""<NIT>/<ambiente>/recibidos/<aaaa>/<mm>/<archivo>, por la fecha del documento. ambiente vacío: no es un DTE, y va en
 	<NIT>/recibidos-sin-dte/."""
@@ -172,6 +178,12 @@ def explicar_error(codigo, bucket):
 	return ERRORES_S3.get(
 		codigo, "El almacenamiento devolvió un error. Pulse «Probar archivo» para ver el detalle."
 	).format(bucket=bucket)
+
+
+def es_dia_perdido(dia, perdidos):
+	"""Si el sitio perdió la bitácora de ese día al restaurar un respaldo: su copia dice más y se conserva como prueba. perdidos: [[desde,
+	hasta]], en «aaaa-mm-dd»."""
+	return any(desde <= str(dia) <= hasta for desde, hasta in perdidos)
 
 
 def comparar_objeto(hash_registrado, hash_del_objeto):

@@ -26,17 +26,53 @@ def asignar(dte):
 	return numero
 
 
-def detener_por_repetido(codigo):
-	"""El MH rechazó un DTE porque otro ya usó su número."""
+def _serie_de(codigo):
+	"""La serie de un DTE que ya existe, y el DTE."""
 	dte = frappe.db.get_value(
 		DT,
 		codigo,
 		["empresa", "establecimiento", "ambiente", "fecha_emision", "numero_control"],
 		as_dict=True,
 	)
-	s = serie(dte.empresa, dte.establecimiento, dte.ambiente, getdate(dte.fecha_emision))
+	return serie(dte.empresa, dte.establecimiento, dte.ambiente, getdate(dte.fecha_emision)), dte
+
+
+def detenida(codigo):
+	"""Si está detenida la serie de ese DTE."""
+	return bool(frappe.db.get_value(CORRELATIVO, _serie_de(codigo)[0].nombre, "detenida"))
+
+
+def serie_detenida(empresa):
+	"""Si la empresa tiene detenida alguna serie del ambiente que usa."""
+	ambiente = frappe.db.get_value("Emisor DTE", empresa, "ambiente")
+	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "ambiente": ambiente, "detenida": 1}))
+
+
+def hubo_restauracion(empresa, creado):
+	"""Si al reanudar una numeración de la empresa se escribió la hora de un daño posterior a ese registro."""
+	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "hora_dano": [">", creado]}))
+
+
+def pudo_perder_constancias(empresa, fecha):
+	"""Si una compra o un pago de esa fecha puede tener ya su constancia de renta, de antes de restaurar un respaldo."""
+	return serie_detenida(empresa) or hubo_restauracion(empresa, getdate(fecha))
+
+
+def detener_por_repetido(codigo):
+	"""El MH rechazó un DTE porque otro ya usó su número."""
+	s, dte = _serie_de(codigo)
 	desde = frappe.db.get_value(CORRELATIVO, s.nombre, "reanudada_desde") or 0
 	if reglas.toca_detener(reglas.consecutivo(dte.numero_control), desde):
+		detener(s)
+
+
+def detener_si_va_atrasada(codigo):
+	"""Apareció un DTE con un número que la serie de este año todavía no ha dado: lo repetiría."""
+	s, dte = _serie_de(codigo)
+	if not dte.numero_control or s.ejercicio != getdate().year:
+		return
+	ultimo = frappe.db.get_value(CORRELATIVO, s.nombre, "ultimo_numero") or 0
+	if reglas.consecutivo(dte.numero_control) > ultimo:
 		detener(s)
 
 

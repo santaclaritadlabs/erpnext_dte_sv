@@ -208,6 +208,15 @@ def firmar(empresa, contenido, ambiente=None):
 	return firma.firmar(_certificado(doc, ambiente, llave)[1], contenido)
 
 
+def lo_firmo(empresa, ambiente, jws):
+	"""True si el documento lo firmó el certificado cargado de la empresa, aunque ya esté vencido."""
+	doc = frappe.get_doc(DT, empresa)
+	llave = _preparar(doc, ambiente)
+	_completas(doc, ambiente)
+	contenido = base64.b64decode(leer(doc.name, "certificado" + sufijo(ambiente), llave, doc.empresa) or "")
+	return firma.verificar(firma.llave(firma.leer(contenido)).public_key(), jws)
+
+
 def obtener_token(empresa, ambiente=None):
 	"""Token vigente del MH, guardado o nuevo. Si pide uno al MH, confirma la transacción (para liberar el
 	candado y que los demás trabajadores usen el mismo token): llámese antes de escribir otros datos."""

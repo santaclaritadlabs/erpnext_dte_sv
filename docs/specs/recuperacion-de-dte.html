@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: recuperación de DTE perdidos · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main>
+<p class="overline">Especificaciones · ESP-022</p>
+<h1>Recuperación de DTE perdidos</h1>
+<p class="nota"><strong>Versión 0.5, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
+
+<p class="lead">Al restaurar un respaldo, ERPNext pierde lo que se registró después. Si el MH ya selló el DTE de una venta perdida, emitir otro declararía la venta dos veces. Por eso la venta se registra otra vez en ERPNext y el conector la une al DTE original, sin emitir uno nuevo.</p>
+
+<h2 id="recuperar">Recuperar el archivo original</h2>
+<p>El archivo viene de la copia en la nube, al <a href="app-y-configuracion.html#reanudar-numeracion">reanudar la numeración</a>, o de «Subir DTE». En los dos casos el conector le pregunta al MH por el código de generación y guarda el sello que el MH contesta junto al documento firmado original. El DTE queda Procesado, marcado como recuperado y sin factura, y no se le envía otro correo al cliente. Si falta su representación gráfica, se genera otra y la bitácora la anota como regenerada. En la nube, si ya había una respuesta del MH o una representación gráfica de antes del daño, la nueva se copia con otro nombre y la primera no se toca. La bitácora anota también «DTE recuperado» con el número, de dónde vino y el hash del documento firmado.</p>
+
+<h3 id="subir-dte">«Subir DTE»</h3>
+<p>Está en la lista de DTE y en el cuadro de «Reanudar numeración». Lo usan el System Manager y el administrador DTE. Acepta varios JSON a la vez: los que recibió el cliente o los del correo de respaldo. Antes de preguntarle al MH, el conector comprueba que:</p>
+<ul>
+<li>el archivo sea el JSON de un DTE y sus datos sean los mismos que se firmaron;</li>
+<li>el NIT sea el de una empresa de este ERPNext que emite DTE, y el ambiente, el de esa empresa;</li>
+<li>la firma corresponda al certificado cargado en el Emisor DTE, aunque ya haya vencido.</li>
+</ul>
+<p>El sello escrito en el archivo no se toma en cuenta, porque va fuera de la firma. Cada archivo termina en una de cuatro situaciones: Recuperado, Ya estaba, Por comprobar o No se guardó. Si el número del DTE es mayor que el último de su serie, la serie se detiene para no repetirlo.</p>
+<p>Si ERPNext ya tiene el DTE con su factura y todavía lo está enviando, por ejemplo en contingencia, «Subir DTE» no lo cambia: solo guarda el archivo si el MH ya lo selló. A los archivos de la nube se les hacen las mismas comprobaciones.</p>
+
+<h3 id="por-comprobar">DTE por comprobar</h3>
+<p>Un DTE queda «Por comprobar» si el MH no contesta la consulta, o si el respaldo lo tenía sin terminar al reanudar la numeración. Mientras tanto no se firma, no se envía y no entra en un lote. El conector vuelve a preguntar cada 5 minutos:</p>
+<table>
+<thead><tr><th>Lo que contesta el MH</th><th>Qué pasa con el DTE</th></tr></thead>
+<tbody>
+<tr><td>Lo tiene sellado</td><td>Si el archivo original ya se recuperó, guarda el sello. También si ERPNext lo envió, no recibió la respuesta y no se restauró un respaldo desde entonces: el sello es de su archivo. En los demás casos pide el archivo original con DTE-NUM-04.</td></tr>
+<tr><td>No lo tiene o lo rechazó</td><td>Si tiene factura, sigue su camino normal. Si no tiene, queda Descartado y esa venta se factura de nuevo.</td></tr>
+<tr><td>No contesta</td><td>Sigue por comprobar.</td></tr>
+</tbody>
+</table>
+<p>Si el respaldo tiene la factura del DTE, pero con otros datos porque se corrigió después, el DTE recuperado no se une a ella: se avisa que hay que cancelarla y registrar otra.</p>
+
+<h3 id="otro-mes">Una venta de un mes anterior que el MH no tiene</h3>
+<p>Facturarla hoy declararía su IVA dos veces si el contador ya la declaró en su mes. El conector no puede saber si se declaró: avisa al contador y a los administradores DTE para que lo revisen antes. Solo avisa cuando conserva algo del DTE, es decir, el archivo que se subió, su copia en la nube o su registro en el respaldo. Si solo queda el papel, la revisión se hace a mano.</p>
+
+<h3 id="invalidados">Un DTE que se había invalidado</h3>
+<p>Si se le pregunta por un DTE invalidado, el MH contesta que está sellado y no dice que se invalidó. Recuperarlo como vigente haría declarar una venta anulada. El conector lo sabe de tres maneras:</p>
+<table>
+<thead><tr><th>De dónde sale</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>La nube</td><td>Al reanudar la numeración busca las marcas de los DTE invalidados, que se dejan junto con el evento, y recupera los eventos que ERPNext no tiene.</td></tr>
+<tr><td>El archivo del Evento de Invalidación</td><td>El System Manager lo sube con «Subir DTE», antes o después del DTE que invalida, y solo después de restaurar un respaldo: el sello del evento va fuera de la firma y el MH no lo confirma. Debe llevar la firma de la empresa y el sello del MH. No se acepta un evento que el MH rechazó. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
+<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado de antes del daño «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
+</tbody>
+</table>
+<p>Un DTE invalidado no necesita factura. Si ERPNext todavía tiene la suya validada, la cancela con los permisos de quien recuperó o marcó la invalidación; si no puede, avisa con DTE-INV-07. No se envía nada al MH ni al cliente.</p>
+
+<h3 id="retornos">Los Eventos de Retorno</h3>
+<p>No llevan número de control, así que no están en la lista de números de la nube. Al reanudar, el conector los busca en las carpetas de los meses entre la hora del respaldo y la del daño, y le pregunta al MH por cada uno.</p>
+
+<h3 id="mensajes">Mensajes</h3>
+<table>
+<thead><tr><th>Mensaje</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; no es el JSON de un DTE.</td><td>Es otro archivo, o le falta el documento firmado.</td></tr>
+<tr><td>DTE-NUM-06: Los datos de &lt;archivo&gt; no son los que firmó la empresa. Busca el archivo original.</td><td>Alguien cambió el archivo.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es del NIT &lt;NIT&gt;, que no es de una empresa de este ERPNext que emita DTE.</td><td>Es de otra empresa.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es de &lt;ambiente&gt; y &lt;empresa&gt; emite en &lt;ambiente&gt;.</td><td>Un DTE de Pruebas en Producción, o al revés.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; no está firmado con el certificado que &lt;empresa&gt; tiene cargado.</td><td>Lo firmó otra llave. Si la empresa cambió de certificado, se carga el anterior, se sube el archivo y se vuelve a cargar el actual.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; no lleva el sello del MH, así que no prueba que el DTE se invalidó.</td><td>Es un Evento de Invalidación sin sello.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene.</td><td>La numeración no está detenida y no se restauró un respaldo después de esa venta.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. La sube el técnico (System Manager).</td><td>La subió un administrador DTE.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación que el MH rechazó.</td><td>ERPNext tiene ese evento como rechazado.</td></tr>
+<tr><td>DTE-NUM-06: ERPNext ya tiene el DTE &lt;número&gt; con su factura y lo envía al MH. No hay que facturar esa venta de nuevo.</td><td>El MH no lo tiene todavía o no contesta, y el DTE sigue su camino en ERPNext.</td></tr>
+<tr><td>DTE-NUM-06: El MH no tiene sellado el DTE &lt;número&gt;. Esa venta se factura de nuevo.</td><td>El MH no lo tiene o lo rechazó. Si es de un mes anterior, agrega: «Es del &lt;fecha&gt;: antes, el contador revisa si ya se declaró en ese mes, porque el IVA se declararía dos veces.»</td></tr>
+</tbody>
+</table>
+
+<h2 id="registrar">Registrar el documento perdido</h2>
+<p>Cada DTE recuperado que no tiene documento aparece en <a href="administracion-dte.html">«Por atender»</a>: «DTE 101 de Ana: falta su factura». Su botón abre el documento nuevo, sin guardar:</p>
+<table>
+<thead><tr><th>DTE</th><th>Botón</th><th>Qué abre</th></tr></thead>
+<tbody>
+<tr><td>Factura, crédito fiscal o factura de exportación</td><td>Registrar venta</td><td>Factura de venta</td></tr>
+<tr><td>Factura de sujeto excluido o comprobante de retención</td><td>Registrar compra</td><td>Factura de compra. Si una compra dio los dos, se pide una sola vez.</td></tr>
+<tr><td>Nota de remisión</td><td>Registrar entrega</td><td>Nota de entrega o, si los bienes iban en depósito, en consignación o en traslado, transferencia de material.</td></tr>
+<tr><td>Nota de crédito o Evento de Retorno</td><td>Registrar devolución</td><td>La devolución, con los productos de su factura.</td></tr>
+<tr><td>Nota de débito</td><td>Registrar nota de débito</td><td>La nota, con los productos de su factura.</td></tr>
+<tr><td>Comprobante de liquidación</td><td>Registrar liquidación</td><td>Liquidación a mandante</td></tr>
+<tr><td>Comprobante de donación</td><td>Registrar donación</td><td>Donación recibida</td></tr>
+</tbody>
+</table>
+<ul>
+<li>El documento trae la empresa, la fecha y la hora del DTE y su campo «DTE recuperado». También el cliente o el proveedor que tiene ese número de documento o, si el DTE no lo lleva, ese nombre. Si ninguno coincide, o coinciden varios, la persona lo elige.</li>
+<li>Una devolución o una nota aparece cuando su factura ya está registrada. Si el DTE de esa factura tampoco está en ERPNext, el asunto pide recuperarlo primero.</li>
+<li>Si el documento ya se guardó en borrador, el botón abre ese borrador. El asunto desaparece al validarlo.</li>
+<li>Lo registra quien tiene permiso de crear ese documento en ERPNext.</li>
+</ul>
+
+<h2 id="dte-recuperado">El campo «DTE recuperado»</h2>
+<p>Está en la sección «Facturación electrónica (MH)» de todos los documentos que dan un DTE: factura de venta, factura de punto de venta, factura de compra, nota de entrega, transferencia de material, liquidación a mandante y donación recibida. Solo se ve cuando tiene un valor, y nadie lo escribe a mano en el formulario.</p>
+<table>
+<thead><tr><th>Momento</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>Al guardar</td><td>Pone el tipo de DTE, el establecimiento y el punto de venta del DTE original, aunque ya no estén activos.</td></tr>
+<tr><td>Al validar</td><td>Comprueba que el DTE esté Procesado, sea de la misma empresa y ambiente, y no esté unido a otro documento vigente. Después <a href="#comparacion">compara</a> los dos. No aplica las revisiones propias de una emisión: la tolerancia de fecha, el plazo de las notas y los retornos, ni que el punto de venta esté activo. Las reglas de ERPNext, como los meses cerrados, sí se aplican.</td></tr>
+<tr><td>Ya validado</td><td>El documento muestra el número de control, el código de generación y el estado del DTE original. No se envía nada al MH ni al cliente. El «Valor ajustado (MH)» se calcula igual que en cualquier otro documento. La bitácora anota «Documento de origen cambiado».</td></tr>
+</tbody>
+</table>
+<p>Una compra a una persona no inscrita da dos DTE, la factura de sujeto excluido y el comprobante de retención. El campo lleva el primero. El conector busca el segundo entre los DTE recuperados de la misma fecha que coinciden con la compra; si no está, la compra no se valida. Su devolución funciona igual.</p>
+
+<h2 id="comparacion">La comparación</h2>
+<p>El conector arma el JSON que daría el documento, con el mismo código de una emisión, y lo compara con el del DTE:</p>
+<ul>
+<li>el tipo de DTE y la fecha;</li>
+<li>el número de documento del cliente o del proveedor. Si el DTE no lo trae, como en una venta a consumidor final, no se compara;</li>
+<li>el total, el IVA, las retenciones y cuánto es gravado, exento, no sujeto o exportado;</li>
+<li>en una nota o un retorno, el DTE que ajusta.</li>
+</ul>
+<p>Comparar solo el total no basta. Una venta de USD 45.20 con USD 5.20 de IVA, registrada como exenta, también suma USD 45.20, pero ese IVA no se declararía.</p>
+<table>
+<thead><tr><th>Mensaje</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>DTE-NUM-03: La factura no coincide con el DTE recuperado &lt;número&gt;: &lt;campo&gt; dice &lt;valor&gt; y el DTE dice &lt;valor&gt;.</td><td>Algo es distinto. Muestra la primera diferencia.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; ya está unido a &lt;documento&gt;.</td><td>Otro documento validado ya lo lleva.</td></tr>
+<tr><td>DTE-NUM-03: El DTE &lt;número&gt; no se puede unir: está &lt;estado&gt; o es de otra empresa o ambiente.</td><td>No está Procesado, o no es de la empresa.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; es de tipo «&lt;tipo&gt;» y no puede salir de este documento.</td><td>Por ejemplo, el DTE de una factura en una devolución.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; ajusta otra factura que no está en ERPNext. Registra primero esa factura.</td><td>La devolución o la nota se intenta registrar antes que su factura.</td></tr>
+<tr><td>DTE-NUM-03: Este documento lleva además otro DTE, de tipo «&lt;tipo&gt;», y no hay uno recuperado que coincida. Recupera primero ese DTE.</td><td>Falta el segundo DTE de una compra a una persona no inscrita, o de su devolución.</td></tr>
+</tbody>
+</table>
+
+<h2 id="constancias">Las constancias de renta</h2>
+<p>La compra o el anticipo que se registra otra vez puede tener una constancia de retención que el proveedor ya recibió. La compra y el pago que llevan renta muestran «Constancia de renta que ya tiene el proveedor» si la numeración está detenida o si su fecha no es posterior a la del daño que se escribió al reanudar. Ejemplo: RENTA-2027-00012. En los demás casos el número no se acepta.</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>Se escribe el número</td><td>La constancia se guarda con ese número, en estado Entregada y con la marca «Entregada antes de restaurar un respaldo». No se genera un PDF ni sale un correo. El año del número debe ser el de la fecha del documento. Un número posterior al último que conoce ERPNext adelanta la numeración de todo el sitio, así que solo lo registra un administrador DTE o el técnico.</td></tr>
+<tr><td>No se escribe</td><td>Se emite una constancia nueva. Con la numeración detenida, el documento no se valida (DTE-RENTA-22), porque el número nuevo podría repetir el de una constancia perdida.</td></tr>
+<tr><td>Se cancela y se registra otra vez</td><td>Se acepta el mismo número.</td></tr>
+<tr><td>Una devolución cambia la renta</td><td>La constancia se reemplaza con una nueva, como cualquier otra.</td></tr>
+</tbody>
+</table>
+<p>Al <a href="app-y-configuracion.html#reanudar-numeracion">reanudar la numeración</a>, el técnico confirma cuál fue la última constancia usada.</p>
+
+<h2 id="bitacora">La bitácora de los días perdidos</h2>
+<p>La copia en la nube de la bitácora tiene las líneas de los días perdidos, y el sitio restaurado no. Esa diferencia no es una alteración. Al reanudar con las horas del respaldo y del daño, los días que hay entre las dos quedan escritos en la línea «Numeración reanudada», no se avisan como DTE-ARCH-02 y su copia en la nube se conserva sin cambios, como prueba. Mientras la numeración está detenida, la bitácora no se copia ni se compara.</p>
+
+<h2 id="codigo">Dónde está el código</h2>
+<p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar. <code>invalidados.py</code> guarda los eventos de invalidación, los aplica a su DTE y cancela la factura. <code>originales_nube.py</code> busca en la nube las invalidaciones y los retornos. Las constancias están en <code>constancia_renta.py</code>, y los días perdidos de la bitácora en <code>conservacion.anotar_dias_perdidos</code>.</p>
+<p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>registrar</code> para el botón de «Por atender», <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
+</main>
+</body>
+</html>
