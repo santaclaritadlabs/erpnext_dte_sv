@@ -7,13 +7,14 @@ from frappe import _dict
 from erpnext_dte_sv import agentes, archivos, bitacora, datos
 from erpnext_dte_sv.invalidacion_base import es_correccion, leer_dte, leer_evento
 from erpnext_dte_sv.invalidacion_envio import cancelar_la_del_dte, pasar_al_reemplazo
-from erpnext_dte_sv.numeracion import hubo_restauracion
+from erpnext_dte_sv.numeracion import hubo_restauracion, serie_detenida
 from erpnext_dte_sv.registro import (
 	DE_ORIGEN,
 	DT,
 	INVALIDACION,
 	INVALIDADO,
 	PROCESADO,
+	RECHAZADO,
 	encolar_entrega,
 	escribir,
 )
@@ -22,6 +23,24 @@ from erpnext_dte_sv.reglas import originales as reglas
 from erpnext_dte_sv.reglas.bitacora import DTE_RECUPERADO
 
 # --- Con el archivo del evento ---
+
+
+def error_al_subir(archivo, ev, empresa):
+	"""Por qué el archivo de un evento no se acepta en «Subir DTE», o None."""
+	dte = frappe.db.get_value(DT, ev.invalidado, ["recuperado", "creation"], as_dict=True)
+	# Si el DTE todavía no está, basta que se haya restaurado un respaldo alguna vez.
+	perdido = hubo_restauracion(empresa, dte.creation if dte else "1900-01-01") or bool(
+		dte and dte.recuperado
+	)
+	jws = f"{ev.codigo}.jws"
+	return reglas.error_de_la_invalidacion(
+		archivo,
+		es_tecnico=datos.TECNICO in frappe.get_roles(),
+		tras_restaurar=perdido or serie_detenida(empresa),
+		rechazada=frappe.db.get_value(DT, ev.codigo, "estado") == RECHAZADO
+		and archivos.existe(ev.codigo, jws)
+		and archivos.leer(ev.codigo, jws) == ev.jws.encode(),
+	)
 
 
 def guardar(ev, empresa, clave=None):
@@ -154,11 +173,13 @@ def _enlazar_el_reemplazo(ev):
 
 def se_marca(nombre):
 	"""Si «Marcar como invalidado» aplica a ese DTE y a quien lo ve."""
-	d = frappe.db.get_value(DT, nombre, ["estado", "clase", "empresa", "recuperado"], as_dict=True)
+	d = frappe.db.get_value(
+		DT, nombre, ["estado", "clase", "empresa", "recuperado", "creation"], as_dict=True
+	)
 	return reglas.se_marca_invalidado(
 		sellado=d.estado == PROCESADO and d.clase in DE_ORIGEN,
 		es_tecnico=datos.TECNICO in frappe.get_roles() and not agentes.es_agente(),
-		restaurado=bool(d.recuperado) or hubo_restauracion(d.empresa),
+		restaurado=bool(d.recuperado) or hubo_restauracion(d.empresa, d.creation),
 	)
 
 

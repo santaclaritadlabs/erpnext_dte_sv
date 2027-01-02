@@ -27,13 +27,14 @@
 <li>la firma corresponda al certificado cargado en el Emisor DTE, aunque ya haya vencido.</li>
 </ul>
 <p>El sello escrito en el archivo no se toma en cuenta, porque va fuera de la firma. Cada archivo termina en una de cuatro situaciones: Recuperado, Ya estaba, Por comprobar o No se guardó. Si el número del DTE es mayor que el último de su serie, la serie se detiene para no repetirlo.</p>
+<p>Si ERPNext ya tiene el DTE con su factura y todavía lo está enviando, por ejemplo en contingencia, «Subir DTE» no lo cambia: solo guarda el archivo si el MH ya lo selló. A los archivos de la nube se les hacen las mismas comprobaciones.</p>
 
 <h3 id="por-comprobar">DTE por comprobar</h3>
 <p>Un DTE queda «Por comprobar» si el MH no contesta la consulta, o si el respaldo lo tenía sin terminar al reanudar la numeración. Mientras tanto no se firma, no se envía y no entra en un lote. El conector vuelve a preguntar cada 5 minutos:</p>
 <table>
 <thead><tr><th>Lo que contesta el MH</th><th>Qué pasa con el DTE</th></tr></thead>
 <tbody>
-<tr><td>Lo tiene sellado</td><td>Si el archivo original ya se recuperó, guarda el sello. Si no, pide el archivo original con DTE-NUM-04.</td></tr>
+<tr><td>Lo tiene sellado</td><td>Si el archivo original ya se recuperó, guarda el sello. También si ERPNext lo envió, no recibió la respuesta y no se restauró un respaldo desde entonces: el sello es de su archivo. En los demás casos pide el archivo original con DTE-NUM-04.</td></tr>
 <tr><td>No lo tiene o lo rechazó</td><td>Si tiene factura, sigue su camino normal. Si no tiene, queda Descartado y esa venta se factura de nuevo.</td></tr>
 <tr><td>No contesta</td><td>Sigue por comprobar.</td></tr>
 </tbody>
@@ -49,8 +50,8 @@
 <thead><tr><th>De dónde sale</th><th>Qué hace el conector</th></tr></thead>
 <tbody>
 <tr><td>La nube</td><td>Al reanudar la numeración busca las marcas de los DTE invalidados, que se dejan junto con el evento, y recupera los eventos que ERPNext no tiene.</td></tr>
-<tr><td>El archivo del Evento de Invalidación</td><td>Se sube con «Subir DTE», antes o después del DTE que invalida. Debe llevar la firma de la empresa y el sello del MH. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
-<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
+<tr><td>El archivo del Evento de Invalidación</td><td>El System Manager lo sube con «Subir DTE», antes o después del DTE que invalida, y solo después de restaurar un respaldo: el sello del evento va fuera de la firma y el MH no lo confirma. Debe llevar la firma de la empresa y el sello del MH. No se acepta un evento que el MH rechazó. Si el DTE todavía no está en ERPNext, «Por atender» pide recuperarlo.</td></tr>
+<tr><td>La consulta pública del MH</td><td>Después de restaurar un respaldo, el System Manager ve en cada DTE Procesado de antes del daño «Consultar en el MH» y «Marcar como invalidado». El DTE queda «Invalidado según la consulta pública» y la bitácora anota quién lo marcó y cuándo. Si después se sube el archivo del evento, el DTE queda unido a él.</td></tr>
 </tbody>
 </table>
 <p>Un DTE invalidado no necesita factura. Si ERPNext todavía tiene la suya validada, la cancela con los permisos de quien recuperó o marcó la invalidación; si no puede, avisa con DTE-INV-07. No se envía nada al MH ni al cliente.</p>
@@ -68,6 +69,10 @@
 <tr><td>DTE-NUM-06: &lt;archivo&gt; es de &lt;ambiente&gt; y &lt;empresa&gt; emite en &lt;ambiente&gt;.</td><td>Un DTE de Pruebas en Producción, o al revés.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; no está firmado con el certificado que &lt;empresa&gt; tiene cargado.</td><td>Lo firmó otra llave. Si la empresa cambió de certificado, se carga el anterior, se sube el archivo y se vuelve a cargar el actual.</td></tr>
 <tr><td>DTE-NUM-06: &lt;archivo&gt; no lleva el sello del MH, así que no prueba que el DTE se invalidó.</td><td>Es un Evento de Invalidación sin sello.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene.</td><td>La numeración no está detenida y no se restauró un respaldo después de esa venta.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación. La sube el técnico (System Manager).</td><td>La subió un administrador DTE.</td></tr>
+<tr><td>DTE-NUM-06: &lt;archivo&gt; es una invalidación que el MH rechazó.</td><td>ERPNext tiene ese evento como rechazado.</td></tr>
+<tr><td>DTE-NUM-06: ERPNext ya tiene el DTE &lt;número&gt; con su factura y lo envía al MH. No hay que facturar esa venta de nuevo.</td><td>El MH no lo tiene todavía o no contesta, y el DTE sigue su camino en ERPNext.</td></tr>
 <tr><td>DTE-NUM-06: El MH no tiene sellado el DTE &lt;número&gt;. Esa venta se factura de nuevo.</td><td>El MH no lo tiene o lo rechazó. Si es de un mes anterior, agrega: «Es del &lt;fecha&gt;: antes, el contador revisa si ya se declaró en ese mes, porque el IVA se declararía dos veces.»</td></tr>
 </tbody>
 </table>
@@ -127,11 +132,11 @@
 </table>
 
 <h2 id="constancias">Las constancias de renta</h2>
-<p>La compra o el anticipo que se registra otra vez puede tener una constancia de retención que el proveedor ya recibió. Después de detener la numeración o de restaurar un respaldo, la compra y el pago que llevan renta muestran «Constancia de renta que ya tiene el proveedor». Ejemplo: RENTA-2027-00012.</p>
+<p>La compra o el anticipo que se registra otra vez puede tener una constancia de retención que el proveedor ya recibió. La compra y el pago que llevan renta muestran «Constancia de renta que ya tiene el proveedor» si la numeración está detenida o si su fecha no es posterior a la del daño que se escribió al reanudar. Ejemplo: RENTA-2027-00012. En los demás casos el número no se acepta.</p>
 <table>
 <thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
 <tbody>
-<tr><td>Se escribe el número</td><td>La constancia se guarda con ese número, en estado Entregada y con la marca «Entregada antes de restaurar un respaldo». No se genera un PDF ni sale un correo. El año del número debe ser el de la fecha del documento.</td></tr>
+<tr><td>Se escribe el número</td><td>La constancia se guarda con ese número, en estado Entregada y con la marca «Entregada antes de restaurar un respaldo». No se genera un PDF ni sale un correo. El año del número debe ser el de la fecha del documento. Un número posterior al último que conoce ERPNext adelanta la numeración de todo el sitio, así que solo lo registra un administrador DTE o el técnico.</td></tr>
 <tr><td>No se escribe</td><td>Se emite una constancia nueva. Con la numeración detenida, el documento no se valida (DTE-RENTA-22), porque el número nuevo podría repetir el de una constancia perdida.</td></tr>
 <tr><td>Se cancela y se registra otra vez</td><td>Se acepta el mismo número.</td></tr>
 <tr><td>Una devolución cambia la renta</td><td>La constancia se reemplaza con una nueva, como cualquier otra.</td></tr>

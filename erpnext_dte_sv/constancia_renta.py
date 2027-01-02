@@ -142,6 +142,14 @@ def _ya_entregada(doc):
 	numero, _, consecutivo = leido
 	# El contador se bloquea primero: dos compras a la vez no se quedan con el mismo número.
 	contador = _contador(ano)
+	datos.error(
+		reglas.error_de_la_entregada(
+			leido,
+			contador.get_current_value(),
+			tras_restaurar=numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
+			administra=bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles())),
+		)
+	)
 	if consecutivo > contador.get_current_value():
 		contador.update_counter(consecutivo)
 	c = frappe.db.get_value(

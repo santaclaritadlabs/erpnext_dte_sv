@@ -161,6 +161,18 @@ def error_sin_sello(archivo):
 	return f"{NUM_06}: {archivo} no lleva el sello del MH, así que no prueba que el DTE se invalidó."
 
 
+def error_de_la_invalidacion(archivo, *, es_tecnico, tras_restaurar, rechazada):
+	"""El sello de un evento va fuera de la firma y el MH no lo confirma: el archivo prueba lo mismo que la consulta pública. rechazada: ERPNext
+	tiene ese mismo archivo y el MH lo rechazó."""
+	if rechazada:
+		return f"{NUM_06}: {archivo} es una invalidación que el MH rechazó."
+	if not tras_restaurar:
+		return f"{NUM_06}: {archivo} es una invalidación. Solo se sube después de restaurar un respaldo que no la tiene."
+	if not es_tecnico:
+		return f"{NUM_06}: {archivo} es una invalidación. La sube el técnico (System Manager)."
+	return None
+
+
 def se_marca_invalidado(*, sellado, es_tecnico, restaurado):
 	"""Si el técnico puede marcar a mano un DTE que la consulta pública del MH muestra invalidado. Solo después de restaurar un respaldo:
 	en los demás casos el conector ya lo sabe."""
@@ -177,6 +189,27 @@ def respuesta(salida, cuerpo):
 	if salida == estados.RECHAZADO or contingencia.no_lo_tiene(cuerpo):
 		return NO_VALE
 	return SIN_RESPUESTA
+
+
+def lo_envia_erpnext(*, respuesta, estado, con_factura):
+	"""Si el DTE que se recupera sigue su camino en ERPNext: el MH no lo tiene y su factura sí está, o no contesta y ya se había enviado o está
+	en contingencia."""
+	if respuesta == NO_VALE:
+		return con_factura and estado in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA)
+	return (
+		respuesta == SIN_RESPUESTA and con_factura and estado in (estados.TRANSMITIENDO, estados.CONTINGENCIA)
+	)
+
+
+def sello_del_enviado(*, estado, consultar_antes_evento, restaurado):
+	"""Si el sello de un DTE por comprobar es del archivo que tiene ERPNext: lo envió, no le llegó la respuesta y no se restauró un respaldo
+	desde entonces."""
+	enviado = estado == estados.TRANSMITIENDO or (estado == estados.CONTINGENCIA and consultar_antes_evento)
+	return bool(enviado and not restaurado)
+
+
+def msg_lo_envia_erpnext(numero):
+	return f"{NUM_06}: ERPNext ya tiene el DTE {numero} con su factura y lo envía al MH. No hay que facturar esa venta de nuevo."
 
 
 def de_otro_mes(fecha, hoy):
