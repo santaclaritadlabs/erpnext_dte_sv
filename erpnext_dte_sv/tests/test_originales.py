@@ -260,7 +260,11 @@ class TestOriginales(TrasRestaurar):
 			falso.perder.add(("recepcion", si.dte))
 			emision.emitir(si.dte)
 			self.detener()
-			for contesta, falta in (({}, "Indica si"), ({"restaurado": "1"}, "Escribe la hora")):
+			for contesta, falta in (
+				({}, "Indica si"),
+				({"restaurado": "true"}, "Indica si"),
+				({"restaurado": "1"}, "Escribe la hora"),
+			):
 				with self.assertRaisesRegex(frappe.ValidationError, falta):
 					self.reanudar(falso, 1, sin_nube=1, perdido=json.dumps(contesta))
 			self.assertEqual(self.correlativo()[1], 1)

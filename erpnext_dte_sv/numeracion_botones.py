@@ -273,7 +273,7 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, perdido=None):
 	agentes.solo_personas()
 	frappe.only_for(datos.TECNICO)
 	perdido = frappe.parse_json(perdido) or {}
-	restaurado = None if perdido.get("restaurado") in (None, "") else bool(cint(perdido["restaurado"]))
+	restaurado = {"1": True, "0": False}.get(str(perdido.get("restaurado")))
 	respaldo, dano = (
 		get_datetime(perdido[c]) if restaurado and perdido.get(c) else None
 		for c in ("hora_respaldo", "hora_dano")
