@@ -5,27 +5,17 @@ import json
 from unittest.mock import patch
 
 import frappe
-from openpyxl import Workbook, load_workbook
+from openpyxl import load_workbook
 
 from erpnext_dte_sv import carga, carga_excel, recibidos
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.tests.utils import EMPRESA, PruebaCompraConRenta, como, usuario_con_roles
+from erpnext_dte_sv.tests.utils_carga import excel
 from erpnext_dte_sv.tests.utils_recibidos import CODIGO, OTRO, con_firma, dte
 
 SIN_COMPARAR = reglas.SIN_COMPARAR
 COMPRA, PAGO, IMPORTACION = reglas.COMPRA, reglas.PAGO, reglas.IMPORTACION
 CONTADOR, CUENTAS = "contador.carga@example.com", "cuentas.carga@example.com"
-
-
-def excel(hoja, *filas):
-	libro = Workbook()
-	libro.active.title = hoja
-	columnas = list(dict.fromkeys(c for f in filas for c in f))
-	for fila in (columnas, *([f.get(c) for c in columnas] for f in filas)):
-		libro.active.append(fila)
-	salida = io.BytesIO()
-	libro.save(salida)
-	return salida.getvalue()
 
 
 class PruebaCarga(PruebaCompraConRenta):

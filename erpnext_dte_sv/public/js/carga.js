@@ -27,10 +27,11 @@
 		frm.page.main.find(".dte-carga").remove();
 		frm.clear_custom_buttons();
 		if (!r.documentos.length) return;
-		const { cuantos, total, iva } = r.por_validar;
+		const { cuantos, total, iva, dte } = r.por_validar;
 		const resumen = `${cuantos === 1 ? "1 borrador" : `${cuantos} borradores`} por ${dinero(total)}${iva ? `, con ${dinero(iva)} de impuestos` : ""}`;
+		const suman = dte.cuantos ? `. ${dte.cuantos === 1 ? "Su DTE suma" : `Sus ${dte.cuantos} DTE suman`} ${dinero(dte.total)}` : "";
 		// El asistente de Data Import oculta el formulario: la carga va encima de él.
-		$(`<div class="dte-carga frappe-card p-4 mb-4">${cuantos ? `<p>${resumen}</p>` : ""}${r.en_curso ? `<p class="text-muted">Trabajando…</p>` : ""}${tabla(r.documentos)}</div>`)
+		$(`<div class="dte-carga frappe-card p-4 mb-4">${cuantos ? `<p>${resumen}${suman}</p>` : ""}${r.en_curso ? `<p class="text-muted">Trabajando…</p>` : ""}${tabla(r.documentos)}</div>`)
 			.prependTo(frm.page.main);
 		clearTimeout(frm.dte_espera);
 		if (r.en_curso) frm.dte_espera = setTimeout(() => frm.doc.name === nombre && dibujar(frm), CADA);

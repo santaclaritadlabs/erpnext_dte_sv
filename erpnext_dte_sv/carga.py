@@ -11,21 +11,29 @@ from frappe.utils.background_jobs import is_job_enqueued
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, recibidos
+from erpnext_dte_sv import agentes, archivos, bitacora, compras, datos, recibidos, registro
 from erpnext_dte_sv.reglas import carga as reglas
 from erpnext_dte_sv.reglas import carga_compra as rcompra
 from erpnext_dte_sv.reglas import cre
 from erpnext_dte_sv.reglas import recibidos as rrec
+from erpnext_dte_sv.reglas.configuracion import RETENCION
 
 IMPORTACION, CAMPO, REVISION = reglas.IMPORTACION, reglas.CAMPO, reglas.REVISION
 COMPRA, PAGO = reglas.COMPRA, reglas.PAGO
 # Además del técnico, que ve todos los Data Import, estos roles ven las cargas.
 VEN_LAS_CARGAS = (datos.ROL, "Accounts User")
 HORAS_DEL_TRABAJO = 6
-DE_LA_FACTURA = ("posting_time", "base_grand_total", "base_total_taxes_and_charges")
+DE_LA_FACTURA = (
+	"posting_time",
+	"base_grand_total",
+	"base_total_taxes_and_charges",
+	"company",
+	"is_return",
+	"dte_recuperado",
+)
 CAMPOS = {
 	reglas.VENTA: (*DE_LA_FACTURA, "customer_name"),
-	COMPRA: (*DE_LA_FACTURA, "supplier_name"),
+	COMPRA: (*DE_LA_FACTURA, "supplier_name", "bill_no"),
 	PAGO: ("base_paid_amount", "party_name"),
 }
 
@@ -84,8 +92,17 @@ def validar(doc, method=None):
 	if not doc.get(CAMPO):
 		return
 	buscar = {COMPRA: _compra_repetida, PAGO: _pago_repetido}.get(doc.doctype)
-	if repetida := buscar and buscar(doc):
+	if repetida := _dte_repetido(doc) or (buscar and buscar(doc)):
 		frappe.throw(reglas.msg_repetida(*repetida))
+
+
+def _dte_repetido(doc):
+	"""Otro documento que recupera el mismo DTE."""
+	if not doc.get("dte_recuperado"):
+		return None
+	iguales = {"dte_recuperado": doc.dte_recuperado, "docstatus": ["<", 2], "name": ["!=", doc.name]}
+	otro = frappe.db.get_value(doc.doctype, iguales)
+	return otro and (f"El DTE {doc.dte_recuperado}", otro)
 
 
 def _compra_repetida(compra):
@@ -139,7 +156,9 @@ def antes_de_validar(doc, method=None):
 		frappe.throw(reglas.msg_valida_la_carga(doc.name, doc.get(CAMPO)))
 	if doc.doctype == PAGO:
 		return
-	if datos.aplica(doc):
+	if doc.get("dte_recuperado"):
+		doc.flags.dte_comparado = True  # lo compara recuperacion.revisar, y si no coincide se detiene
+	elif datos.aplica(doc):
 		frappe.throw(reglas.EMITE)
 	if doc.doctype == COMPRA and any(t.is_tax_withholding_account and t.tax_amount for t in doc.taxes):
 		frappe.throw(reglas.CON_RENTA)
@@ -311,6 +330,30 @@ def _se_puede_validar(carga):
 def probar(carga):
 	"""Valida todos los borradores en una sola transacción, para que dos ventas de la última unidad choquen, y la deshace completa: así
 	tampoco se ejecuta lo que quedó en la cola para después de confirmar. Deshace la transacción y después hace commit del resultado."""
+	try:
+		revision = _sin_choque(lambda: _probar_todos(carga))
+	except frappe.QueryDeadlockError:
+		frappe.db.rollback()
+		revision = {
+			d.name: {"modificado": str(d.modified), "error": reglas.CHOQUE, "avisos": [], "comparado": False}
+			for d in _borradores(carga)
+		}
+	_guardar_revision(carga, revision)
+	frappe.db.commit()
+
+
+def _sin_choque(hacer):
+	"""Lo intenta otra vez si otra persona guardó lo mismo a la vez, por ejemplo una venta nueva: MariaDB ya deshizo la transacción. Deshace
+	la transacción antes de repetir."""
+	try:
+		return hacer()
+	except frappe.QueryDeadlockError:
+		frappe.db.rollback()
+		return hacer()
+
+
+def _probar_todos(carga):
+	"""La revisión de cada borrador. Deshace la transacción."""
 	revision = {}
 	try:
 		for d in _borradores(carga):
@@ -323,8 +366,7 @@ def probar(carga):
 		frappe.db.after_rollback.reset()
 		bitacora.olvidar()
 		frappe.db.rollback()
-	_guardar_revision(carga, revision)
-	frappe.db.commit()
+	return revision
 
 
 def dejar_en_firme(carga):
@@ -333,7 +375,10 @@ def dejar_en_firme(carga):
 		return
 	revision = _revision(carga)
 	for d in _borradores(carga):
-		revision[d.name] = _validar_uno(d)
+		try:
+			revision[d.name] = _sin_choque(lambda d=d: _validar_uno(d))
+		except frappe.QueryDeadlockError:
+			revision[d.name] |= {"error": reglas.CHOQUE}
 		if revision[d.name]["error"]:
 			frappe.db.rollback()
 		_guardar_revision(carga, revision)
@@ -347,6 +392,8 @@ def _validar_uno(d):
 	doc.flags.dte_de_la_carga = True
 	try:
 		doc.submit()
+	except frappe.QueryDeadlockError:
+		raise
 	except Exception as e:  # noqa: BLE001 — cualquier rechazo se le muestra a la persona, que corrige ese borrador
 		error = strip_html(str(e) or _ultimo_mensaje()) or type(e).__name__
 		if not isinstance(e, frappe.ValidationError | frappe.PermissionError):
@@ -380,6 +427,7 @@ def estado(carga):
 		),
 		"por_validar": {
 			"cuantos": len(borradores),
+			"dte": _suman_sus_dte(borradores),
 			"total": sum(_total(d) for d in borradores),
 			"iva": sum(flt(d.get("base_total_taxes_and_charges")) for d in borradores),
 		},
@@ -392,6 +440,34 @@ def estado(carga):
 		and frappe.has_permission(doc.reference_doctype, "submit")
 		and _se_puede_validar(carga),
 	}
+
+
+def _suman_sus_dte(borradores):
+	"""{cuantos, total} de los DTE con los que se comparan los borradores. Un comprobante de retención no dice el total de su compra."""
+	propios, recibidos_ = {d.get("dte_recuperado") for d in borradores}, {}
+	propios = dict(
+		frappe.get_all(
+			registro.DT,
+			{"name": ["in", propios - {None} or {""}], "tipo_dte": ["!=", RETENCION]},
+			["name", "total_pagar"],
+			as_list=True,
+		)
+	)
+	if codigos := {cre.numero(d.bill_no) for d in borradores if d.get("bill_no")}:
+		recibidos_ = dict(
+			frappe.get_all(
+				recibidos.DT,
+				{"empresa": borradores[0].company, "clase": rrec.DTE, "codigo": ["in", codigos]},
+				["codigo", "total"],
+				as_list=True,
+			)
+		)
+	totales = [
+		(-1 if d.is_return else 1) * flt(total)
+		for d in borradores
+		if (total := recibidos_.get(cre.numero(d.get("bill_no"))) or propios.get(d.get("dte_recuperado")))
+	]
+	return {"cuantos": len(totales), "total": flt(sum(totales), 2)}
 
 
 def _total(d):
