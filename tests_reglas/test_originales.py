@@ -228,3 +228,46 @@ def test_una_invalidacion_sin_sello_no_prueba_nada():
 def test_se_marca_invalidado(falta):
 	datos = {c: c != falta for c in ("sellado", "es_tecnico", "restaurado")}
 	assert o.se_marca_invalidado(**datos) is (falta is None)
+
+
+@pytest.mark.parametrize(
+	("respuesta", "estado", "con_factura", "lo_envia"),
+	[
+		(o.NO_VALE, "Pendiente", True, True),
+		(o.NO_VALE, "Transmitiendo", True, True),
+		(o.NO_VALE, "Contingencia", True, True),
+		(o.NO_VALE, "Contingencia", False, False),
+		(o.NO_VALE, "Rechazado", True, False),
+		(o.NO_VALE, None, False, False),
+		(o.SIN_RESPUESTA, "Pendiente", True, False),
+		(o.SIN_RESPUESTA, "Transmitiendo", True, True),
+		(o.SIN_RESPUESTA, "Contingencia", True, True),
+		(o.SIN_RESPUESTA, "Contingencia", False, False),
+		(o.SELLADO, "Contingencia", True, False),
+	],
+)
+def test_el_que_erpnext_todavia_envia(respuesta, estado, con_factura, lo_envia):
+	assert o.lo_envia_erpnext(respuesta=respuesta, estado=estado, con_factura=con_factura) is lo_envia
+
+
+@pytest.mark.parametrize(
+	("estado", "consultar", "restaurado", "es_suyo"),
+	[
+		("Transmitiendo", 0, False, True),
+		("Transmitiendo", 0, True, False),
+		("Contingencia", 1, False, True),
+		("Contingencia", 0, False, False),
+		("Contingencia", 1, True, False),
+		("Pendiente", 1, False, False),
+	],
+)
+def test_de_que_archivo_es_el_sello(estado, consultar, restaurado, es_suyo):
+	assert (
+		o.sello_del_enviado(estado=estado, consultar_antes_evento=consultar, restaurado=restaurado) is es_suyo
+	)
+
+
+def test_mensaje_del_que_erpnext_todavia_envia():
+	assert o.msg_lo_envia_erpnext(NUMERO) == (
+		f"DTE-NUM-06: ERPNext ya tiene el DTE {NUMERO} con su factura y lo envía al MH. No hay que facturar esa venta de nuevo."
+	)

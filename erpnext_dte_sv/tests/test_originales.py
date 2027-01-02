@@ -6,6 +6,7 @@ import json
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import now_datetime
 from pypdf import PdfWriter
 
 from erpnext_dte_sv import (
@@ -234,3 +235,52 @@ class TestOriginales(TrasRestaurar):
 			self.assertIn(si.dte, [kw.get("nombre") for _, kw in falso.cola])
 			emision.emitir(si.dte)
 			self.assertEqual((self.dte(si)[0], self.numero(si)), ("Procesado", 11))
+
+	def test_la_respuesta_que_se_perdio_sin_restaurar_un_respaldo(self):
+		"""El archivo de ERPNext es el único: el sello es suyo."""
+		with mh(sin_esperas=True) as falso:
+			si = self.validada()
+			falso.perder.add(("recepcion", si.dte))
+			emision.emitir(si.dte)
+			self.assertEqual(self.dte(si)[0], "Transmitiendo")
+			self.detener()
+			self.reanudar(falso, 1, sin_nube=1)
+			self.assertEqual(
+				self.dte(si, "estado", "motivo_espera", "recuperado", "sello"),
+				("Procesado", None, 0, falso.sellados[si.dte]),
+			)
+
+	def test_la_respuesta_que_se_perdio_antes_del_dano(self):
+		with mh(sin_esperas=True) as falso:
+			si = self.validada()
+			falso.perder.add(("recepcion", si.dte))
+			emision.emitir(si.dte)
+			self.detener()
+			horas = {"hora_respaldo": str(now_datetime()), "hora_dano": str(now_datetime())}
+			self.reanudar(falso, 1, sin_nube=1, horas=json.dumps(horas))
+			self.sin_original(si)
+
+	def test_no_toca_el_que_erpnext_todavia_envia(self):
+		with mh(sin_esperas=True) as falso:
+			falso.caido = True
+			si = self.validada()
+			emision.emitir(si.dte)
+			antes = self.dte(si, "estado", "etapa_contingencia", "motivo_espera", "recuperado")
+			self.assertEqual(antes[0], "Contingencia")
+			jws = archivos.leer(si.dte, f"{si.dte}.jws").decode()
+			contenido = json.loads(archivos.contenido_firmado(jws)) | {"firmaElectronica": jws}
+			for caido in (True, False):
+				falso.caido = falso.consulta_caida = caido
+				r = self.subir(json.dumps(contenido).encode())
+				self.assertEqual(r["situacion"], ro.NO_SE_GUARDO)
+				self.assertIn("No hay que facturar esa venta de nuevo", r["texto"])
+				self.assertEqual(
+					self.dte(si, "estado", "etapa_contingencia", "motivo_espera", "recuperado"), antes
+				)
+
+	def test_un_archivo_de_la_nube_que_firmo_otro(self):
+		with mh(sin_esperas=True):
+			ana, contenido = self.perdida(copiar=False)
+			ajeno = ro.de_firmado(self.firmado_por_otro(json.loads(contenido))["firmaElectronica"])
+			self.assertEqual(originales.recuperar(ajeno, EMPRESA, "nube/ana.jws"), ro.NO_SE_GUARDO)
+			self.assertFalse(frappe.db.exists(DT, ana.dte))
