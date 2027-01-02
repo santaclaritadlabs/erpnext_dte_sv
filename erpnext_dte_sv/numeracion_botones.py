@@ -8,7 +8,17 @@ from types import SimpleNamespace
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos, originales, originales_nube
+from erpnext_dte_sv import (
+	agentes,
+	archivos,
+	bitacora,
+	conservacion,
+	constancia_renta,
+	datos,
+	originales,
+	originales_nube,
+	renta_configuracion,
+)
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
 	Serie,
 	usado_con_la_otra_numeracion,
@@ -22,6 +32,7 @@ from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import originales as ro
 from erpnext_dte_sv.reglas.bitacora import NUMERACION_REANUDADA
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, CENTRALIZADO, PRODUCCION, PRUEBAS
+from erpnext_dte_sv.reglas.constancia_renta import numero_de
 
 LECTURAS_A_LA_VEZ = 16
 
@@ -228,6 +239,14 @@ def _ultimo_en_erpnext(c):
 	return max(c.ultimo_numero, *map(reglas.consecutivo, subidos), 0)
 
 
+def _ultima_constancia(c):
+	"""La última constancia de renta del año en ERPNext: "" si no hay ninguna y None si la empresa no retiene renta."""
+	if not renta_configuracion.calcula(c.empresa):
+		return None
+	ultima = constancia_renta.ultima_del_ano(c.ejercicio)
+	return numero_de(c.ejercicio, ultima) if ultima else ""
+
+
 @frappe.whitelist(methods=["POST"])
 def comparar(nombre):
 	"""Lo que muestra el cuadro."""
@@ -241,20 +260,25 @@ def comparar(nombre):
 		"sin_nube": nube.sin_nube,
 		"minimo": max(en_erpnext, nube.ultimo),
 		"margen": reglas.MARGEN,
+		"constancia": _ultima_constancia(c),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
+def reanudar(nombre, ultimo, margen=0, sin_nube=0, perdido=None):
 	"""La serie sigue después del último número usado y del margen. Lo que la nube tiene y ERPNext no, se recupera en segundo plano, y los DTE sin
-	terminar no salen hasta que el MH diga si los tiene. sin_nube: el cuadro ya mostró que la nube no se pudo leer. horas: la del respaldo y la del daño,
-	{hora_respaldo, hora_dano}, vacías si no se restauró un respaldo. Hace commit."""
+	terminar no salen hasta que el MH diga si los tiene. sin_nube: el cuadro ya mostró que la nube no se pudo leer. perdido: lo que se sabe del
+	respaldo restaurado, {restaurado, hora_respaldo, hora_dano, constancia}: si se restauró uno, sus horas, y la última constancia de renta usada.
+	Hace commit."""
 	agentes.solo_personas()
-	horas = frappe.parse_json(horas) or {}
+	frappe.only_for(datos.TECNICO)
+	perdido = frappe.parse_json(perdido) or {}
+	restaurado = {"1": True, "0": False}.get(str(perdido.get("restaurado")))
 	respaldo, dano = (
-		get_datetime(horas[c]) if horas.get(c) else None for c in ("hora_respaldo", "hora_dano")
+		get_datetime(perdido[c]) if restaurado and perdido.get(c) else None
+		for c in ("hora_respaldo", "hora_dano")
 	)
-	datos.error(reglas.error_horas(respaldo, dano, now_datetime()))
+	datos.error(reglas.error_horas(restaurado, respaldo, dano, now_datetime()))
 	# Sin horas quedan las de la restauración anterior: la serie se pudo detener por un 004.
 	horas = {"hora_respaldo": respaldo, "hora_dano": dano} if dano else {}
 	nube = _comparar(_serie_detenida(nombre))
@@ -267,6 +291,8 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 	c = _serie_detenida(nombre, bloquear=True)
 	ultimo, margen = cint(ultimo), cint(margen)
 	datos.error(reglas.error_al_reanudar(ultimo, max(_ultimo_en_erpnext(c), nube.ultimo), margen))
+	if perdido.get("constancia"):
+		constancia_renta.continuar_desde(perdido["constancia"], c.ejercicio)
 	desde = ultimo + margen
 	frappe.db.set_value(
 		CORRELATIVO,
@@ -280,6 +306,7 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 			**horas,
 		},
 	)
+	dias = conservacion.anotar_dias_perdidos(c.empresa, respaldo, dano) if horas else None
 	bitacora.anotar(
 		NUMERACION_REANUDADA,
 		c.empresa,
@@ -288,6 +315,9 @@ def reanudar(nombre, ultimo, margen=0, sin_nube=0, horas=None):
 			"ultimo_numero": [c.ultimo_numero, desde],
 			"ultimo_encontrado": ultimo,
 			"margen": margen,
+			"se_restauro_un_respaldo": restaurado,
+			"dias_con_otra_bitacora_en_la_nube": dias,
+			"ultima_constancia": perdido.get("constancia"),
 			**{campo: str(hora) for campo, hora in horas.items()},
 			"en_la_nube": nube.sin_nube or nube.ultimo,
 			"por_recuperar": [[f.numero, f.codigo] for f in nube.faltan],

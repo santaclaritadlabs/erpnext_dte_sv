@@ -19,7 +19,7 @@ function dte_detener_numeracion(frm) {
 	});
 }
 
-// escrito: las horas que la persona ya puso, al volver de «Subir DTE».
+// escrito: la respuesta y las horas que la persona ya puso, al volver de «Subir DTE».
 async function dte_reanudar_numeracion(frm, escrito = {}) {
 	const nombre = frm.doc.name;
 	const r = await frappe.xcall(`${DTE_NUMERACION}.comparar`, { nombre }, "POST", { freeze: true });
@@ -35,13 +35,18 @@ async function dte_reanudar_numeracion(frm, escrito = {}) {
 		const { ultimo, margen } = cuadro.get_values(true);
 		cuadro.fields_dict.siguiente.$wrapper.html(`<p>${__("El siguiente DTE lleva el número {0}", [`<b>${cint(ultimo) + cint(margen) + 1}</b>`])}</p>`);
 	};
+	const con_respaldo = "eval:doc.restaurado === '1'";
 	const cuadro = new frappe.ui.Dialog({
 		title: __("Reanudar numeración"),
 		size: filas.length ? "extra-large" : "",
 		fields: [
-			{ fieldtype: "Datetime", fieldname: "hora_respaldo", default: escrito.hora_respaldo, label: __("Hora del respaldo") },
+			{ fieldtype: "Select", fieldname: "restaurado", reqd: 1, default: escrito.restaurado, label: __("¿Se restauró un respaldo?"),
+				options: ["", { value: "1", label: __("Sí") }, { value: "0", label: __("No") }] },
+			{ fieldtype: "Section Break", depends_on: con_respaldo },
+			{ fieldtype: "Datetime", fieldname: "hora_respaldo", default: escrito.hora_respaldo, label: __("Hora del respaldo"),
+				mandatory_depends_on: con_respaldo },
 			{ fieldtype: "Column Break" },
-			{ fieldtype: "Datetime", fieldname: "hora_dano", default: escrito.hora_dano, label: __("Hora del daño") },
+			{ fieldtype: "Datetime", fieldname: "hora_dano", default: escrito.hora_dano, label: __("Hora del daño"), mandatory_depends_on: con_respaldo },
 			{ fieldtype: "Section Break" },
 			{ fieldtype: "HTML", fieldname: "faltan", hidden: !filas.length },
 			{ fieldtype: "HTML", fieldname: "numeros" },
@@ -52,20 +57,22 @@ async function dte_reanudar_numeracion(frm, escrito = {}) {
 			{ fieldtype: "Int", fieldname: "margen", default: r.margen, label: __("Margen de seguridad"), onchange: siguiente },
 			{ fieldtype: "Section Break" },
 			{ fieldtype: "HTML", fieldname: "siguiente" },
+			{ fieldtype: "Data", fieldname: "constancia", hidden: r.constancia === null, default: r.constancia, label: __("Última constancia de renta usada"),
+				placeholder: `RENTA-${frm.doc.ejercicio}-00012` },
 		],
 		primary_action_label: __("Reanudar"),
-		async primary_action({ ultimo, margen, hora_respaldo, hora_dano }) {
+		async primary_action({ ultimo, margen, restaurado, hora_respaldo, hora_dano, constancia }) {
 			await frappe.xcall(`${DTE_NUMERACION}.reanudar`, {
-				nombre, ultimo, margen: margen || 0, sin_nube: r.sin_nube ? 1 : 0, horas: { hora_respaldo, hora_dano },
+				nombre, ultimo, margen: margen || 0, sin_nube: r.sin_nube ? 1 : 0, perdido: { restaurado, hora_respaldo, hora_dano, constancia },
 			}, "POST", { freeze: true });
 			cuadro.hide();
 			frm.reload_doc();
 		},
 		secondary_action_label: __("Subir DTE"),
 		secondary_action() {
-			const { hora_respaldo, hora_dano } = cuadro.get_values(true);
+			const { restaurado, hora_respaldo, hora_dano } = cuadro.get_values(true);
 			cuadro.hide();
-			erpnext_dte_sv.subir_dte(() => dte_reanudar_numeracion(frm, { hora_respaldo, hora_dano }));
+			erpnext_dte_sv.subir_dte(() => dte_reanudar_numeracion(frm, { restaurado, hora_respaldo, hora_dano }));
 		},
 	});
 	cuadro.fields_dict.faltan.$wrapper.html(`<h5>${__("DTE por recuperar de la nube")}</h5>

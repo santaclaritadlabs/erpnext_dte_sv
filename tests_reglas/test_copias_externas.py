@@ -110,3 +110,11 @@ def test_meses():
 	d = datetime.date
 	assert archivo.meses(d(2026, 11, 30), d(2027, 1, 2)) == ["2026/11", "2026/12", "2027/01"]
 	assert archivo.meses(d(2027, 1, 1), d(2027, 1, 2)) == ["2027/01"]
+
+
+def test_es_dia_perdido():
+	perdidos = [["2027-01-05", "2027-01-07"], ["2027-03-01", "2027-03-01"]]
+	for dia, es in ((4, False), (5, True), (6, True), (7, True), (8, False)):
+		assert archivo.es_dia_perdido(datetime.date(2027, 1, dia), perdidos) is es
+	assert archivo.es_dia_perdido(datetime.date(2027, 3, 1), perdidos)
+	assert not archivo.es_dia_perdido(datetime.date(2027, 1, 5), ())

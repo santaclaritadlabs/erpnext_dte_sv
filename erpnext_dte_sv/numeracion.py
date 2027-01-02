@@ -53,6 +53,11 @@ def hubo_restauracion(empresa, creado):
 	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "hora_dano": [">", creado]}))
 
 
+def pudo_perder_constancias(empresa, fecha):
+	"""Si una compra o un pago de esa fecha puede tener ya su constancia de renta, de antes de restaurar un respaldo."""
+	return serie_detenida(empresa) or hubo_restauracion(empresa, getdate(fecha))
+
+
 def detener_por_repetido(codigo):
 	"""El MH rechazó un DTE porque otro ya usó su número."""
 	s, dte = _serie_de(codigo)

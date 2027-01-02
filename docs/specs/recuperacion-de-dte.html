@@ -12,7 +12,7 @@
 <main>
 <p class="overline">Especificaciones · ESP-022</p>
 <h1>Recuperación de DTE perdidos</h1>
-<p class="nota"><strong>Versión 0.4, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
+<p class="nota"><strong>Versión 0.5, del 1 de enero de 2027.</strong> Describe cómo se recupera el archivo original de un DTE perdido y cómo un documento de ERPNext se une a él.</p>
 
 <p class="lead">Al restaurar un respaldo, ERPNext pierde lo que se registró después. Si el MH ya selló el DTE de una venta perdida, emitir otro declararía la venta dos veces. Por eso la venta se registra otra vez en ERPNext y el conector la une al DTE original, sin emitir uno nuevo.</p>
 
@@ -131,8 +131,24 @@
 </tbody>
 </table>
 
+<h2 id="constancias">Las constancias de renta</h2>
+<p>La compra o el anticipo que se registra otra vez puede tener una constancia de retención que el proveedor ya recibió. La compra y el pago que llevan renta muestran «Constancia de renta que ya tiene el proveedor» si la numeración está detenida o si su fecha no es posterior a la del daño que se escribió al reanudar. Ejemplo: RENTA-2027-00012. En los demás casos el número no se acepta.</p>
+<table>
+<thead><tr><th>Caso</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>Se escribe el número</td><td>La constancia se guarda con ese número, en estado Entregada y con la marca «Entregada antes de restaurar un respaldo». No se genera un PDF ni sale un correo. El año del número debe ser el de la fecha del documento. Un número posterior al último que conoce ERPNext adelanta la numeración de todo el sitio, así que solo lo registra un administrador DTE o el técnico.</td></tr>
+<tr><td>No se escribe</td><td>Se emite una constancia nueva. Con la numeración detenida, el documento no se valida (DTE-RENTA-22), porque el número nuevo podría repetir el de una constancia perdida.</td></tr>
+<tr><td>Se cancela y se registra otra vez</td><td>Se acepta el mismo número.</td></tr>
+<tr><td>Una devolución cambia la renta</td><td>La constancia se reemplaza con una nueva, como cualquier otra.</td></tr>
+</tbody>
+</table>
+<p>Al <a href="app-y-configuracion.html#reanudar-numeracion">reanudar la numeración</a>, el técnico confirma cuál fue la última constancia usada.</p>
+
+<h2 id="bitacora">La bitácora de los días perdidos</h2>
+<p>La copia en la nube de la bitácora tiene las líneas de los días perdidos, y el sitio restaurado no. Esa diferencia no es una alteración. Al reanudar con las horas del respaldo y del daño, los días que hay entre las dos quedan escritos en la línea «Numeración reanudada», no se avisan como DTE-ARCH-02 y su copia en la nube se conserva sin cambios, como prueba. Mientras la numeración está detenida, la bitácora no se copia ni se compara.</p>
+
 <h2 id="codigo">Dónde está el código</h2>
-<p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar. <code>invalidados.py</code> guarda los eventos de invalidación, los aplica a su DTE y cancela la factura. <code>originales_nube.py</code> busca en la nube las invalidaciones y los retornos.</p>
+<p>Las reglas y los mensajes para aceptar un archivo están en <code>reglas/originales.py</code>. <code>originales.py</code> lo guarda, le pregunta al MH y revisa los que están por comprobar. <code>invalidados.py</code> guarda los eventos de invalidación, los aplica a su DTE y cancela la factura. <code>originales_nube.py</code> busca en la nube las invalidaciones y los retornos. Las constancias están en <code>constancia_renta.py</code>, y los días perdidos de la bitácora en <code>conservacion.anotar_dias_perdidos</code>.</p>
 <p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>registrar</code> para el botón de «Por atender», <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
 </main>
 </body>
