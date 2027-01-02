@@ -581,7 +581,7 @@ def del_pago(doc):
 	tipo = pago.dte_tipo_renta or _tipo_de_las_ordenes(pago)
 	return {
 		"calcula": True,
-		"constancia_entregada": numeracion.pudo_perder_constancias(pago.company),
+		"constancia_entregada": numeracion.pudo_perder_constancias(pago.company, pago.posting_date),
 		"tipo": tipo,
 		"pregunta_lugar": rc.pregunta_el_lugar(tipo, con_certificado=bool(quien.tasas)),
 	}

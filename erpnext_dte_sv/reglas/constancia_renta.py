@@ -83,6 +83,19 @@ def error_del_numero(leido, ano):
 	return f"{RENTA_21}: Escribe el número como está en la constancia que tiene el proveedor, por ejemplo {SERIE}{ano}-00012."
 
 
+def error_de_la_entregada(leido, ultima, *, tras_restaurar, administra):
+	"""Por qué no se registra ese número. ultima: la última constancia que conoce ERPNext. administra: si quien valida administra los DTE. Uno más
+	alto adelanta la numeración de todas las empresas."""
+	if not tras_restaurar:
+		return (
+			f"{RENTA_21}: El número de una constancia anterior se escribe solo al registrar otra vez una operación que se perdió al restaurar un "
+			"respaldo. Borra el número: el conector emite la constancia."
+		)
+	if leido[2] > ultima and not administra:
+		return f"{RENTA_21}: La constancia {leido[0]} es posterior a la última que conoce ERPNext. La registra un administrador DTE."
+	return None
+
+
 def msg_ya_registrada(numero, documento):
 	return f"{RENTA_21}: La constancia {numero} ya está registrada en {documento}."
 

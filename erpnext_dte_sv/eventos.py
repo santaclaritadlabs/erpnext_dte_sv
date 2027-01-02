@@ -287,7 +287,7 @@ def _renta_del_proveedor(doc):
 	calcula = renta_configuracion.calcula(doc.company)
 	return {
 		"calcula": calcula,
-		"constancia_entregada": calcula and numeracion.pudo_perder_constancias(doc.company),
+		"constancia_entregada": calcula and numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
 		"asume": cint(proveedor and proveedor.dte_asume_renta),
 	}
 

@@ -69,13 +69,17 @@ def _subir(archivo, contenido):
 		return reglas.NO_SE_GUARDO, error, None
 	situacion = recuperar(original, empresa)
 	if situacion == reglas.NO_SE_GUARDO:
-		return situacion, _no_vale(original.nombre, original.fecha), None
+		return situacion, _por_que_no(original), None
 	return situacion, original.nombre, original.codigo
 
 
 def _subir_invalidacion(archivo, ev):
 	empresa = frappe.db.get_value(DT, ev.invalidado, "empresa") or next(iter(_empresas(ev.nit)), None)
-	error = _error_de_origen(archivo, empresa, ev) or (None if ev.sello else reglas.error_sin_sello(archivo))
+	error = (
+		_error_de_origen(archivo, empresa, ev)
+		or (None if ev.sello else reglas.error_sin_sello(archivo))
+		or invalidados.error_al_subir(archivo, ev, empresa)
+	)
 	if error:
 		return reglas.NO_SE_GUARDO, error, None
 	return invalidados.guardar(ev, empresa), ev.nombre, ev.codigo
@@ -116,6 +120,12 @@ def _punto_de_venta(original, empresa):
 	return est, pdv
 
 
+def _por_que_no(original):
+	if frappe.db.get_value(DT, {"name": original.codigo, "estado": ["in", EN_CAMINO]}, "documento"):
+		return reglas.msg_lo_envia_erpnext(original.nombre)
+	return _no_vale(original.nombre, original.fecha)
+
+
 def _no_vale(numero, fecha):
 	return reglas.msg_no_vale(numero, getdate(fecha), ahora_sv().date())
 
@@ -134,18 +144,28 @@ def _avisar_al_contador(empresa, numero, fecha):
 
 def recuperar(original, empresa, clave=None):
 	"""Le pregunta al MH por el DTE y, si lo tiene sellado, lo guarda con su sello. Si el MH no contesta, lo guarda «Por comprobar»; si no lo
-	tiene, no guarda nada. clave: dónde está el documento firmado en la nube. Devuelve la situación. Hace commit."""
+	tiene, no guarda nada. Tampoco toca el que ERPNext todavía envía. clave: dónde está el documento firmado en la nube. Devuelve la situación.
+	Hace commit."""
 	if frappe.db.get_value(DT, original.codigo, "estado") in reglas.FINALES:
 		return reglas.YA_ESTABA
+	if clave and _error_de_origen(clave, empresa, original):
+		return reglas.NO_SE_GUARDO
 	# Antes de bloquear el registro: pedir el token confirma la transacción.
 	salida, _, r = transmision.consultar_codigo(original.codigo, empresa, original.ambiente, original.tipo)
 	respuesta = reglas.respuesta(salida, r)
+	estado, factura = frappe.db.get_value(DT, original.codigo, ["estado", "documento"], for_update=True) or (
+		None,
+		None,
+	)
+	if estado in reglas.FINALES:
+		return reglas.YA_ESTABA
+	if reglas.lo_envia_erpnext(respuesta=respuesta, estado=estado, con_factura=bool(factura)):
+		frappe.db.commit()
+		return reglas.NO_SE_GUARDO
 	if respuesta == reglas.NO_VALE:
 		_avisar_al_contador(empresa, original.nombre, original.fecha)
 		frappe.db.commit()
 		return reglas.NO_SE_GUARDO
-	if frappe.db.get_value(DT, original.codigo, "estado", for_update=True) in reglas.FINALES:
-		return reglas.YA_ESTABA
 	_guardar(original, empresa, clave)
 	numeracion.detener_si_va_atrasada(original.codigo)
 	if respuesta == reglas.SIN_RESPUESTA:
@@ -334,6 +354,8 @@ def _comprobado(nombre, respuesta, salida, r):
 		"numero_control",
 		"fecha_emision",
 		"etapa_contingencia",
+		"consultar_antes_evento",
+		"creation",
 	]
 	dte = frappe.db.get_value(DT, nombre, campos, as_dict=True, for_update=True)
 	if dte.motivo_espera != NUM_05:
@@ -341,6 +363,12 @@ def _comprobado(nombre, respuesta, salida, r):
 	if respuesta == reglas.SELLADO:
 		if dte.recuperado:
 			_sellar(nombre, salida, r)
+		elif reglas.sello_del_enviado(
+			estado=dte.estado,
+			consultar_antes_evento=dte.consultar_antes_evento,
+			restaurado=numeracion.hubo_restauracion(dte.empresa, dte.creation),
+		):
+			_aplicar(nombre, dte, salida, r)
 		else:
 			transmision.sin_original(nombre, r)
 		return
@@ -358,6 +386,14 @@ def _comprobado(nombre, respuesta, salida, r):
 		)
 	else:
 		_seguir(nombre, dte)
+
+
+def _aplicar(nombre, dte, salida, r):
+	"""La respuesta que se perdió: el DTE se sella como si nunca se hubiera retenido. Con la serie detenida otra vez, espera."""
+	if numeracion.detenida(nombre):
+		return
+	escribir(nombre, motivo_espera=None)
+	transmision.aplicar_consulta(nombre, salida, None, r)
 
 
 def _seguir(nombre, dte):

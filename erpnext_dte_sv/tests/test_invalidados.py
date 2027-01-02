@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
+from frappe.utils import add_to_date, now_datetime
 
 from erpnext_dte_sv import (
 	archivos,
@@ -50,6 +51,13 @@ class TestInvalidados(TrasRestaurar):
 			frappe.db.set_value(DT, si.dte, {"estado": "Procesado", "invalidado_por": None})
 		frappe.db.commit()
 
+	def reanudada(self):
+		"""El técnico detuvo la numeración y la reanudó con la hora del daño."""
+		self.detener()
+		dano = add_to_date(now_datetime(), minutes=1)
+		frappe.db.set_value(CORRELATIVO, self.serie, {"detenida": 0, "hora_dano": dano})
+		frappe.db.commit()
+
 	def quedo_invalidada(self, si, evento, docstatus=2):
 		self.assertEqual(self.dte(si, "estado", "invalidado_por"), ("Invalidado", evento))
 		self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, "docstatus"), docstatus)
@@ -63,6 +71,7 @@ class TestInvalidados(TrasRestaurar):
 			si, evento, contenido = self.invalidada()
 			sello = frappe.db.get_value(DT, evento, "sello")
 			self.perder_evento(si, evento)
+			self.reanudada()
 			enviados = len(falso.invalidaciones)
 			r = self.subir(contenido)
 			self.assertEqual(r["situacion"], ro.RECUPERADO)
@@ -78,6 +87,7 @@ class TestInvalidados(TrasRestaurar):
 		original = self.json_de(si)
 		self.restaurar(0, [si])
 		self.perder_evento(si, evento)
+		self.reanudada()
 		return si, evento, contenido, original
 
 	def test_se_sube_la_venta_y_despues_su_invalidacion(self):
@@ -136,8 +146,7 @@ class TestInvalidados(TrasRestaurar):
 			self.perder_evento(si, evento)
 			self.assertFalse(invalidados.se_marca(si.dte))  # nadie restauró un respaldo
 			self.assertRaises(frappe.ValidationError, invalidados.marcar, si.dte)
-			frappe.db.set_value(CORRELATIVO, self.serie, "hora_dano", "2027-01-01 10:00:00")
-			frappe.db.commit()
+			self.reanudada()
 			with como(usuario_con_roles("admin.dte.inv@example.com", "Administrador DTE")):
 				self.assertFalse(invalidados.se_marca(si.dte))
 				self.assertRaises(frappe.PermissionError, invalidados.marcar, si.dte)
@@ -155,6 +164,32 @@ class TestInvalidados(TrasRestaurar):
 			# Al subir el archivo del evento deja de ser «según la consulta pública».
 			self.subir(contenido)
 			self.assertEqual(self.dte(si, "invalidado_fuera", "invalidado_por"), (0, evento))
+
+	def test_cuando_se_acepta_el_archivo_de_una_invalidacion(self):
+		"""El sello va fuera de la firma: con uno inventado, el archivo no prueba nada."""
+		with mh(sin_esperas=True) as falso:
+			si = self.emitida(copiar=False)
+			falso.rechazar_invalidacion = ("020", "DATO INVÁLIDO")
+			evento = invalidacion.invalidar(si.dte, json.dumps(SOLICITUD))["evento"]
+			frappe.db.commit()
+			invalidacion_envio.transmitir(evento)
+			jws = archivos.leer(evento, f"{evento}.jws").decode()
+			contenido = json.dumps({"firmaElectronica": jws, "selloRecibido": "A" * 40}).encode()
+
+			def rechaza(texto):
+				r = self.subir(contenido)
+				self.assertEqual((r["situacion"], r["dte"]), (ro.NO_SE_GUARDO, None))
+				self.assertIn(texto, r["texto"])
+				self.assertEqual(self.dte(si, "estado", "invalidado_por"), ("Procesado", None))
+
+			rechaza("el MH rechazó")
+			self.perder_evento(si, evento)
+			rechaza("después de restaurar un respaldo")
+			frappe.db.set_value(CORRELATIVO, self.serie, "hora_dano", "2020-01-01 10:00:00")
+			rechaza("después de restaurar un respaldo")  # de un daño anterior a la venta
+			self.reanudada()
+			with como(usuario_con_roles("admin.dte.inv@example.com", "Administrador DTE")):
+				rechaza("La sube el técnico")
 
 	def test_la_nube_recupera_los_retornos(self):
 		with s3(), mh(sin_esperas=True):

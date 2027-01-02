@@ -4,12 +4,13 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
+from frappe.utils import add_days
 
 from erpnext_dte_sv import constancia_renta as cr
 from erpnext_dte_sv import eventos, numeracion_botones, renta_compra
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import constancia_renta as t
-from erpnext_dte_sv.tests.utils import EMPRESA
+from erpnext_dte_sv.tests.utils import EMPRESA, como, usuario_con_roles
 from erpnext_dte_sv.tests.utils_constancia import PruebaConstancia
 
 
@@ -36,6 +37,12 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 	def detener(self):
 		numeracion_botones.detener(EMPRESA, "", "Pruebas")
 
+	def restaurada(self, dias):
+		"""El técnico reanudó la numeración y escribió un daño de dentro de esos días: el de antes de la compra de hoy, o el de después."""
+		self.detener()
+		dano = add_days(ahora_sv().date(), dias)
+		frappe.db.set_value("Correlativo DTE", self.serie, {"detenida": 0, "hora_dano": dano})
+
 	def test_conserva_su_numero_y_no_sale_otra(self):
 		numero = self.numero(5)
 		juan = self.proveedor()
@@ -60,7 +67,21 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 			self.constancia(self.registrada(proveedor=juan)).name, t.numero_de(self.ano, int(numero[-5:]) + 1)
 		)
 
+	def test_solo_despues_de_restaurar_un_respaldo(self):
+		juan, ultima = self.proveedor(), cr.ultima_del_ano(self.ano)
+		with self.assertRaisesRegex(frappe.ValidationError, "solo al registrar otra vez una operación"):
+			self.registrada(self.numero(1), juan)
+		self.detener()
+		compra = self.compra(juan, ("Reparación", 1, 300))
+		compra.dte_constancia_entregada = self.numero(1)
+		compra.insert()
+		with como(usuario_con_roles("compras.dte@example.com", "Purchase User", "Accounts User")):
+			with self.assertRaisesRegex(frappe.ValidationError, "La registra un administrador DTE"):
+				cr._ya_entregada(compra)
+		self.assertEqual(cr.ultima_del_ano(self.ano), ultima)
+
 	def test_registrarla_otra_vez_despues_de_cancelar(self):
+		self.detener()
 		numero, juan = self.numero(1), self.proveedor()
 		pi = self.registrada(numero, juan)
 		avisos = self.avisos_de(pi.cancel)
@@ -72,6 +93,7 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		self.assertEqual((c.name, c.estado, len(c.lineas)), (numero, t.ENTREGADA, 1))
 
 	def test_una_devolucion_la_reemplaza_con_una_nueva(self):
+		self.restaurada(1)
 		pi = self.registrada(self.numero(3))
 		vieja = self.constancia(pi)
 		nota = make_debit_note(pi.name)
@@ -94,9 +116,9 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		self.assertFalse(eventos._renta_del_proveedor(compra)["constancia_entregada"])
 		self.detener()
 		self.assertTrue(eventos._renta_del_proveedor(compra)["constancia_entregada"])
-		frappe.db.set_value(
-			"Correlativo DTE", self.serie, {"detenida": 0, "hora_dano": "2027-01-01 10:00:00"}
-		)
+		self.restaurada(-1)
+		self.assertFalse(eventos._renta_del_proveedor(compra)["constancia_entregada"])
+		self.restaurada(1)
 		self.assertTrue(eventos._renta_del_proveedor(compra)["constancia_entregada"])
 
 	def test_el_tecnico_confirma_la_ultima_al_reanudar(self):
