@@ -29,7 +29,7 @@ code{overflow-wrap:anywhere}
 <main class="ancho">
 <p class="overline">Especificaciones · ESP-016</p>
 <h1>Retención de renta en compras y ventas</h1>
-<p class="nota"><strong>Versión 1.5, del 24 de diciembre de 2026.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. La 1.4 pide también el distrito del proveedor del país (DTE-RENTA-01). La 1.5 separa imprimir la constancia de <a href="#entrega">entregarla</a>. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+<p class="nota"><strong>Versión 1.6, del 1 de enero de 2027.</strong> La 1.1 agregó lo que se precisó al programarla (<a href="#precisiones">Precisiones</a>). La 1.2 deja en el informe lo que se <a href="#canceladas">canceló en un mes posterior</a>. La 1.3 pasa la <a href="#f14">tabla del F14</a> a su versión 18 y da la fuente de cada fila. La 1.4 pide también el distrito del proveedor del país (DTE-RENTA-01). La 1.5 separa imprimir la constancia de <a href="#entrega">entregarla</a>. La 1.6 permite que la cuenta de <a href="#asumida">renta asumida</a> lleve otros gastos no deducibles. Se apoya en ESP-005 (<a href="app-y-configuracion.html">app y configuración</a>), ESP-007 (<a href="factura-punta-a-punta.html">factura de punta a punta</a>: PDF, correo, archivos y bitácora) y ESP-012 (<a href="sujeto-excluido-y-retencion.html">compras: sujeto excluido y comprobante de retención</a>). Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
 
 <p class="lead">Cuando la empresa paga ciertos servicios, alquileres o licencias, la ley la obliga a descontar una parte del pago y entregarla al Ministerio de Hacienda (MH) a cuenta del Impuesto sobre la Renta del proveedor. Esta parte hace que ERPNext calcule ese descuento en cada línea de la compra, que el proveedor reciba su constancia firmada y que la empresa registre la renta que sus propios clientes le retienen. No emite ningún documento tributario electrónico (DTE).</p>
 
@@ -284,7 +284,7 @@ flowchart TB
 <tr><td>Renta por pagar al MH</td><td>$20.00</td></tr>
 </tbody>
 </table>
-<p>El conector agrega y recalcula la fila del gasto. ERPNext no la ajusta si cambia el precio.</p>
+<p>El conector agrega y recalcula la fila del gasto, porque ERPNext no la ajusta si cambia el precio. La reconoce por una marca propia, no por su cuenta. Por eso, otro gasto anotado en la misma cuenta se conserva. Ejemplo: en la compra de arriba, una fila de $7.00 por otro gasto no deducible queda igual, y el total pasa de $100.00 a $107.00.</p>
 
 <h2 id="constancia">Constancia de retención</h2>
 <p>El art. 145 obliga a entregarla <strong>al momento de retener</strong> por servicios, por anticipos y a proveedores no domiciliados. No entregarla, o entregarla incompleta, tiene una multa de un salario mínimo mensual por cada una (art. 244 j). El conector la genera en todas las retenciones de renta, también en las licencias de empresas del país, para no tener dos procedimientos.</p>
@@ -401,7 +401,7 @@ flowchart TB
 <tbody>
 <tr><td>Renta retenida por pagar</td><td>Pasivo</td><td>Emisor DTE: «Cuenta de renta retenida por pagar». Existe desde ESP-012 y es la misma para todas las compras.</td><td>No se puede activar el cálculo (DTE-RENTA-05).</td></tr>
 <tr><td>Renta retenida por clientes</td><td>Activo</td><td>Emisor DTE: «Cuenta de renta retenida por clientes».</td><td>No se puede registrar la renta en el pago recibido (DTE-RENTA-05).</td></tr>
-<tr><td>Renta asumida por la empresa</td><td>Gasto</td><td>Emisor DTE: «Cuenta de renta asumida» (D1), por ejemplo «Renta asumida (no deducible)». Esta cuenta se usa solo para la renta asumida, porque el conector y el contador tratan ese gasto como no deducible.</td><td>No se puede marcar «La empresa asume la renta» (DTE-RENTA-05).</td></tr>
+<tr><td>Renta asumida por la empresa</td><td>Gasto</td><td>Emisor DTE: «Cuenta de renta asumida» (D1), por ejemplo «Renta asumida (no deducible)». Puede llevar también otros gastos que el contador trate como no deducibles. Nunca lleva gastos deducibles, para que su saldo no mezcle los dos.</td><td>No se puede marcar «La empresa asume la renta» (DTE-RENTA-05).</td></tr>
 </tbody>
 </table>
 
@@ -422,6 +422,7 @@ flowchart TB
 <tr><td>Purchase Invoice Item, Payment Entry</td><td>¿Dónde se prestó el servicio?</td><td>Select: En El Salvador (valor inicial), Desde el exterior</td><td>Quien registra la compra o el anticipo. Solo en servicios y con certificado vigente.</td></tr>
 <tr><td>Payment Entry</td><td>Tipo de renta</td><td>Select, con la lista del artículo; obligatorio en un anticipo a un proveedor de un grupo que retiene</td><td>Quien registra el anticipo.</td></tr>
 <tr><td>Purchase Invoice Item</td><td>Motivo de la renta</td><td>Texto, solo lectura</td><td>El conector.</td></tr>
+<tr><td>Purchase Taxes and Charges</td><td>Renta que asume la empresa</td><td>Check, oculto</td><td>El conector, en la fila del gasto que agrega (<a href="#asumida">cuando el proveedor no acepta el descuento</a>).</td></tr>
 <tr><td>Payment Entry</td><td>Renta retenida por el cliente</td><td>Tabla</td><td>Quien registra el cobro.</td></tr>
 <tr><td>Convenio de doble tributación</td><td>DocType nuevo: país, vigencia y tabla de tipo de renta, tasa y artículo</td><td>—</td><td>El conector trae el de España. El técnico agrega otros con los datos del contador.</td></tr>
 <tr><td>Constancia de retención de renta</td><td>DocType nuevo</td><td>—</td><td>El conector. Nadie la edita.</td></tr>

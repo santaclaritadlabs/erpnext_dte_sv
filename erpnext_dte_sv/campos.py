@@ -640,6 +640,16 @@ def campos_de_la_renta():
 				**oculto,
 			},
 		],
+		"Purchase Taxes and Charges": [
+			{  # se copia a la devolución, para que el conector encuentre ahí su fila
+				"fieldname": "dte_renta_asumida",
+				"fieldtype": "Check",
+				"label": "Renta que asume la empresa",
+				"default": "0",
+				"insert_after": "description",
+				**oculto,
+			},
+		],
 		"Payment Entry": [
 			{
 				"fieldname": "dte_tipo_renta",

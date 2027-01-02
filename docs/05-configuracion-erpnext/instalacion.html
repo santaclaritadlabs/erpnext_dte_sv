@@ -246,7 +246,7 @@
 <h3 id="retencion-de-renta">Retención de renta</h3>
 <p>Al pagar ciertos servicios, alquileres, intereses y licencias, la ley obliga a la empresa a descontar una parte y entregarla al MH a cuenta del Impuesto sobre la Renta del proveedor. El conector la calcula en cada línea de la compra y en los anticipos, y le envía al proveedor su constancia. Las tasas y los casos están en <a href="../specs/retencion-renta.html#tasas">ESP-016</a>. Para activarla, el técnico abre el Emisor DTE, sección «Retención de renta»:</p>
 <ol>
-<li>Elige tres cuentas, que indica el contador: «Cuenta de renta retenida por pagar» (pasivo), «Cuenta de renta retenida por clientes» (activo) y «Cuenta de renta asumida» (gasto, usada solo para eso).</li>
+<li>Elige tres cuentas, que indica el contador: «Cuenta de renta retenida por pagar» (pasivo), «Cuenta de renta retenida por clientes» (activo) y «Cuenta de renta asumida» (gasto; puede llevar otros gastos no deducibles, nunca deducibles).</li>
 <li>Escribe el nombre y el cargo de quien firma las constancias y carga la imagen de su firma, con su autorización. Sin la imagen, cada constancia queda en «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. La imagen que se carga después no se agrega a las constancias que ya se generaron.</li>
 <li>Marca «Calcular la retención de renta». El conector crea las categorías y los grupos de retención de ERPNext con las tasas de la ley, y las repone si alguien las cambia.</li>
 </ol>
