@@ -9,6 +9,7 @@ from frappe.utils import add_days, add_months, get_url_to_form, getdate, today
 
 from erpnext_dte_sv import bitacora, constancia_renta, emision, renta_compra, retencion
 from erpnext_dte_sv.eventos import valores_propuestos
+from erpnext_dte_sv.patches import renta_asumida_marcada
 from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	COMPRA,
@@ -386,6 +387,45 @@ class TestRentaAsumida(PruebaCompraConRenta):
 				pi.save()
 				pi.save()
 				self.assertEqual((renta(pi), pi.grand_total, len(pi.taxes)), (20, 100, 2))
+
+	def _otro_gasto(self, monto=7):
+		return {
+			"charge_type": "Actual",
+			"category": "Total",
+			"add_deduct_tax": "Add",
+			"account_head": self.gasto,
+			"description": "Multa",
+			"tax_amount": monto,
+			"cost_center": "_Test Cost Center - _TC",
+		}
+
+	def test_otro_gasto_en_la_misma_cuenta_no_se_pierde(self):
+		self._con_cuenta()
+		for asume, filas, total in ((1, 3, 107), (0, 2, 87)):
+			with self.subTest(asume=asume):
+				pi = self.compra(self.nube, ("Reparación", 1, 100), taxes=[self._otro_gasto()]).insert()
+				pi.dte_asume_renta = asume
+				pi.save()
+				pi.save()
+				self.assertEqual((len(pi.taxes), renta(pi), pi.grand_total), (filas, 20, total))
+				self.assertEqual([t.tax_amount for t in pi.taxes if t.description == "Multa"], [7])
+
+	def test_otro_gasto_igual_a_la_renta_no_la_reemplaza(self):
+		self._con_cuenta()
+		pi = self.compra(self.nube, ("Reparación", 1, 100), taxes=[self._otro_gasto(20)]).insert()
+		self.assertEqual((len(pi.taxes), renta(pi), pi.grand_total), (3, 20, 120))
+		nota = make_debit_note(pi.submit().name).insert()
+		self.assertEqual((len(nota.taxes), renta(nota), nota.grand_total), (3, -20, -120))
+
+	def test_las_filas_anteriores_a_la_marca(self):
+		self._con_cuenta()
+		pi = self.compra(self.nube, ("Reparación", 1, 100)).insert()
+		fila = next(t for t in pi.taxes if t.account_head == self.gasto)
+		fila.db_set({"dte_renta_asumida": 0, "description": "Renta que pagamos por Nube"})
+		renta_asumida_marcada.execute()
+		pi.reload()
+		pi.save()
+		self.assertEqual((len(pi.taxes), pi.grand_total), (2, 100))
 
 	def test_devolver_la_mitad(self):
 		self._con_cuenta()
