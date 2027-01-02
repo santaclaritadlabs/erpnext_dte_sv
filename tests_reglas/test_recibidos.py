@@ -505,6 +505,12 @@ def test_es_pdf():
 	assert not rr.es_pdf(b"PK\x03\x04")
 
 
+def test_nombre_original():
+	assert rr.nombre_original(" Factura  <b>mayo.pdf") == "Factura bmayo.pdf"
+	assert len(rr.nombre_original("x" * 200)) == 140
+	assert rr.nombre_original(None) is rr.nombre_original("<>") is None
+
+
 def test_codigo_en_el_nombre():
 	assert rr.codigo_en(f"factura {CODIGO.lower()} (1).pdf") == CODIGO
 	assert rr.codigo_en("factura.pdf") is None

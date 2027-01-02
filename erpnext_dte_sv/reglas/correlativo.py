@@ -5,7 +5,7 @@ from collections import defaultdict
 from zoneinfo import ZoneInfo
 
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO, PRODUCCION, PRUEBAS
-from erpnext_dte_sv.reglas.estados import PENDIENTE
+from erpnext_dte_sv.reglas.estados import INVALIDADO, PENDIENTE, PROCESADO
 
 ZONA_SV = ZoneInfo("America/El_Salvador")
 LIMITE = 999_999_999_999_999
@@ -129,6 +129,11 @@ def msg_detenida(serie):
 
 
 NUM_04 = "DTE-NUM-04"
+NUM_05 = "DTE-NUM-05"
+SITUACION_POR_COMPROBAR = (
+	"Por comprobar: el MH todavía no dice si tiene este DTE. El conector le vuelve a preguntar."
+)
+NO_SE_ENVIA = (NUM_04, NUM_05)  # espera algo del MH o de una persona: no se firma ni se manda
 MH_LO_TIENE_Y_ESTA_DETENIDA = "El MH ya lo selló. El sello se revisa al reanudar la numeración."
 SITUACION_SIN_ORIGINAL = f"{NUM_04}: El MH ya lo selló con otro archivo. Falta el JSON original."
 
@@ -151,9 +156,12 @@ def consecutivo(numero_control):
 	return int(numero_control.rpartition("-")[2])
 
 
-def sin_emitir(estado, numero_control):
-	"""Un DTE que ERPNext tiene pendiente y sin número: si su número está en la copia externa, salió después del respaldo."""
-	return estado == PENDIENTE and not numero_control
+def falta_en_erpnext(estado, numero_control, *, sellado):
+	"""Si hay que recuperar un DTE que la nube tiene. estado y numero_control: los de ERPNext, None si no lo tiene. Uno pendiente y sin
+	número salió después del respaldo; cualquier otro sin terminar cuenta si en la nube ya tiene sello."""
+	if estado in (PROCESADO, INVALIDADO):
+		return False
+	return estado is None or sellado or (estado == PENDIENTE and not numero_control)
 
 
 SIN_NUBE = "La empresa no guarda sus DTE en la nube."
@@ -163,15 +171,25 @@ def msg_nube_sin_respuesta(motivo):
 	return f"No se pudo leer el último número de la nube. {motivo}"
 
 
-def error_al_reanudar(ultimo, minimo):
-	"""minimo: el mayor entre el de ERPNext y el de la nube. La nube puede estar atrasada, por eso se acepta uno más alto."""
-	if minimo <= ultimo < LIMITE:
+MARGEN = 10
+
+
+def error_horas(restaurado, respaldo, dano, ahora):
+	"""restaurado: None si el técnico no contestó «¿Se restauró un respaldo?». Una serie se detiene también por un 004, y entonces no hay horas."""
+	if restaurado is None:
+		return "Indica si se restauró un respaldo."
+	if restaurado and not (respaldo and dano):
+		return "Escribe la hora del respaldo y la del daño."
+	if restaurado and not respaldo <= dano <= ahora:
+		return "La hora del respaldo va antes que la del daño, y ninguna puede ser futura."
+	return None
+
+
+def error_al_reanudar(ultimo, minimo, margen):
+	"""minimo: el mayor entre el de ERPNext y el de la nube. La nube puede estar atrasada, por eso se acepta uno más alto. margen: los
+	números que se saltan por seguridad."""
+	if margen < 0:
+		return "El margen de seguridad no puede ser negativo."
+	if minimo <= ultimo and ultimo + margen < LIMITE:
 		return None
 	return f"El último número usado debe estar entre {minimo} y 999 999 999 999 998."
-
-
-def msg_sin_firmado(numero, codigo, documento):
-	return (
-		f"No se puede reanudar: la copia externa no tiene el documento firmado del DTE {codigo} ({documento}), que ya usó "
-		f"el número {numero}. Recupera ese archivo en la copia externa y vuelve a intentarlo."
-	)

@@ -15,6 +15,7 @@ CORREO_DE_RESPALDO = "Correo de respaldo"
 REGISTRO_DESHECHO = "Registro deshecho"
 NUMERACION_DETENIDA = "Numeración detenida"
 NUMERACION_REANUDADA = "Numeración reanudada"
+DTE_RECUPERADO = "DTE recuperado"
 # Tipos de línea de la bitácora: anotar() rechaza cualquier otro, para que un tipo mal escrito no divida la historia.
 TIPOS = frozenset(
 	(
@@ -48,6 +49,7 @@ TIPOS = frozenset(
 		DOCUMENTO_RECIBIDO,
 		NUMERACION_DETENIDA,
 		NUMERACION_REANUDADA,
+		DTE_RECUPERADO,
 		"Descarte",
 		"Representación gráfica",
 		"Entrega",

@@ -57,9 +57,11 @@ from erpnext_dte_sv.reglas.configuracion import (
 )
 from erpnext_dte_sv.reglas.correlativo import (
 	MH_LO_TIENE_Y_ESTA_DETENIDA,
+	NO_SE_ENVIA,
 	NUM_01,
 	NUM_04,
 	SITUACION_DETENIDA,
+	SITUACION_POR_COMPROBAR,
 	SITUACION_SIN_ORIGINAL,
 	numero_de_control,
 )
@@ -182,7 +184,7 @@ def emitir(nombre):
 		],
 		as_dict=True,
 	)
-	if not dte or dte.estado != PENDIENTE or dte.motivo_espera == NUM_04:
+	if not dte or dte.estado != PENDIENTE or dte.motivo_espera in NO_SE_ENVIA:
 		return
 	usuario = dte.validado_por or CONECTOR
 	# 1 y 2. Sitio autorizado y token: pedirlo puede confirmar la transacción, por eso va antes de tocar el DTE.
@@ -497,8 +499,8 @@ def emitir_ahora(nombre):
 	dte = frappe.db.get_value(DT, nombre, ["estado", "motivo_espera", "documento_tipo"], as_dict=True)
 	if dte.estado != PENDIENTE:
 		frappe.throw("Solo un DTE Pendiente se emite con este botón.")
-	if dte.motivo_espera == NUM_04:
-		frappe.throw(SITUACION_SIN_ORIGINAL)
+	if dte.motivo_espera in NO_SE_ENVIA:
+		frappe.throw(SITUACION_SIN_ORIGINAL if dte.motivo_espera == NUM_04 else SITUACION_POR_COMPROBAR)
 	if dte.motivo_espera == factura.FUERA_DE_TOLERANCIA:
 		frappe.throw(
 			f"Este DTE salió de la tolerancia de fecha: cancela la {en_corto(dte.documento_tipo)} y emítela de nuevo con la fecha "
@@ -574,7 +576,7 @@ def revisar_pendientes():
 			"documento",
 		],
 	):
-		if d.motivo_espera in (factura.FUERA_DE_TOLERANCIA, NUM_04):
+		if d.motivo_espera in (factura.FUERA_DE_TOLERANCIA, *NO_SE_ENVIA):
 			continue
 		emision = datetime.datetime.combine(dia_de_validacion(d), hora(d.hora_emision))
 		if not _a_tiempo(d, emision, ahora):

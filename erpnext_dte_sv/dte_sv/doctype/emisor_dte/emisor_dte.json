@@ -790,7 +790,7 @@
   {
    "fieldname": "copia_nube",
    "fieldtype": "Check",
-   "label": "Copiar los DTE en la nube (almacenamiento compatible con S3)",
+   "label": "Activar respaldo en la nube (DTE, constancias de renta y documentos recibidos)",
    "default": "0",
    "permlevel": 1
   },
@@ -1200,7 +1200,7 @@
    "link_fieldname": "emisor"
   }
  ],
- "modified": "2027-01-01 10:00:00.000000",
+ "modified": "2027-01-01 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Emisor DTE",

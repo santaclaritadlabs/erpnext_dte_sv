@@ -403,7 +403,7 @@ class TestRentaAsumida(PruebaCompraConRenta):
 		pi.save()
 		self.assertEqual((pi.grand_total, pi.dte_asume_renta), (80, 0))
 		propuesta = valores_propuestos(COMPRA, EMPRESA, supplier=self.nube.name)["renta"]
-		self.assertEqual(propuesta, {"calcula": True, "asume": 1})
+		self.assertEqual(propuesta, {"calcula": True, "constancia_entregada": False, "asume": 1})
 
 	def test_sin_la_cuenta(self):
 		self.assertError(
@@ -627,7 +627,7 @@ class TestAnticipo(PruebaCompraConRenta):
 		juan = self.proveedor()
 		self.assertEqual(
 			renta_compra.del_pago(frappe.as_json(self.pago(juan, 100))),
-			{"calcula": True, "tipo": None, "pregunta_lugar": False},
+			{"calcula": True, "constancia_entregada": False, "tipo": None, "pregunta_lugar": False},
 		)
 		cobro = self.pago(juan, 100, payment_type="Receive")
 		self.assertEqual(renta_compra.del_pago(json.dumps(cobro.as_dict(), default=str)), {"calcula": False})
