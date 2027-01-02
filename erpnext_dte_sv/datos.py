@@ -38,6 +38,16 @@ def nit(empresa):
 	return solo_digitos(frappe.db.get_value("Company", empresa, "tax_id"))
 
 
+def persona_con(tipo, nit):
+	"""El proveedor o el cliente con ese NIT, si es uno solo."""
+	con_ese_nit = frappe.db.sql(
+		f"select name from `tab{tipo}` where replace(replace(tax_id, '-', ''), ' ', '') = %s and disabled = 0 limit 2",
+		nit,
+		pluck=True,
+	)
+	return con_ese_nit[0] if len(con_ese_nit) == 1 else None
+
+
 def emisor_activo(empresa):
 	return bool(empresa) and bool(frappe.db.get_value("Emisor DTE", {"name": empresa, "activo": 1}))
 
