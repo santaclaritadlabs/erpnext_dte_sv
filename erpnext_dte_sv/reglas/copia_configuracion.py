@@ -4,6 +4,7 @@ Es una lista de lo permitido: lo que no está aquí no pasa, tampoco lo que agre
 
 import re
 
+from erpnext_dte_sv.reglas.ambiente import Sitio
 from erpnext_dte_sv.reglas.configuracion import PRUEBAS
 
 # DocTypes que pasan con sus tablas hijas.
@@ -213,9 +214,9 @@ def permitidos(catalogos, *, con_productos):
 	return {*MARCO, *ERPNEXT, *CONECTOR, *catalogos, *(PRODUCTOS if con_productos else ())}
 
 
-def ambiente_de_la_copia(ambientes):
-	"""De un sitio de Pruebas sale el definitivo, que elige su ambiente. De cualquier otro sale uno de Pruebas."""
-	return "" if set(ambientes) == {PRUEBAS} else PRUEBAS
+def sitio_de_la_copia(origen):
+	"""De un sitio de Pruebas sale el definitivo, que elige su ambiente. De cualquier otro sale uno que es de Pruebas para siempre."""
+	return Sitio() if origen.ambiente == PRUEBAS else Sitio(PRUEBAS, de_pruebas=True)
 
 
 # Sus textos los trae la aplicación o describen productos: son muchos y solo se muestran los dudosos.

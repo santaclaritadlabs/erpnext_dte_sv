@@ -4,7 +4,7 @@ cliente. Ningún fallo detiene una venta: se reintenta cada hora."""
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, datos, entrega
+from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos, entrega
 from erpnext_dte_sv.registro import DT, INVALIDACION
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas.bitacora import CORREO_DE_RESPALDO
@@ -22,7 +22,7 @@ HORAS_EN_LA_COLA = 1  # un correo sin salir en ese tiempo está detenido
 def enviar(nombre, *, esperar_pdf=True):
 	"""Envía lo que le falta a un DTE, un evento o una constancia. Hace commit."""
 	em = frappe.get_doc(EMISOR, archivos.empresa_de(nombre))
-	if not em.copia_correo:
+	if not em.copia_correo or not conexion.sitio_autorizado(em.name):
 		return
 	if archivos.doctype_de(nombre) == DT and (
 		frappe.db.get_value(DT, nombre, "estado") not in reglas.SE_COPIAN

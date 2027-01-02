@@ -1,6 +1,7 @@
 import pytest
 
 from erpnext_dte_sv.reglas import copia_configuracion as r
+from erpnext_dte_sv.reglas.ambiente import Sitio
 
 
 def test_pasan_los_productos_solo_si_se_piden():
@@ -20,12 +21,12 @@ def test_lo_que_lleva_datos_o_actua_solo_no_esta_en_la_lista(doctype):
 	assert doctype not in r.permitidos((), con_productos=True)
 
 
-def test_ambiente_de_la_copia():
-	assert r.ambiente_de_la_copia(["Pruebas", "Pruebas"]) == ""
-	assert r.ambiente_de_la_copia(["Pruebas", "Producción"]) == "Pruebas"
-	assert r.ambiente_de_la_copia(["Producción"]) == "Pruebas"
-	assert r.ambiente_de_la_copia([""]) == "Pruebas"
-	assert r.ambiente_de_la_copia([]) == "Pruebas"
+def test_sitio_de_la_copia():
+	de_pruebas = Sitio("Pruebas", de_pruebas=True)
+	assert r.sitio_de_la_copia(Sitio("Pruebas", usado=True)) == Sitio()
+	assert r.sitio_de_la_copia(de_pruebas) == Sitio()
+	for origen in (Sitio("Producción", usado=True), Sitio(mezclado=True), Sitio()):
+		assert r.sitio_de_la_copia(origen) == de_pruebas
 
 
 @pytest.mark.parametrize(

@@ -3,18 +3,15 @@ import datetime
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from erpnext_dte_sv import emision
 from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import siguiente_numero
-from erpnext_dte_sv.numeracion_botones import fijar_punto_de_partida, primeros_numeros, series
+from erpnext_dte_sv.numeracion_botones import fijar_punto_de_partida, series
 from erpnext_dte_sv.patches import series_por_ambiente
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO, POR_ESTABLECIMIENTO
 from erpnext_dte_sv.reglas.correlativo import LIMITE, nombre_de_la_serie
-from erpnext_dte_sv.tests.simulador_mh import mh
 from erpnext_dte_sv.tests.utils import (
 	EMPRESA,
 	EMPRESA_2,
 	PruebaDTE,
-	PruebaFactura,
 	administrador_dte,
 	como,
 	emisor,
@@ -120,14 +117,11 @@ class TestSeriesPorAmbiente(PruebaDTE):
 		self.assertEqual(numeros, [1, 2, 3, 1])
 
 	def test_punto_de_partida_en_el_emisor(self):
-		self.numero("Pruebas")
+		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
 		fijar_punto_de_partida(EMPRESA, "", "Producción", 18)
 		fijar_punto_de_partida(EMPRESA, "", "Producción", 180)
-		self.assertEqual(
-			primeros_numeros(EMPRESA, CENTRALIZADO), ["Primer número de control en Producción: 181"]
-		)
 		vista = [(s["ambiente"], s["ultimo"], s["se_corrige"]) for s in series(EMPRESA, CENTRALIZADO)]
-		self.assertEqual(vista, [("Producción", 180, True), ("Pruebas", 1, False)])
+		self.assertEqual(vista, [("Producción", 180, True)])
 		self.assertEqual(self.numero("Producción"), 181)
 		self.assertFalse(series(EMPRESA, CENTRALIZADO)[0]["se_corrige"])
 		with self.assertRaises(frappe.ValidationError) as cm:
@@ -146,7 +140,7 @@ class TestSeriesPorAmbiente(PruebaDTE):
 		fijar_punto_de_partida(EMPRESA, "", "Pruebas", 49)
 		self.assertEqual(self.numero("Pruebas", est), 50)
 		self.numerar(POR_ESTABLECIMIENTO)
-		self.assertEqual([s["ultimo"] for s in series(EMPRESA, POR_ESTABLECIMIENTO)], [0, 50])
+		self.assertEqual([s["ultimo"] for s in series(EMPRESA, POR_ESTABLECIMIENTO)], [50])
 		self.assertEqual([self.numero("Pruebas", est) for _ in range(2)], [51, 52])
 		self.numerar(CENTRALIZADO)  # de vuelta: la serie única ya existía, en el 50
 		self.assertEqual(self.numero("Pruebas", est), 53)
@@ -227,18 +221,6 @@ class TestSeriesPorAmbiente(PruebaDTE):
 		with self.assertRaises(frappe.ValidationError) as cm:
 			fijar_punto_de_partida(EMPRESA, ajeno, "Producción", 500)
 		self.assertEqual(mensaje(cm), f"El establecimiento {ajeno} no es de {EMPRESA}.")
-
-
-class TestEmisionPorAmbiente(PruebaFactura):
-	def test_un_dte_de_pruebas_pendiente_conserva_su_serie_al_pasar_a_produccion(self):
-		si = self.validada()
-		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
-		with mh():
-			emision.emitir(si.dte)
-		self.assertEqual(frappe.db.get_value("DTE", si.dte, "estado"), "Procesado")
-		ano = emision.ahora_sv().year
-		usadas = frappe.get_all("Correlativo DTE", {"empresa": EMPRESA, "ejercicio": ano}, pluck="name")
-		self.assertEqual(usadas, [f"{EMPRESA}-{ano}-Pruebas"])
 
 
 class TestCorrelativoTransacciones(IntegrationTestCase):

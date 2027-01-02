@@ -4,9 +4,14 @@
 import frappe
 from frappe.utils import getdate
 
-from erpnext_dte_sv import bitacora, datos
-from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import serie, siguiente_numero
+from erpnext_dte_sv import ambiente_del_sitio, bitacora, conexion, datos
+from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import (
+	falta_respuesta,
+	serie,
+	siguiente_numero,
+)
 from erpnext_dte_sv.registro import DT
+from erpnext_dte_sv.reglas import ambiente as ra
 from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas.bitacora import NUMERACION_DETENIDA
 from erpnext_dte_sv.reglas.estados import CONECTOR
@@ -16,14 +21,32 @@ CORRELATIVO = "Correlativo DTE"
 
 def asignar(dte):
 	"""El siguiente número para un DTE (empresa, ambiente, establecimiento y fecha_emision). Lanza DTE-NUM-01 si la serie está
-	detenida."""
+	detenida, y DTE-AMBIENTE-06 si falta decir de qué número sigue."""
 	fecha = getdate(dte.fecha_emision)
 	s = serie(dte.empresa, dte.establecimiento, dte.ambiente, fecha)
+	if falta_respuesta(s):
+		datos.fallar(ra.msg_sin_respuesta(s.empresa, s.ejercicio), ra.AMBIENTE_06)
+	fijar_ambiente(dte.ambiente)
 	# Primero el número: bloquea la serie, y nadie la detiene mientras tanto.
 	numero = siguiente_numero(dte.empresa, dte.establecimiento, dte.ambiente, fecha)
 	if frappe.db.get_value(CORRELATIVO, s.nombre, "detenida", for_update=True):
 		datos.fallar(reglas.msg_detenida(s.nombre), reglas.NUM_01)
 	return numero
+
+
+def fijar_ambiente(ambiente):
+	"""El primer número de control del sitio fija su ambiente y borra las credenciales del otro, en la misma transacción."""
+	sitio = ambiente_del_sitio.del_sitio()
+	if not (sitio.usado and sitio.ambiente == ambiente):
+		sitio = ambiente_del_sitio.del_sitio(bloquear=True)
+	codigo, texto = ra.impedimento(sitio._replace(usado=True), ambiente)
+	if codigo:
+		datos.fallar(texto, codigo)
+	if sitio.usado:
+		return
+	ambiente_del_sitio.guardar(sitio._replace(usado=True))
+	for emisor in frappe.get_all("Emisor DTE", pluck="name"):
+		conexion.borrar_credenciales(emisor, ra.el_otro(ambiente))
 
 
 def _serie_de(codigo):

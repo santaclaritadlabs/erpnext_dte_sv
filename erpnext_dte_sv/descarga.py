@@ -16,7 +16,7 @@ from frappe.utils import add_to_date, get_first_day, get_last_day, getdate, now_
 from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.response import send_private_file
 
-from erpnext_dte_sv import agentes, archivos, bitacora, conservacion, datos, panel, registro
+from erpnext_dte_sv import agentes, archivos, bitacora, conexion, conservacion, datos, panel, registro
 from erpnext_dte_sv.periodo import Periodo
 from erpnext_dte_sv.reglas import archivo as reglas_archivo
 from erpnext_dte_sv.reglas import bitacora as bitacora_reglas
@@ -109,6 +109,7 @@ def probar_respaldo(empresa, mes):
 	p = _meses_completos(empresa, mes, mes)
 	if not frappe.db.get_value(panel.EMISOR, empresa, "copia_nube"):
 		frappe.throw("La empresa no tiene copia en la nube.")
+	conexion.exigir_sitio_autorizado(empresa)
 	return _crear(reglas.PRUEBA_DEL_RESPALDO, p, reglas.AMBOS, "probar")
 
 

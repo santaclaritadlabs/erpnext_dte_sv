@@ -11,6 +11,7 @@ from frappe.utils import cint, get_datetime, getdate
 from erpnext_dte_sv import (
 	__version__,
 	agentes,
+	ambiente_del_sitio,
 	bitacora,
 	conexion,
 	contingencia,
@@ -70,6 +71,8 @@ def por_que_no(nombre, usuario, *, ensayar=True, corrige=False):
 	"""El mensaje de la primera condición de «Cuándo se puede invalidar» que falta, o None. El ensayo de cancelación va
 	al final, solo si lo demás se cumple. corrige: la invalidación es la de «Corregir NRE», que no cancela el documento."""
 	dte = base.leer_dte(nombre)
+	if impedimento := ambiente_del_sitio.impedimento(dte.ambiente)[1]:
+		return impedimento
 	empresa_sitio = frappe.db.get_value("Emisor DTE", dte.empresa, "sitio_autorizado")
 	error = ri.por_que_no(
 		{

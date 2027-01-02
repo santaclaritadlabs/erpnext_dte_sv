@@ -11,6 +11,7 @@ from erpnext_dte_sv import (
 	agentes,
 	archivos,
 	bitacora,
+	conexion,
 	datos,
 	entrega,
 	lectura,
@@ -449,7 +450,7 @@ def _encolar(nombre):
 def emitir(nombre):
 	"""Genera el PDF una sola vez, lo guarda con su huella y lo entrega. Hace commit."""
 	c = frappe.get_doc(DT, nombre, for_update=True)
-	if c.estado != reglas.POR_GENERAR:
+	if c.estado != reglas.POR_GENERAR or not conexion.sitio_autorizado(c.empresa):
 		return
 	firma = representacion.imagen(frappe.db.get_value("Emisor DTE", c.empresa, "firma_imagen"))
 	try:

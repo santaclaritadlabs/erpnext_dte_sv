@@ -429,7 +429,7 @@ METODOS_DE_UN_AGENTE = {
 	"correccion": {"datos_del_cuadro"},
 	"recibidos": {"empresas", "subir", "agregar_pdf", "subir_pdf", "enlazar", "de_la_compra"},
 	"recibidos_pdf": {"leer", "proponer", "pasar"},
-	"numeracion_botones": {"comparar", "primeros_numeros", "series"},
+	"numeracion_botones": {"comparar", "series"},
 	"personas": {
 		"propuestas",
 		"tipos_configurados",
@@ -444,7 +444,7 @@ METODOS_DE_UN_AGENTE = {
 	"constancia_renta": {"del_documento", "de_la_constancia"},
 	"relacionados": {"aviso_al_validar"},
 	"dte_sv.doctype.donacion_recibida_dte.donacion_recibida_dte": {"borrador"},
-	"dte_sv.doctype.emisor_dte.emisor_dte": {"tipos_propuestos", "tipos_soportados"},
+	"dte_sv.doctype.emisor_dte.emisor_dte": {"tipos_soportados", "valores_propuestos"},
 	"dte_sv.doctype.liquidacion_a_mandante_dte.liquidacion_a_mandante_dte": {"traer_documentos"},
 	"dte_sv.doctype.punto_de_venta_dte.punto_de_venta_dte": {"tipos_del_emisor"},
 }

@@ -20,8 +20,8 @@ from erpnext_dte_sv import (
 from erpnext_dte_sv.registro import DT
 from erpnext_dte_sv.reglas import correlativo as reglas
 from erpnext_dte_sv.reglas.configuracion import CENTRALIZADO
-from erpnext_dte_sv.tests.simulador_mh import SimuladorMH, mh
-from erpnext_dte_sv.tests.utils import EMPRESA, credenciales, s3
+from erpnext_dte_sv.tests.simulador_mh import mh
+from erpnext_dte_sv.tests.utils import EMPRESA, s3
 from erpnext_dte_sv.tests.utils_recuperacion import CORRELATIVO, SIN_RESPALDO, TrasRestaurar
 
 
@@ -125,22 +125,6 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 			self.reanudar(falso, 3, sin_nube=1)
 			emision.emitir(siguiente.dte)
 			self.assertEqual((self.dte(siguiente)[0], self.numero(siguiente)), ("Procesado", 4))
-
-	def test_un_004_de_pruebas_no_detiene_la_serie_de_produccion(self):
-		de_prueba = self.validada()
-		credenciales(ambiente="Producción")
-		frappe.db.set_value("Emisor DTE", EMPRESA, "ambiente", "Producción")
-		frappe.db.commit()
-		repetido = SimuladorMH().rechazar_recepcion(
-			"004", "[identificacion.numeroControl] YA EXISTE UN REGISTRO CON ESE VALOR"
-		)
-		with mh(repetido):
-			emision.emitir(de_prueba.dte)
-		self.assertEqual(frappe.db.get_value("Correlativo DTE", self.serie, "detenida"), 1)
-		with mh() as falso:
-			real = self.emitida(copiar=False)
-		self.assertEqual((self.dte(real)[0], self.numero(real)), ("Procesado", 1))
-		self.assertEqual(falso.llamadas[0][0], "Producción")  # se autenticó en Producción
 
 	def test_el_004_por_confirmar_tambien_detiene(self):
 		with mh(sin_esperas=True) as falso:
@@ -315,10 +299,8 @@ class TestNumeracionTrasRestaurar(TrasRestaurar):
 			"no tiene una serie de 1999", numeracion_botones.detener, EMPRESA, "", "Pruebas", 1999
 		)
 		self.detener()
-		fila = next(f for f in numeracion_botones.series(EMPRESA, CENTRALIZADO) if f["ambiente"] == "Pruebas")
+		(fila,) = numeracion_botones.series(EMPRESA, CENTRALIZADO)
 		self.assertEqual((fila["nombre"], fila["detenida"], fila["se_detiene"]), (self.serie, 1, False))
-		real = next(f for f in numeracion_botones.series(EMPRESA, CENTRALIZADO) if f["ambiente"] != "Pruebas")
-		self.assertEqual((real["detenida"], real["se_detiene"]), (0, True))
 
 	def test_solo_el_tecnico_detiene_y_reanuda(self):
 		with mh(sin_esperas=True):

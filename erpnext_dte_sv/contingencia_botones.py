@@ -5,6 +5,7 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from erpnext_dte_sv import (
 	agentes,
+	ambiente_del_sitio,
 	archivos,
 	bitacora,
 	conexion,
@@ -49,6 +50,7 @@ def iniciar_contingencia(empresa, tipo, motivo=None, hasta=None):
 	_solo_roles()
 	frappe.has_permission(contingencia.EMISOR, "read", empresa, throw=True)
 	ambiente = frappe.db.get_value(contingencia.EMISOR, empresa, "ambiente")
+	datos.error(ambiente_del_sitio.impedimento(ambiente)[1])
 	ahora = ahora_sv()
 	hasta = get_datetime(hasta) if hasta else None
 	datos.error(rc.error_contingencia_manual(tipo, motivo, hasta, ahora))

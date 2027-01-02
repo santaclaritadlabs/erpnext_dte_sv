@@ -8,6 +8,7 @@ from frappe.utils import get_fullname, get_link_to_form, getdate, today
 from frappe.utils.password import get_decrypted_password
 
 from erpnext_dte_sv import (
+	ambiente_del_sitio,
 	aprobadores,
 	asuetos,
 	bitacora,
@@ -20,6 +21,8 @@ from erpnext_dte_sv import (
 	renta_configuracion,
 	resumen,
 )
+from erpnext_dte_sv.dte_sv.doctype.correlativo_dte.correlativo_dte import exigir_respuesta
+from erpnext_dte_sv.reglas import ambiente as ra
 from erpnext_dte_sv.reglas import aprobacion, archivo, cde, constancia_renta, firma, invalidacion, renta
 from erpnext_dte_sv.reglas import configuracion as reglas
 from erpnext_dte_sv.reglas import documento as rd
@@ -64,6 +67,9 @@ class EmisorDTE(Document):
 		self.set_onload("sitio_actual", conexion.identidad_actual())
 		self.set_onload("formato_mh", impresion.formato_mh_html(self.name))
 		self.set_onload("que_se_aprueba", aprobacion.opciones([r.tipo_documento for r in self.tipos_dte]))
+		sitio = ambiente_del_sitio.del_sitio()
+		self.set_onload("ambiente_fijo", sitio.fijo)
+		self.set_onload("mezclado", sitio.mezclado)
 		self.set_onload("numeracion_fija", self._hay_numeros_de_produccion())
 		self.set_onload("aviso_sin_copia", archivo.AVISO_SIN_COPIA)
 		self.set_onload("aviso_contingencia", archivo.AVISO_CONTINGENCIA_SIN_CORREO)
@@ -121,12 +127,14 @@ class EmisorDTE(Document):
 		if self.activo and not self.activo_desde:
 			self.activo_desde = bitacora.ahora_sv()
 
+		sitio = ambiente_del_sitio.del_sitio()
+		self.ambiente = self.ambiente or (antes and antes.ambiente) or sitio.ambiente
 		datos.error(
 			reglas.error_confirmacion(
 				self.empresa,
-				antes and antes.ambiente,
+				antes.ambiente if antes else sitio.ambiente,
 				self.ambiente,
-				antes.activo if antes else 1,
+				antes and antes.activo,
 				self.activo,
 				self.confirmar_cambio,
 			)
@@ -170,8 +178,7 @@ class EmisorDTE(Document):
 		self._avisos()
 		self._proteccion(antes)
 		self._credenciales(antes)
-		if self.ambiente != (antes.ambiente if antes else "Pruebas") and not self._completas(self.ambiente):
-			frappe.throw(reglas.error_ambiente_sin_credenciales(self.ambiente))
+		self._ambiente(antes, sitio)
 		if self.calcular_renta and not self.cuenta_renta_retenida:
 			datos.error(
 				renta.error_sin_cuenta(
@@ -182,6 +189,19 @@ class EmisorDTE(Document):
 			)
 		cargos.revisar_cuenta_de_propinas(self.empresa, self.cuenta_propinas)
 		self._validar_ajustes(antes)
+
+	def _ambiente(self, antes, sitio):
+		anterior = antes.ambiente if antes else sitio.ambiente
+		if self.ambiente != anterior:
+			datos.error(ambiente_del_sitio.error_al_elegir(sitio, self.ambiente))
+			if self.ambiente != (anterior or reglas.PRUEBAS) and not self._completas(self.ambiente):
+				frappe.throw(reglas.error_ambiente_sin_credenciales(self.ambiente))
+		if not self.activo:
+			return
+		datos.error(ra.error_sin_elegir(self.empresa, self.ambiente))
+		if not (antes and antes.activo):
+			datos.error(ambiente_del_sitio.impedimento(self.ambiente)[1])
+			exigir_respuesta(self.empresa, self.numeracion, self.ambiente)
 
 	def _hay_numeros_de_produccion(self):
 		return datos.hay_numeros_de_produccion(self.empresa, ejercicio(getdate()))
@@ -252,6 +272,8 @@ class EmisorDTE(Document):
 			self.flags.cambio_de_copia = (anterior, self.copia_nube, cambiado)
 
 	def on_update(self):
+		if self.ambiente != ambiente_del_sitio.del_sitio().ambiente and self.has_value_changed("ambiente"):
+			ambiente_del_sitio.elegir(self.ambiente)
 		for destinatarios, texto in self.flags.get("avisos") or []:
 			datos.avisar(destinatarios(), texto, texto, self.doctype, self.name)
 		resumen.destinatarios_cambiados(self)
@@ -412,6 +434,8 @@ class EmisorDTE(Document):
 			s, a = conexion.sufijo(ambiente), conexion.amb(ambiente)
 			api, contrasena = self.get("contrasena_api" + s), self.get("contrasena_llave" + s)
 			archivo = self._archivo(ambiente)
+			if archivo or _escrita(api) or _escrita(contrasena):
+				datos.error(ambiente_del_sitio.impedimento(ambiente)[1])
 			vaciada = not api and antes and antes.get("contrasena_api" + s)
 			if _escrita(api) or vaciada:
 				if api:
@@ -471,10 +495,15 @@ class EmisorDTE(Document):
 
 
 @frappe.whitelist()
-def tipos_propuestos():
-	"""Tipos con los que viene un emisor nuevo: la factura."""
+def valores_propuestos():
+	"""Con lo que viene un emisor nuevo: la factura y el ambiente del sitio."""
 	frappe.has_permission("Emisor DTE", "create", throw=True)
-	return [{"tipo_documento": reglas.FACTURA}]
+	sitio = ambiente_del_sitio.del_sitio()
+	return {
+		"tipos_dte": [{"tipo_documento": reglas.FACTURA}],
+		"ambiente": sitio.ambiente,
+		"ambiente_fijo": sitio.fijo,
+	}
 
 
 @frappe.whitelist()
