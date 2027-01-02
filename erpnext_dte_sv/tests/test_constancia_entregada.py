@@ -7,7 +7,7 @@ from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debi
 from frappe.utils import add_days
 
 from erpnext_dte_sv import constancia_renta as cr
-from erpnext_dte_sv import eventos, numeracion_botones, renta_compra
+from erpnext_dte_sv import eventos, numeracion_botones, pendientes, renta_compra
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import constancia_renta as t
 from erpnext_dte_sv.tests.utils import EMPRESA, como, usuario_con_roles
@@ -91,6 +91,49 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		otra = self.registrada(numero, juan)
 		c = self.constancia(otra)
 		self.assertEqual((c.name, c.estado, len(c.lineas)), (numero, t.ENTREGADA, 1))
+
+	def deshecha(self, pi):
+		pi.flags.dte_se_deshace = True
+		pi.cancel()
+
+	def por_atender(self):
+		titulos = [a.problema for a in pendientes.asuntos(EMPRESA)]
+		return [x.split(":")[0] for x in titulos if x.startswith("Constancia")]
+
+	def test_al_registrar_otra_vez_la_compra_deshecha_sigue_la_misma(self):
+		self.restaurada(1)
+		numero, juan = self.numero(1), self.proveedor()
+		self.deshecha(self.registrada(numero, juan))
+		antes = frappe.get_doc(cr.DT, numero)
+		self.assertEqual(self.por_atender(), [f"Constancia {numero}"])
+		with self.assertRaisesRegex(frappe.ValidationError, f"{numero} es de Juan Pérez"):
+			self.registrada(numero, self.proveedor("Ana"))
+		# La que se deshizo entra siempre, sin mirar cuándo fue el daño.
+		frappe.db.set_value("Correlativo DTE", self.serie, "hora_dano", None)
+		otra = self.registrada(numero, juan)
+		c = self.constancia(otra)
+		self.assertEqual((c.name, c.estado, c.datos), (numero, t.ENTREGADA, antes.datos))
+		self.assertEqual(self.por_atender(), [])
+		self.restaurada(1)
+		with self.assertRaisesRegex(frappe.ValidationError, f"ya está registrada en {otra.name}"):
+			self.registrada(numero, juan)
+
+	def test_si_se_corrige_lo_retenido_sale_otra_que_la_reemplaza(self):
+		self.restaurada(1)
+		numero, juan = self.numero(1), self.proveedor()
+		self.deshecha(self.registrada(numero, juan))
+		pi = self.compra(juan, ("Reparación", 1, 200), dte_constancia_entregada=numero).insert().submit()
+		nueva = self.constancia(pi)
+		self.assertEqual(
+			(nueva.reemplaza, nueva.renta, nueva.ya_entregada, nueva.estado), (numero, 20, 0, t.POR_GENERAR)
+		)
+		self.assertIn("por corrección de lo retenido", nueva.sustituye)
+		self.assertEqual(
+			frappe.db.get_value(cr.DT, numero, ["estado", "reemplazada_por", "documento"]),
+			(t.REEMPLAZADA, nueva.name, pi.name),
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "ya está registrada"):
+			self.registrada(numero, juan)
 
 	def test_una_devolucion_la_reemplaza_con_una_nueva(self):
 		self.restaurada(1)

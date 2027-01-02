@@ -167,7 +167,7 @@ class TestVentas(ConCargas, PruebaCreditoFiscal):
 		self.habilitar("05", "06", "18")
 		antes = {
 			"set_posting_time": 1,
-			"posting_time": "08:00:00",
+			"posting_time": "00:00:00",
 		}  # la devolución no cae en el mismo segundo
 		credito = self.sellada(self.borrador().update(antes))
 		debito = notas.nota_de_debito(credito.name)

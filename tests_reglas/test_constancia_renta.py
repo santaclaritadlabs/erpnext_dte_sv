@@ -88,11 +88,9 @@ def test_lo_que_dice():
 def test_a_cual_reemplaza():
 	texto = "Reemplaza a la constancia RENTA-2027-00002, del 08/01/2027, por "
 	fecha = datetime.date(2027, 1, 8)
+	assert t.sustituye("RENTA-2027-00002", fecha, t.DEVOLUCION) == texto + "devolución parcial de la compra."
 	assert (
-		t.sustituye("RENTA-2027-00002", fecha, devolucion=True) == texto + "devolución parcial de la compra."
-	)
-	assert (
-		t.sustituye("RENTA-2027-00002", fecha, devolucion=False)
+		t.sustituye("RENTA-2027-00002", fecha, t.DEVOLUCION_CANCELADA)
 		== texto + "la cancelación de una devolución."
 	)
 
@@ -301,6 +299,9 @@ def test_error_de_la_ultima_constancia():
 def test_mensajes_de_la_que_ya_tenia():
 	assert t.msg_ya_registrada("RENTA-2027-00012", "PINV-1") == (
 		"DTE-RENTA-21: La constancia RENTA-2027-00012 ya está registrada en PINV-1."
+	)
+	assert t.msg_de_otro_proveedor("RENTA-2027-00012", "Juan") == (
+		"DTE-RENTA-21: La constancia RENTA-2027-00012 es de Juan."
 	)
 	assert t.msg_constancia_detenida() == (
 		"DTE-RENTA-22: La numeración está detenida y el número de una constancia nueva se puede repetir. Deja el documento en borrador "

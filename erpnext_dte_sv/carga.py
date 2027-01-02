@@ -86,6 +86,8 @@ def _es_recuperada(compra):
 		return True
 	if compra.get("dte_recuperado"):
 		frappe.throw(reglas.SIN_LA_R)
+	if compra.get("dte_constancia_entregada"):
+		frappe.throw(reglas.NUEVA_CON_CONSTANCIA)
 	escrita, ahora = getdate(compra.posting_date), bitacora.ahora_sv()
 	compra.posting_date = reglas.fecha_contable(
 		escrita, compra.bill_date and getdate(compra.bill_date), ahora.date()
@@ -106,9 +108,6 @@ def _del_excel(doc):
 
 def dia_del_dano(empresa):
 	"""El del daño más reciente que el técnico anotó al reanudar la numeración, o None."""
-	# shortcut: la hora del daño la agrega la reanudación de la numeración; quitar esta condición cuando esté en main.
-	if not frappe.db.has_column(CORRELATIVO, "hora_dano"):
-		return None
 	suyas = {"empresa": empresa, "ambiente": frappe.db.get_value(recibidos.EMISOR, empresa, "ambiente")}
 	ultima = frappe.get_all(
 		CORRELATIVO,
@@ -154,6 +153,9 @@ def _compra_repetida(compra):
 	"""(qué se repite, la otra compra), o None."""
 	if not compra.bill_no:
 		return None
+	if cre.no_trae_numero(compra.bill_no):
+		_avisar_si_hay_otra_igual(compra)
+		return None
 	codigo = cre.numero(compra.bill_no)
 	es_dte = cre.tipo_de_generacion(codigo) == cre.ELECTRONICO
 	otra = frappe.db.get_value(
@@ -170,6 +172,20 @@ def _compra_repetida(compra):
 		otra = recibidos.otra_compra_del_dte(frappe.get_doc(recibidos.DT, d.name), compra.name)
 	que = f"El DTE {codigo}" if es_dte else f"La factura {compra.bill_no} de {compra.supplier_name}"
 	return (que, otra) if otra else None
+
+
+def _avisar_si_hay_otra_igual(compra):
+	iguales = {
+		"company": compra.company,
+		"supplier": compra.supplier,
+		"bill_no": compra.bill_no,
+		"bill_date": compra.bill_date,
+		"grand_total": compra.grand_total,
+		"docstatus": ["<", 2],
+		"name": ["!=", compra.name],
+	}
+	if otra := frappe.db.get_value(COMPRA, iguales):
+		compra.flags.dte_avisos = [reglas.msg_sin_numero(otra)]
 
 
 def _pago_repetido(pago):
@@ -194,7 +210,8 @@ def _pago_repetido(pago):
 
 
 def antes_de_validar(doc, method=None):
-	"""before_submit: los documentos de una carga se validan solo desde ella, y ninguno emite un DTE ni una constancia de renta nuevos."""
+	"""before_submit: los documentos de una carga se validan solo desde ella, y ninguno emite un DTE nuevo. De la constancia de renta se ocupa
+	constancia_renta.al_validar."""
 	if not doc.get(CAMPO):
 		return
 	if not doc.flags.dte_de_la_carga:
@@ -205,8 +222,6 @@ def antes_de_validar(doc, method=None):
 		doc.flags.dte_comparado = True  # lo compara recuperacion.revisar, y si no coincide se detiene
 	elif datos.aplica(doc):
 		frappe.throw(reglas.EMITE)
-	if doc.doctype == COMPRA and any(t.is_tax_withholding_account and t.tax_amount for t in doc.taxes):
-		frappe.throw(reglas.CON_RENTA)
 	if doc.doctype == COMPRA:
 		_revisar_compra(doc)
 		contable, del_proveedor = getdate(doc.posting_date), doc.bill_date and getdate(doc.bill_date)

@@ -100,6 +100,10 @@ def msg_ya_registrada(numero, documento):
 	return f"{RENTA_21}: La constancia {numero} ya está registrada en {documento}."
 
 
+def msg_de_otro_proveedor(numero, proveedor):
+	return f"{RENTA_21}: La constancia {numero} es de {proveedor}."
+
+
 def msg_constancia_detenida():
 	return (
 		"DTE-RENTA-22: La numeración está detenida y el número de una constancia nueva se puede repetir. Deja el documento en borrador hasta "
@@ -184,8 +188,11 @@ def modelo(c):
 	}
 
 
-def sustituye(numero, fecha, *, devolucion):
-	motivo = "devolución parcial de la compra" if devolucion else "la cancelación de una devolución"
+DEVOLUCION, DEVOLUCION_CANCELADA = "devolución parcial de la compra", "la cancelación de una devolución"
+CORRECCION = "corrección de lo retenido"
+
+
+def sustituye(numero, fecha, motivo):
 	return f"Reemplaza a la constancia {numero}, del {fecha:%d/%m/%Y}, por {motivo}."
 
 

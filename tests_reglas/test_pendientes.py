@@ -273,6 +273,23 @@ def test_los_asuetos_mueven_los_dos_plazos():
 	assert rp.meses_por_liquidar(F(2027, 2, 18), asuetos) == [(F(2027, 2, 18), F(2027, 2, 28), False)]
 
 
+def test_una_constancia_cuya_compra_se_deshizo():
+	c = {
+		"name": "RENTA-2027-00012",
+		"nombre_del_proveedor": "Ana",
+		"documento_tipo": "Purchase Invoice",
+		"documento": "C-1",
+	}
+	assert rp.de_la_constancia(c) == rp.Asunto(
+		None,
+		"Constancia RENTA-2027-00012: su registro se deshizo y falta hacerlo otra vez con ese número",
+		"Ana",
+		"Purchase Invoice",
+		"C-1",
+		"Abrir documento",
+	)
+
+
 def test_un_dte_recibido_sin_sello():
 	asunto = rp.del_recibido("REC-2027-00001", "Ferretería El Clavo")
 	assert asunto == rp.Asunto(
