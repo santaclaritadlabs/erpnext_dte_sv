@@ -51,6 +51,7 @@ const NAV = [
     { titulo: "Respaldo de los DTE", href: "specs/respaldo-de-los-dte.html" },
     { titulo: "Recuperación de DTE perdidos", href: "specs/recuperacion-de-dte.html" },
     { titulo: "Un ambiente por sitio y copia sin datos", href: "specs/un-ambiente-por-sitio.html" },
+    { titulo: "Carga masiva de ventas y compras", href: "specs/carga-masiva.html" },
   ]},
 ];
 
