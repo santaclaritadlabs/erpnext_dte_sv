@@ -30,6 +30,21 @@ def test_sitio_de_la_copia():
 
 
 @pytest.mark.parametrize(
+	("campo", "tipo", "esperado"),
+	[
+		("dte_nit", "Data", True),
+		("impersonate", "Check", True),
+		("branch", "Link", True),
+		("custom_contacto", "Data", False),
+		("custom_salario", "Currency", False),
+		("custom_empleados", "Table", False),
+	],
+)
+def test_campos_agregados(campo, tipo, esperado):
+	assert r.agregado_que_pasa(campo, tipo) is esperado
+
+
+@pytest.mark.parametrize(
 	("doctype", "fila", "esperado"),
 	[
 		("Item Price", {"customer": "C"}, True),
@@ -41,6 +56,9 @@ def test_sitio_de_la_copia():
 		("Scheduled Job Type", {"server_script": "S"}, True),
 		("Scheduled Job Type", {"method": "m"}, False),
 		("Report", {"server_script": "S"}, False),
+		("Flow Tool", {"is_system_generated": 0}, True),
+		("Flow Tool", {"is_system_generated": 1}, False),
+		("Flow Skill", {"is_system_generated": 0}, True),
 	],
 )
 def test_filas_que_no_pasan(doctype, fila, esperado):

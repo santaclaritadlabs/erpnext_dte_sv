@@ -241,10 +241,18 @@ def de_fabrica(fila):
 	)
 
 
+def agregado_que_pasa(campo, tipo):
+	"""Si pasa el valor de un campo que no trae el DocType. De otra aplicación o de la empresa, solo una casilla o un
+	enlace (el que apunta a algo que no pasa se quita aparte): un texto, un número o una tabla pueden ser un dato."""
+	return campo.startswith("dte_") or tipo in ("Check", "Link")
+
+
 def no_pasa(doctype, fila):
-	"""Filas de un DocType permitido que son de un cliente, de un proveedor o de un usuario, o que actúan solas."""
+	"""Filas de un DocType permitido que son de un cliente, de un proveedor o de un usuario, o programas del sitio."""
 	if doctype in PARTICULARES:
 		return bool(fila.get("customer") or fila.get("supplier"))
+	if doctype in ("Flow Tool", "Flow Skill"):
+		return not de_fabrica(fila)
 	return bool(
 		fila.get("for_user")
 		or fila.get("user")
