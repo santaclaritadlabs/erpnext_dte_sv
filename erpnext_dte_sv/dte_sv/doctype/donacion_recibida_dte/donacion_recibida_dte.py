@@ -6,7 +6,7 @@ from frappe.contacts.doctype.address.address import get_default_address
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from erpnext_dte_sv import datos, emision, emision_validar, eventos, lectura, reemplazo
+from erpnext_dte_sv import datos, emision, emision_validar, eventos, lectura, recuperacion, reemplazo
 from erpnext_dte_sv.reglas import cde, formatos
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas.configuracion import DONACION, DONACION_RECIBIDA, error_empresa_no_emite
@@ -36,6 +36,9 @@ class DonacionrecibidaDTE(Document):
 		habilitados = datos.habilitados(self) if datos.emisor_activo(self.company) else []
 		datos.error(error_empresa_no_emite(self.company, DONACION, habilitados))
 		completar(self)
+		if self.dte_recuperado:
+			recuperacion.completar(self)
+			return
 		pdv = eventos.revisar_punto_de_venta(self, habilitados)
 		datos.error(
 			rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(self.lineas))
@@ -55,12 +58,18 @@ class DonacionrecibidaDTE(Document):
 		datos.error(cde.error_documentos([d.as_dict() for d in self.documentos]))
 		if not self.payment_entry:
 			self.flags.cuentas = _cuentas_del_efectivo(self)
-		emision_validar.antes_de_validar(self)
+		if self.dte_recuperado:
+			recuperacion.revisar(self)
+		else:
+			emision_validar.antes_de_validar(self)
 
 	def on_submit(self):
 		if self.pagos and not self.payment_entry:
 			self.db_set("asiento", _crear_asiento(self))
-		emision_validar.al_validar(self)
+		if self.dte_recuperado:
+			recuperacion.unir(self)
+		else:
+			emision_validar.al_validar(self)
 
 	def before_cancel(self):
 		emision.antes_de_cancelar(self)

@@ -34,6 +34,7 @@
   "dte_establecimiento",
   "dte_punto_venta",
   "dte_columna_estado",
+  "dte_recuperado",
   "dte",
   "dte_estado",
   "dte_situacion",
@@ -257,6 +258,15 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "dte_recuperado",
+   "fieldtype": "Link",
+   "label": "DTE recuperado",
+   "options": "DTE",
+   "depends_on": "dte_recuperado",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "dte",
    "fieldtype": "Link",
    "label": "DTE",
@@ -324,7 +334,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-28 12:00:00.000000",
+ "modified": "2027-01-01 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Liquidacion a Mandante DTE",

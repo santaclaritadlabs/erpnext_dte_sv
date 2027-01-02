@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: recuperación de DTE perdidos · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+</head>
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main>
+<p class="overline">Especificaciones · ESP-022</p>
+<h1>Recuperación de DTE perdidos</h1>
+<p class="nota"><strong>Versión 0.1, del 1 de enero de 2027.</strong> Describe cómo un documento de ERPNext se une a un DTE ya sellado.</p>
+
+<p class="lead">Al restaurar un respaldo, ERPNext pierde lo que se registró después. Si el MH ya selló el DTE de una venta perdida, emitir otro declararía la venta dos veces. Por eso la venta se registra otra vez en ERPNext y el conector la une al DTE original, sin emitir uno nuevo.</p>
+
+<h2 id="dte-recuperado">El campo «DTE recuperado»</h2>
+<p>Está en la sección «Facturación electrónica (MH)» de todos los documentos que dan un DTE: factura de venta, factura de punto de venta, factura de compra, nota de entrega, transferencia de material, liquidación a mandante y donación recibida. Solo se ve cuando tiene un valor, y nadie lo escribe a mano en el formulario.</p>
+<table>
+<thead><tr><th>Momento</th><th>Qué hace el conector</th></tr></thead>
+<tbody>
+<tr><td>Al guardar</td><td>Pone el tipo de DTE, el establecimiento y el punto de venta del DTE original, aunque ya no estén activos.</td></tr>
+<tr><td>Al validar</td><td>Comprueba que el DTE esté Procesado, sea de la misma empresa y ambiente, y no esté unido a otro documento vigente. Después <a href="#comparacion">compara</a> los dos. No aplica las revisiones propias de una emisión: la tolerancia de fecha, el plazo de las notas y los retornos, ni que el punto de venta esté activo. Las reglas de ERPNext, como los meses cerrados, sí se aplican.</td></tr>
+<tr><td>Ya validado</td><td>El documento muestra el número de control, el código de generación y el estado del DTE original. No se envía nada al MH ni al cliente. El «Valor ajustado (MH)» se calcula igual que en cualquier otro documento. La bitácora anota «Documento de origen cambiado».</td></tr>
+</tbody>
+</table>
+<p>Una compra a una persona no inscrita da dos DTE, la factura de sujeto excluido y el comprobante de retención. El campo lleva el primero. El conector busca el segundo entre los DTE recuperados de la misma fecha que coinciden con la compra; si no está, la compra no se valida. Su devolución funciona igual.</p>
+
+<h2 id="comparacion">La comparación</h2>
+<p>El conector arma el JSON que daría el documento, con el mismo código de una emisión, y lo compara con el del DTE:</p>
+<ul>
+<li>el tipo de DTE y la fecha;</li>
+<li>el número de documento del cliente o del proveedor. Si el DTE no lo trae, como en una venta a consumidor final, no se compara;</li>
+<li>el total, el IVA, las retenciones y cuánto es gravado, exento, no sujeto o exportado;</li>
+<li>en una nota o un retorno, el DTE que ajusta.</li>
+</ul>
+<p>Comparar solo el total no basta. Una venta de USD 45.20 con USD 5.20 de IVA, registrada como exenta, también suma USD 45.20, pero ese IVA no se declararía.</p>
+<table>
+<thead><tr><th>Mensaje</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>DTE-NUM-03: La factura no coincide con el DTE recuperado &lt;número&gt;: &lt;campo&gt; dice &lt;valor&gt; y el DTE dice &lt;valor&gt;.</td><td>Algo es distinto. Muestra la primera diferencia.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; ya está unido a &lt;documento&gt;.</td><td>Otro documento validado ya lo lleva.</td></tr>
+<tr><td>DTE-NUM-03: El DTE &lt;número&gt; no se puede unir: está &lt;estado&gt; o es de otra empresa o ambiente.</td><td>No está Procesado, o no es de la empresa.</td></tr>
+<tr><td>DTE-NUM-03: El DTE recuperado &lt;número&gt; es de tipo «&lt;tipo&gt;» y no puede salir de este documento.</td><td>Por ejemplo, el DTE de una factura en una devolución.</td></tr>
+<tr><td>DTE-NUM-03: Este documento lleva además otro DTE, de tipo «&lt;tipo&gt;», y no hay uno recuperado que coincida. Recupera primero ese DTE.</td><td>Falta el segundo DTE de una compra a una persona no inscrita, o de su devolución.</td></tr>
+</tbody>
+</table>
+
+<h2 id="codigo">Dónde está el código</h2>
+<p>La comparación y los mensajes están en <code>reglas/recuperacion.py</code>. <code>recuperacion.py</code> tiene las funciones que usan los documentos: <code>completar</code> al guardar, <code>revisar</code> antes de validar, <code>unir</code> al validar y <code>soltar</code>, que deja el DTE sin documento para poder cancelar uno mal registrado. Ninguna confirma la transacción.</p>
+</main>
+</body>
+</html>

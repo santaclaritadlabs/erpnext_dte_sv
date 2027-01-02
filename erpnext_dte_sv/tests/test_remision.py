@@ -31,6 +31,12 @@ def estado(dte):
 
 
 class TestRemision(PruebaRemision):
+	def test_la_que_se_registra_otra_vez_se_une_a_su_dte(self):
+		with mh():
+			dn = self.validar(self.entrega())
+			emision.emitir(dn.dte)
+		self.registrar_otra_vez(dn)
+
 	def test_de_la_entrega_al_sello(self):
 		with mh() as simulador:
 			dn = self.entrega()

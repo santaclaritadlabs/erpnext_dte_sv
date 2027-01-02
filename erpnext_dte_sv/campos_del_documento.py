@@ -360,6 +360,14 @@ def campos_de_documento(dt):
 			"depends_on": "eval:doc.__dte_varios",
 		},
 		{"fieldname": "dte_columna_estado", "fieldtype": "Column Break"},
+		{
+			"fieldname": "dte_recuperado",
+			"fieldtype": "Link",
+			"label": "DTE recuperado",
+			"options": "DTE",
+			"read_only": 1,
+			"depends_on": "dte_recuperado",
+		},
 		{"fieldname": "dte", "fieldtype": "Link", "label": "DTE", "options": "DTE", "read_only": 1},
 		{
 			"fieldname": "dte_estado",

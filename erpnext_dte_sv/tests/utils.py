@@ -21,6 +21,7 @@ from erpnext_dte_sv import (
 )
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
 from erpnext_dte_sv.reglas.configuracion import LIQUIDACION
+from erpnext_dte_sv.tests.simulador_mh import mh
 
 EMPRESA = "_Test Company"
 CUENTA_DE_LA_EMPRESA = "Clientes DTE Prueba"
@@ -645,6 +646,39 @@ class PruebaFactura(Prueba):
 		frappe.db.commit()
 		si.reload()
 		return si
+
+	def perder(self, doc, dias=0):
+		"""Deja el documento como si un respaldo restaurado no lo tuviera: cancelado y sin sus DTE, que siguen sellados con esa fecha."""
+		codigos = [d.name for d in registro.de_documento(doc.doctype, doc.name)]
+		for codigo in codigos:
+			fecha = add_days(frappe.db.get_value("DTE", codigo, "fecha_emision"), -dias)
+			registro.escribir(codigo, documento_tipo=None, documento=None, fecha_emision=fecha)
+		frappe.db.set_value(doc.doctype, doc.name, {"dte": None, "dte_codigo_generacion": None})
+		doc.reload()
+		doc.cancel()
+		frappe.db.commit()
+		return codigos
+
+	def copia_recuperada(self, doc, codigo, dias=0, **kw):
+		"""El mismo documento, registrado otra vez con la fecha original y su «DTE recuperado»."""
+		nuevo = frappe.copy_doc(doc)
+		for d in (nuevo, *nuevo.get_all_children()):
+			d.docstatus = 0  # en una prueba, copy_doc lo conserva
+		nuevo.update({"dte_recuperado": codigo, "posting_date": add_days(doc.posting_date, -dias)})
+		nuevo.update({"set_posting_time": 1, "asiento": None, **kw})
+		return nuevo
+
+	def registrar_otra_vez(self, doc, dias=0):
+		"""Pierde el documento y lo registra de nuevo: queda unido a sus DTE, sin otro registro ni otro envío al MH."""
+		codigos = self.perder(doc, dias)
+		cuantos = frappe.db.count("DTE")
+		with mh() as falso:
+			nuevo = self.validar(self.copia_recuperada(doc, codigos[0], dias))
+			self.assertEqual(falso.recibidos, [])
+		self.assertEqual(frappe.db.count("DTE"), cuantos)
+		self.assertEqual((nuevo.dte, nuevo.dte_estado), (codigos[0], "Procesado"))
+		self.assertEqual([d.name for d in registro.de_documento(nuevo.doctype, nuevo.name)], codigos)
+		return nuevo
 
 	def error_al_validar(self, nota):
 		with self.assertRaises(frappe.ValidationError) as cm:

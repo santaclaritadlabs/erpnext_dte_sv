@@ -17,6 +17,7 @@ from erpnext_dte_sv import (
 	emision_validar,
 	lectura,
 	notas,
+	recuperacion,
 	reemplazo,
 	renta_cobro,
 	renta_compra,
@@ -513,6 +514,8 @@ def _preparar(doc):
 		doc.dte_mandante = None  # nunca el que escribió una persona: _completar_borrador pone el de los ítems
 		consignacion.preparar(doc)
 	_preparar_saldo_inicial(doc)
+	if doc.get("dte_recuperado"):
+		recuperacion.completar(doc)
 
 
 def _es_saldo_sin_dte(doc):
@@ -599,6 +602,8 @@ def validar_documento(doc, method=None):
 		if doc.dte_tipo_dte not in conf.VENTAS_LOCALES:
 			doc.set("dte_liquidacion", None)  # solo una factura o un crédito fiscal la relaciona
 		_completar_borrador(doc, habilitados)
+	if doc.get("dte_recuperado"):  # no se emite: su punto de venta pudo cerrarse después
+		return
 	pdv = revisar_punto_de_venta(doc, habilitados)
 	datos.error(
 		rd.error_tope_ticket(pdv.get("impresion_dte"), pdv.get("maximo_items_ticket"), len(doc.items))
@@ -648,13 +653,17 @@ def antes_de_validar_documento(doc, method=None):
 	renta_cobro.revisar_venta(doc)
 	condicion = datos.condicion(doc)
 	if condicion == conf.VENTA:
-		_revisar_caja(doc)
+		if not doc.get("dte_recuperado"):
+			_revisar_caja(doc)
 	elif condicion not in conf.PRIMERAS:
 		notas.revisar_original(doc)
 	if not datos.aplica(doc):
 		return
 	datos.error(factura.error_falta_campo(doc.as_dict()))
-	emision_validar.antes_de_validar(doc)
+	if doc.get("dte_recuperado"):
+		recuperacion.revisar(doc)
+	else:
+		emision_validar.antes_de_validar(doc)
 
 
 def _revisar_numero(compra):
@@ -694,7 +703,9 @@ def antes_de_guardar_documento(doc, method=None):
 
 def al_validar_documento(doc, method=None):
 	reemplazo.al_validar(doc)
-	if datos.aplica(doc):
+	if doc.get("dte_recuperado"):
+		recuperacion.unir(doc)
+	elif datos.aplica(doc):
 		emision_validar.al_validar(doc)
 	elif doc.get("dte_correccion_no_aceptada") and not doc.flags.dte_correccion:
 		datos.aviso(rcj.msg_devolucion_sin_dte(doc.return_against))

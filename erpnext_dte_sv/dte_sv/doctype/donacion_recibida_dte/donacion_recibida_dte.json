@@ -31,6 +31,7 @@
   "documentos",
   "seccion_dte",
   "dte_tipo_dte",
+  "dte_recuperado",
   "dte",
   "dte_estado",
   "dte_situacion",
@@ -227,6 +228,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "dte_recuperado",
+   "fieldtype": "Link",
+   "label": "DTE recuperado",
+   "options": "DTE",
+   "depends_on": "dte_recuperado",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "dte",
    "fieldtype": "Link",
    "label": "DTE",
@@ -298,7 +308,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-27 21:00:00.000000",
+ "modified": "2027-01-01 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Donacion recibida DTE",
