@@ -349,3 +349,13 @@ def test_representacion_grafica():
 	assert c["resumen"] == [("Total monto sujeto a retención", "1,000.00"), ("IVA generado 13 %", "0.00")]
 	assert (c["titulo_total"], c["total"]) == ("Total IVA retenido", "10.00")
 	assert "pagos" not in c and c["sin_relacionados"]
+
+
+def test_un_documento_sin_numero():
+	assert [cre.no_trae_numero(n) for n in ("S/N", " s/n ", "15", "", None)] == [
+		True,
+		True,
+		False,
+		False,
+		False,
+	]

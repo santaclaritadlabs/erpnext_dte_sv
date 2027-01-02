@@ -5,10 +5,12 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from erpnext_dte_sv import asuetos, contingencia, datos, liquidacion, relacionados, respaldo_correo
+from erpnext_dte_sv.archivos import CONSTANCIA
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.invalidacion_base import EN_CURSO
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, INVALIDACION, PENDIENTE, PROCESADO, RECHAZADO
 from erpnext_dte_sv.reglas import configuracion as conf
+from erpnext_dte_sv.reglas import constancia_renta as rcr
 from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import originales as ro
@@ -43,6 +45,7 @@ def asuntos(empresa):
 		*_recibidos_sin_sello(empresa, ambiente),
 		*_recuperados(empresa, ambiente),
 		*_invalidaciones_sin_dte(empresa, ambiente),
+		*_constancias_sin_registro(empresa, ambiente),
 	]
 	return reglas.ordenar([a for a in juntos if a], ahora)
 
@@ -189,6 +192,22 @@ def _invalidaciones_sin_dte(empresa, ambiente):
 	for ev in frappe.get_all(DT, filtros, ["name", "titulo", "dte_invalidado"], order_by="name"):
 		if not frappe.db.exists(DT, ev.dte_invalidado):
 			yield reglas.de_la_invalidacion_recuperada(ev.name, ev.titulo)
+
+
+def _constancias_sin_registro(empresa, ambiente):
+	c = frappe.qb.DocType(CONSTANCIA)
+	for tipo in ("Purchase Invoice", "Payment Entry"):
+		doc = frappe.qb.DocType(tipo)
+		yield from map(
+			reglas.de_la_constancia,
+			frappe.qb.from_(c)
+			.join(doc)
+			.on((c.documento_tipo == tipo) & (c.documento == doc.name) & (doc.docstatus == 2))
+			.select(c.name, c.nombre_del_proveedor, c.documento_tipo, c.documento)
+			.where((c.empresa == empresa) & (c.ambiente == ambiente) & c.estado.notin(rcr.SIN_VALOR))
+			.orderby(c.name)
+			.run(as_dict=True),
+		)
 
 
 def _recuperados(empresa, ambiente):

@@ -153,6 +153,9 @@ def _compra_repetida(compra):
 	"""(qué se repite, la otra compra), o None."""
 	if not compra.bill_no:
 		return None
+	if cre.no_trae_numero(compra.bill_no):
+		_avisar_si_hay_otra_igual(compra)
+		return None
 	codigo = cre.numero(compra.bill_no)
 	es_dte = cre.tipo_de_generacion(codigo) == cre.ELECTRONICO
 	otra = frappe.db.get_value(
@@ -169,6 +172,20 @@ def _compra_repetida(compra):
 		otra = recibidos.otra_compra_del_dte(frappe.get_doc(recibidos.DT, d.name), compra.name)
 	que = f"El DTE {codigo}" if es_dte else f"La factura {compra.bill_no} de {compra.supplier_name}"
 	return (que, otra) if otra else None
+
+
+def _avisar_si_hay_otra_igual(compra):
+	iguales = {
+		"company": compra.company,
+		"supplier": compra.supplier,
+		"bill_no": compra.bill_no,
+		"bill_date": compra.bill_date,
+		"grand_total": compra.grand_total,
+		"docstatus": ["<", 2],
+		"name": ["!=", compra.name],
+	}
+	if otra := frappe.db.get_value(COMPRA, iguales):
+		compra.flags.dte_avisos = [reglas.msg_sin_numero(otra)]
 
 
 def _pago_repetido(pago):

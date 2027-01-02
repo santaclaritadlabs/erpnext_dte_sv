@@ -45,6 +45,9 @@ def test_los_textos():
 		"del horario de venta."
 	)
 	assert carga.EN_CURSO == "DTE-CARGA-09: Esta carga ya se está revisando o validando."
+	assert carga.msg_sin_numero("C-1") == (
+		"Sin número, y C-1 es igual: del mismo día y por el mismo monto. Comprueba que sean dos compras."
+	)
 	assert carga.msg_sin_referencia("P-1") == (
 		"Sin referencia, y P-1 es igual: del mismo día y por el mismo monto. Comprueba que sean dos pagos."
 	)

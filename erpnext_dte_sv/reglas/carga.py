@@ -83,6 +83,12 @@ def msg_sin_referencia(otro):
 	return f"Sin referencia, y {otro} es igual: del mismo día y por el mismo monto. Comprueba que sean dos pagos."
 
 
+def msg_sin_numero(otra):
+	return (
+		f"Sin número, y {otra} es igual: del mismo día y por el mismo monto. Comprueba que sean dos compras."
+	)
+
+
 def r_de(fecha, dano):
 	"""Lo que el Excel trae en «Recuperada»: R si el documento no es posterior al día del daño. dano: None si nadie lo anotó."""
 	return R if dano and fecha <= dano else None

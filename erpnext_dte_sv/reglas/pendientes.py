@@ -200,6 +200,13 @@ def del_recibido(nombre, emisor):
 	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
 
 
+def de_la_constancia(c):
+	"""Una constancia de renta que el proveedor tiene y cuyo registro se deshizo. c: name, nombre_del_proveedor, documento_tipo y documento."""
+	titulo = f"Constancia {c['name']}: su registro se deshizo y falta hacerlo otra vez con ese número"
+	abrir = _abrir(c["documento_tipo"])
+	return Asunto(None, titulo, c["nombre_del_proveedor"], c["documento_tipo"], c["documento"], abrir)
+
+
 def de_la_invalidacion_recuperada(nombre, titulo):
 	"""Su DTE no está en ERPNext: sin él no aparece entre los invalidados del período. titulo: «Invalidación · 101 · Ana»."""
 	return Asunto(None, f"{titulo}: falta recuperar su DTE", None, DTE, nombre, ABRIR_DTE)

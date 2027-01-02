@@ -319,6 +319,15 @@ class TestRepetidos(PruebaCarga):
 		mensajes = [m["message"] for m in json.loads(mensajes)]
 		self.assertIn(f"DTE-CARGA-05: La factura F-1 de El Clavo ya está en {compra}.", mensajes)
 
+	def test_dos_compras_sin_numero_se_aceptan_y_si_son_iguales_avisa(self):
+		nombre, creadas = self.subir(
+			self.fila("S/N", 100), self.fila("S/N", 50), self.fila("s/n", 50), self.fila("S/N", 50)
+		)
+		self.assertEqual(len(creadas), 4)
+		carga.revisar(nombre)
+		con_aviso = [r.startswith("Sin número") for r in self.resultados(nombre)]
+		self.assertEqual(con_aviso.count(False), 1, self.resultados(nombre))
+
 	def pago(self, **kw):
 		return {
 			"payment_type": "Pay",

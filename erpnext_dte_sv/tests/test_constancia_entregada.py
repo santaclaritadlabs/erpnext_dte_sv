@@ -6,7 +6,7 @@ import frappe
 from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_debit_note
 
 from erpnext_dte_sv import constancia_renta as cr
-from erpnext_dte_sv import eventos, numeracion_botones, renta_compra
+from erpnext_dte_sv import eventos, numeracion_botones, pendientes, renta_compra
 from erpnext_dte_sv.bitacora import ahora_sv
 from erpnext_dte_sv.reglas import constancia_renta as t
 from erpnext_dte_sv.tests.utils import EMPRESA
@@ -75,15 +75,21 @@ class TestConstanciaYaEntregada(PruebaConstancia):
 		pi.flags.dte_se_deshace = True
 		pi.cancel()
 
+	def por_atender(self):
+		titulos = [a.problema for a in pendientes.asuntos(EMPRESA)]
+		return [x.split(":")[0] for x in titulos if x.startswith("Constancia")]
+
 	def test_al_registrar_otra_vez_la_compra_deshecha_sigue_la_misma(self):
 		numero, juan = self.numero(1), self.proveedor()
 		self.deshecha(self.registrada(numero, juan))
 		antes = frappe.get_doc(cr.DT, numero)
+		self.assertEqual(self.por_atender(), [f"Constancia {numero}"])
 		with self.assertRaisesRegex(frappe.ValidationError, f"{numero} es de Juan Pérez"):
 			self.registrada(numero, self.proveedor("Ana"))
 		otra = self.registrada(numero, juan)
 		c = self.constancia(otra)
 		self.assertEqual((c.name, c.estado, c.datos), (numero, t.ENTREGADA, antes.datos))
+		self.assertEqual(self.por_atender(), [])
 		with self.assertRaisesRegex(frappe.ValidationError, f"ya está registrada en {otra.name}"):
 			self.registrada(numero, juan)
 
