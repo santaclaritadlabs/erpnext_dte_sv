@@ -9,7 +9,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from erpnext_dte_sv import cargos, compras, datos, lectura, panel, recibidos
-from erpnext_dte_sv.carga import json_del_dte
+from erpnext_dte_sv.carga import dia_del_dano, json_del_dte
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, PROCESADO
 from erpnext_dte_sv.reglas import carga as rcarga
 from erpnext_dte_sv.reglas import carga_excel as reglas
@@ -67,6 +67,8 @@ def armar(empresa, hoja):
 
 
 def _escribir(celda, valor, columnas):
+	if isinstance(valor, reglas.PorRevisar):
+		celda.fill, valor = POR_COMPLETAR, valor.valor
 	if valor is reglas.FALTA:
 		celda.fill = POR_COMPLETAR
 	elif isinstance(valor, reglas.Igual):
@@ -111,7 +113,7 @@ def _compras(empresa, *, notas=False):
 		"cuenta_de_iva": cuenta,
 		"plantilla_sin_iva": _plantilla_sin_iva(empresa, cuenta),
 	}
-	filas = []
+	filas, dano = [], dia_del_dano(empresa)
 	for d in _sin_compra(empresa, notas=notas):
 		json_, proveedor = json_del_dte(d), datos.persona_con("Supplier", d.emisor_nit)
 		original, mueve = _compra_que_ajusta(empresa, json_) if notas else (None, 1)
@@ -121,6 +123,7 @@ def _compras(empresa, *, notas=False):
 			"articulos": _articulos_de(proveedor),
 			"original": original,
 			"mueve_existencias": mueve,
+			"dia_del_dano": dano,
 			"retencion": None if notas else retenciones.pop(d.codigo, None),
 		}
 		filas += reglas.compra(json_, d, conocido)

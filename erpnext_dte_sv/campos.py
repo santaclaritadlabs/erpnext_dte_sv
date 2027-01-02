@@ -682,6 +682,16 @@ def campos_de_la_renta():
 def campos_de_la_carga():
 	"""La marca del Data Import que creó «Subir Excel», con lo que dijo su última revisión, y de qué carga es cada documento."""
 	fijo = {"read_only": 1, "no_copy": 1}
+	de_que_carga = {
+		**fijo,
+		"fieldname": carga.CAMPO,
+		"fieldtype": "Link",
+		"label": "Carga de recuperación",
+		"options": carga.IMPORTACION,
+		"in_standard_filter": 1,
+		"depends_on": carga.CAMPO,
+		"insert_after": "naming_series",
+	}
 	return {
 		carga.IMPORTACION: [
 			{
@@ -702,19 +712,19 @@ def campos_de_la_carga():
 				"insert_after": carga.CAMPO,
 			},
 		],
-		**{
-			dt: [
-				{
-					**fijo,
-					"fieldname": carga.CAMPO,
-					"fieldtype": "Link",
-					"label": "Carga de recuperación",
-					"options": carga.IMPORTACION,
-					"in_standard_filter": 1,
-					"depends_on": carga.CAMPO,
-					"insert_after": "naming_series",
-				}
-			]
-			for dt in carga.DOCUMENTOS
-		},
+		carga.VENTA: [de_que_carga],
+		carga.PAGO: [de_que_carga],
+		carga.COMPRA: [
+			de_que_carga,
+			{
+				"fieldname": carga.CAMPO_RECUPERADA,
+				"fieldtype": "Select",
+				"label": carga.RECUPERADA,
+				"options": f"\n{carga.R}",
+				"hidden": 1,  # solo existe para que Data Import lea esa columna del Excel
+				"no_copy": 1,
+				"print_hide": 1,
+				"insert_after": carga.CAMPO,
+			},
+		],
 	}

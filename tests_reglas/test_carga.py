@@ -76,3 +76,34 @@ def test_se_valida_solo_lo_revisado_sin_errores():
 
 def test_primero_va_lo_que_hay_que_corregir():
 	assert carga.PRIMERO == ("red", "orange", "gray", "green")
+
+
+def test_los_textos_de_las_compras_sin_r():
+	assert carga.SIN_LA_R == (
+		"DTE-CARGA-13: El DTE de esta compra lo emitió la empresa cuando la registró, así que no es nueva. Escribe R en «Recuperada»."
+	)
+	assert carga.msg_sin_r(3, 2) == (
+		"3 compras quedaron sin R, fuera de la carga; 2 son del día del daño o de antes."
+	)
+	assert (
+		carga.msg_sin_r(1, 1) == "1 compra quedó sin R, fuera de la carga; 1 es del día del daño o de antes."
+	)
+	assert carga.msg_sin_r(1, 0) == "1 compra quedó sin R, fuera de la carga."
+	assert carga.msg_fecha_anterior(datetime.date(2026, 11, 30), datetime.date(2026, 12, 1)) == (
+		"La fecha contable, 30/11/2026, es anterior a la del documento, 01/12/2026."
+	)
+
+
+def test_la_fecha_contable_de_una_compra_nueva():
+	hoy, ayer, otra = (datetime.date(2027, 1, d) for d in (3, 2, 1))
+	assert carga.fecha_contable(ayer, ayer, hoy) == hoy
+	assert carga.fecha_contable(otra, ayer, hoy) == otra
+	assert carga.fecha_contable(otra, None, hoy) == otra
+
+
+def test_los_meses_de_la_carga():
+	d = datetime.date
+	assert carga.meses({d(2027, 1, 5), d(2026, 12, 31), d(2026, 12, 1)}) == [
+		(d(2026, 12, 1), d(2026, 12, 31), "diciembre de 2026"),
+		(d(2027, 1, 1), d(2027, 1, 31), "enero de 2027"),
+	]

@@ -3,8 +3,9 @@
 import frappe
 from frappe.utils import getdate
 
-from erpnext_dte_sv import datos
+from erpnext_dte_sv import bitacora, datos
 from erpnext_dte_sv.reglas import cierre as reglas
+from erpnext_dte_sv.reglas.carga import CAMPO
 from erpnext_dte_sv.reglas.recibidos import COMPRA, VENTA
 
 
@@ -14,6 +15,20 @@ def antes_de_cambiar_cuenta(doc):
 		return
 	if _cuentas(doc) != _cuentas(doc.get_doc_before_save()):
 		datos.error(reglas.error_cambiar_cuenta(getdate(doc.posting_date), esta_cerrado(doc)))
+
+
+def antes_de_validar_compra(doc, method=None):
+	"""before_submit de toda compra, también de quien tiene el rol que puede registrar en períodos cerrados."""
+	if not datos.emisor_activo(doc.company):
+		return
+	datos.error(
+		reglas.error_de_compra(
+			getdate(doc.posting_date),
+			bitacora.ahora_sv().date(),
+			cerrado=esta_cerrado(doc),
+			recuperada=bool(doc.get(CAMPO) or doc.get("dte_recuperado")),
+		)
+	)
 
 
 def _cuentas(doc):

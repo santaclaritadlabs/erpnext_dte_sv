@@ -19,6 +19,7 @@ from erpnext_dte_sv.tests.utils import (
 	cuenta_de_pasivo,
 	emisor,
 	mensaje,
+	otro_dia,
 )
 
 PAGADA = {"is_paid": 1, "mode_of_payment": "Cash", "cash_bank_account": "Cash - _TC"}
@@ -114,7 +115,8 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		bitacora.escribir()
 		detalle = frappe.get_last_doc("Bitacora DTE", {"tipo": "Renta cambiada"}).detalle
 		self.assertIn("Desde el exterior", detalle)
-		pi.submit()
+		with otro_dia("2027-04-01"):
+			pi.submit()
 		self.assertEqual(pi.items[0].dte_lugar_servicio, "Desde el exterior")
 
 	def test_sin_certificado_no_se_pregunta_el_lugar(self):
@@ -284,10 +286,14 @@ class TestRentaPorLinea(PruebaCompraConRenta):
 		)
 		for pi in creadas:
 			self.assertEqual((pi.docstatus, pi.bill_no), (0, None))
-			self.assertError("DTE-COMPRA-01", frappe.get_doc(COMPRA, pi.name).submit)  # la valida una persona
+			with otro_dia(pi.posting_date):
+				self.assertError(
+					"DTE-COMPRA-01", frappe.get_doc(COMPRA, pi.name).submit
+				)  # la valida una persona
 			pi = frappe.get_doc(COMPRA, pi.name)
 			pi.bill_no = "16"
-			self.assertEqual(pi.submit().docstatus, 1)
+			with otro_dia(pi.posting_date):
+				self.assertEqual(pi.submit().docstatus, 1)
 
 	def test_se_valida_por_la_api(self):
 		pi = self.compra(self.proveedor(), ("Reparación", 1, 100)).insert()

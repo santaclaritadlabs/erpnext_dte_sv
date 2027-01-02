@@ -3,11 +3,13 @@ Reglas puras."""
 
 import datetime
 
-from erpnext_dte_sv.reglas import estados
+from erpnext_dte_sv.reglas import documento, estados, plazos
 
 CAMPO = "dte_carga"  # «Carga de recuperación»: en Data Import es la marca; en un documento, el nombre de su Data Import
 REVISION = "dte_revision"
 IMPORTACION = "Data Import"
+# La columna del Excel de compras: R si ya estaba registrada antes del daño, o vacía si es nueva.
+CAMPO_RECUPERADA, RECUPERADA, R = "dte_recuperada", "Recuperada", "R"
 VENTA, COMPRA, PAGO = "Sales Invoice", "Purchase Invoice", "Payment Entry"
 CLIENTE, PROVEEDOR = "Customer", "Supplier"
 CLIENTES, PROVEEDORES, COMPRAS, VENTAS = "Clientes", "Proveedores", "Compras", "Ventas"
@@ -44,6 +46,7 @@ CHOQUE = (
 	"DTE-CARGA-12: Otra persona guardaba lo mismo en ese momento, por ejemplo una venta nueva. Pulsa «Revisar» otra vez, mejor fuera del "
 	"horario de venta."
 )
+SIN_LA_R = "DTE-CARGA-13: El DTE de esta compra lo emitió la empresa cuando la registró, así que no es nueva. Escribe R en «Recuperada»."
 EN_CURSO = "DTE-CARGA-09: Esta carga ya se está revisando o validando."
 
 
@@ -69,6 +72,33 @@ def msg_repetida(que, otra):
 
 def msg_sin_referencia(otro):
 	return f"Sin referencia, y {otro} es igual: del mismo día y por el mismo monto. Comprueba que sean dos pagos."
+
+
+def r_de(fecha, dano):
+	"""Lo que el Excel trae en «Recuperada»: R si el documento no es posterior al día del daño. dano: None si nadie lo anotó."""
+	return R if dano and fecha <= dano else None
+
+
+def fecha_contable(escrita, del_proveedor, hoy):
+	"""La de una compra nueva: la de hoy si nadie cambió la que trae el Excel, que es la del proveedor."""
+	return hoy if escrita == del_proveedor else escrita
+
+
+def msg_fecha_anterior(contable, del_proveedor):
+	return f"La fecha contable, {documento.fecha_sv(contable)}, es anterior a la del documento, {documento.fecha_sv(del_proveedor)}."
+
+
+def msg_sin_r(cuantas, del_dano):
+	"""cuantas compras de este Excel quedaron sin R, y cuántas de ellas son del día del daño o de antes."""
+	quedaron = "1 compra quedó" if cuantas == 1 else f"{cuantas} compras quedaron"
+	son = f"; {del_dano} {'es' if del_dano == 1 else 'son'} del día del daño o de antes" if del_dano else ""
+	return f"{quedaron} sin R, fuera de la carga{son}."
+
+
+def meses(fechas):
+	"""[(primer día, último día, «diciembre de 2026»)] de los meses de esas fechas, en orden."""
+	primeros = sorted({f.replace(day=1) for f in fechas})
+	return [(p, plazos.mes_siguiente(p) - datetime.timedelta(days=1), plazos.periodo(p)) for p in primeros]
 
 
 # --- Revisar y validar ---

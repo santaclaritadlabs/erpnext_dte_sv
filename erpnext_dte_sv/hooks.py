@@ -163,6 +163,11 @@ doc_events = {
 	"Purchase Invoice": {
 		**DOCUMENTO_DE_ORIGEN,
 		**{evento: [metodo, DOCUMENTO_DE_ORIGEN[evento]] for evento, metodo in CARGA.items()},
+		"before_submit": [
+			CARGA["before_submit"],
+			"erpnext_dte_sv.cierre.antes_de_validar_compra",
+			DOCUMENTO_DE_ORIGEN["before_submit"],
+		],
 		"on_update": "erpnext_dte_sv.recibidos.al_guardar_compra",
 		"on_cancel": [DOCUMENTO_DE_ORIGEN["on_cancel"], "erpnext_dte_sv.recibidos.al_cancelar_compra"],
 		"on_trash": "erpnext_dte_sv.recibidos.al_borrar",

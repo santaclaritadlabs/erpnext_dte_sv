@@ -13,7 +13,7 @@ from erpnext_dte_sv import archivos, bitacora, entrega, representacion
 from erpnext_dte_sv import constancia_renta as cr
 from erpnext_dte_sv.reglas import constancia_renta as t
 from erpnext_dte_sv.reglas.bitacora import CONSTANCIA_DE_RENTA
-from erpnext_dte_sv.tests.utils import EMPRESA
+from erpnext_dte_sv.tests.utils import EMPRESA, otro_dia
 from erpnext_dte_sv.tests.utils_constancia import PruebaConstancia, un_pdf
 
 PAGADA = {"is_paid": 1, "mode_of_payment": "Cash", "cash_bank_account": "Cash - _TC"}
@@ -201,7 +201,8 @@ class TestConstancia(PruebaConstancia):
 			dte_certificado_residencia="/private/files/certificado.pdf",
 			dte_certificado_emision="2027-03-14",
 		)
-		c = self.emitida(self.compra(s, ("Licencia", 1, 1000), fecha="2027-04-01").insert().submit())
+		with otro_dia("2027-04-01"):
+			c = self.emitida(self.compra(s, ("Licencia", 1, 1000), fecha="2027-04-01").insert().submit())
 		self.assertTrue(c.name.startswith("RENTA-2027-"))
 		self.assertEqual(
 			(c.renta, c.lineas[0].base_legal), (100, "CT, art. 158; convenio con España, art. 12")
