@@ -43,12 +43,6 @@ def series_al_actualizar(mayores, en_uso, del_emisor):
 	return PRODUCCION, None
 
 
-def texto_primer_numero(establecimiento, ultimo):
-	"""Lo que muestra el cuadro que confirma el paso a Producción, por cada serie."""
-	de = f", {establecimiento}" if establecimiento else ""
-	return f"Primer número de control en {PRODUCCION}{de}: {ultimo + 1}"
-
-
 def extremos(numeros):
 	"""[(serie, primer número de control, último)] por el consecutivo, no por el tipo de documento. numeros: pares
 	(serie, número de control)."""

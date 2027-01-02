@@ -350,18 +350,21 @@ svg.uml text.dep-t{font-size:11px;fill:var(--sc-text-secondary);paint-order:stro
 <p><strong>Flujo principal</strong></p>
 <ol>
 <li>El administrador entrega al técnico NIT, NRC, actividad económica, establecimientos, puntos de venta y el alcance del correlativo.</li>
-<li>El técnico registra esos datos y carga, en la sección de cada ambiente, la contraseña de la API, el certificado y la contraseña de la llave privada; el conector valida el certificado al cargarlo, los guarda cifrados y no los vuelve a mostrar.</li>
+<li>El técnico elige el ambiente del sitio, pruebas o producción, que queda fijo desde la primera factura (<a href="../specs/un-ambiente-por-sitio.html">ESP-025</a>).</li>
+<li>Registra los datos de la empresa y carga la contraseña de la API, el certificado y la contraseña de la llave privada; el conector valida el certificado al cargarlo, los guarda cifrados y no los vuelve a mostrar.</li>
 <li>El técnico elige la protección adicional de las credenciales (RNF-058).</li>
-<li>Elige el ambiente (pruebas o producción) y los tipos de DTE autorizados.</li>
+<li>Elige los tipos de DTE autorizados.</li>
+<li>Responde si la empresa ya usó números de control este año en otro sistema y activa el emisor.</li>
 <li>Configura el documento de origen de cada tipo, la correspondencia con los catálogos del MH y el medio de entrega.</li>
-<li>El técnico pulsa «Probar conexión»: el conector firma un documento de prueba y se autentica ante el MH en el ambiente elegido.</li>
+<li>El técnico pulsa «Probar conexión»: el conector firma un documento de prueba y se autentica ante el MH.</li>
 </ol>
 <p><strong>Alternativas</strong></p>
 <ul>
-<li>2a. Certificado de otro NIT, vencido o con la contraseña de la llave equivocada: no se guarda y se muestra el código DTE-CERT que corresponde.</li>
-<li>3a. Protección «Ninguna»: el técnico marca «Acepto este riesgo» después de obtener la aceptación por escrito de quien decide en la empresa; los administradores DTE reciben un aviso.</li>
-<li>6a. Credenciales rechazadas por el MH: se muestra el error con su código (DTE-MH-01, 03 o 04) y no se reintenta hasta que se corrijan.</li>
-<li>1a. Varios emisores en el mismo sitio: se repite por cada Company, sin compartir configuración.</li>
+<li>3a. Certificado de otro NIT, vencido o con la contraseña de la llave equivocada: no se guarda y se muestra el código DTE-CERT que corresponde.</li>
+<li>4a. Protección «Ninguna»: el técnico marca «Acepto este riesgo» después de obtener la aceptación por escrito de quien decide en la empresa; los administradores DTE reciben un aviso.</li>
+<li>8a. Credenciales rechazadas por el MH: se muestra el error con su código (DTE-MH-01, 03 o 04) y no se reintenta hasta que se corrijan.</li>
+<li>1a. Varios emisores en el mismo sitio: se repite por cada Company, sin compartir configuración, salvo el ambiente, que es el del sitio.</li>
+<li>2a. El sitio ya tiene su ambiente fijo: se muestra y no se elige.</li>
 </ul>
 <p><strong>Requisitos:</strong> RF-006, RF-017, RF-018, RF-171, RF-175, RF-176; RNF-036, RNF-058.</p>
 

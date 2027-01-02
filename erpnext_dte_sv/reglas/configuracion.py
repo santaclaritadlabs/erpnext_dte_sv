@@ -177,7 +177,8 @@ def en_corto(doctype):
 
 
 def codigo_ambiente(ambiente):
-	return AMBIENTES[ambiente]
+	"""None si el sitio todavía no lo elige."""
+	return AMBIENTES.get(ambiente)
 
 
 # --- Emisor ---

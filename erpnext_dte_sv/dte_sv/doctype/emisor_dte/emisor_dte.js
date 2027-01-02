@@ -51,11 +51,14 @@ frappe.ui.form.on("Emisor DTE", {
 		}));
 	},
 	onload(frm) {
-		// Un emisor nuevo viene con la factura.
+		// Un emisor nuevo viene con la factura y con el ambiente del sitio.
 		if (frm.is_new() && !(frm.doc.tipos_dte || []).length) {
-			frappe.xcall("erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte.tipos_propuestos").then((filas) => {
-				filas.forEach((f) => frm.add_child("tipos_dte", f));
+			frappe.xcall("erpnext_dte_sv.dte_sv.doctype.emisor_dte.emisor_dte.valores_propuestos").then((v) => {
+				v.tipos_dte.forEach((f) => frm.add_child("tipos_dte", f));
 				frm.refresh_field("tipos_dte");
+				frm.__antes.ambiente = v.ambiente;
+				if (v.ambiente) frm.set_value("ambiente", v.ambiente);
+				frm.set_df_property("ambiente", "read_only", v.ambiente_fijo ? 1 : 0);
 			});
 		}
 		frappe.realtime.off("dte_prueba_conexion");
@@ -80,12 +83,8 @@ frappe.ui.form.on("Emisor DTE", {
 		}
 		frm.__antes = { ambiente: frm.doc.ambiente, activo: frm.doc.activo };
 		["Pruebas", "Producción"].forEach((ambiente) => {
-			const s = SUFIJO[ambiente];
-			const seccion = ambiente === "Pruebas" ? "seccion_pruebas" : "seccion_produccion";
-			const etiqueta = `Credenciales de ${ambiente.toLowerCase()}`;
-			frm.set_df_property(seccion, "label", frm.doc.ambiente === ambiente ? `${etiqueta} · En uso` : etiqueta);
 			const estado = frm.doc[ESTADO[ambiente]];
-			if (estado) frm.dashboard.add_indicator(`${ambiente}: ${estado}`, color_del_estado(estado));
+			if (estado && frm.doc.ambiente === ambiente) frm.dashboard.add_indicator(`${ambiente}: ${estado}`, color_del_estado(estado));
 			const que_hacer = QUE_HACER.find(([inicio]) => (estado || "").startsWith(inicio));
 			frm.set_df_property(ESTADO[ambiente], "description", que_hacer ? que_hacer[1] : AYUDA_ESTADO);
 		});
@@ -99,6 +98,7 @@ frappe.ui.form.on("Emisor DTE", {
 		const aviso = frm.doc.__onload && frm.doc.__onload.aviso_vencimiento;
 		if (aviso) frm.dashboard.set_headline_alert(frappe.utils.escape_html(aviso), "orange");
 		if (frm.is_new()) return;
+		frm.set_df_property("ambiente", "read_only", onload.ambiente_fijo ? 1 : 0);
 
 		botones_de_credenciales(frm);
 		frm.set_df_property("numeracion", "read_only", onload.numeracion_fija ? 1 : 0);
@@ -119,12 +119,12 @@ frappe.ui.form.on("Emisor DTE", {
 		dte_parte_c(frm);
 		dte_parte_d(frm);
 		const actual = frm.doc.__onload && frm.doc.__onload.sitio_actual;
-		if (actual && actual !== frm.doc.sitio_autorizado && frappe.user.has_role("System Manager")) {
+		if (actual && actual !== frm.doc.sitio_autorizado && frm.doc.ambiente && frappe.user.has_role("System Manager")) {
 			frm.add_custom_button("Autorizar este sitio", () => {
 				frappe.confirm(
-					`Desde este sitio se enviarán documentos al ambiente ${frm.doc.ambiente} del MH con las ` +
-						`credenciales de ${frappe.utils.escape_html(frm.doc.empresa)}. Si el sitio original sigue ` +
-						"funcionando, los dos enviarían documentos. ¿Autorizar este sitio?",
+					`El sitio <b>${frappe.utils.escape_html(frappe.boot.sitename)}</b> enviará al MH los documentos de ` +
+						`${frappe.utils.escape_html(frm.doc.empresa)}, en ${frm.doc.ambiente}. Autorízalo solo si ` +
+						"reemplaza al sitio anterior: si los dos funcionan, los dos envían. ¿Autorizar este sitio?",
 					() => frappe.xcall(`${CONEXION}.autorizar_sitio`, { empresa: frm.doc.name }).then(() => frm.reload_doc())
 				);
 			});
@@ -143,22 +143,20 @@ frappe.ui.form.on("Emisor DTE", {
 					`<th>Número</th><th>Hash SHA-256 de la última línea del día</th></tr>${filas.join("")}</table>`);
 			});
 	},
-	async validate(frm) {
-		// Los dos cambios con más consecuencias se confirman. El servidor exige la misma confirmación
-		// (DTE-EMISOR-01 y 02), también por la API.
-		const antes = frm.is_new() ? { ambiente: "Pruebas", activo: 1 } : frm.__antes;
+	validate(frm) {
+		// Los dos cambios con más consecuencias se confirman. El servidor exige la misma confirmación para pasar a Producción y
+		// para desactivar (DTE-EMISOR-01 y 02), también por la API.
+		const antes = frm.__antes;
 		let mensaje = null;
-		if (frm.doc.ambiente === "Producción" && antes.ambiente !== "Producción") {
-			mensaje = "Pasar a Producción hace que los DTE tengan validez tributaria. ¿Confirmas el cambio?";
+		if (frm.doc.ambiente && frm.doc.ambiente !== antes.ambiente) {
+			mensaje = frm.doc.ambiente === "Producción"
+				? "Los DTE de este sitio tendrán validez tributaria. "
+				: "Los DTE de este sitio serán de prueba, sin validez tributaria. ";
+			mensaje += `Desde la primera factura, el sitio se queda en ${frm.doc.ambiente}. ¿Confirmas el ambiente?`;
 		} else if (antes.activo && !frm.doc.activo) {
 			mensaje = `Si desactivas la facturación electrónica de ${frm.doc.empresa}, sus ventas de caja dejarán de generar DTE. Hazlo solo si la empresa ya no está obligada a emitir.`;
 		}
 		if (!mensaje) return;
-		if (frm.doc.ambiente === "Producción" && antes.ambiente !== "Producción") {
-			const primeros = await frappe.xcall(`${NUMERACION}.primeros_numeros`, {
-				empresa: frm.doc.empresa, numeracion: frm.doc.numeracion });
-			mensaje += `<br><br>${primeros.map(frappe.utils.escape_html).join("<br>")}`;
-		}
 		return new Promise((resolve) => {
 			frappe.confirm(
 				mensaje,
@@ -175,22 +173,28 @@ frappe.ui.form.on("Emisor DTE", {
 	},
 });
 
-// Sección «Correlativo»: el último número usado de cada serie del año y su punto de partida, mientras no se use.
+// Sección «Correlativo»: el último número usado de cada serie del año. Antes de usarla, pregunta si otro sistema ya numeró.
 async function dte_series(frm) {
 	const series = await frappe.xcall(`${NUMERACION}.series`, { empresa: frm.doc.empresa, numeracion: frm.doc.numeracion });
 	const e = frappe.utils.escape_html;
 	const con_establecimiento = series.some((s) => s.establecimiento);
-	const $tabla = $(`<table class="table table-bordered"><thead><tr><th>Ambiente</th>
-		${con_establecimiento ? "<th>Establecimiento</th>" : ""}<th>Último número usado en el año</th></tr></thead><tbody></tbody></table>`);
+	const $tabla = $(`<table class="table table-bordered"><thead><tr>${con_establecimiento ? "<th>Establecimiento</th>" : ""}<th>Último número usado en el año</th></tr></thead><tbody></tbody></table>`);
 	series.forEach((s) => {
-		const $fila = $(`<tr><td>${e(s.ambiente)}</td>${con_establecimiento ? `<td>${e(s.codigo_mh)}</td>` : ""}
-			<td>${s.ultimo}${s.detenida ? ` · <a href="${frappe.utils.get_form_link("Correlativo DTE", s.nombre)}">Numeración detenida</a>` : ""} </td></tr>`)
+		const pregunta = `¿Ya usó números de control en ${s.ejercicio} en otro sistema?`;
+		const $fila = $(`<tr>${con_establecimiento ? `<td>${e(s.codigo_mh)}</td>` : ""}
+			<td>${s.falta_respuesta ? pregunta : s.ultimo}${s.detenida ? ` · <a href="${frappe.utils.get_form_link("Correlativo DTE", s.nombre)}">Numeración detenida</a>` : ""} </td></tr>`)
 			.appendTo($tabla.find("tbody"));
 		const de = [s.ambiente, s.codigo_mh].filter(Boolean).join(", ");
 		const boton = (texto, para, accion) =>
 			$(`<button type="button" class="btn btn-default btn-xs mr-1" aria-label="${e(`${para} de ${de}`)}">${texto}</button>`)
 				.on("click", accion)
 				.appendTo($fila.find("td").last());
+		if (s.falta_respuesta) {
+			if (!s.se_corrige) return;
+			boton("Sí", pregunta, () => dte_punto_de_partida(frm, s, de));
+			boton("No", pregunta, () => dte_fijar_punto_de_partida(frm, s, 0));
+			return;
+		}
 		if (s.se_corrige) boton("Cambiar", "Cambiar el último número usado", () => dte_punto_de_partida(frm, s, de));
 		if (s.se_detiene) boton("Detener numeración", "Detener numeración", () => dte_detener_serie(frm, s, de));
 	});
@@ -204,21 +208,20 @@ function dte_detener_serie(frm, { establecimiento, ambiente }, de) {
 	});
 }
 
+async function dte_fijar_punto_de_partida(frm, { establecimiento, ambiente }, ultimo) {
+	await frappe.xcall(`${NUMERACION}.fijar_punto_de_partida`, { empresa: frm.doc.empresa, establecimiento, ambiente, ultimo });
+	dte_series(frm);
+}
+
 function dte_punto_de_partida(frm, serie, de) {
-	if (frm.is_dirty()) {
-		frappe.show_alert({ message: "Guarda primero los otros cambios.", indicator: "orange" });
-		return;
-	}
 	const d = new frappe.ui.Dialog({
 		title: `Último número usado · ${de}`,
-		fields: [{ fieldname: "ultimo", fieldtype: "Int", default: serie.ultimo,
+		fields: [{ fieldname: "ultimo", fieldtype: "Int", default: serie.ultimo || null, reqd: 1,
 			label: "Número de control más alto que emitió este año el sistema anterior, entre todos los tipos de DTE" }],
 		primary_action_label: "Guardar",
 		async primary_action({ ultimo }) {
-			await frappe.xcall(`${NUMERACION}.fijar_punto_de_partida`, { empresa: frm.doc.empresa,
-				establecimiento: serie.establecimiento, ambiente: serie.ambiente, ultimo: ultimo || 0 });
+			await dte_fijar_punto_de_partida(frm, serie, ultimo);
 			d.hide();
-			frm.reload_doc();
 		},
 	});
 	d.show();
@@ -350,6 +353,8 @@ function dte_parte_c(frm) {
 			frappe.show_alert({ message: texto, indicator: "blue" }, 8)), "Archivo y bitácora");
 	const probar = (titulo, metodo, datos) => frappe.xcall(metodo, { empresa: frm.doc.name, ...datos })
 		.then((r) => frappe.msgprint({ title: titulo, message: frappe.utils.escape_html(r.texto), indicator: r.ok ? "green" : "red" }));
+	// Un sitio sin autorizar no envía correos ni usa la nube.
+	if (frm.doc.sitio_autorizado !== frm.doc.__onload?.sitio_actual) return;
 	if (tecnico && frm.doc.copia_correo) {
 		frm.add_custom_button("Probar correo", () =>
 			probar("Probar correo", "erpnext_dte_sv.respaldo_correo.probar", { correo: frm.doc.correo_respaldo }), "Archivo y bitácora");
@@ -385,7 +390,7 @@ function dte_parte_d(frm) {
 			` · ${e(c.estado)}: ${e(c.situacion || "")}`));
 		if (avisos.length) frm.dashboard.set_headline_alert(avisos.join("<br>"), "orange");
 		const activa = r.abiertas.find((c) => c.estado === "Activa");
-		if (!activa) {
+		if (!activa && frm.doc.ambiente && !frm.doc.__onload?.mezclado) {
 			frm.add_custom_button("Iniciar contingencia", () => {
 				const d = new frappe.ui.Dialog({
 					title: "Iniciar contingencia",
@@ -407,7 +412,7 @@ function dte_parte_d(frm) {
 				});
 				d.show();
 			}, "Contingencia");
-		} else if (activa.como === "Manual") {
+		} else if (activa?.como === "Manual") {
 			erpnext_dte_sv.boton_terminar_contingencia(frm, activa.name, "Contingencia");
 		}
 	});

@@ -156,11 +156,6 @@ def test_series_al_actualizar():
 	assert co.series_al_actualizar({}, 1, produccion) == (produccion, None)
 
 
-def test_texto_primer_numero():
-	assert co.texto_primer_numero("", 180) == "Primer número de control en Producción: 181"
-	assert co.texto_primer_numero("M001", 0) == "Primer número de control en Producción, M001: 1"
-
-
 def test_establecimiento_de_otra_empresa():
 	assert co.error_establecimiento_ajeno("SC-M001", "SC", "SC") is None
 	assert (
