@@ -21,6 +21,7 @@ from erpnext_dte_sv.reglas.configuracion import (
 	VENTA,
 	plural,
 )
+from erpnext_dte_sv.reglas.correlativo import NUM_04
 
 CONTADO = "1"
 A_CREDITO = "2"
@@ -209,9 +210,11 @@ def error_inactivo(que, codigo, activo):
 	return f"{que} {codigo} está inactivo. Elige otro."
 
 
-def error_al_cancelar(estado_del_dte, documento="factura"):
+def error_al_cancelar(estado_del_dte, documento="factura", motivo_espera=None):
 	"""Por qué no se cancela una factura o una liquidación según el estado de su DTE; None si se puede cancelar. Solo se cancela una
 	factura cuyo DTE el MH no tiene: en camino se espera, y con sello o entregado en contingencia se invalida."""
+	if (estado_del_dte, motivo_espera) == (estados.PENDIENTE, NUM_04):
+		return f"{NUM_04}: El MH ya tiene sellado el DTE de esta {documento}, pero falta su JSON original. No se cancela hasta tenerlo."
 	return {
 		estados.TRANSMITIENDO: f"DTE-ORIGEN-01: El DTE de esta {documento} se envió al MH y todavía no hay respuesta. Espera la "
 		"respuesta o pide a un administrador DTE que lo consulte en el MH.",

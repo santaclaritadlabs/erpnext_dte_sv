@@ -302,6 +302,7 @@ flowchart LR
 <thead><tr><th>Código</th><th>Texto</th><th>A quién</th></tr></thead>
 <tbody>
 <tr><td class="c">DTE-NUM-01</td><td>«La numeración &lt;serie&gt; está detenida: puede que ERPNext no tenga los últimos DTE que emitió, como pasa al restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el correlativo y pulsa «Reanudar numeración».»</td><td>System Manager y administradores DTE, una vez.</td></tr>
+<tr><td class="c">DTE-NUM-04</td><td>«El MH ya tiene sellado el DTE &lt;código&gt; de &lt;factura&gt;, pero con un archivo distinto del que guarda ERPNext, como pasa al restaurar un respaldo. No se envía otra vez ni se guarda ese sello. Busca el JSON original en el correo que recibió el cliente o en el correo de respaldo de la empresa. No factures esa venta otra vez.» Ver <a href="reintentos-y-contingencia.html#sello-de-otro-archivo">el sello de otro archivo</a>.</td><td>System Manager, administradores DTE y quien validó la factura.</td></tr>
 </tbody>
 </table>
 <p><strong>Límites.</strong></p>

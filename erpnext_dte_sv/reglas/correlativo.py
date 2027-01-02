@@ -128,6 +128,19 @@ def msg_detenida(serie):
 	)
 
 
+NUM_04 = "DTE-NUM-04"
+MH_LO_TIENE_Y_ESTA_DETENIDA = "El MH ya lo selló. El sello se revisa al reanudar la numeración."
+SITUACION_SIN_ORIGINAL = f"{NUM_04}: El MH ya lo selló con otro archivo. Falta el JSON original."
+
+
+def msg_sin_original(codigo, documento):
+	return (
+		f"DTE-NUM-04: El MH ya tiene sellado el DTE {codigo} de {documento}, pero con un archivo distinto del que guarda "
+		"ERPNext, como pasa al restaurar un respaldo. No se envía otra vez ni se guarda ese sello. Busca el JSON original en el "
+		"correo que recibió el cliente o en el correo de respaldo de la empresa. No factures esa venta otra vez."
+	)
+
+
 def toca_detener(numero, reanudada_desde):
 	"""El MH rechazó ese número por repetido. Los asignados antes de reanudar ya se sabía que podían repetirse."""
 	return numero > reanudada_desde
