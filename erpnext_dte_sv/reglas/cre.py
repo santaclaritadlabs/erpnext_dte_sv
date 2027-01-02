@@ -261,7 +261,7 @@ def error_sin_numero(numero_, campo):
 
 
 def no_trae_numero(numero_):
-	return (numero_ or "").strip().upper() == SIN_NUMERO
+	return numero(numero_).upper() == SIN_NUMERO
 
 
 def error_documento(d):

@@ -203,8 +203,9 @@ def del_recibido(nombre, emisor):
 def de_la_constancia(c):
 	"""Una constancia de renta que el proveedor tiene y cuyo registro se deshizo. c: name, nombre_del_proveedor, documento_tipo y documento."""
 	titulo = f"Constancia {c['name']}: su registro se deshizo y falta hacerlo otra vez con ese número"
-	abrir = _abrir(c["documento_tipo"])
-	return Asunto(None, titulo, c["nombre_del_proveedor"], c["documento_tipo"], c["documento"], abrir)
+	return Asunto(
+		None, titulo, c["nombre_del_proveedor"], c["documento_tipo"], c["documento"], "Abrir documento"
+	)
 
 
 def de_la_invalidacion_recuperada(nombre, titulo):

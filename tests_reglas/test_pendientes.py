@@ -286,7 +286,7 @@ def test_una_constancia_cuya_compra_se_deshizo():
 		"Ana",
 		"Purchase Invoice",
 		"C-1",
-		"Abrir factura",
+		"Abrir documento",
 	)
 
 
