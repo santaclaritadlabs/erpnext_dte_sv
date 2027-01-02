@@ -12,7 +12,25 @@
 <main>
 <p class="overline">Configuración de ERPNext</p>
 <h1>Uso diario</h1>
-<p class="nota"><strong>En desarrollo.</strong> La emisión de la Factura (01), la caja, el rechazo y su corrección, la cancelación, la consulta y el reenvío ya están construidos (<a href="../specs/factura-punta-a-punta.html">ESP-007</a>). La invalidación y la contingencia todavía son diseño previsto. El conector aún no se usa en Producción.</p>
+<p class="nota"><strong>Estado.</strong> Todo lo que describe esta página está construido. El conector todavía no está listo para Producción: se usa en el ambiente de pruebas del MH.</p>
+
+<h2 id="documentos">Qué DTE sale de cada operación</h2>
+<p>La persona registra la operación en ERPNext y el conector arma el DTE. Cada tipo tiene que estar habilitado en el Emisor DTE. Las secciones siguientes explican la factura; las reglas de cada tipo están en su especificación.</p>
+<table>
+<thead><tr><th>Operación en ERPNext</th><th>Documento que se transmite</th><th>Reglas</th></tr></thead>
+<tbody>
+<tr><td>Factura de venta o venta de caja, según el cliente</td><td>Factura (01) o Comprobante de Crédito Fiscal (03)</td><td><a href="../specs/factura-punta-a-punta.html">ESP-007</a> y <a href="../specs/credito-fiscal-notas-y-retorno.html">ESP-010</a></td></tr>
+<tr><td>Factura de venta a un cliente del exterior</td><td>Factura de Exportación (11)</td><td><a href="../specs/factura-exportacion.html">ESP-011</a></td></tr>
+<tr><td>Devolución o descuento posterior sobre un crédito fiscal</td><td>Nota de Crédito (05)</td><td><a href="../specs/credito-fiscal-notas-y-retorno.html">ESP-010</a></td></tr>
+<tr><td>Aumento del precio o cargo adicional sobre un crédito fiscal</td><td>Nota de Débito (06)</td><td><a href="../specs/credito-fiscal-notas-y-retorno.html">ESP-010</a></td></tr>
+<tr><td>Devolución sobre una factura</td><td>Evento de Retorno (18)</td><td><a href="../specs/credito-fiscal-notas-y-retorno.html">ESP-010</a></td></tr>
+<tr><td>Nota de entrega, traslado entre establecimientos o envío a consignación</td><td>Nota de Remisión (04)</td><td><a href="../specs/nota-de-remision.html">ESP-013</a></td></tr>
+<tr><td>Factura de compra a una persona que no está inscrita en el IVA</td><td>Factura de Sujeto Excluido (14)</td><td><a href="../specs/sujeto-excluido-y-retencion.html">ESP-012</a></td></tr>
+<tr><td>Factura de compra en la que la empresa retiene IVA</td><td>Comprobante de Retención (07)</td><td><a href="../specs/sujeto-excluido-y-retencion.html">ESP-012</a></td></tr>
+<tr><td>«Liquidación a mandante DTE», por las ventas del mes hechas por cuenta de un tercero</td><td>Comprobante de Liquidación (08)</td><td><a href="../specs/terceros-y-liquidaciones.html">ESP-014</a></td></tr>
+<tr><td>«Donación recibida DTE»</td><td>Comprobante de Donación (15)</td><td><a href="../specs/comprobante-donacion.html">ESP-015</a></td></tr>
+</tbody>
+</table>
 
 <h2>Emitir un DTE</h2>
 <ol>
@@ -55,10 +73,10 @@
 <h2>Consultar el estado</h2>
 <p>Mientras el conector espera la respuesta del MH, el DTE queda <span class="badge info">Transmitiendo</span>. Un administrador DTE puede pulsar «Consultar DTE en el MH» en la factura: si el MH lo tiene, guarda el sello o el rechazo.</p>
 
-<h2 id="invalidar">Invalidar un DTE (diseño previsto)</h2>
-<p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con un Evento de Invalidación, dentro de sus plazos (para la Factura, tres meses). El detalle está en la especificación de <a href="../specs/invalidacion.html">invalidación</a> (ESP-009).</p>
+<h2 id="invalidar">Invalidar un DTE</h2>
+<p>Un DTE con sello de recepción no se borra: se <strong>invalida</strong> ante el MH con un Evento de Invalidación, dentro de sus plazos (para la Factura, tres meses; para el crédito fiscal y las notas, hasta el décimo día hábil del mes siguiente). El detalle está en la especificación de <a href="../specs/invalidacion.html">invalidación</a> (ESP-009).</p>
 <ul>
-<li><strong>Cuándo.</strong> Por un error en la factura, porque la venta se deshizo por completo o porque se renegoció (precio, cantidad o producto). Una devolución sin renegociación no se invalida: se reporta con un Evento de Retorno, que llega en una parte posterior.</li>
+<li><strong>Cuándo.</strong> Por un error en la factura, porque la venta se deshizo por completo o porque se renegoció (precio, cantidad o producto). Una devolución sin renegociación no se invalida: se reporta con un <a href="instalacion.html#retorno">Evento de Retorno</a>.</li>
 <li><strong>Quién y dónde.</strong> El administrador DTE o el System Manager que además puede cancelar facturas en ERPNext, con el botón «Invalidar DTE» de la factura. El botón solo aparece si todo se cumple; si no, la sección «Facturación electrónica (MH)» dice qué falta, por ejemplo cancelar primero el cierre de caja.</li>
 <li><strong>Factura de reemplazo.</strong> Por error o por renegociación, el MH pide la factura correcta antes de invalidar la equivocada. El conector la crea en borrador, copiada de la original, para corregirla y validarla; o se elige una ya emitida. La invalidación sale sola cuando la nueva tiene sello.</li>
 <li><strong>Orden de venta y entrega.</strong> La factura de reemplazo guarda en cada línea la orden y la entrega de la original, en campos de solo lectura. Cuando la original se cancela, pasan a los campos «Sales Order» y «Delivery Note» de ERPNext, y la orden y la entrega muestran lo facturado por la nueva. Ejemplo: la orden es por 40 bolsas, salieron 38 y la factura cobró 40; la de reemplazo cobra 38, y al final la orden muestra 38 facturadas. Una línea a la que se le cambia el artículo queda sin orden ni entrega.</li>
