@@ -87,7 +87,7 @@ def usado_con_la_otra_numeracion(s):
 
 def falta_respuesta(s):
 	"""Si nadie dijo de qué número sigue la serie, y el conector no lo sabe porque nunca numeró en ella. La respuesta de un año sirve también
-	para los DTE con fecha del anterior."""
+	para los DTE con fecha del anterior: en un sitio nuevo toman el 1, y si otro sistema ya lo usó, el MH los rechaza."""
 	de_la_serie = {
 		"empresa": s.empresa,
 		"ambiente": s.ambiente,

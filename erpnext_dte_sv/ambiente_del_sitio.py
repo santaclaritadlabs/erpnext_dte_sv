@@ -33,7 +33,12 @@ def guardar(sitio):
 
 
 def error_al_elegir(sitio, ambiente):
-	en_espera = {"clase": DOCUMENTO, "estado": PENDIENTE, "numero_control": ["is", "not set"]}
+	en_espera = {
+		"clase": DOCUMENTO,
+		"estado": PENDIENTE,
+		"numero_control": ["is", "not set"],
+		"ambiente": reglas.el_otro(ambiente),
+	}
 	return reglas.error_al_elegir(sitio, ambiente, frappe.db.count(DT, en_espera))
 
 

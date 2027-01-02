@@ -6,6 +6,14 @@ from erpnext_dte_sv.reglas.configuracion import PRODUCCION, PRUEBAS
 
 AMBIENTE_01, AMBIENTE_02, AMBIENTE_03 = "DTE-AMBIENTE-01", "DTE-AMBIENTE-02", "DTE-AMBIENTE-03"
 AMBIENTE_04, AMBIENTE_05, AMBIENTE_06 = "DTE-AMBIENTE-04", "DTE-AMBIENTE-05", "DTE-AMBIENTE-06"
+DEL_SITIO = (
+	AMBIENTE_01,
+	AMBIENTE_02,
+	AMBIENTE_03,
+	AMBIENTE_04,
+	AMBIENTE_06,
+)  # dejan en espera a todos los DTE de la empresa
+MSG_SIN_AMBIENTE = f"{AMBIENTE_04}: El técnico debe elegir el ambiente del sitio en el Emisor DTE."
 MSG_DE_PRUEBAS = f"{AMBIENTE_02}: Este sitio se creó para pruebas y no puede pasar a Producción."
 MSG_MEZCLADO = f"{AMBIENTE_03}: Este sitio tiene DTE de Pruebas y de Producción, y ya no puede emitir. El técnico debe crear otro sitio."
 
@@ -43,6 +51,8 @@ def impedimento(sitio, ambiente):
 		return None, None
 	if sitio.de_pruebas:
 		return AMBIENTE_02, MSG_DE_PRUEBAS
+	if not sitio.ambiente:
+		return AMBIENTE_04, MSG_SIN_AMBIENTE
 	return AMBIENTE_01, (
 		f"{AMBIENTE_01}: Este sitio ya usó números de control en {sitio.ambiente} y no puede cambiar de ambiente. "
 		f"Para trabajar en {ambiente}, usa otro sitio."
@@ -50,12 +60,12 @@ def impedimento(sitio, ambiente):
 
 
 def error_al_elegir(sitio, ambiente, en_espera):
-	"""en_espera: cuántos DTE sin número esperan su envío en el ambiente de ahora."""
+	"""en_espera: cuántos DTE sin número esperan su envío en el otro ambiente."""
 	if error := impedimento(sitio, ambiente)[1]:
 		return error
-	if ambiente == sitio.ambiente or not en_espera:
+	if not en_espera:
 		return None
-	return f"{AMBIENTE_05}: Hay {en_espera} documentos en espera de envío en {sitio.ambiente}. Cancélalos antes de cambiar el ambiente."
+	return f"{AMBIENTE_05}: Hay {en_espera} documentos en espera de envío en {el_otro(ambiente)}. Cancélalos antes de cambiar el ambiente."
 
 
 def error_sin_elegir(empresa, ambiente):

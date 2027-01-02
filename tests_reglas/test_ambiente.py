@@ -60,9 +60,16 @@ def test_impedimento(sitio, ambiente, esperado):
 def test_error_al_elegir():
 	assert r.error_al_elegir(Sitio(PRODUCCION, usado=True), PRUEBAS, 0) == MSG_01
 	assert r.error_al_elegir(Sitio(PRUEBAS), PRODUCCION, 0) is None
-	assert r.error_al_elegir(Sitio(PRUEBAS), PRUEBAS, 3) is None
-	assert r.error_al_elegir(Sitio(PRUEBAS), PRODUCCION, 3) == (
-		"DTE-AMBIENTE-05: Hay 3 documentos en espera de envío en Pruebas. Cancélalos antes de cambiar el ambiente."
+	for sitio in (Sitio(PRUEBAS), Sitio()):
+		assert r.error_al_elegir(sitio, PRODUCCION, 3) == (
+			"DTE-AMBIENTE-05: Hay 3 documentos en espera de envío en Pruebas. Cancélalos antes de cambiar el ambiente."
+		)
+
+
+def test_numerar_sin_ambiente_elegido():
+	assert r.impedimento(Sitio(usado=True), PRUEBAS) == (
+		"DTE-AMBIENTE-04",
+		"DTE-AMBIENTE-04: El técnico debe elegir el ambiente del sitio en el Emisor DTE.",
 	)
 
 

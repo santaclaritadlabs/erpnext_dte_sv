@@ -6,6 +6,7 @@ from erpnext_dte_sv import (
 	ambiente_del_sitio,
 	conexion,
 	conservacion,
+	datos,
 	descarga,
 	emision,
 	entrega,
@@ -90,6 +91,15 @@ class TestElegirElAmbiente(PruebaDTE):
 		doc = frappe.get_doc(ambiente_del_sitio.SITIO)
 		doc.ambiente = PRODUCCION
 		self.assertError("se elige en el Emisor DTE", doc.save)
+		self.assertError("no se puede borrar", frappe.delete_doc, doc.doctype, doc.name)
+
+	def test_la_respuesta_es_un_numero_entero(self):
+		emisor(activo=0)
+		frappe.db.delete("Correlativo DTE")
+		for malo in (None, "", "abc", "12x", -5, 1.5):
+			self.assertError("debe estar entre 0 y", fijar_punto_de_partida, EMPRESA, "", PRUEBAS, malo)
+		fijar_punto_de_partida(EMPRESA, "", PRUEBAS, "180")
+		self.assertEqual(series(EMPRESA, CENTRALIZADO)[0]["ultimo"], 180)
 
 	def test_autorizar_una_copia_pide_el_ambiente_y_la_respuesta(self):
 		emisor(activo=0, ambiente=None)
@@ -131,19 +141,45 @@ class TestAmbienteFijo(PruebaFactura):
 		_cambiar(ambiente=PRODUCCION)
 		self.assertEqual(ambiente_del_sitio.del_sitio(), Sitio(PRODUCCION))
 
-	def test_sin_respuesta_el_dte_espera(self):
-		si = self.validada()
+	def test_sin_respuesta_el_dte_espera_y_se_avisa_una_vez(self):
+		si, otra = self.validada(), self.validada()
 		frappe.db.delete("Correlativo DTE")
+		frappe.db.delete("Notification Log")
 		frappe.db.commit()
 		with mh():
 			emision.emitir(si.dte)
 			estado = frappe.db.get_value("DTE", si.dte, ["estado", "motivo_espera", "numero_control"])
 			self.assertEqual(estado, ("Pendiente", "DTE-AMBIENTE-06", None))
 			self.assertFalse(ambiente_del_sitio.del_sitio().fijo)
+			emision.emitir(otra.dte)
+			aviso = {"subject": f"[DTE-AMBIENTE-06] {EMPRESA}", "document_name": EMPRESA}
+			avisados = frappe.get_all("Notification Log", aviso, pluck="for_user")
+			self.assertEqual(sorted(avisados), sorted(set(datos.administradores_y_tecnicos())))
+			self.assertTrue(avisados)
 			fijar_punto_de_partida(EMPRESA, "", PRUEBAS, 180)
 			frappe.db.commit()
 			emision.emitir(si.dte)
 		self.assertTrue(frappe.db.get_value("DTE", si.dte, "numero_control").endswith("181"))
+
+	def test_sin_ambiente_elegido_el_dte_espera_y_dice_por_que(self):
+		si = self.validada()
+		ambiente_del_sitio.guardar(Sitio())
+		frappe.db.commit()
+		with mh() as falso:
+			emision.emitir(si.dte)
+		self.assertEqual(falso.recibidos, [])
+		self.assertIn("debe elegir el ambiente", frappe.db.get_value("DTE", si.dte, "situacion"))
+		self.assertIsNone(ambiente_del_sitio.error_al_elegir(Sitio(), PRUEBAS))
+
+	def test_un_dte_alterado_a_produccion_no_llega_al_mh(self):
+		self.emitida()
+		si = self.validada()
+		frappe.db.set_value("DTE", si.dte, "ambiente", PRODUCCION)
+		frappe.db.commit()
+		with mh() as falso:
+			emision.emitir(si.dte)
+		self.assertEqual(falso.recibidos, [])
+		self.assertEqual(ambiente_del_sitio.del_sitio(), Sitio(PRUEBAS, usado=True))
 
 	def test_un_sitio_con_los_dos_ambientes_no_emite(self):
 		previa = self.emitida()

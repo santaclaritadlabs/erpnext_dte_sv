@@ -7,3 +7,6 @@ class AmbientedelsitioDTE(Document):
 
 	def validate(self):
 		frappe.throw("El ambiente del sitio se elige en el Emisor DTE.")
+
+	def on_trash(self):
+		frappe.throw("El ambiente del sitio no se puede borrar.")

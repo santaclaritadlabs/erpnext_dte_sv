@@ -88,7 +88,8 @@ def fijar_punto_de_partida(empresa, establecimiento, ambiente, ultimo):
 	nombre = reglas.nombre_de_la_serie(establecimiento or empresa, serie["ejercicio"], ambiente)
 	existe = frappe.db.exists(CORRELATIVO, nombre)
 	doc = frappe.get_doc(CORRELATIVO, nombre) if existe else frappe.get_doc({"doctype": CORRELATIVO, **serie})
-	doc.ultimo_numero = cint(ultimo)
+	escrito = str(ultimo).strip()
+	doc.ultimo_numero = int(escrito) if escrito.isdecimal() else -1  # el Correlativo DTE lo rechaza
 	doc.save()
 
 

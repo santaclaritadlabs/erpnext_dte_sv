@@ -48,7 +48,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import relacionados as rr
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.ambiente import AMBIENTE_06
+from erpnext_dte_sv.reglas.ambiente import DEL_SITIO
 from erpnext_dte_sv.reglas.archivo import SUFIJO_RECHAZADO
 from erpnext_dte_sv.reglas.configuracion import (
 	AMBIENTES,
@@ -155,7 +155,7 @@ def _situacion_de_espera(codigo):
 def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 	"""Queda Pendiente con el código de la causa en «Motivo de espera»; avisa una vez por causa."""
 	anterior = frappe.db.get_value(DT, nombre, "motivo_espera")
-	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, rr.SIN_SELLO, AMBIENTE_06, *ORIGINAL_RECHAZADO):
+	if codigo in (rd.JSON_01, factura.FUERA_DE_TOLERANCIA, rr.SIN_SELLO, *DEL_SITIO, *ORIGINAL_RECHAZADO):
 		situacion = f"En espera: {frappe.utils.strip_html(texto)}"[:500]
 	else:
 		situacion = _situacion_de_espera(codigo)
@@ -165,6 +165,9 @@ def _esperar(nombre, empresa, texto, codigo, avisar_a=None):
 		datos.avisar(avisar_a, asunto, texto, DT, nombre)
 		if codigo == factura.FUERA_DE_TOLERANCIA:
 			turnos.avisar_no_aceptada(nombre, codigo, rechazada=False)
+	elif codigo in DEL_SITIO and anterior != codigo:
+		# Un solo aviso por empresa: la causa es la misma para todos sus DTE.
+		datos.avisar(datos.administradores_y_tecnicos(), f"[{codigo}] {empresa}", texto, nombre=empresa)
 
 
 def emitir(nombre):
