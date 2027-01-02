@@ -418,6 +418,21 @@ bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
 </ol>
 <p>La copia de un sitio de Producción, o de uno que todavía no tiene ambiente, queda en Pruebas para siempre. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
 
+<h3 id="copia-sin-datos">Crear un sitio de pruebas con la configuración del real</h3>
+<p>El técnico puede ensayar en un sitio aparte que tenga la misma configuración, sin clientes, facturas, usuarios ni contraseñas. En el sitio real ejecuta:</p>
+<pre><code>bench --site SITIO dte-copiar-configuracion</code></pre>
+<p>El comando solo lee. Con <code>--con-productos</code> pasan también los productos y sus precios generales. Al terminar muestra los textos que pasaron, para revisar que no tengan datos personales, y lo que no pasó. Deja dos archivos en la carpeta privada de respaldos: uno con la configuración y otro con los logos. Un usuario con el rol System Manager los descarga desde <code>/backups/ARCHIVO</code>.</p>
+<ol>
+<li>Crear un sitio nuevo, con otro nombre y con las mismas versiones de ERPNext y del conector.</li>
+<li>Cargar los archivos y actualizar el sitio:
+<pre><code>bench --site NUEVO restore CONFIGURACION.sql.gz --with-public-files LOGOS.tar
+bench --site NUEVO migrate
+bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
+<li>Borrar los dos archivos, también del sitio real.</li>
+<li>En el Emisor DTE, cargar las contraseñas del MH del ambiente, indicar el último número de control usado en ese ambiente durante el año y pulsar «Autorizar este sitio».</li>
+</ol>
+<p>La copia de un sitio de Producción queda en Pruebas. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
+
 <h2 id="antes-de-actualizar">7. Antes de actualizar ERPNext</h2>
 <p>Versiones declaradas hoy: <strong>ERPNext y Frappe v16</strong>. Esta lista se actualiza con cada versión del conector. El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
 <ul>

@@ -15,6 +15,7 @@ from erpnext_dte_sv.registro import DT, PENDIENTE, RECHAZADO, TRANSMITIENDO
 from erpnext_dte_sv.reglas import descarga
 from erpnext_dte_sv.reglas import estado_del_conector as reglas
 from erpnext_dte_sv.reglas import pendientes as rp
+from erpnext_dte_sv.reglas.carga import HOJAS, IMPORTACION
 
 EMISOR = "Emisor DTE"
 BITACORA = "Bitacora DTE"
@@ -166,7 +167,11 @@ def por_atender(empresa=None):
 	"""Todos los asuntos, para la pantalla «Por atender»."""
 	encabezado, asuntos = _de_la_empresa(empresa)
 	ahora = ahora_sv()
-	return {**encabezado, "asuntos": [_en_pantalla(a, ahora) for a in asuntos]}
+	return {
+		**encabezado,
+		"asuntos": [_en_pantalla(a, ahora) for a in asuntos],
+		"cargas": list(HOJAS) if frappe.has_permission(IMPORTACION, "create") else [],
+	}
 
 
 @frappe.whitelist()

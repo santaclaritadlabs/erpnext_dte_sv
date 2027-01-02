@@ -3,19 +3,23 @@
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+from frappe.permissions import add_permission
 
 from erpnext_dte_sv import __version__, bitacora, datos, renta_configuracion
 from erpnext_dte_sv.campos import (
 	campos_de_erpnext,
+	campos_de_la_carga,
 	campos_de_la_compra,
 	campos_de_la_renta,
 	campos_del_agente,
 	campos_del_reemplazo,
 )
 from erpnext_dte_sv.campos_del_documento import campos_de_documento
+from erpnext_dte_sv.carga import VEN_LAS_CARGAS
 from erpnext_dte_sv.catalogos import sincronizar
 from erpnext_dte_sv.reglas.agentes import GUIA
 from erpnext_dte_sv.reglas.agentes import ROL as ROL_DE_AGENTE
+from erpnext_dte_sv.reglas.carga import IMPORTACION
 from erpnext_dte_sv.reglas.configuracion import DOCTYPES_DE_ERPNEXT
 from erpnext_dte_sv.reglas.formatos import PERSONA_JURIDICA, PERSONA_NATURAL
 
@@ -46,9 +50,18 @@ def after_migrate():
 	tipos_de_persona()
 	create_custom_fields(campos_del_reemplazo())
 	create_custom_fields(campos_del_agente())
+	create_custom_fields(campos_de_la_carga())
+	permiso_de_ver_las_cargas()
 	renta_configuracion.cargar_convenios()
 	renta_configuracion.preparar()
 	anotar_version()
+
+
+def permiso_de_ver_las_cargas():
+	"""Data Import es del técnico. A estos roles se les agrega solo leerlo, y carga.puede_ver les deja ver nada más las cargas."""
+	for rol in VEN_LAS_CARGAS:
+		if not frappe.db.exists("Custom DocPerm", {"parent": IMPORTACION, "role": rol}):
+			add_permission(IMPORTACION, rol)
 
 
 def _instrucciones():
@@ -104,6 +117,7 @@ def _campos_de_la_app():
 		campos_de_la_renta(),
 		campos_del_reemplazo(),
 		campos_del_agente(),
+		campos_de_la_carga(),
 		*map(campos_de_documento, DOCTYPES_DE_ERPNEXT),
 	)
 	return [f"{dt}-{c['fieldname']}" for grupo in grupos for dt, campos in grupo.items() for c in campos]

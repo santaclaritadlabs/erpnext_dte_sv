@@ -417,7 +417,7 @@ def _revisar_compra(compra, empresa=None):
 	return inv
 
 
-def _factura(doc):
+def factura_para_comparar(doc):
 	"""La compra o la venta, como la comparan las reglas."""
 	if doc.doctype == VENTA:
 		quien, persona, totales = (
@@ -443,9 +443,9 @@ def _a_la_compra(respuesta, compra):
 	d = frappe.get_doc(DT, respuesta["documento"])
 	if COMPRA not in reglas.se_enlaza_a(d.clase, d.tipo_dte):
 		return respuesta | {"texto": reglas.msg_no_es_de_compra(d.tipo)}
-	if otra := _otra_compra_del_dte(d, compra):
+	if otra := otra_compra_del_dte(d, compra):
 		return respuesta | {"situacion": PREGUNTAR, "texto": reglas.msg_repetido("DTE", otra)}
-	factura = _factura(frappe.get_doc(COMPRA, compra))
+	factura = factura_para_comparar(frappe.get_doc(COMPRA, compra))
 	if not reglas.coinciden(d.as_dict(), factura):
 		texto = reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=True)
 		return respuesta | {"situacion": PREGUNTAR, "texto": texto}
@@ -453,7 +453,7 @@ def _a_la_compra(respuesta, compra):
 	return respuesta if respuesta["situacion"] == GUARDADO else respuesta_de(GUARDADO, None, d.name)
 
 
-def _otra_compra_del_dte(d, compra):
+def otra_compra_del_dte(d, compra):
 	"""La otra compra sin cancelar que ya tiene ese DTE, o None. Si compra ya lo tiene, no hay nada que preguntar."""
 	suyas = [e.documento for e in d.enlaces if e.documento_tipo == COMPRA]
 	if not suyas or compra in suyas:
@@ -682,10 +682,10 @@ def _enlazar_por_codigo(inv, codigo):
 		return
 	if any(e.documento == inv.name for e in d.enlaces):
 		return
-	if inv.doctype == COMPRA and (otra := _otra_compra_del_dte(d, inv.name)):
+	if inv.doctype == COMPRA and (otra := otra_compra_del_dte(d, inv.name)):
 		datos.aviso(escape_html(reglas.msg_repetido("DTE", otra, pregunta=False)))
 	_enlazar(d, inv)
-	factura = _factura(inv)
+	factura = factura_para_comparar(inv)
 	if not reglas.coinciden(d.as_dict(), factura):
 		datos.aviso(escape_html(reglas.msg_no_coinciden(d.as_dict(), factura, pregunta=False)))
 

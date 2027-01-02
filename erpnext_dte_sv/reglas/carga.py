@@ -1,0 +1,103 @@
+"""Carga masiva de lo que se perdió (ESP-026): qué trae cada Excel, cuándo un documento puede entrar y cuándo se puede validar la carga.
+Reglas puras."""
+
+import datetime
+
+from erpnext_dte_sv.reglas import estados
+
+CAMPO = "dte_carga"  # «Carga de recuperación»: en Data Import es la marca; en un documento, el nombre de su Data Import
+REVISION = "dte_revision"
+IMPORTACION = "Data Import"
+VENTA, COMPRA, PAGO = "Sales Invoice", "Purchase Invoice", "Payment Entry"
+CLIENTE, PROVEEDOR = "Customer", "Supplier"
+CLIENTES, PROVEEDORES, COMPRAS, VENTAS = "Clientes", "Proveedores", "Compras", "Ventas"
+NOTAS, NOTAS_DE_VENTA, PAGOS = "Notas de proveedores", "Notas y devoluciones de clientes", "Pagos"
+# El nombre de la hoja de cada Excel, en el orden en que se cargan, y lo que crea.
+HOJAS = {
+	CLIENTES: CLIENTE,
+	PROVEEDORES: PROVEEDOR,
+	COMPRAS: COMPRA,
+	VENTAS: VENTA,
+	NOTAS_DE_VENTA: VENTA,
+	NOTAS: COMPRA,
+	PAGOS: PAGO,
+}
+# Los que entran como borrador y llevan el nombre de su carga.
+DOCUMENTOS = (VENTA, COMPRA, PAGO)
+
+# Lo que la persona tiene que corregir o mirar va arriba de la lista.
+PRIMERO = (estados.ROJO, estados.NARANJA, estados.GRIS, estados.VERDE)
+SIN_COMPARAR = "Lista, sin DTE para comparar"
+MARCA = "DTE-CARGA-01: Solo «Subir Excel», en «Por atender», marca un documento como parte de una carga."
+NO_SE_BORRA = (
+	"DTE-CARGA-03: Esta carga no se puede borrar, porque dice qué documentos se recuperaron con ella."
+)
+EMITE = "DTE-CARGA-06: Este documento no tiene su DTE recuperado, y validarlo enviaría otro al MH."
+CON_RENTA = (
+	"DTE-CARGA-07: Esta compra tiene renta retenida, y validarla en la carga le enviaría otra constancia al proveedor. Regístrala con el "
+	"número de la primera."
+)
+SIN_REVISION = (
+	"DTE-CARGA-08: La carga tiene errores o cambió después de la última revisión. Pulsa «Revisar» otra vez."
+)
+CHOQUE = (
+	"DTE-CARGA-12: Otra persona guardaba lo mismo en ese momento, por ejemplo una venta nueva. Pulsa «Revisar» otra vez, mejor fuera del "
+	"horario de venta."
+)
+EN_CURSO = "DTE-CARGA-09: Esta carga ya se está revisando o validando."
+
+
+def msg_valida_la_carga(documento_, carga):
+	return f"DTE-CARGA-02: {documento_} entró con la carga {carga} y se valida ahí, con «Validar carga»."
+
+
+def msg_no_es_de_la_carga(archivo):
+	return (
+		f"DTE-CARGA-04: {archivo} no es un Excel de «Por atender». Descárgalo ahí y complétalo sin cambiar el nombre de su hoja ni sus "
+		"columnas."
+	)
+
+
+def msg_nada_que_cargar(hoja):
+	return f"No hay nada que cargar en «{hoja}»."
+
+
+def msg_repetida(que, otra):
+	"""que: «La factura 15 de …» o «Un pago igual»."""
+	return f"DTE-CARGA-05: {que} ya está en {otra}."
+
+
+def msg_sin_referencia(otro):
+	return f"Sin referencia, y {otro} es igual: del mismo día y por el mismo monto. Comprueba que sean dos pagos."
+
+
+# --- Revisar y validar ---
+
+
+def orden(d):
+	"""El orden en que se prueban y se validan los documentos de una carga. d: posting_date, posting_time (None en un pago) y creation."""
+	return (d["posting_date"], d.get("posting_time") or datetime.timedelta(), d["creation"])
+
+
+def resultado(docstatus, revisado, modificado):
+	"""(texto, color) de un documento de la carga. revisado: lo que dijo la última revisión, {modificado, error, avisos, comparado}, o None;
+	modificado: cuándo cambió el borrador por última vez."""
+	if docstatus:
+		return ("Validado", estados.VERDE) if docstatus == 1 else ("Cancelado", estados.GRIS)
+	if not revisado or revisado["modificado"] != modificado:
+		return "Por revisar", estados.GRIS
+	if revisado["error"]:
+		return revisado["error"], estados.ROJO
+	if revisado["avisos"]:
+		return " ".join(revisado["avisos"]), estados.NARANJA
+	return ("Lista" if revisado["comparado"] else SIN_COMPARAR), estados.VERDE
+
+
+def se_puede_validar(revision, borradores):
+	"""Si la última revisión probó justo los borradores que hay, como están, y sin errores. revision: {nombre: {modificado, error, avisos, comparado}};
+	borradores: {nombre: modificado}."""
+	return (
+		bool(borradores)
+		and borradores == {nombre: r["modificado"] for nombre, r in revision.items() if nombre in borradores}
+		and not any(revision[nombre]["error"] for nombre in borradores)
+	)
