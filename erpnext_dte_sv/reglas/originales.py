@@ -110,6 +110,27 @@ def respuesta(salida, cuerpo):
 	return SIN_RESPUESTA
 
 
+def lo_envia_erpnext(*, respuesta, estado, con_factura):
+	"""Si el DTE que se recupera sigue su camino en ERPNext: el MH no lo tiene y su factura sí está, o no contesta y ya se había enviado o está
+	en contingencia."""
+	if respuesta == NO_VALE:
+		return con_factura and estado in (estados.PENDIENTE, estados.TRANSMITIENDO, estados.CONTINGENCIA)
+	return (
+		respuesta == SIN_RESPUESTA and con_factura and estado in (estados.TRANSMITIENDO, estados.CONTINGENCIA)
+	)
+
+
+def sello_del_enviado(*, estado, consultar_antes_evento, restaurado):
+	"""Si el sello de un DTE por comprobar es del archivo que tiene ERPNext: lo envió, no le llegó la respuesta y no se restauró un respaldo
+	desde entonces."""
+	enviado = estado == estados.TRANSMITIENDO or (estado == estados.CONTINGENCIA and consultar_antes_evento)
+	return bool(enviado and not restaurado)
+
+
+def msg_lo_envia_erpnext(numero):
+	return f"{NUM_06}: ERPNext ya tiene el DTE {numero} con su factura y lo envía al MH. No hay que facturar esa venta de nuevo."
+
+
 def de_otro_mes(fecha, hoy):
 	"""Si la venta es de un mes que ya pudo declararse."""
 	return (fecha.year, fecha.month) < (hoy.year, hoy.month)
