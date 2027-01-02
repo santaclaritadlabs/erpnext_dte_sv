@@ -1,5 +1,6 @@
 import gzip
 import tarfile
+from unittest.mock import patch
 
 import frappe
 from frappe.utils.file_manager import save_file
@@ -73,7 +74,41 @@ class TestCopiaConfiguracion(PruebaDTE):
 		for doctype in ("Customer", "Supplier", "Server Script", "ToDo"):
 			self.assertGreaterEqual(fuera[doctype], 1, doctype)
 		self.assertGreaterEqual(fuera["Google Settings (ajustes)"], 1)
-		self.assertGreaterEqual(fuera["Item Price (de un cliente, un proveedor o un usuario)"], 1)
+		self.assertGreaterEqual(
+			fuera["Item Price (de un cliente, proveedor o usuario, o programa del sitio)"], 1
+		)
+
+	def test_no_pasa_lo_que_agregaron_la_empresa_u_otra_aplicacion(self):
+		# Crear un Custom Field cambia la tabla y confirma: aquí se simulan en la metadata, sin columna propia.
+		emisor()
+		frappe.db.set_value("Company", EMPRESA, {"registration_details": DATO, "dte_nrc": "1234567"})
+		self.crear(
+			"Flow Tool",
+			title="ZQ",
+			slug="zqtool",
+			type="Script",
+			description=DATO,
+			code=f"def main():\n\treturn '{DATO}'",
+		)
+		meta = frappe.get_meta("Company")
+		propio = meta.get_field("registration_details")
+		tabla = frappe._dict(
+			fieldname="zq_hijos", fieldtype="Table", options="Employee Education", is_custom_field=1
+		)
+		with (
+			patch.object(propio, "is_custom_field", 1, create=True),
+			patch.object(meta, "get_table_fields", return_value=[tabla]),
+		):
+			base, _archivos, textos, fuera = self.copiar()
+			hijas = copia_configuracion.Copia(con_productos=False).hijas()
+
+		self.assertNotIn(DATO.lower(), (base + " ".join(textos)).lower())
+		self.assertIn("1234567", base)
+		self.assertNotIn("Employee Education", hijas)
+		self.assertEqual(fuera["Company: campo Registration Details"], 1)
+		self.assertGreaterEqual(
+			fuera["Flow Tool (de un cliente, proveedor o usuario, o programa del sitio)"], 1
+		)
 
 	def test_senala_los_textos_dudosos(self):
 		logo = save_file("zqlogo.png", b"\x89PNG\r\n\x1a\nZQLOGO", None, None, is_private=0)

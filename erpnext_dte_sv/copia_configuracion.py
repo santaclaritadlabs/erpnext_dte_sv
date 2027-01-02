@@ -11,6 +11,7 @@ from pathlib import Path
 
 import frappe
 from frappe.database import get_command
+from frappe.model import child_table_fields
 
 from erpnext_dte_sv.reglas import copia_configuracion as reglas
 from erpnext_dte_sv.reglas.configuracion import codigo_ambiente
@@ -107,7 +108,7 @@ class Copia:
 		for doctype in self.pasan:
 			campos = reglas.CAMPOS.get(doctype) or reglas.UNICOS.get(doctype)
 			for f in frappe.get_meta(doctype).get_table_fields():
-				if campos is None or f.fieldname in campos:
+				if (campos is None or f.fieldname in campos) and not self.agregado(f):
 					salida.setdefault(f.options, []).append((doctype, f.fieldname))
 		return salida
 
@@ -117,7 +118,9 @@ class Copia:
 		filas = frappe.db.sql(f"select * from `tab{doctype}` where {filtro}", valores, as_dict=True)
 		salen = [r for r in filas if self.limpiar(doctype, r)]
 		if len(salen) < len(filas):
-			self.fuera[f"{doctype} (de un cliente, un proveedor o un usuario)"] = len(filas) - len(salen)
+			self.fuera[f"{doctype} (de un cliente, proveedor o usuario, o programa del sitio)"] = len(
+				filas
+			) - len(salen)
 		self.escribir(f"tab{doctype}", salen)
 
 	def limpiar(self, doctype, fila):
@@ -125,6 +128,7 @@ class Copia:
 		meta = frappe.get_meta(doctype)
 		if reglas.no_pasa(doctype, fila):
 			return False
+		self.quitar_agregados(doctype, meta, fila)
 		# La definición de un DocType no enlaza datos.
 		for f in [] if doctype in ("DocType", "DocField") else meta.fields:
 			valor = fila.get(f.fieldname)
@@ -138,6 +142,20 @@ class Copia:
 		self.recortar(doctype, meta, fila)
 		self.anotar_textos(doctype, meta, fila)
 		return True
+
+	def agregado(self, campo):
+		"""Si el campo lo agregó la empresa u otra aplicación y su valor no pasa."""
+		return campo.get("is_custom_field") and not reglas.agregado_que_pasa(campo.fieldname, campo.fieldtype)
+
+	def quitar_agregados(self, doctype, meta, fila):
+		"""También vacía las columnas que Frappe deja en la tabla cuando se borra un campo."""
+		for c, valor in fila.items():
+			if not valor or c in SISTEMA or c in DE_USUARIOS or c in child_table_fields:
+				continue
+			campo = meta.get_field(c)
+			if self.agregado(campo) if campo else doctype not in ("DocType", "DocField"):
+				fila[c] = None
+				self.fuera[f"{doctype}: campo {(campo and campo.label) or c}"] += 1
 
 	def ajeno(self, campo, fila):
 		"""Si el campo es una contraseña o enlaza un documento que no pasa."""
