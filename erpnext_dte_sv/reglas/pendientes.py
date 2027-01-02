@@ -8,7 +8,7 @@ from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazo
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.archivo import FALLOS_PARA_AVISAR
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
-from erpnext_dte_sv.reglas.correlativo import NUM_01
+from erpnext_dte_sv.reglas.correlativo import NUM_01, NUM_05
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 
@@ -99,7 +99,7 @@ def del_dte(d, ahora):
 def _detenido(motivo):
 	"""Un motivo con código DTE- lo resuelve una persona; los demás son esperas que terminan solas, como la de un MH que no
 	responde."""
-	return bool(motivo) and motivo.startswith("DTE-") and motivo not in (autenticacion.MH_02, NUM_01)
+	return bool(motivo) and motivo.startswith("DTE-") and motivo not in (autenticacion.MH_02, NUM_01, NUM_05)
 
 
 def _sin_codigo(situacion):

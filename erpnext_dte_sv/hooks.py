@@ -78,6 +78,7 @@ doctype_js = {
 	),
 	"Constancia de retencion de renta": "public/js/constancia_renta.js",
 	"Warehouse": "public/js/almacen.js",
+	"Correlativo DTE": "public/js/subir_dte.js",
 }
 doctype_list_js = {"Customer": "public/js/persona_lista.js", "Supplier": "public/js/persona_lista.js"}
 
@@ -254,6 +255,7 @@ scheduler_events = {
 	"cron": {
 		f"*/{REVISION_CADA} * * * *": [
 			"erpnext_dte_sv.emision.revisar_pendientes",
+			"erpnext_dte_sv.originales.revisar_por_comprobar",
 			"erpnext_dte_sv.entrega.revisar_constancias",
 			"erpnext_dte_sv.entrega.reintentar_representaciones",
 			"erpnext_dte_sv.contingencia.revisar",

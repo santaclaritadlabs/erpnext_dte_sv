@@ -19,6 +19,7 @@
   "documento_original",
   "espera_a",
   "facturas_anteriores",
+  "recuperado",
   "receptor",
   "mandante",
   "total_pagar",
@@ -225,6 +226,14 @@
    "fieldname": "facturas_anteriores",
    "fieldtype": "Small Text",
    "label": "Facturas anteriores",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "recuperado",
+   "fieldname": "recuperado",
+   "fieldtype": "Check",
+   "label": "Recuperado de su archivo original",
    "read_only": 1
   },
   {
@@ -818,7 +827,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-01 10:00:00.000000",
+ "modified": "2027-01-01 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "DTE",

@@ -64,6 +64,10 @@ class SimuladorMH:
 		self.sellados.setdefault(codigo, self._sello())
 		self.horas.setdefault(codigo, self._hora())
 
+	def sellar(self, codigo):
+		"""El MH lo recibió por otro lado."""
+		self._sellar(codigo)
+
 	def _procesado(self, codigo):
 		return {
 			"version": 2,

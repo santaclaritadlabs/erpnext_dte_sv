@@ -1,4 +1,5 @@
 {% include "erpnext_dte_sv/public/js/vista_reporte.js" %}
+{% include "erpnext_dte_sv/public/js/subir_dte.js" %}
 
 // «DTE y eventos»: el registro DTE en la vista «Reporte» de Frappe, con sus columnas iniciales y sus enlaces.
 (() => {
@@ -30,6 +31,8 @@
 			...(en_uso ? [["empresa", "=", en_uso.empresa], ["ambiente", "=", en_uso.ambiente]] : []),
 		],
 		get_indicator: (doc) => [doc.estado, erpnext_dte_sv.color_del_estado("DTE", doc.estado), `estado,=,${doc.estado}`],
+		// El servidor manda dte_emisores solo a quien administra los DTE.
+		refresh: (lista) => frappe.boot.dte_emisores && lista.page.set_primary_action(__("Subir DTE"), () => erpnext_dte_sv.subir_dte(() => lista.refresh())),
 		onload: (lista) => lista.view_name === "Report" && !lista.report_name && erpnext_dte_sv.vista_reporte(lista, VISTA),
 	};
 })();

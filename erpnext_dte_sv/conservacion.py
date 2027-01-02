@@ -191,8 +191,10 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 		contenido = archivos.entregar(f.parent, f.nombre, "copiar")
 		resultado = subir(s3, bucket, clave, contenido, f.sha256)
 		n = 2
-		while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
-			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
+		while resultado == "distinto" and (
+			_clave_de_otro_archivo(f.parent, f.name, clave) or _de_antes_del_dano(f)
+		):
+			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró, o uno que el sitio perdió.
 			clave = _con_numero(clave_de(nit, f.parent, f.nombre), n)
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 		if resultado == reglas.COPIADO and f.nombre == f"{f.parent}.jws":
@@ -292,6 +294,14 @@ def _con_numero(clave, n):
 
 def _clave_de_otro_archivo(nombre, fila, clave):
 	return frappe.db.exists("DTE Archivo", {"parent": nombre, "name": ["!=", fila], "clave": clave})
+
+
+def _de_antes_del_dano(f):
+	"""Si el archivo distinto de la copia es el que había antes de restaurar un respaldo: el PDF de un documento recibido o de una
+	constancia lleva un número que se repite, y el PDF y la respuesta del MH de un DTE recuperado se generan otra vez. Un JSON nunca cambia."""
+	if archivos.doctype_de(f.parent) != archivos.DT:
+		return f.nombre.endswith(".pdf")
+	return f.nombre != f"{f.parent}.json" and frappe.db.get_value(archivos.DT, f.parent, "recuperado")
 
 
 def _error_general(empresa, codigo, detalle):

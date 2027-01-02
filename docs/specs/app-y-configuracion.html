@@ -286,33 +286,37 @@ flowchart LR
 <li><strong>Mientras está detenida,</strong> ningún DTE de la serie recibe número. Las ventas se siguen registrando y sus DTE quedan Pendientes, dentro de la tolerancia de fecha de siempre. «Por atender» muestra un solo asunto por serie. El registro del correlativo no se puede corregir a mano, ni siquiera si nunca dio un número.</li>
 </ul>
 <h4 id="reanudar-numeracion">Reanudar numeración</h4>
-<p>El botón aparece en el Correlativo DTE solo si está detenido y solo para el System Manager. Abre un cuadro con los DTE que están en la nube y ERPNext no tiene: número de control, fecha, receptor, total, si tienen el sello del MH y, si el documento sigue en ERPNext, su enlace. Debajo van el último número de ERPNext, el de la nube y el campo «Último número usado», con la pregunta «¿Hay una factura con un número mayor que 120?».</p>
+<p>El botón aparece en el Correlativo DTE solo si está detenido y solo para el System Manager. Abre un cuadro con:</p>
 <ul>
-<li><strong>El mayor de los dos números es una sugerencia y un mínimo.</strong> El técnico puede escribir uno mayor, nunca uno menor. Ejemplo: con 100 en ERPNext y 120 en la nube acepta 120, 122 y 130, y rechaza 119.</li>
-<li><strong>Si el número es mayor,</strong> el cuadro dice cuántos números se saltan y pide confirmarlo. Ejemplo: escribir 1300 en vez de 130 avisa que se saltan 1180 números, del 121 al 1300.</li>
-<li><strong>Sin nube, o si no responde,</strong> el cuadro lo dice y el mínimo es el número de ERPNext. Si la nube falla después de abrir el cuadro, el servidor no reanuda y dice el motivo.</li>
+<li><strong>Hora del respaldo y hora del daño.</strong> Las dos o ninguna: si la serie se detuvo por un 004 y no se restauró un respaldo, quedan vacías. El correlativo las guarda.</li>
+<li><strong>Los DTE por recuperar de la nube:</strong> los que ERPNext no tiene y los que tiene sin terminar y la nube ya tiene sellados. De cada uno se ve el número de control, la fecha, el receptor, el total, si tiene el sello del MH y su documento en ERPNext, si lo hay.</li>
+<li><strong>Último número usado.</strong> Propone el mayor entre el de ERPNext, que cuenta los DTE de «Subir DTE», y el de la nube. El técnico puede escribir uno mayor, nunca uno menor. Ejemplo: con 100 en ERPNext y 120 en la nube acepta 120, 122 y 130, y rechaza 119.</li>
+<li><strong>Margen de seguridad.</strong> Los números que se saltan después del último, por si salió un DTE que nadie conoce. Propone 10 y se puede cambiar. Debajo se lee el número del siguiente DTE: con 120 y un margen de 10, el 131.</li>
+<li><strong>«Subir DTE»,</strong> para agregar los <a href="recuperacion-de-dte.html#subir-dte">JSON originales</a> antes de reanudar.</li>
 </ul>
+<p>Sin nube, o si no responde, el cuadro lo dice y el mínimo es el número de ERPNext. Si la nube falla después de abrir el cuadro, el servidor no reanuda y dice el motivo.</p>
 <p>Al pulsar «Reanudar»:</p>
 <ol>
-<li><strong>Un DTE que en el respaldo seguía Pendiente y ya se había enviado</strong> recupera de la nube el mismo documento firmado, con su número, y el conector lo consulta en el MH. Sin esto se firmaría otra vez con otro número, el MH respondería que ya lo tiene y el cliente recibiría un archivo distinto del sellado. Si la nube responde y no tiene ese documento firmado, la serie no se reanuda y el mensaje dice cuál falta.</li>
-<li><strong>La serie sigue</strong> después del último número usado y los DTE que esperaban salen solos.</li>
-<li><strong>Queda registrado</strong> en la bitácora («Numeración reanudada», con los números y los códigos) y en un comentario del correlativo con la lista de los DTE que no están en ERPNext, para registrar esas ventas después.</li>
+<li><strong>Los DTE sin terminar de la serie</strong> quedan <a href="recuperacion-de-dte.html#por-comprobar">por comprobar</a>: no se envían hasta que el MH diga si ya los tiene.</li>
+<li><strong>La serie sigue</strong> después del último número usado más el margen.</li>
+<li><strong>Queda registrado</strong> en la bitácora («Numeración reanudada», con los números, el margen, las horas y los códigos) y en un comentario del correlativo con la lista de los DTE por recuperar.</li>
+<li><strong>Los DTE de la nube se recuperan</strong> en segundo plano, con una barra de avance. Al terminar, quien reanudó recibe un aviso con cuántos se recuperaron y cuáles no.</li>
 </ol>
 <table>
 <thead><tr><th>Código</th><th>Texto</th><th>A quién</th></tr></thead>
 <tbody>
 <tr><td class="c">DTE-NUM-01</td><td>«La numeración &lt;serie&gt; está detenida: puede que ERPNext no tenga los últimos DTE que emitió, como pasa al restaurar un respaldo. Para no repetir números, no sale ningún DTE de esta serie. El técnico abre el correlativo y pulsa «Reanudar numeración».»</td><td>System Manager y administradores DTE, una vez.</td></tr>
 <tr><td class="c">DTE-NUM-04</td><td>«El MH ya tiene sellado el DTE &lt;código&gt; de &lt;factura&gt;, pero con un archivo distinto del que guarda ERPNext, como pasa al restaurar un respaldo. No se envía otra vez ni se guarda ese sello. Busca el JSON original en el correo que recibió el cliente o en el correo de respaldo de la empresa. No factures esa venta otra vez.» Ver <a href="reintentos-y-contingencia.html#sello-de-otro-archivo">el sello de otro archivo</a>.</td><td>System Manager, administradores DTE y quien validó la factura.</td></tr>
+<tr><td class="c">DTE-NUM-06</td><td>Los de un archivo de «Subir DTE» o de un DTE que el MH no tiene. Están en <a href="recuperacion-de-dte.html#mensajes">Recuperación de DTE perdidos</a>.</td><td>Quien sube el archivo; si el MH no tiene el DTE, además los administradores DTE, los técnicos o el contador.</td></tr>
 </tbody>
 </table>
 <p><strong>Límites.</strong></p>
 <ul>
-<li>Un DTE enviado segundos antes de la falla, que no alcanzó a copiarse, no está en la lista. Por eso el técnico puede escribir un número mayor que el de la nube.</li>
+<li>Un DTE enviado segundos antes de la falla, que no alcanzó a copiarse, no está en la lista. Por eso existe el margen y el técnico puede escribir un número mayor que el de la nube.</li>
 <li>Si nadie detiene la numeración después de restaurar, una contingencia puede entregar al cliente un número repetido: el MH lo rechaza después, en el lote.</li>
-<li>El conector no vuelve a crear en ERPNext la factura de un DTE perdido. No se debe facturar otra vez con el conector, porque el MH tendría dos DTE de la misma venta.</li>
-<li>Un DTE que en el respaldo estaba Rechazado y se corrigió y selló después no se recupera: conserva su número, así que no aparece en la lista. Antes de corregirlo otra vez, se consulta en el portal del MH.</li>
+<li>El conector recupera el DTE, pero no vuelve a crear su factura. La venta se registra otra vez y se une a ese DTE con el campo <a href="recuperacion-de-dte.html#dte-recuperado">«DTE recuperado»</a>.</li>
 </ul>
-<p><strong>Dónde va el código.</strong> Los textos y los nombres de los objetos, en <code>reglas/correlativo.py</code> y <code>reglas/archivo.py</code>; leer la copia externa, en <code>conservacion.py</code>; dar el número y detener la serie, en <code>numeracion.py</code>; los botones, en <code>numeracion_botones.py</code>.</p>
+<p><strong>Dónde va el código.</strong> Los textos y los nombres de los objetos, en <code>reglas/correlativo.py</code> y <code>reglas/archivo.py</code>; leer la copia externa, en <code>conservacion.py</code>; dar el número y detener la serie, en <code>numeracion.py</code>; los botones, en <code>numeracion_botones.py</code>; recuperar cada DTE, en <code>originales.py</code>.</p>
 
 <h2 id="campos-erpnext">Campos agregados a ERPNext</h2>
 <p>Van en una sección «Facturación electrónica (MH)» al final de cada formulario, salvo donde se indica. Ninguno es obligatorio al guardar el registro de ERPNext, para no estorbar a quien no emite DTE: lo que exige cada tipo de DTE se valida antes de emitir, con un mensaje que dice qué falta y dónde. Los formatos sí se validan al guardar (RNF-094). La API de Frappe aplica las mismas validaciones y acepta los códigos del MH (RNF-096).</p>

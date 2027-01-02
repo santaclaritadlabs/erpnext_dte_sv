@@ -26,8 +26,6 @@ CAMPOS = (
 	"punto_de_venta",
 	"facturas_anteriores",
 )
-# Los campos del documento que escribe el conector al unirlo.
-DEL_DTE = ("dte", "dte_codigo_generacion", "dte_estado", "dte_situacion", "dte_numero_control")
 
 
 def _numero(dte):
@@ -160,4 +158,4 @@ def soltar(doc):
 			dte.name,
 			detalle={"factura": None, "anterior": doc.name, "recuperado": True},
 		)
-	doc.db_set(dict.fromkeys(DEL_DTE), update_modified=False)
+	doc.db_set(dict.fromkeys(reglas.DEL_DTE), update_modified=False)

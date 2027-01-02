@@ -6,6 +6,8 @@ from erpnext_dte_sv.reglas.configuracion import AJUSTES, NOMBRES
 from erpnext_dte_sv.reglas.formatos import solo_digitos
 
 NUM_03 = "DTE-NUM-03"
+# Los campos del documento que escribe el conector al unirlo.
+DEL_DTE = ("dte", "dte_codigo_generacion", "dte_estado", "dte_situacion", "dte_numero_control")
 CLIENTE = "el documento del cliente o proveedor"
 # Cómo se nombra cada monto del registro DTE en el mensaje.
 MONTOS = {

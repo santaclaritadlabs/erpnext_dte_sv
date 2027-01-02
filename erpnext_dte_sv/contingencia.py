@@ -33,6 +33,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas import validacion
+from erpnext_dte_sv.reglas.correlativo import NUM_05
 from erpnext_dte_sv.reglas.proteccion import LlaveNoDisponible
 
 CT = rc.DOCTYPE
@@ -233,6 +234,7 @@ def reintentar(nombre):
 				"envios",
 				"rechazo_004",
 				"clase",
+				"motivo_espera",
 				"tipo_dte",
 				"fecha_emision",
 				"documento_tipo",
@@ -240,7 +242,13 @@ def reintentar(nombre):
 			],
 			as_dict=True,
 		)
-		if not dte or dte.estado != TRANSMITIENDO or dte.rechazo_004 or dte.clase not in DE_ORIGEN:
+		if (
+			not dte
+			or dte.estado != TRANSMITIENDO
+			or dte.rechazo_004
+			or dte.clase not in DE_ORIGEN
+			or dte.motivo_espera == NUM_05
+		):
 			return
 		# ESP-008 1.1, DTE en vuelo: si otro DTE ya inició la contingencia, este pasa directo, sin pausa ni consulta; la
 		# consulta previa al evento detecta si el MH selló el original.
@@ -409,6 +417,7 @@ def revisar():
 			"estado": TRANSMITIENDO,
 			"clase": ["in", DE_ORIGEN],
 			"rechazo_004": 0,
+			"motivo_espera": ["!=", NUM_05],
 			"ultimo_envio": ["<", limite],
 		},
 		pluck="name",

@@ -87,7 +87,10 @@ def generar_y_entregar(nombre):
 	"""Trabajo después del sello (o de emitir en contingencia): genera y guarda la representación gráfica una sola vez
 	y la envía por correo. Hace commit."""
 	dte = frappe.db.get_value(
-		DT, nombre, ["estado", "empresa", "correo_receptor", "estado_entrega", "clase"], as_dict=True
+		DT,
+		nombre,
+		["estado", "empresa", "correo_receptor", "estado_entrega", "clase", "recuperado"],
+		as_dict=True,
 	)
 	if not dte or dte.estado not in (PROCESADO, CONTINGENCIA) or dte.clase == EVENTO:
 		return
@@ -106,9 +109,12 @@ def generar_y_entregar(nombre):
 			"Representación gráfica",
 			empresa=dte.empresa,
 			dte=nombre,
-			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)},
+			detalle={"archivos": {_pdf(nombre, sufijo): h}, "bytes": len(contenido)}
+			| ({"regenerado": True} if dte.recuperado else {}),
 		)
 		frappe.db.commit()
+	if dte.recuperado:  # el cliente ya lo recibió
+		return
 	if dte.correo_receptor:
 		enviar(nombre, dte.correo_receptor)
 	else:
