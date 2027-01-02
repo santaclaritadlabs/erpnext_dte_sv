@@ -1,7 +1,7 @@
 """Qué acciones de un DTE aplican según su estado (RNF-098: cada botón hace una sola cosa y aparece solo cuando
 aplica). La factura y el registro DTE muestran exactamente esta lista."""
 
-from erpnext_dte_sv.reglas.correlativo import NUM_04
+from erpnext_dte_sv.reglas.correlativo import NO_SE_ENVIA, NUM_05
 from erpnext_dte_sv.reglas.estados import CONTINGENCIA, PENDIENTE, PROCESADO, RECHAZADO, TRANSMITIENDO
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
 
@@ -26,18 +26,18 @@ INVALIDAR, CORREGIR_INVALIDACION, DESCARTAR_INVALIDACION, IMPRIMIR_INVALIDACION,
 def del_dte(estado, motivo_espera=None, *, es_evento=False, es_administrador=False, con_pdf=True):
 	"""Lista ordenada de acciones. Imprimir y reenviar son de quien lee la factura; el resto, del Administrador DTE
 	o del técnico. Un DTE Pendiente que salió de la tolerancia de fecha no se emite: se cancela la factura.
-	Tampoco uno que el MH ya selló con otro archivo.
+	Tampoco uno que el MH ya selló con otro archivo o que está por comprobar.
 	Imprimir y reenviar esperan al PDF, que se genera en segundo plano después del sello."""
 	acciones = []
 	if estado in (PROCESADO, CONTINGENCIA) and not es_evento and con_pdf:
 		acciones += [IMPRIMIR, REENVIAR]
 	if not es_administrador:
 		return acciones
-	if estado == PENDIENTE and motivo_espera not in (FUERA_DE_TOLERANCIA, NUM_04):
+	if estado == PENDIENTE and motivo_espera not in (FUERA_DE_TOLERANCIA, *NO_SE_ENVIA):
 		acciones.append(EMITIR_AHORA)
 	if estado == RECHAZADO and es_evento:
 		acciones.append(ENVIAR_EVENTO)
-	if estado in (TRANSMITIENDO, CONTINGENCIA) and not es_evento:
+	if estado in (TRANSMITIENDO, CONTINGENCIA) and motivo_espera != NUM_05 and not es_evento:
 		acciones.append(CONSULTAR)
 	if estado == PROCESADO and not es_evento:
 		acciones.append(REGENERAR)

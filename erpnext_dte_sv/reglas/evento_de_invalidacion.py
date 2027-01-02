@@ -3,11 +3,10 @@ Reglas puras. Cuándo se puede invalidar y con qué plazos está en reglas/inval
 
 from erpnext_dte_sv.reglas import estados, validacion
 from erpnext_dte_sv.reglas import respuesta as resp
-from erpnext_dte_sv.reglas.documento import receptor_con_documento, receptor_de
+from erpnext_dte_sv.reglas.documento import codigos_mh, receptor_con_documento, receptor_de
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.invalidacion import CODIGO_FUERA_DE_PLAZO, lleva_reemplazo
 from erpnext_dte_sv.reglas.plazos import MEDICAMENTOS
-from erpnext_dte_sv.reglas.representacion import codigos_mh
 
 # Valores fijos. La sección «Formato del MH» del Emisor DTE los muestra desde aquí (RNF-097).
 ESQUEMA = "invalidacion-schema-v3.json"

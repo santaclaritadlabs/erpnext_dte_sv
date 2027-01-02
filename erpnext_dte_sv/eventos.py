@@ -8,6 +8,7 @@ from frappe.utils import cint, escape_html, getdate
 from erpnext_dte_sv import (
 	caja,
 	cargos,
+	cierre,
 	compras,
 	consignacion,
 	constancia_renta,
@@ -17,6 +18,7 @@ from erpnext_dte_sv import (
 	emision_validar,
 	lectura,
 	notas,
+	numeracion,
 	recuperacion,
 	reemplazo,
 	renta_cobro,
@@ -283,8 +285,10 @@ def _con_propina(doc, condicion, punto_de_venta):
 def _renta_del_proveedor(doc):
 	"""Si la compra calcula la renta y si el proveedor cobra completo."""
 	proveedor = datos.contraparte(doc)
+	calcula = renta_configuracion.calcula(doc.company)
 	return {
-		"calcula": renta_configuracion.calcula(doc.company),
+		"calcula": calcula,
+		"constancia_entregada": calcula and numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
 		"asume": cint(proveedor and proveedor.dte_asume_renta),
 	}
 
@@ -547,6 +551,7 @@ def antes_de_cambiar_documento_validado(doc, method=None):
 	"""ERPNext deja cambiar en una compra validada la marca de apertura y la cuenta de cada línea."""
 	if not datos.es_entrega(doc) and doc.has_value_changed("is_opening") and datos.emisor_activo(doc.company):
 		datos.error(factura.SALDO_YA_VALIDADO)
+	cierre.antes_de_cambiar_cuenta(doc)
 	_revisar_saldo_inicial(doc)
 
 

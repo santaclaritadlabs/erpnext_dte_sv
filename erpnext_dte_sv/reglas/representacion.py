@@ -150,16 +150,6 @@ def direccion(d, nombres):
 	)
 
 
-def codigos_mh(documento):
-	"""Establecimiento y punto de venta del MH: un DTE los lleva en su número de control (DTE-01-M001P001-…) y un Evento de
-	Retorno, que no tiene, en su emisor."""
-	numero = documento["identificacion"].get("numeroControl")
-	if not numero:
-		return documento["emisor"]["codEstableMH"], documento["emisor"]["codPuntoVentaMH"]
-	parte = numero.split("-")[2]
-	return parte[:4], parte[4:]
-
-
 def documento_del_receptor(tipo, numero):
 	if not numero:
 		return GUION
@@ -563,7 +553,7 @@ def _comun(archivo_dte, nombres):
 	"""Lo que llevan todas las representaciones gráficas."""
 	ident, em, tipo = archivo_dte["identificacion"], archivo_dte["emisor"], rd.tipo(archivo_dte)
 	de_que = "del evento" if tipo == RETORNO else "de generación"
-	est_mh, pdv_mh = codigos_mh(archivo_dte)
+	est_mh, pdv_mh = rd.codigos_mh(archivo_dte)
 	internos = " · ".join(c for c in (em.get("codEstable"), em.get("codPuntoVenta")) if c)
 	return {
 		"prueba": ident["ambiente"] == "00",

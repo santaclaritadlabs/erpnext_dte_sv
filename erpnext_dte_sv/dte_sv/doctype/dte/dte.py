@@ -1,8 +1,9 @@
 import frappe
 from frappe.model.document import Document
 
-from erpnext_dte_sv import datos
-from erpnext_dte_sv.reglas.configuracion import RETORNO
+from erpnext_dte_sv import datos, invalidados
+from erpnext_dte_sv.reglas import representacion
+from erpnext_dte_sv.reglas.configuracion import AMBIENTES, RETORNO
 
 MSG = "Este registro no se crea, modifica ni borra a mano: lo escribe el conector."
 
@@ -19,6 +20,13 @@ class DTE(Document):
 		self.set_onload("con_retorno", RETORNO in datos.tipos(self.empresa))
 		if self.invalidado_por:
 			self.set_onload("dte_reemplazo", frappe.db.get_value("DTE", self.invalidado_por, "dte_reemplazo"))
+		if invalidados.se_marca(self.name):
+			ident = {
+				"ambiente": AMBIENTES[self.ambiente],
+				"codigoGeneracion": self.name,
+				"fecEmi": str(self.fecha_emision),
+			}
+			self.set_onload("se_marca_invalidado", representacion.url_consulta(ident))
 
 	def validate(self):
 		if not del_conector():

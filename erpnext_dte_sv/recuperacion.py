@@ -2,13 +2,15 @@
 El campo «DTE recuperado» (dte_recuperado) del documento dice cuál."""
 
 import frappe
+from erpnext.controllers.sales_and_purchase_return import make_return_doc
 from frappe.utils import getdate
 
-from erpnext_dte_sv import bitacora, datos, emision_validar, lectura, registro
+from erpnext_dte_sv import bitacora, datos, emision_validar, lectura, notas, registro
 from erpnext_dte_sv.registro import DE_ORIGEN, DT, PROCESADO
 from erpnext_dte_sv.reglas import documento as rd
 from erpnext_dte_sv.reglas import recuperacion as reglas
-from erpnext_dte_sv.reglas.configuracion import AJUSTES
+from erpnext_dte_sv.reglas.configuracion import AJUSTES, CONTRAPARTE, NOTA_DEBITO, TRANSFERENCIA
+from erpnext_dte_sv.reglas.originales import relacionado
 
 CAMPOS = (
 	"name",
@@ -19,6 +21,8 @@ CAMPOS = (
 	"tipo_dte",
 	"numero_control",
 	"fecha_emision",
+	"hora_emision",
+	"receptor",
 	"documento_validado",
 	"documento_tipo",
 	"documento",
@@ -26,12 +30,58 @@ CAMPOS = (
 	"punto_de_venta",
 	"facturas_anteriores",
 )
-# Los campos del documento que escribe el conector al unirlo.
-DEL_DTE = ("dte", "dte_codigo_generacion", "dte_estado", "dte_situacion", "dte_numero_control")
 
 
 def _numero(dte):
 	return dte.numero_control or dte.name
+
+
+@frappe.whitelist()
+def registrar(nombre):
+	"""«Registrar venta» y los demás botones de «Por atender»: el documento del DTE recuperado, sin guardar, con la persona y la fecha del DTE.
+	Una devolución o una nota trae las líneas de su factura."""
+	dte = frappe.db.get_value(DT, nombre, CAMPOS, as_dict=True)
+	if not dte:
+		frappe.throw("No existe ese DTE.", frappe.DoesNotExistError)
+	frappe.has_permission(DT, "read", nombre, throw=True)
+	documento = rd.leer(dte.documento_validado)
+	if dte.tipo_dte in AJUSTES:
+		doc = _ajuste(dte, documento)
+	else:
+		doctype = reglas.doctype_que_registra(documento)
+		frappe.has_permission(doctype, "create", throw=True)
+		doc = frappe.new_doc(doctype, company=dte.empresa)
+		if doctype == TRANSFERENCIA:  # su cliente, si lo hay, es el de la bodega
+			doc.stock_entry_type = "Material Transfer"
+		else:
+			campo = CONTRAPARTE[doctype]
+			doc.set(campo, _persona(frappe.get_meta(doctype).get_field(campo).options, dte, documento))
+	doc.update({"posting_date": dte.fecha_emision, "posting_time": dte.hora_emision, "set_posting_time": 1})
+	doc.dte_recuperado = nombre
+	_revisar_disponible(doc, dte)
+	return doc
+
+
+def _ajuste(dte, documento):
+	original = frappe.db.get_value(DT, relacionado(documento), ["documento_tipo", "documento"], as_dict=True)
+	if not original or not original.documento:
+		frappe.throw(reglas.msg_falta_la_factura(_numero(dte)))
+	frappe.has_permission(original.documento_tipo, "create", throw=True)
+	frappe.has_permission(original.documento_tipo, "read", original.documento, throw=True)
+	if dte.tipo_dte == NOTA_DEBITO:
+		return notas.nota_de_debito(original.documento)
+	return make_return_doc(original.documento_tipo, original.documento)
+
+
+def _persona(doctype, dte, documento):
+	"""El cliente o el proveedor del DTE: el de ese número de documento o, sin él, el de ese nombre. None si no es uno solo."""
+	if numero := reglas.del_receptor(documento):
+		return datos.persona_con(doctype, numero)
+	campo = f"{doctype.lower()}_name"
+	con_ese_nombre = frappe.get_all(
+		doctype, {campo: dte.receptor or "", "disabled": 0}, pluck="name", limit=2
+	)
+	return con_ese_nombre[0] if len(con_ese_nombre) == 1 else None
 
 
 def completar(doc):
@@ -160,4 +210,4 @@ def soltar(doc):
 			dte.name,
 			detalle={"factura": None, "anterior": doc.name, "recuperado": True},
 		)
-	doc.db_set(dict.fromkeys(DEL_DTE), update_modified=False)
+	doc.db_set(dict.fromkeys(reglas.DEL_DTE), update_modified=False)
