@@ -246,7 +246,7 @@
 <h3 id="retencion-de-renta">Retención de renta</h3>
 <p>Al pagar ciertos servicios, alquileres, intereses y licencias, la ley obliga a la empresa a descontar una parte y entregarla al MH a cuenta del Impuesto sobre la Renta del proveedor. El conector la calcula en cada línea de la compra y en los anticipos, y le envía al proveedor su constancia. Las tasas y los casos están en <a href="../specs/retencion-renta.html#tasas">ESP-016</a>. Para activarla, el técnico abre el Emisor DTE, sección «Retención de renta»:</p>
 <ol>
-<li>Elige tres cuentas, que indica el contador: «Cuenta de renta retenida por pagar» (pasivo), «Cuenta de renta retenida por clientes» (activo) y «Cuenta de renta asumida» (gasto, usada solo para eso).</li>
+<li>Elige tres cuentas, que indica el contador: «Cuenta de renta retenida por pagar» (pasivo), «Cuenta de renta retenida por clientes» (activo) y «Cuenta de renta asumida» (gasto; puede llevar otros gastos no deducibles, nunca deducibles).</li>
 <li>Escribe el nombre y el cargo de quien firma las constancias y carga la imagen de su firma, con su autorización. Sin la imagen, cada constancia queda en «Falta firma»: se imprime, se firma a mano y se adjunta escaneada. La imagen que se carga después no se agrega a las constancias que ya se generaron.</li>
 <li>Marca «Calcular la retención de renta». El conector crea las categorías y los grupos de retención de ERPNext con las tasas de la ley, y las repone si alguien las cambia.</li>
 </ol>
@@ -417,21 +417,6 @@ bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
 <li>En el Emisor DTE, cargar las contraseñas del MH, responder si la empresa ya usó números de control este año en ese ambiente, con el último, y pulsar «Autorizar este sitio».</li>
 </ol>
 <p>La copia de un sitio de Producción, o de uno que todavía no tiene ambiente, queda en Pruebas para siempre. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
-
-<h3 id="copia-sin-datos">Crear un sitio de pruebas con la configuración del real</h3>
-<p>El técnico puede ensayar en un sitio aparte que tenga la misma configuración, sin clientes, facturas, usuarios ni contraseñas. En el sitio real ejecuta:</p>
-<pre><code>bench --site SITIO dte-copiar-configuracion</code></pre>
-<p>El comando solo lee. Con <code>--con-productos</code> pasan también los productos y sus precios generales. Al terminar muestra los textos que pasaron, para revisar que no tengan datos personales, y lo que no pasó. Deja dos archivos en la carpeta privada de respaldos: uno con la configuración y otro con los logos. Un usuario con el rol System Manager los descarga desde <code>/backups/ARCHIVO</code>.</p>
-<ol>
-<li>Crear un sitio nuevo, con otro nombre y con las mismas versiones de ERPNext y del conector.</li>
-<li>Cargar los archivos y actualizar el sitio:
-<pre><code>bench --site NUEVO restore CONFIGURACION.sql.gz --with-public-files LOGOS.tar
-bench --site NUEVO migrate
-bench --site NUEVO set-admin-password CONTRASEÑA</code></pre></li>
-<li>Borrar los dos archivos, también del sitio real.</li>
-<li>En el Emisor DTE, cargar las contraseñas del MH del ambiente, indicar el último número de control usado en ese ambiente durante el año y pulsar «Autorizar este sitio».</li>
-</ol>
-<p>La copia de un sitio de Producción queda en Pruebas. La copia de un sitio de Pruebas queda sin ambiente y con el emisor sin activar: el técnico elige el ambiente, cambia los responsables inventados de los establecimientos por los verdaderos y activa el emisor.</p>
 
 <h2 id="antes-de-actualizar">7. Antes de actualizar ERPNext</h2>
 <p>Versiones declaradas hoy: <strong>ERPNext y Frappe v16</strong>. Esta lista se actualiza con cada versión del conector. El conector declara las versiones de ERPNext y Frappe con las que fue probado. Antes de declarar soportada una versión, incluidas las actualizaciones menores, se ejecutan contra ella las pruebas de compatibilidad del conector (RNF-084), entre ellas:</p>
