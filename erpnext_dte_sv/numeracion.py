@@ -42,6 +42,11 @@ def detenida(codigo):
 	return bool(frappe.db.get_value(CORRELATIVO, _serie_de(codigo)[0].nombre, "detenida"))
 
 
+def hubo_restauracion(empresa, creado):
+	"""Si al reanudar una numeración de la empresa se escribió la hora de un daño posterior a ese registro."""
+	return bool(frappe.db.exists(CORRELATIVO, {"empresa": empresa, "hora_dano": [">", creado]}))
+
+
 def detener_por_repetido(codigo):
 	"""El MH rechazó un DTE porque otro ya usó su número."""
 	s, dte = _serie_de(codigo)
