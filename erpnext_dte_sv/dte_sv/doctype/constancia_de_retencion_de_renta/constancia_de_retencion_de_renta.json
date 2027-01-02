@@ -26,6 +26,7 @@
   "seccion_entrega",
   "correo",
   "fecha_entrega",
+  "ya_entregada",
   "columna_entrega",
   "error_de_entrega",
   "correo_cola",
@@ -186,6 +187,14 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "depends_on": "ya_entregada",
+   "fieldname": "ya_entregada",
+   "fieldtype": "Check",
+   "label": "Entregada antes de restaurar un respaldo",
+   "read_only": 1
+  },
+  {
    "fieldname": "columna_entrega",
    "fieldtype": "Column Break"
   },
@@ -244,7 +253,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-24 03:00:00.000000",
+ "modified": "2027-01-01 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "DTE SV",
  "name": "Constancia de retencion de renta",

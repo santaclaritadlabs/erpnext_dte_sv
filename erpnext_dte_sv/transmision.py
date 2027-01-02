@@ -5,7 +5,7 @@ import datetime
 import json
 
 import frappe
-from frappe.utils import cint
+from frappe.utils import cint, get_datetime
 
 from erpnext_dte_sv import archivos, asuetos, bitacora, conexion, datos, numeracion, turnos
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -13,6 +13,7 @@ from erpnext_dte_sv.registro import (
 	CONECTOR,
 	CONTINGENCIA,
 	DT,
+	PENDIENTE,
 	PROCESADO,
 	RECHAZADO,
 	VIGENTE_CONTINGENCIA,
@@ -31,6 +32,7 @@ from erpnext_dte_sv.reglas import contingencia as rc
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas import respuesta as resp
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES, LIQUIDACION
+from erpnext_dte_sv.reglas.correlativo import NUM_04, NUM_05, SITUACION_SIN_ORIGINAL, msg_sin_original
 from erpnext_dte_sv.reglas.documento import tipo as tipo_de
 from erpnext_dte_sv.reglas.plazos import EN_DIAS_HABILES
 
@@ -49,21 +51,24 @@ def enviar(nombre):
 
 def consultar(nombre):
 	"""consultadte de un DTE. (salida, http, JSON): salida Procesado, Rechazado, Token o Sin respuesta (incluye 999)."""
-	dte = frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"], as_dict=True)
-	nit = datos.nit(dte.empresa)
-	http, r, token = conexion.llamar_mh(
-		dte.empresa,
-		dte.ambiente,
-		RUTA_CONSULTA,
-		{"nitEmisor": nit, "tdte": dte.tipo_dte, "codigoGeneracion": nombre},
-	)
-	salida, r = resp.clasificar([nombre], http, r, token)
+	return consultar_codigo(nombre, *frappe.db.get_value(DT, nombre, ["empresa", "ambiente", "tipo_dte"]))
+
+
+def consultar_codigo(codigo, empresa, ambiente, tipo):
+	"""Como consultar, de un DTE que puede no estar en ERPNext."""
+	cuerpo = {"nitEmisor": datos.nit(empresa), "tdte": tipo, "codigoGeneracion": codigo}
+	http, r, token = conexion.llamar_mh(empresa, ambiente, RUTA_CONSULTA, cuerpo)
+	salida, r = resp.clasificar([codigo], http, r, token)
 	return salida, http, r
 
 
 def transmitir(nombre, usuario=CONECTOR):
 	"""Pasos 9 a 11. El DTE ya está en Transmitiendo y confirmado."""
 	http, r, token_rechazado = enviar(nombre)
+	# Es el primer envío de este archivo: si el MH ya tiene el DTE, lo selló con otro.
+	if isinstance(r, dict) and not token_rechazado and resp.codigo_repetido(r):
+		sin_original(nombre, r, usuario)
+		return
 	guardar_respuesta(nombre, http, r, token_rechazado, usuario)
 
 
@@ -78,6 +83,42 @@ def guardar_respuesta(nombre, http, cuerpo, token_rechazado=False, usuario=CONEC
 		if decision != rc.REAL_004:
 			return decision
 	return guardar_resultado(nombre, salida, r, usuario)
+
+
+def sin_original(nombre, r, usuario=CONECTOR):
+	"""El sello del MH es de otro archivo: no se guarda, y el DTE espera su JSON original sin volver a enviarse. Hace commit."""
+	dte = frappe.db.get_value(DT, nombre, ["empresa", "documento"], as_dict=True)
+	escribir(
+		nombre,
+		estado=PENDIENTE,
+		motivo_espera=NUM_04,
+		situacion=SITUACION_SIN_ORIGINAL,
+		etapa_contingencia=None,
+		transmision_detenida=0,
+		rechazo_004=0,
+		consultar_antes_evento=0,
+	)
+	campos = ("estado", "codigoMsg", "descripcionMsg", "selloRecibido", "fhProcesamiento")
+	detalle = {"motivo": NUM_04, **{c: r.get(c) for c in campos}}
+	bitacora.anotar("Respuesta del MH", dte.empresa, nombre, "Error", detalle, usuario)
+	texto = msg_sin_original(nombre, dte.documento)
+	datos.avisar(
+		destinatarios_con_quien_valido(nombre), f"[{NUM_04}] Falta el original de {nombre}", texto, DT, nombre
+	)
+	frappe.db.commit()
+
+
+def _firmado_el(nombre):
+	"""La hora en que el conector firmó el archivo que vale hoy, de la bitácora; None si no lo firmó este sitio."""
+	h = archivos.hash_en_bitacora(nombre, jws_vigente(nombre))
+	lineas = h and frappe.get_all(
+		"Bitacora DTE",
+		filters={"dte": nombre, "detalle": ["like", f"%{h}%"]},
+		pluck="fecha",
+		order_by="numero asc",
+		limit=1,
+	)
+	return get_datetime(lineas[0]) if lineas else None
 
 
 def _sin_respuesta_clara(nombre, http, salida, usuario):
@@ -178,7 +219,7 @@ def _sellar(nombre, empresa, r, filas, comunes):
 		**plazos_de_invalidacion(empresa, documento, comunes["fecha_procesamiento"]),
 	)
 	desfase = resp.reloj_desfasado(comunes["fecha_procesamiento"], ahora_sv())
-	if desfase:
+	if desfase and not frappe.db.get_value(DT, nombre, "recuperado"):  # el de un recuperado es de hace días
 		texto = resp.msg_hora_01(desfase)
 		datos.avisar(
 			datos.administradores_y_tecnicos(),
@@ -289,10 +330,19 @@ def _salio_en_lote(nombre):
 
 def aplicar_consulta(nombre, salida, http, cuerpo, usuario=CONECTOR):
 	"""La respuesta de consultadte de un DTE en Transmitiendo o Contingencia. Si el MH tiene sellado un DTE regenerado
-	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Devuelve la salida. Hace commit."""
+	que nunca fue en un lote recibido, el sello es del original: vale el original (DTE-CONT-07). Un sello que es de otro archivo no se
+	guarda, y con la numeración detenida ninguno: queda para «Reanudar numeración». Devuelve la salida. Hace commit."""
+	if salida == resp.PROCESADO and numeracion.detenida(nombre):
+		return salida
 	dte = frappe.db.get_value(
-		DT, nombre, ["estado", "empresa", "documento_vigente", "consultar_antes_evento"], as_dict=True
+		DT,
+		nombre,
+		["estado", "empresa", "documento_vigente", "consultar_antes_evento", "motivo_espera"],
+		as_dict=True,
 	)
+	if salida == resp.PROCESADO and dte.motivo_espera == NUM_05:
+		sin_original(nombre, cuerpo, usuario)
+		return salida
 	if (
 		salida == resp.PROCESADO
 		and dte.documento_vigente == VIGENTE_CONTINGENCIA
@@ -302,6 +352,11 @@ def aplicar_consulta(nombre, salida, http, cuerpo, usuario=CONECTOR):
 		datos.avisar(
 			datos.administradores(), f"[DTE-CONT-07] DTE {nombre}", rc.msg_cont_07(nombre), DT, nombre
 		)
+	if salida == resp.PROCESADO and resp.sello_de_otro_archivo(
+		resp.fecha_procesamiento(cuerpo.get("fhProcesamiento")), _firmado_el(nombre)
+	):
+		sin_original(nombre, cuerpo, usuario)
+		return salida
 	if salida in (resp.PROCESADO, resp.RECHAZADO):
 		return guardar_resultado(nombre, salida, cuerpo, usuario, de_consulta=True)
 	if dte.estado == CONTINGENCIA and dte.consultar_antes_evento and rc.no_lo_tiene(cuerpo):

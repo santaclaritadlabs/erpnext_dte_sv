@@ -622,13 +622,13 @@ def _sellado(ev, r, *, con_sello=True):
 		detalle={"evento": ev.name, "archivos": {f"{ev.name}.json": h}},
 		usuario="Conector",
 	)
-	_pasar_al_reemplazo(ev)
+	pasar_al_reemplazo(ev)
 	frappe.db.commit()
 	cancelar_factura(ev.name)
 	encolar_entrega(ev.name)
 
 
-def _pasar_al_reemplazo(ev):
+def pasar_al_reemplazo(ev):
 	"""La entrega corregida queda con la nota nueva como la suya. Devuelve si era una corrección."""
 	a = leer_dte(ev.dte_invalidado)
 	if not es_correccion(ev, a):
@@ -642,7 +642,12 @@ def cancelar_factura(codigo):
 	la factura queda validada con el DTE Invalidado y sale DTE-INV-07. Con otro DTE vigente no se cancela: lo hará la
 	invalidación de ese. Hace commit."""
 	ev = leer_evento(codigo)
-	a = leer_dte(ev.dte_invalidado)
+	cancelar_la_del_dte(leer_dte(ev.dte_invalidado), ev)
+
+
+def cancelar_la_del_dte(a, ev):
+	"""a: el DTE invalidado. ev: validado_por, factura_reemplazo y name, el código del evento o None si lo invalidaron fuera del conector.
+	Hace commit."""
 	if frappe.db.get_value(a.documento_tipo, a.documento, "docstatus") != 1 or otros_vigentes(a.name, a):
 		return
 	try:
@@ -658,7 +663,7 @@ def cancelar_factura(codigo):
 			"Factura cancelada por invalidación",
 			a.empresa,
 			a.name,
-			detalle={"factura": [a.documento_tipo, a.documento], "evento": codigo},
+			detalle={"factura": [a.documento_tipo, a.documento], "evento": ev.name},
 		)
 		frappe.db.commit()
 	except Exception as e:  # el mensaje de ERPNext va en el aviso; la factura queda para cancelarla a mano
@@ -728,7 +733,7 @@ def _invalidado_fuera(ev, r):
 		ev.dte_invalidado,
 		estado=INVALIDADO,
 		invalidado_fuera=1,
-		factura_sin_cancelar=0 if _pasar_al_reemplazo(ev) else 1,
+		factura_sin_cancelar=0 if pasar_al_reemplazo(ev) else 1,
 		situacion="DTE invalidado fuera del conector.",
 	)
 	bitacora.anotar(

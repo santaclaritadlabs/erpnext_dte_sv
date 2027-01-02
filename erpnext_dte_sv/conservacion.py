@@ -9,10 +9,11 @@ import random
 import frappe
 from frappe.utils import add_days, getdate, now_datetime
 
-from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos
+from erpnext_dte_sv import agentes, archivos, bitacora, conexion, datos, numeracion
 from erpnext_dte_sv.reglas import archivo as reglas
 from erpnext_dte_sv.reglas import correlativo
 from erpnext_dte_sv.reglas.configuracion import AMBIENTES
+from erpnext_dte_sv.reglas.cre import CODIGO_DE_GENERACION
 from erpnext_dte_sv.reglas.estados import CONECTOR
 
 EMISOR = "Emisor DTE"
@@ -191,8 +192,10 @@ def _copiar_archivo(s3, bucket, nit, f, empresa):
 		contenido = archivos.entregar(f.parent, f.nombre, "copiar")
 		resultado = subir(s3, bucket, clave, contenido, f.sha256)
 		n = 2
-		while resultado == "distinto" and _clave_de_otro_archivo(f.parent, f.name, clave):
-			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró.
+		while resultado == "distinto" and (
+			_clave_de_otro_archivo(f.parent, f.name, clave) or _de_antes_del_dano(f)
+		):
+			# El nombre lo ocupa en la copia un archivo anterior del mismo DTE que después se renombró, o uno que el sitio perdió.
 			clave = _con_numero(clave_de(nit, f.parent, f.nombre), n)
 			resultado, n = subir(s3, bucket, clave, contenido, f.sha256), n + 1
 		if resultado == reglas.COPIADO and f.nombre == f"{f.parent}.jws":
@@ -261,6 +264,14 @@ def numeros_copiados(s3, bucket, carpeta, despues_de):
 	return [n for n in leidos if n]
 
 
+def codigos_copiados(s3, bucket, carpeta, extension=""):
+	"""Los códigos de generación que dan nombre a los archivos de la carpeta con esa extensión."""
+	paginas = s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=carpeta)
+	nombres = (o["Key"].removeprefix(carpeta) for p in paginas for o in p.get("Contents", []))
+	codigos = (n.removesuffix(extension) for n in nombres if n.endswith(extension))
+	return [c for c in codigos if CODIGO_DE_GENERACION.fullmatch(c)]
+
+
 def firmado_copiado(s3, bucket, carpeta, codigo):
 	"""(ruta, documento firmado, si tiene sello) del DTE en la copia externa: el que selló el MH o, sin sello, el último.
 	(None, None, False) si no está. No usa la base de datos: se llama desde varios hilos."""
@@ -292,6 +303,14 @@ def _con_numero(clave, n):
 
 def _clave_de_otro_archivo(nombre, fila, clave):
 	return frappe.db.exists("DTE Archivo", {"parent": nombre, "name": ["!=", fila], "clave": clave})
+
+
+def _de_antes_del_dano(f):
+	"""Si el archivo distinto de la copia es el que había antes de restaurar un respaldo: el PDF de un documento recibido o de una
+	constancia lleva un número que se repite, y el PDF y la respuesta del MH de un DTE recuperado se generan otra vez. Un JSON nunca cambia."""
+	if archivos.doctype_de(f.parent) != archivos.DT:
+		return f.nombre.endswith(".pdf")
+	return f.nombre != f"{f.parent}.json" and frappe.db.get_value(archivos.DT, f.parent, "recuperado")
 
 
 def _error_general(empresa, codigo, detalle):
@@ -333,6 +352,15 @@ def _bitacora_externa(empresa):
 	return json.loads(frappe.db.get_value(EMISOR, empresa, "bitacora_externa") or "{}")
 
 
+def anotar_dias_perdidos(empresa, respaldo, dano):
+	"""Los días cuya bitácora perdió el sitio: su copia en la nube no coincide y no es una alteración (DTE-ARCH-02)."""
+	estado = _bitacora_externa(empresa)
+	dias = [str(respaldo.date()), str(dano.date())]
+	estado["perdidos"] = [*(d for d in estado.get("perdidos", ()) if d != dias), dias]
+	frappe.db.set_value(EMISOR, empresa, "bitacora_externa", json.dumps(estado), update_modified=False)
+	return dias
+
+
 def _contenido_bitacora(cadena, dia, de_sitio):
 	lineas = frappe.get_all(
 		"Bitacora DTE",
@@ -366,6 +394,9 @@ def _avisar_bitacora_distinta(empresa, clave):
 
 def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 	"""La cadena de la empresa y la del sitio, una vez por día cerrado: solo los días que faltan copiar."""
+	# Quizá se restauró un respaldo: al reanudar se sabe qué días se perdieron.
+	if numeracion.serie_detenida(empresa):
+		return
 	ayer = hasta or (bitacora.ahora_sv() - datetime.timedelta(days=1)).date()
 	estado = _bitacora_externa(empresa)
 	for cadena, de_sitio in ((empresa, False), (bitacora.SITIO, True)):
@@ -389,7 +420,7 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 				except Exception:
 					frappe.log_error(f"Bitácora de {empresa}: no se pudo copiar {clave}")
 					break  # se reintenta en la próxima copia
-				if resultado == "distinto":
+				if resultado == "distinto" and not reglas.es_dia_perdido(dia, estado.get("perdidos", ())):
 					_avisar_bitacora_distinta(empresa, clave)
 			estado.setdefault(clave_estado, {})["copiada"] = str(dia)
 			dia = add_days(dia, 1)
@@ -399,7 +430,7 @@ def copiar_bitacora(empresa, s3, bucket, nit, hasta=None):
 def comparar_bitacora(empresa, completa=False):
 	"""Compara con su copia externa los días copiados que todavía no se compararon (o todos, si es completa).
 	Devuelve las claves distintas."""
-	if not frappe.db.get_value(EMISOR, empresa, "copia_nube"):
+	if not frappe.db.get_value(EMISOR, empresa, "copia_nube") or numeracion.serie_detenida(empresa):
 		return []
 	estado = _bitacora_externa(empresa)
 	nit = datos.nit(empresa)
@@ -417,7 +448,8 @@ def comparar_bitacora(empresa, completa=False):
 			)
 			dia = getdate(primera[0])
 		while dia <= getdate(e["copiada"]):
-			contenido = _contenido_bitacora(cadena, dia, de_sitio)
+			perdido = reglas.es_dia_perdido(dia, estado.get("perdidos", ()))
+			contenido = None if perdido else _contenido_bitacora(cadena, dia, de_sitio)
 			if contenido:
 				clave = reglas.ruta_bitacora(nit, dia, de_sitio)
 				if _hash_del_objeto(s3, bucket, clave) != archivos.sha256(contenido):

@@ -299,3 +299,32 @@ def test_el_correo_de_respaldo_solo_pide_atencion_tras_tres_fallos_seguidos():
 		rp.del_correo_de_respaldo("E", 5, 0, en_la_cola=True).problema
 		== "5 DTE sin copia en el correo de respaldo"
 	)
+
+
+def test_un_dte_recuperado_sin_su_documento():
+	d = {
+		"name": "COD",
+		"tipo_dte": "01",
+		"numero_control": "DTE-01-M001P001-000000000000101",
+		"receptor": "Ana",
+	}
+	assert rp.del_recuperado(d) == rp.Asunto(
+		None, "DTE 101 de Ana: falta su factura", None, "DTE", "COD", "Registrar venta", registrar=True
+	)
+	assert rp.del_recuperado(d, borrador=("Sales Invoice", "SINV-1")) == rp.Asunto(
+		None,
+		"DTE 101 de Ana: falta su factura, que está en borrador",
+		None,
+		"Sales Invoice",
+		"SINV-1",
+		"Abrir factura",
+	)
+	assert rp.del_recuperado(d, borrador=("Delivery Note", "DN-1")).accion == "Abrir entrega"
+	assert rp.de_la_invalidacion_recuperada("E1", "Invalidación · 101 · Ana") == rp.Asunto(
+		None, "Invalidación · 101 · Ana: falta recuperar su DTE", None, "DTE", "E1", "Abrir DTE"
+	)
+	retorno = {**d, "tipo_dte": "18", "numero_control": None, "receptor": None}
+	assert rp.del_recuperado(retorno)[1] == "Evento de Retorno: falta su devolución"
+	assert rp.del_recuperado(retorno, falta_el_original=True) == rp.Asunto(
+		None, "Evento de Retorno: falta recuperar el DTE que ajusta", None, "DTE", "COD", "Abrir DTE"
+	)

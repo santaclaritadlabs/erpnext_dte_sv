@@ -196,7 +196,7 @@ def guardar_valor_ajustado(nombre):
 	dte = frappe.db.get_value(
 		DT, nombre, ["tipo_dte", "documento_tipo", "documento", "documento_validado"], as_dict=True
 	)
-	if dte.tipo_dte not in (*VENTAS, SUJETO_EXCLUIDO) or not dte.documento_validado:
+	if dte.tipo_dte not in (*VENTAS, SUJETO_EXCLUIDO) or not dte.documento_validado or not dte.documento:
 		return
 	sobre_el = frappe.get_all(
 		DT,

@@ -6,9 +6,10 @@ async function dte_renta_del_pago(frm) {
 		: { calcula: false };
 	dte_marcar(frm, "__dte_calcula_renta", r.calcula);
 	dte_marcar(frm, "__dte_pregunta_lugar", r.pregunta_lugar);
+	dte_marcar(frm, "__dte_constancia_entregada", r.constancia_entregada);
 	// Con el cálculo activo, la categoría de ERPNext la pone el conector.
 	["apply_tds", "tax_withholding_category"].forEach((c) => frm.toggle_enable(c, !r.calcula));
-	["dte_tipo_renta", "dte_lugar_servicio"].forEach((c) => frm.refresh_field(c));
+	["dte_tipo_renta", "dte_lugar_servicio", "dte_constancia_entregada"].forEach((c) => frm.refresh_field(c));
 	if (r.tipo && !frm.doc.dte_tipo_renta) frm.set_value("dte_tipo_renta", r.tipo);
 }
 

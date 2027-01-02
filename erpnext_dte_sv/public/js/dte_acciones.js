@@ -64,7 +64,7 @@ erpnext_dte_sv.botones_del_documento = async function (frm) {
 		if (varios) frm.get_field("dte_lista").html(dte_tabla(todos));
 		frm.refresh_field("dte_lista");
 	}
-	if (todos.some((d) => ["Transmitiendo", "Procesado", "Contingencia"].includes(d.estado))) {
+	if (todos.some((d) => !d.se_cancela)) {
 		// Se cancela solo un DTE que el MH no tiene: con sello se invalida («Invalidar DTE»); en camino, se espera.
 		frm.page.clear_secondary_action();
 	}

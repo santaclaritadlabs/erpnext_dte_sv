@@ -583,6 +583,19 @@ def _motivo_de_la_renta(**kw):
 	}
 
 
+def _constancia_ya_entregada(**kw):
+	return {
+		"fieldname": "dte_constancia_entregada",
+		"fieldtype": "Data",
+		"label": "Constancia de renta que ya tiene el proveedor",
+		"placeholder": "RENTA-2027-00012",
+		"length": 30,
+		"no_copy": 1,
+		"depends_on": "eval:doc.dte_constancia_entregada || (doc.__dte_constancia_entregada && !doc.is_return)",
+		**kw,
+	}
+
+
 def campos_de_la_renta():
 	"""Los de la retención de renta en la compra y en el anticipo. La marca __dte_calcula_renta la pone el formulario con lo que dice el
 	servidor (eventos.valores_propuestos y renta_compra.del_pago); __dte_pregunta_lugar, solo el pago."""
@@ -605,6 +618,7 @@ def campos_de_la_renta():
 				"insert_after": "dte_asume_renta",
 				**oculto,
 			},
+			_constancia_ya_entregada(insert_after="dte_asume_de"),
 		],
 		"Purchase Invoice Item": [
 			_lugar_del_servicio(insert_after="tax_withholding_category", depends_on="dte_pregunta_lugar"),
@@ -641,6 +655,7 @@ def campos_de_la_renta():
 				depends_on="eval:doc.__dte_pregunta_lugar || doc.dte_lugar_servicio",
 			),
 			_motivo_de_la_renta(insert_after="dte_lugar_servicio"),
+			_constancia_ya_entregada(insert_after="dte_motivo_renta"),
 			{
 				"fieldname": "dte_seccion_renta_clientes",
 				"fieldtype": "Section Break",

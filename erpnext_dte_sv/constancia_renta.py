@@ -4,6 +4,7 @@ anticipo, sale en PDF por correo, y se reemplaza o se anula cuando cambia lo ret
 import json
 
 import frappe
+from frappe.model.naming import NamingSeries
 from frappe.utils import escape_html, formatdate, getdate, now_datetime
 
 from erpnext_dte_sv import (
@@ -13,6 +14,7 @@ from erpnext_dte_sv import (
 	datos,
 	entrega,
 	lectura,
+	numeracion,
 	renta_compra,
 	renta_configuracion,
 	representacion,
@@ -79,6 +81,7 @@ def _crear(doc, montos):
 		)
 		if categoria in rc.CATEGORIAS
 	]
+	entregada = _ya_entregada(doc)
 	espera = not anticipo and doc.get("dte_tipo_dte") == SUJETO_EXCLUIDO and datos.aplica(doc)
 	copia = {
 		"agente": _agente(doc.company),
@@ -93,7 +96,7 @@ def _crear(doc, montos):
 	}
 	_insertar(
 		{
-			"estado": reglas.ESPERA_SELLO if espera else reglas.POR_GENERAR,
+			"estado": _estado_al_crear(entregada=entregada, espera=espera),
 			"empresa": doc.company,
 			"ambiente": frappe.db.get_value("Emisor DTE", doc.company, "ambiente"),
 			"fecha_emision": doc.posting_date,
@@ -105,7 +108,59 @@ def _crear(doc, montos):
 			"datos": json.dumps(copia, ensure_ascii=False, default=str, indent=1),
 		},
 		lineas,
+		entregada,
 	)
+
+
+def _estado_al_crear(*, entregada, espera):
+	if entregada:
+		return reglas.ENTREGADA
+	return reglas.ESPERA_SELLO if espera else reglas.POR_GENERAR
+
+
+def _ya_entregada(doc):
+	"""El número de la constancia que el proveedor ya tenía, o None. Un número más alto que los de ERPNext adelanta el contador, para no
+	repetirlo."""
+	if not doc.get("dte_constancia_entregada"):
+		return None
+	ano = getdate(doc.posting_date).year
+	leido = reglas.leer_numero(doc.dte_constancia_entregada)
+	datos.error(reglas.error_del_numero(leido, ano))
+	numero, _, consecutivo = leido
+	# El contador se bloquea primero: dos compras a la vez no se quedan con el mismo número.
+	contador = _contador(ano)
+	datos.error(
+		reglas.error_de_la_entregada(
+			leido,
+			contador.get_current_value(),
+			tras_restaurar=numeracion.pudo_perder_constancias(doc.company, doc.posting_date),
+			administra=bool(set(datos.ROLES_DE_GESTION) & set(frappe.get_roles())),
+		)
+	)
+	if consecutivo > contador.get_current_value():
+		contador.update_counter(consecutivo)
+	c = frappe.db.get_value(
+		DT, numero, ["estado", "ya_entregada", "reemplazada_por", "documento"], as_dict=True, for_update=True
+	)
+	if c and not (c.ya_entregada and c.estado == reglas.ANULADA and not c.reemplazada_por):
+		datos.error(reglas.msg_ya_registrada(numero, c.documento))
+	return numero
+
+
+def _contador(ano):
+	return NamingSeries(f"{reglas.SERIE}{ano}-.#####")
+
+
+def ultima_del_ano(ano):
+	"""El consecutivo de la última constancia que dio ERPNext, 0 si ninguna."""
+	return _contador(ano).get_current_value()
+
+
+def continuar_desde(texto, ano):
+	"""«Reanudar numeración»: la siguiente constancia lleva el número que sigue a esa. No confirma la transacción."""
+	leido = reglas.leer_numero(texto)
+	datos.error(reglas.error_ultima_constancia(leido, ano, ultima_del_ano(ano)))
+	_contador(ano).update_counter(leido[2])
 
 
 def _nombres(doc, categoria):
@@ -193,18 +248,29 @@ def _respaldo(doc, proveedor):
 	]
 
 
-def _insertar(valores, lineas):
+def _insertar(valores, lineas, entregada=None):
+	"""entregada: el número de la que el proveedor ya tenía. Si se canceló para registrar otra vez la operación, se vuelve a usar."""
+	if not entregada and numeracion.serie_detenida(valores["empresa"]):
+		datos.error(reglas.msg_constancia_detenida())
+	existe = entregada and frappe.db.exists(DT, entregada)
+	doc = frappe.get_doc(DT, entregada) if existe else frappe.new_doc(DT)
+	doc.update(
+		{
+			**valores,
+			"ya_entregada": bool(entregada),
+			"base": sum(D(f["base"]) for f in lineas),
+			"renta": sum(D(f["renta"]) for f in lineas),
+		}
+	)
+	doc.set("lineas", lineas)
+	doc.flags.numero = entregada
 	with _como_conector():
-		doc = frappe.get_doc(
-			{
-				"doctype": DT,
-				**valores,
-				"base": sum(D(f["base"]) for f in lineas),
-				"renta": sum(D(f["renta"]) for f in lineas),
-				"lineas": lineas,
-			}
-		).insert(ignore_permissions=True)
-	_anotar(doc, "Creada", {"documento": doc.documento, "renta": str(doc.renta), "reemplaza": doc.reemplaza})
+		doc.save(ignore_permissions=True)
+	_anotar(
+		doc,
+		"Ya entregada" if entregada else "Creada",
+		{"documento": doc.documento, "renta": str(doc.renta), "reemplaza": doc.reemplaza},
+	)
 	if doc.estado == reglas.POR_GENERAR:
 		_encolar(doc.name)
 	return doc.name
@@ -334,6 +400,11 @@ def _poner(nombre, quitado, fecha, *, devolucion):
 def _anular(c):
 	_escribir(c.name, estado=reglas.ANULADA)
 	_anotar(c, "Anulada", {"documento": c.documento})
+	if (
+		c.ya_entregada
+	):  # puede ser solo para corregir el registro: si se le avisa al proveedor, lo decide una persona
+		datos.aviso(reglas.msg_anulada_ya_entregada(c.name, escape_html(c.nombre_del_proveedor)))
+		return
 	# Si la vigente todavía no salió, el proveedor puede tener la que reemplazó.
 	while c.reemplaza and not _llego(c):
 		c = frappe.get_doc(DT, c.reemplaza)
@@ -348,7 +419,7 @@ def _anular(c):
 
 
 def _llego(c):
-	return bool(c.fecha_entrega) or c.estado in reglas.LLEGO_AL_PROVEEDOR
+	return bool(c.fecha_entrega or c.ya_entregada) or c.estado in reglas.LLEGO_AL_PROVEEDOR
 
 
 def avisar_anulacion(nombre):
@@ -530,7 +601,12 @@ def _puede(c, permiso):
 def _acciones(c):
 	if agentes.es_agente():
 		return []
-	return reglas.acciones(c.estado, puede_firmar=_puede(c, "submit"), fallo=bool(c.error_de_entrega))
+	return reglas.acciones(
+		c.estado,
+		puede_firmar=_puede(c, "submit"),
+		fallo=bool(c.error_de_entrega),
+		con_pdf=bool(c.archivo_vigente),
+	)
 
 
 def _para(nombre, accion):

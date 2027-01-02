@@ -96,6 +96,20 @@ def numero_repetido(cuerpo):
 	)
 
 
+def codigo_repetido(cuerpo):
+	"""El 004 del código de generación: el MH ya tiene sellado un DTE con ese código."""
+	return (
+		str(cuerpo.get("codigoMsg")) == CODIGO_DUPLICADO
+		and "CODIGOGENERACION" in str(cuerpo.get("descripcionMsg")).upper()
+	)
+
+
+def sello_de_otro_archivo(procesado, firmado):
+	"""El MH selló el DTE antes de que se firmara el archivo que tiene ERPNext, como el que se firma otra vez después de restaurar un
+	respaldo. Sin una de las dos horas no se sabe."""
+	return bool(procesado and firmado) and procesado < firmado - DESFASE_RELOJ
+
+
 def se_puede_reutilizar(codigo_msg, descripcion):
 	"""Una corrección conserva el código y el número del rechazado, salvo que el MH ya tenga uno de los dos (004)."""
 	texto = (descripcion or "").upper()
