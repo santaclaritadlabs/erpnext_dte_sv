@@ -106,10 +106,18 @@ class TestReintentos(PruebaContingencia):
 	def test_un_004_de_un_dte_ya_sellado_queda_procesado(self):
 		with mh(sin_esperas=True) as falso:
 			si = self.validada()
-			falso.sellados[si.dte] = (
-				"SELLO" + "0" * 35
-			)  # el MH ya lo tenía de un envío cuya respuesta se perdió
+			falso.perder.add(("recepcion", si.dte))  # el MH lo sella, pero la respuesta se pierde
 			emision.emitir(si.dte)
+			falso.sellados[si.dte] = "SELLO" + "0" * 35
+			no_lo_tiene = (registro.resp.SIN_RESPUESTA, 200, {"estado": None, "codigoMsg": "999"})
+			consultas = [no_lo_tiene, transmision.consultar]
+			with patch.object(
+				transmision,
+				"consultar",
+				lambda n, real=transmision.consultar: consultas.pop(0) if len(consultas) > 1 else real(n),
+			):
+				contingencia.reintentar(si.dte)
+			self.assertEqual(falso.rutas.count(transmision.RUTA_RECEPCION), 2)
 		d = _dte(si.dte, "estado", "sello")
 		self.assertEqual((d.estado, d.sello), ("Procesado", "SELLO" + "0" * 35))
 

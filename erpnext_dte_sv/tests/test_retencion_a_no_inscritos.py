@@ -15,6 +15,8 @@ from erpnext_dte_sv import (
 	invalidacion,
 	invalidacion_envio,
 	notas,
+	recuperacion,
+	registro,
 	retencion,
 )
 from erpnext_dte_sv.bitacora import ahora_sv
@@ -154,6 +156,19 @@ class TestRetencionANoInscritos(PruebaNoInscritos):
 
 
 class TestDosDTE(PruebaNoInscritos):
+	def test_la_compra_que_se_registra_otra_vez_se_une_a_los_dos(self):
+		with mh():
+			pi = self.validar(self.compra())
+			codigos = self.emitir(pi)
+		nueva = self.registrar_otra_vez(pi)
+		recuperacion.soltar(nueva)
+		nueva.cancel()
+		registro.escribir(codigos[1], estado="Invalidado")
+		with self.assertRaisesRegex(
+			frappe.ValidationError, "DTE-NUM-03: Este documento lleva además otro DTE"
+		):
+			self.validar(self.copia_recuperada(pi, codigos[0]))
+
 	def test_el_segundo_espera_al_primero(self):
 		with mh():
 			pi = self.validar(self.compra())
@@ -403,6 +418,17 @@ class TestDevolucionConDosDTE(PruebaNoInscritos):
 		self.assertEqual(resto.taxes[0].tax_amount, -52)
 		filas = notas.de_la_factura(COMPRA, pi.name)["filas"]
 		self.assertEqual(sorted(f["monto"] for f in filas), [13, 52, 100, 400])
+
+	def test_la_devolucion_que_se_registra_otra_vez_se_une_a_los_dos(self):
+		with mh():
+			pi = self.validar(self.compra())
+			originales = self.emitir(pi)
+			devolucion = self.validar(self.devolucion(pi))
+			codigos = self.emitir(devolucion)
+		self.assertEqual(self.registrar_otra_vez(devolucion).taxes[0].tax_amount, -13)
+		self.assertEqual(
+			[frappe.db.get_value("DTE", c, "documento_original") for c in codigos], list(originales)
+		)
 
 	def test_con_el_comprobante_invalidado(self):
 		"""Ya no hay retención que revertir: la devolución solo da el retorno."""

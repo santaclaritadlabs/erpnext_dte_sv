@@ -1,6 +1,7 @@
 """La constancia de retención de renta (Código Tributario, art. 145; ESP-016): qué dice, en qué estado queda y cuánto sigue retenido
 después de una devolución."""
 
+import re
 from decimal import Decimal
 
 from erpnext_dte_sv.reglas import renta
@@ -61,6 +62,67 @@ ERROR_ARCHIVO_FIRMADO = "Adjunte la constancia firmada y escaneada en PDF, JPG o
 
 def es_constancia(nombre):
 	return nombre.startswith(SERIE)
+
+
+# --- La que el proveedor ya tenía antes de restaurar un respaldo (ESP-022) ---
+
+RENTA_21 = "DTE-RENTA-21"
+
+
+def leer_numero(texto):
+	"""«renta-2027-00012» → ("RENTA-2027-00012", 2027, 12). None si no es el número de una constancia."""
+	numero = (texto or "").strip().upper()
+	partes = re.fullmatch(rf"{SERIE}([0-9]{{4}})-([0-9]{{5,}})", numero)
+	return (numero, int(partes[1]), int(partes[2])) if partes else None
+
+
+def error_del_numero(leido, ano):
+	"""leido: el de leer_numero. ano: el de la compra o del pago."""
+	if leido and leido[1] == ano and leido[2]:
+		return None
+	return f"{RENTA_21}: Escribe el número como está en la constancia que tiene el proveedor, por ejemplo {SERIE}{ano}-00012."
+
+
+def error_de_la_entregada(leido, ultima, *, tras_restaurar, administra):
+	"""Por qué no se registra ese número. ultima: la última constancia que conoce ERPNext. administra: si quien valida administra los DTE. Uno más
+	alto adelanta la numeración de todas las empresas."""
+	if not tras_restaurar:
+		return (
+			f"{RENTA_21}: El número de una constancia anterior se escribe solo al registrar otra vez una operación que se perdió al restaurar un "
+			"respaldo. Borra el número: el conector emite la constancia."
+		)
+	if leido[2] > ultima and not administra:
+		return f"{RENTA_21}: La constancia {leido[0]} es posterior a la última que conoce ERPNext. La registra un administrador DTE."
+	return None
+
+
+def msg_ya_registrada(numero, documento):
+	return f"{RENTA_21}: La constancia {numero} ya está registrada en {documento}."
+
+
+def msg_constancia_detenida():
+	return (
+		"DTE-RENTA-22: La numeración está detenida y el número de una constancia nueva se puede repetir. Deja el documento en borrador hasta "
+		"que un técnico la reanude. Si el proveedor ya tiene su constancia, escribe su número."
+	)
+
+
+def msg_anulada_ya_entregada(numero, proveedor):
+	return (
+		f"DTE-RENTA-20: La constancia {numero} quedó anulada. Si vas a registrar otra vez la operación, escribe ese mismo número. Si la "
+		f"operación ya no vale, avísale a {proveedor}, que la tiene."
+	)
+
+
+def error_ultima_constancia(leido, ano, minima):
+	"""La que confirma el técnico en «Reanudar numeración». minima: el número al que llegó ERPNext."""
+	if leido and leido[1] == ano and leido[2] >= minima:
+		return None
+	return f"La última constancia de renta debe ser {numero_de(ano, minima)} o una posterior del mismo año."
+
+
+def numero_de(ano, consecutivo):
+	return f"{SERIE}{ano}-{consecutivo:05d}"
 
 
 # --- Lo que dice ---
@@ -164,11 +226,11 @@ def por_entregar(*, con_firma, correo):
 	return None if correo else POR_ENTREGAR
 
 
-def acciones(estado, *, puede_firmar, fallo=False):
-	"""fallo: el último intento de generarla o de enviarla terminó en error."""
+def acciones(estado, *, puede_firmar, fallo=False, con_pdf=True):
+	"""con_pdf: la que el proveedor ya tenía se registra sin su PDF. fallo: el último intento de generarla o de enviarla terminó en error."""
 	if estado == POR_GENERAR and fallo:
 		return [GENERAR]
-	if estado in SIN_PDF or estado == ANULADA:
+	if estado in SIN_PDF or estado == ANULADA or not con_pdf:
 		return []
 	if estado == FALTA_FIRMA:
 		return [IMPRIMIR, ADJUNTAR] if puede_firmar else [IMPRIMIR]

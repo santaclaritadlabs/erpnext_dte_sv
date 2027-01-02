@@ -403,6 +403,11 @@ def msg_repetido(que, compra, *, pregunta=True):
 	return f"{texto} ¿También es de esta compra?" if pregunta else texto
 
 
+def nombre_original(nombre):
+	"""El nombre con que llegó un archivo, como se guarda: sin lo que una página leería como HTML."""
+	return documento.texto(re.sub("[<>]", "", nombre or ""), 140) or None
+
+
 def codigo_en(nombre):
 	"""El código de generación que lleva el nombre de un archivo, o None."""
 	encontrado = CODIGO_DE_GENERACION.search(nombre.upper())

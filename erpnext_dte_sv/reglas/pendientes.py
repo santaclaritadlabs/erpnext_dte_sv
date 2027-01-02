@@ -8,11 +8,14 @@ from erpnext_dte_sv.reglas import autenticacion, cle, contingencia, firma, plazo
 from erpnext_dte_sv.reglas import invalidacion as ri
 from erpnext_dte_sv.reglas.archivo import FALLOS_PARA_AVISAR
 from erpnext_dte_sv.reglas.configuracion import EMISOR_03, ENTREGA, LIQUIDACION_A_MANDANTE, en_corto
-from erpnext_dte_sv.reglas.correlativo import NUM_01
+from erpnext_dte_sv.reglas.correlativo import NUM_01, NUM_05, consecutivo
 from erpnext_dte_sv.reglas.estados import GRIS, NARANJA, PENDIENTE, RECHAZADO, ROJO, TRANSMITIENDO
 from erpnext_dte_sv.reglas.factura import FUERA_DE_TOLERANCIA
+from erpnext_dte_sv.reglas.recuperacion import REGISTRO
 
 EMISOR = "Emisor DTE"
+ABRIR_DTE = "Abrir DTE"
+DTE = "DTE"
 CORRELATIVO = "Correlativo DTE"
 # Los que resuelve quien administra la conexión, no quien registró la venta.
 DEL_EMISOR = (
@@ -33,7 +36,7 @@ DEL_EMISOR = (
 
 class Asunto(NamedTuple):
 	"""vence: fecha y hora, o None. tipo y nombre: el registro que abre el botón. valores: los del registro nuevo que crea, si
-	no abre uno que ya existe."""
+	no abre uno que ya existe. registrar: si crea el documento del DTE recuperado «nombre»."""
 
 	vence: datetime.datetime | None
 	problema: str
@@ -42,6 +45,7 @@ class Asunto(NamedTuple):
 	nombre: str | None
 	accion: str
 	valores: dict | None = None
+	registrar: bool = False
 
 
 def ordenar(asuntos, ahora):
@@ -99,7 +103,7 @@ def del_dte(d, ahora):
 def _detenido(motivo):
 	"""Un motivo con código DTE- lo resuelve una persona; los demás son esperas que terminan solas, como la de un MH que no
 	responde."""
-	return bool(motivo) and motivo.startswith("DTE-") and motivo not in (autenticacion.MH_02, NUM_01)
+	return bool(motivo) and motivo.startswith("DTE-") and motivo not in (autenticacion.MH_02, NUM_01, NUM_05)
 
 
 def _sin_codigo(situacion):
@@ -194,6 +198,26 @@ def de_la_entrega(nombre, cliente, ultimo):
 def del_recibido(nombre, emisor):
 	"""Un DTE de un proveedor que llegó sin el sello: no es deducible hasta que lo tenga."""
 	return Asunto(None, "DTE recibido sin sello", emisor, recibidos.DOCTYPE, nombre, "Subir archivo")
+
+
+def de_la_invalidacion_recuperada(nombre, titulo):
+	"""Su DTE no está en ERPNext: sin él no aparece entre los invalidados del período. titulo: «Invalidación · 101 · Ana»."""
+	return Asunto(None, f"{titulo}: falta recuperar su DTE", None, DTE, nombre, ABRIR_DTE)
+
+
+def del_recuperado(d, *, borrador=None, falta_el_original=False):
+	"""Un DTE recuperado sin su documento: «DTE 101 de Ana: falta su factura». d: name, tipo_dte, numero_control y receptor.
+	borrador: (DocType, nombre) del que ya se guardó y falta validar.
+	falta_el_original: una nota o un retorno no se registra sin la factura que ajusta, y su DTE tampoco está en ERPNext."""
+	_, documento, accion = REGISTRO[d["tipo_dte"]]
+	cual = f"DTE {consecutivo(d['numero_control'])}" if d["numero_control"] else "Evento de Retorno"
+	quien = f"{cual} de {d['receptor']}" if d["receptor"] else cual
+	if falta_el_original:
+		return Asunto(None, f"{quien}: falta recuperar el DTE que ajusta", None, DTE, d["name"], ABRIR_DTE)
+	falta = f"{quien}: falta {documento}"
+	if borrador:
+		return Asunto(None, f"{falta}, que está en borrador", None, *borrador, _abrir(borrador[0]))
+	return Asunto(None, falta, None, DTE, d["name"], accion, registrar=True)
 
 
 def por_liquidar(empresa, mandante, nombre, mes):

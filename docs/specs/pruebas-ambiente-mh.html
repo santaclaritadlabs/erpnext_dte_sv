@@ -420,7 +420,7 @@ td.r{white-space:nowrap;font-weight:500}
 <li>Intentar invalidar documentos con sello de distinta antigüedad para cada grupo de tipos (por ejemplo, CCFE con más de un día, NRE con más de cuatro días, FE dentro de los tres meses).</li>
 </ol>
 <p><strong>Qué observar.</strong> Qué se sella, qué se rechaza y con qué código.</p>
-<p><strong>Resultado observado (19 dic 2026), solo Factura: A.</strong> Fecha del evento igual a la de emisión: PROCESADO. Anterior a la emisión: RECHAZADO 018 «[documento.fecEmi] FECHA FUERA DE PLAZO PERMITIDO». Factura de 4 días: PROCESADO. Una factura emitida y sellada el 06/08/2026, invalidada el 19/12/2026 con fecha del evento de ese día, del 07/11/2026 y del 06/11/2026: las tres, 018. El MH aplica el plazo de tres meses desde el sello y usa el mismo 018 para los dos plazos y para una fecha anterior a la emisión. Falta el borde exacto (si el último día cuenta): se prueba el 16 y el 17/03/2027 con facturas emitidas el 16 y el 17/12/2026, una de ellas sellada dos días después, para saber también cuál de los dos plazos aplica el MH (detalle en ESP-009). Los demás tipos van con la parte f.</p>
+<p><strong>Resultado observado (19 dic 2026), solo Factura: A.</strong> Fecha del evento igual a la de emisión: PROCESADO. Anterior a la emisión: RECHAZADO 018 «[documento.fecEmi] FECHA FUERA DE PLAZO PERMITIDO». Factura de 4 días: PROCESADO. Una factura emitida y sellada el 06/08/2026, invalidada el 19/12/2026 con fecha del evento de ese día, del 07/11/2026 y del 06/11/2026: las tres, 018. El MH aplica el plazo de tres meses desde el sello y usa el mismo 018 para los dos plazos y para una fecha anterior a la emisión. Falta el borde exacto (si el último día cuenta): se prueba el 16 y el 17/03/2027 con facturas emitidas el 16 y el 17/12/2026, una de ellas sellada dos días después, para saber también cuál de los dos plazos aplica el MH (detalle en ESP-009). La fecha del evento en un CCFE se probó en <a href="#pmh-44">PMH-44</a>.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>
@@ -441,7 +441,7 @@ td.r{white-space:nowrap;font-weight:500}
 <li>Invalidarlos de inmediato; el CCFE con Fecha del Evento igual a la de generación.</li>
 </ol>
 <p><strong>Qué observar.</strong> Si el MH sella las dos invalidaciones.</p>
-<p><strong>Resultado observado (19 dic 2026), con una Factura: A.</strong> Una factura emitida en contingencia, sellada con su evento y su lote, se invalidó 36 horas después de emitida: PROCESADO 001. El CCFE va con la parte f.</p>
+<p><strong>Resultado observado (19 dic 2026), con una Factura: A.</strong> Una factura emitida en contingencia, sellada con su evento y su lote, se invalidó 36 horas después de emitida: PROCESADO 001. Esta prueba no incluyó un CCFE.</p>
 <table>
 <thead><tr><th>Resultado</th><th>Qué se decide</th><th>Qué se actualiza</th></tr></thead>
 <tbody>

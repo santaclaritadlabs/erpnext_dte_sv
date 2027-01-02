@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from erpnext_dte_sv import compras, panel, recibidos
+from erpnext_dte_sv import compras, datos, panel, recibidos
 from erpnext_dte_sv.carga import json_del_dte
 from erpnext_dte_sv.reglas import carga as rcarga
 from erpnext_dte_sv.reglas import carga_excel as reglas
@@ -94,7 +94,7 @@ def _compras(empresa, *, notas=False):
 	}
 	filas = []
 	for d in _sin_compra(empresa, notas=notas):
-		json_, proveedor = json_del_dte(d), recibidos.persona_con("Supplier", d.emisor_nit)
+		json_, proveedor = json_del_dte(d), datos.persona_con("Supplier", d.emisor_nit)
 		conocido = {
 			**fijos,
 			"proveedor": proveedor,
@@ -147,7 +147,7 @@ def _compra_que_ajusta(empresa, json_):
 def _proveedores(empresa):
 	"""Los que emitieron un documento sin compra y no están en ERPNext, uno por NIT."""
 	pendientes = _sin_compra(empresa, notas=False) + _sin_compra(empresa, notas=True)
-	faltan = {d.emisor_nit: d for d in pendientes if not recibidos.persona_con("Supplier", d.emisor_nit)}
+	faltan = {d.emisor_nit: d for d in pendientes if not datos.persona_con("Supplier", d.emisor_nit)}
 	return [reglas.proveedor(json_del_dte(d), nit) for nit, d in faltan.items()]
 
 

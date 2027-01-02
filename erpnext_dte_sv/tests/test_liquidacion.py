@@ -84,6 +84,12 @@ class PruebaLiquidacion(PruebaMandante):
 
 
 class TestLiquidacion(PruebaLiquidacion):
+	def test_la_que_se_registra_otra_vez_se_une_a_su_dte(self):
+		with mh():
+			self.factura_sellada()
+			doc = self.emitida(self.liquidar())
+		self.registrar_otra_vez(doc)
+
 	def test_de_punta_a_punta(self):
 		"""Una factura, un crédito fiscal y su nota por cinco libros; la venta propia no entra."""
 		with mh() as falso:

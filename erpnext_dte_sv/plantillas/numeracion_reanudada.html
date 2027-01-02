@@ -1,6 +1,6 @@
-<p>Numeración reanudada después del número {{ ultimo }}.</p>
+<p>Último número usado: {{ ultimo }}. Margen de seguridad: {{ margen }}. El siguiente DTE lleva el {{ ultimo + margen + 1 }}.</p>
 {% if faltan %}
-<p>DTE emitidos que no están en ERPNext:</p>
+<p>DTE por recuperar de la nube:</p>
 <table class="table table-bordered">
 <tr><th>Número de control</th><th>Fecha</th><th>Receptor</th><th>Total</th><th>Sello del MH</th><th>Código de generación</th></tr>
 {% for f in faltan %}
