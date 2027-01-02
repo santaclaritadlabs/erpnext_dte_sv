@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Especificación: Un ambiente por sitio y copia sin datos · erpnext_dte_sv</title>
+<link rel="stylesheet" href="../assets/estilo.css">
+<script src="../assets/nav.js"></script>
+<style>
+td.c{white-space:nowrap;font-weight:500}
+main code{overflow-wrap:anywhere}
+</style>
+</head>
+
+<body>
+<header class="top"><a href="../index.html">erpnext_dte_sv · Documentación</a> <span>/ Especificaciones</span></header>
+<main>
+<p class="overline">Especificaciones · ESP-025</p>
+<h1>Un ambiente por sitio y copia sin datos</h1>
+<p class="nota"><strong>Versión 1.0.</strong> Si al implementar algo no se puede hacer como dice aquí, se cambia primero esta especificación y después el código.</p>
+
+<p class="lead">Esta especificación cambia el conector, que es la aplicación que envía las facturas electrónicas de ERPNext al Ministerio de Hacienda (MH). Su objetivo es que una empresa pueda ensayar sin mezclar facturas de prueba con facturas reales y sin copiar los datos de sus clientes. </p>
+
+<h2 id="problema">Qué problema resuelve</h2>
+<p>El MH tiene dos ambientes. En <strong>Pruebas</strong>, las facturas no tienen validez y sirven para ensayar. En <strong>Producción</strong> son reales y tienen efecto en los impuestos. Cada factura electrónica pertenece al ambiente en que se emitió.</p>
+<p>Hoy, una misma instalación de ERPNext puede trabajar en los dos ambientes: un campo de la configuración dice cuál se usa, y se puede cambiar en cualquier momento. Imagina una empresa que ya vende con facturas reales, quiere probar las notas de crédito y cambia el campo a Pruebas. Mientras dura el ensayo, el cajero sigue vendiendo, y esas ventas salen como facturas de prueba, sin validez. Al volver a Producción, su contabilidad queda con ventas inventadas mezcladas con las verdaderas.</p>
+<p>Ensayar en una copia normal de la instalación real tampoco es seguro, porque la copia se lleva todo: los datos personales de los clientes, las facturas, las contraseñas y los correos que esperaban salir. Si esa copia se conecta por error, podría enviar al MH facturas reales que estaban pendientes.</p>
+<h2 id="propuesta">Qué se propone</h2>
+<ol>
+<li><strong>Cada instalación trabaja en un solo ambiente.</strong> El técnico, que es la persona que instala y configura ERPNext, lo elige al principio. Desde la primera factura ya no se puede cambiar. En este documento, cada instalación, con su dirección y su base de datos, se llama <strong>sitio</strong>.</li>
+<li><strong>Para ensayar se usa otro sitio.</strong> Un comando, que es una orden que el técnico escribe en el servidor, copia la configuración del sitio real, como las cuentas, los impuestos y los formatos, y deja fuera los clientes, las facturas y las contraseñas.</li>
+</ol>
+<p>Dos reglas más:</p>
+<ol>
+<li><strong>El sitio de pruebas creado desde el real es de Pruebas para siempre.</strong> Así nadie emite por error facturas reales desde un sitio de ensayo.</li>
+<li><strong>El mismo comando sirve para crear el sitio real de una empresa que hoy solo tiene uno de pruebas.</strong> Así el técnico no configura todo de nuevo. Los clientes y saldos que la empresa ya hubiera cargado en el de pruebas no pasan: habrá que cargarlos otra vez.</li>
+</ol>
+<h2 id="ambiente">Parte 1. Cómo se asegura que cada sitio use un solo ambiente</h2>
+<h3>Cómo se elige el ambiente</h3>
+<p>En cada sitio, el técnico llena un formulario llamado <strong>Emisor DTE</strong>. DTE significa documento tributario electrónico, el nombre que el MH da a cada factura electrónica. El formulario tiene el campo «Ambiente» y los datos de la empresa ante el MH: su número de identificación tributaria (NIT) y las contraseñas que usa con el MH, que en pantalla se llaman «Credenciales». Si en el mismo sitio facturan dos empresas, hay un Emisor DTE para cada una, pero el ambiente será el mismo para todas.</p>
+<ul>
+<li><strong>El campo empieza vacío.</strong> Hoy aparece ya marcado en Pruebas, y es fácil dejarlo así sin darse cuenta. Mientras esté vacío, la facturación electrónica no se puede activar.</li>
+<li><strong>El conector pide confirmar la elección</strong> y avisa que quedará fija con la primera factura.</li>
+<li><strong>El conector pregunta por la numeración anterior.</strong> Cada factura electrónica lleva un número de control, que aumenta de uno en uno durante el año. El MH rechaza un número que ya recibió de esa empresa. Por eso el técnico debe responder si la empresa ya usó números este año en otro sistema y cuál fue el último. Por ejemplo, si responde 180, la siguiente factura será la 181. Ninguna respuesta viene marcada, y sin responder no se puede activar la facturación electrónica. Si cada sucursal lleva su propia numeración, responde por cada una; si después agrega otra sucursal, el conector pregunta por ella.</li>
+</ul>
+<h3>Cuándo queda fijo el ambiente</h3>
+<p>El ambiente queda fijo cuando la primera factura del sitio toma su número de control, aunque el MH la rechace después. Antes de ese momento, el técnico puede corregir su elección, porque todavía no hay nada que mezclar. Si hay facturas en espera de envío y sin número, primero las cancela. De lo contrario, una venta inventada para ensayar podría salir como factura real.</p>
+<p>Desde esa primera factura, el campo solo se puede leer. El conector también borra las contraseñas del otro ambiente, porque ya no sirven en ese sitio.</p>
+<h3>Qué pasa con los sitios que ya existen</h3>
+<p>Al instalar esta versión, el conector revisa las facturas electrónicas de cada sitio y decide así:</p>
+<table>
+<thead>
+<tr>
+<th>Lo que tiene el sitio</th>
+<th>Cómo queda</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solo facturas de Producción</td>
+<td>Fijo en Producción, para todas sus empresas.</td>
+</tr>
+<tr>
+<td>Solo facturas de Pruebas</td>
+<td>Fijo en Pruebas. Para facturar de verdad, la empresa necesitará otro sitio, que se crea como explica la parte 2.</td>
+</tr>
+<tr>
+<td>Facturas de los dos ambientes</td>
+<td>No puede emitir más, aunque las facturas sean de empresas distintas. El técnico crea otro sitio y repite los pasos de instalación y configuración.</td>
+</tr>
+<tr>
+<td>Ninguna factura electrónica</td>
+<td>Conserva el ambiente que tenía, y el técnico todavía puede corregirlo. Si dos empresas del sitio tenían ambientes distintos, el campo queda vacío para que el técnico elija.</td>
+</tr>
+</tbody>
+</table>
+<p>Quien tenga un sitio con facturas de los dos ambientes debe cuidar dos cosas al crear el nuevo:</p>
+<ul>
+<li><strong>No borrar el sitio viejo.</strong> La ley obliga a conservar las facturas reales, así que ese sitio queda solo para consultarlas, imprimirlas, descargarlas y reenviarlas al cliente.</li>
+<li><strong>Continuar la numeración.</strong> Cuando el conector pregunte por la numeración anterior, el técnico escribe el último número de control que usó en Producción. Si el sitio nuevo empieza en 1, el MH rechaza los números repetidos.</li>
+</ul>
+<h2 id="copia">Parte 2. Cómo se crea el sitio de pruebas sin datos</h2>
+<h3>Qué copia el comando y qué deja fuera</h3>
+<p>El técnico ejecuta el comando en el sitio real. El comando solo lee, no cambia nada en ese sitio, y produce dos archivos: uno con la configuración y otro con los logos. Con ellos se crea después el sitio de pruebas.</p>
+<table>
+<thead>
+<tr>
+<th>Pasa al sitio de pruebas</th>
+<th>No pasa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>La empresa, sus cuentas contables, centros de costo, años fiscales, impuestos y formas de pago</td>
+<td>Clientes, proveedores, contactos y sus direcciones</td>
+</tr>
+<tr>
+<td>Almacenes, unidades de medida, listas de precios y descuentos generales</td>
+<td>Facturas, compras, pagos, asientos contables, existencias y saldos</td>
+</tr>
+<tr>
+<td>Cajas de punto de venta, sin los nombres de los cajeros</td>
+<td>Precios y descuentos acordados con un cliente o proveedor en particular</td>
+</tr>
+<tr>
+<td>Roles, permisos, campos que la empresa agregó a los formularios, pasos de aprobación, formatos de impresión y logos</td>
+<td>Usuarios, empleados, vendedores y contraseñas</td>
+</tr>
+<tr>
+<td>Ajustes generales de ERPNext</td>
+<td>Cuentas de correo, cuentas bancarias y conexiones con otros sistemas</td>
+</tr>
+<tr>
+<td>Datos de la empresa ante el MH: NIT, número de registro de contribuyente (NRC), actividad económica y tipos de documento que emite</td>
+<td>Contraseñas del MH y del servicio en internet donde la empresa guarda el respaldo de sus facturas</td>
+</tr>
+<tr>
+<td>Sucursales y puntos de venta registrados ante el MH, con un responsable inventado</td>
+<td>Facturas electrónicas, su numeración, el historial de envíos y los archivos adjuntos</td>
+</tr>
+<tr>
+<td>Listas oficiales del MH, como la de municipios</td>
+<td>Correos y tareas que estaban por salir, y lo que actúa solo: avisos automáticos, informes programados y programas que la empresa agregó al servidor</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Los productos no pasan, salvo que el técnico lo pida al ejecutar el comando.</strong> Para ensayar suelen bastar unos pocos productos inventados, y así no se expone la lista de precios del negocio. En ese caso pasan con sus precios generales, pero sin existencias ni costos por proveedor.</p>
+<p>El comando trabaja con una lista de lo que <strong>sí</strong> puede pasar, y deja fuera todo lo demás. Por ejemplo, si mañana la empresa instala una aplicación de citas que guarda teléfonos de pacientes, esos teléfonos no pasan, aunque nadie se haya acordado de prohibirlos.</p>
+<h3>Qué debe revisar el técnico antes de usar la copia</h3>
+<p>Hay textos que son configuración, pero donde alguien pudo escribir un dato personal. Por ejemplo, unas condiciones de venta que digan «para reclamos, llamar a Marta al 7000-0000». El comando no puede saber si ese teléfono es de la empresa o de una persona. Por eso, al terminar muestra en pantalla dos listas:</p>
+<ul>
+<li><strong>Los textos que pasaron y dónde están.</strong> Señala los que parecen contener un teléfono, un correo, un documento de identidad (DUI), un NIT o una contraseña. Si parece una contraseña, avisa sin mostrarla.</li>
+<li><strong>Lo que no pasó, con su cantidad.</strong> Así el técnico nota si falta una configuración de otra aplicación que sí necesitaba.</li>
+</ul>
+<p>Las listas no se guardan en un archivo, para no crear otro documento con datos personales.</p>
+<h3>Qué pasos sigue el técnico</h3>
+<ol>
+<li>Ejecuta el comando en el sitio real y revisa las dos listas. Si encuentra un dato personal, lo quita en el sitio real y repite el comando.</li>
+<li>Descarga los dos archivos. Solo puede descargarlos un usuario con el rol System Manager, que es el del técnico.</li>
+<li>Crea un sitio nuevo, con otro nombre y con las mismas versiones de ERPNext y del conector, y carga en él los dos archivos.</li>
+<li>Borra los archivos de su computadora y del sitio real, porque ya no se necesitan y contienen la configuración contable de la empresa.</li>
+<li>Pone una contraseña nueva al usuario principal, llamado Administrator, y crea los usuarios para ensayar.</li>
+<li>Carga las contraseñas de Pruebas del MH e indica el último número de control que la empresa usó en Pruebas este año, que aparece en la última factura del sitio de pruebas anterior. Si nunca usó Pruebas, responde que no. Es obligatorio responder, porque el MH rechaza cada número que ya había recibido.</li>
+<li>Pulsa «Autorizar este sitio» en el Emisor DTE. El conector solo se comunica con el MH desde un sitio autorizado, y una copia siempre llega sin autorización. Así, nada sale antes de que el técnico termine de prepararla.</li>
+<li>Registra clientes y ventas inventados, y empieza a ensayar.</li>
+</ol>
+<h3>Cómo se hace en Frappe Cloud</h3>
+<p>Frappe Cloud es un servicio que aloja ERPNext en internet, sin servidor propio. Según su documentación, ahí también se puede ejecutar el comando, y no hace falta construir un botón. El conector se instala en un <a href="https://docs.frappe.io/cloud/benches">espacio privado</a>, que Frappe Cloud llama «private bench», donde el técnico <a href="https://docs.frappe.io/cloud/benches/ssh">puede ejecutar comandos</a>. Los archivos se cargan desde el panel, con la opción <a href="https://docs.frappe.io/cloud/sites/migrate-an-existing-site">«Restore with files»</a>.</p>
+<h3>Cómo se crea el sitio real a partir del de pruebas</h3>
+<p>Una empresa nueva suele ensayar primero, y su sitio queda fijo en Pruebas. Para facturar de verdad necesita otro. El técnico ejecuta entonces el mismo comando en el sitio de pruebas, y la copia llega con «Ambiente» vacío. En cambio, si el sitio de origen es de Producción o todavía no tiene ambiente, la copia queda fija en Pruebas.</p>
+<p>Los pasos son los mismos, con estas diferencias:</p>
+<ul>
+<li>El técnico elige Producción y carga las contraseñas de Producción del MH.</li>
+<li>Indica el último número de control que la empresa usó en facturas reales este año, si las emitía con otro sistema.</li>
+<li>Cambia los responsables inventados de las sucursales por los verdaderos.</li>
+<li>Crea los usuarios de las personas que van a trabajar.</li>
+</ul>
+<p>Los clientes, las existencias y los saldos <strong>no pasan</strong>, porque el comando no distingue los verdaderos de los inventados para ensayar.</p>
+<h2 id="copia-completa">Parte 3. Cuándo sí hace falta una copia completa</h2>
+<p>Antes de una actualización grande, como pasar a ERPNext 17, conviene ensayarla con los datos reales, porque algunos errores solo aparecen con ellos. Para eso se usa una copia completa, que se hace con los respaldos normales de ERPNext y no con el comando de la parte 2.</p>
+<p>Esa copia sirve para revisar que la actualización funcione, pero <strong>no debe emitir facturas</strong>. Para lograrlo:</p>
+<ul>
+<li>El técnico crea un sitio nuevo con otro nombre y, antes de cargar la copia, apaga sus tareas automáticas y todos los correos de ERPNext. Así no sale ningún correo que estuviera en espera.</li>
+<li>Después carga la copia. El conector nota que no es el sitio original y no se comunica con el MH, siempre que nadie pulse «Autorizar este sitio» en ella.</li>
+<li>Solo entran las personas que ya pueden ver los datos del sitio real, porque la copia los contiene.</li>
+</ul>
+<p>Para probar además la emisión en la versión nueva, se actualiza también el sitio de pruebas y se emite desde ahí.</p>
+<p>El conector tendrá también una protección nueva. Hoy, un sitio sin autorizar no puede comunicarse con el MH, pero sí podría enviar correos a los clientes o escribir en el servicio de internet donde la empresa guarda el respaldo de sus facturas electrónicas. Mientras el sitio no esté autorizado, el conector no enviará ningún correo ni guardará nada en ese servicio. Sus avisos internos se verán solo dentro de ERPNext. Los correos que envía ERPNext por su cuenta no dependen del conector, y por eso el técnico los apaga.</p>
+<h2 id="riesgos">Qué riesgos y límites tiene</h2>
+<ul>
+<li><strong>Si el técnico elige mal el ambiente y emite, hay que crear otro sitio.</strong> Si las facturas fueron reales, además hay que invalidarlas ante el MH.</li>
+<li><strong>Un sitio que ya mezcló los dos ambientes deja de facturar al instalar esta versión.</strong> Además, sus facturas reales ya no se pueden invalidar desde el conector, y hay que hacerlo por otro medio.</li>
+<li><strong>Habrá dos sitios que mantener y quizá pagar.</strong> En Frappe Cloud, cada sitio en un espacio privado requiere <a href="https://docs.frappe.io/cloud/benches">un plan de USD 25 o más</a>. Para gastar menos, el sitio de pruebas se puede crear cuando se necesita y borrar después, o instalar en otra computadora. Antes de borrarlo hay que anotar su último número de control, porque el siguiente sitio de pruebas debe continuar desde ahí.</li>
+<li><strong>En el sitio real ya no se podrá ensayar nada.</strong> El MH exige ensayar cada tipo de documento antes de emitirlo de verdad. Si la empresa quiere empezar a emitir facturas de exportación, por ejemplo, hará esos ensayos en el sitio de pruebas.</li>
+<li><strong>Una copia completa puede enviar facturas reales si alguien pulsa «Autorizar este sitio».</strong> El botón no se puede quitar, porque también sirve para mudar el sitio real a otro servidor. Su confirmación mostrará el nombre del sitio y dirá que solo se autoriza si va a reemplazar al anterior.</li>
+<li><strong>Un servidor duplicado entero también puede enviarlas.</strong> El conector identifica cada sitio por su nombre y el de su base de datos, y en un duplicado los dos son iguales. La guía de instalación dirá que una copia siempre se carga en un sitio nuevo.</li>
+<li><strong>Puede pasar el nombre de una persona.</strong> Si una cuenta contable se llama «Por cobrar a Juan Pérez», el comando la copia sin señalarla. Por eso el sitio de pruebas también debe tener acceso restringido.</li>
+<li><strong>El sitio de pruebas no se actualiza solo.</strong> Si cambia la configuración del sitio real, hay que crear otra copia.</li>
+<li><strong>Se puede crear un sitio real a partir de una copia de pruebas.</strong> La copia no pasa a Producción, pero si el técnico ejecuta el comando en ella, el sitio nuevo llega con «Ambiente» vacío. El riesgo es bajo, porque llega sin contraseñas ni autorización.</li>
+</ul>
+<h2 id="aceptacion">Cómo se comprueba que funciona</h2>
+<p>Además de las pruebas automáticas, antes de usarlo en una empresa se comprueba:</p>
+<ul>
+<li><strong>Con el MH verdadero:</strong> emitir una factura en su ambiente de Pruebas desde un sitio creado con el comando.</li>
+<li><strong>En Frappe Cloud:</strong> seguir los ocho pasos en una cuenta real. Hace falta una cuenta con espacio privado.</li>
+<li><strong>Con muchos datos:</strong> ejecutar el comando en un sitio con miles de facturas, para confirmar que no interrumpe las ventas.</li>
+<li><strong>Intentar romperlo a propósito:</strong> una revisión independiente intentará, por ejemplo, sacar datos de clientes o emitir facturas reales desde una copia.</li>
+</ul>
+<h2 id="detalles">Detalles técnicos para quien lo programe</h2>
+<p>Esta parte no hace falta para entender la especificación.</p>
+<p><strong>El comando.</strong> <code>bench --site SITIO dte-copiar-configuracion [--con-productos]</code>. Lee la base de datos y escribe la estructura de todas las tablas, con las filas solo de los DocTypes permitidos. Deja los archivos en la carpeta privada de respaldos, desde donde se descargan con el navegador, porque Frappe Cloud no admite <code>scp</code>. Nunca usa la carpeta pública, que se abre sin contraseña.</p>
+<p><strong>La copia completa.</strong> Se restaura con el programador de tareas apagado y con <code>mute_emails</code> activado.</p>
+<p><strong>Dónde se guarda el ambiente.</strong> En un documento único del sitio, con el ambiente y la marca «creado para pruebas». Una copia completa los lleva consigo.</p>
+<p><strong>Qué cuenta como primera factura.</strong> Un DTE propio con número de control, también si se recuperó con «Subir DTE», que rechaza un archivo del otro ambiente. No cuentan los documentos recibidos de proveedores ni una serie que solo tiene escrito su punto de partida. Una vez fijo el ambiente, «Probar conexión» y el cambio de contraseña rechazan el otro.</p>
+<p><strong>Dónde se guarda la respuesta sobre la numeración.</strong> En el Correlativo DTE de cada serie del año, en los mismos campos que usa «Reanudar numeración». Responder «No» crea la serie en 0. En una copia, la respuesta se exige antes de «Autorizar este sitio».</p>
+<p><strong>Qué no hace un sitio sin autorizar.</strong> No envía el correo del DTE, la constancia de renta, el correo de respaldo ni el resumen diario. No escribe en la nube DTE, documentos recibidos, índice de números, marcas de invalidación ni bitácora. Tampoco recupera DTE ni compara su bitácora con la nube, para no dar una alarma falsa.</p>
+<p><strong>Qué configuración activa no pasa.</strong> Server Script, Webhook, Notification y Auto Email Report. Client Script sí pasa, porque solo cambia pantallas, y sale en la lista de textos por revisar. De cada documento único pasan solo los campos de una lista; los de otras aplicaciones no pasan.</p>
+<p><strong>Las series por ambiente se conservan.</strong> El conector ya lleva una numeración para Pruebas y otra para Producción. Quitarla exigiría otra migración.</p>
+<p><strong>Dónde va el código.</strong> </p>
+<ol>
+<li>Un solo ambiente por sitio: decisiones en <code>reglas/ambiente.py</code>; Emisor DTE lee el ambiente del sitio; un parche clasifica los sitios actuales.</li>
+<li>El comando: lista de lo permitido y reconocimiento de datos personales en <code>reglas/copia_configuracion.py</code>; lectura y escritura en <code>copia_configuracion.py</code>; registro del comando en <code>commands.py</code>.</li>
+</ol>
+<p><strong>Mensajes nuevos.</strong> En pantalla, el campo fijo no se puede editar y los botones que no aplican no aparecen. Por eso los dos primeros mensajes solo los recibe otro programa o una importación. El tercero lo ve quien intenta emitir, y los demás, el técnico al configurar.</p>
+<table>
+<thead>
+<tr>
+<th>Código</th>
+<th>Texto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="c">DTE-AMBIENTE-01</td>
+<td>Este sitio ya usó números de control en {ambiente} y no puede cambiar de ambiente. Para trabajar en {otro ambiente}, usa otro sitio.</td>
+</tr>
+<tr>
+<td class="c">DTE-AMBIENTE-02</td>
+<td>Este sitio se creó para pruebas y no puede pasar a Producción.</td>
+</tr>
+<tr>
+<td class="c">DTE-AMBIENTE-03</td>
+<td>Este sitio tiene DTE de Pruebas y de Producción, y ya no puede emitir. El técnico debe crear otro sitio.</td>
+</tr>
+<tr>
+<td class="c">DTE-AMBIENTE-04</td>
+<td>Elige el ambiente en el Emisor DTE de {empresa} antes de activarlo.</td>
+</tr>
+<tr>
+<td class="c">DTE-AMBIENTE-05</td>
+<td>Hay {cantidad} documentos en espera de envío en {ambiente}. Cancélalos antes de cambiar el ambiente.</td>
+</tr>
+<tr>
+<td class="c">DTE-AMBIENTE-06</td>
+<td>Responde si {empresa} ya usó números de control en {año} en otro sistema.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pruebas automáticas.</strong> Se ejecutan en cada cambio del código y comprueban:</p>
+<ul>
+<li><strong>Que no se escape ningún dato.</strong> Se llena un sitio con clientes, usuarios y contraseñas inventados, se ejecuta el comando y se buscan en el archivo. Si aparece uno solo, la prueba falla.</li>
+<li><strong>Que la configuración llegue completa.</strong> Se compara la del sitio nuevo con la del original.</li>
+<li><strong>Que el comando señale los textos dudosos</strong>, con un ejemplo de teléfono, correo, DUI, NIT y contraseña.</li>
+<li><strong>Que el ambiente no se pueda cambiar después de la primera factura</strong>, ni desde la pantalla ni desde otro programa o una importación de datos.</li>
+<li><strong>Que los sitios actuales queden como dice la parte 1</strong>, con un sitio de ejemplo por cada fila de su tabla.</li>
+<li><strong>Que un sitio sin autorizar no envíe correos del conector ni guarde nada en el respaldo en internet.</strong></li>
+</ul>
+<p><strong>Documentos que cambian.</strong> ESP-005 (configuración del emisor y numeración), ESP-006 (contraseñas del MH y autorización del sitio), el requisito RF-176 (varias empresas en un sitio), la guía de instalación, el modelo de datos, el diagrama de casos de uso y la trazabilidad. Se revisan las menciones en ESP-007 (emisión), ESP-009 (invalidación) y ESP-017 (Administración DTE).</p>
+</main>
+</body>
+</html>
