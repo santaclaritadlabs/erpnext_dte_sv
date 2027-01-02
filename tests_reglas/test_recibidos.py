@@ -206,6 +206,12 @@ def test_dte_rec_01(contenido, motivo):
 	assert error_de(contenido) == FALTA.format(motivo)
 
 
+def test_los_datos_firmados_no_traen_lo_de_fuera():
+	assert rr.datos_firmados(json.dumps(con_firma(dte(), estado="x")).encode()) == {
+		k: v for k, v in dte().items() if k.lower() not in ("sellorecibido", "respuestamh")
+	}
+
+
 def test_un_archivo_del_tamano_maximo_se_lee():
 	contenido = json.dumps(con_firma(dte())).encode()
 	assert rr.leer("x", contenido.ljust(rr.MAX_JSON))[1] is None
